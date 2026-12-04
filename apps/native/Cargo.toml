@@ -12,6 +12,16 @@ license = "AGPL-3.0-or-later"
 debug = 0
 incremental = false
 
+# The engine crates, decoders and resampler run inside the audio callback and
+# the frame budget: unoptimized, a debug app starves the audio device and
+# playback crackles. Optimize every dependency, as engine/Cargo.toml does.
+[profile.dev.package."*"]
+opt-level = 2
+
+# The audio device side and playback clock live in this workspace member.
+[profile.dev.package.gs-engine-service]
+opt-level = 2
+
 [profile.test]
 debug = 0
 incremental = false
