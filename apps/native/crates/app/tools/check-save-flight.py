@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Save-in-flight + MCP-refresh check for powermove-native (lifecycle row).
+"""Save-in-flight + MCP-refresh check for gostudio-native (lifecycle row).
 
 Usage: check-save-flight.py <binary> <layers> [--close]
   layers=60000 reproduces the large-project case; layers=0 the small project.
-Builds a disposable project under /tmp, opens it in the app (PM_PERF_GATE seam,
-PM_NATIVE_MAIN_TRACE probe), commits an MCP add_layer through the app's own
---powermove-mcp connection, then starts an MCP save and (with --close) asks the
+Builds a disposable project under /tmp, opens it in the app (GS_PERF_GATE seam,
+GS_NATIVE_MAIN_TRACE probe), commits an MCP add_layer through the app's own
+--gostudio-mcp connection, then starts an MCP save and (with --close) asks the
 editor to close 0.1 s into it. Reports when the editor saw the edit, the
 main-thread stalls (>= 50 ms) per phase, the status notes shown during the save
-and whether the window stayed open. Takes /tmp/pm-shots/gui.lock (noclobber,
+and whether the window stayed open. Takes /tmp/gs-shots/gui.lock (noclobber,
 waits, never removes a foreign lock); window-only shots go to $SHOTS
-(default /tmp/pm-viewer2). Refuses to run while the Mac is locked.
+(default /tmp/gs-viewer2). Refuses to run while the Mac is locked.
 """
 
 import json, os, pathlib, subprocess, sys, tempfile, threading, time
@@ -20,7 +20,7 @@ _ioreg = subprocess.run(['ioreg', '-n', 'Root', '-d1', '-a'], capture_output=Tru
 _i = _ioreg.find('CGSSessionScreenIsLocked')
 if _i >= 0 and '<true/>' in _ioreg[_i:_i + 80]:
     sys.exit('Mac session is locked; unlock it first.')
-LOCK = pathlib.Path('/tmp/pm-shots/gui.lock')
+LOCK = pathlib.Path('/tmp/gs-shots/gui.lock')
 LOCK.parent.mkdir(exist_ok=True)
 _deadline = time.monotonic() + 600
 while True:
@@ -34,7 +34,7 @@ while True:
             sys.exit('GUI lock not acquired; never remove another lane\'s lock')
         time.sleep(30)
 close = '--close' in sys.argv
-root = pathlib.Path(tempfile.mkdtemp(prefix='pm-native-v2.', dir='/tmp'))
+root = pathlib.Path(tempfile.mkdtemp(prefix='gs-native-v2.', dir='/tmp'))
 project = root / 'project.json'
 mk = lambda i, name: {'id': i, 'type': 'shape', 'name': name, 'from': 0, 'dur': 2, 'on': True,
                       'p': {'opacity': {'v': 100, 'kf': [], 'expr': None}}}
@@ -43,7 +43,7 @@ doc = {'id': 'v2', 'name': 'Disposable viewer2', 'compId': 'main', 'w': 320, 'h'
        'assets': {}, 'comps': {}}
 project.write_text(json.dumps(doc))
 profile = root / 'profile'
-env = dict(os.environ, PM_PERF_GATE='1', PM_NATIVE_MAIN_TRACE='1')
+env = dict(os.environ, GS_PERF_GATE='1', GS_NATIVE_MAIN_TRACE='1')
 app = subprocess.Popen([binary, '--profile', str(profile), str(project)], env=env, stdin=subprocess.PIPE,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 events = []  # (t, json)
@@ -52,7 +52,7 @@ t0 = time.monotonic()
 
 def pump_err():
     for line in app.stderr:
-        if line.startswith('PM_MAIN '):
+        if line.startswith('GS_MAIN '):
             try:
                 events.append((time.monotonic() - t0, json.loads(line[8:])))
             except ValueError:
@@ -72,13 +72,13 @@ def perf(op, **kw):
             line = app.stdout.readline()
             if not line:
                 raise RuntimeError('app exited')
-            if line.startswith('PM_PERF '):
+            if line.startswith('GS_PERF '):
                 return json.loads(line[8:])
 
 
 class Mcp:
     def __init__(self):
-        self.p = subprocess.Popen([binary, '--powermove-mcp', '--profile', str(profile)], stdin=subprocess.PIPE,
+        self.p = subprocess.Popen([binary, '--gostudio-mcp', '--profile', str(profile)], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, text=True)
         self.i = 0
 
@@ -95,7 +95,7 @@ class Mcp:
         return self.call('tools/call', {'name': name, 'arguments': args})
 
 
-SHOTS = pathlib.Path(os.environ.get('SHOTS', '/tmp/pm-viewer2'))
+SHOTS = pathlib.Path(os.environ.get('SHOTS', '/tmp/gs-viewer2'))
 SHOTS.mkdir(parents=True, exist_ok=True)
 if not (SHOTS / 'winid').exists():
     subprocess.run(['swiftc', '-O', '-o', str(SHOTS / 'winid'), str(pathlib.Path(__file__).with_name('winid.swift'))], check=True)

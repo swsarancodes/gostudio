@@ -3,13 +3,13 @@ use anyhow::{Context, Result, ensure};
 
 fn main() -> Result<()> {
     let profile = std::path::PathBuf::from(
-        std::env::var_os("PM_NATIVE_PROFILE").context("scratch profile required")?,
+        std::env::var_os("GS_NATIVE_PROFILE").context("scratch profile required")?,
     );
-    let found = pm_compat_runner::discovery::scan(&[
+    let found = gs_compat_runner::discovery::scan(&[
         profile.join("extensions-shared"),
         profile.join("extensions"),
     ]);
-    let enabled = pm_kernel::LibraryStore::open(&profile)
+    let enabled = gs_kernel::LibraryStore::open(&profile)
         .read("extensions")?
         .context("extension settings missing")?;
     for id in std::env::args().skip(1) {

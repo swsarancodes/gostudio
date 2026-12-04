@@ -4,7 +4,7 @@
 //! +/- adjusts movement speed; Shift is faster, Option is slower. Pure state
 //! and maths: the viewer feeds pointer deltas, keys, and time, and reads the
 //! pose.
-use pm_scene3d::navigation::{Pose, Vec3, add, cross, length, mul, normalize, sub};
+use gs_scene3d::navigation::{Pose, Vec3, add, cross, length, mul, normalize, sub};
 
 /// Degrees turned per pixel of pointer movement.
 pub const LOOK_SENSITIVITY: f64 = 0.22;

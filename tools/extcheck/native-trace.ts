@@ -20,15 +20,15 @@ const point = (type: string, data?: unknown) => recorder?.point(type, data);
 const history = () => root.__compat.realm.channel.call("history.traceState");
 
 function instrument(realm: any) {
-  const PM = realm.PM;
+  const GS = realm.GS;
   const events = realm.kernel.events;
   const emit = events.emit.bind(events);
   events.emit = (event: string, payload: unknown) => {
     point("event.kernel", { event, payload });
     return emit(event, payload);
   };
-  const legacy = PM.bus.emit;
-  PM.bus.emit = (event: string, a: unknown, b: unknown) => {
+  const legacy = GS.bus.emit;
+  GS.bus.emit = (event: string, a: unknown, b: unknown) => {
     point("event.legacy", { event, args: [a, b] });
     return legacy(event, a, b);
   };
@@ -50,7 +50,7 @@ function instrument(realm: any) {
     "redo",
   ];
   wrap(realm.history, "api.history", history);
-  wrap(PM.hist, "history", [...history, "rollback", "undoIfTop", "clear"]);
+  wrap(GS.hist, "history", [...history, "rollback", "undoIfTop", "clear"]);
   wrap(realm.edit, "edit", [
     "apply",
     "mutate",
@@ -60,9 +60,9 @@ function instrument(realm: any) {
     "cancel",
   ]);
   wrap(realm.workspace, "api.workspace", ["mutate"]);
-  wrap(PM, "PM", ["touch"]);
-  const uid = PM.uid;
-  PM.uid = (...args: unknown[]) => {
+  wrap(GS, "GS", ["touch"]);
+  const uid = GS.uid;
+  GS.uid = (...args: unknown[]) => {
     const value = uid(...args);
     recorder?.token(value);
     return value;
@@ -78,13 +78,13 @@ root.__extcheckDriver = {
     const realm = root.__compat.realm;
     if (!instrumented) instrument(realm);
     instrumented = true;
-    const PM = realm.PM;
+    const GS = realm.GS;
     recorder = new Recorder(
       () => ({
-        project: PM.proj,
-        selection: PM.sel,
+        project: GS.proj,
+        selection: GS.sel,
         history: history(),
-        ...(scope.includes("workspace") ? { workspace: PM.WS?.current } : {}),
+        ...(scope.includes("workspace") ? { workspace: GS.WS?.current } : {}),
       }),
       metadata,
     );
@@ -103,7 +103,7 @@ root.__extcheckDriver = {
         else visit(descriptor.value, seen);
       }
     };
-    visit(PM.proj);
+    visit(GS.proj);
     recorder.checkpoint("initial");
     root.__PMTrace = { recorder };
     admitFixtureWorkspace(root);
@@ -111,9 +111,9 @@ root.__extcheckDriver = {
   },
   async step(index: number, step: any) {
     const realm = root.__compat.realm;
-    const PM = realm.PM;
+    const GS = realm.GS;
     const id = root.__compatDriverId;
-    const loader = PM.Kernel.loader;
+    const loader = GS.Kernel.loader;
     point("driver.step", { index, step });
     let result: unknown = null;
     if (step.op === "reload") {
@@ -124,9 +124,9 @@ root.__extcheckDriver = {
       await loader.whenIdle();
       result = { active: loader.activeIds().includes(id) };
     } else if (step.op === "seek") {
-      PM.pause();
-      call("PM.setTime", [step.time], () => PM.setTime(step.time));
-      result = { time: PM.time };
+      GS.pause();
+      call("GS.setTime", [step.time], () => GS.setTime(step.time));
+      result = { time: GS.time };
     } else if (step.op === "panel") {
       const api = root.__compat.hostAPI();
       call("panels.open", [step.id], () => api.panels.open(step.id));

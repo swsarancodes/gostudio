@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patches P-PANIC, P-STOP,
+// goStudio notice: modified from upstream fx (patches P-PANIC, P-STOP,
 // P-IMAGES): the prompt worker starts in its runtime's panic context
 // (core/shared/panic_context.zig), an embedder's lifecycle hooks
 // (Config.host_hooks) are registered before the hook runtime freezes, and
@@ -1150,7 +1150,7 @@ pub fn runWithTransport(
     }
 
     var lifecycle_runtime = hooks.Runtime.init(alloc);
-    // Powermove (P-STOP, P-PRETOOL): the embedder's handlers, before freezing.
+    // goStudio (P-STOP, P-PRETOOL): the embedder's handlers, before freezing.
     if (cfg.host_hooks) |registrar| registrar.register(&lifecycle_runtime) catch |err| {
         lifecycle_runtime.deinit();
         return err;
@@ -1889,7 +1889,7 @@ fn handleKernelHandoff(
             .code = ErrorCode.invalid_params,
             .message = "Unknown libfx session",
         });
-    // Powermove (P-IMAGES): a turn that takes no more steering refuses the
+    // goStudio (P-IMAGES): a turn that takes no more steering refuses the
     // handoff, as libfx/steer does, so the host runs it as the next prompt.
     const interrupts = active.steering.requestHandoffChecked(&active.cancel_flag) catch
         return state.writer.writeError(alloc, msg.id, .{

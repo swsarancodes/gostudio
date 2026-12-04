@@ -1,4 +1,4 @@
-import type { EffectDefinition } from 'powermove';
+import type { EffectDefinition } from 'gostudio';
 
 const PRE = `#version 300 es
 precision highp float;

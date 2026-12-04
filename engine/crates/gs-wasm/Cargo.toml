@@ -1,0 +1,32 @@
+[package]
+name = "gs-wasm"
+description = "The renderer's document mirror and synchronous evaluator, built for wasm32 (sections 6 and 7)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# A plain rlib: native tests, gs-cli and the native side of the bit-identity
+# check link it. The module the renderer and the headless document host load
+# is the cdylib-only gs-wasm-module crate over it, so the release profile's
+# LTO applies to it.
+
+[dependencies]
+gs-model = { path = "../gs-model", features = ["read-tracking"] }
+gs-time = { path = "../gs-time" }
+gs-eval = { path = "../gs-eval" }
+gs-edit = { path = "../gs-edit" }
+gs-expr = { path = "../gs-expr" }
+# 3D model assets (OBJ, glTF) for picks and bounds (`geometry`).
+gs-geom3d = { path = "../gs-geom3d", features = ["import"] }
+# Level 1 text layout over registry answers and subsets from main (no
+# platform registry in WebAssembly).
+gs-text = { path = "../gs-text", default-features = false }
+serde_json.workspace = true
+ryu-js.workspace = true
+
+# In the renderer `Math.pow` and `**` come from the page's own V8, so
+# expression results equal the legacy evaluator's (docs/engine/expressions.md).
+[target.'cfg(target_family = "wasm")'.dependencies]
+gs-expr = { path = "../gs-expr", features = ["js-pow"] }

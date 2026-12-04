@@ -3,14 +3,14 @@
 //! `model.ts`, `shortcuts.ts` paste/duplicate/order/split, the timeline's
 //! trims, `layer-groups.ts`).
 
-use pm_kernel::commands::keyframes::KeyframeCommand;
-use pm_kernel::commands::layers::{AddLayer, BlockLayer, LayerPatch, ParentChange, Restack};
-use pm_kernel::{
+use gs_kernel::commands::keyframes::KeyframeCommand;
+use gs_kernel::commands::layers::{AddLayer, BlockLayer, LayerPatch, ParentChange, Restack};
+use gs_kernel::{
     Command, CommandError, DocumentStore, GroupCommand, LayerCommand, Origin, TimingCommand,
     TransactionError,
 };
-use pm_model::Map;
-use pm_model::json::{Value, parse};
+use gs_model::Map;
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Test", "compId": "C1", "compName": "Main",
@@ -40,7 +40,7 @@ const PROJECT: &str = r##"{
   ]
 }"##;
 
-/// Every transform channel `PM.mkLayer` creates, filled in where the
+/// Every transform channel `GS.mkLayer` creates, filled in where the
 /// fixture leaves it out (real layers always have them).
 fn store() -> DocumentStore {
     store_with(|_| {})
@@ -99,8 +99,8 @@ fn store_with(change: impl FnOnce(&mut Value)) -> DocumentStore {
 
 fn layer(store: &DocumentStore, id: &str) -> Value {
     let root = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 
 fn ids(store: &DocumentStore) -> Vec<String> {
@@ -620,8 +620,8 @@ fn a_foreign_paste_clears_bindings_outside_the_pasted_set() {
 
 #[test]
 fn pasted_embedded_media_is_admitted_atomically_with_the_layer() {
-    use pm_kernel::commands::media::{CopiedMedia, MediaCommand};
-    use pm_kernel::project_io::{MediaEntry, MediaSource};
+    use gs_kernel::commands::media::{CopiedMedia, MediaCommand};
+    use gs_kernel::project_io::{MediaEntry, MediaSource};
     use std::sync::Arc;
 
     let mut s = store();
@@ -1094,16 +1094,16 @@ fn key_drags_restart_from_the_pointer_down_state() {
 }
 
 fn projected_anchor(s: &DocumentStore, id: &str) -> (f64, f64) {
-    let loc = pm_kernel::model::find_layer(s.root().unwrap(), id).unwrap();
+    let loc = gs_kernel::model::find_layer(s.root().unwrap(), id).unwrap();
     let snapshot = s.snapshot();
     let mut edit =
-        pm_edit::Edit::new(&snapshot.document, "C1", "C1", None, Default::default()).unwrap();
+        gs_edit::Edit::new(&snapshot.document, "C1", "C1", None, Default::default()).unwrap();
     edit.read(|scope| {
         let l = &scope.layers()[loc.index];
         let x = scope.value3d(l, "anchor.x", 0.0, 0.0)?;
         let y = scope.value3d(l, "anchor.y", 0.0, 0.0)?;
         let m = scope.plane_matrix(l, 0.0, false)?;
-        Ok(pm_eval::space3d::project_point(&m, x, y))
+        Ok(gs_eval::space3d::project_point(&m, x, y))
     })
     .unwrap()
 }
@@ -1114,7 +1114,7 @@ fn close(actual: f64, expected: f64) {
 
 #[test]
 fn anchor_align_single_off_centre_and_one_named_undo_step() {
-    use pm_kernel::{TransformCommand, commands::transform::AlignMode};
+    use gs_kernel::{TransformCommand, commands::transform::AlignMode};
     let mut s = store_with(|p| {
         let l = &mut p
             .as_object_mut()
@@ -1149,7 +1149,7 @@ fn anchor_align_single_off_centre_and_one_named_undo_step() {
 
 #[test]
 fn anchor_align_selection_left_skips_locked_and_is_idempotent() {
-    use pm_kernel::{TransformCommand, commands::transform::AlignMode};
+    use gs_kernel::{TransformCommand, commands::transform::AlignMode};
     let mut s = store();
     let original = layer(&s, "locked");
     let before_box = projected_anchor(&s, "box");
@@ -1172,7 +1172,7 @@ fn anchor_align_selection_left_skips_locked_and_is_idempotent() {
 
 #[test]
 fn anchor_align_multi_selection_centers_selection_midpoint_preserving_spacing() {
-    use pm_kernel::{TransformCommand, commands::transform::AlignMode};
+    use gs_kernel::{TransformCommand, commands::transform::AlignMode};
     let mut s = store();
     let a = projected_anchor(&s, "top");
     let b = projected_anchor(&s, "box");
@@ -1194,7 +1194,7 @@ fn anchor_align_multi_selection_centers_selection_midpoint_preserving_spacing() 
 
 #[test]
 fn new_text_centers_anchor_y_and_center_anchor_vertical_preserves_x() {
-    use pm_kernel::{LayerCommand, TransformCommand};
+    use gs_kernel::{LayerCommand, TransformCommand};
     let mut s = store();
     run(&mut s, LayerCommand::Add(Box::new(add("t1", "text"))));
     let t1 = layer(&s, "t1");
@@ -1230,7 +1230,7 @@ fn new_text_centers_anchor_y_and_center_anchor_vertical_preserves_x() {
 
 #[test]
 fn anchor_align_parent_and_child_3d_projection() {
-    use pm_kernel::{TransformCommand, commands::transform::AlignMode};
+    use gs_kernel::{TransformCommand, commands::transform::AlignMode};
     for three_d in [false, true] {
         let mut s = store_with(|p| {
             let layers = p
@@ -1277,7 +1277,7 @@ fn anchor_align_parent_and_child_3d_projection() {
 
 #[test]
 fn anchor_distribute_spaces_anchors_and_undoes_once() {
-    use pm_kernel::{TransformCommand, commands::transform::Spread};
+    use gs_kernel::{TransformCommand, commands::transform::Spread};
     let mut s = store();
     let original = layer(&s, "top");
     run(
@@ -1299,7 +1299,7 @@ fn anchor_distribute_spaces_anchors_and_undoes_once() {
 
 #[test]
 fn anchor_align_all_edges_centres_and_group_anchor() {
-    use pm_kernel::{TransformCommand, commands::transform::AlignMode};
+    use gs_kernel::{TransformCommand, commands::transform::AlignMode};
     for (mode, expected, horizontal) in [
         (AlignMode::Left, 0., true),
         (AlignMode::Right, 200., true),
@@ -1342,7 +1342,7 @@ fn anchor_align_all_edges_centres_and_group_anchor() {
 
 #[test]
 fn anchor_distribute_parented_3d_on_both_axes() {
-    use pm_kernel::{TransformCommand, commands::transform::Spread};
+    use gs_kernel::{TransformCommand, commands::transform::Spread};
     for horizontal in [true, false] {
         let mut s = store_with(|p| {
             let layers = p
@@ -1435,7 +1435,7 @@ fn delete_groups_overlaps_different_parents_and_precomp_restore_in_one_undo() {
         );
         for id in &targets {
             assert!(
-                pm_kernel::model::find_layer(s.root().unwrap(), id).is_none(),
+                gs_kernel::model::find_layer(s.root().unwrap(), id).is_none(),
                 "{id} survived {targets:?}"
             );
         }
@@ -1572,10 +1572,10 @@ fn timing_fixture(kind: &str, remap: bool) -> DocumentStore {
 }
 
 fn timing_sample(s: &DocumentStore, id: &str, t: f64) -> (f64, f64) {
-    let doc = pm_model::Document::from_root(Some(s.root().unwrap().clone()), s.revision());
-    let comp = pm_eval::Comp::resolve(&doc, "C1").unwrap();
-    let mut ev = pm_eval::Evaluator::new();
-    let mut scope = pm_eval::Scope::open(&mut ev, &comp);
+    let doc = gs_model::Document::from_root(Some(s.root().unwrap().clone()), s.revision());
+    let comp = gs_eval::Comp::resolve(&doc, "C1").unwrap();
+    let mut ev = gs_eval::Evaluator::new();
+    let mut scope = gs_eval::Scope::open(&mut ev, &comp);
     let l = comp
         .layers()
         .iter()
@@ -1772,17 +1772,17 @@ fn comparable_comp(mut comp: Value) -> Value {
 
 #[test]
 fn split_and_trim_render_identical_frames_around_cut_headlessly() {
-    use pm_protocol::{
+    use gs_protocol::{
         color::Precision,
         common::{Size, Ticks},
     };
-    use pm_render::{MapResolver, RenderRequest, Renderer};
+    use gs_render::{MapResolver, RenderRequest, Renderer};
     let temp = tempfile::tempdir().unwrap();
     let video = temp.path().join("frames.mp4");
     let image = temp.path().join("still.png");
-    let ffmpeg = std::path::PathBuf::from(std::env::var_os("PM_FFMPEG_DIR").unwrap_or_else(|| {
+    let ffmpeg = std::path::PathBuf::from(std::env::var_os("GS_FFMPEG_DIR").unwrap_or_else(|| {
         std::path::PathBuf::from(std::env::var_os("HOME").unwrap())
-            .join("Library/Caches/powermove-engine/ffmpeg/out")
+            .join("Library/Caches/gostudio-engine/ffmpeg/out")
             .into_os_string()
     }))
     .join("bin/ffmpeg");
@@ -1906,12 +1906,12 @@ fn split_and_trim_render_identical_frames_around_cut_headlessly() {
         let mut s = DocumentStore::new_untitled(p);
         let before_split = s.root().unwrap().to_value();
         let mut render = |s: &DocumentStore, t: f64| {
-            let doc = pm_model::Document::from_root(Some(s.root().unwrap().clone()), s.revision());
+            let doc = gs_model::Document::from_root(Some(s.root().unwrap().clone()), s.revision());
             let frame = renderer
                 .render(
                     &doc,
                     "C1",
-                    Ticks::new((t * pm_time::TICKS_PER_SECOND as f64).round() as i64).unwrap(),
+                    Ticks::new((t * gs_time::TICKS_PER_SECOND as f64).round() as i64).unwrap(),
                     &request,
                     &resolver,
                 )
@@ -2090,7 +2090,7 @@ fn g3_speed_two_trim_has_half_the_source_handle_length() {
     let mut s = store();
     run(
         &mut s,
-        pm_kernel::ContentCommand::Set {
+        gs_kernel::ContentCommand::Set {
             layer_id: "clip".into(),
             patch: [("speed".into(), Value::from(2.0))].into_iter().collect(),
             time: 0.0,
@@ -2122,8 +2122,8 @@ fn g3_speed_ripples_only_its_track_and_undo_restores_everything() {
         );
         run(&mut s, LayerCommand::Set { layer_id: "bottom".into(), patch: LayerPatch { from: Some(6.), ..Default::default() } });
         run(&mut s, TimingCommand::PinTracks { lanes: vec![("clip".into(), 0), ("top".into(), 0), ("bottom".into(), 1)] });
-        let mut state = pm_kernel::state::StateSnapshot::default();
-        let mut ui = pm_kernel::state::UiState::default();
+        let mut state = gs_kernel::state::StateSnapshot::default();
+        let mut ui = gs_kernel::state::UiState::default();
         ui.timeline = parse(if tracks {
             r#"{"mode":"tracks"}"#
         } else {
@@ -2134,9 +2134,9 @@ fn g3_speed_ripples_only_its_track_and_undo_restores_everything() {
         s.set_runtime_state_for_project("P", state, None);
         let before = s.root().unwrap().to_value();
         let speed: Command = if property {
-            pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new("clip", "c.speed", 2.0, 0.0)).into()
+            gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new("clip", "c.speed", 2.0, 0.0)).into()
         } else {
-            pm_kernel::ContentCommand::Set { layer_id: "clip".into(), patch: [("speed".into(), Value::from(2.0))].into_iter().collect(), time: 0.0 }.into()
+            gs_kernel::ContentCommand::Set { layer_id: "clip".into(), patch: [("speed".into(), Value::from(2.0))].into_iter().collect(), time: 0.0 }.into()
         };
         run(&mut s, speed);
         assert_eq!(num(&layer(&s, "clip"), &["from"]), 2.);
@@ -2154,7 +2154,7 @@ fn g3_speed_ripples_only_its_track_and_undo_restores_everything() {
 #[test]
 fn g3_intentional_time_remaps_keep_their_authored_length() {
     let mut s = store();
-    run(&mut s, pm_kernel::ContentCommand::Set { layer_id: "clip".into(), patch: [("timeRemap".into(), Value::from(true))].into_iter().collect(), time: 0.0 });
+    run(&mut s, gs_kernel::ContentCommand::Set { layer_id: "clip".into(), patch: [("timeRemap".into(), Value::from(true))].into_iter().collect(), time: 0.0 });
     run(&mut s, TimingCommand::TrimOut { layer_ids: vec!["clip".into()], time: 20.0 });
     assert_eq!(num(&layer(&s, "clip"), &["dur"]), 18.0);
 }
@@ -2182,7 +2182,7 @@ fn enabling_three_d_initializes_missing_channels_and_depth_affects_projection() 
 
     run(
         &mut store,
-        pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+        gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
             "box",
             "position.z",
             100.,

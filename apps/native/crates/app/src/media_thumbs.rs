@@ -18,7 +18,7 @@ use std::{
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = WIDTH * 9 / 16;
 /// The picture a cached file is made with: a change of recipe makes them again.
-const RECIPE: &str = "powermove media thumbnail 2";
+const RECIPE: &str = "gostudio media thumbnail 2";
 /// At most this many made at once.
 const AT_ONCE: usize = 2;
 
@@ -65,7 +65,7 @@ pub fn make_attachment(
 ) -> Option<(String, PathBuf)> {
     const EDGE: usize = ATTACHMENT_THUMB_EDGE;
     let meta = std::fs::metadata(path).ok()?;
-    let mut hash = blake3::Hasher::new_derive_key("powermove attachment thumbnail 1");
+    let mut hash = blake3::Hasher::new_derive_key("gostudio attachment thumbnail 1");
     hash.update(path.as_os_str().as_encoded_bytes());
     hash.update(&meta.len().to_le_bytes());
     hash.update(
@@ -119,13 +119,13 @@ pub fn make_attachment(
         }
         cropped
     } else {
-        let pool = pm_media::pool::FramePool::new(0);
-        let still = pm_media::image::imageio::read_preview(path, &pool, (EDGE * 4) as u32).ok()?;
+        let pool = gs_media::pool::FramePool::new(0);
+        let still = gs_media::image::imageio::read_preview(path, &pool, (EDGE * 4) as u32).ok()?;
         let (w, h) = (still.frame.format.width, still.frame.format.height);
         if w == 0 || h == 0 {
             return None;
         }
-        let unit = pm_media::image::imageio::rgba_unit(&still.frame).ok()?;
+        let unit = gs_media::image::imageio::rgba_unit(&still.frame).ok()?;
         let side = w.min(h);
         let (ox, oy) = ((w - side) / 2, (h - side) / 2);
         let mut rgba = Vec::with_capacity(EDGE * EDGE * 4);
@@ -328,7 +328,7 @@ pub fn make(dir: &Path, item: &Item, ffmpeg: Option<&Path>) -> Option<(String, P
     let staged = dir.join(format!(".{digest}.{}.png", std::process::id()));
     let rgba = match item.kind.as_str() {
         "audio" => waveform(&item.path)?,
-        _ => match pm_media::image::sequence::Manifest::read(&item.path) {
+        _ => match gs_media::image::sequence::Manifest::read(&item.path) {
             Ok(Some(sequence)) => {
                 let first = (sequence.first..=sequence.last)
                     .map(|n| sequence.file(n))
@@ -376,10 +376,10 @@ fn svg_rgba(path: &Path, max_edge: u32) -> Option<(usize, usize, Vec<u8>)> {
         use std::io::Read;
         std::fs::File::open(path).ok()?.read(&mut head).ok()?
     };
-    if pm_media::image::sniff(&head[..n]) != pm_media::image::ImageFormat::Svg {
+    if gs_media::image::sniff(&head[..n]) != gs_media::image::ImageFormat::Svg {
         return None;
     }
-    let doc = pm_media::image::svg::SvgDocument::open(path).ok()?;
+    let doc = gs_media::image::svg::SvgDocument::open(path).ok()?;
     let (sw, sh) = doc.size();
     if !sw.is_finite() || !sh.is_finite() || sw <= 0. || sh <= 0. {
         return None;
@@ -387,9 +387,9 @@ fn svg_rgba(path: &Path, max_edge: u32) -> Option<(usize, usize, Vec<u8>)> {
     let scale = f64::from(max_edge) / sw.max(sh);
     let w = (sw * scale).round().clamp(1., f64::from(max_edge)) as u32;
     let h = (sh * scale).round().clamp(1., f64::from(max_edge)) as u32;
-    let pool = pm_media::pool::FramePool::new(0);
+    let pool = gs_media::pool::FramePool::new(0);
     let still = doc.render(w, h, &pool).ok()?;
-    let unit = pm_media::image::imageio::rgba_unit(&still.frame).ok()?;
+    let unit = gs_media::image::imageio::rgba_unit(&still.frame).ok()?;
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     for px in unit.chunks_exact(4) {
         let a = px[3].clamp(0., 1.);
@@ -411,11 +411,11 @@ fn still(path: &Path, ffmpeg: Option<&Path>) -> Option<Picture> {
     if let Some((w, h, rgba)) = svg_rgba(path, WIDTH) {
         return Some(fitted(w, h, &rgba));
     }
-    let pool = pm_media::pool::FramePool::new(0);
-    match pm_media::image::imageio::read_preview(path, &pool, WIDTH) {
+    let pool = gs_media::pool::FramePool::new(0);
+    match gs_media::image::imageio::read_preview(path, &pool, WIDTH) {
         Ok(still) => {
             let (w, h) = (still.frame.format.width, still.frame.format.height);
-            let unit = pm_media::image::imageio::rgba_unit(&still.frame).ok()?;
+            let unit = gs_media::image::imageio::rgba_unit(&still.frame).ok()?;
             let rgba: Vec<u8> = unit
                 .iter()
                 .map(|v| (v.clamp(0., 1.) * 255.).round() as u8)
@@ -443,7 +443,7 @@ fn frame(path: &Path, at: f64, ffmpeg: Option<&Path>) -> Option<Picture> {
     }
     // The scaled size from the byte count and the aspect FFmpeg kept.
     let pixels = out.stdout.len() / 4;
-    let probe = pm_media::probe::probe(path).ok()?;
+    let probe = gs_media::probe::probe(path).ok()?;
     let video = probe.probe.video.as_ref()?;
     let aspect = video.width as f64 / video.height.max(1) as f64;
     let w = ((pixels as f64 * aspect).sqrt().round() as usize).max(1);
@@ -497,17 +497,17 @@ fn fitted_into(picture: &Picture, w: usize, h: usize) -> Picture {
 /// under it (a maximum over many peaks reads as a solid block for music),
 /// leaving the top clear for the duration badge.
 fn waveform(path: &Path) -> Option<Picture> {
-    let (envelope, _) = pm_audio::waveform::clip_envelope(
+    let (envelope, _) = gs_audio::waveform::clip_envelope(
         path,
         &[None],
-        pm_media::clip::ClipTiming::Presentation,
+        gs_media::clip::ClipTiming::Presentation,
         100.,
     )
     .ok()?;
     if envelope.is_empty() {
         return None;
     }
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let ground = tokens.colors.labels.green;
     let bar = tokens.colors.success;
     let rgb = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
@@ -665,7 +665,7 @@ mod tests {
 /// imports write it (`kind`) or as older projects have it (`type`), and a
 /// video's poster time from its length (`dur`): v1.2.0's, a tenth in, at
 /// most half a second.
-fn item_of(id: &str, record: &pm_model::doc::Node, path: PathBuf) -> Option<Item> {
+fn item_of(id: &str, record: &gs_model::doc::Node, path: PathBuf) -> Option<Item> {
     let text = |key: &str| {
         record
             .get(key)
@@ -687,8 +687,8 @@ fn item_of(id: &str, record: &pm_model::doc::Node, path: PathBuf) -> Option<Item
 #[cfg(test)]
 mod item_tests {
     use super::*;
-    fn node(json: &str) -> pm_model::doc::Node {
-        pm_model::doc::Node::from_value(pm_model::json::parse(json).unwrap(), 1)
+    fn node(json: &str) -> gs_model::doc::Node {
+        gs_model::doc::Node::from_value(gs_model::json::parse(json).unwrap(), 1)
     }
     /// Assets of both shapes get thumbnails: imported (`kind`, `dur`) and
     /// from older projects (`type`); compositions and models do not.
@@ -737,7 +737,7 @@ impl crate::session::Controller {
             return;
         }
         self.thumbs.inputs = Some(stamp);
-        let pm_model::doc::NodeKind::Object(assets) = assets.kind() else {
+        let gs_model::doc::NodeKind::Object(assets) = assets.kind() else {
             return;
         };
         let items: Vec<Item> = assets

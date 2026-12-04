@@ -3,12 +3,12 @@
 //! to replay it. Synthetic projects only.
 mod common;
 use common::TempDir;
-use pm_kernel::{journal, persistence::DiskFormat, session::*, *};
-use pm_model::Value;
+use gs_kernel::{journal, persistence::DiskFormat, session::*, *};
+use gs_model::Value;
 use std::path::Path;
 
 fn value() -> Value {
-    pm_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
+    gs_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
 }
 fn config(root: &Path) -> KernelConfig {
     KernelConfig {
@@ -38,7 +38,7 @@ fn rename(k: &mut Kernel, id: &str, name: &str) {
                     label: Some("Rename".into()),
                     body: vec![
                         CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some(name.into()),
                                 ..Default::default()
                             }),
@@ -68,7 +68,7 @@ fn widen(k: &mut Kernel, id: &str, width: f64) {
                     label: Some("Width".into()),
                     body: vec![
                         CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 width: Some(width),
                                 ..Default::default()
                             }),
@@ -90,7 +90,7 @@ fn widen(k: &mut Kernel, id: &str, width: f64) {
 }
 fn width(k: &Kernel, id: &str) -> f64 {
     let root = k.project(id).unwrap().store().root().unwrap().to_value();
-    pm_model::canonical::realize_project(root)
+    gs_model::canonical::realize_project(root)
         .get("w")
         .and_then(Value::as_f64)
         .unwrap()
@@ -169,9 +169,9 @@ fn copies(root: &TempDir) -> Vec<String> {
     found
 }
 
-/// Saves a new project as `project.pmv` under `root`.
+/// Saves a new project as `project.gsv` under `root`.
 fn saved_file(root: &TempDir, project: Value) -> std::path::PathBuf {
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let mut store = DocumentStore::new_untitled(project);
     common::save_as(&mut store, &path).unwrap();
     path
@@ -346,7 +346,7 @@ fn an_upgraded_open_killed_before_its_first_checkpoint_recovers() {
     let mut p = value();
     p.as_object_mut().unwrap().insert(
         "layers",
-        pm_model::json::parse(r#"[{"id":"M","type":"shape","name":"Model","from":0,"dur":1,"on":true,"p":{},"d":{"definition":"powermove.3d.obj-model"},"fx":[]}]"#).unwrap(),
+        gs_model::json::parse(r#"[{"id":"M","type":"shape","name":"Model","from":0,"dur":1,"on":true,"p":{},"d":{"definition":"gostudio.3d.obj-model"},"fx":[]}]"#).unwrap(),
     );
     let path = saved_file(&root, p);
     {
@@ -438,7 +438,7 @@ fn unrecoverable_work_is_described_and_kept() {
 /// own history holds one undone step (its redo), `name` set and taken back.
 fn other_writers_file(path: &Path, from: &Path) {
     let mut store =
-        DocumentStore::open(pm_kernel::project_io::open_project(from, Default::default()).unwrap());
+        DocumentStore::open(gs_kernel::project_io::open_project(from, Default::default()).unwrap());
     store
         .execute(
             Command::SetLayerName {
@@ -448,15 +448,15 @@ fn other_writers_file(path: &Path, from: &Path) {
             Origin::Interface,
         )
         .ok();
-    let comp = pm_kernel::CompCommand::Set {
-        patch: Box::new(pm_kernel::commands::comps::CompPatch {
+    let comp = gs_kernel::CompCommand::Set {
+        patch: Box::new(gs_kernel::commands::comps::CompPatch {
             name: Some("Their edit".into()),
             ..Default::default()
         }),
     };
     store.execute(comp.into(), Origin::Interface).unwrap();
     store.undo().unwrap();
-    let other = path.with_extension("other.pmv");
+    let other = path.with_extension("other.gsv");
     common::save_as(&mut store, &other).unwrap();
     drop(store);
     std::fs::rename(&other, path).unwrap();
@@ -479,7 +479,7 @@ fn an_inherited_base_needs_the_history_it_had() {
         rename(&mut k, &id, &format!("Edit {round}"));
         k.durability_barrier().unwrap();
     }
-    let original = root.path("original-copy.pmv");
+    let original = root.path("original-copy.gsv");
     std::fs::copy(&path, &original).unwrap();
     other_writers_file(&path, &original);
     let mut k = kernel(&root.0);
@@ -614,7 +614,7 @@ fn open_saved_version_keeps_what_the_set_aside_session_needs() {
         .unwrap()
         .1
         .replace("\"b\":", "\"b\":9");
-    let sum = &pm_model::hash::sha256_hex(json.as_bytes())[..16];
+    let sum = &gs_model::hash::sha256_hex(json.as_bytes())[..16];
     lines[rev] = format!("{sum} {json}");
     std::fs::write(&segment, lines.join("\n") + "\n").unwrap();
     let mut k = kernel(&root.0);
@@ -756,7 +756,7 @@ fn a_continued_session_matches_only_its_own_bases() {
     }
     kill_before_first_checkpoint(&folder);
     kept.put_back();
-    let original = root.path("original-copy.pmv");
+    let original = root.path("original-copy.gsv");
     std::fs::copy(&path, &original).unwrap();
     other_writers_file(&path, &original);
     let mut k = kernel(&root.0);
@@ -782,14 +782,14 @@ fn a_project_opened_as_a_copy_recovers_on_the_next_open() {
     let orig = TempDir::new("copy-source");
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
         let mut project = value();
         let o = project.as_object_mut().unwrap();
         o.insert("id", Value::from("sync"));
         o.insert("name", Value::from("Sync — Native"));
-        let meta = pm_model::json::parse(&format!(
+        let meta = gs_model::json::parse(&format!(
             r#"{{"file":{{"path":"{}"}}}}"#,
-            root.path("gone/Sync.pmv").display()
+            root.path("gone/Sync.gsv").display()
         ))
         .unwrap();
         w.save_project("sync", project, Value::Null, Value::Null, meta)
@@ -816,7 +816,7 @@ fn a_project_opened_as_a_copy_recovers_on_the_next_open() {
             panic!("not opened")
         };
         assert!(
-            matches!(decision, pm_kernel::locks::OpenDecision::AsCopy(_)),
+            matches!(decision, gs_kernel::locks::OpenDecision::AsCopy(_)),
             "{decision:?}"
         );
         rename(&mut k, &session.project, "Before saving");
@@ -896,14 +896,14 @@ fn a_project_opened_as_a_copy_reopens_with_its_saved_edits() {
     let orig = TempDir::new("copy-source");
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
         let mut project = value();
         let o = project.as_object_mut().unwrap();
         o.insert("id", Value::from("sync"));
         o.insert("name", Value::from("Sync — Native"));
-        let meta = pm_model::json::parse(&format!(
+        let meta = gs_model::json::parse(&format!(
             r#"{{"file":{{"path":"{}"}}}}"#,
-            root.path("gone/Sync.pmv").display()
+            root.path("gone/Sync.gsv").display()
         ))
         .unwrap();
         w.save_project("sync", project, Value::Null, Value::Null, meta)
@@ -926,13 +926,13 @@ fn a_project_opened_as_a_copy_reopens_with_its_saved_edits() {
             panic!("not opened")
         };
         assert!(
-            matches!(decision, pm_kernel::locks::OpenDecision::AsCopy(_)),
+            matches!(decision, gs_kernel::locks::OpenDecision::AsCopy(_)),
             "{decision:?}"
         );
         session
     };
     let entries = || {
-        let mut rows: Vec<String> = pm_kernel::library::LibraryStore::open(&root.0)
+        let mut rows: Vec<String> = gs_kernel::library::LibraryStore::open(&root.0)
             .projects()
             .unwrap()
             .into_iter()
@@ -1044,14 +1044,14 @@ fn a_duplicated_copy_does_not_take_over_its_project() {
     let orig = TempDir::new("copy-source");
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&orig.0, DiskFormat::V1_2, None).unwrap();
         let mut project = value();
         let o = project.as_object_mut().unwrap();
         o.insert("id", Value::from("sync"));
         o.insert("name", Value::from("Sync — Native"));
-        let meta = pm_model::json::parse(&format!(
+        let meta = gs_model::json::parse(&format!(
             r#"{{"file":{{"path":"{}"}}}}"#,
-            root.path("gone/Sync.pmv").display()
+            root.path("gone/Sync.gsv").display()
         ))
         .unwrap();
         w.save_project("sync", project, Value::Null, Value::Null, meta)
@@ -1081,7 +1081,7 @@ fn a_duplicated_copy_does_not_take_over_its_project() {
     };
     let mut k = kernel(&root.0);
     edit(&mut k, "sync", 400.);
-    let copy = pm_kernel::library::LibraryStore::open(&root.0)
+    let copy = gs_kernel::library::LibraryStore::open(&root.0)
         .projects()
         .unwrap()
         .into_iter()
@@ -1115,7 +1115,7 @@ fn a_closed_project_is_renamed_unless_it_has_unsaved_work() {
     let root = TempDir::new("rename-closed");
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
         let mut project = value();
         project
             .as_object_mut()
@@ -1143,7 +1143,7 @@ fn a_closed_project_is_renamed_unless_it_has_unsaved_work() {
         .unwrap()
     };
     let row_name = || {
-        pm_kernel::library::LibraryStore::open(&root.0)
+        gs_kernel::library::LibraryStore::open(&root.0)
             .projects()
             .unwrap()
             .into_iter()
@@ -1200,7 +1200,7 @@ fn a_rename_keeps_the_projects_place_and_date() {
     let root = TempDir::new("rename-place");
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
         for id in ["film", "reel"] {
             let mut project = value();
             project
@@ -1212,7 +1212,7 @@ fn a_rename_keeps_the_projects_place_and_date() {
         }
     }
     let rows = || {
-        pm_kernel::library::LibraryStore::open(&root.0)
+        gs_kernel::library::LibraryStore::open(&root.0)
             .projects()
             .unwrap()
             .into_iter()
@@ -1221,7 +1221,7 @@ fn a_rename_keeps_the_projects_place_and_date() {
     };
     let before = rows();
     assert_eq!(before[0].0, "reel");
-    let store = || pm_kernel::library::LibraryStore::open(&root.0);
+    let store = || gs_kernel::library::LibraryStore::open(&root.0);
     let body = || std::fs::read(store().dir().join("project.film.json")).unwrap();
     let saved = body();
     std::thread::sleep(std::time::Duration::from_millis(5));
@@ -1310,7 +1310,7 @@ fn a_rename_keeps_the_projects_place_and_date() {
 fn a_body_saved_in_the_trash_names_its_row_and_takes_off_a_renames_mark() {
     let root = TempDir::new("rename-trash");
     let writer = || {
-        pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap()
+        gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap()
     };
     let named = |name: &str| {
         let mut project = value();
@@ -1363,11 +1363,11 @@ fn a_body_saved_in_the_trash_names_its_row_and_takes_off_a_renames_mark() {
 /// is gone (an earlier copy's file): the project has a body of its own, so it
 /// is a library project, and it opens as a copy (its file is offline).
 fn offline_file(root: &Path) -> Value {
-    let store = pm_kernel::library::LibraryStore::open(root).dir().to_path_buf();
-    let path = store.parent().unwrap().join("recovery-files").join("film.pmv");
-    let mut file = pm_model::json::Map::new();
+    let store = gs_kernel::library::LibraryStore::open(root).dir().to_path_buf();
+    let path = store.parent().unwrap().join("recovery-files").join("film.gsv");
+    let mut file = gs_model::json::Map::new();
     file.insert("path", Value::from(path.to_string_lossy().into_owned()));
-    let mut meta = pm_model::json::Map::new();
+    let mut meta = gs_model::json::Map::new();
     meta.insert("file", Value::Object(file));
     Value::Object(meta)
 }
@@ -1379,7 +1379,7 @@ fn offline_file(root: &Path) -> Value {
 /// is saved by the quit, and the next open asks nothing.
 #[test]
 fn a_quit_folds_in_nothing_the_person_did_not_choose() {
-    let library = |root: &Path| pm_kernel::library::LibraryStore::open(root);
+    let library = |root: &Path| gs_kernel::library::LibraryStore::open(root);
     let rows = |root: &Path| {
         library(root)
             .projects()
@@ -1402,7 +1402,7 @@ fn a_quit_folds_in_nothing_the_person_did_not_choose() {
     // A saved project with work a killed session left: widened to 640.
     let killed = |name: &str| {
         let root = TempDir::new(name);
-        pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
+        gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
             .unwrap()
             .save_project(
                 "film",
@@ -1434,7 +1434,7 @@ fn a_quit_folds_in_nothing_the_person_did_not_choose() {
     ] {
         let root = killed(case);
         {
-            let w = pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
+            let w = gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
                 .unwrap();
             if change == "file" {
                 w.set("projectMeta.film", offline_file(&root.0)).unwrap();
@@ -1488,17 +1488,17 @@ fn a_quit_folds_in_nothing_the_person_did_not_choose() {
 #[test]
 fn an_offline_project_opens_as_itself_and_an_earlier_copy_is_reopened() {
     let root = TempDir::new("offline-open");
-    let store = pm_kernel::library::LibraryStore::open(&root.0).dir().to_path_buf();
+    let store = gs_kernel::library::LibraryStore::open(&root.0).dir().to_path_buf();
     let save = |id: &str, meta: Value| {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
         let mut p = value();
         p.as_object_mut().unwrap().insert("id", Value::from(id));
         w.save_project(id, p, Value::Null, Value::Null, meta).unwrap();
         w.flush().unwrap();
     };
     let ids = || {
-        pm_kernel::library::LibraryStore::open(&root.0)
+        gs_kernel::library::LibraryStore::open(&root.0)
             .projects()
             .unwrap()
             .into_iter()
@@ -1550,22 +1550,22 @@ fn an_offline_project_opens_as_itself_and_an_earlier_copy_is_reopened() {
     // recorded under the store folder's name) reopens that copy, where its
     // work went.
     save("film", offline_file(&root.0));
-    let hash = pm_kernel::base_hash_of(
-        &pm_kernel::library::LibraryStore::open(&root.0)
+    let hash = gs_kernel::base_hash_of(
+        &gs_kernel::library::LibraryStore::open(&root.0)
             .load("film")
             .unwrap()
             .unwrap()
             .project,
     );
-    let record = pm_model::json::parse(&format!(
+    let record = gs_model::json::parse(&format!(
         r#"{{"copyOf":{{"entry":"film","library":{},"reason":"OfflineFile","source":{{"hash":"{hash}"}}}}}}"#,
-        pm_model::json::to_canonical_string(&Value::from(store.to_string_lossy().into_owned())),
+        gs_model::json::to_canonical_string(&Value::from(store.to_string_lossy().into_owned())),
     ))
     .unwrap();
     // The copy holds work of its own (wider: 700), as an edited copy does.
     {
         let w =
-            pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None).unwrap();
         let mut p = value();
         let m = p.as_object_mut().unwrap();
         m.insert("id", Value::from("copyold"));
@@ -1629,7 +1629,7 @@ fn an_offline_project_opens_as_itself_and_an_earlier_copy_is_reopened() {
 fn a_file_entry_whose_file_is_gone_asks_before_recovering_its_work() {
     for decision in [RecoveryDecision::Discard, RecoveryDecision::Recover] {
         let root = TempDir::new(&format!("file-gone-{decision:?}"));
-        let path = root.path("Film.pmv");
+        let path = root.path("Film.gsv");
         {
             let mut k = kernel(&root.0);
             let mut project = value();
@@ -1655,7 +1655,7 @@ fn a_file_entry_whose_file_is_gone_asks_before_recovering_its_work() {
         }
         std::fs::remove_file(&path).unwrap();
         let ids = || {
-            pm_kernel::library::LibraryStore::open(&root.0)
+            gs_kernel::library::LibraryStore::open(&root.0)
                 .projects()
                 .unwrap()
                 .into_iter()

@@ -1,7 +1,7 @@
 //! Hostile project inputs, generated from the public engine corpus
-//! (`engine/crates/pm-model/tests/fixtures/corpus`). Nothing generated is
+//! (`engine/crates/gs-model/tests/fixtures/corpus`). Nothing generated is
 //! committed: `hostile_open` builds the cases in memory, and
-//! `PM_HOSTILE_OUT=<dir> cargo test -p pm-kernel --test hostile_open write_corpus -- --ignored`
+//! `GS_HOSTILE_OUT=<dir> cargo test -p gs-kernel --test hostile_open write_corpus -- --ignored`
 //! writes them to a folder for the real-app pass (`scripts/stability/open-all.py`).
 #![allow(dead_code)]
 
@@ -34,7 +34,7 @@ pub struct Case {
 
 pub fn corpus_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../../engine/crates/pm-model/tests/fixtures/corpus")
+        .join("../../../../engine/crates/gs-model/tests/fixtures/corpus")
 }
 
 /// The public corpus projects, sorted by name.
@@ -402,15 +402,15 @@ fn targeted(seed: &Value) -> Vec<(&'static str, Value)> {
     out
 }
 
-/// PMV3: magic, little-endian u32 header length, header JSON, media bytes.
-fn pmv3(document: &[u8]) -> Vec<u8> {
+/// GSV3: magic, little-endian u32 header length, header JSON, media bytes.
+fn gsv3(document: &[u8]) -> Vec<u8> {
     let header = [
         b"{\"document\":".as_slice(),
         document,
         b",\"media\":[]}".as_slice(),
     ]
     .concat();
-    let mut out = b"PMV3\n".to_vec();
+    let mut out = b"GSV3\n".to_vec();
     out.extend_from_slice(&(header.len() as u32).to_le_bytes());
     out.extend_from_slice(&header);
     out
@@ -423,13 +423,13 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// PMV4 as `generate-portable.py` writes it, with optional damage.
-fn pmv4(
+/// GSV4 as `generate-portable.py` writes it, with optional damage.
+fn gsv4(
     document: &[u8],
     media: &[(&str, &[u8])],
     index_patch: Option<&dyn Fn(&mut Value)>,
 ) -> Vec<u8> {
-    let mut body = b"PMV4\n".to_vec();
+    let mut body = b"GSV4\n".to_vec();
     body.extend_from_slice(document);
     let mut records = vec![];
     for (id, data) in media {
@@ -447,7 +447,7 @@ fn pmv4(
     let index = serde_json::to_vec(&index).unwrap();
     let mut out = body.clone();
     out.extend_from_slice(&index);
-    out.extend_from_slice(b"PMV4END\n");
+    out.extend_from_slice(b"GSV4END\n");
     out.extend_from_slice(&(body.len() as f64).to_le_bytes());
     out.extend_from_slice(&(index.len() as u32).to_le_bytes());
     out.extend_from_slice(&[0u8; 12]);
@@ -509,32 +509,32 @@ pub fn cases(random_per_seed: usize) -> Vec<Case> {
         "[".repeat(100_000).into_bytes(),
     ));
     // Containers.
-    out.push(file("pmv3-magic-only".into(), b"PMV3\n".to_vec()));
-    out.push(file("pmv4-magic-only".into(), b"PMV4\n".to_vec()));
-    let mut liar = b"PMV3\n".to_vec();
+    out.push(file("gsv3-magic-only".into(), b"GSV3\n".to_vec()));
+    out.push(file("gsv4-magic-only".into(), b"GSV4\n".to_vec()));
+    let mut liar = b"GSV3\n".to_vec();
     liar.extend_from_slice(&u32::MAX.to_le_bytes());
     liar.extend_from_slice(b"{}");
-    out.push(file("pmv3-header-length-lies".into(), liar));
-    out.push(file("pmv3-ok".into(), pmv3(&small)));
+    out.push(file("gsv3-header-length-lies".into(), liar));
+    out.push(file("gsv3-ok".into(), gsv3(&small)));
     out.push(file(
-        "pmv4-ok".into(),
-        pmv4(&small, &[("m", b"bytes")], None),
+        "gsv4-ok".into(),
+        gsv4(&small, &[("m", b"bytes")], None),
     ));
-    let mut bad = pmv4(&small, &[], None);
+    let mut bad = gsv4(&small, &[], None);
     let n = bad.len();
     bad[n - 1] ^= 0xFF;
-    out.push(file("pmv4-bad-index-checksum".into(), bad));
+    out.push(file("gsv4-bad-index-checksum".into(), bad));
     out.push(file(
-        "pmv4-bad-document-checksum".into(),
-        pmv4(
+        "gsv4-bad-document-checksum".into(),
+        gsv4(
             &small,
             &[],
             Some(&|i: &mut Value| i["document"]["sha256"] = json!("0".repeat(64))),
         ),
     ));
     out.push(file(
-        "pmv4-media-out-of-range".into(),
-        pmv4(
+        "gsv4-media-out-of-range".into(),
+        gsv4(
             &small,
             &[("m", b"bytes")],
             Some(&|i: &mut Value| {
@@ -544,16 +544,16 @@ pub fn cases(random_per_seed: usize) -> Vec<Case> {
         ),
     ));
     out.push(file(
-        "pmv4-media-checksum-wrong".into(),
-        pmv4(
+        "gsv4-media-checksum-wrong".into(),
+        gsv4(
             &small,
             &[("m", b"bytes")],
             Some(&|i: &mut Value| i["media"][0]["sha256"] = json!("f".repeat(64))),
         ),
     ));
     out.push(file(
-        "pmv4-many-media".into(),
-        pmv4(
+        "gsv4-many-media".into(),
+        gsv4(
             &small,
             &[],
             Some(&|i: &mut Value| {
@@ -565,9 +565,9 @@ pub fn cases(random_per_seed: usize) -> Vec<Case> {
             }),
         ),
     ));
-    let whole = pmv4(&small, &[("m", &[7u8; 4096])], None);
+    let whole = gsv4(&small, &[("m", &[7u8; 4096])], None);
     for cut in [6, whole.len() / 2, whole.len() - 1] {
-        out.push(file(format!("pmv4-truncated-{cut}"), whole[..cut].to_vec()));
+        out.push(file(format!("gsv4-truncated-{cut}"), whole[..cut].to_vec()));
     }
     // Per corpus project.
     for (si, (seed_name, seed)) in seeds().iter().enumerate() {
@@ -619,11 +619,11 @@ pub fn cases(random_per_seed: usize) -> Vec<Case> {
     out
 }
 
-/// Materializes a case at `dir/<name>.pmv`; returns its path. A
+/// Materializes a case at `dir/<name>.gsv`; returns its path. A
 /// `Directory`/`Fifo`/`Missing` case gets that shape instead of a file.
 pub fn write(case: &Case, dir: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let path = dir.join(format!("{}.pmv", case.name));
+    let path = dir.join(format!("{}.gsv", case.name));
     match &case.shape {
         Shape::File(b) => std::fs::write(&path, b).unwrap(),
         Shape::Unreadable(b) => {

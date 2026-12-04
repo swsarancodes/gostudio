@@ -6,14 +6,14 @@
 use super::{GizmoSurface, Job, ViewFrame, set};
 use crate::gizmo_layer::{Mark, Shape};
 use gpui::*;
-use pm_engine_service::{OverlayLine, studio::FreeView};
-use pm_kernel::{Caller, Command, Request, Scene3dCommand, SelectionCall};
-use pm_panel_studio3d::viewport::{Eye, Item, Scene};
-use pm_scene3d::navigation::{
+use gs_engine_service::{OverlayLine, studio::FreeView};
+use gs_kernel::{Caller, Command, Request, Scene3dCommand, SelectionCall};
+use gs_panel_studio3d::viewport::{Eye, Item, Scene};
+use gs_scene3d::navigation::{
     Lens, ORBIT_STEP, Pose as View, Side, Vec3, add, cross, dolly, dot, length, mul, normalize,
     orbit, orbit_by, pan, side_view, sub, zoom_step,
 };
-use pm_scene3d::schema::Role;
+use gs_scene3d::schema::Role;
 use std::{cell::RefCell, sync::Arc};
 
 /// The viewer's 3D tool (UI state `studioTool`).
@@ -144,7 +144,7 @@ struct Drag {
     /// World length of one handle (axis length), for scaling deltas.
     length: f64,
     items: Vec<Item>,
-    part: Option<pm_scene3d::geometry::PartPlacement>,
+    part: Option<gs_scene3d::geometry::PartPlacement>,
     part_initialized: bool,
     active: bool,
     time: f64,
@@ -206,10 +206,10 @@ pub struct State {
     pub scene: Option<Arc<Scene>>,
     /// The 3D layers in the selection.
     pub selected: Vec<String>,
-    pub(super) part: Option<pm_scene3d::geometry::PartPlacement>,
+    pub(super) part: Option<gs_scene3d::geometry::PartPlacement>,
     /// Model part highlighted live while hovering rows in the part picker or
     /// sweeping the cursor in Viewport Pick Mode.
-    pub(super) hovered_part: Option<pm_scene3d::geometry::PartPlacement>,
+    pub(super) hovered_part: Option<gs_scene3d::geometry::PartPlacement>,
     pub(super) hovered_part_seq: u64,
     /// When `Some(layer_id)`, single-clicking in the 3D viewport picks a part
     /// of that model and hovers highlight parts under the cursor.
@@ -267,9 +267,9 @@ fn dist_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
 }
 /// Transform a world-space displacement vector into a parent's local space.
 fn parent_vector(parent_world: [f64; 16], w: Vec3) -> Vec3 {
-    if let Ok(inv) = pm_scene3d::geometry::inverse(parent_world) {
-        let a = pm_scene3d::render::gltf::math::apply(&inv, w);
-        let o = pm_scene3d::render::gltf::math::apply(&inv, [0.; 3]);
+    if let Ok(inv) = gs_scene3d::geometry::inverse(parent_world) {
+        let a = gs_scene3d::render::gltf::math::apply(&inv, w);
+        let o = gs_scene3d::render::gltf::math::apply(&inv, [0.; 3]);
         sub(a, o)
     } else {
         w
@@ -493,7 +493,7 @@ impl GizmoSurface {
                 };
                 let mut changed = false;
                 for (key, value) in fields {
-                    if viewer.get(key).and_then(pm_model::Value::as_str) != Some(value) {
+                    if viewer.get(key).and_then(gs_model::Value::as_str) != Some(value) {
                         viewer.insert(key, value.into());
                         changed = true;
                     }
@@ -502,23 +502,23 @@ impl GizmoSurface {
                         let comp = p.snapshot.render_comp();
                         let mut by_comp = viewer
                             .get("studioLookByComp")
-                            .and_then(pm_model::Value::as_object)
+                            .and_then(gs_model::Value::as_object)
                             .cloned()
                             .unwrap_or_default();
-                        if by_comp.get(comp.as_str()).and_then(pm_model::Value::as_str)
+                        if by_comp.get(comp.as_str()).and_then(gs_model::Value::as_str)
                             != Some(value)
                         {
                             by_comp.insert(comp.as_str(), value.into());
-                            viewer.insert("studioLookByComp", pm_model::Value::Object(by_comp));
+                            viewer.insert("studioLookByComp", gs_model::Value::Object(by_comp));
                             changed = true;
                         }
                     }
                 }
                 if changed {
                     let _ = kernel
-                        .state_transaction(pm_kernel::state::StateTransaction {
+                        .state_transaction(gs_kernel::state::StateTransaction {
                             expected_revision: Some(state.revision),
-                            ops: vec![pm_kernel::state::StateOp::UiDocument {
+                            ops: vec![gs_kernel::state::StateOp::UiDocument {
                                 project,
                                 document: p.snapshot.doc_id,
                                 next: ui,
@@ -853,7 +853,7 @@ impl GizmoSurface {
                 .published(&self.project)
                 .ok_or_else(|| "Project closed".to_string())
                 .and_then(|p| {
-                    pm_panel_studio3d::properties::fly_camera(&p, time, run.fly.start, end)
+                    gs_panel_studio3d::properties::fly_camera(&p, time, run.fly.start, end)
                         .map_err(|e| e.to_string())
                 });
             match stored {
@@ -929,7 +929,7 @@ impl GizmoSurface {
             ..(*scene).clone()
         };
         if let Some(pose) =
-            pm_panel_studio3d::viewport::framed(&framing, from, &self.studio.selected)
+            gs_panel_studio3d::viewport::framed(&framing, from, &self.studio.selected)
             && self.studio_nav_start(cx).is_some()
         {
             self.studio_nav_set(pose, true, cx);
@@ -989,7 +989,7 @@ impl GizmoSurface {
                 .published(&self.project)
                 .ok_or_else(|| "Project closed".to_string())
                 .and_then(|p| {
-                    pm_panel_studio3d::properties::fly_camera(&p, time, run.start, end)
+                    gs_panel_studio3d::properties::fly_camera(&p, time, run.start, end)
                         .map_err(|e| e.to_string())
                 });
             match stored {
@@ -1133,7 +1133,7 @@ impl GizmoSurface {
             .published(&self.project)
             .ok_or_else(|| "Project closed".to_string())
             .and_then(|p| {
-                pm_panel_studio3d::properties::fly_camera(&p, time, scene.shot, view)
+                gs_panel_studio3d::properties::fly_camera(&p, time, scene.shot, view)
                     .map_err(|e| e.to_string())
             });
         match stored {
@@ -2203,7 +2203,7 @@ impl GizmoSurface {
                 .spawn(async move {
                     let p = kernel.published(&project)?;
                     let assets = assets?;
-                    let picked = pm_panel_studio3d::viewport::model_part(
+                    let picked = gs_panel_studio3d::viewport::model_part(
                         &p.snapshot,
                         time,
                         &layer,
@@ -2234,7 +2234,7 @@ impl GizmoSurface {
         .detach();
     }
     fn studio_select_part(&self, id: String, key: &str, cx: &mut Context<Self>) {
-        let Ok(part) = pm_panel_studio3d::properties::select_part(&id, Some(key)) else {
+        let Ok(part) = gs_panel_studio3d::properties::select_part(&id, Some(key)) else {
             return;
         };
         let (kernel, project) = (self.kernel.clone(), self.project.clone());
@@ -2346,7 +2346,7 @@ impl GizmoSurface {
             let placed = if self.studio.light_aim == "direct" {
                 Ok(add(hit.point, mul(normalize(hit.normal), distance)))
             } else {
-                pm_scene3d::light_tool::highlight_placement(hit.point, hit.normal, viewer, distance)
+                gs_scene3d::light_tool::highlight_placement(hit.point, hit.normal, viewer, distance)
             };
             let Ok(p) = placed else {
                 return;
@@ -2361,13 +2361,13 @@ impl GizmoSurface {
             )
         } else {
             let distance = (length(sub(viewer, hit.point)) * 0.6).clamp(1.5, 12.);
-            let Ok(p) = pm_scene3d::light_tool::highlight_placement(
+            let Ok(p) = gs_scene3d::light_tool::highlight_placement(
                 hit.point, hit.normal, viewer, distance,
             ) else {
                 return;
             };
             let p = place(p);
-            let id = pm_kernel::new_id("L");
+            let id = gs_kernel::new_id("L");
             let size = ((distance * 0.6) * 10.).round() / 10.;
             let mut light = serde_json::json!({"type":kind,"p":{
                 "x":p[0],"y":p[1],"z":p[2],
@@ -2394,7 +2394,7 @@ impl GizmoSurface {
         };
         let command: Command = Scene3dCommand::Apply {
             comp,
-            args: pm_scene3d::to_model(&args),
+            args: gs_scene3d::to_model(&args),
             selection: vec![],
             time,
             autokey: false,
@@ -2421,7 +2421,7 @@ impl GizmoSurface {
             let r = |v: f64| (v * 100.).round() / 100.;
             let command: Command = Scene3dCommand::Apply {
                 comp: None,
-                args: pm_scene3d::to_model(&serde_json::json!({"operation":"update_light","target":lo.id,
+                args: gs_scene3d::to_model(&serde_json::json!({"operation":"update_light","target":lo.id,
                     "patch":{"p":{"x":r(pose.position[0]),"y":r(pose.position[1]),"z":r(pose.position[2])}}})),
                 selection: vec![],
                 time: lo.time,
@@ -2556,7 +2556,7 @@ impl GizmoSurface {
             })
         };
         if let Some(part) = &drag.part {
-            use pm_scene3d::render::gltf::math;
+            use gs_scene3d::render::gltf::math;
             let mut values = serde_json::Map::new();
             match (drag.handle, tool) {
                 (Handle::Ring(axis), Tool::Rotate) => {
@@ -2619,7 +2619,7 @@ impl GizmoSurface {
                     if snap {
                         world = world.map(f64::round);
                     }
-                    let Ok(inverse) = pm_scene3d::geometry::inverse(part.layer_world) else {
+                    let Ok(inverse) = gs_scene3d::geometry::inverse(part.layer_world) else {
                         return true;
                     };
                     let local = sub(math::apply(&inverse, world), math::apply(&inverse, [0.; 3]));
@@ -2638,7 +2638,7 @@ impl GizmoSurface {
             let Some(p) = self.kernel.published(&self.project) else {
                 return true;
             };
-            match pm_panel_studio3d::properties::part_commands(
+            match gs_panel_studio3d::properties::part_commands(
                 &p,
                 drag.time,
                 &drag.items[0].id,
@@ -3096,7 +3096,7 @@ impl GizmoSurface {
     pub fn set_hovered_part(
         &mut self,
         target: Option<(String, String)>,
-        assets: Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>>,
+        assets: Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>>,
         time: f64,
         cx: &mut Context<Self>,
     ) {
@@ -3115,7 +3115,7 @@ impl GizmoSurface {
                 .spawn(async move {
                     let p = kernel.published(&project)?;
                     let assets = assets?;
-                    pm_panel_studio3d::viewport::model_part(
+                    gs_panel_studio3d::viewport::model_part(
                         &p.snapshot,
                         time,
                         &layer,
@@ -3152,7 +3152,7 @@ impl GizmoSurface {
                 .spawn(async move {
                     let p = kernel.published(&project)?;
                     let assets = assets?;
-                    pm_panel_studio3d::viewport::model_part(
+                    gs_panel_studio3d::viewport::model_part(
                         &p.snapshot,
                         time,
                         &layer,
@@ -3239,7 +3239,7 @@ fn locked(scene: &Scene, id: &str) -> bool {
 #[cfg(test)]
 mod light_marker_tests {
     use super::{Eye, View, length, marker_place, turn};
-    use pm_scene3d::navigation::Lens;
+    use gs_scene3d::navigation::Lens;
     fn eye() -> Eye {
         Eye {
             pose: View {
@@ -3309,7 +3309,7 @@ mod light_marker_tests {
             is_plane: false,
             name: "Child".into(),
             locked: false,
-            bounds: pm_scene3d::navigation::Bounds { min: [-1.; 3], max: [1.; 3] },
+            bounds: gs_scene3d::navigation::Bounds { min: [-1.; 3], max: [1.; 3] },
             box_corners: None,
             pivot: [10., 2., -5.],
             target: None,

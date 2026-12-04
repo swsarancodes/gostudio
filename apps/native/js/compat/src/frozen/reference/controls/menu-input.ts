@@ -1,4 +1,4 @@
-// Powermove native compatibility adapter shared by the frozen menu controls.
+// goStudio native compatibility adapter shared by the frozen menu controls.
 const openMenus = new WeakMap<Document, () => void>();
 const triggerSelector = '[aria-haspopup="menu"], [aria-haspopup="listbox"]';
 

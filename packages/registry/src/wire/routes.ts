@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Category, Handle, IsoDate, Sha1, Slug, Uuid, Version, Visibility } from './common';
 import { CompareDto, ExtensionDetailDto, InstallDto, ListingDto, MeDto, PublisherDto, ReleaseDto, SessionDto, TreeDto } from './dto';
 
-export const CLIENT_HEADER = 'X-Powermove-Client';
+export const CLIENT_HEADER = 'X-goStudio-Client';
 export const MULTIPART_OBJECT_TYPE = 'application/x-git-loose-object';
 const Empty = z.object({});
 const Ok = z.object({ ok: z.literal(true) });
@@ -107,7 +107,7 @@ export const Admin = {
     }),
   },
   Session: { Req: Req(), Res: z.object({ user: AdminUser }) },
-  /** Seeds a reserved handle (e.g. `powermove`) for an existing user; bypasses the reserved list. */
+  /** Seeds a reserved handle (e.g. `gostudio`) for an existing user; bypasses the reserved list. */
   SeedPublisher: { Req: Req(Empty, Empty, z.object({ handle: Handle, userId: z.string().min(1) })), Res: z.object({ publisher: PublisherDto }) },
   /** Handle or account email, substring match; newest claims first. */
   Publishers: { Req: Req(Empty, search), Res: z.object({ items: z.array(AdminPublisher) }) },
@@ -124,10 +124,10 @@ export const Admin = {
   /** Refused for the last admin. */
   Revoke: { Req: Req(z.object({ userId: z.string().min(1) })), Res: NoContent },
   Log: { Req: Req(Empty, z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), Res: z.object({ items: z.array(LogEntry) }) },
-  /** Aero and billing at a glance: usage, money, subscriptions, the accounts that matter. Read-only. */
-  AeroOverview: { Req: Req(), Res: z.lazy(() => AeroOverview) },
-  /** Lets an account blocked for review (a spend over its hold) use Aero again. Audit-logged. */
-  AeroUnblock: { Req: Req(z.object({ userId: z.string().min(1) })), Res: NoContent },
+  /** goStudio Agent and billing at a glance: usage, money, subscriptions, the accounts that matter. Read-only. */
+  GoAgentOverview: { Req: Req(), Res: z.lazy(() => GoAgentOverview) },
+  /** Lets an account blocked for review (a spend over its hold) use goStudio Agent again. Audit-logged. */
+  GoAgentUnblock: { Req: Req(z.object({ userId: z.string().min(1) })), Res: NoContent },
 } as const;
 
 const Usage = z.object({
@@ -137,7 +137,7 @@ const Usage = z.object({
   cacheHitRatio: z.number(),
 });
 const Who = z.object({ id: z.string(), email: z.string().nullable() });
-export const AeroOverview = z.object({
+export const GoAgentOverview = z.object({
   generatedAt: IsoDate,
   today: Usage,
   last30: Usage,
@@ -150,4 +150,4 @@ export const AeroOverview = z.object({
   ceiling: z.object({ todayUsd: z.number(), ceilingUsd: z.number() }),
   reversals: z.array(z.object({ user: Who, invoiceId: z.string(), reason: z.string(), createdAt: IsoDate })),
 });
-export type AeroOverview = z.infer<typeof AeroOverview>;
+export type GoAgentOverview = z.infer<typeof GoAgentOverview>;

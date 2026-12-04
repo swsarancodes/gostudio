@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { walkDir } from '@powermove/registry/node';
+import { walkDir } from '@gostudio/registry/node';
 import { type BuiltinPlan, publishBuiltins } from '../scripts/lib/publish-builtins';
 import { v1Desktop, v1Missing } from '../scripts/lib/v1-ref';
 
@@ -29,7 +29,7 @@ const expectedCategories: Record<string, BuiltinPlan['category']> = {
 test.skipIf(v1 !== null)('publishes ten built-ins, skips unchanged versions, and requires a bump for changed trees', () =>
   withData(async (data) => {
     const env = makeEnv(data);
-    const actor = await publisher(data, env, 'powermove');
+    const actor = await publisher(data, env, 'gostudio');
     const app = createApp({ data: () => data });
     const dirs = (await readdir(root, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
@@ -50,7 +50,7 @@ test.skipIf(v1 !== null)('publishes ten built-ins, skips unchanged versions, and
     expect(listings).toHaveLength(10);
     for (const repo of repoRows) {
       const listing = listings.find((item) => item.repoId === repo.id)!;
-      expect(listing.handle).toBe('powermove');
+      expect(listing.handle).toBe('gostudio');
       expect(listing.category).toBe(expectedCategories[repo.slug]);
       expect(listing.licence).toBe('AGPL-3.0-or-later');
     }

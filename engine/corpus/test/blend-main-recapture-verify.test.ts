@@ -9,7 +9,7 @@ const reason = 'recaptured after main 2b1fa379a blend change';
 const mergedMainHead = 'a'.repeat(40), appBuildSha256 = 'b'.repeat(64);
 
 function fixture() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'pm-blend1-verify-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gs-blend1-verify-'));
   try {
     const width = 2, height = 2, time = .5;
     const directory = 'projects/composite/blend-modes-alpha';
@@ -52,7 +52,7 @@ function fixture() {
     const sample = { time, width, height, png: correctedPng, float: correctedFloat, blendMainRecapture };
     const project = { id: 'composite/blend-modes-alpha', dir: directory, loaded, samples: [sample] };
     const local = structuredClone(project);
-    const manifest = { format: 'powermove-engine-corpus', version: 1, projects: [project],
+    const manifest = { format: 'gostudio-engine-corpus', version: 1, projects: [project],
       totals: { projects: 1, frames: 1, floatFrames: 1, evalDumps: 0, failedSamples: 0,
         bytes: correctedPng.bytes + correctedFloat.data.bytes + correctedFloat.header.bytes } };
     const save = () => {

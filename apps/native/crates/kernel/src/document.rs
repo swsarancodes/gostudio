@@ -1,6 +1,6 @@
 //! The document authority: [`DocumentStore`].
 //!
-//! One store per open project. It owns the canonical `pm_model` document and
+//! One store per open project. It owns the canonical `gs_model` document and
 //! is the only place it changes. Every change, whether a command, an undo,
 //! a redo or a gesture step, follows the same path:
 //!
@@ -21,9 +21,9 @@
 use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::sync::{Arc, Weak};
 
-use pm_model::ops::diff_node_ops;
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{Document, Map, Node, NodeKind, Op, Value};
+use gs_model::ops::diff_node_ops;
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{Document, Map, Node, NodeKind, Op, Value};
 
 use crate::commands::{Command, Origin};
 use crate::error::{ProjectIoError, TransactionError};
@@ -243,7 +243,7 @@ fn change_bytes(ops: &[Op]) -> usize {
             }
             // Charge schema storage conservatively even when shared.
             Value::Object(m) => {
-                m.len() * (size_of::<Value>() + size_of::<pm_model::JsString>() + 32)
+                m.len() * (size_of::<Value>() + size_of::<gs_model::JsString>() + 32)
                     + m.iter()
                         .map(|(k, v)| k.heap_bytes() + value(v))
                         .sum::<usize>()
@@ -259,7 +259,7 @@ fn change_bytes(ops: &[Op]) -> usize {
                     + op.path()
                         .iter()
                         .map(|p| match p {
-                            pm_model::patch::PathPart::Key(s) => s.heap_bytes(),
+                            gs_model::patch::PathPart::Key(s) => s.heap_bytes(),
                             _ => 0,
                         })
                         .sum::<usize>();
@@ -267,10 +267,10 @@ fn change_bytes(ops: &[Op]) -> usize {
                     Op::Leaf(p) => p.value.as_ref().map_or(0, value),
                     Op::Insert { value: v, .. } => value(v),
                     Op::Order { ids, .. } => {
-                        ids.capacity() * size_of::<pm_model::JsString>()
+                        ids.capacity() * size_of::<gs_model::JsString>()
                             + ids
                                 .iter()
-                                .map(pm_model::JsString::heap_bytes)
+                                .map(gs_model::JsString::heap_bytes)
                                 .sum::<usize>()
                     }
                     Op::Delete { id, .. } => id.heap_bytes(),
@@ -686,7 +686,7 @@ impl DocumentStore {
         self.layer_index.contains_open(id)
     }
 
-    /// `PM.selectLayers(ids, add)`. Ids not in the open composition are
+    /// `GS.selectLayers(ids, add)`. Ids not in the open composition are
     /// ignored.
     pub fn select_layers<I, S>(&mut self, ids: I, add: bool)
     where
@@ -732,7 +732,7 @@ impl DocumentStore {
         self.emit(StoreEvent::SelectionChanged);
     }
 
-    /// The focused channel (`PM.sel.chan`).
+    /// The focused channel (`GS.sel.chan`).
     pub fn set_selected_channel(&mut self, channel: Option<String>) {
         if self.selection.channel() != channel.as_deref() {
             self.selection.set_channel(channel);
@@ -839,7 +839,7 @@ impl DocumentStore {
     }
 
     /// Replaces the whole project with `project` (stored or canonical form)
-    /// as one undo step (`PM.hist.restoreSnapshot`): only what differs is
+    /// as one undo step (`GS.hist.restoreSnapshot`): only what differs is
     /// written, as id-keyed operations.
     pub fn restore_project(
         &mut self,
@@ -854,7 +854,7 @@ impl DocumentStore {
         if let Some(current) = self.root() {
             crate::memory_metadata::preserve_value(&mut canonical, current);
         }
-        project_io::validate_stored_project(&pm_model::canonical::realize_project(
+        project_io::validate_stored_project(&gs_model::canonical::realize_project(
             canonical.clone(),
         ))
         .map_err(|e| TransactionError::Invalid(e.to_string()))?;
@@ -905,11 +905,11 @@ impl DocumentStore {
                         } else if builtin_effects.contains(ty) {
                             let version = fx.get("version").and_then(|v| {
                                 serde_json::from_str::<serde_json::Value>(
-                                    &pm_model::json::to_canonical_string(&v.to_value()),
+                                    &gs_model::json::to_canonical_string(&v.to_value()),
                                 )
                                 .ok()
                             });
-                            pm_fx_defs::catalog::definition_for_file(
+                            gs_fx_defs::catalog::definition_for_file(
                                 ty,
                                 version.as_ref(),
                                 saving_version,
@@ -1031,7 +1031,7 @@ impl DocumentStore {
 
     // ── undo / redo ────────────────────────────────────────────────────────
 
-    /// `PM.hist.undo()`: applies the newest record's inverse as a new
+    /// `GS.hist.undo()`: applies the newest record's inverse as a new
     /// revision. Returns that revision.
     pub fn undo(&mut self) -> Result<u64, TransactionError> {
         if self.gesture.is_some() {
@@ -1048,7 +1048,7 @@ impl DocumentStore {
         Ok(self.revision())
     }
 
-    /// `PM.hist.redo()`.
+    /// `GS.hist.redo()`.
     pub fn redo(&mut self) -> Result<u64, TransactionError> {
         if self.gesture.is_some() {
             return Err(TransactionError::GestureInProgress);
@@ -1069,7 +1069,7 @@ impl DocumentStore {
         self.history.mark()
     }
 
-    /// Combines every step since `mark` into one (`PM.hist.squash`: a
+    /// Combines every step since `mark` into one (`GS.hist.squash`: a
     /// bounded agent run becomes a single undo step). `None` if the mark is
     /// gone or steps were undone since.
     pub fn squash_since(&mut self, mark: &HistoryMark, label: &str) -> Option<u64> {
@@ -1794,8 +1794,8 @@ impl DocumentStore {
         // this store last read or wrote (the plan checks it again when it
         // runs). Never for Save As or an export, a file followed to where it
         // was moved or upgraded on open, nor a file this build would write
-        // in another form (read as PMV3 or bare JSON: the save is where it
-        // becomes PMV4).
+        // in another form (read as GSV3 or bare JSON: the save is where it
+        // becomes GSV4).
         let history_steps = self.history.saved_steps();
         let unchanged = (matches!(target, SaveTarget::InPlace)
             && !options.portable
@@ -1803,16 +1803,16 @@ impl DocumentStore {
             && history_steps == self.saved_steps
             && self.file.envelope.workspace == self.saved_workspace
             && !self.file_followed
-            && self.file.format == pm_model::container::ContainerFormat::Pmv4
+            && self.file.format == gs_model::container::ContainerFormat::Gsv4
             && self.file.envelope.wrapped)
             .then(|| self.file.version.clone())
             .flatten();
         if unchanged.is_none()
             && matches!(target, SaveTarget::InPlace)
-            && std::env::var_os("PM_SAVE_TRACE").is_some()
+            && std::env::var_os("GS_SAVE_TRACE").is_some()
         {
             eprintln!(
-                "PM_SAVE writes: unsaved {} (dirty {}, outside writes {}/{}), history steps {}, workspace {}, followed {}, format {:?}",
+                "GS_SAVE writes: unsaved {} (dirty {}, outside writes {}/{}), history steps {}, workspace {}, followed {}, format {:?}",
                 self.needs_save(),
                 self.is_dirty(),
                 self.outside_writes,
@@ -1936,8 +1936,8 @@ impl DocumentStore {
             _ => HistoryToWrite::Session(self.history.snapshot()),
         };
         let mut extra = self.file.envelope.extra.clone();
-        if pm_fx_defs::catalog::saving_generation(self.current.saving_app_version())
-            == pm_fx_defs::catalog::ReferenceGeneration::Main
+        if gs_fx_defs::catalog::saving_generation(self.current.saving_app_version())
+            == gs_fx_defs::catalog::ReferenceGeneration::Main
         {
             extra.insert(
                 "effectDefinitionSavingVersion",
@@ -2013,7 +2013,7 @@ impl DocumentStore {
             return Err(ProjectIoError::WrongDocument);
         }
         self.file.path = Some(receipt.path.clone());
-        self.file.format = pm_model::container::ContainerFormat::Pmv4;
+        self.file.format = gs_model::container::ContainerFormat::Gsv4;
         self.file.version = Some(receipt.version.clone());
         self.file.envelope.wrapped = true;
         self.file_followed = false;
@@ -2097,7 +2097,7 @@ impl DocumentStore {
         let open = self.root().and_then(model::open_comp_id);
         move || {
             // Steps are independent: warm them on every core.
-            pm_model::parallel::map(records.len(), |i| records[i].warm());
+            gs_model::parallel::map(records.len(), |i| records[i].warm());
             if let Some(stored) = stored {
                 // Judged once per member and open composition: a save that
                 // runs this again (every save does, on its worker) finds
@@ -2283,7 +2283,7 @@ impl DocumentStore {
         let mut canonical = model::to_canonical(admission.project);
         let root = self.root().ok_or(TransactionError::NoDocument)?;
         crate::memory_metadata::preserve_value(&mut canonical, root);
-        project_io::validate_stored_project(&pm_model::canonical::realize_project(
+        project_io::validate_stored_project(&gs_model::canonical::realize_project(
             canonical.clone(),
         ))
         .map_err(|e| TransactionError::Invalid(e.to_string()))?;
@@ -2362,7 +2362,7 @@ impl DocumentStore {
         self.emit(StoreEvent::HistoryChanged);
     }
 
-    /// `PM.hist.clear()`.
+    /// `GS.hist.clear()`.
     pub(crate) fn kernel_clear(&mut self) {
         self.history.clear();
         self.history_owned = true;
@@ -3010,7 +3010,7 @@ pub(crate) fn validate(document: &Document, ops: &[Op]) -> Result<(), Transactio
             (Some("comps"), Some(id)) => {
                 touched.push(id.property_key().as_str().map(str::to_owned))
             }
-            (Some(k), _) if pm_model::canonical::COMP_FIELDS.contains(&k) || k == "compId" => {
+            (Some(k), _) if gs_model::canonical::COMP_FIELDS.contains(&k) || k == "compId" => {
                 touched.push(None);
                 if k == "compId" {
                     all = true;
@@ -3085,7 +3085,7 @@ pub(crate) fn assert_inverse_restores(before: Option<&Node>, after: Option<&Node
 #[cfg(test)]
 mod reconcile_missing_tests {
     use super::*;
-    use pm_model::json::parse;
+    use gs_model::json::parse;
 
     #[test]
     fn reconciles_stale_missing_flags_without_dirtying_or_pushing_undo() {

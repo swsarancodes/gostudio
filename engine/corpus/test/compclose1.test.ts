@@ -6,7 +6,7 @@ import { writeFile, writePng } from '../src/output';
 import { verifyCapture } from '../src/verify';
 
 function fixture() {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'pm-compclose1-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'gs-compclose1-'));
   try {
     const rgba = new Uint8Array(480 * 270 * 4).fill(255);
     const original = writePng(root, 'original.png', 480, 270, rgba, {});
@@ -18,7 +18,7 @@ function fixture() {
       referenceSubstitution: { id: 'COMPCLOSE-1', ownerDecision: '2026-10-19', reason: 'Owner-authorized center upload', original, corrected, evidence: [path.join(root, proof.file)] },
     })) };
     writeFile(root, project.dir + '/project.json', JSON.stringify(project));
-    const manifest = { format: 'powermove-engine-corpus', version: 1, projects: [project], totals: { projects: 1, frames: 2, floatFrames: 0, evalDumps: 0, failedSamples: 0, bytes: original.bytes * 2 } };
+    const manifest = { format: 'gostudio-engine-corpus', version: 1, projects: [project], totals: { projects: 1, frames: 2, floatFrames: 0, evalDumps: 0, failedSamples: 0, bytes: original.bytes * 2 } };
     const save = () => writeFile(root, 'manifest.json', JSON.stringify(manifest));
     save();
     return { root, project, manifest, save };
@@ -65,7 +65,7 @@ test('COMPCLOSE-1 annotations must agree in the project and manifest', () => {
 
 test('COMPCLOSE-1 evidence must live in the capture, not a temporary directory', () => {
   const f = fixture();
-  const outside = mkdtempSync(path.join(os.tmpdir(), 'pm-compclose1-evidence-'));
+  const outside = mkdtempSync(path.join(os.tmpdir(), 'gs-compclose1-evidence-'));
   try {
     const proof = path.join(outside, 'comparison.json');
     writeFileSync(proof, '{"fixture":true}');

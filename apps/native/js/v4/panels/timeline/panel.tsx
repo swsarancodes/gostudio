@@ -311,7 +311,7 @@ function Header({ frame: f, send }: { frame: TimelineFrame; send: Send }) {
   return (
     <div
       id="timeline:header"
-      data-pm-slot="header"
+      data-gs-slot="header"
       style={{
         ...split,
         alignItems: "stretch",
@@ -1024,7 +1024,7 @@ const TimelineRow = memo(
     return (
       <UI.TreeItem
         id={`timeline:row:${row.id}`}
-        data-pm-variant="band"
+        data-gs-variant="band"
         label={row.accessibilityLabel}
         selected={row.selected}
         tabIndex={-1}

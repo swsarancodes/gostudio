@@ -25,7 +25,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use pm_model::json::{Map, Value, parse, to_canonical_string};
+use gs_model::json::{Map, Value, parse, to_canonical_string};
 
 use super::durable::{
     FileStat, FileVersion, Folder, Host, Placed, PublishHooks, Stray, begins, begins_file, copy_of,
@@ -218,7 +218,7 @@ fn line(value: &Value) -> String {
     let text = to_canonical_string(value);
     format!(
         "{} {text}\n",
-        &pm_model::hash::sha256_hex(text.as_bytes())[..16]
+        &gs_model::hash::sha256_hex(text.as_bytes())[..16]
     )
 }
 
@@ -228,7 +228,7 @@ fn lines(text: &str) -> Vec<Value> {
     text.split_inclusive('\n')
         .map_while(|l| {
             let (sum, json) = l.strip_suffix('\n')?.split_once(' ')?;
-            (pm_model::hash::sha256_hex(json.as_bytes())[..16] == *sum)
+            (gs_model::hash::sha256_hex(json.as_bytes())[..16] == *sum)
                 .then(|| parse(json).ok())
                 .flatten()
         })
@@ -244,7 +244,7 @@ fn whole_len(text: &[u8]) -> usize {
             .ok()
             .and_then(|l| l.strip_suffix('\n')?.split_once(' '))
             .is_some_and(|(sum, json)| {
-                pm_model::hash::sha256_hex(json.as_bytes())[..16] == *sum && parse(json).is_ok()
+                gs_model::hash::sha256_hex(json.as_bytes())[..16] == *sum && parse(json).is_ok()
             });
         if !whole {
             break;
@@ -1923,7 +1923,7 @@ fn use_leftover_now(
     // A save that is going on right now is not for anyone to choose from.
     if held_by_another(record) == Some(Undecided::Active) {
         return Err(ProjectIoError::Invalid(
-            "This project is being saved right now by another copy of Powermove on this Mac."
+            "This project is being saved right now by another copy of goStudio on this Mac."
                 .into(),
         ));
     }
@@ -1936,7 +1936,7 @@ fn use_leftover_now(
     let unidentified = || {
         ProjectIoError::Invalid(
             "That file does not hold what the save that left it recorded, so it is not a \
-             version Powermove can vouch for. Nothing was changed."
+             version goStudio can vouch for. Nothing was changed."
                 .into(),
         )
     };
@@ -2084,23 +2084,23 @@ mod tests {
         let uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
         for extension in [STAGED, ASIDE, PARTIAL, GONE, RECORD] {
             assert!(is_private_name(Path::new(&format!(
-                "/job/.cut.pmv.{uuid}.{extension}"
+                "/job/.cut.gsv.{uuid}.{extension}"
             ))));
         }
         assert!(!is_private_name(Path::new(&format!(
-            "/job/.cut.pmv.{uuid}.pmv"
+            "/job/.cut.gsv.{uuid}.gsv"
         ))));
         assert!(!is_private_name(Path::new(&format!(
-            "/job/cut.pmv.{uuid}.tmp"
+            "/job/cut.gsv.{uuid}.tmp"
         ))));
-        assert!(!is_private_name(Path::new("/job/.cut.pmv.tmp")));
-        let destination = Path::new("/job/cut.pmv");
+        assert!(!is_private_name(Path::new("/job/.cut.gsv.tmp")));
+        let destination = Path::new("/job/cut.gsv");
         assert_eq!(
-            private_parts(&format!(".cut.pmv.{uuid}.save"), destination),
+            private_parts(&format!(".cut.gsv.{uuid}.save"), destination),
             Some((uuid, "save"))
         );
         assert_eq!(
-            private_parts(&format!(".other.pmv.{uuid}.save"), destination),
+            private_parts(&format!(".other.gsv.{uuid}.save"), destination),
             None
         );
     }

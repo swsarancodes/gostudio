@@ -1,6 +1,6 @@
 //! Synthetic lifecycle fixtures: recovery files remain ordinary durable projects.
 mod common;
-use pm_kernel::{persistence::DiskFormat, session::*, *};
+use gs_kernel::{persistence::DiskFormat, session::*, *};
 
 fn kernel(root: &std::path::Path) -> Kernel {
     let mut k = Kernel::new(KernelConfig {
@@ -17,7 +17,7 @@ fn kernel(root: &std::path::Path) -> Kernel {
     k
 }
 fn new(k: &mut Kernel, id: &str) -> SessionHandle {
-    let value = pm_model::json::parse(r##"{"name":"Synthetic","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap();
+    let value = gs_model::json::parse(r##"{"name":"Synthetic","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap();
     match k
         .shell(ShellCall::Open {
             id: id.into(),
@@ -34,7 +34,7 @@ fn new(k: &mut Kernel, id: &str) -> SessionHandle {
 #[test]
 fn file_only_entry_in_recovery_folder_reopens_without_a_journal() {
     let dir = common::TempDir::new("recovery-file-entry");
-    let path = dir.path("recovery-files/p.pmv");
+    let path = dir.path("recovery-files/p.gsv");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut k = kernel(&dir.0);
     let session = new(&mut k, "p");
@@ -81,7 +81,7 @@ fn closing_one_of_two_projects_then_quitting_releases_library() {
 #[test]
 fn recovery_backing_file_does_not_replace_a_newer_library_body() {
     let dir = common::TempDir::new("recovery-with-library-body");
-    let path = dir.path("recovery-files/p.pmv");
+    let path = dir.path("recovery-files/p.gsv");
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut k = kernel(&dir.0);
     let session = new(&mut k, "p");
@@ -120,7 +120,7 @@ fn recovery_backing_file_does_not_replace_a_newer_library_body() {
             .get("name")
             .unwrap()
             .to_value(),
-        pm_model::Value::from("Newer library body")
+        gs_model::Value::from("Newer library body")
     );
     assert_eq!(std::fs::read(path).unwrap(), before);
 }
@@ -129,9 +129,9 @@ fn recovery_backing_file_does_not_replace_a_newer_library_body() {
 #[ignore = "diagnostic for an explicitly supplied disposable profile copy"]
 fn copied_profile_open_diagnostic() {
     let root = std::path::PathBuf::from(
-        std::env::var_os("PM_RECOVERY_PROFILE").expect("disposable profile path"),
+        std::env::var_os("GS_RECOVERY_PROFILE").expect("disposable profile path"),
     );
-    let id = std::env::var("PM_RECOVERY_PROJECT").expect("project id");
+    let id = std::env::var("GS_RECOVERY_PROJECT").expect("project id");
     let mut k = kernel(&root);
     let reply = k.shell(ShellCall::PrepareOpen {
         id: id.clone(),

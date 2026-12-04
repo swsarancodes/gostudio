@@ -6,7 +6,7 @@
 //! `legacy/core/editing.ts`, used by the inspector's content section and the
 //! mixer.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::properties::{self, SetProperty};
 use super::{Cx, channels, layers, track, values};
@@ -155,7 +155,7 @@ fn set_content(
             .layer_node(&loc)?
             .get("d")
             .and_then(|d| d.get("size"))
-            .map(pm_model::Node::to_value);
+            .map(gs_model::Node::to_value);
         let local = track::local_time(&layer, values::finite(time, "time")?);
         properties::resize_text_anchor(&mut layer, previous.as_ref(), size, local, fps);
     }
@@ -344,8 +344,8 @@ fn extension_parameter(
     match values::text(parameter, "type") {
         Some("gradientStops") => {
             let value=value.ok_or_else(||CommandError::Invalid(format!("{label} needs gradient stops")))?;
-            let raw=serde_json::from_str(&pm_model::json::to_canonical_string(value)).map_err(|_|CommandError::Invalid(format!("{label} needs gradient stops")))?;
-            pm_fx_defs::handles::validate_stops(&raw).map_err(CommandError::Invalid)?;
+            let raw=serde_json::from_str(&gs_model::json::to_canonical_string(value)).map_err(|_|CommandError::Invalid(format!("{label} needs gradient stops")))?;
+            gs_fx_defs::handles::validate_stops(&raw).map_err(CommandError::Invalid)?;
             Ok(value.clone())
         }
         Some("color") => {

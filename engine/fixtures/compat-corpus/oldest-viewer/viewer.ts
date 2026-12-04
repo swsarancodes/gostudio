@@ -1,7 +1,7 @@
-import type { EditCommand, InspectorService, PowermoveAPI, Space3DAPI, ToolService, ViewerService } from 'powermove';
+import type { EditCommand, InspectorService, GoStudioAPI, Space3DAPI, ToolService, ViewerService } from 'gostudio';
 
 type ViewerSpace3D = Pick<Space3DAPI, 'is3DLayer' | 'planeMatrix' | 'planeContains' | 'projectPoint' | 'inversePlane'>;
-export function visualSelection(api: PowermoveAPI): any[] {
+export function visualSelection(api: GoStudioAPI): any[] {
   const selected = api.selection.layers().map(id => api.model.layer(id)).filter(Boolean) || [];
   const ids = new Set(selected.map((layer: any) => layer.id));
   return selected.filter((layer: any) => !(api.groups.ancestors(layer) || []).some((group: any) => ids.has(group.id)));
@@ -37,7 +37,7 @@ export function previewRenderSize(width: number, height: number, zoom: number, d
 /** Effects may use the cropped viewer only when their shader has opted into
  * the viewport coordinate contract. Unknown effects stay on the full-frame
  * path so extensions do not silently change their visual result. */
-export function effectViewportSafe(api: PowermoveAPI, layer: any, time: number): boolean {
+export function effectViewportSafe(api: GoStudioAPI, layer: any, time: number): boolean {
   for (const effect of layer?.fx || []) {
     const enabled = effect?.on === false ? false
       : effect?.on && typeof effect.on === 'object'
@@ -52,7 +52,7 @@ export function effectViewportSafe(api: PowermoveAPI, layer: any, time: number):
 /** Return the largest source radius required by viewport-safe effects, in
  * effect parameter pixels. The viewer converts it to CSS pixels before
  * adding it to the overscan. */
-export function effectViewportPadding(api: PowermoveAPI, project: any, time: number): number {
+export function effectViewportPadding(api: GoStudioAPI, project: any, time: number): number {
   let padding = 0;
   for (const layer of project?.layers || []) {
     for (const effect of layer?.fx || []) {
@@ -136,20 +136,20 @@ type Corner = readonly [number, number];
 type AffineMatrix = readonly [number, number, number, number, number, number];
 export type LinearMatrix = readonly [number, number, number, number];
 
-function ev(api: PowermoveAPI, layer: any, key: string, time: number): number {
+function ev(api: GoStudioAPI, layer: any, key: string, time: number): number {
   return Number(api.anim.ev(layer, key, time)) || 0;
 }
 
-function layerBounds(api: PowermoveAPI, layer: any, time: number): Bounds | null {
+function layerBounds(api: GoStudioAPI, layer: any, time: number): Bounds | null {
   const bounds = api.render.gl.bounds(layer, time);
   return bounds ? { ...bounds, w: bounds.x1 - bounds.x0, h: bounds.y1 - bounds.y0 } : null;
 }
 
-function layerTypeMeta(api: PowermoveAPI, layer: any): { pickable?: boolean; masks?: boolean } | undefined {
+function layerTypeMeta(api: GoStudioAPI, layer: any): { pickable?: boolean; masks?: boolean } | undefined {
   return (api.model.TYPE_META as unknown as Record<string, { pickable?: boolean; masks?: boolean }>)[layer.type];
 }
 
-function resolvedContent(api: PowermoveAPI, layer: any, time: number): any {
+function resolvedContent(api: GoStudioAPI, layer: any, time: number): any {
   return api.anim.resolveContent(layer, time);
 }
 
@@ -307,7 +307,7 @@ const ROTATE_CURSOR = `url('data:image/svg+xml,${encodeURIComponent(
   "<path d='M13 0l-.3 8.4 6-3.9z' fill='white' stroke='black' stroke-width='1.4' stroke-linejoin='round'/>" +
   '</svg>',
 )}') 13 13, auto`;
-const VIEWER_RUNTIME_TOKEN = Symbol('powermove.viewer.runtime');
+const VIEWER_RUNTIME_TOKEN = Symbol('gostudio.viewer.runtime');
 type ViewerRuntime = ViewerService & {
   dispose(): void;
   activePath: string | null;
@@ -321,7 +321,7 @@ type ViewerRuntime = ViewerService & {
   _disposeRuntime?: () => void;
 };
 let retainedRuntime: ViewerRuntime | null = null;
-let retainedServices: PowermoveAPI['services'] | null = null;
+let retainedServices: GoStudioAPI['services'] | null = null;
 
 function applyMatrix(m: AffineMatrix, point: Point): Point {
   return {
@@ -463,17 +463,17 @@ export function selectionBoundsCenter(selection: Pick<SelectionGeometry, 'corner
   return midpoint(selection.corners[0]!, selection.corners[2]!);
 }
 
-function layerIsTransformable(api: PowermoveAPI, layer: any, T: number): boolean {
+function layerIsTransformable(api: GoStudioAPI, layer: any, T: number): boolean {
   return !!layer && !layer.lock && !(api.groups.ancestors(layer) || []).some((group: any) => group.lock) && api.anim.active(layer, T) && (layer.type === 'group' || layerTypeMeta(api, layer)?.pickable !== false);
 }
 
-function visibleSelectionLayers(api: PowermoveAPI, selected: any[], T: number): any[] {
+function visibleSelectionLayers(api: GoStudioAPI, selected: any[], T: number): any[] {
   return selected.filter((layer) => !!layer && api.anim.active(layer, T) && layerBounds(api, layer, T));
 }
 
 /** Selected parents own their descendants. Returning only roots prevents a
     parent and selected child from receiving the same transform twice. */
-export function selectionTransformRoots(api: PowermoveAPI, layers: any[], T: number): any[] {
+export function selectionTransformRoots(api: GoStudioAPI, layers: any[], T: number): any[] {
   const eligible = layers.filter((layer) => layerIsTransformable(api, layer, T));
   if (api.groups.transformRoots) return api.groups.transformRoots(eligible.map(layer => layer.id));
   const ids = new Set(eligible.map((layer) => layer.id));
@@ -489,7 +489,7 @@ export function selectionTransformRoots(api: PowermoveAPI, layers: any[], T: num
   });
 }
 
-export function layerWorldBounds(api: PowermoveAPI, layer: any, T: number, space3d: ViewerSpace3D): WorldBounds | null {
+export function layerWorldBounds(api: GoStudioAPI, layer: any, T: number, space3d: ViewerSpace3D): WorldBounds | null {
   if (layer.type === 'group' && space3d.is3DLayer(layer)) {
     const members = api.model.curComp().layers.filter((child: any) => child.type !== 'group' && child.type !== 'audio' && api.anim.active(child,T) && (api.groups.ancestors(child) || []).some((group: any) => group.id === layer.id));
     const boxes = members.map((child: any) => layerWorldBounds(api,child,T,space3d)).filter(Boolean) as WorldBounds[];
@@ -511,7 +511,7 @@ export function layerWorldBounds(api: PowermoveAPI, layer: any, T: number, space
 
 /** The real world-space anchor. Matrix translation is the transformed local
     origin, so it is not the rotation pivot when Anchor X/Y are non-zero. */
-export function layerWorldPivot(api: PowermoveAPI, layer: any, T: number, space3d: ViewerSpace3D): Point {
+export function layerWorldPivot(api: GoStudioAPI, layer: any, T: number, space3d: ViewerSpace3D): Point {
   if (space3d.is3DLayer(layer)) return space3d.projectPoint(space3d.planeMatrix(layer,T,true), {x: ev(api, layer,'position.x',T), y: ev(api, layer,'position.y',T)});
   return applyMatrix(api.anim.worldMatrix(layer, T), {
     x: ev(api, layer, 'anchor.x', T),
@@ -531,7 +531,7 @@ export function transformPointAround(
 }
 
 /** One geometry source for overlay drawing, hit-testing, and transforms. */
-export function resolveSelectionGeometry(api: PowermoveAPI, selected: any[], T: number, space3d: ViewerSpace3D): SelectionGeometry | null {
+export function resolveSelectionGeometry(api: GoStudioAPI, selected: any[], T: number, space3d: ViewerSpace3D): SelectionGeometry | null {
   const layers = visibleSelectionLayers(api, selected, T);
   if (!layers.length) return null;
   /* A selection is one atomic transform target. Locked or unpickable visual
@@ -635,14 +635,14 @@ export function calculateResize(
   return { scaleX, scaleY, pivotLocal: options.fromCenter ? center : pivotLocal };
 }
 
-export function install(api: PowermoveAPI): void {
+export function install(api: GoStudioAPI): void {
   createViewerRuntime(api);
 }
 
 /** Geometry hit test for selection-preserving direct manipulation. The active
     selection owns a drag inside its visible transform box even when a
     full-frame layer is stacked above it. */
-export function layerContainsPoint(api: PowermoveAPI, L: any, x: number, y: number, T: number, space3d: ViewerSpace3D = api.space3d): boolean {
+export function layerContainsPoint(api: GoStudioAPI, L: any, x: number, y: number, T: number, space3d: ViewerSpace3D = api.space3d): boolean {
   const b = layerBounds(api, L, T); if (!b) return false;
   return space3d.planeContains(L, T, x, y, b);
 }
@@ -650,7 +650,7 @@ export function layerContainsPoint(api: PowermoveAPI, L: any, x: number, y: numb
 /** Figma-style click target. A hit inside groups selects the outermost group
     the selection has not entered yet; once a member is selected its siblings
     become directly selectable. Deep (Cmd/Ctrl) always targets the hit leaf. */
-export function resolvePickTarget(api: PowermoveAPI, hit: any, options: { deep?: boolean } = {}): any | null {
+export function resolvePickTarget(api: GoStudioAPI, hit: any, options: { deep?: boolean } = {}): any | null {
   if (!hit || options.deep) return hit ?? null;
   const entered = new Set<string>();
   for (const layer of visualSelection(api)) {
@@ -662,7 +662,7 @@ export function resolvePickTarget(api: PowermoveAPI, hit: any, options: { deep?:
 
 /** Double-click descends one level: the child of the deepest selected group
     that contains the hit, or null when the selection is not above the hit. */
-export function drillTarget(api: PowermoveAPI, hit: any): any | null {
+export function drillTarget(api: GoStudioAPI, hit: any): any | null {
   if (!hit) return null;
   const chain = [...(api.groups.ancestors(hit) || [])].reverse();
   chain.push(hit);
@@ -675,7 +675,7 @@ export function drillTarget(api: PowermoveAPI, hit: any): any | null {
 /** Text editing follows the visible selection before the topmost pixel pick.
     This keeps a selected title editable even when a full-frame adjustment or
     overlay layer sits above it in the render stack. */
-export function editableTextAtPoint(api: PowermoveAPI, x: number, y: number, T: number, space3d: ViewerSpace3D = api.space3d): any | null {
+export function editableTextAtPoint(api: GoStudioAPI, x: number, y: number, T: number, space3d: ViewerSpace3D = api.space3d): any | null {
   const selected = visualSelection(api).filter((layer: any) =>
     layer?.type === 'text' && !layer.lock && api.anim.active(layer, T) !== false);
   for (let index = selected.length - 1; index >= 0; index -= 1) {
@@ -686,7 +686,7 @@ export function editableTextAtPoint(api: PowermoveAPI, x: number, y: number, T: 
 }
 
 /** Install the viewer controller against the typed kernel API. */
-export function createViewerRuntime(api: PowermoveAPI, space3d: Space3DAPI = api.space3d): ViewerRuntime {
+export function createViewerRuntime(api: GoStudioAPI, space3d: Space3DAPI = api.space3d): ViewerRuntime {
 const existing = api.services.get<ViewerRuntime>('viewer') ?? (retainedServices === api.services ? retainedRuntime : null);
 if (existing?._runtimeToken === VIEWER_RUNTIME_TOKEN) return existing;
 // Extension reload removes the service before activation, and a hot module
@@ -992,7 +992,7 @@ V.updateRecovery = () => {
 };
 const onWindowResize = () => V.layout();
 window.addEventListener('resize', onWindowResize);
-const listen = <K extends Parameters<PowermoveAPI['events']['on']>[0]>(event: K, handler: (payload: any) => void) => {
+const listen = <K extends Parameters<GoStudioAPI['events']['on']>[0]>(event: K, handler: (payload: any) => void) => {
   const disposable = api.events.on(event, handler);
   eventOffs.push(() => disposable.dispose());
 };

@@ -54,7 +54,7 @@ export interface ModelPorts {
   apply(item: EffectItem, target: Target): Promise<void>;
   reveal(item: EffectItem, target: Target): Promise<void>;
   persist(
-    key: "pm.fx.recent" | "pm.fx.collapsed",
+    key: "gs.fx.recent" | "gs.fx.collapsed",
     value: string[],
   ): Promise<void>;
   search: Search;
@@ -267,7 +267,7 @@ export class EffectsModel {
     this.changed();
   }
   private save(
-    key: "pm.fx.recent" | "pm.fx.collapsed",
+    key: "gs.fx.recent" | "gs.fx.collapsed",
     value: readonly string[],
   ) {
     const copy = [...value];
@@ -429,7 +429,7 @@ export class EffectsModel {
     else this.collapsed.add(key);
     ++this.collapsedVersion;
     this.rebuild();
-    this.save("pm.fx.collapsed", [...this.collapsed]);
+    this.save("gs.fx.collapsed", [...this.collapsed]);
     this.changed();
   }
   async apply(id: string) {
@@ -451,7 +451,7 @@ export class EffectsModel {
         8,
       );
       ++this.recentVersion;
-      this.save("pm.fx.recent", this.recent);
+      this.save("gs.fx.recent", this.recent);
       this.rebuild();
       this.announce(`Added ${item.label}`);
       this.changed();

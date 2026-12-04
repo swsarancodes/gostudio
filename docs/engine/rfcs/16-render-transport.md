@@ -1,7 +1,7 @@
 # RFC 16: The render transport (Phase 3c)
 
 Status: draft, version 0 (extends contracts 2 and 14). Module:
-`pm_protocol::snapshot`. Owner: Engine and platform (the bridge lane).
+`gs_protocol::snapshot`. Owner: Engine and platform (the bridge lane).
 Consumers: the extension compatibility lane (extcompat), the 3D lane, the
 consumer UI lane, and the agents lane. Plan sections 18 to 20; owner
 amendments 21 to 24 (section 26).
@@ -81,7 +81,7 @@ class, viewSeq, viewer?, waitMs, blenderWaitMs?, captionsHidden?, uploaded }`:
   with today's words. Main waits at most `2 × waitMs + blenderWaitMs`
   plus its render allowance.
 - `captionsHidden` (optional, default false): omit caption layers for this
-  frame capture, matching `PM.captionsHidden`. It does not alter the viewer
+  frame capture, matching `GS.captionsHidden`. It does not alter the viewer
   or subsequent captures.
 - `viewer` (optional): a pinned UI view `{ view: ViewOverride | null,
   canvas: ViewerCanvas, viewSeq }`. It selects the editor camera, shading,
@@ -103,8 +103,8 @@ anchor and `layerBox` the raster's box in layer pixels (today's
 `RasterGeometry { canvas: [w, h], window: [x, y], cropped, selection? }`:
 the whole canvas, where the pixels sit in it, whether the crop was applied
 (today's raster crops plain text and shapes only), and today's
-`selection` (`x0, y0, x1, y1`). pm-render paints every layer kind as
-`PM.raster` dispatches (`Renderer::layer_raster`): captions, editable
+`selection` (`x0, y0, x1, y1`). gs-render paints every layer kind as
+`GS.raster` dispatches (`Renderer::layer_raster`): captions, editable
 paths, text (plain or animated), and any other layer as `rasterShape` of
 its resolved content. A text layer with no ink is a transparent canvas of
 its geometry (as today), a captions layer between cues is `empty`.
@@ -114,7 +114,7 @@ without `viewer`. UI consumers reject a result for another selected sequence.
 `payload` is `inline { bytes }` up to 1 MiB,
 otherwise `sharedMemory { name, length }`: a POSIX segment the engine created
 exclusively (mode 0600, `/pm.` and 24 hex digits, 96 random bits). Main maps
-it once (pm-bridge `takePixels`), which unlinks it; the engine unlinks
+it once (gs-bridge `takePixels`), which unlinks it; the engine unlinks
 segments nobody took after a minute and at shutdown. Electron's IPC carries
 the buffer to the renderer in shared memory again (Mojo big buffers).
 Coded source planes are packed once, from the decoder straight into the
@@ -153,7 +153,7 @@ segment (`shm::publish_with`), in the WebCodecs buffer layout the window's
    answered for every asset the document names, as viewer frames do.
 5b. **Fonts.** Text is laid out on the render thread over the engine's
    font service (the registry on the utility process's main thread,
-   answered through a broker; `pm-node/src/fonts/render.rs`). A frame whose
+   answered through a broker; `gs-node/src/fonts/render.rs`). A frame whose
    fonts did not answer in time fails with `timeout`; it never draws text
    with missing fonts. Main-owned snapshot sessions bind to the originating
    window's font seeds before resync; the render scope includes both port
@@ -265,7 +265,7 @@ of CPU plus GPU time.
 
 ## The TypeScript interfaces
 
-### Preload (`window.powermove.nativeEngine`, `shared/engine-ipc.ts`)
+### Preload (`window.gostudio.nativeEngine`, `shared/engine-ipc.ts`)
 
 ```ts
 snapshotSync?(request: EngineSnapshotRequest): EngineSnapshotReply; // never throws
@@ -286,7 +286,7 @@ type EngineSnapshotReply =
   | { status: 'failed'; code: string; message: string };
 ```
 
-### Renderer (`PM.EngineRender`, `engine-connection/render-transport.ts`)
+### Renderer (`GS.EngineRender`, `engine-connection/render-transport.ts`)
 
 `EngineRenderTransport`, present only with the new engine on:
 
@@ -327,12 +327,12 @@ With the engine on: `render.snapshot` and `render.renderFrameTo` come from
 the engine through `snapshotSync`; `project.snapshot` through `snapshot`
 (today's synchronous capture: an unprepared Blender frame rejects with
 today's words, other failures are `''`); `render.snapshotAsync` through
-`PM.Export.snapshotAsync`, as with the flag off;
-`PM.Export.snapshot` and `snapshotAsync` (the agent's look and observe, the
-Library's thumbnails) through `PM.EngineCaptures`, which the exporter's own
+`GS.Export.snapshotAsync`, as with the flag off;
+`GS.Export.snapshot` and `snapshotAsync` (the agent's look and observe, the
+Library's thumbnails) through `GS.EngineCaptures`, which the exporter's own
 methods ask first (`engine-connection/app-captures.ts`), so wrappers and
 overrides of them reach the engine in any install order.
-`PM.EngineCaptures.snapshotAsync` keeps today's contract: it refuses while
+`GS.EngineCaptures.snapshotAsync` keeps today's contract: it refuses while
 an export or another capture runs ("Wait for the current frame capture or
 export to finish."), pauses playback around the capture and resumes it,
 and prepares a Blender frame first (`prepareBlender`).
@@ -342,7 +342,7 @@ and `sourceWindow` for text, `uv` for shapes, and the engine's `revision`)
 from the engine (`engine-connection/raster-surface.ts`): while a public
 call runs, the raster service's base beneath any extension wrapper is the
 engine's raster, so wrappers get engine pixels; the compositor's and the
-editing helpers' own `PM.raster` calls keep today's rasterizer. A layer
+editing helpers' own `GS.raster` calls keep today's rasterizer. A layer
 object that is not the document's own goes with the request as `content`.
 apiVersion 4's async siblings are on the render object:
 `snapshotAsync(time, maxWidth = 480): Promise<string>`,
@@ -353,7 +353,7 @@ runs the wrapper chain). Their typings in `kernel/api.ts` belong to the
 extcompat lane.
 
 `render.gl.init(canvas)` and `render.gl.resize(…)` bind engine presentation
-to the caller's canvas (`PM.EngineCanvas`,
+to the caller's canvas (`GS.EngineCanvas`,
 `engine-connection/canvas-binding.ts`). The binding never presents over a
 viewer that presents by itself: one whose stage is marked
 `data-engine-stage="viewer"` (its presentation) or
@@ -367,7 +367,7 @@ the caller's next resize.
 Per new engine frame on screen: `preview:presented` (forwarded as
 `frame:rendered { time, viewport, version, quality }` with `viewport` the
 exact `render.gl.previewViewport` object and `version` the `animVersion` of
-the frame's revision), then `overlay`. `PM.EngineStats.perf()` gives today's
+the frame's revision), then `overlay`. `GS.EngineStats.perf()` gives today's
 `perf` fields (`ms, fps, draws, passes, progs, raster`).
 
 ### Viewer service (`EngineViewerService`, engine-present)
@@ -386,7 +386,7 @@ frames after the drawing reported the frame's GPU work finished
 frames after it was drawn; a new presenter during the wait starts its
 own. `PresentedFrame` gains `width` and `height`. `ViewerPresentation` gains
 `exclusive`, `status`, `role` (`viewer` | `binding`), marks its stage
-`data-engine-stage`, and dispatches `powermove:engine-stage` when a viewer
+`data-engine-stage`, and dispatches `gostudio:engine-stage` when a viewer
 presents by itself.
 
 ## Versioning
@@ -400,10 +400,10 @@ TypeScript and rebuild their addons when this lands.
 - **Depth and ID consumers**: the surfaces are delivered
   (`ViewerPresentation.depthFrame`); the 3D viewport chrome reading them is
   the 3D lane's.
-- **Compatibility rasters in frames**: the store holds them; pm-render does
+- **Compatibility rasters in frames**: the store holds them; gs-render does
   not draw a layer from them yet, so `needsRenderer.compat` is always empty.
 - **The job engine's fonts**: the job engine has no font service yet, and
-  pm-export gates exports with the fonts-less capability check, so text
+  gs-export gates exports with the fonts-less capability check, so text
   exports still route as before (export lane).
 - **Compat level 2 text** needs level 2 fonts on the render thread
   (`TextFonts::level2`); the app creates no level 2 layers yet.
@@ -411,7 +411,7 @@ TypeScript and rebuild their addons when this lands.
 ## Headless playback (bridge continuation, 2026-10-18)
 
 `ViewerState.headless?: boolean | null` keeps the session's composition,
-transport and pm-audio device alive without a presentation pool or draws.
+transport and gs-audio device alive without a presentation pool or draws.
 Absent/false retains presentation. A headless clock is emitted only after
 the document and media are ready to accept transport. Its envelope carries
 the document revision only while the engine draws the composition (round 6):

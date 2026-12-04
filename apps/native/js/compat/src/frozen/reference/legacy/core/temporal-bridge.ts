@@ -78,7 +78,7 @@ export function temporalValue(keys: any[], left: number, time: number, state = p
 }
 
 // Dense evaluation data avoids repeatedly walking accessor-bearing key objects.
-// PM.touch invalidates it after source edits; no animation values are persisted here.
+// GS.touch invalidates it after source edits; no animation values are persisted here.
 let activeSpring:((time:number,config:any)=>number)|undefined;
 export function temporalEvaluate(keys:any[],time:number,version:number,spring:(time:number,config:any)=>number):number {
   let state=prepared.get(keys);

@@ -1,6 +1,6 @@
 use super::{Component, DesignTokenTable, Layout};
 use crate::{Diagnostic, Id, Node, Surface};
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::Value;
 
 pub fn accessible_label(surface: &Surface, node: &Node) -> String {
@@ -86,8 +86,8 @@ pub fn validate_panel_with_table(
             })
         };
         let component = Component::of(node);
-        if node.props.contains_key("data-pm-component") && component.is_none() {
-            flag("data-pm-component", "unknownComponent");
+        if node.props.contains_key("data-gs-component") && component.is_none() {
+            flag("data-gs-component", "unknownComponent");
         }
         if component == Some(Component::Switch)
             && !super::additions::settings_host(surface, node)
@@ -116,7 +116,7 @@ pub fn validate_panel_with_table(
                 Some("transform" | "rotation" | "anchor" | "path-vertex" | "tangent")
             )
         {
-            flag("metadata.pmKit.kind", "invalidGizmo");
+            flag("metadata.gsKit.kind", "invalidGizmo");
         }
         let needs_name = interactive(node) || component.is_some();
         if needs_name && accessible_label(surface, node).trim().is_empty() {

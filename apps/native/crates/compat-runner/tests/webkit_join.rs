@@ -5,12 +5,12 @@ mod mac {
     use objc2::{MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSEventMask};
     use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSString};
-    use pm_compat_host::*;
-    use pm_compat_runner::{
+    use gs_compat_host::*;
+    use gs_compat_runner::{
         PAGE_BUNDLE,
         host::{ExtensionHost, HostConfig},
     };
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
     use serde_json::{Value, json};
     use std::{
         cell::RefCell,
@@ -39,7 +39,7 @@ mod mac {
             // ui.modal: its body is a sheet's own document, its input and actions this realm's.
             const openModal=()=>{const field=document.createElement('input');field.id='modal-name';
               field.addEventListener('input',()=>{out.textContent='modal '+field.value});
-              PM.modal({title:'Check',body:field,actions:[{label:'Done',pri:true,run:()=>{out.textContent='action ran'}}],
+              GS.modal({title:'Check',body:field,actions:[{label:'Done',pri:true,run:()=>{out.textContent='action ran'}}],
                 onClose:()=>{out.textContent+=' and closed'}})};
             root.append(input,out,canvas);
           }});
@@ -48,7 +48,7 @@ mod mac {
         export default function(api){
           api.panels.register({id:'view',title:'Confined',build(root){
             const input=document.createElement('input');input.id='store-name';
-            const out=document.createElement('output');out.id='store-echo';out.textContent='confined '+(typeof PM);
+            const out=document.createElement('output');out.id='store-echo';out.textContent='confined '+(typeof GS);
             input.addEventListener('input',()=>{out.textContent=input.value});
             root.append(input,out);
           }});
@@ -260,13 +260,13 @@ mod mac {
         )?;
         fs::write(store.join("index.js"), STORE_EXTENSION)?;
         fs::write(
-            store.join(".powermove-store.json"),
+            store.join(".gostudio-store.json"),
             json!({"repoId":"r","releaseId":"synthetic"}).to_string(),
         )?;
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let initial = pm_compat_runner::initial();
-        let document = pm_model::json::parse(&initial["document"].to_string())
+        let initial = gs_compat_runner::initial();
+        let document = gs_model::json::parse(&initial["document"].to_string())
             .map_err(|_| "synthetic document")?;
         std::thread::scope(|scope| {
             let k = kernel.clone();
@@ -422,7 +422,7 @@ mod mac {
                         let sheet = web.child_web_views().pop().ok_or("sheet closed early")?;
                         script_in(
                             &sheet,
-                            "document.querySelector('[data-pm-modal-action=\"0\"]').click();0",
+                            "document.querySelector('[data-gs-modal-action=\"0\"]').click();0",
                         );
                     }
                     5 if text == "action ran and closed" && web.child_web_views().is_empty() => {
@@ -596,7 +596,7 @@ mod mac {
         Err(format!("timed out at stage {stage}, ready={ready}, opened={opened}").into())
     }
     /// Regression test: with per-panel renderers enabled, the primary stage
-    /// WebView hides `[data-pm-contribution]` at `opacity: 0`. `capture_panel_png`
+    /// WebView hides `[data-gs-contribution]` at `opacity: 0`. `capture_panel_png`
     /// must capture the per-panel renderer (non-blank pixels) and
     /// `read_contribution` must return its text and control bounds.
     pub fn panel_renderer_capture() -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -688,7 +688,7 @@ mod mac {
                 "caused_by": null,
                 "ops": [
                     {"op":"create","id":10,"kind":"element","name":"section","namespace":null},
-                    {"op":"attribute","id":10,"name":"data-pm-contribution","namespace":null,"value":id},
+                    {"op":"attribute","id":10,"name":"data-gs-contribution","namespace":null,"value":id},
                     {"op":"attribute","id":10,"name":"style","namespace":null,"value":"background:#238662!important;color:#ffffff;padding:16px;min-height:160px;visibility:visible"},
                     {"op":"create","id":11,"kind":"element","name":"button","namespace":null},
                     {"op":"create","id":12,"kind":"text","name":"","namespace":null},

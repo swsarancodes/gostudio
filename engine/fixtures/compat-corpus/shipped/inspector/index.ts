@@ -1,4 +1,4 @@
-import type { InspectorService, Layer, PowermoveAPI } from 'powermove';
+import type { InspectorService, Layer, GoStudioAPI } from 'gostudio';
 
 import EffectsPanel from './EffectsPanel.svelte';
 import InspectorPanel from './InspectorPanel.svelte';
@@ -12,7 +12,7 @@ import type { InspectorRuntimeService } from './context';
 import { inspectorRefresh } from './refresh.svelte.js';
 import { shaderDefinitions, syncShaderUniforms } from './shader';
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   let activeEffectSelection: { layerId: string; ids: string[] } | null = null;
 
   const inspector: InspectorRuntimeService = {

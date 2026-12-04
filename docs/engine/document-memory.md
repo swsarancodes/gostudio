@@ -1,6 +1,6 @@
 # Document object storage
 
-`pm-model` stores each object's values in a `Vec<V>` in key order and its member
+`gs-model` stores each object's values in a `Vec<V>` in key order and its member
 names in an immutable `Arc<KeySchema>`. Objects with the same keys can share
 that schema, including objects with different value types. This avoids one
 `JsString` slot per repeated member name. Arrays and object nodes retain their

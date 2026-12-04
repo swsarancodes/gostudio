@@ -1,9 +1,9 @@
-# Delivery: `pm-export` and the app's FFmpeg
+# Delivery: `gs-export` and the app's FFmpeg
 
 Design notes for plan section 17 (export and delivery), section 24 item 1 (FFmpeg),
 and Phase 0 amendments 6, 7, 8 and 13. Branch `feat/ne-delivery`.
 
-## `pm-export`
+## `gs-export`
 
 ```text
 working frame (premultiplied RGBA, E or linear)
@@ -13,7 +13,7 @@ working frame (premultiplied RGBA, E or linear)
       test sinks: MemorySink, RawFileSink (feature `test-sinks`)
 ```
 
-`pm_export::export(spec)` returns a `Pipeline<VideoToolboxSink>`:
+`gs_export::export(spec)` returns a `Pipeline<VideoToolboxSink>`:
 `push_frame` (CPU conversion), `push_encoder_input` (planes converted elsewhere: the
 GPU encoder-input pass, or Y′CbCr pass-through), `push_audio` (interleaved f32 PCM),
 `finish` → `Delivered { path, report }`, `cancel`. `ExportSpec` carries size, rate,
@@ -172,7 +172,7 @@ block of a long-GOP predicted frame, and a shift within quantisation.
 | ProRes 422 HQ 3840×2160, 24 frames | 15.2 fps | 42.6 ms/frame | 0.066 CV |
 | ProRes 4444 3840×2160, 24 frames | 11.8 fps | 59.4 ms/frame | 0.225 CV |
 
-`cargo run --release -p pm-export --example throughput -- <hq|4444|h264> W H N`.
+`cargo run --release -p gs-export --example throughput -- <hq|4444|h264> W H N`.
 End to end includes generating the test picture, the single-threaded CPU conversion,
 encoding, muxing and verification. VideoToolbox reported a hardware encoder in every
 case. In the 320×180 test exports, the worst block error was 1.61 CV for ProRes 422
@@ -191,11 +191,11 @@ Proxy and at most 0.24 CV for every other flavor.
   `release-mac.mjs` checks that every binary and dylib there has the app's Team ID and
   the hardened runtime and that the signed `ffmpeg` runs and reports the LGPL.
 - `src/main/ffmpeg-binary.ts` resolves it: packaged apps use only
-  `Resources/ffmpeg`; development and tests use `$PM_FFMPEG_DIR`, then the staged
+  `Resources/ffmpeg`; development and tests use `$GS_FFMPEG_DIR`, then the staged
   copy, then the shared build cache. Export, proxies, transcription and the agent
   media tools all receive that path.
 - The serve and MCP hosts (`src/server/cli.ts` `hostFfmpeg`) use
-  `$POWERMOVE_FFMPEG`, then `$PM_FFMPEG_DIR` or the shared build, then `ffmpeg` from
+  `$GOSTUDIO_FFMPEG`, then `$GS_FFMPEG_DIR` or the shared build, then `ffmpeg` from
   PATH.
 - `render-encoder.ts` (the legacy exporter) encodes with `h264_videotoolbox` (High,
   `-g 250`) and `prores_videotoolbox -profile:v 4444` (`ayuv64le` with alpha,
@@ -232,7 +232,7 @@ whole path (decode, render of an untouched clip, encode); neither is in place.
 
 HAP clips import through the bundled FFmpeg's own HAP decoder (no encoder is built, and
 none is needed to read): HAP, HAP Alpha and HAP Q decode to FFmpeg's own pixels, alpha
-included (`pm-media` `tests/hap.rs`). HAP Q Alpha, two textures per frame, has no test
+included (`gs-media` `tests/hap.rs`). HAP Q Alpha, two textures per frame, has no test
 file yet. HAP export is not offered. Writing the MOV is simple
 (AVAssetWriter passes `Hap1` samples through, and FFmpeg reads them back exactly), but each
 flavour needs its own texture encoder at UHD speed (BC1, BC3, and scaled YCoCg in BC3 for
@@ -242,18 +242,18 @@ holds at most eight alpha values per 4×4 pixels, so a soft edge changes.
 
 ## Open items
 
-- The GPU encoder-input pass (`pm-export/src/gpu_convert/`) runs on macOS Metal
+- The GPU encoder-input pass (`gs-export/src/gpu_convert/`) runs on macOS Metal
   for all five VideoToolbox formats (`420v`, `x420`, `v0a8`, `v216`, `y416`), writing
   directly into pooled `IOSurface`-backed `CVPixelBuffer` planes. It is used only
   when the sink has a VideoToolbox pool whose buffers pass the start-up probe, and
   only for frames rendered whole; frames admitted in bands (playback running), other
-  sinks, `PM_EXPORT_CPU_CONVERT=1` and a failed probe use `convert.rs`. `convert.rs`
+  sinks, `GS_EXPORT_CPU_CONVERT=1` and a failed probe use `convert.rs`. `convert.rs`
   remains the f64 CPU reference: the GPU f32 pass is exact on output-grid values,
   neutral chroma, alpha and untouched footage, and within 1 code on continuous
   values. The SDR codable-range fit decision is never guessed: a value within f32
   error of a bound marks the frame, which is converted again on the CPU. A sampled
   frame that fails its canary makes the export run again with CPU conversion.
-- HEVC, WebM (libvpx), and PNG sequences are not implemented in `pm-export` yet.
+- HEVC, WebM (libvpx), and PNG sequences are not implemented in `gs-export` yet.
 - `.github/workflows/release.yml` does not build FFmpeg; `dist:release` now fails
   until the workflow runs `build.sh` (or restores a cached build) before it.
 - `packages/cli` ships no FFmpeg. On Linux a distribution FFmpeg serves the agent
@@ -267,7 +267,7 @@ holds at most eight alpha values per 4×4 pixels, so a soft edge changes.
 
 Run serially, one Electron at a time, against the shared LGPL build:
 
-- `cargo test -p pm-export --all-features`: 32 unit and 11 VideoToolbox tests pass;
+- `cargo test -p gs-export --all-features`: 32 unit and 11 VideoToolbox tests pass;
   clippy `-D warnings` and rustfmt clean.
 - Vitest, every suite that spawns FFmpeg (`render-encoder`, `ffmpeg-binary`,
   `media-proxy`, `agent-tools/*` including `media-tools` and `media-ffmpeg`,
@@ -277,12 +277,12 @@ Run serially, one Electron at a time, against the shared LGPL build:
 - Playwright: `export-mp4` (2), `export-video-frames` (9), `video-scrubbing` (2),
   `native-export-performance.spec.ts:55`, `ae-audit-implementation.spec.ts:95`,
   `media-intelligence` (4, plus the real-model caption test with
-  `POWERMOVE_E2E_PARAKEET_DIR`), `composited-video-sync`, `video-frame-integrity` (3)
+  `GOSTUDIO_E2E_PARAKEET_DIR`), `composited-video-sync`, `video-frame-integrity` (3)
   pass. `scripts/test-mcp.mjs` passes.
 - Three failures are not this lane's: each fails the same way on `feat/native-engine`
   with `ffmpeg-static` (checked in a scratch worktree).
   `import-prores-alpha.spec.ts:10` passes the import, proxy and alpha checks, then
-  reads `window.powermove`, which the preload no longer exposes (amendment 14's test
+  reads `window.gostudio`, which the preload no longer exposes (amendment 14's test
   seam). `agent-media-tools.spec.ts:42` gets every media tool result right but sees 8
   images in the last request instead of 4, and
   `media-intelligence.spec.ts:259` (real model) transcribes correctly but finds 4

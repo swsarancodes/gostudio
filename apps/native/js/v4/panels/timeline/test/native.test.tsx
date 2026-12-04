@@ -76,7 +76,7 @@ test("real Rust model window -> presentation authority guard -> accepted v4/Acce
   expect(accepted.accepted).toBe(true);
   expect(accepted.diagnostics).toEqual([]);
   const rows = [...root.host.nodes.values()].filter(
-    (n) => n.props["data-pm-component"] === "tree-item",
+    (n) => n.props["data-gs-component"] === "tree-item",
   );
   expect(rows.map((row) => row.props["aria-selected"])).toEqual([true, true]);
   // The count is announced (a status label), not drawn over the rows.

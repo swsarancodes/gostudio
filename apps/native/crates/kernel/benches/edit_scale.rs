@@ -1,18 +1,18 @@
 //! Typical edits on synthetic large projects, timed on the kernel thread as
 //! the app runs it: a `KernelActor` with a journal, the project opened from a
-//! saved `.pmv`. Prints open time and, per edit kind, the median and worst
+//! saved `.gsv`. Prints open time and, per edit kind, the median and worst
 //! `Published::actor_work` (handle + publish) and the caller's round trip.
 //!
-//! cargo bench -p pm-kernel --features synthetic --bench edit_scale [-- 5000 20000]
+//! cargo bench -p gs-kernel --features synthetic --bench edit_scale [-- 5000 20000]
 //!
 //! Target: a typical edit under one 60 Hz frame (16.7 ms) on the kernel thread.
 //! `add` puts a solid on top; `delete` removes the ones it added.
 use std::time::{Duration, Instant};
 
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::commands::{KeyframeCommand, PropertyCommand};
-use pm_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
-use pm_kernel::*;
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::commands::{KeyframeCommand, PropertyCommand};
+use gs_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
+use gs_kernel::*;
 
 const FRAME: Duration = Duration::from_micros(16_667);
 const RUNS: usize = 25;
@@ -22,7 +22,7 @@ fn edit(kind: &str, layer: &str, n: usize) -> Command {
         "move" => PropertyCommand::Set(SetProperty::new(
             layer,
             "position.x",
-            pm_model::Value::Number(100.0 + n as f64),
+            gs_model::Value::Number(100.0 + n as f64),
             1.0,
         ))
         .into(),
@@ -31,7 +31,7 @@ fn edit(kind: &str, layer: &str, n: usize) -> Command {
             channel: "rotation".into(),
             time: 0.5 + n as f64 * 0.1,
             key_id: format!("bench{n}"),
-            value: Some(pm_model::Value::Number(n as f64)),
+            value: Some(gs_model::Value::Number(n as f64)),
         }
         .into(),
         "rename" => Command::SetLayerName {
@@ -46,7 +46,7 @@ fn edit(kind: &str, layer: &str, n: usize) -> Command {
             layer_ids: vec![format!("{layer}add{n}")],
         }
         .into(),
-        "add" => LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+        "add" => LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
             id: format!("{layer}add{n}"),
             layer_type: "solid".into(),
             comp: None,
@@ -77,10 +77,10 @@ fn median(mut v: Vec<Duration>) -> Duration {
 }
 
 fn run(layers: usize) -> bool {
-    let dir = std::env::temp_dir().join(format!("pm-edit-scale-{}-{layers}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("gs-edit-scale-{}-{layers}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("scale.pmv");
-    let mut store = DocumentStore::new_untitled(pm_kernel::synthetic::project(layers));
+    let path = dir.join("scale.gsv");
+    let mut store = DocumentStore::new_untitled(gs_kernel::synthetic::project(layers));
     let plan = store
         .prepare_save(
             SaveTarget::SaveAs {
@@ -116,7 +116,7 @@ fn run(layers: usize) -> bool {
         open.as_secs_f64() * 1e3
     );
 
-    let ids = pm_kernel::synthetic::main_layer_ids(layers);
+    let ids = gs_kernel::synthetic::main_layer_ids(layers);
     let targets = [ids[ids.len() / 2].clone(), "c7L3".to_owned()];
     let mut ok = true;
     for kind in ["move", "keyframe", "rename", "toggle", "add", "delete"] {

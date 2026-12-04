@@ -1,14 +1,14 @@
-# pm-text and the font registry
+# gs-text and the font registry
 
-> **Implementation map historical.** pm-bridge, pm-node and Electron main's
+> **Implementation map historical.** gs-bridge, gs-node and Electron main's
 > font wiring were removed. The registry, layout and subsetting below are
-> current in `pm-text`; the native app's font service is `pm_text::host`
-> (main-thread broker) with `pm_render::text::host::RenderFonts`
+> current in `gs-text`; the native app's font service is `gs_text::host`
+> (main-thread broker) with `gs_render::text::host::RenderFonts`
 > ([engine-service.md](../native/engine-service.md)).
 
-Design notes for `engine/crates/pm-text`, the font registry export in
-`engine/crates/pm-bridge`, the interactive engine's font service
-(`engine/crates/pm-node/src/fonts`), and their wiring in Electron main
+Design notes for `engine/crates/gs-text`, the font registry export in
+`engine/crates/gs-bridge`, the interactive engine's font service
+(`engine/crates/gs-node/src/fonts`), and their wiring in Electron main
 (`apps/desktop/src/main/engine-fonts.ts`). Plan: section 12, with section 26
 amendments 10 and 19 and the Phase 2 item "Font registry and subsetting move
 into the engine". Spike: `docs/engine/spikes/S4.md`.
@@ -31,14 +31,14 @@ over the same answers and produce byte-identical output.
 
 ## The registry boundary
 
-Main owns font resolution; the renderer (`pm-wasm`) owns layout.
+Main owns font resolution; the renderer (`gs-wasm`) owns layout.
 
 1. The renderer lays text out over a `ReplayResolver`. A query the answers
    lack is recorded in `misses`; a face whose bytes are not loaded yet is
    recorded in `pending_blobs`. The layout continues with the next font in
    Blink's order (the "metrics fallback"), so a frame always has a layout.
 2. The renderer sends the misses to main (`engine-fonts:answer`, a JSON
-   `Query[]`). Main answers with `{ generation, faces, answers }` (pm-text's
+   `Query[]`). Main answers with `{ generation, faces, answers }` (gs-text's
    `Answers` plus the registry generation).
 3. The renderer merges the reply (`add_answers`), requests the subset of every
    face named and every pending face (`engine-fonts:subset`, `(blob, index)`),
@@ -107,13 +107,13 @@ was found on the corpus's real project and checked against Chromium itself
    capture: the app's UI had laid out `system-ui` text at `--fs-sm` (12 px)
    and `--fs-md` (13 px). Headless Chromium reproduces the capture bit for
    bit with 12 and 13 px `system-ui` DOM text at a scale factor of 2, and
-   gives pm-text's fresh-renderer answer without that text or at a scale
+   gives gs-text's fresh-renderer answer without that text or at a scale
    factor of 1.
 
    `Compat::set_font_cache_seeds` declares such entries (`FontCacheSeed`:
    family, weight, italic, effective size, full cache identity, and the
    specified size that created it), so level 1 can reproduce a renderer in that state. Without
-   seeds pm-text measures as a fresh renderer. The corpus test seeds the
+   seeds gs-text measures as a fresh renderer. The corpus test seeds the
    capture's renderer from its device pixel ratio. Today's layout of such
    text therefore depends on the display and on what the UI drew before;
    the decision below picks the app's own state.
@@ -157,16 +157,16 @@ was found on the corpus's real project and checked against Chromium itself
      size, weight, slope and complete platform-data identity) fixes its `opsz`; a window keeps every display's
      entries; a closed window or a new renderer process
      (`render-process-gone`) forgets them.
-   - pm-text matches a seed for any of the system font aliases
+   - gs-text matches a seed for any of the system font aliases
      (`blink::measure`, `same_cache_family`), so a canvas measuring
      `-apple-system` finds the entries too.
-   - `app_ui_font_cache_seeds` (pm-text) and `appUiFontCacheSeeds` remain the
+   - `app_ui_font_cache_seeds` (gs-text) and `appUiFontCacheSeeds` remain the
      startup model at the default density for tools with no window (the
-     corpus test, `pm-cli parity`, `pm-cli render --ui-scale`).
+     corpus test, `gs-cli parity`, `gs-cli render --ui-scale`).
 
    Main answers `engine-fonts:seeds` with the window's seeds and sends
-   `engine-fonts:seeds-changed` when they change; the editor's pm-wasm
-   takes them through `pm_fonts_seeds`. The client caches an accepted table
+   `engine-fonts:seeds-changed` when they change; the editor's gs-wasm
+   takes them through `gs_fonts_seeds`. The client caches an accepted table
    only after the engine acknowledges it; an error reply rejects the update
    and session-owner assignment. Startup replies cannot overwrite a newer
    seeds-changed notification. Both engines' font services get
@@ -203,7 +203,7 @@ was found on the corpus's real project and checked against Chromium itself
    their original default-canvas interpretation.
 
    The live e2e checks the census-derived seeds against the same page's
-   Canvas2D and pm-wasm. Its 23 rows agree within 0.00001526 px, including
+   Canvas2D and gs-wasm. Its 23 rows agree within 0.00001526 px, including
    20/400, 30/500/600, 24/560, valid 24/26 sharing, canvas-first 30/400 before
    an `auto` 15 px menu at 2x, and UI-first `auto` weights 450/650. The latter
    use distinct weights so the former startup failures remain independent
@@ -216,12 +216,12 @@ was found on the corpus's real project and checked against Chromium itself
    observed. Arbitrary custom CSS still needs independent captures beyond
    the default and differing text-rendering identities. The in-app
    `native-engine-font-seeds.spec.ts` checks the census-derived seeds
-   against this renderer's actual Canvas2D and pm-wasm advances, including
+   against this renderer's actual Canvas2D and gs-wasm advances, including
    the 30 px canvas before a visible 15 px menu at 2x (that first-creator
    check passes), UI-first weights 450/650, and the formerly poisoned
    descriptions even if the census leaves them out. It records fresh
    resolver diagnostics and can capture failures outside Git with
-   `PM_FONT_SEEDS_CAPTURE`. Its failing rows must not be described as T1
+   `GS_FONT_SEEDS_CAPTURE`. Its failing rows must not be described as T1
    closure. Playback cost and the separate typing measurement are in
    [text-render.md](text-render.md), “Reproduction”.
 
@@ -246,11 +246,11 @@ was found on the corpus's real project and checked against Chromium itself
      the work's port and session in the job lanes) and resolves it port
      first, then session, then the fallback (every window's seeds, for
      work of no known window: queue jobs after their window closes or the app
-     relaunches, `pm-cli`); it
+     relaunches, `gs-cli`); it
      parks one measurer per seed set, so windows on different displays
      never rebuild each other's layouts.
 
-   Measured (`pm-cli parity eval --wasm`, corpus v1, 2026-10-18): pm-wasm
+   Measured (`gs-cli parity eval --wasm`, corpus v1, 2026-10-18): gs-wasm
    in Node with the seeds main sends gives 1,891,448 compared, 0
    mismatched with the static startup seeds, exactly as natively; this
    measurement did not validate the later census-derived seeds. Before,
@@ -262,18 +262,18 @@ was found on the corpus's real project and checked against Chromium itself
    CoreText instances variable outlines with its own variation arithmetic;
    skrifa's ink boxes differ by at most 1.19e-4 px (relative 4.3e-6) on the
    real project. That is a named bounds tolerance class, "variable-font ink
-   (CoreText instances outlines)", bound 2e-4 px absolute: `pm-cli parity
+   (CoreText instances outlines)", bound 2e-4 px absolute: `gs-cli parity
    eval` counts values within it as matched in the class and reports them
    apart (`toleranceClasses` in the JSON; 405 text bounds and 405 raster
    selections, max 1.191e-4 px), never as mismatches or questions;
-   pm-eval's corpus test uses the same bound (`VARIABLE_INK`). It covers
+   gs-eval's corpus test uses the same bound (`VARIABLE_INK`). It covers
    bounds and raster boxes of text in a variable font only, never positions
    or advances.
 
 ## The engine's font service (Phase 2, "Use New Engine")
 
 With "Use New Engine" on, the registry and subsetting run in the interactive
-engine (`engine/crates/pm-node/src/fonts`), and the renderer's channels
+engine (`engine/crates/gs-node/src/fonts`), and the renderer's channels
 below are unchanged. Main relays them:
 
 - `installNativeEngine` registers the `engine-fonts:*` channels over an
@@ -285,7 +285,7 @@ below are unchanged. Main relays them:
 - The font port is not a protocol peer. Each message is one request or one
   reply (`fonts::wire`): `id u32 LE | op u8 | json length u32 LE | JSON |
   binary tail` and `id u32 LE | status u8 | payload`, with status JSON,
-  bytes, or error. Registry answers stay pm-text's JSON strings end to end;
+  bytes, or error. Registry answers stay gs-text's JSON strings end to end;
   fonts and subsets travel as raw bytes.
 - The service is created with the engine host on the utility process's
   JavaScript thread (the process main thread, which AppKit's font manager
@@ -312,12 +312,12 @@ below are unchanged. Main relays them:
   ids from an earlier launch.
 - For the engine's own text rendering, `FontService::line_runs` lays text
   out over the same registry and `FontService::face` gives the full font
-  bytes (outlines). `tests/fonts.rs` checks that pm-wasm's replay over the
+  bytes (outlines). `tests/fonts.rs` checks that gs-wasm's replay over the
   served subsets lays text out glyph for glyph like the engine over the full
   fonts.
 
-The page reaches the channels through `window.powermove.engineFonts`
-(preload), which pm-wasm's font loop uses as its provider.
+The page reaches the channels through `window.gostudio.engineFonts`
+(preload), which gs-wasm's font loop uses as its provider.
 
 Measured through the real utility process
 (`node apps/desktop/scripts/engine-fonts-integration.mjs`, M4 Max, macOS
@@ -333,9 +333,9 @@ generation 0.31 s later.
 The engines draw text on render threads (the viewer presenter, the job
 engine's export, agent frame, and snapshot lanes), but the registry runs on
 the utility process's main thread (AppKit). Both meet in
-`pm_node::fonts::hub::FontHub`:
+`gs_node::fonts::hub::FontHub`:
 
-- A render thread's renderer holds `pm_render::text::served::ServedFonts`:
+- A render thread's renderer holds `gs_render::text::served::ServedFonts`:
   level 1 layout (`Compat`, `CompatMeasure`) over a `ServedResolver`. A
   query the resolver has not seen goes to the hub with its siblings (the
   other families of the canvas font list and the standard font at the same
@@ -372,11 +372,11 @@ engine: the job engine's (`JOB_FONT_CLIENT_ID`) mirrors every project font
 change and the seeds of the interactive one's, joining its replay directly
 while the job engine is down, so a restarted job engine replays them too.
 
-`pm-cli` renders on its main thread: `pm_cli::fonts::install` serves its
+`gs-cli` renders on its main thread: `gs_cli::fonts::install` serves its
 renderer from a `DirectServer` over the CoreText registry, with the seeds of
 an editor at `--ui-scale` (default 2) on `render` and `scope`.
 
-Tests: `cargo test -p pm-node --test fonts` (the hub, on the main thread:
+Tests: `cargo test -p gs-node --test fonts` (the hub, on the main thread:
 three layouts on a render thread equal the registry's glyph for glyph,
 including the seeded `system-ui` case, a mixed-script line, and a hidden
 system font; a whole frame rendered on a render thread equals one rendered
@@ -398,9 +398,9 @@ the session's window before the job).
 
 ## Main's registry ("Use New Engine" off)
 
-`POWERMOVE_ENGINE_FONTS=1` turns it on. Main loads pm-bridge's
-`FontRegistry` from `engine/target/pm-bridge/pm_bridge.node`
-(`engine/crates/pm-bridge/scripts/build.sh`) or `POWERMOVE_PM_BRIDGE`, and
+`GOSTUDIO_ENGINE_FONTS=1` turns it on. Main loads gs-bridge's
+`FontRegistry` from `engine/target/gs-bridge/gs_bridge.node`
+(`engine/crates/gs-bridge/scripts/build.sh`) or `GOSTUDIO_GS_BRIDGE`, and
 registers these channels (`shared/engine-fonts-ipc.ts`; trusted editor
 senders only; every reply is `{ ok: true, value } | { ok: false, error }`):
 
@@ -439,11 +439,11 @@ script and language, the families CoreText substitutes for a sample
 character, common-script families (math, dingbats, combining marks,
 symbols) appended to every script, the emoji family, and every face those
 families need with the name to add it under (hidden system families have no
-public name). In `pm-wasm` the bytes are subsets.
+public name). In `gs-wasm` the bytes are subsets.
 
 ### Level 2 text semantics (textl2)
 
-`pm_eval::text_level2` evaluates range typography, Parley layout, selector
+`gs_eval::text_level2` evaluates range typography, Parley layout, selector
 weights, shaped glyph poses and typography anchors as one frame. Rendering,
 `textRaster`, bounds, picks, glyph units and the editor's caret layout all
 consume it. Level 1 retains its original measurement and layout paths.
@@ -550,9 +550,9 @@ validation and generation see every native case.
 Legacy captures leave them out (`engine/corpus/src/legacy-capture.ts`,
 `capture.ts`; the manifest lists them under `nativeOnly`): today's engine
 ignores `compat` and draws level 2 text at level 1, so its picture is no
-level 2 reference, and the level 1 gates (`text_corpus` and `pm-eval`'s evaluation corpus) would fail it by design. A capture
+level 2 reference, and the level 1 gates (`text_corpus` and `gs-eval`'s evaluation corpus) would fail it by design. A capture
 that still holds a level 2 text document (any text layer with `compat` ≥ 2,
-`pm_eval::text_level2::level2_text_layers`) is routed in `text_corpus`
+`gs_eval::text_level2::level2_text_layers`) is routed in `text_corpus`
 after its routing check, and in the evaluation corpus, to the semantic
 gate: counted and listed, never compared with the capture, and a failure
 when the semantic gate does not judge that project. The semantic gate
@@ -591,18 +591,18 @@ frame font clones are outside the retained-cache budget.
 Resting and posed geometry share one cached outline box per glyph; WASM's
 ink probe forwards to the same cache. Level 1 measurement remains unchanged.
 
-`pm-render/examples/text_level2_perf.rs` alternates level 1/2 sample order
+`gs-render/examples/text_level2_perf.rs` alternates level 1/2 sample order
 for title, paragraph, caption-size and mixed range typography. It reports
 query-bundle, GPU-complete frame and typing-mutation percentiles plus cache
 use. It measures engine work; browser key-event/bridge/presentation latency
 requires the separate `native-engine-text-typing.spec.ts` pair with
-`PM_TEXT_TYPING_LEVEL2=1 PM_TEXT_TYPING_PAIRED=1 PM_TEXT_TYPING_MEASURE=1`.
+`GS_TEXT_TYPING_LEVEL2=1 GS_TEXT_TYPING_PAIRED=1 GS_TEXT_TYPING_MEASURE=1`.
 Run only the Electron app pair under the Electron lock. `TextFonts::level2`/`Level2Fonts` remain for
 standalone tests only.
 
 ## Gates and how to run them
 
-`engine/crates/pm-text/scripts/check.sh` runs everything:
+`engine/crates/gs-text/scripts/check.sh` runs everything:
 
 - `tests/corpus.rs`: 5,200 cases against the checked-in Canvas2D capture
   (`tests/fixtures/canvas2d-corpus.json.gz`): identical breaks, advances
@@ -625,15 +625,15 @@ standalone tests only.
   subsets under JavaScriptCore (Bun) and V8 (Electron 44): 5,200 of 5,200
   cases byte-identical to native for both levels.
 
-`engine/crates/pm-bridge/scripts/fonts-smoke.mjs` checks the addon from
+`engine/crates/gs-bridge/scripts/fonts-smoke.mjs` checks the addon from
 JavaScript; `apps/desktop/src/main/engine-fonts.test.ts` checks the main
 wiring (both providers, the font client's queueing, restarts, and replay,
 and the real addon when it is built). The engine's font service:
-`cargo test -p pm-node` (`tests/fonts.rs` and the wire format) and
+`cargo test -p gs-node` (`tests/fonts.rs` and the wire format) and
 `node apps/desktop/scripts/engine-fonts-integration.mjs` (the real utility
-process; wrap it in `pm-electron-lock`).
+process; wrap it in `gs-electron-lock`).
 
-Recapture the fixture (`capture/run.ts`, then `pm-text-corpus fixture`) after
+Recapture the fixture (`capture/run.ts`, then `gs-text-corpus fixture`) after
 a macOS update changes the fonts; `tests/corpus.rs` detects font drift and
 says so.
 

@@ -5,7 +5,7 @@
 //!
 //! Every case records one row (case, expected, measured, tolerance, pass)
 //! and a test fails when any of its rows does. With
-//! `PM_COLOUR_AUDIT_DIR=<dir>` each test also writes its rows to
+//! `GS_COLOUR_AUDIT_DIR=<dir>` each test also writes its rows to
 //! `<dir>/<test>.tsv`, the table the audit report is made from.
 //!
 //! Tolerances, of full scale, at patch means (the middle half of each patch):
@@ -14,8 +14,8 @@
 //! 10-bit codes); lossy 8-bit and 8-bit files 0.006 (one and a half 8-bit
 //! codes). A wrong range is 0.07 off, a wrong matrix up to 0.1, a gamma shift
 //! up to 0.1, so none of these hides inside a tolerance.
-use pm_engine_service::{jobs::*, *};
-use pm_protocol::{
+use gs_engine_service::{jobs::*, *};
+use gs_protocol::{
     clock::{SeekMode, TransportCommand as C},
     color::{OutputColor, Precision, QuickTimeTag},
     common::{FrameRate, SessionId, Size, TICKS_PER_SECOND, TickRange, Ticks},
@@ -96,7 +96,7 @@ impl Audit {
                 if r.pass { "pass" } else { "FAIL" }
             );
         }
-        if let Some(dir) = std::env::var_os("PM_COLOUR_AUDIT_DIR") {
+        if let Some(dir) = std::env::var_os("GS_COLOUR_AUDIT_DIR") {
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(Path::new(&dir).join(format!("{name}.tsv")), &text).unwrap();
         }
@@ -242,7 +242,7 @@ impl Ycc {
 // ---------------------------------------------------------------- the tools
 
 fn ffmpeg_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("PM_FFMPEG_DIR").expect("source engine/env.sh before this test"))
+    PathBuf::from(std::env::var_os("GS_FFMPEG_DIR").expect("source engine/env.sh before this test"))
 }
 
 fn run(bin: &str, args: &[&str]) -> Vec<u8> {
@@ -572,8 +572,8 @@ fn document(mut layers: Vec<Value>, grade: Vec<Value>, assets: Value, root: Valu
     for (k, v) in root.as_object().into_iter().flatten() {
         value[k] = v.clone();
     }
-    pm_kernel::document::DocumentStore::new_untitled(
-        pm_model::json::parse(&value.to_string()).unwrap(),
+    gs_kernel::document::DocumentStore::new_untitled(
+        gs_model::json::parse(&value.to_string()).unwrap(),
     )
     .snapshot()
 }
@@ -629,7 +629,7 @@ fn settings(format: ExportFormat, color: OutputColor, alpha: AlphaOutput) -> Exp
     ExportSettings {
         format,
         alpha,
-        quality: pm_protocol::priority::QualityTier::Max,
+        quality: gs_protocol::priority::QualityTier::Max,
         size: Size::new(W as u32, H as u32),
         frame_rate: FrameRate::new(30, 1),
         range: TickRange {
@@ -663,7 +663,7 @@ fn export_with(snapshot: &Snapshot, media: &MediaCatalog, to: &Path, settings: E
         to.to_owned(),
     )
     .unwrap();
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
         .unwrap()
         .wait()
         .unwrap();
@@ -699,13 +699,13 @@ fn media(entries: &[(&str, &Path)]) -> MediaCatalog {
 
 /// The viewer's linear Display P3 pixels as display-encoded Rec.709.
 fn encoded_rec709(pixels: &[[f64; 3]]) -> Vec<[f64; 3]> {
-    use pm_protocol::color::{Primaries, Transfer};
-    let to_709 = pm_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt709).unwrap();
+    use gs_protocol::color::{Primaries, Transfer};
+    let to_709 = gs_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt709).unwrap();
     pixels
         .iter()
         .map(|p| {
-            pm_color::primaries::apply(&to_709, *p)
-                .map(|v| pm_color::transfer::from_linear(Transfer::DisplayE, v).unwrap())
+            gs_color::primaries::apply(&to_709, *p)
+                .map(|v| gs_color::transfer::from_linear(Transfer::DisplayE, v).unwrap())
         })
         .collect()
 }
@@ -732,8 +732,8 @@ fn viewer_frame(
     snapshot: &Snapshot,
     media: &MediaCatalog,
     headroom: f64,
-    scopes: Option<pm_render::scopes::ScopeConfig>,
-) -> (Vec<[f64; 3]>, Option<pm_render::scopes::ScopeFrame>) {
+    scopes: Option<gs_render::scopes::ScopeConfig>,
+) -> (Vec<[f64; 3]>, Option<gs_render::scopes::ScopeFrame>) {
     let viewer = service
         .viewer(ViewerConfig {
             composition: snapshot.open_comp().unwrap(),
@@ -747,7 +747,7 @@ fn viewer_frame(
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(3 * TICKS_PER_SECOND),
             audio: false,
         })
@@ -1417,7 +1417,7 @@ fn camera_log_converts_as_each_vendor_publishes() {
 
         // The curve as published: Tone Mapping None (an Apple Log source in
         // an SDR project otherwise takes Apple's Rec.709 look, pinned in
-        // pm-color's apple_log tests and pm-render's footage test).
+        // gs-color's apple_log tests and gs-render's footage test).
         let doc = document(
             vec![clip_layer("clip", vec![])],
             vec![],
@@ -1588,7 +1588,7 @@ fn log_code(curve: fn(f64) -> f64, y: f64) -> f64 {
 /// log's default in an SDR project (Interpret Footage, Perceptual) lands on
 /// the BT.709 OETF's code 0.409 (104 of 255), as the camera's own Rec.709
 /// output and the makers' LUTs place it (ARRI 102, Panasonic 108), not on
-/// 0.18 light (code 118). The SDR system OOTF, `pm_color::perceptual`.
+/// 0.18 light (code 118). The SDR system OOTF, `gs_color::perceptual`.
 fn mid_grey_lands_on_the_bt709_code(dir: &Path, audit: &mut Audit) {
     let cameras: [(&str, &str, &str, fn(f64) -> f64); 4] = [
         ("S-Log3", "sGamut3Cine", "sLog3", s_log3),
@@ -1968,8 +1968,8 @@ fn grades_match_their_published_formulas() {
   <SOPNode><Slope>1.1 0.95 0.9</Slope><Offset>0.02 -0.01 0.03</Offset><Power>0.9 1.1 1.2</Power></SOPNode>
   <SatNode><Saturation>0.8</Saturation></SatNode>
 </ColorCorrection>"#;
-    let cdl = pm_color::cdl::parse(cc).unwrap();
-    let params = pm_color::cdl::to_wheels(&cdl).unwrap();
+    let cdl = gs_color::cdl::parse(cc).unwrap();
+    let params = gs_color::cdl::to_wheels(&cdl).unwrap();
     let params: Vec<(&str, f64)> = params.iter().map(|(k, v)| (k.as_str(), *v)).collect();
     let got = render(
         vec![fx("w", "colorWheels", 1, &params)],
@@ -2019,7 +2019,7 @@ fn grades_match_their_published_formulas() {
         }
     }
     // The same grades in a linear-blending project: grading works on the
-    // display-encoded picture there too (pm-fx-defs grade.rs), so the
+    // display-encoded picture there too (gs-fx-defs grade.rs), so the
     // formulas are the same.
     let linear = |grade: Vec<Value>, assets: Value, m: &MediaCatalog, name: &str| {
         let doc = document(
@@ -2097,8 +2097,8 @@ fn grades_match_their_published_formulas() {
 fn scopes_put_patches_at_their_levels_and_targets() {
     let dir = tempfile::tempdir().unwrap();
     let mut audit = Audit::default();
-    let service = EngineService::start(pm_gpu::Gpu::new("colour-audit-scopes").unwrap()).unwrap();
-    let config = pm_render::scopes::ScopeConfig::PANEL;
+    let service = EngineService::start(gs_gpu::Gpu::new("colour-audit-scopes").unwrap()).unwrap();
+    let config = gs_render::scopes::ScopeConfig::PANEL;
     let (columns, levels, bins) = (
         config.columns as usize,
         config.levels as usize,
@@ -2147,7 +2147,7 @@ fn scopes_put_patches_at_their_levels_and_targets() {
         }
     }
     // Vectorscope: each 75 % bar's bin against the target box the panel
-    // draws (pm-shell scopes.rs `vector_lines`: (cb + 0.5)(n − 1), (cr + 0.5)(n − 1)).
+    // draws (gs-shell scopes.rs `vector_lines`: (cb + 0.5)(n − 1), (cr + 0.5)(n − 1)).
     let (kr, kb) = BT709;
     for (i, &v) in p.iter().enumerate().take(15).skip(9) {
         let y = kr * v[0] + (1. - kr - kb) * v[1] + kb * v[2];
@@ -2658,7 +2658,7 @@ fn exports_hold_the_frame_and_say_what_it_is() {
 fn the_viewer_matches_the_export_and_working_space_settings_do_what_they_say() {
     let dir = tempfile::tempdir().unwrap();
     let mut audit = Audit::default();
-    let service = EngineService::start(pm_gpu::Gpu::new("colour-audit-viewer").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("colour-audit-viewer").unwrap()).unwrap();
     let p = chart8();
     let none = MediaCatalog::default();
     let grade = vec![
@@ -2732,8 +2732,8 @@ fn the_viewer_matches_the_export_and_working_space_settings_do_what_they_say() {
         fx("up", "colorWheels", 1, &[("gainMaster", 2.)]),
         fx("down", "colorWheels", 1, &[("gainMaster", 0.5)]),
     ];
-    // An 8-bit project keeps floating intermediates, as Powermove 1's
-    // compositor did (pm-render `storage_precision`); only delivery is 8-bit.
+    // An 8-bit project keeps floating intermediates, as goStudio 1's
+    // compositor did (gs-render `storage_precision`); only delivery is 8-bit.
     for (name, root, keeps) in [
         ("8-bit", json!({"colorDepth": 8}), true),
         ("16-bit", json!({"colorDepth": 16}), true),

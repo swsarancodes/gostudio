@@ -222,7 +222,7 @@ mod tests {
 
     pub(crate) fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("pm-transcribe-found-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("gs-transcribe-found-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

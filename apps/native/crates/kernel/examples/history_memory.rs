@@ -1,7 +1,7 @@
 //! Headless retained-allocation probe. Inputs must be disposable copies.
 //! Usage: history_memory COPY_DIRECTORY COPIED_LIBRARY_ID
-//! Directory: A.pmv and the four project*.ID.json library files. Creates B.json.
-//! Set PM_HISTORY_TIMING=1 for timings without counting-allocator contention.
+//! Directory: A.gsv and the four project*.ID.json library files. Creates B.json.
+//! Set GS_HISTORY_TIMING=1 for timings without counting-allocator contention.
 //! Payload deltas are measured by dropping imported history and then its raw
 //! envelope. Totals include the document and permanent process caches, exclude
 //! allocator overhead, and are not the app's RSS. Never run on a user library.
@@ -41,23 +41,23 @@ fn live() -> (i64, i64) {
     (BYTES.load(Relaxed), COUNT.load(Relaxed))
 }
 fn main() {
-    if std::env::var_os("PM_HISTORY_TIMING").is_some() {
+    if std::env::var_os("GS_HISTORY_TIMING").is_some() {
         ENABLED.store(false, Relaxed);
     }
     let dir = std::path::PathBuf::from(std::env::args().nth(1).expect("directory of copies"));
     let id = std::env::args().nth(2).expect("copied library project id");
-    if std::env::var_os("PM_HISTORY_LIBRARY_ONLY").is_some() {
+    if std::env::var_os("GS_HISTORY_LIBRARY_ONLY").is_some() {
         // Exercise the actual library entry path too, without an intermediate
         // file envelope or a configured writer/journal.
-        let mut kernel = pm_kernel::Kernel::new(Default::default());
+        let mut kernel = gs_kernel::Kernel::new(Default::default());
         let before = live();
         let start = std::time::Instant::now();
-        let project = pm_kernel::library::LibraryStore::open(&dir)
+        let project = gs_kernel::library::LibraryStore::open(&dir)
             .load(&id)
             .unwrap()
             .unwrap();
         let info = kernel
-            .open("probe", pm_kernel::OpenSource::Library(project))
+            .open("probe", gs_kernel::OpenSource::Library(project))
             .unwrap();
         assert!(!info.history_rejected);
         let elapsed = start.elapsed();
@@ -68,7 +68,7 @@ fn main() {
         kernel
             .handle(
                 "probe",
-                pm_kernel::Request::new(pm_kernel::Caller::native(), pm_kernel::HistoryCall::Clear),
+                gs_kernel::Request::new(gs_kernel::Caller::native(), gs_kernel::HistoryCall::Clear),
             )
             .unwrap();
         let held = live();
@@ -85,24 +85,24 @@ fn main() {
         return;
     }
     // Use the production library codec, then the production file opener.
-    let p = pm_kernel::library::LibraryStore::open(&dir)
+    let p = gs_kernel::library::LibraryStore::open(&dir)
         .load(&id)
         .unwrap()
         .unwrap();
-    let mut envelope = pm_model::Map::new();
+    let mut envelope = gs_model::Map::new();
     envelope.insert("proj", p.project);
     envelope.insert("history", p.history.unwrap_or_default());
     envelope.insert("ws", p.workspace.unwrap_or_default());
     std::fs::write(
         dir.join("B.json"),
-        pm_model::json::to_canonical_string(&pm_model::Value::Object(envelope)),
+        gs_model::json::to_canonical_string(&gs_model::Value::Object(envelope)),
     )
     .unwrap();
-    for name in ["A.pmv", "B.json"] {
+    for name in ["A.gsv", "B.json"] {
         let before = live();
         let start = std::time::Instant::now();
         let mut opened =
-            pm_kernel::project_io::open_project(&dir.join(name), Default::default()).unwrap();
+            gs_kernel::project_io::open_project(&dir.join(name), Default::default()).unwrap();
         let elapsed = start.elapsed();
         let all = live();
         drop(opened.history.take());
@@ -121,8 +121,8 @@ fn main() {
         );
         drop(opened);
         let t = std::time::Instant::now();
-        let mut store = pm_kernel::DocumentStore::open(
-            pm_kernel::project_io::open_project(&dir.join(name), Default::default()).unwrap(),
+        let mut store = gs_kernel::DocumentStore::open(
+            gs_kernel::project_io::open_project(&dir.join(name), Default::default()).unwrap(),
         );
         let ready = t.elapsed();
         let t = std::time::Instant::now();

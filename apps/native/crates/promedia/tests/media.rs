@@ -1,4 +1,4 @@
-use pm_promedia::{media::*, tasks::TaskId};
+use gs_promedia::{media::*, tasks::TaskId};
 use std::{io, path::Path};
 fn info() -> MediaInfo {
     MediaInfo {
@@ -379,7 +379,7 @@ fn reopening_same_project_fences_old_catalog_jobs() {
 }
 #[test]
 fn coordinated_task_attachment_refuses_cancelled_or_invalid_outputs_atomically() {
-    use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec, TaskState};
+    use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec, TaskState};
     for cancel in [false, true] {
         let mut c = catalog(true);
         let mut q = BackgroundTasks::default();
@@ -422,7 +422,7 @@ fn coordinated_task_attachment_refuses_cancelled_or_invalid_outputs_atomically()
 }
 #[test]
 fn coordinated_completion_checks_task_kind_and_project() {
-    use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec, TaskState};
+    use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec, TaskState};
     for (project, kind) in [("other", TaskKind::Proxy), ("project", TaskKind::Render)] {
         let mut c = catalog(true);
         let mut q = BackgroundTasks::default();

@@ -1,7 +1,7 @@
 # 3D scene renderer
 
-`pm-render/src/scene3d` evaluates object, camera, light, material, and view state from
-the document. `pm-geom3d` supplies the authored primitives and mesh data. The draw
+`gs-render/src/scene3d` evaluates object, camera, light, material, and view state from
+the document. `gs-geom3d` supplies the authored primitives and mesh data. The draw
 description preserves r180's material and lighting formulas, texture placement, object
 order, double-sided behavior, layer depth sets, and editor views. Picking, bounds, and
 depth/ID remain exact document answers.
@@ -61,18 +61,18 @@ current status. Archived rather than discarded (N4).
 The Phase 3a 3D lane (plan section 8 "3D layers" and "Depth and ID
 surface", section 9 "3D layers", section 10's `layer3d`, `scene3d`, and
 mesh rows, section 25's 3D class, amendment 11). Code:
-`engine/crates/pm-render/src/scene3d/` (the pass),
-`engine/crates/pm-render/src/three/` (three.js r180's program generation,
+`engine/crates/gs-render/src/scene3d/` (the pass),
+`engine/crates/gs-render/src/three/` (three.js r180's program generation,
 material parameters, math, sampler specialization, program cache), and
-`engine/crates/pm-geom3d` (geometry, OBJ, depth sets and ordering). It
-extends the Phase 2 primitive (docs/engine/pm-render.md, "The 3D scene
+`engine/crates/gs-geom3d` (geometry, OBJ, depth sets and ordering). It
+extends the Phase 2 primitive (docs/engine/gs-render.md, "The 3D scene
 pass") into the full pass. The plan stays the authority.
 
 ## What it draws
 
 | Feature | Status | Evidence |
 |---|---|---|
-| Any number of 3D object layers per composition, depth sets and ordering exactly as section 8 states (inactive layers, lights, cameras, and plain group headers do not end a set; 2D layers, 3D nulls, and styled groups do; opacity ≤ 0.001 and solo exclusions; runs sorted by the camera depth of the object origin, blocks never reordered) | Drawn | `tests/scene3d_layering.rs` (80 compositions against today's TypeScript); `pm-geom3d` `layering` tests; `tests/scene3d_document.rs`; sweep `depth-sets`, `layer-opacity-and-mask`; corpus `3d/solo-hidden`, `3d/lights`, `3d/primitives` |
+| Any number of 3D object layers per composition, depth sets and ordering exactly as section 8 states (inactive layers, lights, cameras, and plain group headers do not end a set; 2D layers, 3D nulls, and styled groups do; opacity ≤ 0.001 and solo exclusions; runs sorted by the camera depth of the object origin, blocks never reordered) | Drawn | `tests/scene3d_layering.rs` (80 compositions against today's TypeScript); `gs-geom3d` `layering` tests; `tests/scene3d_document.rs`; sweep `depth-sets`, `layer-opacity-and-mask`; corpus `3d/solo-hidden`, `3d/lights`, `3d/primitives` |
 | The shared depth prepass of a set (depth writes only at layer opacity ≥ 0.999 without an enabled mask), recorded once and reused by the set's other layers | Drawn | Sweep (prepass draws matched to three.js's, cached outputs issue only color draws) |
 | The set's bottom layer clears to the solid background (sRGB-encoded, opaque, not tone mapped) | Drawn | Sweep (every case with a background) |
 | Shading: exposure, ACES Filmic with r180's `exposure / 0.6`, E in every fragment shader; blending, back-then-front double-sided transparency, 4× MSAA resolve on E values | Drawn | Sweep `transparency`, `hemisphere-exposure`, `look-xray` |
@@ -80,14 +80,14 @@ pass") into the full pass. The plan stays the authority.
 | Hemisphere ambient (ground 0.35 × sky), sun, point, spot, rectangular area lights (LTC tables, no native shadows) | Drawn | Sweep `area-light`, `point-*`, `spot-*`; corpus `3d/lights` |
 | Shadows reproducing r180: PCF-soft, 1024² maps (4096 × 2048 for the point cube atlas, 6 viewports), bias −0.0002, normal bias 0.025, sun frustum ±10 near 0.01 far 200, spot field of view from the cone angle near 0.5 far `distance \|\| 500`, RGBA8 packed depth compared with nearest fetches, casters the set's visible meshes with `castShadow`, the first 4 casting lights in layer order, three.js's frustum culling | Drawn | Sweep `sun-shadow*`, `point-shadow`, `spot-shadow`, `five-casting-lights`, `invisible-casting-light`, `shadows-off` |
 | Perspective and orthographic cameras (half-height 3 / zoom), roll from the camera layer's world up | Drawn | Sweep `orthographic-*`, `camera-roll-fov`; corpus `3d/camera-*` |
-| Every source kind: the eight primitives, lathe, extrude (with bevel), mesh sources (index, normals computed when absent, UVs optional, groups), OBJ model assets | Drawn | `pm-geom3d` 34 sources and 5 OBJ files bit-identical to three.js and `parseObj`; sweep `primitives`, `lathe-extrude-mesh`; corpus `3d/lathe-extrude` |
+| Every source kind: the eight primitives, lathe, extrude (with bevel), mesh sources (index, normals computed when absent, UVs optional, groups), OBJ model assets | Drawn | `gs-geom3d` 34 sources and 5 OBJ files bit-identical to three.js and `parseObj`; sweep `primitives`, `lathe-extrude-mesh`; corpus `3d/lathe-extrude` |
 | Missing models: the orange wireframe box (`MeshBasicMaterial`, wireframe lines, tone mapped), casting wireframe shadows | Drawn | Sweep `missing-model`; corpus `3d/missing-model` |
 | Editor looks under the view override only: X-ray (opacity × 0.45, transparent, no depth writes; draft shadings only), Wireframe (1-pixel edges over the wireframe index, shadows included), Local View, the editor camera | Drawn | Sweep `look-*`; `tests/scene3d_document.rs` `view_overrides_change_only_viewer_renders` |
 | Legacy `scene3d` layers: the layer's own scene (its hierarchy, visibility, `o.<id>.` channels) rendered whole at most 4,096 pixels a side with its own background, drawn through the layer's 2D transform | Drawn | Sweep `legacy-scene`; corpus `3d/legacy-scene` |
-| Legacy OBJ mesh layers: the compositor's fixed shading into a half-float target with a 16-bit depth buffer, the checkerboard without a mesh | Drawn: the built-in OBJ model layer (`powermove.3d.obj-model`) always, third-party mesh definitions given their snapshot (`Renderer::set_mesh_definitions`) | `tests/scene3d_mesh.rs` (4 cases against the compositor's own shader); corpus `layers/obj-model` exact |
+| Legacy OBJ mesh layers: the compositor's fixed shading into a half-float target with a 16-bit depth buffer, the checkerboard without a mesh | Drawn: the built-in OBJ model layer (`gostudio.3d.obj-model`) always, third-party mesh definitions given their snapshot (`Renderer::set_mesh_definitions`) | `tests/scene3d_mesh.rs` (4 cases against the compositor's own shader); corpus `layers/obj-model` exact |
 | The depth and id surface for every 3D object layer and legacy scene layer: linear view depth and id, upright, 3D inside precompositions and group boundaries included. Legacy OBJ mesh layers report coverage and id only (no depth: their fixed-shading camera has no place in the composition's 3D space) | Drawn | `tests/scene3d_document.rs` (top level and nested, off center); corpus 3D masks |
 | 3D output written per layer into the 2D graph (masks, effects, opacity, blend stay per layer) | Drawn | Unchanged composite path; corpus |
-| Linear blending: the resolved, premultiplied, E-encoded canvas unpremultiplied (guarded), decoded with E⁻¹, and re-premultiplied once, where the compositor draws it (`pm_premultiplied_e_to_linear` in `composite.wgsl`, the compositing lane's) | Drawn when the working encoding is linear light | `linear_blending_decodes_the_3d_canvas_once` (an opaque 3D layer equals its linear-blending-off frame within 1e-4 at 32-bit; a second decode fails it by 0.29) |
+| Linear blending: the resolved, premultiplied, E-encoded canvas unpremultiplied (guarded), decoded with E⁻¹, and re-premultiplied once, where the compositor draws it (`gs_premultiplied_e_to_linear` in `composite.wgsl`, the compositing lane's) | Drawn when the working encoding is linear light | `linear_blending_decodes_the_3d_canvas_once` (an opaque 3D layer equals its linear-blending-off frame within 1e-4 at 32-bit; a second decode fails it by 0.29) |
 | Imported glTF scenes, recipe parts, Blender surfaces, 2.5D (`threeD` on non-3D layers), Studio Cube | Routed (other lanes) | `unsupported` |
 
 ## How a frame draws 3D
@@ -96,13 +96,13 @@ pass") into the full pass. The plan stays the authority.
    `order_pass`: Local View filters object layers (root composition, view
    override only); a pass without 3D roles keeps `depthOrderedLayers`;
    otherwise the composition's scene is built once (shared with its group
-   passes, keyed by composition, time, and size) from `pm-eval`'s
+   passes, keyed by composition, time, and size) from `gs-eval`'s
    `compositionScene`, placed as `compositionRuntime` places it (objects at
    `world3D`, lights at world positions aiming through their parent space,
    the topmost active camera layer's pose with its world Y as up), then 3D
    runs are sorted and every object layer gets its depth set and whether it
    is the set's bottom. `plan_layer` hands the layer a `Render3d::Layer`.
-   Legacy scene layers (`powermove.3d.scene`) and mesh layers with a known
+   Legacy scene layers (`gostudio.3d.scene`) and mesh layers with a known
    definition are planned by `scene3d::legacy::plan_extension`.
 2. **Describe** (`scene3d::describe`). The draws three.js issues, as data:
    shadow passes (per casting light, per viewport, the set's casters after
@@ -116,7 +116,7 @@ pass") into the full pass. The plan stays the authority.
 3. **Execute** (`scene3d::gpu`). Programs are generated byte for byte
    (`three::program`), preprocessed, sampler-taking functions specialized
    per call (`three::specialize`; naga cannot take sampler parameters and
-   the opaque inliner is not linked), compiled through `pm_gpu::glsl`,
+   the opaque inliner is not linked), compiled through `gs_gpu::glsl`,
    their texture bindings renumbered compactly (wgpu allows at most 1,000),
    written as MSL with Metal's safe math mode (amendment 11), and cached on
    disk with their reflection. The prepass is recorded when the scene or the
@@ -142,7 +142,7 @@ pass") into the full pass. The plan stays the authority.
 - **Textures** are today's level 1 content: the runtime's texture getter
   hands three.js the asset's `ImageBitmap`, the bitmap image layers draw,
   and WebGL ignores every unpack flag for an `ImageBitmap`. Maps therefore
-  decode through pm-render's level 1 still-compatibility bitmap
+  decode through gs-render's level 1 still-compatibility bitmap
   (`media::level1_bitmap`: PQ/HLG/cHRM/cICP PNG, CMYK JPEG, the TIFF
   structures, the AVIF classes, Chromium's gamma and ICC readings) and
   keep Chromium's premultiplied bytes, which three.js samples as straight
@@ -179,7 +179,7 @@ pass") into the full pass. The plan stays the authority.
   content keys stay cheap.
 - **`doubleSided`**: `compositionScene` returns `parseScene`'s output, so a
   3D object layer's material without `doubleSided` is double-sided (the
-  schema default; `pm-eval` fills it since Phase 3c). A legacy scene layer's
+  schema default; `gs-eval` fills it since Phase 3c). A legacy scene layer's
   raw objects are read as stored (absent means front side).
 - **Depth and id surface.** Coverage is the layer's own alpha (≥ 0.5/255);
   depth comes from a single-sampled pass, so MSAA-only edge pixels report
@@ -218,7 +218,7 @@ pass") into the full pass. The plan stays the authority.
 
 ## Integration notes
 
-Legacy `powermove.3d.scene` animation channels are hydrated on project open,
+Legacy `gostudio.3d.scene` animation channels are hydrated on project open,
 including nested compositions. Previously the legacy renderer adopted their
 temporal-ease fields only when it evaluated a frame; the native renderer did
 not write them, so switching off could change a saved document depending on
@@ -260,14 +260,14 @@ ANGLE on Metal and three.js 0.180.0 for references, 2026-10-15.
 
 | Test | What | Result |
 |---|---|---|
-| `pm-geom3d` `tests/three_geometry.rs` | 34 sources (every primitive with groups, capsule, icosahedron at detail 0 to 5, lathe, extrude with and without bevel, mesh sources) against three.js; 5 OBJ files against `parseObj` in V8 | Buffers, indices, and groups bit-identical |
-| `pm-render` `tests/scene3d.rs` | 31 scenes, 74 outputs against three.js renders through the production `SceneRuntime` (`tools/three-ref/run-scenes.ts`), section 2's 3D bar | All within the bar: every output 100% within 2 CV, max 1 CV everywhere, SSIM ≥ 0.99984 |
+| `gs-geom3d` `tests/three_geometry.rs` | 34 sources (every primitive with groups, capsule, icosahedron at detail 0 to 5, lathe, extrude with and without bevel, mesh sources) against three.js; 5 OBJ files against `parseObj` in V8 | Buffers, indices, and groups bit-identical |
+| `gs-render` `tests/scene3d.rs` | 31 scenes, 74 outputs against three.js renders through the production `SceneRuntime` (`tools/three-ref/run-scenes.ts`), section 2's 3D bar | All within the bar: every output 100% within 2 CV, max 1 CV everywhere, SSIM ≥ 0.99984 |
 | `tests/scene3d.rs` | Programs and uniforms against the recorded draws | 265 draws matched, in three.js's order; 23,831 uniform values compared, all equal as f32 (the test requires bit equality; samplers and the shadow materials' stale `mapTransform` are left to the pixel sweep); every recorded draw that writes color or depth matched |
 | `tests/scene3d_layering.rs` | 80 seeded compositions (objects, 2D solids, 3D nulls, lights, cameras, plain groups, inactive and invisible layers, solo) through today's compositing pass, `compositionOrderedLayers`, and `compositionDepthIds` under bun (`tools/layering/generate.ts`) | 208 object draws: depth sets and set bottoms (103) equal; draw order equal (180 adjacent pairs) |
 | `tests/scene3d_mesh.rs` | Legacy mesh layers (3 OBJ meshes, the checkerboard) against the compositor's shader in WebGL | Max 1 CV |
 | `tests/scene3d_document.rs` | Ordering, depth sets, depth and id surface (upright, also off center in precomps), view overrides per request (exports ignore them, the next render without one is unchanged, final purposes never carry one), OBJ models, mesh layers, linear blending end to end, the static check inside legacy scenes | Pass |
 | `tests/scene3d_resources.rs` | Maps with transparency routed by the static check and by a render; offline and undecodable maps draw as no map with the warning; a map gaining transparency after the plan routes (`Error3d::Unsupported`), one vanishing draws as no map; a re-saved OBJ draws its new geometry, as a fresh renderer does; meshes and maps of 12 frames of edited geometry and new map files stay at most 2 each, and drop to what is drawn | Pass |
-| `tests/corpus.rs` | Every 3D corpus project the renderer supports (`v1-20261012-230504`, `render-20261014-131536`) | `PM_RENDER_ONLY=3d/`: 23 frames, 0 failures (`3d/depth-sets` now compares, its shape layers drawn since the vector lane merged); `layers/obj-model` 3 frames exact; the full corpus 228 frames, 0 failures (2026-10-17, re-run after merging wave 4: effects, text, motion) |
+| `tests/corpus.rs` | Every 3D corpus project the renderer supports (`v1-20261012-230504`, `render-20261014-131536`) | `GS_RENDER_ONLY=3d/`: 23 frames, 0 failures (`3d/depth-sets` now compares, its shape layers drawn since the vector lane merged); `layers/obj-model` 3 frames exact; the full corpus 228 frames, 0 failures (2026-10-17, re-run after merging wave 4: effects, text, motion) |
 | Program cache | Cold and warm first frame of `five-casting-lights` (debug build) | 196 ms translating, 6 ms from the disk cache (2026-10-16; earlier 343 ms and 18 ms on a busier machine) |
 | `frame_time_3d_shadows_at_1080p` (ignored, release) | 7 layers, 3 casting lights (sun, spot, point atlas), 1920 × 1080 | 2026-10-16 after the review fixes (geometry keyed by raw bits instead of formatted text, maps resolved once per scene, eviction): median 4.34 ms, p95 5.70 ms (CPU plan and GPU) at a load average of about 9. Earlier: median 9.7 ms, p95 13.9 ms; 26 to 36 ms median at a load average of about 30. Not gated here; idle and base machines not measured |
 
@@ -312,46 +312,46 @@ history.
 
 ## Changes outside the lane
 
-The lane owns `pm-render/src/scene3d/`, `pm-geom3d`, and this note; the
+The lane owns `gs-render/src/scene3d/`, `gs-geom3d`, and this note; the
 tests and tools named above are its own files. Everything else it touched:
 
-- `pm-gpu/src/glsl.rs`: a public `preprocess` (the existing glslang step).
-- `pm-render/src/three/`: `materials.rs` (`getParameters` of the standard,
+- `gs-gpu/src/glsl.rs`: a public `preprocess` (the existing glslang step).
+- `gs-render/src/three/`: `materials.rs` (`getParameters` of the standard,
   basic, depth, and distance materials), `specialize.rs` (per-call
   specialization of sampler-taking functions), `cache.rs` (the program
   cache stores texture bindings; format 2, older entries are misses),
   `mod.rs` (the modules).
-- `pm-render/src/plan.rs`: `Build` carries the passes' 3D state and
+- `gs-render/src/plan.rs`: `Build` carries the passes' 3D state and
   options; `build_with` (3D options next to the compositing lane's effect
   host, merged with `build_with_effects`); `comp_pass` orders the pass; the
   extension branch plans legacy kinds.
-- `pm-render/src/renderer.rs`: `set_mesh_definitions`, the 3D options of
+- `gs-render/src/renderer.rs`: `set_mesh_definitions`, the 3D options of
   each request passed to the plan, `scene3d_resident`, and
   `scene3d.begin_frame()` next to the vector cache's.
-- `pm-render/src/request.rs`: `RenderRequest::view` (no longer `Copy`);
+- `gs-render/src/request.rs`: `RenderRequest::view` (no longer `Copy`);
   `from_frame_request` carries the view of non-final requests.
-- `pm-render/src/exec.rs`: nested depth for precompositions in the depth
+- `gs-render/src/exec.rs`: nested depth for precompositions in the depth
   and id surface; `Error3d::Unsupported` becomes
   `MediaFailure::Unsupported`. (The scene pass's own linear conversion was
   removed when the compositing lane's decode of 3D output merged.)
 - `RenderRequest` lost `Copy`, and literals gained `view: None`:
-  `pm-export/src/render.rs` (`request.clone()`, `view: None`),
-  `pm-export/tests/job_export.rs`, `pm-node/src/present/compose.rs`,
-  `pm-cli/src/render_parity.rs`, `pm-render/tests/corpus.rs`, and
-  `pm-render/tests/headless.rs` (one line each).
-- `pm-render/src/capability.rs`: legacy scene layers checked inside
+  `gs-export/src/render.rs` (`request.clone()`, `view: None`),
+  `gs-export/tests/job_export.rs`, `gs-node/src/present/compose.rs`,
+  `gs-cli/src/render_parity.rs`, `gs-render/tests/corpus.rs`, and
+  `gs-render/tests/headless.rs` (one line each).
+- `gs-render/src/capability.rs`: legacy scene layers checked inside
   (`check_legacy_scene`), the built-in OBJ model layer accepted; the 3D
   check takes the asset resolver.
-- `pm-render/src/shaders/id.wgsl`: 3D layers read upright (a fix).
-- `pm-render/src/scene3d.rs` (the Phase 2 primitive) became the
+- `gs-render/src/shaders/id.wgsl`: 3D layers read upright (a fix).
+- `gs-render/src/scene3d.rs` (the Phase 2 primitive) became the
   `scene3d/` module.
-- `pm-render/tests/headless.rs`: the capability test's 3D section.
-- `docs/engine/pm-render.md`: its 3D section points here.
-- `engine/Cargo.lock`: `pm-geom3d` in `pm-render`'s dependencies.
+- `gs-render/tests/headless.rs`: the capability test's 3D section.
+- `docs/engine/gs-render.md`: its 3D section points here.
+- `engine/Cargo.lock`: `gs-geom3d` in `gs-render`'s dependencies.
 
 ### Phase 3c rounds 1-11 (every file outside the lane's own paths)
 
-Phase 3c changed these files outside `pm-geom3d`, `pm-render/src/scene3d/`,
+Phase 3c changed these files outside `gs-geom3d`, `gs-render/src/scene3d/`,
 `core/scene3d/`, `layers-3d/`, `viewer/viewport3d/` and the three lane
 notes. Owners of hot files: `kernel/api.ts` (extcompat), `preload/` and
 `main/engine/` (bridge), `legacy/gl/raster.ts` (mediaclose), and the
@@ -381,7 +381,7 @@ Viewer presentation and frame bridge (bridge-owned):
 
 Engine presenter and transport:
 
-- `pm-node/src/present/render.rs` (surface pools for depth/ID and coverage,
+- `gs-node/src/present/render.rs` (surface pools for depth/ID and coverage,
   the asynchronous snapshot readback ring, Blender preview control and
   status, scene metadata, `render_failed` and, round 11, the bounded retry
   of transient failures), `present/mod.rs` (pool planning by transport
@@ -390,20 +390,20 @@ Engine presenter and transport:
   (asynchronous captures), `present/blender.rs`,
   `present/preview_control.rs` (new), `present/document.rs`,
   `present/svg.rs`, `present/view.rs`, `present/wait.rs`;
-  `pm-node/src/jobs/blender.rs`, `jobs/blender_png.rs` (new),
-  `jobs/mod.rs`, `jobs/svg.rs`; `pm-node/src/lib.rs`,
-  `pm-node/src/fonts/mod.rs` (allocation counters), `pm-node/Cargo.toml`,
-  `pm-node/examples/compose_bench.rs`; tests `pm-node/tests/compose.rs`,
+  `gs-node/src/jobs/blender.rs`, `jobs/blender_png.rs` (new),
+  `jobs/mod.rs`, `jobs/svg.rs`; `gs-node/src/lib.rs`,
+  `gs-node/src/fonts/mod.rs` (allocation counters), `gs-node/Cargo.toml`,
+  `gs-node/examples/compose_bench.rs`; tests `gs-node/tests/compose.rs`,
   `document.rs`, `layer_reports.rs`, `present.rs`, `scrub.rs`,
   `shader_fallback.rs`, `snapshot.rs`.
-- `pm-gpu/src/readback.rs` (the reusable staging ring and completion
-  thread), `pm-gpu/src/bridge_out/pool.rs` (paired depth/coverage
+- `gs-gpu/src/readback.rs` (the reusable staging ring and completion
+  thread), `gs-gpu/src/bridge_out/pool.rs` (paired depth/coverage
   surfaces).
-- `pm-engine/src/engine.rs`, `pm-engine/src/present.rs`,
-  `pm-engine/tests/present.rs`.
-- `pm-bridge/src/wire.rs` (pool roles), `pm-bridge/src/shm.rs` (SVG map
+- `gs-engine/src/engine.rs`, `gs-engine/src/present.rs`,
+  `gs-engine/tests/present.rs`.
+- `gs-bridge/src/wire.rs` (pool roles), `gs-bridge/src/shm.rs` (SVG map
   pixels).
-- `pm-protocol/src/frame.rs` (`ChromeSelection`, `DepthIdSurface`
+- `gs-protocol/src/frame.rs` (`ChromeSelection`, `DepthIdSurface`
   encoding, `Scene3dMeta`, round 11 `ViewerState.surface_epoch`),
   `preview.rs` (new), `blender.rs`, `snapshot.rs`,
   `envelope.rs`, `interop.rs`, `lib.rs`, `samples.rs`; wire fixtures
@@ -420,30 +420,30 @@ Engine presenter and transport:
 
 Renderer outside `scene3d/`:
 
-- `pm-render/src/renderer.rs`, `renderer/chrome.rs` (new: viewport chrome
+- `gs-render/src/renderer.rs`, `renderer/chrome.rs` (new: viewport chrome
   planes), `plan.rs`, `exec.rs`, `capability.rs` (Scene3d refusals
   removed), `media.rs` and `assets.rs` (level 1 map bitmaps),
   `shader_layers/plan.rs`, `vector/svg.rs`, `lib.rs`,
   `blender/mod.rs`, `blender/snapshot.rs`, `blender/snapshot_gltf.rs`
-  (new); `pm-export/src/blender.rs`.
-- `pm-media/src/image/compat.rs`, `image/compat_tiff.rs` (round 8: TIFF
+  (new); `gs-export/src/blender.rs`.
+- `gs-media/src/image/compat.rs`, `image/compat_tiff.rs` (round 8: TIFF
   rendition depth and alpha for Blender maps); `docs/engine/media.md`.
-- `pm-text/src/registry/coretext.rs`, `registry/mod.rs` (allocation
+- `gs-text/src/registry/coretext.rs`, `registry/mod.rs` (allocation
   counters, round 9).
-- `pm-edit/src/groups.rs` (model-group bounds), `pm-eval/src/query3d.rs`
+- `gs-edit/src/groups.rs` (model-group bounds), `gs-eval/src/query3d.rs`
   (new), `bounds.rs`, `recipe.rs`, `scene3d.rs`, `lib.rs`, `Cargo.toml`,
-  `tests/layers_unit.rs` (the lane's pm-eval hooks).
-- `pm-wasm/src/abi.rs`, `edit.rs`, `engine.rs`, `geometry.rs`,
+  `tests/layers_unit.rs` (the lane's gs-eval hooks).
+- `gs-wasm/src/abi.rs`, `edit.rs`, `engine.rs`, `geometry.rs`,
   `imported_model.rs` (new), `queries.rs`, `lib.rs`, `Cargo.toml`,
-  `examples/import_compat.rs`, `tests/geometry.rs` (the lane's pm-wasm
+  `examples/import_compat.rs`, `tests/geometry.rs` (the lane's gs-wasm
   hooks).
-- Tests and tools: `pm-render/tests/blender_composite.rs`,
+- Tests and tools: `gs-render/tests/blender_composite.rs`,
   `blender_snapshots.rs`, `headless.rs`, `png_gamma.rs`,
   `scene3d_capture_pair.rs`, `scene3d_document.rs`, `scene3d_gltf.rs`,
   `scene3d_metadata.rs`, `scene3d_resources.rs`, `svg_level1.rs`,
   `threed_maps.rs`, `viewport_chrome.rs`, `support/mod.rs`; fixtures
   `scene3d-cases.json`, `short-normal-programs.json`,
-  `stills2/three-maps.json`; `pm-render/tools/blender-png/{page,run}.ts`,
+  `stills2/three-maps.json`; `gs-render/tools/blender-png/{page,run}.ts`,
   `tools/three-ref/cases.ts`;
   `engine/corpus/src/media.ts`, `corpus/src/projects/space.ts`;
   `engine/Cargo.lock`.
@@ -503,17 +503,17 @@ regression; no easing behavior or renderer tolerance changed.
 ## Phase 3c: 3D questions and model groups on the engine (3D lane, 2026-10-18)
 
 Plan section 8, appendix C rows C9, C10 and C14 (model groups), amendments
-21 and 22. Code: `engine/crates/pm-geom3d/src/query.rs`,
-`engine/crates/pm-eval/src/query3d.rs` and `recipe.rs`,
-`engine/crates/pm-wasm/src/geometry.rs`,
+21 and 22. Code: `engine/crates/gs-geom3d/src/query.rs`,
+`engine/crates/gs-eval/src/query3d.rs` and `recipe.rs`,
+`engine/crates/gs-wasm/src/geometry.rs`,
 `apps/desktop/src/renderer/src/core/scene3d/engine-geometry.ts`.
 
 ### What changed
 
-- **pm-wasm answers every 3D question the mirror used to refuse.** The
-  `RefuseHost` is gone. `pm_eval::bounds::LayerHost` no longer has the five
-  three.js hooks; it offers `geometry()` (`pm_eval::query3d::Geometry3d`:
-  model assets, the editor camera, caches), and pm-eval answers:
+- **gs-wasm answers every 3D question the mirror used to refuse.** The
+  `RefuseHost` is gone. `gs_eval::bounds::LayerHost` no longer has the five
+  three.js hooks; it offers `geometry()` (`gs_eval::query3d::Geometry3d`:
+  model assets, the editor camera, caches), and gs-eval answers:
   - `GL.pick` on 3D object layers: `compositionRuntime(...).pick(ndc,
     compositionDepthIds, viewportCamera)`, with Local View;
   - `GL.bounds` on 3D object layers: `runtime.bounds(proj.w, proj.h, [id],
@@ -522,11 +522,11 @@ Plan section 8, appendix C rows C9, C10 and C14 (model groups), amendments
     including `z0` and `z1` (`Bounds::z`), and the native `groupPlacement`
     edit writes the group's `anchor.z` / `position.z` for 3D groups as
     today;
-  - extension scenes without a background (legacy `powermove.3d.scene`
+  - extension scenes without a background (legacy `gostudio.3d.scene`
     layers and mesh definition layers): `sceneRuntime(...).bounds` and
     `.pick`, with `parseScene`'s refusals of `sceneForLayer`'s scene (an
     empty background throws a `ZodError` today and here).
-- **Geometry and semantics** (`pm_geom3d::query`): `Mesh.raycast` step by
+- **Geometry and semantics** (`gs_geom3d::query`): `Mesh.raycast` step by
   step (bounding sphere unless it contains the origin, local bounding box,
   draw range or per-group triangles with each group's material side, a
   group without a material throws three.js's `TypeError`, an array
@@ -548,19 +548,19 @@ Plan section 8, appendix C rows C9, C10 and C14 (model groups), amendments
   model's source bytes, kept by `loadGltf` per `object3d`; an OBJ model's
   text; otherwise "missing", the orange box) and asks again
   (`resolveModels`). A record that changes (relink, reload, removal) is
-  forgotten and fetched again (`refreshModels`). New ABI: `pm_model_set`,
-  `pm_model_forget`, `pm_models_clear`.
+  forgotten and fetched again (`refreshModels`). New ABI: `gs_model_set`,
+  `gs_model_forget`, `gs_models_clear`.
 - **The editor camera and Local View travel with each question**
   (`geometryRequest`: `matrixWorld`, `matrixWorldInverse`,
   `projectionMatrix` and its inverse exactly as the renderer holds them,
-  and the lens for questions that resize it). `editorCamera(PM)` gives the
+  and the lens for questions that resize it). `editorCamera(GS)` gives the
   camera without building the composition's three.js runtime.
 - **The three.js answer fallback for 3D picks is removed**
   (`engine-doc/native.ts` no longer returns `fallback: '3d'`); 3D bounds,
   group bounds, and geometry-dependent edits (`edits.ts`) carry the
   geometry request too.
 - **Animated model-group recipes draw natively.** `animatedPart` and the
-  recipe geometry (`recipeParts`) moved to `pm_eval::recipe`:
+  recipe geometry (`recipeParts`) moved to `gs_eval::recipe`:
   `compositionScene` replaces a part's source with the recipe's geometry for
   the evaluated parameters and moves its transform channels by the new base
   minus the stored one; `compositionRuntime`'s parent-space offset is
@@ -568,8 +568,8 @@ Plan section 8, appendix C rows C9, C10 and C14 (model groups), amendments
   questions. Staircase steps are `BoxGeometry` through `rotateY`
   (positions through the matrix, normals through the normal matrix and
   normalized, stored as f32), extrusions are translated and their normals
-  renormalized as `applyNormalMatrix` does. pm-render no longer lists
-  "model groups" or "model-group recipe parts", pm-wasm's `compositionScene`
+  renormalized as `applyNormalMatrix` does. gs-render no longer lists
+  "model groups" or "model-group recipe parts", gs-wasm's `compositionScene`
   answers recipe parts, and 3D object, light, and camera layers inside a 3D
   group draw (they are placed by `world3D` through the group; the
   `TwoAndAHalfD` reason stays for other layer types).
@@ -594,23 +594,23 @@ Apple M4 Max, macOS 27, 2026-10-18, load average about 9 to 12.
 
 | Test | What | Result |
 |---|---|---|
-| `engine-doc/scene3d-geometry.test.ts` (real pm-wasm, dual-answer mode against today's `GL.pick`, `GL.bounds`, `PM.groupBounds` with three.js r180) | 5 seeded compositions (every primitive, lathe, extrude with and without bevel, a mesh source with groups and one or two slots, a hand-built animated GLB, an OBJ model, the missing box, untextured Khronos models: `BoxAnimated`, `RiggedSimple`, `RiggedFigure`, `BrainStem`, `RecursiveSkeletons`, `AnimatedMorphCube`, `SimpleInstancing`; keyframed transforms, opacity 0, double-sided, inactive, solo, layer opacity, 2D barriers, plain and model groups, a camera layer; a legacy scene layer with a hierarchy and models, a mesh definition layer, one with an invalid empty background) at 4 times, in the camera view, the editor view (orbited, then orthographic), and Local View | 6,128 compared answers (picks, bounds, group bounds), 0 mismatches beyond the dual-answer classes (identity for picks; 1e-6 for bounds, amendment 20), 0 fragile differences, 0 fallbacks; picks hit 373 object layers and 341 extension scenes, 807 throws agreed (the invalid background) |
-| same | Animated rocket and staircase recipes: `compositionScene` from pm-wasm against today's at 5 times; picks and bounds in the camera and editor views | Scenes equal (every number exact, key order aside), 0 mismatches, 0 fallbacks |
+| `engine-doc/scene3d-geometry.test.ts` (real gs-wasm, dual-answer mode against today's `GL.pick`, `GL.bounds`, `GS.groupBounds` with three.js r180) | 5 seeded compositions (every primitive, lathe, extrude with and without bevel, a mesh source with groups and one or two slots, a hand-built animated GLB, an OBJ model, the missing box, untextured Khronos models: `BoxAnimated`, `RiggedSimple`, `RiggedFigure`, `BrainStem`, `RecursiveSkeletons`, `AnimatedMorphCube`, `SimpleInstancing`; keyframed transforms, opacity 0, double-sided, inactive, solo, layer opacity, 2D barriers, plain and model groups, a camera layer; a legacy scene layer with a hierarchy and models, a mesh definition layer, one with an invalid empty background) at 4 times, in the camera view, the editor view (orbited, then orthographic), and Local View | 6,128 compared answers (picks, bounds, group bounds), 0 mismatches beyond the dual-answer classes (identity for picks; 1e-6 for bounds, amendment 20), 0 fragile differences, 0 fallbacks; picks hit 373 object layers and 341 extension scenes, 807 throws agreed (the invalid background) |
+| same | Animated rocket and staircase recipes: `compositionScene` from gs-wasm against today's at 5 times; picks and bounds in the camera and editor views | Scenes equal (every number exact, key order aside), 0 mismatches, 0 fallbacks |
 | same | Model assets fetched once; a relinked record fetched again; a removed one draws the missing box | Pass |
 | same | Pick latency in wasm (V8, Node), the 7 Khronos models above plus a random composition, a new time per pick (skinned models re-posed), 400 picks, editor view | p50 2.15 ms, p95 2.27 ms, max 3.73 ms |
-| same | `viewportBounds`' boxes (`Box3.expandByObject`) from pm-wasm (`objectBoxes3d`) against three.js on 3 compositions with the Khronos models, 3 times | 138 boxes, every number exact (difference 0) |
-| `pm-geom3d` `query` unit tests | Nearest object, depth-set ids, invisible and transparent objects, slots and groups (throw, nothing, hit), back faces by side, projected bounds, `setFromObject`, orthographic rays | Pass |
-| `pm-eval` `tests/layers_unit.rs` `object_picks_raycast_the_scene` | A box seen by the studio camera, a 2D layer below, no geometry host (`HostOnly`), Local View | Pass |
-| `pm-render` `tests/corpus.rs`, capture `threed-modelgroup-20261018-165040` (new corpus project `3d/model-group`, captured through the app) | Animated rocket and staircase recipes in turning 3D groups at 0, 1.5, 3 s | 3 frames: 100% exact outside 3D, 3D bar ≤ 2 CV 100%, max 1 CV, SSIM 0.99998 |
-| `pm-render` `tests/blender_snapshots.rs`, capture `threed-modelgroup2-20261018-170236` (the same project with Blender on, recorded at main's IPC) | Recipe-part snapshots (final, preview, export, exportAlpha) against today's `renderSnapshot`, with `generated` | 9 compared, 9 equal; geometry 122,832 values, max difference 0; 1,755 exact values; 6 of 6 frame lists equal |
-| `pm-render` `tests/blender_snapshots.rs`, corpus v1 | Regression | 158 compared, 135 equal, 23 not built (`3d/gltf`, `3d/gltf-materials`, imported models), as before |
-| `pm-wasm` `tests/geometry.rs` | Models asked for once, the missing box, an OBJ that does not parse (kept missing, named), the editor camera from behind, Local View | Pass |
+| same | `viewportBounds`' boxes (`Box3.expandByObject`) from gs-wasm (`objectBoxes3d`) against three.js on 3 compositions with the Khronos models, 3 times | 138 boxes, every number exact (difference 0) |
+| `gs-geom3d` `query` unit tests | Nearest object, depth-set ids, invisible and transparent objects, slots and groups (throw, nothing, hit), back faces by side, projected bounds, `setFromObject`, orthographic rays | Pass |
+| `gs-eval` `tests/layers_unit.rs` `object_picks_raycast_the_scene` | A box seen by the studio camera, a 2D layer below, no geometry host (`HostOnly`), Local View | Pass |
+| `gs-render` `tests/corpus.rs`, capture `threed-modelgroup-20261018-165040` (new corpus project `3d/model-group`, captured through the app) | Animated rocket and staircase recipes in turning 3D groups at 0, 1.5, 3 s | 3 frames: 100% exact outside 3D, 3D bar ≤ 2 CV 100%, max 1 CV, SSIM 0.99998 |
+| `gs-render` `tests/blender_snapshots.rs`, capture `threed-modelgroup2-20261018-170236` (the same project with Blender on, recorded at main's IPC) | Recipe-part snapshots (final, preview, export, exportAlpha) against today's `renderSnapshot`, with `generated` | 9 compared, 9 equal; geometry 122,832 values, max difference 0; 1,755 exact values; 6 of 6 frame lists equal |
+| `gs-render` `tests/blender_snapshots.rs`, corpus v1 | Regression | 158 compared, 135 equal, 23 not built (`3d/gltf`, `3d/gltf-materials`, imported models), as before |
+| `gs-wasm` `tests/geometry.rs` | Models asked for once, the missing box, an OBJ that does not parse (kept missing, named), the editor camera from behind, Local View | Pass |
 | `core/scene3d/engine-camera.test.ts`, `viewer/engine-present/view-params.test.ts` | The editor camera as contract 2's camera (perspective and orthographic), Local View in the snapshot and the view override | Pass |
-| `e2e/viewport3d.spec.ts` with `POWERMOVE_NEW_ENGINE=1` (under the Electron lock) | Blender keys (transform, duplicate, hide, select, key), Properties tabs, box select, X-ray, Walk, Local View, Zoom Border, area lights, Edit Mode | 4 of 4 pass |
-| `e2e/scene3d.spec.ts` with `POWERMOVE_NEW_ENGINE=1` | | 4 of 8 pass (navigation and framing, portable glTF export, OBJ bundles, normal maps and shadows); 4 fail where the spec reads today's WebGL canvas (`#gl`, `PM.GL.canvas` pixel sums of 0 while the engine draws the viewer) or calls `PM.Export.snapshot` before the window's engine session exists (`noSession`); none fails at a pick, bound, or gesture |
-| `pm-render` `tests/corpus.rs`, `PM_RENDER_ONLY=3d/` (v1 and render captures) | Regression after the capability changes | 30 frames, 0 failed (`3d/motion-blur`, `3d/transparency` still routed by motion blur and masks) |
-| `pm-render` `scene3d_document`, `headless`, `scene3d_layering`, `scene3d_resources` | Capability expectations updated (recipe parts and 3D objects in 3D groups draw) | Pass |
-| `pm-geom3d`, `pm-eval`, `pm-edit`, `pm-wasm` test suites; clippy `-D warnings` | | Pass |
+| `e2e/viewport3d.spec.ts` with `GOSTUDIO_NEW_ENGINE=1` (under the Electron lock) | Blender keys (transform, duplicate, hide, select, key), Properties tabs, box select, X-ray, Walk, Local View, Zoom Border, area lights, Edit Mode | 4 of 4 pass |
+| `e2e/scene3d.spec.ts` with `GOSTUDIO_NEW_ENGINE=1` | | 4 of 8 pass (navigation and framing, portable glTF export, OBJ bundles, normal maps and shadows); 4 fail where the spec reads today's WebGL canvas (`#gl`, `GS.GL.canvas` pixel sums of 0 while the engine draws the viewer) or calls `GS.Export.snapshot` before the window's engine session exists (`noSession`); none fails at a pick, bound, or gesture |
+| `gs-render` `tests/corpus.rs`, `GS_RENDER_ONLY=3d/` (v1 and render captures) | Regression after the capability changes | 30 frames, 0 failed (`3d/motion-blur`, `3d/transparency` still routed by motion blur and masks) |
+| `gs-render` `scene3d_document`, `headless`, `scene3d_layering`, `scene3d_resources` | Capability expectations updated (recipe parts and 3D objects in 3D groups draw) | Pass |
+| `gs-geom3d`, `gs-eval`, `gs-edit`, `gs-wasm` test suites; clippy `-D warnings` | | Pass |
 
 ### THREED-1 behavior decisions (binding round 4; round 5 corrections)
 
@@ -631,14 +631,14 @@ Apple M4 Max, macOS 27, 2026-10-18, load average about 9 to 12.
 
 The local bounding-box pre-test always runs (three.js runs it only after a
 bounds question computed the box); it only prunes. These decisions are
-settled, with no further approval requested. Direct headless pm-wasm callers
+settled, with no further approval requested. Direct headless gs-wasm callers
 receive a serialized validation marker; the renderer rethrows today's
 original JavaScript `ZodError` object.
 
 ### Phase 3c round 2 (review fixes, 2026-10-19)
 
 - **Models the engine cannot load fail by name.** A model three.js holds
-  that `pm_geom3d::gltf::load` rejects, or an `object3d` without the bytes
+  that `gs_geom3d::gltf::load` rejects, or an `object3d` without the bytes
   it was loaded from, is `ModelAsset::Unloadable`: every question about its
   scene replies `{unsupported: why}` (`MODEL_UNLOADABLE`), which the
   renderer counts as `<op>:unsupported` and warns with the reason. It is
@@ -651,7 +651,7 @@ original JavaScript `ZodError` object.
   never answers. Round 3 adds the test.)
 - **Third-party mesh definitions and overrides by id.** Geometry requests
   carry `meshFields` (definition id to `renderer.assetField`, from the
-  host's `PM.layerDefinition`, as `sceneForLayer` reads it), so a user's
+  host's `GS.layerDefinition`, as `sceneForLayer` reads it), so a user's
   own mesh definition, and an override of the built-in OBJ model layer,
   are scenes picked and bounded like today, not rectangles. Without a
   registry (no `meshFields`), only the built-in OBJ model layer is a mesh
@@ -663,7 +663,7 @@ original JavaScript `ZodError` object.
 - **3D maps on level 1 bitmaps** (Textures, above). Measured through the
   app (`e2e/tools/threed-maps-capture.ts`, the uploads three.js r180 makes,
   read back texel for texel; hashes in
-  `pm-render/tests/fixtures/stills2/three-maps.json`).
+  `gs-render/tests/fixtures/stills2/three-maps.json`).
 - **Blender textures** converted from the level 1 bitmap
   (docs/engine/blender.md).
 - **Proof for 3D layers in 3D groups.** Corpus `3d/group-roles`: plain 3D
@@ -673,15 +673,15 @@ original JavaScript `ZodError` object.
   in a flat group. (The integration branch's compositing closure lists no
   3D group reason for 3D object, light, or camera layers; this corpus case
   is the evidence for that.)
-- **The viewport's render camera from pm-wasm.** The camera view, view
+- **The viewport's render camera from gs-wasm.** The camera view, view
   framing, the view's field of view, and the gizmo's camera read
-  `renderCamera(PM)` (core/scene3d/render-camera.ts): pm-wasm's `camera3d`
+  `renderCamera(GS)` (core/scene3d/render-camera.ts): gs-wasm's `camera3d`
   (the composition scene's render camera, lens and `matrixWorld`) through
-  the answer path, not `compositionRuntime(PM).camera`.
-- **Transform targets from pm-wasm.** The gizmo, modal G/R/S, and the snap
+  the answer path, not `compositionRuntime(GS).camera`.
+- **Transform targets from gs-wasm.** The gizmo, modal G/R/S, and the snap
   and pivot operators resolve targets from each object's `matrixWorld`
   (`objectWorlds3d`) and a flat group's members' boxes (`objectBoxes3d`)
-  through `targetScene(PM)` (core/scene3d/engine-targets.ts).
+  through `targetScene(GS)` (core/scene3d/engine-targets.ts).
 - **Unknown primitives draw nothing.** A 3D object layer's scene is synced
   unvalidated today, so `primitiveGeometry` returns nothing for a primitive
   it does not know and the object draws nothing; the pass now does the
@@ -701,19 +701,19 @@ original JavaScript `ZodError` object.
 
 | Test | What | Result |
 |---|---|---|
-| `pm-render` `tests/threed_maps.rs` | `decode` of 128 fixture files (stills2 classes and the e2e still fixtures) against the texels the app stored | 112 classes texel-exact at level 0, 14 failed uploads zeroed, 2 rejected imports |
+| `gs-render` `tests/threed_maps.rs` | `decode` of 128 fixture files (stills2 classes and the e2e still fixtures) against the texels the app stored | 112 classes texel-exact at level 0, 14 failed uploads zeroed, 2 rejected imports |
 | same, `map_mip_levels_against_todays_generate_mipmap` | The pass's level 1 mip, sRGB and linear, against Chromium's `generateMipmap` | 224 of 224 equal |
-| `pm-render` `tests/corpus.rs`, capture `threed-20261019-roles-maps` (through the app) | `3d/group-roles` (3 frames), `3d/maps-level1` (25 color maps and 5 linear maps of every class, 2 frames), `3d/model-group` (3 frames) | 8 frames, none skipped: 100% exact outside 3D, 3D bar ≤ 2 CV 100%, max 1 CV, SSIM ≥ 0.99998 (with the Chromium compat readers). Since bea61bd82 `3d/maps-level1` shows the engine's decode of the classes Chromium drew black or green (judged by G-I1, `tests/stills2.rs`); the corpus holds only its pixels outside 3D exact |
-| `pm-render` `tests/corpus.rs`, `PM_RENDER_ONLY=3d/` (v1 and render captures) | Regression after the merges and the map change | 35 frames, 0 failed, none skipped (`3d/transparency` and `3d/motion-blur` included) |
-| `pm-render` `tests/blender_snapshots.rs`, v1 | Regression | 158 compared, 135 equal, 23 not built (imported glTF), as before |
+| `gs-render` `tests/corpus.rs`, capture `threed-20261019-roles-maps` (through the app) | `3d/group-roles` (3 frames), `3d/maps-level1` (25 color maps and 5 linear maps of every class, 2 frames), `3d/model-group` (3 frames) | 8 frames, none skipped: 100% exact outside 3D, 3D bar ≤ 2 CV 100%, max 1 CV, SSIM ≥ 0.99998 (with the Chromium compat readers). Since bea61bd82 `3d/maps-level1` shows the engine's decode of the classes Chromium drew black or green (judged by G-I1, `tests/stills2.rs`); the corpus holds only its pixels outside 3D exact |
+| `gs-render` `tests/corpus.rs`, `GS_RENDER_ONLY=3d/` (v1 and render captures) | Regression after the merges and the map change | 35 frames, 0 failed, none skipped (`3d/transparency` and `3d/motion-blur` included) |
+| `gs-render` `tests/blender_snapshots.rs`, v1 | Regression | 158 compared, 135 equal, 23 not built (imported glTF), as before |
 | same, capture `threed-20261019-roles-maps` | `3d/group-roles`, `3d/model-group` snapshots; `3d/maps-level1` snapshots | 18 of 24 equal; the 6 `3d/maps-level1` snapshots differ in converted textures (docs/engine/blender.md, Gaps) |
-| `engine-doc/scene3d-geometry.test.ts` (real pm-wasm) | The dual suite with a third-party mesh definition (`acme.turntable`, asset in its own field); viewport boxes through `answer`; an unloadable model | 0 mismatches, 0 fallbacks, third-party hits counted; boxes exact; the unloadable model reports `gl.pick:unsupported` and `gl.bounds:unsupported` with the reason |
-| `pm-wasm` `tests/geometry.rs` | A rejected glTF and an unloadable model: picks, bounds, and `objectBoxes3d` reply `unsupported`; a loadable model answers again | Pass |
-| `engine-doc/scene3d-geometry.test.ts`, render camera | 12 cameras (perspective and orthographic, animated, inside a turned 3D group) from `camera3d` against `compositionRuntime(PM).camera` | Exactly equal (lens and `matrixWorld`); no fallback |
-| same, transform targets | 108 targets (primitives, OBJ and glTF models, model groups, a flat group), 3 seeds, 3 times; then every target's edits for a move, a turn, and a scale | 6 numbers 1 ulp apart (relative 1.1e-16, pm-eval's `world3D` product), the rest exact; 303 gesture edits identical |
-| `pm-render` `tests/scene3d_resources.rs` | An unknown primitive on a 3D object layer | Nothing listed; the frame equals the frame without the object |
-| e2e with `POWERMOVE_NEW_ENGINE=1` (Electron lock), after the fixes below | `scene3d` (8), `viewport3d` (4), `comp-thumbnails` (1), `blender-motion` (3), `engine-blender` (2) | Run 2: 17 of 18 (`blender-motion` model and render spec failed on the unbound `.blend` source, fixed in `27ffb184`); run 3 (`blender-motion`, `scene3d`): 10 of 11, the one failure being the import defect below (the gizmo spec's first engine frame after the OBJ import is the missing-model box; the same spec passed in run 2). Gestures, cancels, and Undo leave the project's layers and the engine's frame identical wherever the model was drawn before them. `engine-blender`: the job engine's still 100% within 2 CV of today's (max 0), the paused viewer's Material Preview max 1 CV from the Blender surfaces |
-| same with `POWERMOVE_NEW_ENGINE=0` | `scene3d`, `blender-motion`, `viewport3d` with the adapted specs | 15 of 15 |
+| `engine-doc/scene3d-geometry.test.ts` (real gs-wasm) | The dual suite with a third-party mesh definition (`acme.turntable`, asset in its own field); viewport boxes through `answer`; an unloadable model | 0 mismatches, 0 fallbacks, third-party hits counted; boxes exact; the unloadable model reports `gl.pick:unsupported` and `gl.bounds:unsupported` with the reason |
+| `gs-wasm` `tests/geometry.rs` | A rejected glTF and an unloadable model: picks, bounds, and `objectBoxes3d` reply `unsupported`; a loadable model answers again | Pass |
+| `engine-doc/scene3d-geometry.test.ts`, render camera | 12 cameras (perspective and orthographic, animated, inside a turned 3D group) from `camera3d` against `compositionRuntime(GS).camera` | Exactly equal (lens and `matrixWorld`); no fallback |
+| same, transform targets | 108 targets (primitives, OBJ and glTF models, model groups, a flat group), 3 seeds, 3 times; then every target's edits for a move, a turn, and a scale | 6 numbers 1 ulp apart (relative 1.1e-16, gs-eval's `world3D` product), the rest exact; 303 gesture edits identical |
+| `gs-render` `tests/scene3d_resources.rs` | An unknown primitive on a 3D object layer | Nothing listed; the frame equals the frame without the object |
+| e2e with `GOSTUDIO_NEW_ENGINE=1` (Electron lock), after the fixes below | `scene3d` (8), `viewport3d` (4), `comp-thumbnails` (1), `blender-motion` (3), `engine-blender` (2) | Run 2: 17 of 18 (`blender-motion` model and render spec failed on the unbound `.blend` source, fixed in `27ffb184`); run 3 (`blender-motion`, `scene3d`): 10 of 11, the one failure being the import defect below (the gizmo spec's first engine frame after the OBJ import is the missing-model box; the same spec passed in run 2). Gestures, cancels, and Undo leave the project's layers and the engine's frame identical wherever the model was drawn before them. `engine-blender`: the job engine's still 100% within 2 CV of today's (max 0), the paused viewer's Material Preview max 1 CV from the Blender surfaces |
+| same with `GOSTUDIO_NEW_ENGINE=0` | `scene3d`, `blender-motion`, `viewport3d` with the adapted specs | 15 of 15 |
 | `scripts/frame-bridge-measure.mjs` `p3c-orbit-*` r1 (`docs/engine/phase3c-measurements/`): MMB orbit in the editor view of the primitives scene with a sun casting shadows, 1920 × 1080, 120 Hz panel, 2,401 events; load average 25 to 68 from other lanes during the runs | Pointer-to-pixel p50 / p95 / p99 | Today idle 25.7 / 38.5 / 42.6 ms (56 unpresented); engine idle 28.2 / 44.9 / 53.3 ms; today under the gate load 26.0 / 88.2 / 113.3 ms; engine under load 26.6 / 84.9 / 101.6 ms. The p95 ≤ 33 ms row is not met by either path; idle the engine is 2.5 ms worse at p50 and 10.7 ms at p99 (amendment 5's comparison fails idle, passes under load) |
 
 ### Phase 3c round 3 (review fixes, 2026-10-19)
@@ -733,21 +733,21 @@ original JavaScript `ZodError` object.
   load throws `The new engine could not answer gl.pick (unsupported)` with
   the toast, never three.js. The round 2 wording "refused by strict hosts"
   (false then) is corrected throughout.
-- **Edit Mode and the 3D cursor on pm-wasm.** `objectMesh3d` answers what
+- **Edit Mode and the 3D cursor on gs-wasm.** `objectMesh3d` answers what
   `runtime.objects.get(id)` holds for Edit Mode's `currentMesh` (missing,
   not a mesh, or its geometry's buffers: f32 positions and uvs, the index
   when it has one; the missing-model box and OBJ models included), and
   `cursorHit3d` answers `placeCursor`'s surface point
-  (`pm_geom3d::query::Scene::cursor_hit`: the first visible mesh hit by
+  (`gs_geom3d::query::Scene::cursor_hit`: the first visible mesh hit by
   distance, no material filter, a model's meshes by their own visibility,
   points and lines skipped). `core/scene3d/engine-edit.ts` builds a
   `BufferGeometry` with today's buffers from the answer, so `meshFromGeometry`
   runs unchanged; Edit Mode's point targets, overlay and extrude normal
-  read the object's world matrix through `targetScene` (pm-wasm's
+  read the object's world matrix through `targetScene` (gs-wasm's
   `objectWorlds3d`). Box select of models uses `render.gl.bounds`
-  (`layerWorldBounds`), which is pm-wasm's bounds with the editor camera;
+  (`layerWorldBounds`), which is gs-wasm's bounds with the editor camera;
   Edit Mode's box select tests the overlay's projected points, which now
-  come from pm-wasm's mesh and world matrix.
+  come from gs-wasm's mesh and world matrix.
 - **The import race.** A model imported with the engine on was drawn as
   the orange missing-model box for its first frames. Cause: the import
   writes the asset record into the document before its window binds the
@@ -769,16 +769,16 @@ original JavaScript `ZodError` object.
   objects, groups them into a model group and a mixed group (group
   placement measures 3D bounds), reads the state and the 3D scene: 0
   fallbacks, 0 failures, 0 dual mismatches, with `edit.groupPlacement` and
-  `camera3d` answered by pm-wasm (`hosts.test.ts`).
+  `camera3d` answered by gs-wasm (`hosts.test.ts`).
 
 | Check | Scope | Result (2026-10-19) |
 |---|---|---|
-| `scene3d-geometry.test.ts` (real pm-wasm, `PM_WASM_REQUIRED=1`) | 10 cases: the round 2 suite, Edit Mode meshes and cursor rays on 4 seeded compositions with models (skinned, morphed, instanced Khronos models, OBJ, the missing box, every primitive, lathe, extrude, mesh sources with slots) at 3 times, transform targets on 10 seeds, the flag-on strict configuration | 246 meshes and 480 rays (134 hits) exactly equal to three.js; transform targets 339 compared, 29 numbers 1 ulp apart (worst relative 2.2e-16), 939 gesture edits identical; strict: 0 closures called, the unloadable model a named failure |
+| `scene3d-geometry.test.ts` (real gs-wasm, `GS_WASM_REQUIRED=1`) | 10 cases: the round 2 suite, Edit Mode meshes and cursor rays on 4 seeded compositions with models (skinned, morphed, instanced Khronos models, OBJ, the missing box, every primitive, lathe, extrude, mesh sources with slots) at 3 times, transform targets on 10 seeds, the flag-on strict configuration | 246 meshes and 480 rays (134 hits) exactly equal to three.js; transform targets 339 compared, 29 numbers 1 ulp apart (worst relative 2.2e-16), 939 gesture edits identical; strict: 0 closures called, the unloadable model a named failure |
 | `document-host/hosts.test.ts` 3D case | apply_commands with 3D objects, model and mixed groups, get_project_state, get_3d_scene, in `audit` mode | 0 fallbacks, 0 failures, 0 mismatches |
 | `media-store/service.test.ts` | the viewer read before the bind, an unbound asset, jobs, a bound missing file | 15 of 15 |
-| e2e `POWERMOVE_NEW_ENGINE=1` (Electron lock) | `scene3d` 8, `viewport3d` 4, `blender-motion` 3, `engine-blender` 2, `comp-thumbnails` 1 | **18 of 18**; the OBJ import gizmo spec (stable engine frame at once) 6 of 6 more with `--repeat-each=6` |
-| e2e `POWERMOVE_NEW_ENGINE=0` | `scene3d`, `viewport3d`, `blender-motion` | 15 of 15 |
-| `pm-render` `blender_snapshots` (v1 and `threed-20261019-roles-maps`; nothing allowed) | every Blender snapshot and frame list | 182 compared, 153 equal, 29 failures (23 glTF snapshots not built, 6 converted textures); fails by design until closed |
+| e2e `GOSTUDIO_NEW_ENGINE=1` (Electron lock) | `scene3d` 8, `viewport3d` 4, `blender-motion` 3, `engine-blender` 2, `comp-thumbnails` 1 | **18 of 18**; the OBJ import gizmo spec (stable engine frame at once) 6 of 6 more with `--repeat-each=6` |
+| e2e `GOSTUDIO_NEW_ENGINE=0` | `scene3d`, `viewport3d`, `blender-motion` | 15 of 15 |
+| `gs-render` `blender_snapshots` (v1 and `threed-20261019-roles-maps`; nothing allowed) | every Blender snapshot and frame list | 182 compared, 153 equal, 29 failures (23 glTF snapshots not built, 6 converted textures); fails by design until closed |
 
 ### Open items at the end of round 4 (historical)
 
@@ -796,7 +796,7 @@ original JavaScript `ZodError` object.
     today's outline mask draws every selected mesh whole (its occluded
     parts included, `drawOutlines`), so outlines of partly hidden objects
     would differ;
-  - the frame descriptor carries no id-to-layer legend (pm-render's
+  - the frame descriptor carries no id-to-layer legend (gs-render's
     `Frame` has it), and the surface covers the composition, not the stage
     the overlay draws over.
   Matching today needs a selection-mask surface (selected objects' coverage
@@ -806,7 +806,7 @@ original JavaScript `ZodError` object.
   camera glyphs box select reads (`glyphsIn`) are drawn by the same chrome.
 - The `scene3d` API is still assembled by `makeScene3DAPI` over today's
   modeling, rendering, and controller code. Its geometry questions are
-  pm-wasm's (above), and `describe` evaluates through the engine document,
+  gs-wasm's (above), and `describe` evaluates through the engine document,
   but with the engine drawing the viewer `renderFrame` and `cancelRender`
   still run and cancel today's renderer-side Blender preview, and
   `previewState` reports that preview, not the engine's (whose jobs are in
@@ -837,9 +837,9 @@ Merged the integration branch, the bridge branch, and the accepted SVG
 compatibility branch (it was not yet in the integration ref when this lane
 started). The three SVG merge conflicts keep both draw reuse/performance
 state and native SVG material maps. Protocol TypeScript and both addons were
-regenerated/rebuilt, as was pm-wasm.
+regenerated/rebuilt, as was gs-wasm.
 
-Imported-model Blender snapshots now use pm-geom3d's CPU pose for vertices
+Imported-model Blender snapshots now use gs-geom3d's CPU pose for vertices
 and skin-adjusted normals, the renderer's source materials, and the
 asynchronous material-completion order for embedded texture ids and mesh
 order. The retained comparison builds all 182 snapshots; 176 are equal,
@@ -861,7 +861,7 @@ preview maps are requested through the existing SVG miss channel; the
 presenter keeps the previous frame until those exact texels arrive,
 without presenting an absent 3D object. Oversized SVG maps follow
 three.js's 16,384 px resize rule. Corrupt SVGs recognized as broken images
-remain missing textures. pm-cli's resvg map raster is explicitly counted
+remain missing textures. gs-cli's resvg map raster is explicitly counted
 as an approximation, as S1 requires.
 
 Round 4 verification (same source and rebuilt addons, flag on):
@@ -874,8 +874,8 @@ Round 4 verification (same source and rebuilt addons, flag on):
 | SVG transport and main snapshot unit tests | 45/45 pass |
 | SVG protocol key/band unit tests | 3/3 pass |
 | Real-wasm 3D geometry suite | 10/10 pass |
-| `cargo test -p pm-geom3d -p pm-eval -p pm-wasm -p pm-protocol` | Pass, four test threads |
-| `pm-geom3d` / `pm-render` library clippy | Pass with warnings denied |
+| `cargo test -p gs-geom3d -p gs-eval -p gs-wasm -p gs-protocol` | Pass, four test threads |
+| `gs-geom3d` / `gs-render` library clippy | Pass with warnings denied |
 
 The complete Blender snapshot comparison remains a failing gate (176/182).
 Decisions D/E are unimplemented, so G was not re-measured: the earlier idle
@@ -1034,7 +1034,7 @@ table load failure is an internal `Failed`, not a routing reason.
 
 `gltf.md`, "Acceptance": both engine readers now accept exactly the files
 `loadGltf` loads over a 106-file boundary table, except two-parent nodes.
-A refused file is `ModelLookup::Missing` and pm-wasm's `ModelAsset::Missing`
+A refused file is `ModelLookup::Missing` and gs-wasm's `ModelAsset::Missing`
 (the orange box), as today's asset without a scene.
 
 ### cancelRender
@@ -1051,15 +1051,15 @@ unavailable cases resolve; other errors still reject) and the app test
 
 ### Round 6 verification (2026-10-19)
 
-- Rust: `pm-render`, `pm-geom3d`, `pm-wasm` and `pm-eval` tests pass with
+- Rust: `gs-render`, `gs-geom3d`, `gs-wasm` and `gs-eval` tests pass with
   4 threads (448 passed, 9 ignored, with `corpus_render_parity` run separately), apart from `corpus_render_parity`'s
   five known video-class frames (`motion/blur-video`, `retime/speed`,
   `space25d/precomps`; composite.md), which this lane does not touch; its
   48 `3d/` rows are all within the 3D bar. All-target Clippy with warnings
-  denied passes for `pm-geom3d`, `pm-render`, `pm-wasm` and `pm-node`.
+  denied passes for `gs-geom3d`, `gs-render`, `gs-wasm` and `gs-node`.
 - Blender: both `blender_snapshots` tests pass with no environment set
   (182/182, 29 converted textures by pixels, 90 frame lists).
-- Vitest with `PM_WASM_REQUIRED=1` over core/scene3d, scene3d-geometry,
+- Vitest with `GS_WASM_REQUIRED=1` over core/scene3d, scene3d-geometry,
   engine-connection, layers-3d, viewer and main/blender: 46 files, 408
   tests pass, including the glTF acceptance table and
   `corrupt-scenes.test.ts`.
@@ -1149,7 +1149,7 @@ checked by the shared native validator.
   state after a refused initial resync, advancing streamRevision before
   acceptance, and queued patch handling after a refused load need that
   owner's coverage. This round does not change their recovery policy.
-- Decision kept: with the setting on and no `PM.EngineConnection` (the
+- Decision kept: with the setting on and no `GS.EngineConnection` (the
   install returned null: no frame bridge or kernel services),
   `renderFrame` still throws `EnginePreviewUnavailable`. Rendering it
   through today's three.js path would be the silent legacy routing the
@@ -1308,7 +1308,7 @@ scenes keep conservative invalidation; color is always rendered afresh.
 
 Resource attribution is available through
 `engine.report('interactive').presenter.allocations` when
-`POWERMOVE_ENGINE_ALLOCATION_INVENTORY=1`; the periodic inventory is disabled
+`GOSTUDIO_ENGINE_ALLOCATION_INVENTORY=1`; the periodic inventory is disabled
 in normal use. IOSurface values use actual allocation sizes. Other texture
 and mesh values are nominal storage sizes, and lease/cache budgets are not
 resident allocations. `engine.report(process).fontMemory` reports retained
@@ -1545,7 +1545,7 @@ the WebGPU painter's for 14 F16 cases in sRGB and P3, including values
 above 1.0, negative values, alpha and orientation. The same standalone
 loop on WebGL2 ran 200 resets with 0 crashes, 0 errors and draws resuming
 after every reset. The app loop (`engine-present-recovery.spec.ts`,
-`PM_GPU_RESET_ITERATIONS=200`) kills the GPU process during playback. It
+`GS_GPU_RESET_ITERATIONS=200`) kills the GPU process during playback. It
 is paced so at most three losses land in 30 s, because beyond that the
 presentation deliberately stops. It runs with Chromium's 3D-API domain
 blocking off: after repeated resets that blocking also disables today's
@@ -1625,7 +1625,7 @@ Fix (contract 2 version note in RFC 02, `protocol-7a0a3449f03f321a`):
   frames of the pool being replaced do not ask again. At most
   `MAX_SURFACE_RENEWALS` (6, two per tolerated loss) happen in 30 s. Beyond
   that the stage says "The viewer cannot read the engine’s frames. Restart
-  Powermove." and an error is logged, until the window passes or a frame
+  goStudio." and an error is logged, until the window passes or a frame
   draws. A new session (a restarted engine) starts the count over.
 
 In the reviewer's no-resize probe (one SIGKILL of the GPU process, paused,
@@ -1663,7 +1663,7 @@ Merge with feat/native-engine (svgbucket V1 canvas, level 2 text): the
 Model-group bounds keep their Models re-ask ahead of the font checks, and
 JS throws are deferred after the font checks, as the text lane does.
 Chrome planes keep today's fractional CSS composition frame, while color
-uses the V1 canvas. `pm-node/tests/document.rs` now expects round 10's
+uses the V1 canvas. `gs-node/tests/document.rs` now expects round 10's
 transport pools: four generations and four retirements.
 
 Verification after the merge (Electron lock, one worker, flag on): the 3D
@@ -1674,15 +1674,15 @@ suites (`blender-motion`, `comp-thumbnails`, `engine-blender`,
 failed only because the known "25% Auto" video-copy case matched today
 (max 1 CV). Today's viewer had not yet switched to the video's editing
 copy, a timing dependence in the reference rather than an engine change.
-The second run reproduced the known max of 49 CV. Rust: pm-geom3d,
-pm-wasm, pm-eval, pm-protocol, pm-node and pm-engine pass; pm-render
+The second run reproduced the known max of 49 CV. Rust: gs-geom3d,
+gs-wasm, gs-eval, gs-protocol, gs-node and gs-engine pass; gs-render
 `scene3d_resources` 13, `scene3d_gltf` 5, `scene3d_document` 9,
 `threed_maps` 3, `viewport_chrome` 2, `scene3d_metadata` 3,
 `blender_snapshots` 2 and `headless` 12 pass. Vitest with
-`PM_WASM_REQUIRED=1` over the 3D, engine-doc, viewer, engine-connection
+`GS_WASM_REQUIRED=1` over the 3D, engine-doc, viewer, engine-connection
 and Blender areas: 601 passed, 2 skipped.
 
-200-reset stress without resizes (`PM_GPU_RESET_ITERATIONS=200`, the
+200-reset stress without resizes (`GS_GPU_RESET_ITERATIONS=200`, the
 GPU process is killed during playback, paced at three losses per 31 s,
 with no view or window change between resets): 200/200 recovered, with 0
 renderer crashes, 0 page errors, and the final edit's pixel on screen

@@ -1,4 +1,4 @@
-//! Powermove notice: new file, not in upstream fx (patch P-PANIC). Which
+//! goStudio notice: new file, not in upstream fx (patch P-PANIC). Which
 //! runtime a core-owned thread works for, so the C ABI root's panic handler
 //! (src/capi_core_main.zig) can fail that runtime alone and park the thread
 //! instead of aborting the process. A thread the core spawns for a runtime

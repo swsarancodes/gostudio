@@ -1,5 +1,5 @@
-use pm_engine_service::{MediaCatalog, jobs::*};
-use pm_protocol::{
+use gs_engine_service::{MediaCatalog, jobs::*};
+use gs_protocol::{
     color::{OutputColor, Precision},
     common::{FrameRate, SessionId, Size, TickRange, Ticks},
     priority::{AlphaOutput, ExportFormat, ExportSettings, JobSpec, JobState, QualityTier},
@@ -29,15 +29,15 @@ fn offline_request(destination: std::path::PathBuf, preview: bool) -> ExportRequ
     r
 }
 fn request_for(source: &str, destination: std::path::PathBuf, seconds: i32) -> ExportRequest {
-    let project = pm_model::json::parse(source).unwrap();
+    let project = gs_model::json::parse(source).unwrap();
     #[cfg(feature = "kernel")]
-    let s = pm_kernel::document::DocumentStore::new_untitled(project).snapshot();
+    let s = gs_kernel::document::DocumentStore::new_untitled(project).snapshot();
     #[cfg(not(feature = "kernel"))]
-    let s = pm_engine_service::Snapshot {
+    let s = gs_engine_service::Snapshot {
         doc_id: 1,
         revision: 1,
-        document: std::sync::Arc::new(pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(project)),
+        document: std::sync::Arc::new(gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(project)),
             1,
         )),
     };
@@ -78,7 +78,7 @@ fn child_export_starts_reports_progress_and_completes() {
     let dir = tempfile::tempdir().unwrap();
     let destination = dir.path().join("complete");
     let child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request(destination.clone(), 1),
     )
     .unwrap();
@@ -93,7 +93,7 @@ fn child_export_cancel_does_not_publish_partial_output() {
     let dir = tempfile::tempdir().unwrap();
     let destination = dir.path().join("cancelled");
     let child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request(destination.clone(), 600),
     )
     .unwrap();
@@ -121,7 +121,7 @@ fn child_export_cancel_does_not_publish_partial_output() {
 /// killed with SIGKILL as a forced quit kills it.
 #[test]
 fn an_export_stops_and_leaves_nothing_when_its_app_goes_away() {
-    if std::env::var_os("PM_TEST_EXPORT_APP").is_some() {
+    if std::env::var_os("GS_TEST_EXPORT_APP").is_some() {
         return;
     }
     // Whatever happens below, nothing this test started outlives it.
@@ -150,7 +150,7 @@ fn an_export_stops_and_leaves_nothing_when_its_app_goes_away() {
             "an_app_that_starts_an_export",
             "--test-threads=1",
         ])
-        .env("PM_TEST_EXPORT_APP", &destination)
+        .env("GS_TEST_EXPORT_APP", &destination)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -236,11 +236,11 @@ fn an_export_stops_and_leaves_nothing_when_its_app_goes_away() {
 /// waits to be killed).
 #[test]
 fn an_app_that_starts_an_export() {
-    let Some(destination) = std::env::var_os("PM_TEST_EXPORT_APP") else {
+    let Some(destination) = std::env::var_os("GS_TEST_EXPORT_APP") else {
         return;
     };
     let _child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request(destination.into(), 600),
     )
     .unwrap();
@@ -255,7 +255,7 @@ fn interactive_activity_defers_export_and_cancel_wakes_the_gate() {
     let activity = Activity::default();
     activity.set(true);
     let mut child = ExportHandle::start_scheduled(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request(dir.path().join("deferred"), 1),
         activity.clone(),
     )
@@ -272,7 +272,7 @@ fn interactive_activity_defers_export_and_cancel_wakes_the_gate() {
     let session = JobSession::new(request(dir.path().join("cancel-deferred"), 1));
     let cancellation = session.cancellation();
     child = ExportHandle::start_scheduled(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         session,
         activity,
     )
@@ -298,7 +298,7 @@ fn quiet_viewer_exports_whole_frames_and_activity_bands_them() {
         let activity = Activity::default();
         activity.set(busy);
         let child = ExportHandle::start_scheduled(
-            Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+            Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
             request(dir.path().join(name), 1),
             activity.clone(),
         )
@@ -349,7 +349,7 @@ fn child_export_services_font_requests_for_visible_text() {
     doc["comps"][&comp]["backgroundFill"] =
         serde_json::json!({"type":"solid","stops":[{"id":"black","color":"#000000","position":0}]});
     request.document = doc.to_string();
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
         .unwrap()
         .wait()
         .unwrap();
@@ -384,7 +384,7 @@ fn an_export_that_would_fill_the_disk_fails_without_output() {
     let destination = dir.path().join("full");
     let mut request = request(destination.clone(), 1);
     request.disk_reserve = u64::MAX;
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
         .unwrap()
         .wait()
         .unwrap();
@@ -400,7 +400,7 @@ fn an_export_that_would_fill_the_disk_fails_without_output() {
 /// back: ProRes 422 HQ, HEVC Main 10, and a 16-bit PNG.
 #[test]
 fn child_exports_prores_422_hevc_10_bit_and_16_bit_png() {
-    use pm_protocol::{
+    use gs_protocol::{
         color::QuickTimeTag,
         priority::{Container, ProResProfile},
     };
@@ -451,7 +451,7 @@ fn child_exports_prores_422_hevc_10_bit_and_16_bit_png() {
             settings.range.end = Ticks::new(settings.range.start.get() + 1).unwrap();
         }
         let status =
-            ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+            ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
                 .unwrap()
                 .wait()
                 .unwrap();
@@ -463,7 +463,7 @@ fn child_exports_prores_422_hevc_10_bit_and_16_bit_png() {
             assert_eq!(png[24], depth, "{name}");
             continue;
         }
-        let source = pm_media::decode::service::MediaSource::open(&destination).unwrap();
+        let source = gs_media::decode::service::MediaSource::open(&destination).unwrap();
         assert_eq!(source.info.codec, codec, "{name}");
         assert!(source.info.bit_depth >= depth, "{name}: {:?}", source.info);
     }
@@ -488,7 +488,7 @@ fn child_export_renders_extension_effects_from_its_resources() {
     settings.format = ExportFormat::PngStill { sixteen_bit: false };
     settings.range.end = Ticks::new(settings.range.start.get() + 1).unwrap();
     let run = |request: ExportRequest| {
-        ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+        ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
             .unwrap()
             .wait()
             .unwrap()
@@ -499,13 +499,13 @@ fn child_export_renders_extension_effects_from_its_resources() {
         JobState::Failed,
         "an unknown effect never exports silently"
     );
-    let mut invert = pm_render::all_builtin_definitions()
+    let mut invert = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     invert.id = "ext.invert".into();
-    invert.origin = pm_protocol::definitions::DefinitionOrigin::Local;
+    invert.origin = gs_protocol::definitions::DefinitionOrigin::Local;
     request.resources.generation = 1;
     request.resources.definitions = vec![invert];
     let status = run(request);
@@ -532,7 +532,7 @@ fn an_offline_clip_refuses_by_name_unless_the_export_goes_without_it() {
     let dir = tempfile::tempdir().unwrap();
     let project = with_offline_image();
     let refused = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request_for(&project, dir.path().join("refused"), 1),
     )
     .unwrap()
@@ -545,7 +545,7 @@ fn an_offline_clip_refuses_by_name_unless_the_export_goes_without_it() {
         "1 clip is offline: gone.png. Relink the originals, or export without them."
     );
     // The Export sheet offers Export Without Them on exactly this refusal.
-    use pm_protocol::error::{ErrorCode, ErrorDetail};
+    use gs_protocol::error::{ErrorCode, ErrorDetail};
     assert_eq!(error.code, ErrorCode::MediaOffline);
     assert_eq!(
         error.detail,
@@ -555,7 +555,7 @@ fn an_offline_clip_refuses_by_name_unless_the_export_goes_without_it() {
     );
     let mut without = request_for(&project, dir.path().join("without"), 1);
     without.without_offline = true;
-    let done = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), without)
+    let done = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), without)
         .unwrap()
         .wait()
         .unwrap();
@@ -595,10 +595,10 @@ fn going_without_offline_clips_never_drops_sound_the_export_would_hear() {
             unreachable!()
         };
         settings.format = ExportFormat::ProRes {
-            profile: pm_protocol::priority::ProResProfile::Hq,
+            profile: gs_protocol::priority::ProResProfile::Hq,
         };
         settings.color = OutputColor::Rec709QuickTime {
-            candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+            candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
         };
         settings.alpha = AlphaOutput::None;
         settings.audio = true;
@@ -612,7 +612,7 @@ fn going_without_offline_clips_never_drops_sound_the_export_would_hear() {
             "{}",
             error.message
         );
-        assert_eq!(error.code, pm_protocol::error::ErrorCode::ExportFailed);
+        assert_eq!(error.code, gs_protocol::error::ErrorCode::ExportFailed);
     }
 }
 /// A stereo 16-bit WAV of a full-scale 440 Hz square, `seconds` long.
@@ -648,7 +648,7 @@ fn loud_wav(path: &Path, seconds: u32) {
 /// The same click must survive every movie preset and land within one frame.
 #[test]
 fn export_presets_keep_audio_and_sync_when_enabled() {
-    use pm_promedia::export_panel::{Codec, Format, Options, Profile};
+    use gs_promedia::export_panel::{Codec, Format, Options, Profile};
     use std::process::Command;
 
     let dir = tempfile::tempdir().unwrap();
@@ -731,14 +731,14 @@ fn export_presets_keep_audio_and_sync_when_enabled() {
             };
             settings.color = if format.video() {
                 OutputColor::Rec709QuickTime {
-                    candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+                    candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
                 }
             } else {
                 OutputColor::SrgbImage
             };
             if format == Format::Still {
                 settings.range.end =
-                    Ticks::new(pm_protocol::common::TICKS_PER_SECOND / 30).unwrap();
+                    Ticks::new(gs_protocol::common::TICKS_PER_SECOND / 30).unwrap();
             }
             *settings = options
                 .intent(true, 0)
@@ -863,7 +863,7 @@ fn a_finished_export_says_its_sound_was_clipped_or_kept() {
     for (coding, word) in [
         (None, "Audio clipped:"),
         (
-            Some(pm_protocol::priority::AudioCoding::PcmFloat),
+            Some(gs_protocol::priority::AudioCoding::PcmFloat),
             "Audio over full scale:",
         ),
     ] {
@@ -877,10 +877,10 @@ fn a_finished_export_says_its_sound_was_clipped_or_kept() {
             unreachable!()
         };
         settings.format = ExportFormat::ProRes {
-            profile: pm_protocol::priority::ProResProfile::Hq,
+            profile: gs_protocol::priority::ProResProfile::Hq,
         };
         settings.color = OutputColor::Rec709QuickTime {
-            candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+            candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
         };
         settings.alpha = AlphaOutput::None;
         settings.audio = true;
@@ -888,7 +888,7 @@ fn a_finished_export_says_its_sound_was_clipped_or_kept() {
         // Every status until the end: the written file's check is reported
         // as it reads the file.
         let handle =
-            ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+            ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
                 .unwrap();
         let mut status = handle.status();
         let mut checked = vec![];
@@ -919,8 +919,8 @@ fn with_uninstalled_effect(on: bool) -> String {
     ]);
     project.to_string()
 }
-fn finish(request: ExportRequest) -> pm_protocol::priority::JobStatus {
-    ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+fn finish(request: ExportRequest) -> gs_protocol::priority::JobStatus {
+    ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
         .unwrap()
         .wait()
         .unwrap()
@@ -956,7 +956,7 @@ fn a_still_capture_bypasses_an_uninstalled_effect_and_a_delivery_names_it() {
 fn a_delivery_names_the_installed_extension_that_provides_nothing_now() {
     let dir = tempfile::tempdir().unwrap();
     let mut off = request_for(&with_uninstalled_effect(true), dir.path().join("off"), 1);
-    off.resources.unavailable = vec![pm_engine_service::resources::Unavailable {
+    off.resources.unavailable = vec![gs_engine_service::resources::Unavailable {
         id: "acme".into(),
         name: "Acme Effects".into(),
         why: "is turned off".into(),
@@ -1020,7 +1020,7 @@ fn a_preview_still_shows_a_layer_without_a_definition_and_an_export_refuses_it()
 /// Delivery captures continue to report the invalid definition.
 #[test]
 fn a_preview_still_isolates_an_invalid_extension_shader_and_deliveries_refuse_it() {
-    use pm_protocol::definitions::*;
+    use gs_protocol::definitions::*;
     use serde_json::json;
 
     let dir = tempfile::tempdir().unwrap();
@@ -1052,7 +1052,7 @@ fn a_preview_still_isolates_an_invalid_extension_shader_and_deliveries_refuse_it
     let fragment = "out vec4 result; void main(){result=vec4(u_enabled > 0.5 ? 1.0 : 0.0);}";
     let prefix = format!(
         "{}\nuniform bool u_enabled;\n",
-        pm_render::shader_layers::header()
+        gs_render::shader_layers::header()
     );
     let definition = DefinitionSnapshot {
         id: "acme.invalid.layer".into(),
@@ -1099,7 +1099,7 @@ fn a_preview_still_isolates_an_invalid_extension_shader_and_deliveries_refuse_it
 #[test]
 fn a_preview_still_draws_offline_media_and_an_export_refuses_it() {
     let dir = tempfile::tempdir().unwrap();
-    let exe = Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     let refused = ExportHandle::start(exe, offline_request(dir.path().join("export"), false))
         .unwrap()
         .wait()
@@ -1152,7 +1152,7 @@ fn an_export_draws_its_overrides_from_its_session() {
         Ok(needs.iter().map(|_| CompatReply::Hidden).collect())
     }));
     let cancellation = session.cancellation();
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), session)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), session)
         .unwrap()
         .wait()
         .unwrap();
@@ -1182,7 +1182,7 @@ fn cancelling_while_an_extension_draws_stops_the_export_and_lets_go_of_its_pin()
         Err("cancelled".into())
     }));
     let child =
-        ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), session).unwrap();
+        ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), session).unwrap();
     asked
         .recv_timeout(Duration::from_secs(30))
         .expect("the export asked for its override layer");
@@ -1207,7 +1207,7 @@ fn an_export_whose_extensions_stop_fails_with_the_reason() {
         }
         Err("The project's extensions stopped during the export".into())
     }));
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), session)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), session)
         .unwrap()
         .wait()
         .unwrap();
@@ -1227,7 +1227,7 @@ fn a_job_that_fails_to_start_or_loses_its_child_lets_go_of_its_pin() {
     let dir = tempfile::tempdir().unwrap();
     let session = JobSession::new(request(dir.path().join("never"), 1));
     let unstarted = session.cancellation();
-    assert!(ExportHandle::start(Path::new("/nonexistent/pm-engine-job"), session).is_err());
+    assert!(ExportHandle::start(Path::new("/nonexistent/gs-engine-job"), session).is_err());
     assert!(unstarted.load(Ordering::Acquire));
     let session = JobSession::new(request(dir.path().join("lost"), 1));
     let lost = session.cancellation();
@@ -1290,9 +1290,9 @@ fn fake_child(dir: &Path, script: &str) -> std::path::PathBuf {
 /// nothing waits for a timeout.
 #[test]
 fn a_child_message_the_parent_cannot_use_fails_the_export_at_once() {
-    let mut another = serde_json::to_value(pm_protocol::priority::JobStatus {
+    let mut another = serde_json::to_value(gs_protocol::priority::JobStatus {
         job: "another".into(),
-        class: pm_protocol::priority::PriorityClass::UserJob,
+        class: gs_protocol::priority::PriorityClass::UserJob,
         state: JobState::Running,
         progress: 0.5,
         path: None,
@@ -1349,8 +1349,8 @@ fn with_sequence(dir: &Path) -> (String, MediaCatalog) {
         let mut writer = encoder.write_header().unwrap();
         writer.write_image_data(&bytes).unwrap();
     }
-    let manifest = pm_media::image::sequence::Manifest {
-        powermove_image_sequence: 1,
+    let manifest = gs_media::image::sequence::Manifest {
+        gostudio_image_sequence: 1,
         dir: dir.into(),
         prefix: "shot.".into(),
         suffix: ".png".into(),
@@ -1384,7 +1384,7 @@ fn with_sequence(dir: &Path) -> (String, MediaCatalog) {
 /// The centre pixel of every frame of a delivered movie, as 16-bit RGB.
 fn centres(movie: &Path) -> Vec<[u16; 3]> {
     let ffmpeg =
-        std::path::PathBuf::from(std::env::var_os("PM_FFMPEG_DIR").unwrap()).join("bin/ffmpeg");
+        std::path::PathBuf::from(std::env::var_os("GS_FFMPEG_DIR").unwrap()).join("bin/ffmpeg");
     let out = std::process::Command::new(ffmpeg)
         .args(["-v", "error", "-i"])
         .arg(movie)
@@ -1426,10 +1426,10 @@ fn a_damaged_file_of_an_image_sequence_stops_the_export_naming_it() {
         unreachable!()
     };
     settings.format = ExportFormat::ProRes {
-        profile: pm_protocol::priority::ProResProfile::Hq,
+        profile: gs_protocol::priority::ProResProfile::Hq,
     };
     settings.color = OutputColor::Rec709QuickTime {
-        candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+        candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
     };
     settings.alpha = AlphaOutput::None;
     settings.range.end = Ticks::new(Ticks::from_whole_seconds(2).get() / 5).unwrap();
@@ -1444,7 +1444,7 @@ fn a_damaged_file_of_an_image_sequence_stops_the_export_naming_it() {
 }
 #[test]
 fn an_image_sequence_read_in_place_exports_its_frames_at_their_times() {
-    use pm_protocol::{color::QuickTimeTag, priority::ProResProfile};
+    use gs_protocol::{color::QuickTimeTag, priority::ProResProfile};
     let dir = tempfile::tempdir().unwrap();
     let frames = dir.path().join("frames");
     std::fs::create_dir(&frames).unwrap();
@@ -1515,17 +1515,17 @@ fn as_prores(request: &mut ExportRequest) {
         unreachable!()
     };
     settings.format = ExportFormat::ProRes {
-        profile: pm_protocol::priority::ProResProfile::Hq,
+        profile: gs_protocol::priority::ProResProfile::Hq,
     };
     settings.color = OutputColor::Rec709QuickTime {
-        candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+        candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
     };
     settings.alpha = AlphaOutput::None;
     settings.range.end = Ticks::new(Ticks::from_whole_seconds(2).get() / 5).unwrap();
 }
 /// The files the export archive holds for `name` beside it.
 fn archived(folder: &Path, name: &str) -> Vec<Vec<u8>> {
-    let Ok(entries) = std::fs::read_dir(folder.join(".powermove-export-archive")) else {
+    let Ok(entries) = std::fs::read_dir(folder.join(".gostudio-export-archive")) else {
         return vec![];
     };
     entries
@@ -1578,7 +1578,7 @@ fn an_existing_file_is_replaced_only_when_told_and_the_old_one_is_kept() {
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
-/// A file Powermove may not read is not called damaged: the export says
+/// A file goStudio may not read is not called damaged: the export says
 /// what happened and what to do, and publishes nothing.
 #[test]
 fn an_unreadable_file_of_an_image_sequence_says_why_it_could_not_be_read() {
@@ -1610,13 +1610,13 @@ fn an_unreadable_file_of_an_image_sequence_says_why_it_could_not_be_read() {
 /// it, `seconds` long, at 320×180.
 #[cfg(feature = "kernel")]
 fn cube_request(destination: std::path::PathBuf, seconds: i32) -> ExportRequest {
-    use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request, WriteBody};
+    use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request, WriteBody};
     let actor = KernelActor::spawn(KernelConfig::default());
     actor
         .handle()
         .open(
             "p",
-            OpenSource::Untitled(pm_scene3d::to_model(&serde_json::json!({"id":"p","compId":"c",
+            OpenSource::Untitled(gs_scene3d::to_model(&serde_json::json!({"id":"p","compId":"c",
                 "w":320,"h":180,"fps":30,"dur":seconds,"layers":[],"assets":{},"comps":{}}))),
         )
         .wait()
@@ -1624,7 +1624,7 @@ fn cube_request(destination: std::path::PathBuf, seconds: i32) -> ExportRequest 
         .unwrap();
     let published = actor.handle().published("p").unwrap();
     let (label, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
     actor
         .handle()
         .call(
@@ -1643,10 +1643,10 @@ fn cube_request(destination: std::path::PathBuf, seconds: i32) -> ExportRequest 
         .unwrap();
     let published = actor.handle().published("p").unwrap();
     let mut root =
-        pm_scene3d::from_model(&published.snapshot.root().unwrap().to_value()).unwrap();
+        gs_scene3d::from_model(&published.snapshot.root().unwrap().to_value()).unwrap();
     // Few samples: this is about the export finishing, not how finely it traces.
-    let quality = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    let quality = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &serde_json::json!({"minSamples":1,"maxSamples":1,"noiseThreshold":0,"caustics":false,"denoise":false}),
     )
     .unwrap();
@@ -1665,7 +1665,7 @@ fn a_composition_with_a_3d_cube_exports_every_frame() {
     let dir = tempfile::tempdir().unwrap();
     let destination = dir.path().join("cube");
     let child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         cube_request(destination.clone(), 1),
     )
     .unwrap();
@@ -1682,7 +1682,7 @@ fn a_cancelled_3d_export_is_followed_by_a_plain_export_that_completes() {
     let dir = tempfile::tempdir().unwrap();
     let cancelled = dir.path().join("cube");
     let child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         cube_request(cancelled.clone(), 600),
     )
     .unwrap();
@@ -1699,7 +1699,7 @@ fn a_cancelled_3d_export_is_followed_by_a_plain_export_that_completes() {
     assert!(!cancelled.exists());
     let plain = dir.path().join("plain");
     let child = ExportHandle::start(
-        Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+        Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
         request(plain.clone(), 1),
     )
     .unwrap();

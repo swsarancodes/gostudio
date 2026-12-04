@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 # Never allow an invocation without the user-required shared target.
-os.environ["CARGO_TARGET_DIR"] = str(Path.home() / "Developer" / "pm-target")
+os.environ["CARGO_TARGET_DIR"] = str(Path.home() / "Developer" / "gs-target")
 
 MIN_FREE = int(2.5 * 1024**3)
 def free():

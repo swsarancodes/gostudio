@@ -1,22 +1,22 @@
-//! The Rust PMV4 writer against files written by the OLD TypeScript writer
+//! The Rust GSV4 writer against files written by the OLD TypeScript writer
 //! (`ProjectSave`, `main:apps/desktop/src/main/project-save.ts`), produced by
 //! tests/fixtures/ts-writer/generate.ts. Same inputs, same bytes.
 
 mod common;
 
 use common::*;
-use pm_kernel::project_io::save::SaveLayout;
-use pm_kernel::project_io::{SaveOptions, SaveTarget};
-use pm_kernel::{Command, Origin};
+use gs_kernel::project_io::save::SaveLayout;
+use gs_kernel::project_io::{SaveOptions, SaveTarget};
+use gs_kernel::{Command, Origin};
 
 /// A first save of a project: document, then media, index, footer.
 #[test]
 fn first_save_is_byte_identical_to_the_typescript_writer() {
     let dir = TempDir::new("ts-fresh");
-    let mut store = open_store(&ts_fixture("fresh.pmv"));
-    let out = dir.path("copy.pmv");
+    let mut store = open_store(&ts_fixture("fresh.gsv"));
+    let out = dir.path("copy.gsv");
     save_as(&mut store, &out).unwrap();
-    assert_eq!(read(&out), read(&ts_fixture("fresh.pmv")));
+    assert_eq!(read(&out), read(&ts_fixture("fresh.gsv")));
     assert!(!store.is_dirty());
 }
 
@@ -26,8 +26,8 @@ fn first_save_is_byte_identical_to_the_typescript_writer() {
 #[test]
 fn in_place_save_appends_like_the_typescript_writer() {
     let dir = TempDir::new("ts-append");
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("fresh.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("fresh.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     store
         .execute(
@@ -44,11 +44,11 @@ fn in_place_save_appends_like_the_typescript_writer() {
     assert_eq!(receipt.layout, SaveLayout::Appended);
     assert_eq!(receipt.reused_media_bytes, 11 + 3000);
     store.finish_save(receipt).unwrap();
-    assert_eq!(read(&path), read(&ts_fixture("append.pmv")));
+    assert_eq!(read(&path), read(&ts_fixture("append.gsv")));
     assert!(!store.is_dirty());
     assert_eq!(
         dir.entries(),
-        ["project.pmv"],
+        ["project.gsv"],
         "no temp file is left behind"
     );
 }
@@ -57,8 +57,8 @@ fn in_place_save_appends_like_the_typescript_writer() {
 #[test]
 fn save_as_after_an_edit_is_byte_identical_to_the_typescript_writer() {
     let dir = TempDir::new("ts-saveas");
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("fresh.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("fresh.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     store
         .execute(
@@ -69,9 +69,9 @@ fn save_as_after_an_edit_is_byte_identical_to_the_typescript_writer() {
             Origin::Interface,
         )
         .unwrap();
-    let out = dir.path("other.pmv");
+    let out = dir.path("other.gsv");
     save_as(&mut store, &out).unwrap();
-    assert_eq!(read(&out), read(&ts_fixture("save-as.pmv")));
+    assert_eq!(read(&out), read(&ts_fixture("save-as.gsv")));
     assert_eq!(store.path(), Some(out.as_path()));
 }
 
@@ -80,8 +80,8 @@ fn save_as_after_an_edit_is_byte_identical_to_the_typescript_writer() {
 #[test]
 fn history_written_by_either_writer_replays() {
     let dir = TempDir::new("ts-history");
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("append.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("append.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     assert_eq!(
         store.history().labels(),

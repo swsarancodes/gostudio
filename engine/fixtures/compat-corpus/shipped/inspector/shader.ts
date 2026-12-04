@@ -1,4 +1,4 @@
-import type { Layer, PowermoveAPI } from 'powermove';
+import type { Layer, GoStudioAPI } from 'gostudio';
 import type { ShaderParameterDefinition } from './context';
 
 const definitionsByLayer = new WeakMap<object, ShaderParameterDefinition[]>();
@@ -36,7 +36,7 @@ export function parseUniforms(code: string): ShaderParameterDefinition[] {
   return output;
 }
 
-export function syncShaderUniforms(api: PowermoveAPI, layer: Layer): void {
+export function syncShaderUniforms(api: GoStudioAPI, layer: Layer): void {
   const content = layer.d as Record<string, any>;
   const definitions = parseUniforms(String(content.code ?? ''));
   definitionsByLayer.set(layer, definitions);

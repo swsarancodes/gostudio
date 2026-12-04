@@ -2,7 +2,7 @@
 //! normalized, posed resource as geometry operations; no placeholder meshes.
 use crate::{Error, Result, fail, import::Model};
 use gltf::{ObjectKind, math, pose};
-pub use pm_geom3d::{Geometry, gltf};
+pub use gs_geom3d::{Geometry, gltf};
 use std::{collections::HashMap, sync::Arc};
 
 #[derive(Clone, Debug, Default)]

@@ -3,8 +3,8 @@
 //! display points per axis; ties go to the shorter guide.
 use super::{GizmoSurface, Pose, project_box};
 use gpui::*;
-use pm_eval::evaluator::outside_layer_span;
-use pm_kernel::QueryMirror;
+use gs_eval::evaluator::outside_layer_span;
+use gs_kernel::QueryMirror;
 
 pub const DISTANCE: f64 = 8.;
 /// A guide from where a moved point lands to what it met.
@@ -32,22 +32,22 @@ fn corners_and_centre(b: [f64; 4]) -> [[f64; 2]; 5] {
     ]
 }
 /// What a move can snap to: the composition box and the other active layers.
-pub fn points(p: &pm_kernel::Published, moving: &[String], time: f64) -> Option<Vec<[f64; 2]>> {
+pub fn points(p: &gs_kernel::Published, moving: &[String], time: f64) -> Option<Vec<[f64; 2]>> {
     let root = p.snapshot.root()?;
     // The composition the viewer renders (a root-level project is its own).
-    let comp = pm_kernel::model::comp_node(root, Some(&p.snapshot.render_comp())).unwrap_or(root);
+    let comp = gs_kernel::model::comp_node(root, Some(&p.snapshot.render_comp())).unwrap_or(root);
     let size = |k: &str| comp.get(k).and_then(crate::node_number).unwrap_or(0.);
     let mut out = corners_and_centre([0., 0., size("w"), size("h")]).to_vec();
     let mut mirror = QueryMirror::new(p);
-    for (layer, id) in pm_kernel::model::layers_of(comp)
+    for (layer, id) in gs_kernel::model::layers_of(comp)
         .filter_map(|layer| {
-            let id = pm_eval::node::string(layer.get("id"))?.as_str()?;
+            let id = gs_eval::node::string(layer.get("id"))?.as_str()?;
             Some((layer, id))
         })
         .filter(|(layer, id)| {
             !moving.iter().any(|moving| moving == id)
                 && !matches!(
-                    pm_eval::node::string(layer.get("type")).and_then(pm_model::JsString::as_str),
+                    gs_eval::node::string(layer.get("type")).and_then(gs_model::JsString::as_str),
                     Some("audio" | "camera" | "group")
                 )
         })
@@ -275,7 +275,7 @@ mod ruler_snap_tests {
 mod span_tests {
     #[test]
     fn snap_prefilter_preserves_paired_cuts_and_lets_the_evaluator_own_endpoints() {
-        let layer = |source| pm_model::Node::from_value(pm_model::json::parse(source).unwrap(), 1);
+        let layer = |source| gs_model::Node::from_value(gs_model::json::parse(source).unwrap(), 1);
         let plain = layer(r#"{"from":2,"dur":3}"#);
         assert!(super::outside_layer_span(&plain, 1.));
         assert!(super::outside_layer_span(&plain, 6.));

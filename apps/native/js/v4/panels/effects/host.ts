@@ -57,8 +57,8 @@ export class EffectsHost {
         }),
       );
       const stamp = model.settingsStamp();
-      const recent = await this.client.getSetting("pm.fx.recent");
-      const collapsed = await this.client.getSetting("pm.fx.collapsed");
+      const recent = await this.client.getSetting("gs.fx.recent");
+      const collapsed = await this.client.getSetting("gs.fx.collapsed");
       if (!this.stopped)
         model.restoreSettings(recent.value, collapsed.value, stamp);
       if (this.stopped) return;

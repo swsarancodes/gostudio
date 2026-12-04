@@ -145,12 +145,12 @@ impl ActionTarget {
     }
 }
 
-const ITEM_TOOLS: &str = "pm.tools";
-const ITEM_SIDEBAR: &str = "pm.sidebar";
-const ITEM_PLAY: &str = "pm.play";
-const ITEM_AGENT: &str = "pm.agent";
-const ITEM_EXPORT: &str = "pm.export";
-const ITEM_INSPECTOR: &str = "pm.inspector";
+const ITEM_TOOLS: &str = "gs.tools";
+const ITEM_SIDEBAR: &str = "gs.sidebar";
+const ITEM_PLAY: &str = "gs.play";
+const ITEM_AGENT: &str = "gs.agent";
+const ITEM_EXPORT: &str = "gs.export";
+const ITEM_INSPECTOR: &str = "gs.inspector";
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -312,7 +312,7 @@ pub fn install(window: &gpui::Window) -> async_channel::Receiver<Action> {
     let target = ActionTarget::new(mtm);
     let delegate = ToolbarDelegate::new(mtm, target.clone());
     let toolbar =
-        NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("pm.main"));
+        NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("gs.main"));
     toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     toolbar.setDisplayMode(objc2_app_kit::NSToolbarDisplayMode::IconOnly);
     ns_window.setToolbar(Some(&toolbar));

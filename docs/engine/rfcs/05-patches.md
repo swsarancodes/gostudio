@@ -1,19 +1,19 @@
 # RFC 05: Patches (message envelope)
 
 Status: draft, version 0 for the envelope; the body format `canonicalV1`
-is final (2026-10-12). Modules: `pm_protocol::patch` (envelope),
-`pm_model::ops` and `pm_model::binary` (bodies), and on the renderer
+is final (2026-10-12). Modules: `gs_protocol::patch` (envelope),
+`gs_model::ops` and `gs_model::binary` (bodies), and on the renderer
 `apps/desktop/src/shared/patch-ids.ts` and `patch-binary.ts`. Gates
 Phase 1; freezes when Phase 1 starts. Owners: the message-level envelope
 belongs to Engine and platform; patch semantics, the body format, time at
-the boundary, and canonicalization to `pm-model` (Model and evaluation
+the boundary, and canonicalization to `gs-model` (Model and evaluation
 lane), specified below under "Patch bodies"; the writer side (which
 writes produce which operations) to the Renderer write path lane.
 
 ## Purpose
 
 The renderer stays the authority for the document and Undo (plan
-section 6). `pm-wasm` ingests the renderer's leaf patches, applies them with
+section 6). `gs-wasm` ingests the renderer's leaf patches, applies them with
 id-keyed reconciliation, and emits canonical binary patches to engine
 sessions; the job engine subscribes to the same stream so agent snapshots
 read their own writes. This contract is the envelope around that stream:
@@ -26,10 +26,10 @@ because the stamping rules and `v1_ingest` must agree on it.
 
 | Type | Meaning |
 |---|---|
-| `PatchBatch` | Document, `base_revision`, `revision`, `PatchOrigin`, `PatchEncoding`, patch count, body bytes. Sent as `Event::ApplyPatches` from `pm-wasm` to engine sessions |
-| `PatchEncoding` | `canonicalV1`: `pm-model`'s canonical binary patches ("Patch bodies" below). The body is opaque to this crate |
+| `PatchBatch` | Document, `base_revision`, `revision`, `PatchOrigin`, `PatchEncoding`, patch count, body bytes. Sent as `Event::ApplyPatches` from `gs-wasm` to engine sessions |
+| `PatchEncoding` | `canonicalV1`: `gs-model`'s canonical binary patches ("Patch bodies" below). The body is opaque to this crate |
 | `PatchOrigin` | Edit (one intent, one Undo step), undo, redo, metadata (not undoable, recorded in the edit log), structural diff (a `touch()` without a path), load. Decides Undo and logging, never how a batch is applied |
-| `Resync`, `ResyncSource`, `DocumentEncoding` | Replace the mirror with the canonical document at a revision: inline or through a cache file behind a capability handle; `canonicalJsonV1` (`PM.Comps.canonicalize(PM.proj)` with sorted keys) or `canonicalBinaryV1`; with the canonical hash |
+| `Resync`, `ResyncSource`, `DocumentEncoding` | Replace the mirror with the canonical document at a revision: inline or through a cache file behind a capability handle; `canonicalJsonV1` (`GS.Comps.canonicalize(GS.proj)` with sorted keys) or `canonicalBinaryV1`; with the canonical hash |
 | `ConsistencyCheck`, `ConsistencyResult` | Compare canonical hashes at one revision |
 | `PatchesApplied` | Coalesced acknowledgement (at most once per frame) |
 | `RevisionTracker`, `Admission`, `RevisionGap` | Receiver bookkeeping: apply, ignore a duplicate, or detect a gap and ask for a resync; `satisfies(minimum)` for read-your-writes |
@@ -55,7 +55,7 @@ because the stamping rules and `v1_ingest` must agree on it.
    mismatch, and when a renderer reconnects after an engine restart.
 5. **Production consistency check** (section 6, item 7): on idle, before
    save, and before every export or agent export, the renderer compares a
-   canonical hash of `PM.proj` with `pm-wasm`'s hash at that revision. A
+   canonical hash of `GS.proj` with `gs-wasm`'s hash at that revision. A
    mismatch forces a canonical resync before the save or export proceeds
    and records a telemetry event.
 6. **The engine never writes the document.** Engine-originated facts are
@@ -77,10 +77,10 @@ because the stamping rules and `v1_ingest` must agree on it.
    `INGESTED_AS_IS`, and never appear in the additive table (tested).
 
 8. **Body and count agree.** A receiver decodes the body with
-   `pm_model::binary::decode` and rejects the batch (and resyncs) when the
+   `gs_model::binary::decode` and rejects the batch (and resyncs) when the
    decoded operation count differs from the batch's patch count.
 
-## Patch bodies (`pm-model`)
+## Patch bodies (`gs-model`)
 
 This section is normative for `PatchEncoding::CanonicalV1`. It specifies
 the operations a body carries, how they apply, how the renderer generates
@@ -93,14 +93,14 @@ one of three id-keyed structural operations (section 26, amendment 3):
 
 | Operation | JSON form | Effect on the array at `path` |
 |---|---|---|
-| Leaf set | `{ path, exists: true, value }` | `applyPatch` semantics exactly (`pm_model::patch`, checked on 1,548 vectors from `patch.ts`) |
+| Leaf set | `{ path, exists: true, value }` | `applyPatch` semantics exactly (`gs_model::patch`, checked on 1,548 vectors from `patch.ts`) |
 | Leaf set of `undefined` | `{ path, exists: true }` | As `applyPatch`: an object member disappears from the JSON, an array element serializes as `null` |
 | Leaf delete | `{ path, exists: false }` | As `applyPatch`: `splice` for a numeric key on an array, `delete` otherwise |
 | Order | `{ op: "order", path, ids }` | Permutes the elements into the order of `ids` |
 | Insert | `{ op: "insert", path, index, value }` | `splice(index, 0, value)`; `value` is an object with a string `id` |
 | Delete by id | `{ op: "delete", path, id }` | Removes the element whose `id` is `id` |
 
-Paths are canonical (`PM.Comps.canonicalize`, `pm_model::canonical`):
+Paths are canonical (`GS.Comps.canonicalize`, `gs_model::canonical`):
 they address the canonical project form, where the open composition lives
 in `comps[compId]` like every other composition, so a receiver never needs
 to know which composition is open. Path parts are strings or non-negative
@@ -118,7 +118,7 @@ Rust, `IdOpMismatch` in TypeScript. A mismatch means the receiver has
 diverged from the renderer; it resyncs (invariant 4). As with `applyPatch`,
 a failing operation leaves the earlier operations of its batch applied.
 
-**Revisions.** On the revisioned `pm_model::Document`, `order` keeps every
+**Revisions.** On the revisioned `gs_model::Document`, `order` keeps every
 element's node and revision and stamps the array only when the order
 actually changed; `insert` creates one node at the batch revision; `delete`
 drops one. The array and its ancestors are stamped whenever the array
@@ -130,7 +130,7 @@ behave the same whichever form arrives.
 
 ### The generator
 
-`diffOps(before, after)` (`patch-ids.ts`) and `pm_model::ops::diff_ops`
+`diffOps(before, after)` (`patch-ids.ts`) and `gs_model::ops::diff_ops`
 are `diffPatches` with id-keyed arrays. They walk the two values as
 `diffPatches` does, with two differences:
 
@@ -155,7 +155,7 @@ leaf patches give (property-tested on 3,000 random pairs in TypeScript and
 4,000 in Rust, forward and back).
 
 Writers use `diffOps` where they used `diffPatches` for a structural edit,
-and send leaf patches unchanged otherwise. `pm-wasm` may also convert a
+and send leaf patches unchanged otherwise. `gs-wasm` may also convert a
 whole-array leaf set it receives into operations with `diff_ops` against
 its mirror before forwarding to engine sessions.
 
@@ -216,13 +216,13 @@ history's object shape is not a patch.
 
 ### Golden vectors and tests
 
-- `engine/crates/pm-model/tests/vectors/patch-binary-vectors.json`,
+- `engine/crates/gs-model/tests/vectors/patch-binary-vectors.json`,
   generated by running the real `patch-ids.ts`, `patch-binary.ts`, and
   `patch.ts` under bun
-  (`bun engine/crates/pm-model/tests/vectors/generate-patch-binary-vectors.ts`):
+  (`bun engine/crates/gs-model/tests/vectors/generate-patch-binary-vectors.ts`):
   422 diff cases (22 curated, 400 random), 20 apply cases with results
   and error kinds, and 29 invalid bodies.
-- `cargo test -p pm-model --test patch_binary`: the Rust decoder reads the
+- `cargo test -p gs-model --test patch_binary`: the Rust decoder reads the
   TypeScript bytes as the listed operations, the Rust encoder writes the
   same bytes, `diff_ops` emits the same operations, applying them gives
   the target document and the same revisioned tree as the leaf patches,
@@ -232,13 +232,13 @@ history's object shape is not a patch.
   (also under vitest): the committed vectors equal a fresh generation, the
   TypeScript decoder agrees with every vector and rejects every invalid
   body, and the generator property tests.
-- `cargo test -p pm-model --test ops`: revision preservation and the Rust
+- `cargo test -p gs-model --test ops`: revision preservation and the Rust
   property test.
 
 ### Measured (M4 Max, 2026-10-12, other lanes building, load 4 to 7)
 
 An 884-layer composition (785,536 bytes of layer JSON, S5's shape).
-Native timings are `cargo test --release -p pm-model --test bench_ops --
+Native timings are `cargo test --release -p gs-model --test bench_ops --
 --ignored --nocapture`; TypeScript timings are bun 1.3.14.
 
 | Edit | Body | Native decode + apply, p50 / p95 | Whole-array leaf set: body, decode + apply p50 |
@@ -266,7 +266,7 @@ encoding; that is a cost of the snapshot, not of the format.
 ### Time at the boundary (`v1_ingest`)
 
 Section 5's rules with section 26's amendment 1, as implemented in
-`pm_model::ingest`:
+`gs_model::ingest`:
 
 1. `x = t × fps_f64`, `n = round(x)`. If `|x − n| < 1e-9 × max(1, |n|)`
    the time is frame-aligned and ingests as `frame_start(n)` at the exact
@@ -290,9 +290,9 @@ receiver ingests them with `classify_time_path` and the composition's
 
 ### Canonical hash
 
-`pm_model::hash::canonical_hash` is SHA-256 of the canonical serialization
+`gs_model::hash::canonical_hash` is SHA-256 of the canonical serialization
 of the canonical project form, as 64 lowercase hex digits, and equals
-`canonicalProjectHash(PM.proj)` in `shared/canonical-json.ts` (vectors in
+`canonicalProjectHash(GS.proj)` in `shared/canonical-json.ts` (vectors in
 `tests/vectors/canonical-vectors.json`). The production consistency check
 (invariant 5) compares the two.
 
@@ -300,18 +300,18 @@ of the canonical project form, as 64 lowercase hex digits, and equals
 
 The canonical wire hash above is unchanged. The renderer's local check first
 compares live JSON semantics with its shadow (retained raw aliases included),
-then compares independent JS/Rust integrity digests of the shadow and pm-wasm.
+then compares independent JS/Rust integrity digests of the shadow and gs-wasm.
 Changed containers invalidate ancestor digests; unchanged subtrees reuse them.
 Channels and bulk non-id arrays are hashed together to avoid one tiny hash per
 baked keyframe. `docs/engine/write-path.md` specifies this local encoding and its
 cache bounds. Protocol `ConsistencyCheck` and resync still carry canonical
 SHA-256, and a local mismatch still forces a checked canonical resync.
 
-### The identity registry (Phase 1, `pm-wasm`)
+### The identity registry (Phase 1, `gs-wasm`)
 
 Specified by the renderer write path (`docs/engine/write-path.md`,
 `apps/desktop/src/renderer/src/engine-doc/native.ts`): a live layer is
-addressed by `PM.curComp()`'s id and its index in that composition (checked
+addressed by `GS.curComp()`'s id and its index in that composition (checked
 against the mirror's id at that index; a mismatch repairs the mirror before
 answering); a layer outside the composition is sent as JSON and evaluated
 ad hoc; a live channel object maps to its member path inside its layer and an
@@ -329,31 +329,31 @@ non-enumerable accessors, `undefined` members, `NaN`, and `-0`, where
 `diffOps`' `Object.hasOwn` would keep members JSON does not have. On plain
 JSON it emits exactly `diffOps`' operations (tested on 2,000 random pairs),
 so bodies stay canonical. Open question 5 is resolved this way: structural
-edits leave the renderer as id-keyed operations; `pm-wasm` does not convert
+edits leave the renderer as id-keyed operations; `gs-wasm` does not convert
 whole-array leaf sets.
 
 ### The renderer's stream for engine sessions (Phase 1)
 
-`PM.EngineDoc.subscribe(fn)` (`engine-doc/install.ts`) delivers every
-`PatchBatch` pm-wasm applied, in order, with a `canonicalV1` body; the tracer
+`GS.EngineDoc.subscribe(fn)` (`engine-doc/install.ts`) delivers every
+`PatchBatch` gs-wasm applied, in order, with a `canonicalV1` body; the tracer
 forwards the same batches to the interactive engine (open question 2: the
 renderer produces one stream; which process fans it out to the job engine is
 still the bridge's decision). A receiver opens with
-`PM.EngineDoc.snapshot()`: the flushed canonical document as
-`canonicalJsonV1` (sorted keys), its revision, and pm-wasm's canonical hash at
+`GS.EngineDoc.snapshot()`: the flushed canonical document as
+`canonicalJsonV1` (sorted keys), its revision, and gs-wasm's canonical hash at
 that revision, which is the `Resync` of invariant 4. Batches with origin
 `load` are resyncs (one leaf set of the whole document at the empty path) and
-apply at any revision; only a resync carries `load`. Replacing `PM.proj` with
-another version of the same project (`PM.Comps.open`, `rotateProject`) diffs
+apply at any revision; only a resync carries `load`. Replacing `GS.proj` with
+another version of the same project (`GS.Comps.open`, `rotateProject`) diffs
 the whole document into an incremental `structuralDiff` batch, which applies
-only at its `baseRevision` like every other incremental batch. Revisions continue across a replaced pm-wasm instance
+only at its `baseRevision` like every other incremental batch. Revisions continue across a replaced gs-wasm instance
 (invariant 1).
 
 ### `fpsRational` is a composition field
 
 The frame-rate validator stores `fpsRational` beside `fps` (section 5, rule
 1). It belongs to the composition: `COMP_FIELDS` (compositions.ts,
-`CANONICAL_COMP_FIELDS`, `pm_model::canonical::COMP_FIELDS`) include it after
+`CANONICAL_COMP_FIELDS`, `gs_model::canonical::COMP_FIELDS`) include it after
 `fps`, optional like `audioGain` and `render3d`, so a patch to the open
 composition's `fpsRational` addresses `comps[compId].fpsRational` and the
 value moves with its composition.
@@ -361,7 +361,7 @@ value moves with its composition.
 ## Versioning
 
 Version 0 until Phase 1 starts. The envelope and the body format version
-separately: a new `pm-model` patch format is a new `PatchEncoding` variant
+separately: a new `gs-model` patch format is a new `PatchEncoding` variant
 (and a contract bump), so peers negotiate it like any other change.
 `DocumentEncoding::CanonicalJsonV1` stays readable for resyncs from the
 renderer, which produces JSON natively. `DocumentEncoding::CanonicalBinaryV1`
@@ -383,7 +383,7 @@ also a valid `canonicalV1` body).
 - **The writer inventory** (`scripts/engine-writers.mjs`): that every writer
   class maps to a `PatchOrigin`.
 - **The shadow-replay auditor:** that the stream of batches, applied to a JS
-  shadow, equals `PM.Comps.canonicalize(PM.proj)` at frame boundaries. This
+  shadow, equals `GS.Comps.canonicalize(GS.proj)` at frame boundaries. This
   is a Phase 1 gate, but its harness is built against this envelope. The
   shadow applies operations with `applyOps` (`shared/patch-ids.ts`), which
   keeps `applyPatch`'s semantics for leaf patches.
@@ -394,7 +394,7 @@ also a valid `canonicalV1` body).
    every batch doubles as a consistency check. It costs a hash per batch on
    the renderer; S5 measures.
 2. Whether the job engine should subscribe to the interactive engine's
-   stream (one producer) or receive its own copy from `pm-wasm` (two
+   stream (one producer) or receive its own copy from `gs-wasm` (two
    sends). Section 6 says the job engine subscribes to the same stream;
    which process fans out is decided with the frame bridge in S1.
 3. Asset-level facts that must survive a relaunch (a found relink) are
@@ -402,7 +402,7 @@ also a valid `canonicalV1` body).
    `metadata` is up to the writer inventory.
 4. Resolved (2026-10-12): the body format is `canonicalV1` above; the
    `leafJsonV1` fallback is not needed.
-5. Whether `pm-wasm` should convert whole-array leaf sets that still arrive
+5. Whether `gs-wasm` should convert whole-array leaf sets that still arrive
    (from writers not yet moved to `diffOps`) into id-keyed operations
    before forwarding them to engine sessions, or forward them as they are.
    Converting costs a diff against the mirror; forwarding costs every

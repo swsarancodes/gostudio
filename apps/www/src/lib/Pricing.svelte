@@ -5,7 +5,7 @@
 
   type Feature = { title: string; detail?: string; soon?: boolean };
   type Plan = {
-    id: 'free' | 'aerolite';
+    id: 'free' | 'goagentlite';
     name: string;
     price: string;
     period?: string;
@@ -28,8 +28,8 @@
       ],
     },
     {
-      id: 'aerolite',
-      name: 'Powermove Aerolite',
+      id: 'goagentlite',
+      name: 'goStudio Agent Lite',
       price: '$9.99',
       period: 'per month',
       note: 'Built-in intelligence.',
@@ -261,21 +261,21 @@
       {:else}
         <article
           class="plan"
-          data-plan="aerolite"
+          data-plan="goagentlite"
           style:--i={i}
-          id="aerolite-card"
+          id="goagentlite-card"
           aria-labelledby="plan-{plan.id}"
           onpointermove={lean}
           onpointerleave={settle}
         >
-          <div class="aerolite-aurora-head" aria-hidden="true">
-            <canvas class="aerolite-aurora-bloom" bind:this={skyBloom}></canvas>
+          <div class="goagentlite-aurora-head" aria-hidden="true">
+            <canvas class="goagentlite-aurora-bloom" bind:this={skyBloom}></canvas>
             <canvas bind:this={skyDots}></canvas>
           </div>
-          <div class="aerolite-card-body">
+          <div class="goagentlite-card-body">
             <div class="plan-head">
               <h3 id="plan-{plan.id}" class="plan-name" style="margin:0;">
-                <BrandMark variant="aerolite" idPrefix="aero" height={36} margin="-6px 0" />
+                <BrandMark variant="goagentlite" idPrefix="goagent" height={36} margin="-6px 0" />
               </h3>
             </div>
             <p class="plan-price">
@@ -283,7 +283,7 @@
               {#if plan.period}<span class="period">{plan.period}</span>{/if}
             </p>
             <p class="plan-note">{plan.note}</p>
-            <div class="plan-cta"><a class="pill sky" href={download.href} data-sveltekit-reload>Get Aerolite</a></div>
+            <div class="plan-cta"><a class="pill sky" href={download.href} data-sveltekit-reload>Get goStudio Agent Lite</a></div>
             <div class="plan-features">
               <p class="features-lead">{plan.lead}</p>
               <ul>
@@ -304,5 +304,5 @@
     {/each}
   </div>
 
-  <p class="pricing-fine">Prices in US dollars. Credits pay for Aero’s inference.</p>
+  <p class="pricing-fine">Prices in US dollars. Credits pay for goStudio Agent’s inference.</p>
 </section>

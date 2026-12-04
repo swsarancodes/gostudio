@@ -317,7 +317,7 @@ function Header({
   return (
     <div
       id={`${PANEL_ID}:header`}
-      data-pm-slot="header"
+      data-gs-slot="header"
       style={{
         display: "flex",
         flexDirection: "row",
@@ -555,7 +555,7 @@ function Wheel({
     <div
       role="group"
       label={w.title}
-      data-pm-variant="plate"
+      data-gs-variant="plate"
       style={{
         display: "flex",
         flexDirection: "column",

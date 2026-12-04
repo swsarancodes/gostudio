@@ -3,7 +3,7 @@ use crate::{
     library::{LibraryError, LibraryStore, parse_key, value_limit},
     locks::{CopyReason, FileLock, OpenDecision, open_decision},
 };
-use pm_model::json::{Map, Value, to_canonical_string};
+use gs_model::json::{Map, Value, to_canonical_string};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
@@ -29,7 +29,7 @@ pub fn encode_disk_value(value: &Value, format: DiskFormat) -> io::Result<Vec<u8
     gzip.write_all(&plain)?;
     let data = crate::project_io::base64::encode(&gzip.finish()?);
     let mut m = Map::new();
-    m.insert("__powermoveDiskValue", Value::Number(1.0));
+    m.insert("__gostudioDiskValue", Value::Number(1.0));
     m.insert("encoding", Value::from("gzip"));
     m.insert("bytes", Value::Number(plain.len() as f64));
     m.insert("data", Value::from(data));
@@ -152,7 +152,7 @@ impl LibraryWriter {
         let (tx, rx) = mpsc::channel();
         let dir = store.dir().to_path_buf();
         let worker = thread::Builder::new()
-            .name("pm-library-writer".into())
+            .name("gs-library-writer".into())
             .spawn(move || {
                 let mut pending: BTreeMap<String, (Option<Value>, Instant)> = BTreeMap::new();
                 loop {
@@ -337,7 +337,7 @@ impl LibraryWriter {
         }
         Ok(false)
     }
-    /// The entry of a project whose body is its `.pmv` file: the row and the
+    /// The entry of a project whose body is its `.gsv` file: the row and the
     /// metadata that names the file, never a second copy of the project.
     /// `summary` holds the row's `name`, `w` and `h`.
     pub fn save_file_entry(
@@ -676,7 +676,7 @@ fn replay_bundle(dir: &Path, format: DiskFormat) -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e),
     };
-    let value = pm_model::json::parse(&text).map_err(io::Error::other)?;
+    let value = gs_model::json::parse(&text).map_err(io::Error::other)?;
     let rows = value
         .as_array()
         .ok_or_else(|| io::Error::other("Invalid library checkpoint intent"))?;

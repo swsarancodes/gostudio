@@ -1,8 +1,8 @@
-/* A stand-in for the AERO_CALLS Durable Object namespace: one AeroCall per name, each with its own storage.
+/* A stand-in for the GOAGENT_CALLS Durable Object namespace: one GoAgentCall per name, each with its own storage.
    `evict` is the runtime dropping an object (a deploy, an eviction): the old instance loses its storage (every
    call on it fails from then on) and the next request or alarm gets a fresh instance over the same stored data.
    Alarms fire only when a test runs them. */
-import { AeroCall, type CallState } from '../src/aero/call';
+import { GoAgentCall, type CallState } from '../src/goagent/call';
 import type { Data } from '../src/db/client';
 
 class Storage {
@@ -24,7 +24,7 @@ class Storage {
 export class FakeCalls {
   readonly stored = new Map<string, Map<string, unknown>>();
   readonly alarms = new Map<string, number>();
-  private readonly live = new Map<string, { call: AeroCall; storage: Storage }>();
+  private readonly live = new Map<string, { call: GoAgentCall; storage: Storage }>();
   constructor(public env: () => CloudflareBindings, private readonly data: (env: CloudflareBindings) => Data) {}
 
   idFromName(name: string) { return { name, toString: () => name, equals: (other: { name: string }) => other.name === name }; }
@@ -36,7 +36,7 @@ export class FakeCalls {
       if (!this.stored.has(name)) this.stored.set(name, new Map());
       const storage = new Storage(this.stored.get(name)!, this.alarms, name);
       const state: CallState = { storage, waitUntil: () => {} };
-      entry = { call: new AeroCall(state, this.env(), this.data), storage };
+      entry = { call: new GoAgentCall(state, this.env(), this.data), storage };
       this.live.set(name, entry);
     }
     return entry;

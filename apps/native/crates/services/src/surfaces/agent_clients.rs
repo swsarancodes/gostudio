@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-pub const MCP_FLAG: &str = "--powermove-mcp";
+pub const MCP_FLAG: &str = "--gostudio-mcp";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Client {
@@ -113,10 +113,10 @@ pub fn copy_setup(client: Client, executable: &Path) -> std::result::Result<Stri
     let value = entry(client, executable)?;
     if client == Client::Codex {
         let mut document = toml_edit::DocumentMut::new();
-        document["mcp_servers"]["powermove"] = codex_entry(executable)?;
+        document["mcp_servers"]["gostudio"] = codex_entry(executable)?;
         Ok(document.to_string())
     } else {
-        serde_json::to_string_pretty(&json!({(client.key()):{"powermove":value}}))
+        serde_json::to_string_pretty(&json!({(client.key()):{"gostudio":value}}))
             .map_err(|_| Problem::Unreadable)
     }
 }
@@ -159,7 +159,7 @@ fn current_hash(client: Client, text: &str) -> std::result::Result<Option<String
             return Err(Problem::Unreadable);
         }
         Ok(servers
-            .get("powermove")
+            .get("gostudio")
             .map(|item| digest(&item.to_string())))
     } else {
         let doc = json_document(text)?;
@@ -170,7 +170,7 @@ fn current_hash(client: Client, text: &str) -> std::result::Result<Option<String
             return Err(Problem::Unreadable);
         }
         Ok(servers
-            .get("powermove")
+            .get("gostudio")
             .map(|value| digest(&value.to_string())))
     }
 }
@@ -187,7 +187,7 @@ pub fn classify_claude(
     if doc.get("mcpServers").is_some_and(|s| !s.is_object()) {
         return Found::Unreadable;
     }
-    let Some(current) = doc.get("mcpServers").and_then(|s| s.get("powermove")) else {
+    let Some(current) = doc.get("mcpServers").and_then(|s| s.get("gostudio")) else {
         return if legacy_added {
             Found::ReceiptButRemoved
         } else {
@@ -214,7 +214,7 @@ pub fn original_switch_receipt(
         return Err(Problem::WrongConsent);
     }
     let doc = json_document(text)?;
-    if doc.get("mcpServers").and_then(|s| s.get("powermove"))
+    if doc.get("mcpServers").and_then(|s| s.get("gostudio"))
         != Some(&entry(Client::ClaudeDesktop, original)?)
     {
         return Err(Problem::Handwritten);
@@ -337,7 +337,7 @@ pub fn plan(
                 "remove".into(),
                 "--scope".into(),
                 "user".into(),
-                "powermove".into(),
+                "gostudio".into(),
             ]);
         }
         let expected_entry = entry(client, executable)?;
@@ -347,7 +347,7 @@ pub fn plan(
                 "add".into(),
                 "--scope".into(),
                 "user".into(),
-                "powermove".into(),
+                "gostudio".into(),
                 "--".into(),
                 executable.to_str().unwrap().into(),
                 MCP_FLAG.into(),
@@ -370,12 +370,12 @@ pub fn plan(
             .parse::<toml_edit::DocumentMut>()
             .map_err(|_| Problem::Unreadable)?;
         if connect {
-            document["mcp_servers"]["powermove"] = codex_entry(executable)?;
+            document["mcp_servers"]["gostudio"] = codex_entry(executable)?;
         } else if let Some(servers) = document
             .get_mut("mcp_servers")
             .and_then(toml_edit::Item::as_table_mut)
         {
-            servers.remove("powermove");
+            servers.remove("gostudio");
         }
         let next = document.to_string();
         next_receipt.managed_entry_hash = current_hash(client, &next)?;
@@ -386,13 +386,13 @@ pub fn plan(
             if doc.get(client.key()).is_none() {
                 doc[client.key()] = json!({});
             }
-            doc[client.key()]["powermove"] = entry(client, executable)?;
+            doc[client.key()]["gostudio"] = entry(client, executable)?;
         } else if let Some(servers) = doc.get_mut(client.key()).and_then(Value::as_object_mut) {
-            servers.remove("powermove");
+            servers.remove("gostudio");
         }
         next_receipt.managed_entry_hash = doc
             .get(client.key())
-            .and_then(|s| s.get("powermove"))
+            .and_then(|s| s.get("gostudio"))
             .map(|e| digest(&e.to_string()));
         format!(
             "{}\n",
@@ -498,7 +498,7 @@ impl Controller {
 mod tests {
     use super::*;
     fn executable() -> &'static Path {
-        Path::new("/Applications/Powermove.app/Contents/MacOS/Powermove")
+        Path::new("/Applications/goStudio.app/Contents/MacOS/goStudio")
     }
     fn connect(client: Client, text: &str, receipt: Option<&Receipt>) -> Change {
         plan(
@@ -527,10 +527,10 @@ mod tests {
         }
         let value: Value =
             serde_json::from_str(&copy_setup(Client::Vscode, executable()).unwrap()).unwrap();
-        assert_eq!(value["servers"]["powermove"]["type"], "stdio");
+        assert_eq!(value["servers"]["gostudio"]["type"], "stdio");
         let value: Value =
             serde_json::from_str(&copy_setup(Client::Opencode, executable()).unwrap()).unwrap();
-        assert_eq!(value["mcp"]["powermove"]["command"][1], MCP_FLAG);
+        assert_eq!(value["mcp"]["gostudio"]["command"][1], MCP_FLAG);
     }
     #[test]
     fn explicit_consent_is_required_and_no_launch_registration_exists() {
@@ -553,7 +553,7 @@ mod tests {
     }
     #[test]
     fn custom_entries_and_commented_json_are_never_rewritten() {
-        let text = "{\"mcpServers\":{\"powermove\":{\"command\":\"custom\"}}}";
+        let text = "{\"mcpServers\":{\"gostudio\":{\"command\":\"custom\"}}}";
         assert!(matches!(
             connect(Client::Cursor, text, None).mutation,
             Mutation::Unchanged
@@ -623,7 +623,7 @@ mod tests {
             executable(),
         )
         .unwrap();
-        assert!(!file(&removed).contains("--powermove-mcp"));
+        assert!(!file(&removed).contains("--gostudio-mcp"));
         assert!(file(&removed).contains("# handwritten"));
         let changed = next.replace("startup_timeout_sec = 60", "startup_timeout_sec = 90");
         assert_eq!(
@@ -644,7 +644,7 @@ mod tests {
                 "add",
                 "--scope",
                 "user",
-                "powermove",
+                "gostudio",
                 "--",
                 executable().to_str().unwrap(),
                 MCP_FLAG
@@ -705,7 +705,7 @@ mod tests {
     #[test]
     fn original_app_switch_requires_exact_entry_and_consumes_explicit_consent() {
         use super::super::client_consent::{Answer, Found};
-        let original = Path::new("/Applications/Powermove Original.app/Contents/MacOS/Powermove");
+        let original = Path::new("/Applications/goStudio Original.app/Contents/MacOS/goStudio");
         let text = copy_setup(Client::ClaudeDesktop, original).unwrap();
         assert_eq!(
             classify_claude(&text, Some(original), executable(), false),
@@ -740,7 +740,7 @@ mod tests {
         .unwrap();
         assert_eq!(removed.consent_answer, Some(Answer::Declined));
         let mut custom: Value = serde_json::from_str(&text).unwrap();
-        custom["mcpServers"]["powermove"]["env"] = json!({"custom":"kept"});
+        custom["mcpServers"]["gostudio"]["env"] = json!({"custom":"kept"});
         assert_eq!(
             classify_claude(&custom.to_string(), Some(original), executable(), false),
             Found::Customized

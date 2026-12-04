@@ -1,8 +1,8 @@
 //! Immutable kernel → Studio geometry/resource adapter. Geometry is cached by
 //! complete immutable source bytes, separately from animated world transforms.
 use super::*;
-use pm_studio3d_engine::MaterialExt;
-use pm_studio3d_engine::{
+use gs_studio3d_engine::MaterialExt;
+use gs_studio3d_engine::{
     math::{Vec3, srgb_hex, v3},
     mesh::Mesh,
     scene::{Camera, GpuLight, GpuMaterial, Material, Scene, Softbox},
@@ -45,7 +45,7 @@ pub struct StudioResourceCache {
 struct StudioResourceCacheInner {
     resources: Vec<(
         (std::path::PathBuf, u64, Option<std::time::SystemTime>),
-        Arc<pm_scene3d::render::Resource>,
+        Arc<gs_scene3d::render::Resource>,
     )>,
     meshes: Vec<Arc<Mesh>>,
     images: Vec<Arc<Vec<u8>>>,
@@ -67,7 +67,7 @@ impl StudioResourceCache {
     fn get_resource(
         &self,
         stamp: &(std::path::PathBuf, u64, Option<std::time::SystemTime>),
-    ) -> Option<Arc<pm_scene3d::render::Resource>> {
+    ) -> Option<Arc<gs_scene3d::render::Resource>> {
         let inner = self.inner.lock().ok()?;
         inner
             .resources
@@ -78,7 +78,7 @@ impl StudioResourceCache {
     fn put_resource(
         &self,
         stamp: (std::path::PathBuf, u64, Option<std::time::SystemTime>),
-        resource: Arc<pm_scene3d::render::Resource>,
+        resource: Arc<gs_scene3d::render::Resource>,
     ) {
         if let Ok(mut inner) = self.inner.lock() {
             if let Some(pos) = inner.resources.iter().position(|(k, _)| k == &stamp) {
@@ -115,35 +115,35 @@ impl StudioResourceCache {
 pub struct DocumentSource {
     refine_observer: Option<super::RefineObserver>,
     shared_resources: Option<StudioResourceCache>,
-    text: Mutex<pm_render::text::TextContext>,
+    text: Mutex<gs_render::text::TextContext>,
     capture_id: u64,
-    capture_fonts: Option<pm_render::text::host::RenderFonts>,
+    capture_fonts: Option<gs_render::text::host::RenderFonts>,
     capture_font_factory:
-        Option<Arc<dyn Fn() -> Box<dyn pm_render::text::TextFonts> + Send + Sync>>,
-    capture_definitions: pm_protocol::definitions::DefinitionSetSnapshot,
+        Option<Arc<dyn Fn() -> Box<dyn gs_render::text::TextFonts> + Send + Sync>>,
+    capture_definitions: gs_protocol::definitions::DefinitionSetSnapshot,
     capture_bindings: Mutex<Option<material_capture::Bindings>>,
     capture_plans: Mutex<HashMap<(String, String), Arc<material_capture::Plan>>>,
     material_references: Mutex<HashMap<String, Arc<Vec<(String, Value)>>>>,
-    extruded: Mutex<Vec<(String, Arc<pm_scene3d::extrusion::Extrusion>)>>,
-    snapshot: pm_kernel::Snapshot,
-    media: pm_export::render::MediaPaths,
+    extruded: Mutex<Vec<(String, Arc<gs_scene3d::extrusion::Extrusion>)>>,
+    snapshot: gs_kernel::Snapshot,
+    media: gs_export::render::MediaPaths,
     meshes: Mutex<HashMap<String, Arc<Mesh>>>,
     // Retaining the source makes identity safe against address reuse and
     // Arc::make_mut. Deformed geometry has a new identity.
-    imported_meshes: Mutex<HashMap<usize, (Arc<pm_scene3d::render::Geometry>, Arc<Mesh>)>>,
-    resources: Mutex<HashMap<String, Arc<pm_scene3d::render::Resource>>>,
-    resolved: Mutex<Option<(SceneRequest, Arc<pm_scene3d::service::ResolvedScene>)>>,
+    imported_meshes: Mutex<HashMap<usize, (Arc<gs_scene3d::render::Geometry>, Arc<Mesh>)>>,
+    resources: Mutex<HashMap<String, Arc<gs_scene3d::render::Resource>>>,
+    resolved: Mutex<Option<(SceneRequest, Arc<gs_scene3d::service::ResolvedScene>)>>,
     quality_override: Option<(String, Value)>,
     export_render_scale:f32,
     camera: super::ViewCamera,
     view_composition: Option<String>,
-    environment_maps: Mutex<Vec<(String, Arc<pm_studio3d_engine::environment::EnvironmentMap>)>>,
+    environment_maps: Mutex<Vec<(String, Arc<gs_studio3d_engine::environment::EnvironmentMap>)>>,
     height_maps: Mutex<Vec<((String, u32), Arc<Vec<f32>>)>>,
     material_images: Mutex<HashMap<String, std::sync::Weak<Vec<u8>>>>,
     vertex_attributes:
-        Mutex<HashMap<(usize, usize, bool), Arc<pm_studio3d_engine::extract::VertexAttributes>>>,
-    scatter_placements: Mutex<Vec<(String, Arc<Vec<pm_studio3d_engine::scatter::Instance>>)>>,
-    failures: Mutex<Option<(SceneRequest, Vec<pm_render::LayerFailure>)>>,
+        Mutex<HashMap<(usize, usize, bool), Arc<gs_studio3d_engine::extract::VertexAttributes>>>,
+    scatter_placements: Mutex<Vec<(String, Arc<Vec<gs_studio3d_engine::scatter::Instance>>)>>,
+    failures: Mutex<Option<(SceneRequest, Vec<gs_render::LayerFailure>)>>,
     backdrop_owner: Mutex<Option<(SceneRequest, Option<String>)>>,
 }
 fn val(v: &Value) -> &Value {
@@ -169,12 +169,12 @@ impl DocumentSource {
     pub(super) fn revision(&self) -> u64 {
         self.snapshot.revision
     }
-    pub fn new(document: Arc<pm_model::Document>, media: pm_export::render::MediaPaths) -> Self {
+    pub fn new(document: Arc<gs_model::Document>, media: gs_export::render::MediaPaths) -> Self {
         static NEXT_CAPTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         // This context supplies extrusion geometry. Canvas2D's smoothed
         // bitmap masks cannot provide the glyph contours it needs.
-        let mut text = pm_render::text::TextContext::default();
-        text.set_weight(pm_render::text::TextWeight::Exact);
+        let mut text = gs_render::text::TextContext::default();
+        text.set_weight(gs_render::text::TextWeight::Exact);
         Self {
             refine_observer: None,
             shared_resources: None,
@@ -187,7 +187,7 @@ impl DocumentSource {
             material_references: Mutex::default(),
             text: Mutex::new(text),
             extruded: Mutex::default(),
-            snapshot: pm_kernel::Snapshot {
+            snapshot: gs_kernel::Snapshot {
                 doc_id: 0,
                 revision: document.revision(),
                 document,
@@ -229,13 +229,13 @@ impl DocumentSource {
         let Some(cache) = self.shared_resources.clone() else {
             return;
         };
-        let Ok(comp) = pm_eval::Comp::resolve(&self.snapshot.document, composition) else {
+        let Ok(comp) = gs_eval::Comp::resolve(&self.snapshot.document, composition) else {
             return;
         };
         let mut to_warm = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for layer in comp.layers() {
-            if pm_eval::parenting::Role3d::of(layer) != Some(pm_eval::parenting::Role3d::Object) {
+            if gs_eval::parenting::Role3d::of(layer) != Some(gs_eval::parenting::Role3d::Object) {
                 continue;
             }
             let Some(asset_id) = layer
@@ -244,7 +244,7 @@ impl DocumentSource {
                 .and_then(|d| d.get("object"))
                 .and_then(|o| o.get("source"))
                 .and_then(|s| s.get("assetId"))
-                .and_then(|id| pm_eval::node::string(Some(id)))
+                .and_then(|id| gs_eval::node::string(Some(id)))
                 .map(|s| s.to_string_lossy())
             else {
                 continue;
@@ -275,7 +275,7 @@ impl DocumentSource {
         }
         let source = Arc::clone(self);
         let _ = std::thread::Builder::new()
-            .name("pm-studio-prewarm".into())
+            .name("gs-studio-prewarm".into())
             .spawn(move || {
                 let _ = crate::qos::set_job_qos(crate::qos::JobQos::Utility);
                 for (asset_id, stamp) in to_warm {
@@ -289,7 +289,7 @@ impl DocumentSource {
                                 }
                             }
                         }
-                        if let pm_scene3d::import::Model::Gltf(model) = &resource.model {
+                        if let gs_scene3d::import::Model::Gltf(model) = &resource.model {
                             let mut seen_imgs = std::collections::HashSet::new();
                             for (tex_idx, tex) in model.textures.iter().enumerate() {
                                 if seen_imgs.insert(tex.image)
@@ -307,17 +307,17 @@ impl DocumentSource {
                 }
             });
     }
-    pub fn with_text_fonts(self, fonts: Box<dyn pm_render::text::TextFonts>) -> Self {
+    pub fn with_text_fonts(self, fonts: Box<dyn gs_render::text::TextFonts>) -> Self {
         self.text
             .lock()
             .expect("new text context")
             .set_fonts(Some(fonts));
         self
     }
-    pub fn with_native_fonts(mut self, fonts: Option<&pm_render::text::host::RenderFonts>) -> Self {
+    pub fn with_native_fonts(mut self, fonts: Option<&gs_render::text::host::RenderFonts>) -> Self {
         self.capture_fonts = fonts.cloned();
         if let Some(fonts) = fonts {
-            self.with_text_fonts(Box::new(pm_render::text::host::EngineFonts::new(
+            self.with_text_fonts(Box::new(gs_render::text::host::EngineFonts::new(
                 &fonts.broker,
                 &fonts.health,
             )))
@@ -327,14 +327,14 @@ impl DocumentSource {
     }
     pub fn with_capture_font_factory(
         mut self,
-        factory: Arc<dyn Fn() -> Box<dyn pm_render::text::TextFonts> + Send + Sync>,
+        factory: Arc<dyn Fn() -> Box<dyn gs_render::text::TextFonts> + Send + Sync>,
     ) -> Self {
         self.capture_font_factory = Some(factory);
         self
     }
     pub fn with_capture_definitions(
         mut self,
-        definitions: pm_protocol::definitions::DefinitionSetSnapshot,
+        definitions: gs_protocol::definitions::DefinitionSetSnapshot,
     ) -> Self {
         self.capture_definitions = definitions;
         self
@@ -376,15 +376,15 @@ impl DocumentSource {
             height: 1,
         };
         let scene = self.resolve(&request)?;
-        let current = pm_scene3d::quality::get(&scene.scene).map_err(|e| e.to_string())?;
-        let quality = pm_scene3d::quality::resolve(&current, &patch).map_err(|e| e.to_string())?;
+        let current = gs_scene3d::quality::get(&scene.scene).map_err(|e| e.to_string())?;
+        let quality = gs_scene3d::quality::resolve(&current, &patch).map_err(|e| e.to_string())?;
         self.quality_override = Some((composition.into(), quality));
         Ok(self)
     }
     fn resolve(
         &self,
         request: &SceneRequest,
-    ) -> Result<Arc<pm_scene3d::service::ResolvedScene>, String> {
+    ) -> Result<Arc<gs_scene3d::service::ResolvedScene>, String> {
         if request.revision != self.snapshot.revision {
             return Err("Studio snapshot revision changed".into());
         }
@@ -398,10 +398,10 @@ impl DocumentSource {
             return Ok(scene.clone());
         }
         let scene = Arc::new(
-            pm_kernel::commands::scene3d::resolve_scene_with_camera(
+            gs_kernel::commands::scene3d::resolve_scene_with_camera(
                 &self.snapshot,
                 Some(&request.composition),
-                request.ticks as f64 / pm_protocol::common::TICKS_PER_SECOND as f64,
+                request.ticks as f64 / gs_protocol::common::TICKS_PER_SECOND as f64,
                 match self.camera_for(request) {
                     super::ViewCamera::Layer { id } => Some(id.as_str()),
                     _ => None,
@@ -412,7 +412,7 @@ impl DocumentSource {
         *cached = Some((request.clone(), scene.clone()));
         Ok(scene)
     }
-    fn resource(&self, id: &str) -> Result<Arc<pm_scene3d::render::Resource>, String> {
+    fn resource(&self, id: &str) -> Result<Arc<gs_scene3d::render::Resource>, String> {
         {
             let resources = self
                 .resources
@@ -444,7 +444,7 @@ impl DocumentSource {
         use std::io::Read;
         let mut bytes = vec![];
         file.by_ref()
-            .take(pm_scene3d::import::MAX_BYTES as u64 + 1)
+            .take(gs_scene3d::import::MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         // Owned imports are copied to content-addressed or `.bin` caches.
@@ -474,7 +474,7 @@ impl DocumentSource {
             .or_else(|| path.to_str())
             .ok_or("Invalid model resource path")?;
         let resource =
-            pm_scene3d::render::Resource::load(name, &bytes).map_err(|e| e.to_string())?;
+            gs_scene3d::render::Resource::load(name, &bytes).map_err(|e| e.to_string())?;
         if let (Some(cache), Some(stamp)) = (&self.shared_resources, stamp) {
             cache.put_resource(stamp, resource.clone());
         }
@@ -487,7 +487,7 @@ impl DocumentSource {
     fn environment_image(
         &self,
         source: &Value,
-    ) -> Result<pm_studio3d_engine::environment::EnvironmentMap, String> {
+    ) -> Result<gs_studio3d_engine::environment::EnvironmentMap, String> {
         let id = source
             .as_str()
             .ok_or("Live layer/composition environment capture is not connected yet")?;
@@ -506,7 +506,7 @@ impl DocumentSource {
             cache.push(entry);
             return Ok(image);
         }
-        let image = Arc::new(pm_studio3d_engine::environment::EnvironmentMap::load(path)?);
+        let image = Arc::new(gs_studio3d_engine::environment::EnvironmentMap::load(path)?);
         cache.push((id.into(), image.clone()));
         while cache.len() > 4
             || cache
@@ -522,21 +522,21 @@ impl DocumentSource {
     fn mesh(&self, source: &Value) -> Result<Arc<Mesh>, String> {
         let key = serde_json::to_string(source).map_err(|e| e.to_string())?;
         self.cached_mesh(key, || {
-            let value = pm_scene3d::to_model(source);
-            let pm_model::Value::Object(map) = value else {
+            let value = gs_scene3d::to_model(source);
+            let gs_model::Value::Object(map) = value else {
                 return Err("Invalid Studio source".into());
             };
             Ok(convert_mesh(
-                &pm_render::scene3d::model::source_of(&map)?.geometry(),
+                &gs_render::scene3d::model::source_of(&map)?.geometry(),
             ))
         })
     }
-    fn imported_mesh(&self, geometry: &Arc<pm_scene3d::render::Geometry>) -> Result<Arc<Mesh>, String> {
+    fn imported_mesh(&self, geometry: &Arc<gs_scene3d::render::Geometry>) -> Result<Arc<Mesh>, String> {
         let key = Arc::as_ptr(geometry) as usize;
         let mut cache = self.imported_meshes.lock().map_err(|_| "Studio imported mesh cache poisoned")?;
         if let Some((_, mesh)) = cache.get(&key) { return Ok(mesh.clone()); }
         let mesh = self.cached_mesh(
-            format!("asset:{}", pm_scene3d::render::geometry_key(geometry)),
+            format!("asset:{}", gs_scene3d::render::geometry_key(geometry)),
             || Ok(convert_mesh(geometry)),
         )?;
         if cache.len() >= 512 { cache.clear(); }
@@ -570,7 +570,7 @@ impl DocumentSource {
             return Ok(mesh);
         }
         let mesh = build()?;
-        pm_studio3d_engine::extract::validate_mesh(&mesh, None)?;
+        gs_studio3d_engine::extract::validate_mesh(&mesh, None)?;
         let mesh = Arc::new(mesh);
         let mut cache = shared
             .lock()
@@ -584,21 +584,21 @@ impl DocumentSource {
         Ok(mesh)
     }
 }
-impl pm_studio3d_engine::compositor::Source for DocumentSource {
+impl gs_studio3d_engine::compositor::Source for DocumentSource {
     fn final_render_scale(&self,_request:&SceneRequest)->Result<f32,String>{Ok(self.export_render_scale)}
     fn needs_materials(&self, request: &SceneRequest) -> Result<bool, String> {
         Ok(!self.material_references(request)?.is_empty())
     }
     fn prewarm_materials(
         &self,
-        renderer: &mut pm_render::Renderer,
+        renderer: &mut gs_render::Renderer,
         _request: &SceneRequest,
     ) -> Result<(), String> {
         self.bind_capture_renderer(renderer)
     }
     fn prepare_materials(
         &self,
-        renderer: &mut pm_render::Renderer,
+        renderer: &mut gs_render::Renderer,
         request: &SceneRequest,
         tier: Tier,
     ) -> Result<bool, String> {
@@ -607,7 +607,7 @@ impl pm_studio3d_engine::compositor::Source for DocumentSource {
     fn splat_layers(
         &self,
         request: &SceneRequest,
-    ) -> Result<Vec<pm_studio3d_engine::splats::Layer>, String> {
+    ) -> Result<Vec<gs_studio3d_engine::splats::Layer>, String> {
         let resolved = self.resolve(request)?;
         let mut layers = vec![];
         for object in resolved.scene["objects"]
@@ -623,37 +623,37 @@ impl pm_studio3d_engine::compositor::Source for DocumentSource {
             let Ok(resource) = self.resource(asset) else {
                 continue;
             };
-            let pm_scene3d::import::Model::Splats(data) = &resource.model else {
+            let gs_scene3d::import::Model::Splats(data) = &resource.model else {
                 continue;
             };
             let id = object["id"].as_str().ok_or("Splat layer has no ID")?;
             let Ok((center, radius)) = data.normalization() else {
                 continue;
             };
-            let math = pm_scene3d::render::gltf::math::compose(
+            let math = gs_scene3d::render::gltf::math::compose(
                 center.map(|v| -v),
                 [0., 0., 0., 1.],
                 [1.; 3],
             );
-            let scale = pm_scene3d::render::gltf::math::compose(
+            let scale = gs_scene3d::render::gltf::math::compose(
                 [0.; 3],
                 [0., 0., 0., 1.],
                 [1. / radius, -1. / radius, -1. / radius],
             );
-            let world = pm_scene3d::render::gltf::math::multiply(
+            let world = gs_scene3d::render::gltf::math::multiply(
                 resolved
                     .model_worlds
                     .get(id)
                     .ok_or("Splat transform unavailable")?,
-                &pm_scene3d::render::gltf::math::multiply(&scale, &math),
+                &gs_scene3d::render::gltf::math::multiply(&scale, &math),
             );
             let scene = self.scene(request)?;
-            layers.push(pm_studio3d_engine::splats::Layer {
+            layers.push(gs_studio3d_engine::splats::Layer {
                 id: id.into(),
                 data: Arc::new(
                     data.splats
                         .iter()
-                        .map(|g| pm_studio3d_engine::splats::Gaussian {
+                        .map(|g| gs_studio3d_engine::splats::Gaussian {
                             center: g.center,
                             covariance: g.covariance,
                             rgba: g.rgba,
@@ -685,7 +685,7 @@ impl SceneSource for DocumentSource {
     fn layer_failures(
         &self,
         request: &SceneRequest,
-    ) -> Result<Vec<pm_render::LayerFailure>, String> {
+    ) -> Result<Vec<gs_render::LayerFailure>, String> {
         Ok(self
             .failures
             .lock()
@@ -697,7 +697,7 @@ impl SceneSource for DocumentSource {
     fn auxiliary_layers(
         &self,
         request: &SceneRequest,
-    ) -> Result<Vec<pm_studio3d_engine::extract::AuxiliaryLayer>, String> {
+    ) -> Result<Vec<gs_studio3d_engine::extract::AuxiliaryLayer>, String> {
         let failures = self.layer_failures(request)?;
         let resolved = self.resolve(request)?;
         let mut layers: Vec<_> = resolved.scene["objects"]
@@ -710,7 +710,7 @@ impl SceneSource for DocumentSource {
                         || o.get("fog").is_some()
                         || o.get("scatter").is_some())
             })
-            .map(|o| pm_studio3d_engine::extract::AuxiliaryLayer {
+            .map(|o| gs_studio3d_engine::extract::AuxiliaryLayer {
                 id: o["id"].as_str().unwrap().into(),
                 include_void: o.get("world").is_some()
                     && val(&o["p"]["visible"]) != false
@@ -727,7 +727,7 @@ impl SceneSource for DocumentSource {
                 && layer["extrusion"]["enabled"] == true
                 && !failures.iter().any(|f| layer["id"] == f.layer)
             {
-                layers.push(pm_studio3d_engine::extract::AuxiliaryLayer {
+                layers.push(gs_studio3d_engine::extract::AuxiliaryLayer {
                     id: layer["id"].as_str().ok_or("Extrusion has no ID")?.into(),
                     include_void: false,
                 });
@@ -742,7 +742,7 @@ impl SceneSource for DocumentSource {
                 if let Some(layer) = layers.iter_mut().find(|l| l.id == *id) {
                     layer.include_void = true;
                 } else {
-                    layers.push(pm_studio3d_engine::extract::AuxiliaryLayer {
+                    layers.push(gs_studio3d_engine::extract::AuxiliaryLayer {
                         id: id.clone(),
                         include_void: true,
                     });
@@ -773,7 +773,7 @@ impl SceneSource for DocumentSource {
     fn final_quality(
         &self,
         request: &SceneRequest,
-    ) -> Result<Option<pm_studio3d_engine::extract::FinalQuality>, String> {
+    ) -> Result<Option<gs_studio3d_engine::extract::FinalQuality>, String> {
         let resolved = self.resolve(request)?;
         let value = self
             .quality_override
@@ -782,13 +782,13 @@ impl SceneSource for DocumentSource {
             .map(|(_, q)| q)
             .or_else(|| resolved.scene.get("studioQuality"));
         let q = match value {
-            Some(value) => pm_scene3d::quality::validate(value.clone()),
-            None => pm_scene3d::quality::preset("production"),
+            Some(value) => gs_scene3d::quality::validate(value.clone()),
+            None => gs_scene3d::quality::preset("production"),
         }
         .map_err(|e| e.to_string())?;
         Ok(Some(
-            pm_studio3d_engine::extract::FinalQuality {
-                sampling: pm_studio3d_engine::sampling::SamplingPolicy {
+            gs_studio3d_engine::extract::FinalQuality {
+                sampling: gs_studio3d_engine::sampling::SamplingPolicy {
                     perceptual_noise:q["perceptualNoise"].as_bool().unwrap_or(false),
                     edge_multiplier:q["edgeSamplesMultiplier"].as_u64().unwrap_or(4) as u32,
                     diffuse_bounces:q["diffuseBounces"].as_u64().unwrap_or(0) as u32,
@@ -979,13 +979,13 @@ impl SceneSource for DocumentSource {
                     });
                 } else if let Some(asset) = object["source"]["assetId"].as_str() {
                     let resource = self.resource(asset)?;
-                    if let pm_scene3d::import::Model::Splats(data) = &resource.model {
+                    if let gs_scene3d::import::Model::Splats(data) = &resource.model {
                         data.normalization().map_err(|e| e.to_string())?;
                         return Ok(());
                     }
                     for part in resource
                         .parts_with_overrides(
-                            request.ticks as f64 / pm_protocol::common::TICKS_PER_SECOND as f64,
+                            request.ticks as f64 / gs_protocol::common::TICKS_PER_SECOND as f64,
                             &object["parts"],
                         )
                         .map_err(|e| e.to_string())?
@@ -999,7 +999,7 @@ impl SceneSource for DocumentSource {
                             source_material.map_or(n(p, "opacity", 1.), |m| m.opacity as f32);
                         if let Some(material) = source_material {
                             imported::pack(material, &mut gpu, |texture_index| {
-                                let pm_scene3d::import::Model::Gltf(model) = &resource.model else {
+                                let gs_scene3d::import::Model::Gltf(model) = &resource.model else {
                                     return Err("Imported maps require a glTF resource".into());
                                 };
                                 let texture = model
@@ -1034,7 +1034,7 @@ impl SceneSource for DocumentSource {
                             }
                         }
                         let basic = source_material.is_some_and(|m| {
-                            m.kind == pm_scene3d::render::gltf::MaterialType::Basic
+                            m.kind == gs_scene3d::render::gltf::MaterialType::Basic
                         });
                         let index = part.source_material.or((source_material.is_none()).then_some(0));
                         let overrides = maps::overrides(object, index, basic);
@@ -1114,7 +1114,7 @@ impl SceneSource for DocumentSource {
                                     Some(if let Some(attrs) = cache.get(&key) {
                                         attrs.clone()
                                     } else {
-                                        let attrs = pm_studio3d_engine::extract::VertexAttributes {
+                                        let attrs = gs_studio3d_engine::extract::VertexAttributes {
                                             colors: attrs.colors.clone(),
                                             secondary_uvs: attrs.secondary_uvs.clone(),
                                             flat_shading,
@@ -1127,7 +1127,7 @@ impl SceneSource for DocumentSource {
                             },
                             primary_visible: true,
                             world: Transform(
-                                pm_scene3d::render::gltf::math::multiply(&world, &part.world)
+                                gs_scene3d::render::gltf::math::multiply(&world, &part.world)
                                     .map(|v| v as f32),
                             ),
                         });
@@ -1195,7 +1195,7 @@ impl SceneSource for DocumentSource {
                 scene.materials.truncate(checkpoint.2);
                 map_layers.truncate(checkpoint.3);
                 map_indices.retain(|_, index| *index < checkpoint.3);
-                failures.push(pm_render::LayerFailure {
+                failures.push(gs_render::LayerFailure {
                     composition: request.composition.clone(),
                     layer: id.into(),
                     message,
@@ -1319,7 +1319,7 @@ impl SceneSource for DocumentSource {
                 scene.lights.truncate(checkpoint.0);
                 scene.extra_lights.truncate(checkpoint.1);
                 ambient = checkpoint.2;
-                failures.push(pm_render::LayerFailure {
+                failures.push(gs_render::LayerFailure {
                     composition: request.composition.clone(),
                     layer: id.into(),
                     message,
@@ -1370,12 +1370,12 @@ impl SceneSource for DocumentSource {
                 .filter(|i| i.primary_visible)
                 .map(|i| i.layer.as_str())
                 .collect();
-            let comp = pm_eval::Comp::resolve(&self.snapshot.document, &request.composition)
+            let comp = gs_eval::Comp::resolve(&self.snapshot.document, &request.composition)
                 .map_err(|e| e.to_string())?;
             comp.layers()
                 .iter()
                 .rev()
-                .filter_map(|l| pm_eval::node::string(l.get("id")).map(|id| id.to_string_lossy()))
+                .filter_map(|l| gs_eval::node::string(l.get("id")).map(|id| id.to_string_lossy()))
                 .find(|id| visible.contains(id.as_str()))
         } else {
             None
@@ -1431,7 +1431,7 @@ impl SceneSource for DocumentSource {
     }
 }
 
-fn convert_mesh(g: &pm_scene3d::render::Geometry) -> Mesh {
+fn convert_mesh(g: &gs_scene3d::render::Geometry) -> Mesh {
     Mesh {
         positions: g
             .positions
@@ -1455,9 +1455,9 @@ fn convert_mesh(g: &pm_scene3d::render::Geometry) -> Mesh {
         ..Default::default()
     }
 }
-fn imported_material(m: &pm_scene3d::render::gltf::Material) -> Material {
+fn imported_material(m: &gs_scene3d::render::gltf::Material) -> Material {
     let color = v3(m.color[0] as f32, m.color[1] as f32, m.color[2] as f32);
-    let basic = m.kind == pm_scene3d::render::gltf::MaterialType::Basic;
+    let basic = m.kind == gs_scene3d::render::gltf::MaterialType::Basic;
     Material {
         metallic: if basic { 0. } else { m.metalness as f32 },
         coat: m.clearcoat as f32,
@@ -1491,12 +1491,12 @@ mod immutable_mesh_cache_tests {
     use super::*;
     #[test]
     fn unavailable_live_video_keeps_the_receiving_model() {
-        use pm_studio3d_engine::compositor::Source;
+        use gs_studio3d_engine::compositor::Source;
         use serde_json::json;
 
         let mut comp = json!({"id":"test","w":64,"h":64,"fps":30,"dur":1,"layers":[]});
-        let object = pm_scene3d::service::new_layer(
-            &comp, "object", "Object", pm_scene3d::schema::Role::Object,
+        let object = gs_scene3d::service::new_layer(
+            &comp, "object", "Object", gs_scene3d::schema::Role::Object,
             json!({"object":{"source":{"primitive":"box"},"material":{"maps":{
                 "color":{"layerId":"video"}, "emissive":{"layerId":"video"}
             }}}}), json!({}), true, None, 0.,
@@ -1510,21 +1510,21 @@ mod immutable_mesh_cache_tests {
             "id":"project","compId":"test","comps":{"test":comp},
             "assets":{"clip":{"id":"clip","kind":"video","w":6048,"h":3928,"fps":60,"dur":1}}
         });
-        let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+        let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
             .snapshot().document;
         let request = SceneRequest {
             composition: "test".into(), revision: doc.revision(), ticks: 0, width: 64, height: 64,
         };
 
-        let mut pending = pm_export::render::MediaPaths::default();
+        let mut pending = gs_export::render::MediaPaths::default();
         pending.resolving.insert("clip".into());
-        let mut broken = pm_export::render::MediaPaths::default();
+        let mut broken = gs_export::render::MediaPaths::default();
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bad.mp4");
         std::fs::write(&path, b"unreadable video").unwrap();
         broken.insert("clip", path);
 
-        let mut renderer = pm_render::Renderer::headless().unwrap();
+        let mut renderer = gs_render::Renderer::headless().unwrap();
         for media in [pending, broken] {
             let source = DocumentSource::new(doc.clone(), media);
             source.prepare_materials(&mut renderer, &request, Tier::Fast).unwrap();
@@ -1537,8 +1537,8 @@ mod immutable_mesh_cache_tests {
 
     #[test]
     fn retained_mesh_reuses_storage_and_detects_copy_on_write_edits() {
-        let source = DocumentSource::new(Arc::new(pm_model::Document::new(None, 0)), Default::default());
-        let mut geometry = Arc::new(pm_scene3d::render::Geometry {
+        let source = DocumentSource::new(Arc::new(gs_model::Document::new(None, 0)), Default::default());
+        let mut geometry = Arc::new(gs_scene3d::render::Geometry {
             positions: vec![0., 0., 0., 1., 0., 0., 0., 1., 0.],
             normals: vec![0., 0., 1., 0., 0., 1., 0., 0., 1.],
             uvs: vec![0., 0., 1., 0., 0., 1.],

@@ -1,4 +1,4 @@
-// Powermove modified: macOS S2 integration; see vendor/gpui-ce/POWERMOVE.md.
+// goStudio modified: macOS S2 integration; see vendor/gpui-ce/GOSTUDIO.md.
 mod app_menu;
 mod keyboard;
 mod keystroke;
@@ -953,7 +953,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// platform that places hosted views from what a paint staged leaves
     /// them where they are.
     fn painted(&self) {}
-    /// Powermove P-SLOT-REGION: the scrolling regions the draw just made, for
+    /// goStudio P-SLOT-REGION: the scrolling regions the draw just made, for
     /// hosted views placed in them (sent before `painted`).
     fn set_slot_regions(&self, _regions: &[crate::SlotRegionGeometry]) {}
     fn schedule_frame(&self) {}
@@ -2734,7 +2734,7 @@ pub struct WindowOptions {
     /// Tab group name, allows opening the window as a native tab on macOS 10.12+. Windows with the same tabbing identifier will be grouped together.
     pub tabbing_identifier: Option<String>,
 
-    /// Powermove P-SHEET/P-CHILD: the window that asked. A
+    /// goStudio P-SHEET/P-CHILD: the window that asked. A
     /// [`WindowKind::Dialog`] attaches to it as a sheet; a pop-up or floating
     /// window sits above it as its child window. Without it, the
     /// application's main window (none while the app is in the background,
@@ -3341,7 +3341,7 @@ pub enum CursorStyle {
     /// corresponds to the CSS cursor value `crosshair`
     Crosshair,
 
-    /// Powermove timeline scissors, with the cut at the glyph centre.
+    /// goStudio timeline scissors, with the cut at the glyph centre.
     Split,
 
     /// A cursor registered with the native platform by the application.
@@ -3432,18 +3432,18 @@ pub enum CursorStyle {
     ContextualMenu,
 
     /// A cursor indicating that something can be moved
-    /// corresponds to the CSS cursor value `move` (Powermove)
+    /// corresponds to the CSS cursor value `move` (goStudio)
     Move,
 
-    /// A cursor indicating that something can be rotated (Powermove)
+    /// A cursor indicating that something can be rotated (goStudio)
     Rotate,
 
     /// A cursor indicating that a click zooms in
-    /// corresponds to the CSS cursor value `zoom-in` (Powermove)
+    /// corresponds to the CSS cursor value `zoom-in` (goStudio)
     ZoomIn,
 
     /// A cursor indicating that a click zooms out
-    /// corresponds to the CSS cursor value `zoom-out` (Powermove)
+    /// corresponds to the CSS cursor value `zoom-out` (goStudio)
     ZoomOut,
 }
 

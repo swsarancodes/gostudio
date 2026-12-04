@@ -6,7 +6,7 @@ use objc2::{MainThreadMarker, MainThreadOnly, msg_send, rc::Retained, runtime::A
 use objc2_app_kit::*;
 use objc2_foundation::*;
 use objc2_web_kit::WKWebView;
-use pm_compat_host::*;
+use gs_compat_host::*;
 use serde_json::Value;
 use std::{
     cell::{Cell, RefCell},
@@ -26,7 +26,7 @@ impl SyncHandler for Handler {
             _ => (),
         }
     }
-    fn remote_dom(&self, _: Value) -> pm_compat_host::Result<()> {
+    fn remote_dom(&self, _: Value) -> gs_compat_host::Result<()> {
         Ok(())
     }
 }
@@ -104,7 +104,7 @@ fn host(
     (host, window)
 }
 fn verify_native_style(host: &MacDomHost) {
-    use pm_design::{Accessibility, Scheme, Tokens};
+    use gs_design::{Accessibility, Scheme, Tokens};
     let light = Tokens::new(Scheme::Light, Accessibility::default());
     let dark = Tokens::new(Scheme::Dark, Accessibility::default());
     let rgb = |c: u32| format!("rgb({}, {}, {})", (c >> 16) & 255, (c >> 8) & 255, c & 255);
@@ -118,7 +118,7 @@ fn verify_native_style(host: &MacDomHost) {
         until(|| {
             eval(
                 host.web_view(),
-                "return document.documentElement.dataset.pmScheme;",
+                "return document.documentElement.dataset.gsScheme;",
             ) == scheme
         });
         let value = eval(
@@ -133,7 +133,7 @@ fn verify_native_style(host: &MacDomHost) {
         assert_eq!(
             eval(
                 host.web_view(),
-                "document.body.innerHTML='<button id=plain class=pm-button>Plain</button><div class=pm-segmented><button aria-pressed=true>Selected</button></div>';const s=getComputedStyle(document.querySelector('#plain'));return [s.borderTopWidth,s.backgroundColor,s.minHeight];"
+                "document.body.innerHTML='<button id=plain class=gs-button>Plain</button><div class=gs-segmented><button aria-pressed=true>Selected</button></div>';const s=getComputedStyle(document.querySelector('#plain'));return [s.borderTopWidth,s.backgroundColor,s.minHeight];"
             ),
             serde_json::json!([
                 "0px",
@@ -157,65 +157,65 @@ fn verify_native_style(host: &MacDomHost) {
         );
         eval(
             host.web_view(),
-            "document.getElementById('author').remove();document.documentElement.dataset.pmStyle='tokens-only';return true;",
+            "document.getElementById('author').remove();document.documentElement.dataset.gsStyle='tokens-only';return true;",
         );
         until(|| {
             eval(
                 host.web_view(),
-                "return !document.getElementById('pm-native').textContent.includes('@layer pm-base');",
+                "return !document.getElementById('gs-native').textContent.includes('@layer gs-base');",
             ) == true
         });
         assert_eq!(
             eval(
                 host.web_view(),
-                "return getComputedStyle(document.documentElement).getPropertyValue('--pm-ground').trim();"
+                "return getComputedStyle(document.documentElement).getPropertyValue('--gs-ground').trim();"
             ),
             format!("#{:06x}", t.colors.panel)
         );
         eval(
             host.web_view(),
-            "document.documentElement.dataset.pmStyle='none';return true;",
+            "document.documentElement.dataset.gsStyle='none';return true;",
         );
         until(|| {
             eval(
                 host.web_view(),
-                "return document.getElementById('pm-native').textContent.length;",
+                "return document.getElementById('gs-native').textContent.length;",
             ) == 0
         });
         assert_eq!(
             eval(
                 host.web_view(),
-                "return getComputedStyle(document.documentElement).getPropertyValue('--pm-ground').trim();"
+                "return getComputedStyle(document.documentElement).getPropertyValue('--gs-ground').trim();"
             ),
             ""
         );
         eval(
             host.web_view(),
-            "delete document.documentElement.dataset.pmStyle;return true;",
+            "delete document.documentElement.dataset.gsStyle;return true;",
         );
         until(|| {
             eval(
                 host.web_view(),
-                "return document.getElementById('pm-native').textContent.includes('@layer pm-base');",
+                "return document.getElementById('gs-native').textContent.includes('@layer gs-base');",
             ) == true
         });
         assert_eq!(
             eval(
                 host.web_view(),
-                "document.body.innerHTML='<section data-pm-style=none><button>None</button></section><section data-pm-style=tokens-only><button>Tokens</button></section><button id=full>Full</button>';return [...document.querySelectorAll('button')].map(x=>getComputedStyle(x).borderTopWidth);"
+                "document.body.innerHTML='<section data-gs-style=none><button>None</button></section><section data-gs-style=tokens-only><button>Tokens</button></section><button id=full>Full</button>';return [...document.querySelectorAll('button')].map(x=>getComputedStyle(x).borderTopWidth);"
             ),
             serde_json::json!(["2px", "2px", "0px"])
         );
         assert_eq!(
             eval(
                 host.web_view(),
-                "return getComputedStyle(document.querySelector('[data-pm-style=none]')).getPropertyValue('--pm-ground').trim();"
+                "return getComputedStyle(document.querySelector('[data-gs-style=none]')).getPropertyValue('--gs-ground').trim();"
             ),
             ""
         );
         let metrics = eval(
             host.web_view(),
-            "document.body.innerHTML='<div class=pm-toolbar><input type=search class=pm-search placeholder=Search></div><div class=pm-grid><button class=pm-card><div class=pm-card-media>Image</div><span class=pm-card-title>Title</span><span class=pm-card-meta>Meta</span></button></div><button id=focus>Focus</button>';const style=x=>getComputedStyle(document.querySelector(x));return [style('.pm-grid').gap,style('.pm-card-media').borderRadius,style('.pm-card-title').fontSize,style('.pm-card-meta').fontSize,getComputedStyle(document.body,'::-webkit-scrollbar').width,String(document.querySelector('.pm-toolbar').getBoundingClientRect().height)+'px'];",
+            "document.body.innerHTML='<div class=gs-toolbar><input type=search class=gs-search placeholder=Search></div><div class=gs-grid><button class=gs-card><div class=gs-card-media>Image</div><span class=gs-card-title>Title</span><span class=gs-card-meta>Meta</span></button></div><button id=focus>Focus</button>';const style=x=>getComputedStyle(document.querySelector(x));return [style('.gs-grid').gap,style('.gs-card-media').borderRadius,style('.gs-card-title').fontSize,style('.gs-card-meta').fontSize,getComputedStyle(document.body,'::-webkit-scrollbar').width,String(document.querySelector('.gs-toolbar').getBoundingClientRect().height)+'px'];",
         );
         assert_eq!(
             metrics,
@@ -228,7 +228,7 @@ fn verify_native_style(host: &MacDomHost) {
                 format!("{}px", t.metrics.header)
             ])
         );
-        if let Some(dir) = std::env::var_os("PM_NATIVE_STYLE_CAPTURE") {
+        if let Some(dir) = std::env::var_os("GS_NATIVE_STYLE_CAPTURE") {
             let dir = std::path::PathBuf::from(dir);
             std::fs::create_dir_all(&dir).unwrap();
             let ticket = host.capture_png(host.generation()).unwrap();
@@ -249,7 +249,7 @@ fn verify_native_style(host: &MacDomHost) {
         assert_eq!(
             eval(
                 host.web_view(),
-                "document.documentElement.classList.add('pm-scrolling');return getComputedStyle(document.body,'::-webkit-scrollbar-thumb').backgroundColor !== 'rgba(0, 0, 0, 0)';"
+                "document.documentElement.classList.add('gs-scrolling');return getComputedStyle(document.body,'::-webkit-scrollbar-thumb').backgroundColor !== 'rgba(0, 0, 0, 0)';"
             ),
             true
         );
@@ -265,7 +265,7 @@ fn verify_native_style(host: &MacDomHost) {
         .unwrap();
     eval(
         host.web_view(),
-        "document.body.innerHTML='<div id=ground style=background:var(--pm-ground)>Ground</div>';return true;",
+        "document.body.innerHTML='<div id=ground style=background:var(--gs-ground)>Ground</div>';return true;",
     );
     until(|| {
         eval(
@@ -286,13 +286,13 @@ fn verify_native_style(host: &MacDomHost) {
     until(|| {
         eval(
             host.web_view(),
-            "return getComputedStyle(document.documentElement).getPropertyValue('--pm-dur').trim();",
+            "return getComputedStyle(document.documentElement).getPropertyValue('--gs-dur').trim();",
         ) == "0ms"
     });
     assert_eq!(
         eval(
             host.web_view(),
-            "return getComputedStyle(document.documentElement).getPropertyValue('--pm-separator').trim();"
+            "return getComputedStyle(document.documentElement).getPropertyValue('--gs-separator').trim();"
         ),
         format!("#{:06x}", accessible.colors.separator)
     );
@@ -351,7 +351,7 @@ fn verify_native_origin(host: &mut MacDomHost, mtm: MainThreadMarker) {
     );
     root.addSubview(&anchor);
     host.install_below(&root, &anchor);
-    if std::env::var_os("PM_DOCK_STACK_LEGACY").is_none() {
+    if std::env::var_os("GS_DOCK_STACK_LEGACY").is_none() {
         host.enable_panel_renderers(&root, &anchor, PanelSnapshotCache::default());
     }
     host.present(Rect::new(0., 0., size.width, size.height))
@@ -375,7 +375,7 @@ fn verify_divider_resize(host: &mut MacDomHost, name: &str, dir: &std::path::Pat
     eval(
         host.web_view(),
         &format!(
-            "document.body.innerHTML='<section data-pm-contribution=pexels style=\"background:{background};color:{foreground};font:13px -apple-system;padding:12px\"><p>Photos and videos provided by Pexels</p><p style=\"background:#238662;color:white;display:inline-block;padding:8px\">Search Pexels</p><p>Photos &nbsp; Videos &nbsp; Orientation</p></section>';return true;"
+            "document.body.innerHTML='<section data-gs-contribution=pexels style=\"background:{background};color:{foreground};font:13px -apple-system;padding:12px\"><p>Photos and videos provided by Pexels</p><p style=\"background:#238662;color:white;display:inline-block;padding:8px\">Search Pexels</p><p>Photos &nbsp; Videos &nbsp; Orientation</p></section>';return true;"
         ),
     );
     let viewport = Rect::new(0., 0., 800., 500.);
@@ -516,7 +516,7 @@ fn verify_isolated_divider(
     eval(
         page.web_view(),
         &format!(
-            "document.body.innerHTML='<section data-pm-contribution=pexels style=\"background:{ground};color:{text};font:13px -apple-system;padding:12px\"><p>Photos and videos provided by Pexels</p><p style=\"background:#238662;color:white;display:inline-block;padding:8px\">Search Pexels</p><p>Photos &nbsp; Videos &nbsp; Orientation</p></section>';return true;"
+            "document.body.innerHTML='<section data-gs-contribution=pexels style=\"background:{ground};color:{text};font:13px -apple-system;padding:12px\"><p>Photos and videos provided by Pexels</p><p style=\"background:#238662;color:white;display:inline-block;padding:8px\">Search Pexels</p><p>Photos &nbsp; Videos &nbsp; Orientation</p></section>';return true;"
         ),
     );
     let start = Rect::new(420., 64., 360., 230.);
@@ -620,9 +620,9 @@ fn verify_isolated_stack(
     } else {
         host.enable_panel_renderers(&root, &editor, PanelSnapshotCache::default());
     }
-    let light = pm_design::Tokens::new(pm_design::Scheme::Light, Default::default());
-    let dark = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
-    let css = pm_compat_host::native_style::stylesheet(&light, &dark);
+    let light = gs_design::Tokens::new(gs_design::Scheme::Light, Default::default());
+    let dark = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
+    let css = gs_compat_host::native_style::stylesheet(&light, &dark);
     host.update_renderer_style(
         &css,
         if theme == "dark" {
@@ -641,7 +641,7 @@ fn verify_isolated_stack(
         let text = section + 1;
         ops.extend([
             serde_json::json!({"op":"create","id":section,"kind":"element","name":"section","namespace":null}),
-            serde_json::json!({"op":"attribute","id":section,"name":"data-pm-contribution","namespace":null,"value":id}),
+            serde_json::json!({"op":"attribute","id":section,"name":"data-gs-contribution","namespace":null,"value":id}),
             serde_json::json!({"op":"attribute","id":section,"name":"style","namespace":null,
                 "value":format!("background:{fill}!important;color:white;font:14px -apple-system;padding:9px;visibility:visible")}),
             serde_json::json!({"op":"create","id":text,"kind":"text","name":"","namespace":null}),
@@ -897,7 +897,7 @@ fn verify_isolated_stack(
             assert_eq!(
                 eval(
                     page.web_view(),
-                    "return [document.documentElement.dataset.pmScheme, document.querySelector('[data-pm-contribution=mirage]').style.display, ...[...document.querySelectorAll('section[data-pm-contribution]')].filter(node => node.style.display === 'block').map(node => [node.getAttribute('data-pm-contribution'),node.getBoundingClientRect().y])];"
+                    "return [document.documentElement.dataset.gsScheme, document.querySelector('[data-gs-contribution=mirage]').style.display, ...[...document.querySelectorAll('section[data-gs-contribution]')].filter(node => node.style.display === 'block').map(node => [node.getAttribute('data-gs-contribution'),node.getBoundingClientRect().y])];"
                 ),
                 serde_json::json!([theme, "none", [id, 0]])
             );
@@ -980,7 +980,7 @@ fn run() {
         extension: id.into(),
         permissions: BTreeSet::new(),
     };
-    if let Some(dir) = std::env::var_os("PM_DOCK_NATIVE_RESIZE_CAPTURE") {
+    if let Some(dir) = std::env::var_os("GS_DOCK_NATIVE_RESIZE_CAPTURE") {
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
         for name in ["light", "dark"] {
@@ -993,7 +993,7 @@ fn run() {
         }
         return;
     }
-    if let Some(dir) = std::env::var_os("PM_ISOLATED_STACK_CAPTURE") {
+    if let Some(dir) = std::env::var_os("GS_ISOLATED_STACK_CAPTURE") {
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
         for theme in ["light", "dark"] {
@@ -1003,12 +1003,12 @@ fn run() {
                 &bundle,
                 &dir,
                 theme,
-                std::env::var_os("PM_DOCK_STACK_LEGACY").is_some(),
+                std::env::var_os("GS_DOCK_STACK_LEGACY").is_some(),
             );
         }
         return;
     }
-    if std::env::var_os("PM_DOCK_NATIVE_ORIGIN").is_some() {
+    if std::env::var_os("GS_DOCK_NATIVE_ORIGIN").is_some() {
         let (mut page, window) = host(mtm, trust("native-origin"), &mut stores, &bundle);
         verify_native_origin(&mut page, mtm);
         page.end_background_job();
@@ -1016,7 +1016,7 @@ fn run() {
         window.close();
         return;
     }
-    if let Some(dir) = std::env::var_os("PM_DOCK_TABS_WEB_CAPTURE") {
+    if let Some(dir) = std::env::var_os("GS_DOCK_TABS_WEB_CAPTURE") {
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut blanks = 0;
@@ -1078,7 +1078,7 @@ fn run() {
     a.destroy(1).unwrap();
     assert_eq!(
         a.apply(1, 1, serde_json::json!({})),
-        Err(pm_compat_host::Error::UnknownPanel)
+        Err(gs_compat_host::Error::UnknownPanel)
     );
     println!("OFFSCREEN PASS detach, reattach and destroy");
     let view = a.accessibility_view();

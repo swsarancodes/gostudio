@@ -22,7 +22,7 @@ function mount() {
   return { root, commits };
 }
 function replay(commits: Commit[]) {
-  const result = Bun.spawnSync([process.env.PM_UI_KIT_WIRE!], {
+  const result = Bun.spawnSync([process.env.GS_UI_KIT_WIRE!], {
     stdin: new TextEncoder().encode(
       commits.map((c) => JSON.stringify(c)).join("\n") + "\n",
     ),
@@ -1056,7 +1056,7 @@ test("signed out, the panel offers to connect; a stopped service reads as an err
         {},
         {
           connection: "unavailable",
-          reason: "Powermove's built-in ChatGPT runtime is missing.",
+          reason: "goStudio's built-in ChatGPT runtime is missing.",
         },
       )}
       send={(a) => actions.push(a)}
@@ -1410,7 +1410,7 @@ test("region chips and floating sent thumbnails open from their images", async (
   ]);
   p.snapshot.attachments = [
     region("viewer", "Viewer · 0:03.43"),
-    region("window", "Powermove"),
+    region("window", "goStudio"),
   ];
   await root.render(<AgentView publication={p} send={(a) => actions.push(a)} />);
   const nodes = root.inspect().nodes;
@@ -1421,7 +1421,7 @@ test("region chips and floating sent thumbnails open from their images", async (
   const chip = byLabel(root, "Open Viewer · 0:03.43");
   expect(style(chip).borderRadius).toEqual({ token: "metrics.inner_radius" });
   expect(texts(chip)).toEqual(["Viewer", "0:03.43"]);
-  expect(texts(byLabel(root, "Open Powermove"))).toEqual(["Powermove", "Region"]);
+  expect(texts(byLabel(root, "Open goStudio"))).toEqual(["goStudio", "Region"]);
 
   for (const id of ["viewer", "sent", "reply"]) {
     const image = node(root, (n) => n.props.resource === id + "-thumb");
@@ -1890,7 +1890,7 @@ test("a finished turn whose transcription needs a speech model keeps Open Transc
       value: {
         id: "speech",
         kind: "tool",
-        toolName: "mcp__powermove__generate_captions",
+        toolName: "mcp__gostudio__generate_captions",
         status: "done",
         outcome: "needs-model",
         output: '{"status":"model-required","message":"No speech model"}',
@@ -2201,7 +2201,7 @@ test("while a turn runs, a line over the composer says what Return will do", () 
 const harnessCatalog = (models: [string, string][], efforts: string[] = []) => ({
   models,
   providers: [
-    ["aero", "Aero"],
+    ["goagent", "goStudio Agent"],
     ["claude", "Claude Code"],
     ["chatgpt", "Codex"],
   ] as [string, string][],
@@ -2217,12 +2217,12 @@ const segmented = (root: ReturnType<typeof mount>["root"]) =>
   root.inspect().nodes.filter((n) => n.type === "segmented-control" || n.props.role === "radiogroup");
 const chooserRows = (r: Parameters<Menu>[0]) =>
   r.options.map((o) => [o.kind, o.label, o.checked ?? null, o.icon ?? null, !!o.disabled, !!o.stays]);
-test("with Aero the composer is one row: \"+\", the split pill (the Aero mark and model, then the effort, each its own menu), and Send; no segmented control", async () => {
+test("with goStudio Agent the composer is one row: \"+\", the split pill (the goStudio Agent mark and model, then the effort, each its own menu), and Send; no segmented control", async () => {
   const { root } = mount();
   const p = fixture();
-  p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6-sol", "GPT-6 Sol"]], ["low", "high"]);
-  p.snapshot.settings.provider = "aero";
-  p.snapshot.settings.model = "pm/openai/gpt-6-sol";
+  p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6-sol", "GPT-6 Sol"]], ["low", "high"]);
+  p.snapshot.settings.provider = "goagent";
+  p.snapshot.settings.model = "gs/openai/gpt-6-sol";
   p.snapshot.settings.effort = "high";
   await root.render(<AgentView publication={p} menu={async () => null} send={() => {}} />);
   expect(segmented(root)).toEqual([]);
@@ -2244,7 +2244,7 @@ test("with Aero the composer is one row: \"+\", the split pill (the Aero mark an
   // model's own chevron shows only with the pill.
   const body = { token: "typography.body" };
   expect(inside("agent-model")).toEqual([
-    ["provider.powermove", null, null],
+    ["provider.gostudio", null, null],
     ["GPT-6 Sol", null, body],
     ["composer.chevron", "reveal", null],
   ]);
@@ -2265,33 +2265,33 @@ test("with Aero the composer is one row: \"+\", the split pill (the Aero mark an
   expect(inside("agent-model").at(-1)).toEqual(["composer.chevron", null, null]);
   root.dispose();
 });
-test("with Aero the model part opens the picker: the rail (Aero, Claude Code, Codex), Powermove's catalogue and the usage monitor at its foot; a model closes it", async () => {
+test("with goStudio Agent the model part opens the picker: the rail (goStudio Agent, Claude Code, Codex), goStudio's catalogue and the usage monitor at its foot; a model closes it", async () => {
   const { root } = mount();
   const actions: Action[] = [];
   const p = fixture();
   p.snapshot.catalog = {
     ...harnessCatalog(
       [
-        ["pm/openai/gpt-6-sol", "GPT-6 Sol (272K context)"],
-        ["pm/anthropic/claude-opus-5.5", "Claude Opus 5.5"],
-        ["pm/google/gemini-3-pro", "Gemini 3 Pro"],
+        ["gs/openai/gpt-6-sol", "GPT-6 Sol (272K context)"],
+        ["gs/anthropic/claude-opus-5.5", "Claude Opus 5.5"],
+        ["gs/google/gemini-3-pro", "Gemini 3 Pro"],
       ],
       ["low", "medium", "high"],
     ),
     defaultEffort: "medium",
   };
-  p.snapshot.settings.provider = "aero";
-  p.snapshot.settings.model = "pm/openai/gpt-6-sol";
+  p.snapshot.settings.provider = "goagent";
+  p.snapshot.settings.model = "gs/openai/gpt-6-sol";
   p.snapshot.settings.effort = "high";
-  p.native.aero = {
+  p.native.goagent = {
     usage: [
       ["Credits", "812 of 1,000 left"],
-      ["Plan", "Aerolite"],
+      ["Plan", "goStudio Agent Lite"],
       ["Resets", "Dec 25"],
     ],
   };
   const asked: Parameters<Menu>[0][] = [];
-  const picks = ["model:pm/anthropic/claude-opus-5.5", "providers:"];
+  const picks = ["model:gs/anthropic/claude-opus-5.5", "providers:"];
   const menu: Menu = async (r) => {
     asked.push(r);
     return r.refresh ? null : picks.shift();
@@ -2305,28 +2305,28 @@ test("with Aero the model part opens the picker: the rail (Aero, Claude Code, Co
   expect(first.menu).toBeUndefined();
   expect(first.placeholder).toBe("Search models");
   expect(chooserRows(first)).toEqual([
-    ["harness", "Aero", true, "provider.powermove", false, true],
+    ["harness", "goStudio Agent", true, "provider.gostudio", false, true],
     ["harness", "Claude Code", false, "provider.claude", false, true],
     ["harness", "Codex", false, "provider.chatgpt", false, true],
-    ["heading", "Powermove", null, "provider.powermove", false, false],
+    ["heading", "goStudio", null, "provider.gostudio", false, false],
     ["model", "GPT-6 Sol", true, "provider.chatgpt", false, false],
     ["model", "Claude Opus 5.5", false, "provider.claude", false, false],
     ["model", "Gemini 3 Pro", false, "provider.compatible", false, false],
     ["add", "Providers…", null, null, false, false],
   ]);
-  expect(first.options.some((o) => o.label === "Aerolite" || o.label === "Custom")).toBe(false);
+  expect(first.options.some((o) => o.label === "goStudio Agent Lite" || o.label === "Custom")).toBe(false);
   expect(first.usage).toEqual([
     ["Credits", "812 of 1,000 left"],
-    ["Plan", "Aerolite"],
+    ["Plan", "goStudio Agent Lite"],
     ["Resets", "Dec 25"],
   ]);
   // The model closed the picker; the pill reads it with the kernel's
   // publication, which brings the model's own levels (never the old
   // model's level beside the new model).
-  expect(actions).toEqual([{ type: "setModel", model: "pm/anthropic/claude-opus-5.5", effort: "high" }]);
+  expect(actions).toEqual([{ type: "setModel", model: "gs/anthropic/claude-opus-5.5", effort: "high" }]);
   expect(byId(root, "agent-model").props.open).toBe(false);
   expect(byId(root, "agent-model").props.label).toBe("Model, GPT-6 Sol");
-  p.snapshot.settings.model = "pm/anthropic/claude-opus-5.5";
+  p.snapshot.settings.model = "gs/anthropic/claude-opus-5.5";
   p.snapshot.settings.effort = "medium";
   p.snapshot.catalog.efforts = ["low", "medium"];
   await root.render(<AgentView publication={structuredClone(p)} menu={menu} send={(a) => actions.push(a)} />);
@@ -2342,17 +2342,17 @@ test("with Aero the model part opens the picker: the rail (Aero, Claude Code, Co
 test("the pill never shows a model id: a saved model the catalogue doesn't list reads by its last listed, built-in or readable name", async () => {
   const { root } = mount();
   const p = fixture();
-  p.snapshot.settings.provider = "aero";
-  p.snapshot.catalog = harnessCatalog([["pm/anthropic/claude-opus-5-9", "Claude Opus 5.9 Preview"]], []);
-  p.snapshot.settings.model = "pm/anthropic/claude-opus-5-9";
+  p.snapshot.settings.provider = "goagent";
+  p.snapshot.catalog = harnessCatalog([["gs/anthropic/claude-opus-5-9", "Claude Opus 5.9 Preview"]], []);
+  p.snapshot.settings.model = "gs/anthropic/claude-opus-5-9";
   await root.render(<AgentView publication={structuredClone(p)} menu={async () => null} send={() => {}} />);
   expect(byId(root, "agent-model").props.label).toBe("Model, Claude Opus 5.9 Preview");
   // The catalogue is gone (signed out, a 401): the names stay.
   for (const [model, name] of [
-    ["pm/anthropic/claude-opus-5-9", "Claude Opus 5.9 Preview"],
-    ["pm/anthropic/claude-opus-5-5", "Claude Opus 5.5"],
-    ["pm/openai/gpt-6.2-sol", "GPT-6.2 Sol"],
-    ["pm/mistral/le-chat-2-1", "Le Chat 2.1"],
+    ["gs/anthropic/claude-opus-5-9", "Claude Opus 5.9 Preview"],
+    ["gs/anthropic/claude-opus-5-5", "Claude Opus 5.5"],
+    ["gs/openai/gpt-6.2-sol", "GPT-6.2 Sol"],
+    ["gs/mistral/le-chat-2-1", "Le Chat 2.1"],
   ]) {
     p.snapshot.catalog = harnessCatalog([], []);
     p.snapshot.settings.model = model!;
@@ -2418,12 +2418,12 @@ test("the effort part opens the reasoning menu: the model's levels in order, ✓
   expect(byId(root, "agent-effort").props.label).toBe("Reasoning effort, Low");
   root.dispose();
 });
-test("Aero's card shows no usage monitor until the backend has answered", async () => {
+test("goStudio Agent's card shows no usage monitor until the backend has answered", async () => {
   const { root } = mount();
   const p = fixture();
-  p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6-sol", "GPT-6 Sol"]]);
-  p.snapshot.settings.provider = "aero";
-  p.snapshot.settings.model = "pm/openai/gpt-6-sol";
+  p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6-sol", "GPT-6 Sol"]]);
+  p.snapshot.settings.provider = "goagent";
+  p.snapshot.settings.model = "gs/openai/gpt-6-sol";
   const asked: Parameters<Menu>[0][] = [];
   await root.render(
     <AgentView
@@ -2439,23 +2439,23 @@ test("Aero's card shows no usage monitor until the backend has answered", async 
   expect(asked[0]!.usage).toBeUndefined();
   root.dispose();
 });
-test("Aero out of credits says until when in the chooser, and offers the bigger plan on Aerolite", async () => {
+test("goStudio Agent out of credits says until when in the chooser, and offers the bigger plan on goStudio Agent Lite", async () => {
   for (const [upgrade, rows] of [
     [
-      "Aero",
+      "goStudio Agent",
       [
         ["status", "Out of credits until Dec 25."],
-        ["action", "Upgrade to Aero…"],
+        ["action", "Upgrade to goStudio Agent…"],
       ],
     ],
     [null, [["status", "Out of credits until Dec 25."]]],
   ] as const) {
     const { root } = mount();
     const p = fixture();
-    p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6-sol", "GPT-6 Sol"]], ["low"]);
-    p.snapshot.settings.provider = "aero";
-    p.snapshot.settings.model = "pm/openai/gpt-6-sol";
-    p.native.aero = {
+    p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6-sol", "GPT-6 Sol"]], ["low"]);
+    p.snapshot.settings.provider = "goagent";
+    p.snapshot.settings.model = "gs/openai/gpt-6-sol";
+    p.native.goagent = {
       usage: [["Credits", "0 of 1,000 left"]],
       outOfCredits: { resets: "Dec 25", upgrade },
     };
@@ -2477,18 +2477,18 @@ test("Aero out of credits says until when in the chooser, and offers the bigger 
       asked[0]!.options.filter((o) => o.kind === "status" || o.kind === "action").map((o) => [o.kind, o.label]),
     ).toEqual(rows);
     if (upgrade) {
-      expect(asked[0]!.options.find((o) => o.label === "Upgrade to Aero…")?.value).toBe("account:");
+      expect(asked[0]!.options.find((o) => o.label === "Upgrade to goStudio Agent…")?.value).toBe("account:");
       expect(actions).toEqual([{ type: "openSettings", section: "account" }]);
     }
     root.dispose();
   }
 });
-test("Aero on Free says it needs a plan, quietly, with Subscribe… to Settings › Account", async () => {
+test("goStudio Agent on Free says it needs a plan, quietly, with Subscribe… to Settings › Account", async () => {
   for (const [needsPlan, rows] of [
     [
       true,
       [
-        ["status", "Subscribe to Aerolite."],
+        ["status", "Subscribe to goStudio Agent Lite."],
         ["action", "Subscribe…"],
       ],
     ],
@@ -2496,10 +2496,10 @@ test("Aero on Free says it needs a plan, quietly, with Subscribe… to Settings 
     const { root } = mount();
     const p = fixture();
     p.snapshot.catalog = harnessCatalog([]);
-    p.snapshot.settings.provider = "aero";
+    p.snapshot.settings.provider = "goagent";
     p.native.connection = "unavailable";
-    p.native.reason = "Aero needs Aerolite.";
-    p.native.aero = { usage: [], needsPlan };
+    p.native.reason = "goStudio Agent needs goStudio Agent Lite.";
+    p.native.goagent = { usage: [], needsPlan };
     const asked: Parameters<Menu>[0][] = [];
     await root.render(
       <AgentView
@@ -2518,14 +2518,14 @@ test("Aero on Free says it needs a plan, quietly, with Subscribe… to Settings 
     root.dispose();
   }
 });
-test("Aero on Free offers Subscribe beside the model pill and in the empty panel, straight to Checkout", async () => {
+test("goStudio Agent on Free offers Subscribe beside the model pill and in the empty panel, straight to Checkout", async () => {
   const { root } = mount();
   const p = fixture();
   p.snapshot.catalog = harnessCatalog([]);
-  p.snapshot.settings.provider = "aero";
+  p.snapshot.settings.provider = "goagent";
   p.native.connection = "unavailable";
-  p.native.reason = "Aero needs Aerolite.";
-  p.native.aero = { usage: [], needsPlan: true };
+  p.native.reason = "goStudio Agent needs goStudio Agent Lite.";
+  p.native.goagent = { usage: [], needsPlan: true };
   const sent: Action[] = [];
   await root.render(<AgentView publication={p} send={(a) => sent.push(a)} />);
   await root.drive(byId(root, "agent-subscribe").id, "click");
@@ -2535,23 +2535,23 @@ test("Aero on Free offers Subscribe beside the model pill and in the empty panel
   // On a plan, neither shows.
   const { root: paid } = mount();
   const q = fixture();
-  q.snapshot.settings.provider = "aero";
-  q.native.aero = { usage: [], needsPlan: false };
+  q.snapshot.settings.provider = "goagent";
+  q.native.goagent = { usage: [], needsPlan: false };
   await paid.render(<AgentView publication={q} send={() => {}} />);
   expect(paid.inspect().nodes.some((node) => node.props.id === "agent-subscribe")).toBe(false);
   paid.dispose();
 });
-test("Aero shows a quiet low-credit notice at 80% (warning) and 95% (critical), hidden when out of credits or on other harnesses", async () => {
+test("goStudio Agent shows a quiet low-credit notice at 80% (warning) and 95% (critical), hidden when out of credits or on other harnesses", async () => {
   for (const [level, remaining, percentUsed, expected] of [
     ["warning", 180, 82, "Low on credits: 180 of 1,000 left · resets Dec 25"],
     ["critical", 40, 96, "Almost out of credits: 40 of 1,000 left · resets Dec 25"],
   ] as const) {
     const { root } = mount();
     const p = fixture();
-    p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6.2-sol", "GPT-6.2 Sol"]], ["medium"]);
-    p.snapshot.settings.provider = "aero";
-    p.snapshot.settings.model = "pm/openai/gpt-6.2-sol";
-    p.native.aero = {
+    p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6.2-sol", "GPT-6.2 Sol"]], ["medium"]);
+    p.snapshot.settings.provider = "goagent";
+    p.snapshot.settings.model = "gs/openai/gpt-6.2-sol";
+    p.native.goagent = {
       usage: [["Credits", `${remaining} of 1,000 left`]],
       lowCredits: { remaining, included: 1000, percentUsed, level, resets: "Dec 25" },
     };
@@ -2562,14 +2562,14 @@ test("Aero shows a quiet low-credit notice at 80% (warning) and 95% (critical), 
   }
   // Hidden when out of credits (outOfCredits takes over) or on another harness.
   for (const [provider, outOfCredits] of [
-    ["aero", { resets: "Dec 25", upgrade: null }],
+    ["goagent", { resets: "Dec 25", upgrade: null }],
     ["claude", null],
   ] as const) {
     const { root } = mount();
     const p = fixture();
-    p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6.2-sol", "GPT-6.2 Sol"]], ["medium"]);
+    p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6.2-sol", "GPT-6.2 Sol"]], ["medium"]);
     p.snapshot.settings.provider = provider;
-    p.native.aero = {
+    p.native.goagent = {
       usage: [["Credits", "40 of 1,000 left"]],
       lowCredits: { remaining: 40, included: 1000, percentUsed: 96, level: "critical", resets: "Dec 25" },
       outOfCredits,
@@ -2579,11 +2579,11 @@ test("Aero shows a quiet low-credit notice at 80% (warning) and 95% (critical), 
     root.dispose();
   }
 });
-test("the pill shows Claude Code's logo, OpenAI's for Codex, and the Aero (Powermove) mark for every Aero model", async () => {
+test("the pill shows Claude Code's logo, OpenAI's for Codex, and the goStudio Agent (goStudio) mark for every goStudio Agent model", async () => {
   for (const [harness, model, mark] of [
     ["claude", "claude-opus-5-5", "provider.claude"],
-    ["aero", "pm/anthropic/claude-opus-5.5", "provider.powermove"],
-    ["aero", "pm/openai/gpt-6-sol", "provider.powermove"],
+    ["goagent", "gs/anthropic/claude-opus-5.5", "provider.gostudio"],
+    ["goagent", "gs/openai/gpt-6-sol", "provider.gostudio"],
     ["chatgpt", "gpt-6-sol", "provider.chatgpt"],
   ] as const) {
     const { root } = mount();
@@ -2598,7 +2598,7 @@ test("the pill shows Claude Code's logo, OpenAI's for Codex, and the Aero (Power
     root.dispose();
   }
 });
-test("with the Codex and Claude Code harnesses the chooser heads their models with the account they run on, without Aerolite", async () => {
+test("with the Codex and Claude Code harnesses the chooser heads their models with the account they run on, without goStudio Agent Lite", async () => {
   for (const [harness, accounts, heading] of [
     ["chatgpt", undefined, "ChatGPT"],
     ["chatgpt", { chatgpt: "OpenAI API key" }, "OpenAI API key"],
@@ -2694,8 +2694,8 @@ test("two context variants of one model never read alike, in the picker or the p
 test("Stop is the same rounded rect as Send: the pill's highlight box (no circles)", async () => {
   const { root } = mount();
   const p = fixture();
-  p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6-sol", "GPT-6 Sol"]]);
-  p.snapshot.settings.provider = "aero";
+  p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6-sol", "GPT-6 Sol"]]);
+  p.snapshot.settings.provider = "goagent";
   p.snapshot.runId = "run-1";
   await root.render(<AgentView publication={p} menu={async () => null} send={() => {}} />);
   const stop = root.inspect().nodes.find((n) => n.props.metadata?.symbol === "composer.stop")!;
@@ -2704,12 +2704,12 @@ test("Stop is the same rounded rect as Send: the pill's highlight box (no circle
   expect(stop.props.style.borderRadius).toEqual({ token: "metrics.inner_radius" });
   root.dispose();
 });
-test("with Aero a rail harness keeps the chooser open and switches the harness", async () => {
+test("with goStudio Agent a rail harness keeps the chooser open and switches the harness", async () => {
   const { root } = mount();
   const actions: Action[] = [];
   const p = fixture();
-  p.snapshot.catalog = harnessCatalog([["pm/openai/gpt-6-sol", "GPT-6 Sol"]]);
-  p.snapshot.settings.provider = "aero";
+  p.snapshot.catalog = harnessCatalog([["gs/openai/gpt-6-sol", "GPT-6 Sol"]]);
+  p.snapshot.settings.provider = "goagent";
   p.snapshot.settings.model = "";
   let answered = false;
   const menu: Menu = async () => {
@@ -2718,16 +2718,16 @@ test("with Aero a rail harness keeps the chooser open and switches the harness",
     return "provider:claude";
   };
   await root.render(<AgentView publication={p} menu={menu} send={(a) => actions.push(a)} />);
-  // No model chosen: the pill shows the one Aero runs.
+  // No model chosen: the pill shows the one goStudio Agent runs.
   expect(byId(root, "agent-model").props.label).toBe("Model, GPT-6 Sol");
   await root.drive(byId(root, "agent-model").id, "click");
   await Promise.resolve();
   expect(actions).toEqual([{ type: "setProvider", provider: "claude" }]);
   root.dispose();
 });
-test("signed out: the pill reads Sign in to Powermove (Aero, with its mark) or Connect a provider, and opens the rail and one compact card; no line under the composer", async () => {
+test("signed out: the pill reads Sign in to goStudio (goStudio Agent, with its mark) or Connect a provider, and opens the rail and one compact card; no line under the composer", async () => {
   for (const [harness, line, pillText, mark, action] of [
-    ["aero", "Sign in to Powermove in Settings › Providers", "Sign in to Powermove", "provider.powermove", "Sign In to Powermove…"],
+    ["goagent", "Sign in to goStudio in Settings › Providers", "Sign in to goStudio", "provider.gostudio", "Sign In to goStudio…"],
     ["chatgpt", "Sign in to ChatGPT in Settings › Providers", "Connect a provider", null, "Connect a provider…"],
     ["claude", "Sign in to Claude in Settings › Providers", "Connect a provider", null, "Connect a provider…"],
   ] as const) {
@@ -2767,7 +2767,7 @@ test("signed out: the pill reads Sign in to Powermove (Aero, with its mark) or C
     await Promise.resolve();
     expect(asked[0]!.picker).toBe("chooser");
     expect(chooserRows(asked[0]!).map(([kind, label, checked]) => [kind, label, checked])).toEqual([
-      ["harness", "Aero", harness === "aero"],
+      ["harness", "goStudio Agent", harness === "goagent"],
       ["harness", "Claude Code", harness === "claude"],
       ["harness", "Codex", harness === "chatgpt"],
       ["status", line, null],
@@ -2917,7 +2917,7 @@ test("a failed script opens to its error, the failing call and its argument shap
       chosen: {},
       open: false,
       trace,
-      value: { id: "script", kind: "tool", toolName: "mcp__powermove__run_script", label: "Run script", status: "error", output: FAILED_SCRIPT, startedAt: 1000, endedAt: 1400 },
+      value: { id: "script", kind: "tool", toolName: "mcp__gostudio__run_script", label: "Run script", status: "error", output: FAILED_SCRIPT, startedAt: 1000, endedAt: 1400 },
     },
     { id: "history:a", commandId: "history:a", chosen: {}, open: false, trace, value: { id: "a", kind: "text", text: "The frame read failed." } },
   ];

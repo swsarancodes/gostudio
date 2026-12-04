@@ -102,7 +102,7 @@ impl ExportJobs {
         });
         let worker = job.clone();
         std::thread::Builder::new()
-            .name("pm-mcp-export".into())
+            .name("gs-mcp-export".into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     crate::services::run_video(child.as_ref(), &request)
@@ -117,7 +117,7 @@ impl ExportJobs {
                     worker.done.notify_all();
                 }
             })?;
-        let id = pm_kernel::new_id("export");
+        let id = gs_kernel::new_id("export");
         jobs.insert(id.clone(), job.clone());
         Ok(Pending {
             id,
@@ -289,7 +289,7 @@ impl Pending {
             let overall_left = self.limit.saturating_sub(self.job.started.elapsed());
             if overall_left.is_zero() {
                 return Err(Error::invalid(
-                    "Powermove timed out while running __mcp_export_video. Inspect get_workspace_state or capture_panel before retrying; an edit may already have completed.",
+                    "goStudio timed out while running __mcp_export_video. Inspect get_workspace_state or capture_panel before retrying; an edit may already have completed.",
                 ));
             }
             let wait_left = wait_deadline.saturating_duration_since(now);
@@ -307,7 +307,7 @@ impl Pending {
         // Progress is an external host callback. It must not prevent the worker
         // from publishing completion or another caller from draining the job.
         drop(state);
-        let mut value = json!({"status":"running","jobId":self.id,"next":format!("The export continues in Powermove. Call export_video with {{\"jobId\":\"{}\"}} to keep waiting for its file.",self.id)});
+        let mut value = json!({"status":"running","jobId":self.id,"next":format!("The export continues in goStudio. Call export_video with {{\"jobId\":\"{}\"}} to keep waiting for its file.",self.id)});
         self.add_progress(&mut value);
         Ok((value, false))
     }

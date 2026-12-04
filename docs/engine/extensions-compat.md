@@ -1,7 +1,7 @@
 # Extension compatibility on the engine
 
-> **Implementation map historical.** The `apps/desktop` and pm-node paths
-> below were removed; the `pm-render` and `pm-protocol` parts are current. The
+> **Implementation map historical.** The `apps/desktop` and gs-node paths
+> below were removed; the `gs-render` and `gs-protocol` parts are current. The
 > native app's compatibility host is described in
 > [compat-host.md](../native/compat-host.md) and
 > [compat-realm.md](../native/compat-realm.md).
@@ -20,20 +20,20 @@ compatibility path, why it exists, and the invariants it keeps.
 | Typings and named replacements | `renderer/src/kernel/api.ts`; the table in `apps/desktop/docs/EXTENSIONS.md` (a test keeps it equal to the module) |
 | `media.assets.source` and `audio` | `renderer/src/kernel/live-media.ts` |
 | The raster override as the engine's producer | `renderer/src/kernel/raster-compat.ts`; transport in `engine-connection/render-transport.ts` |
-| Engine: drawing compatibility rasters | `pm-render` `compat.rs`, `plan.rs` (`compat_quad`), `exec.rs` |
-| Engine: answers per session | `pm-node` `present/compat.rs` (`CompatStore`, `CompatView`), `present/render.rs` |
-| Engine: layer rasters off the render thread | `pm-node` `present/rasters.rs` |
-| Engine: exports | `pm-node` `jobs/compat.rs`, main's `engine/compat-frames.ts` |
-| Protocol | `pm_protocol::snapshot::CompatMessage` (`Producers`, `Native`, `Reuse`, `Needs`), `CompatPixels`, `CompatFrame`, `CompatFrameRequest`, `DeliveryOptions.compat` |
-| Today's preview crop | `pm-render` `compat_crop.rs`, `plan.rs` `preview_crop` |
+| Engine: drawing compatibility rasters | `gs-render` `compat.rs`, `plan.rs` (`compat_quad`), `exec.rs` |
+| Engine: answers per session | `gs-node` `present/compat.rs` (`CompatStore`, `CompatView`), `present/render.rs` |
+| Engine: layer rasters off the render thread | `gs-node` `present/rasters.rs` |
+| Engine: exports | `gs-node` `jobs/compat.rs`, main's `engine/compat-frames.ts` |
+| Protocol | `gs_protocol::snapshot::CompatMessage` (`Producers`, `Native`, `Reuse`, `Needs`), `CompatPixels`, `CompatFrame`, `CompatFrameRequest`, `DeliveryOptions.compat` |
+| Today's preview crop | `gs-render` `compat_crop.rs`, `plan.rs` `preview_crop` |
 | The compatibility context | `renderer/src/kernel/compat-context.ts` (`CompatContextHost`), wired in `kernel/install.ts` |
-| Provisional revisions | `engine-doc/barrier.ts`, `engine-connection/install.ts` (`flushSoon`), `engine-connection/session.ts`, `engine-connection/patch-coalesce.ts`, `pm-node` `present/render.rs` |
+| Provisional revisions | `engine-doc/barrier.ts`, `engine-connection/install.ts` (`flushSoon`), `engine-connection/session.ts`, `engine-connection/patch-coalesce.ts`, `gs-node` `present/render.rs` |
 | Today's export format ids | `shared/delivery.ts` (`storedFormatId`), `core/export-defaults.ts` |
 | Corpus and gates | `engine/fixtures/compat-corpus/`, `e2e/engine-*compat*.spec.ts`, `e2e/engine-customization-corpus.spec.ts`, `main/extensions/rebase-corpus.test.ts` |
 
 ## The raster override
 
-Today's compositor calls `PM.raster(L, continuousRasterScale(…), T,
+Today's compositor calls `GS.raster(L, continuousRasterScale(…), T,
 uploaded, crop)` for every text, captions and shape layer, and draws
 whatever the wrapper chain returns on the quad it describes. The engine
 keeps that contract:
@@ -44,7 +44,7 @@ keeps that contract:
    as its id is bound, before its first resync, so the first frame and the
    first capture ask the producer too. A chain or font change re-sends the
    list through empty, which drops every earlier answer.
-2. With a producer, `pm_render::plan` asks for every text, captions and
+2. With a producer, `gs_render::plan` asks for every text, captions and
    shape layer that is not `compat` level 2, at the layer's own time and
    density. An answer counts when it was made at the frame's revision or a
    newer one.
@@ -60,7 +60,7 @@ keeps that contract:
    today's compositor uploads a canvas (premultiplied WebGL2 upload, then
    `readPixels`) and posted with its size, anchor and `uv`. An unchanged
    cache key is answered `Reuse`.
-5. pm-render draws an answer as a canvas backing store (premultiplied, top
+5. gs-render draws an answer as a canvas backing store (premultiplied, top
    row first) on the layer's quad, through its transform, effects, masks,
    mattes and blending (`Source::Compat`).
 6. A wrapper that throws fails the answer, as it failed today's frame: the
@@ -78,33 +78,33 @@ keeps that contract:
 
 ### Crop
 
-In viewer frames of the open root composition, today passes `PM.raster` a
+In viewer frames of the open root composition, today passes `GS.raster` a
 crop window for a large text raster or a partly visible shape without paths,
 skips shapes the viewport misses, and fills the viewport with a plain
-rectangle's color when the viewport lies inside it. `pm_render::compat_crop`
+rectangle's color when the viewport lies inside it. `gs_render::compat_crop`
 ports those functions; `compat_quad` makes the same decision from the
 viewer's complete canvas including its pan buffer
 (`RenderRequest.preview_canvas`). The window travels with the need
 (`CompatNeed.crop`) and is part of the answer's identity. Exports and
 snapshots are never cropped.
 
-A wrapper that drops the crop argument (an assigned `PM.raster` calling
+A wrapper that drops the crop argument (an assigned `GS.raster` calling
 the chain with three arguments) returns the whole base for a cropped need.
 Today the compositor draws that whole raster on the layer's quad, and only
 the window is on screen, so it is a pass-through too (`Native`), unless
 today's 8,192-pixel cap lowered the whole raster's density (a window keeps
 its density): then the result is read back and posted.
 
-### `PM.raster` assigned directly
+### `GS.raster` assigned directly
 
 Before the services registry, extensions wrapped the raster by assigning
-`PM.raster`. `PM.raster` is an accessor that behaves as the data property
+`GS.raster`. `GS.raster` is an accessor that behaves as the data property
 did; an assigned function is the outermost link of the chain, and assigning
 or restoring it updates the producer like a services change.
 
 ### Any scale
 
-Today's `PM.raster` has no upper bound on `scale`: every rasterizer takes
+Today's `GS.raster` has no upper bound on `scale`: every rasterizer takes
 `density = min(scale, 8192 / w, 8192 / h)`. A public `Layer` snapshot takes
 any positive finite scale (`valid_layer_raster_scale`); `MAX_RASTER_SCALE`
 (32) bounds only the compositor's own compatibility messages. Values above
@@ -131,7 +131,7 @@ identity for document layers and content identity for detached copies (at
 most sixteen surfaces, 32 MiB). Content without keyframes or expressions is
 its own resolution and keys by what is stored, without asking the
 evaluator. Font-anchored text keys by its placement too: the layer's anchor
-at that time (pm-eval `text_raster_with`). Paths, text animators and
+at that time (gs-eval `text_raster_with`). Paths, text animators and
 styles, compatibility level 2 text and captions are never cached. A plain
 shape's raster depends only on its content and density, so its base
 survives document revisions; text bases expire at each revision.
@@ -344,7 +344,7 @@ the behavior of extensions users could already have installed.
 Tracing is off unless asked for. `EngineConnection.setTrace(true)` enables a
 bounded page-clock trace (`EngineRender.trace.take()`) of the edit path:
 diff, encode, apply, dispatch, wrapper preparation, base snapshots,
-readback, answer upload and the frame event. `POWERMOVE_BRIDGE_TRACE=1`
+readback, answer upload and the frame event. `GOSTUDIO_BRIDGE_TRACE=1`
 enables the native turn and present traces. The traces hold timing and
 revision tags, not document content.
 
@@ -355,14 +355,14 @@ repository root:
 CARGO_BUILD_JOBS=4 bun run --cwd apps/desktop build:engine
 CARGO_BUILD_JOBS=4 bun run --cwd apps/desktop build:wasm
 bun run --cwd apps/desktop build
-python3 apps/desktop/scripts/extension-perf.py --out /tmp/powermove-extension-perf
+python3 apps/desktop/scripts/extension-perf.py --out /tmp/gostudio-extension-perf
 ```
 
-It holds `pm-electron-lock` only for the Playwright command (one worker),
+It holds `gs-electron-lock` only for the Playwright command (one worker),
 alternates engine and today's app in fresh profiles on a public synthetic
 document, and keeps samples and traces outside the repository. The
 playback cadence gates attribute their longest gap from the same traces
-(`stallAttribution`). `pm-perfbench` row `paused_edit_with_override_2500`
+(`stallAttribution`). `gs-perfbench` row `paused_edit_with_override_2500`
 covers the native side of the same edit.
 
 ## Known differences
@@ -370,7 +370,7 @@ covers the native side of the same edit.
 - Today's occlusion-culling crop regions and 3D layers' plane windows are
   not ported (they get the whole raster). A wrapper whose output depends on
   the window could differ there.
-- The hidden host and `pm-cli` have no window to answer a raster override:
+- The hidden host and `gs-cli` have no window to answer a raster override:
   such an export fails by name.
 - The lookahead answers at the open composition's frame rate only.
 - Today's NaN-scale canvas is 0×0 and a non-positive paths raster throws;

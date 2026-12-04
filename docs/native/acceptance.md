@@ -1,9 +1,9 @@
 # Native acceptance harness
 
-`apps/native/crates/acceptance` (`pm-acceptance`) checks the native app against
-the workflows and keyboard map of the shipped Powermove 1 (`v1.2.0`). It runs
+`apps/native/crates/acceptance` (`gs-acceptance`) checks the native app against
+the workflows and keyboard map of the shipped goStudio 1 (`v1.2.0`). It runs
 headlessly against the production kernel and MCP bodies, plus an optional native
-worker (`pm-acceptance-runtime`) for cases that need V8, the compatibility realm
+worker (`gs-acceptance-runtime`) for cases that need V8, the compatibility realm
 or engine-backed services.
 
 ## Inputs
@@ -48,15 +48,15 @@ The pieces can also be run on their own:
 
 ```sh
 cd apps/native
-cargo test --locked -p pm-acceptance
-cargo run --locked -p pm-acceptance -- --workflow W033 --format markdown
-cargo run --locked -p pm-acceptance -- --format e2e-csv
-cargo run --locked -p pm-acceptance -- --format catalog
-cargo run --locked -p pm-acceptance -- --format blockers-csv
-cargo test --locked -p pm-acceptance-runtime
+cargo test --locked -p gs-acceptance
+cargo run --locked -p gs-acceptance -- --workflow W033 --format markdown
+cargo run --locked -p gs-acceptance -- --format e2e-csv
+cargo run --locked -p gs-acceptance -- --format catalog
+cargo run --locked -p gs-acceptance -- --format blockers-csv
+cargo test --locked -p gs-acceptance-runtime
 ```
 
-The JSON report (`powermove.acceptance`, version 1) carries each case's kind,
+The JSON report (`gostudio.acceptance`, version 1) carries each case's kind,
 status and reason, the blockers, macOS-only flags, workflow aggregates and the
 legacy e2e mappings. Exit codes: 0 no failures, 1 an assertion failed, 2 blockers
 under `--strict`, 3 invalid configuration.
@@ -67,7 +67,7 @@ After a full configured run, refresh the status columns from the report:
 
 ```sh
 python3 apps/native/crates/acceptance/scripts/refresh-reports.py work/native-acceptance/report.json
-cargo run --locked --manifest-path apps/native/Cargo.toml -p pm-acceptance -- --format e2e-csv > apps/native/crates/acceptance/data/e2e-map.csv
+cargo run --locked --manifest-path apps/native/Cargo.toml -p gs-acceptance -- --format e2e-csv > apps/native/crates/acceptance/data/e2e-map.csv
 ```
 
 The refresh script refuses filtered reports and edits only the e2e status

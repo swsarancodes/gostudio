@@ -1,4 +1,4 @@
-use pm_promedia::tasks::*;
+use gs_promedia::tasks::*;
 fn add(q: &mut BackgroundTasks, window: &str, priority: i32) -> TaskId {
     q.enqueue(
         window.into(),

@@ -23,7 +23,7 @@ export function clockHTML(original, src = "./host/extcheck-clock.js") {
 }
 
 export function clockHelper(original) {
-  // Pump only during startup, while the shipping helper awaits PM readiness.
+  // Pump only during startup, while the shipping helper awaits GS readiness.
   // The driver owns all progression after launchApp returns. Boot progression
   // remains visible in the trace: it is never reset or stripped for stability.
   const begin = "  await page.waitForURL(";

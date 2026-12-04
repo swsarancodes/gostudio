@@ -7,7 +7,7 @@ const base=path.join(root,'apps/native/crates/agents');
 const loader=fs.readFileSync(path.join(base,'scripts/capture-oracle.cjs'),'utf8');
 const oracle=vm.runInNewContext(loader.slice(0,loader.lastIndexOf('(async()=>'))+'\n;({load})',{require,Buffer,TextDecoder,process,console,setImmediate,setTimeout,clearTimeout,queueMicrotask});
 const frames=[]; let after=0;
-const emit=(kind,value)=>frames.push({kind,value:JSON.parse(JSON.stringify(value).replace(/\/tmp\/powermove-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent')),after});
+const emit=(kind,value)=>frames.push({kind,value:JSON.parse(JSON.stringify(value).replace(/\/tmp\/gostudio-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent')),after});
 const stimulus=(kind,value)=>{after++;emit(kind,value);};
 class Fake extends EventEmitter {
   constructor(){super();this.stdin=new PassThrough();this.stdout=new PassThrough();this.stderr=new PassThrough();this.killed=false;let pending='';this.stdin.on('data',chunk=>{pending+=chunk;let n;while((n=pending.indexOf('\n'))>=0){emit('out',JSON.parse(pending.slice(0,n)));pending=pending.slice(n+1);}});}
@@ -23,7 +23,7 @@ const fixture=path.join(base,'fixtures/concurrent.json');
   const runner=new CodexAppServerRunner({discoverBinary:async()=>'/fake/codex',prepareHome:async()=>'/tmp/synthetic-runtime-home',spawnProcess:()=>child,requestTimeoutMs:5000,turnTimeoutMs:5000});
   const done=[];
   const start=id=>{
-    const request={id,threadId:`pm-${id}`,mode:'editor',prompt:`Synthetic ${id}`,schema:{type:'object'},images:[],access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
+    const request={id,threadId:`gs-${id}`,mode:'editor',prompt:`Synthetic ${id}`,schema:{type:'object'},images:[],access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
     stimulus('run',{id,cwd:'/workspace/agent',prompt:request.prompt,schema:request.schema,model:null,reasoningEffort:null,imagePaths:[],config:{mcp_servers:{}},resumeThread:null});
     done.push(runner.run(request,{userData:'/tmp/synthetic',onTrace:value=>emit('trace',{run:id,value}),onProgress:value=>emit('progress',{run:id,value})}).then(value=>emit('result',{run:id,value})));
   };

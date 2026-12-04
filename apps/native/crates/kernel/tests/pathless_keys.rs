@@ -7,13 +7,13 @@
 mod common;
 
 use common::*;
-use pm_kernel::commands::layers::LayerCommand;
-use pm_kernel::model::{derived_key_id, is_derived_key_id};
-use pm_kernel::project_io::{SaveOptions, SaveTarget};
-use pm_kernel::{Command, DocumentStore, KeyframeCommand, Origin};
-use pm_model::canonical::project_of;
-use pm_model::container::{ReadOptions, read_container};
-use pm_model::json::{Value, parse, to_canonical_string};
+use gs_kernel::commands::layers::LayerCommand;
+use gs_kernel::model::{derived_key_id, is_derived_key_id};
+use gs_kernel::project_io::{SaveOptions, SaveTarget};
+use gs_kernel::{Command, DocumentStore, KeyframeCommand, Origin};
+use gs_model::canonical::project_of;
+use gs_model::container::{ReadOptions, read_container};
+use gs_model::json::{Value, parse, to_canonical_string};
 
 fn key(t: f64, v: f64) -> String {
     format!(
@@ -42,8 +42,8 @@ fn id(index: usize) -> String {
 /// The keys of the vertex's `axis` channel in the store.
 fn keys(store: &DocumentStore, axis: &str) -> Vec<Value> {
     let root = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "L").unwrap();
-    let layer = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+    let loc = gs_kernel::model::find_layer(root, "L").unwrap();
+    let layer = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
     let path = format!("d.paths.outline.vertices.v0.p.{axis}");
     lookup(&layer, &path)
         .get("kf")
@@ -141,9 +141,9 @@ fn counts(project: &Value) -> (usize, usize) {
 fn key_ids(store: &DocumentStore) -> std::collections::HashSet<String> {
     let root = store.root().unwrap();
     let comp =
-        pm_kernel::model::comp_node(root, pm_kernel::model::open_comp_id(root).as_deref()).unwrap();
+        gs_kernel::model::comp_node(root, gs_kernel::model::open_comp_id(root).as_deref()).unwrap();
     let mut ids = std::collections::HashSet::new();
-    pm_kernel::model::keyframe_ids(comp, &mut ids);
+    gs_kernel::model::keyframe_ids(comp, &mut ids);
     ids
 }
 
@@ -229,7 +229,7 @@ fn keys_stored_without_ids_are_named_on_read_and_keep_their_names() {
 #[test]
 fn a_saved_file_keeps_keys_without_ids_and_a_reopen_names_them_the_same() {
     let dir = TempDir::new("pathless-keys");
-    let path = dir.path("paths.pmv");
+    let path = dir.path("paths.gsv");
     let mut store = DocumentStore::new_untitled(project());
     run(
         &mut store,
@@ -277,7 +277,7 @@ fn a_duplicated_layer_gets_its_own_key_ids() {
 #[test]
 fn an_undo_after_a_reopen_never_leaves_two_keys_one_id() {
     let dir = TempDir::new("pathless-keys-undo");
-    let path = dir.path("paths.pmv");
+    let path = dir.path("paths.gsv");
     let mut store = DocumentStore::new_untitled(project());
     run(
         &mut store,
@@ -297,7 +297,7 @@ fn an_undo_after_a_reopen_never_leaves_two_keys_one_id() {
     assert_eq!(unique.len(), 3, "{named:?}");
     assert!(named.iter().all(|i| is_derived_key_id(i)), "{named:?}");
     // And the file the undo leads to is stored without ids.
-    let again = dir.path("again.pmv");
+    let again = dir.path("again.gsv");
     save_as(&mut reopened, &again).unwrap();
     assert_eq!(counts(&stored(&again)), (6, 5));
 }
@@ -421,18 +421,18 @@ fn differences(a: &Value, b: &Value, at: &mut String, out: &mut Vec<String>) {
     }
 }
 
-/// The same on a real project, when `PM_PATHLESS_KEYS_PROJECT` names one
+/// The same on a real project, when `GS_PATHLESS_KEYS_PROJECT` names one
 /// (a v1.2.0 file with keys stored without ids; it is copied, never
 /// written): every key v1 counts has an id, and an edit of one saves
 /// everything else byte for byte.
 #[test]
 fn a_real_project_with_keys_without_ids() {
-    let Some(source) = std::env::var_os("PM_PATHLESS_KEYS_PROJECT") else {
-        eprintln!("PM_PATHLESS_KEYS_PROJECT unset: skipped");
+    let Some(source) = std::env::var_os("GS_PATHLESS_KEYS_PROJECT") else {
+        eprintln!("GS_PATHLESS_KEYS_PROJECT unset: skipped");
         return;
     };
     let dir = TempDir::new("pathless-keys-real");
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     std::fs::copy(&source, &path).unwrap();
     let (count, without) = counts(&stored(&path));
     assert!(without > 0, "the project has no keys stored without ids");
@@ -472,13 +472,13 @@ fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
 /// recovery never replays the session's lines onto a reopen's ids.
 #[test]
 fn recovery_after_a_save_of_moved_keys_lands_every_edit_on_its_key() {
-    use pm_kernel::journal::JournalConfig;
-    use pm_kernel::session::{
+    use gs_kernel::journal::JournalConfig;
+    use gs_kernel::session::{
         RecoveryDecision, RecoveryResult, SessionSource, ShellCall, ShellReply,
     };
-    use pm_kernel::{Call, Caller, Kernel, KernelActor, KernelConfig, Request, WriteBody};
+    use gs_kernel::{Call, Caller, Kernel, KernelActor, KernelConfig, Request, WriteBody};
     let dir = TempDir::new("pathless-keys-recovery");
-    let file = dir.path("project.pmv");
+    let file = dir.path("project.gsv");
     save_as(&mut DocumentStore::new_untitled(project()), &file).unwrap();
     use std::sync::{Arc, Condvar, Mutex};
     let hold = Arc::new((Mutex::new(true), Condvar::new()));
@@ -556,7 +556,7 @@ fn recovery_after_a_save_of_moved_keys_lands_every_edit_on_its_key() {
     k.sync_journals().unwrap();
     let exited = dir.path("after-exit");
     copy_tree(&dir.path("journals"), &exited.join("journals"));
-    std::fs::copy(&file, exited.join("project.pmv")).unwrap();
+    std::fs::copy(&file, exited.join("project.gsv")).unwrap();
     release.join().unwrap();
     finishing.wait().unwrap().unwrap();
     drop(actor);
@@ -568,7 +568,7 @@ fn recovery_after_a_save_of_moved_keys_lands_every_edit_on_its_key() {
     let reply = k
         .shell(ShellCall::PrepareOpen {
             id: "P".into(),
-            source: SessionSource::File(exited.join("project.pmv")),
+            source: SessionSource::File(exited.join("project.gsv")),
             electron_profile: None,
         })
         .unwrap();

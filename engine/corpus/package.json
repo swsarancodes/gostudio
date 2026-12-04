@@ -1,5 +1,5 @@
 {
-  "name": "@powermove/engine-corpus",
+  "name": "@gostudio/engine-corpus",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "description": "Parity corpus generator and legacy-engine capture tooling for the native engine rewrite.",

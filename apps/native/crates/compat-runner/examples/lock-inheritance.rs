@@ -1,7 +1,7 @@
 //! Deterministic diagnostic for clean profile reopen while a concurrent fork
 //! still holds an inherited descriptor. Run before V8 initialization.
 //! This returns failure until the kernel explicitly unlocks its stable inode.
-use pm_kernel::locks::FileLock;
+use gs_kernel::locks::FileLock;
 use std::{io, os::fd::RawFd};
 
 fn pipe() -> io::Result<[RawFd; 2]> {

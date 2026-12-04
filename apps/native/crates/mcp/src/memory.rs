@@ -23,7 +23,7 @@ fn clip(value: Option<&Value>, max: usize) -> String {
     let Some(text) = value.and_then(Value::as_str) else {
         return String::new();
     };
-    cut(pm_model::json::js_trim(text), max)
+    cut(gs_model::json::js_trim(text), max)
 }
 fn cut(text: &str, max: usize) -> String {
     let mut units = 0;
@@ -205,16 +205,16 @@ fn missing(args: &Value) -> Error {
 }
 
 /// Generated agent inputs obey the same disabled-note policy as tool reads.
-/// This never mutates the kernel document, PMV, or an authored source file.
+/// This never mutates the kernel document, GSV, or an authored source file.
 pub fn agent_snapshot(project: &Value) -> Value {
     crate::json_value(&agent_snapshot_model(&crate::model(project)))
 }
 
 /// Redact before a Unicode JSON projection. Authored UTF-16 is retained in
 /// generated JSON files, while disabled and retired notes stay in the project.
-pub fn agent_snapshot_model(project: &pm_model::Value) -> pm_model::Value {
-    fn redact(comp: &mut pm_model::Value, hidden: bool) {
-        let hidden = hidden || comp.get("memoryEnabled") == Some(&pm_model::Value::Bool(false));
+pub fn agent_snapshot_model(project: &gs_model::Value) -> gs_model::Value {
+    fn redact(comp: &mut gs_model::Value, hidden: bool) {
+        let hidden = hidden || comp.get("memoryEnabled") == Some(&gs_model::Value::Bool(false));
         let Some(object) = comp.as_object_mut() else {
             return;
         };
@@ -225,29 +225,29 @@ pub fn agent_snapshot_model(project: &pm_model::Value) -> pm_model::Value {
         }
         if let Some(comps) = object
             .get_mut("comps")
-            .and_then(pm_model::Value::as_object_mut)
+            .and_then(gs_model::Value::as_object_mut)
         {
             for (_, child) in comps.iter_mut() {
                 redact(child, hidden);
             }
         }
     }
-    fn strip_retired_captions(value: &mut pm_model::Value) {
-        if value.get("type").and_then(pm_model::Value::as_str) == Some("captions")
+    fn strip_retired_captions(value: &mut gs_model::Value) {
+        if value.get("type").and_then(gs_model::Value::as_str) == Some("captions")
             && let Some(d) = value
                 .as_object_mut()
                 .and_then(|m| m.get_mut("d"))
-                .and_then(pm_model::Value::as_object_mut)
+                .and_then(gs_model::Value::as_object_mut)
         {
             d.remove("nativeCaptionArchive");
         }
         match value {
-            pm_model::Value::Object(m) => {
+            gs_model::Value::Object(m) => {
                 for (_, child) in m.iter_mut() {
                     strip_retired_captions(child);
                 }
             }
-            pm_model::Value::Array(items) => {
+            gs_model::Value::Array(items) => {
                 for child in items {
                     strip_retired_captions(child);
                 }

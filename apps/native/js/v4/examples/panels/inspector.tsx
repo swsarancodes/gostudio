@@ -1,4 +1,4 @@
-import { NumField, Row, Section } from "powermove-v4/ui";
+import { NumField, Row, Section } from "gostudio-v4/ui";
 // DESIGN-TODO(opus): neutral semantic composition; no picker/layout/visual approval.
 // The immutable evaluated input and request callback are test seams only. Real
 // selection/time/query subscriptions and binding registration are absent publicly.

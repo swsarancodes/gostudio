@@ -2,10 +2,10 @@
 //! stopwatch, and reset.
 //!
 //! Ports `setProperty` and `setExpression` of `legacy/core/editing.ts`,
-//! `PM.toggleStopwatch` of `legacy/core/anim.ts`, and the inspector's
+//! `GS.toggleStopwatch` of `legacy/core/anim.ts`, and the inspector's
 //! channel-row actions (`extensions/inspector/ChannelRow.svelte`).
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::channels::{self, Step};
 use super::keyframes::{self, EaseSpec};
@@ -94,7 +94,7 @@ pub enum PropertyCommand {
         channel: String,
         expression: Option<String>,
     },
-    /// The stopwatch (`PM.toggleStopwatch`): animated → static at the value
+    /// The stopwatch (`GS.toggleStopwatch`): animated → static at the value
     /// shown at `time` (keys removed); static → one key at `time` holding
     /// the static value. Label "Enable Animation" / "Remove Animation".
     ToggleStopwatch {
@@ -162,13 +162,13 @@ fn reset(
     let (loc, layer, key, _) = resolve(cx, layer_id, channel)?;
     let value = default.cloned().or_else(|| {
         let comp = cx.comp_node(loc.comp_id.as_deref()).ok()?.to_value();
-        let context = pm_fx_defs::DefaultContext {
+        let context = gs_fx_defs::DefaultContext {
             width: values::num(&comp, "w")?,
             height: values::num(&comp, "h")?,
         };
         let value =
-            pm_fx_defs::builtins().reset_default(values::text(&layer, "type")?, &key, context)?;
-        pm_model::json::parse(&value.to_string()).ok()
+            gs_fx_defs::builtins().reset_default(values::text(&layer, "type")?, &key, context)?;
+        gs_model::json::parse(&value.to_string()).ok()
     });
     keyframes::KeyframeCommand::Replace(Box::new(keyframes::ReplaceKeyframes {
         layer_id: layer_id.into(),
@@ -208,9 +208,9 @@ pub(crate) fn resolve(
                 .and_then(Value::as_str)
                 .is_some_and(|d| {
                     [
-                        pm_scene3d::schema::OBJECT,
-                        pm_scene3d::schema::LIGHT,
-                        pm_scene3d::schema::CAMERA,
+                        gs_scene3d::schema::OBJECT,
+                        gs_scene3d::schema::LIGHT,
+                        gs_scene3d::schema::CAMERA,
                     ]
                     .contains(&d)
                 }))
@@ -367,10 +367,10 @@ impl Presets {
 
     pub(crate) fn finish(
         &mut self,
-        root: &pm_model::Node,
+        root: &gs_model::Node,
         origin: super::Origin,
         layer_index: Option<&crate::model::LayerIndex>,
-    ) -> Result<Vec<pm_model::Op>, CommandError> {
+    ) -> Result<Vec<gs_model::Op>, CommandError> {
         if self.0.is_empty() {
             return Ok(Vec::new());
         }
@@ -399,7 +399,7 @@ impl Presets {
 }
 
 pub(crate) fn plan_set(
-    root: &pm_model::Node,
+    root: &gs_model::Node,
     origin: super::Origin,
     c: &SetProperty,
     presets: &mut Presets,
@@ -407,7 +407,7 @@ pub(crate) fn plan_set(
     state: Option<&crate::state::StateSnapshot>,
     project: Option<&str>,
     layer_index: Option<&crate::model::LayerIndex>,
-) -> Result<Vec<pm_model::Op>, CommandError> {
+) -> Result<Vec<gs_model::Op>, CommandError> {
     let mut cx = Cx::new(root, origin);
     cx.layer_index = layer_index;
     cx.state = state;
@@ -741,8 +741,8 @@ fn is_core_track(channel: &str) -> bool {
 
 /// Never reinterpret active, animated, expression-driven or hand-shaped fog.
 fn migrate_inactive_fog(layer: &mut Value) -> Result<(), CommandError> {
-    let source = pm_scene3d::from_model(layer).map_err(|e| CommandError::Invalid(e.to_string()))?;
-    if !pm_scene3d::contract::inactive_legacy_fog(&source) {
+    let source = gs_scene3d::from_model(layer).map_err(|e| CommandError::Invalid(e.to_string()))?;
+    if !gs_scene3d::contract::inactive_legacy_fog(&source) {
         return Ok(());
     }
     for (key, value) in [("fogHeightFalloff", 0.06), ("fogDistance", 400.)] {
@@ -782,7 +782,7 @@ pub(crate) fn check_expression(source: &str) -> Result<(), CommandError> {
             "Use an expression of at most {MAX_EXPRESSION_CHARS} characters."
         )));
     }
-    pm_expr::Expression::parse(source, pm_expr::Dialect::Native)
+    gs_expr::Expression::parse(source, gs_expr::Dialect::Native)
         .map(|_| ())
         .map_err(|e| CommandError::Invalid(e.to_string()))
 }
@@ -814,7 +814,7 @@ fn set_expression(
     cx.put_layer(&loc, layer)
 }
 
-/// `PM.toggleStopwatch(L, key, T)`: animated → static at the value shown at
+/// `GS.toggleStopwatch(L, key, T)`: animated → static at the value shown at
 /// `time`; static → one key at `time` with the static value.
 fn toggle_stopwatch(
     cx: &mut Cx<'_>,
@@ -838,7 +838,7 @@ fn toggle_stopwatch(
     cx.put_layer(&loc, layer)
 }
 
-/// `PM.CH[key].label` for transform channels, else the key's last part.
+/// `GS.CH[key].label` for transform channels, else the key's last part.
 pub fn channel_label(channel: &str) -> String {
     let key = super::values::channel_key(channel);
     let known = match key {

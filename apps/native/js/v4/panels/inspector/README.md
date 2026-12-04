@@ -22,7 +22,7 @@ walks a selected-layer collection. It shows composition controls and the specifi
 hint when no layer is selected, and only the first layer's fields for a large
 selection. Stable row/axis keys preserve accepted node ids on value updates.
 
-`pm_panel_inspector::v4_properties::V4Adapter` is the thin native model adapter. It registers
+`gs_panel_inspector::v4_properties::V4Adapter` is the thin native model adapter. It registers
 opaque handles, refuses stale selection/document handles, reads `FieldState`,
 plans absolute sets and property actions, and begins captured model gestures.
 The native driver streams `Inspector::edit_step` and `finish_edit`; selection or
@@ -118,7 +118,7 @@ No visual values or new interaction choices were made to fill them.
 
 | Decision                                                                                                   | Selecting rule                                   |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Kit components, pm-design references and neutral omissions where the kit cannot express the decided design | Design ownership, N1                             |
+| Kit components, gs-design references and neutral omissions where the kit cannot express the decided design | Design ownership, N1                             |
 | Model owns applicability, mixed deltas, ratios, exact values, typed command planning and caller provenance | N3; kernel single-writer architecture            |
 | Acknowledge binding registration before editing; capture gestures in Rust; retain actual host rejection    | N3/N8                                            |
 | No old panel, extension consumer or user data is removed                                                   | N4/N6; prune rule                                |
@@ -136,9 +136,9 @@ No registry/git package was upgraded. The workspace already includes `crates/*`.
 
 ```sh
 cd apps/native
-cargo test --locked -p pm-panel-inspector -p pm-surface -p pm-design
-cargo clippy --locked -p pm-panel-inspector --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-panel-inspector --check
+cargo test --locked -p gs-panel-inspector -p gs-surface -p gs-design
+cargo clippy --locked -p gs-panel-inspector --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-panel-inspector --check
 cd js/v4
 bun install --frozen-lockfile
 bun test

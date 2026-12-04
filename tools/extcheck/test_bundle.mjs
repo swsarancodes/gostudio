@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const [runner] = process.argv.slice(2);
 assert(runner, "Pass the native runner");
-const root = await mkdtemp("/tmp/pm-extcheck/bundle-test-");
+const root = await mkdtemp("/tmp/gs-extcheck/bundle-test-");
 try {
   const input = path.join(root, "input"),
     out = path.join(root, "output");
@@ -64,12 +64,12 @@ try {
         ),
         expressions: [
           "__compat.realm.kernel.commands.get('synthetic').run()",
-          "typeof PowermoveCompat.runtimeModules.svelte.mount",
-          "Array.isArray(PM.proj.markers)",
+          "typeof GoStudioCompat.runtimeModules.svelte.mount",
+          "Array.isArray(GS.proj.markers)",
           "__compat.dom.document.querySelector('input').value",
-          "(()=>{__compat.realm.history.do('Synthetic control update',()=>PM.proj.name='Synthetic changed');PowermoveCompat.runtimeModules.svelte.flushSync();return __compat.dom.document.querySelector('input').value})()",
-          "(()=>{const select=document.querySelector('select');select.value='0';select.dispatchEvent(new Event('change',{bubbles:true}));PowermoveCompat.runtimeModules.svelte.flushSync();return [PM.proj.name,document.querySelector('input').value,select.selectedIndex]})()",
-          "(()=>{__compat.realm.history.undo();PowermoveCompat.runtimeModules.svelte.flushSync();return [PM.proj.name,document.querySelector('input').value]})()",
+          "(()=>{__compat.realm.history.do('Synthetic control update',()=>GS.proj.name='Synthetic changed');GoStudioCompat.runtimeModules.svelte.flushSync();return __compat.dom.document.querySelector('input').value})()",
+          "(()=>{const select=document.querySelector('select');select.value='0';select.dispatchEvent(new Event('change',{bubbles:true}));GoStudioCompat.runtimeModules.svelte.flushSync();return [GS.proj.name,document.querySelector('input').value,select.selectedIndex]})()",
+          "(()=>{__compat.realm.history.undo();GoStudioCompat.runtimeModules.svelte.flushSync();return [GS.proj.name,document.querySelector('input').value]})()",
           "__compat.loader.dispose().then(()=>true)",
         ],
       }),

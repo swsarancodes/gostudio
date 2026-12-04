@@ -3,9 +3,9 @@
 stalls and memory (scale lane).
 
 Generate the project first (outputs stay out of git):
-  cargo run --release -p pm-kernel --features synthetic --example scale_project -- 5000 /private/tmp/scale-5000.pmv
+  cargo run --release -p gs-kernel --features synthetic --example scale_project -- 5000 /private/tmp/scale-5000.gsv
 then:
-  scale.py --binary $CARGO_TARGET_DIR/soak/powermove-native /private/tmp/scale-5000.pmv
+  scale.py --binary $CARGO_TARGET_DIR/soak/gostudio-native /private/tmp/scale-5000.gsv
 
 Launches the app in the background on a copy (soak.py's launcher), waits for
 the project to settle, then times --edits rounds of a move, a keyframe, a
@@ -27,7 +27,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--binary', type=Path, required=True)
     p.add_argument('--lane', default='w22-scale')
-    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/pm-w22-scale/scale'))
+    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/gs-w22-scale/scale'))
     p.add_argument('--edits', type=int, default=15)
     p.add_argument('--stall-ms', type=float, default=100)
     p.add_argument('--layer', default='L1000', help='a layer id of the open composition')
@@ -37,7 +37,7 @@ def main():
     a.scratch.mkdir(parents=True)
     project = a.scratch / a.project.name
     subprocess.run(['cp', '-c', str(a.project), str(project)], check=True)
-    app = soak.bundle(a.binary, Path.home() / 'Developer/pm-durable/gui' / a.lane, a.lane)
+    app = soak.bundle(a.binary, Path.home() / 'Developer/gs-durable/gui' / a.lane, a.lane)
     if soak.pids(app):
         sys.exit('the lane app is already running; quit it first')
     log = a.scratch / 'app.log'
@@ -53,7 +53,7 @@ def main():
                 break
             time.sleep(0.5)
         env = dict(**__import__('os').environ)
-        mcp = soak.Mcp(app / 'Contents/MacOS/powermove-native', profile, env)
+        mcp = soak.Mcp(app / 'Contents/MacOS/gostudio-native', profile, env)
         ok, value = mcp.tool('list_projects')
         project_id = value.get('currentProjectId') if ok and isinstance(value, dict) else None
         ok, value = mcp.tool('open_project', {'projectId': project_id})
@@ -92,7 +92,7 @@ def main():
     except (TimeoutError, RuntimeError, ValueError) as e:
         failures.append(f'{type(e).__name__}: {e}')
     finally:
-        subprocess.Popen(['osascript', '-e', f'tell application id "com.powermove.native.dev.{a.lane}" to quit'],
+        subprocess.Popen(['osascript', '-e', f'tell application id "io.goml.gostudio.native.dev.{a.lane}" to quit'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(40):
             if not soak.pids(app):
@@ -104,7 +104,7 @@ def main():
     text = log.read_text(errors='replace')
     events = {}
     for line in text.splitlines():
-        if line.startswith('PM_MAIN ') and '"open"' in line:
+        if line.startswith('GS_MAIN ') and '"open"' in line:
             v = json.loads(line[8:])
             events.setdefault(v['open'], v.get('ms'))
     stalls = [float(m) for m in re.findall(r'"stall_ms":([\d.]+)', text)]

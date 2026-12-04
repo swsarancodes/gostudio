@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { layer3DProperties } from './layers';
 
 /** The scene is project data, never executable code or a live Three.js object. */
-export const SCENE3D_DEFINITION = 'powermove.3d.scene';
+export const SCENE3D_DEFINITION = 'gostudio.3d.scene';
 const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const num = (min = -100_000, max = 100_000) => z.number().finite().min(min).max(max);

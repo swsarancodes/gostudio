@@ -1,9 +1,9 @@
 # RFC 11: The Blender job protocol, snapshot, and surface format
 
-Status: draft, version 0. Module: `pm_protocol::blender` (plus
+Status: draft, version 0. Module: `gs_protocol::blender` (plus
 `EngineFact::BlenderResult` in `patch`). Gates Phase 2; freezes when
 Phase 3a starts (Blender surface compositing is a Phase 3a item; S7 informs
-it). Owner: 3D (`pm-blender`), with Engine and platform for host services
+it). Owner: 3D (`gs-blender`), with Engine and platform for host services
 (Blender supervision, contract 14).
 
 ## Purpose
@@ -14,8 +14,8 @@ one Blender render per 3D layer per motion-blur sample through one worker,
 in 8-bit PNG, and any edit during an export invalidates prepared frames
 (appendix A items 26, 31, 34). In the engine:
 
-- the **job engine** builds Blender snapshots from `pm-eval` and
-  `pm-geom3d`, verified equal to today's `renderSnapshot` output
+- the **job engine** builds Blender snapshots from `gs-eval` and
+  `gs-geom3d`, verified equal to today's `renderSnapshot` output
   (section 25, the Blender snapshots class);
 - **host services** run them in a supervised Blender worker with a scrubbed
   environment, and return one **surface** per layer, frame, shutter sample,
@@ -59,7 +59,7 @@ in 8-bit PNG, and any edit during an export invalidates prepared frames
    premultiplies on input (contract 3, `import_blender_surface`).
 2. **The worker runs least-privileged** (section 19, security):
    `--background --factory-startup --disable-autoexec --offline-mode`
-   (the Powermove worker still runs through `--python`), a scrubbed
+   (the goStudio worker still runs through `--python`), a scrubbed
    environment instead of main's full environment (appendix A item 29),
    scratch `BLENDER_USER_*` directories, and external texture paths packed
    or reported at import.
@@ -121,7 +121,7 @@ host would reject what a newer engine sends.
   item 39); the PNG compression level for "fast compression"
   (`PinnedOutput::compression_percent` is `None` until S7 measures write
   cost).
-- **Blender snapshot parity (section 25):** that `pm-blender` snapshots
+- **Blender snapshot parity (section 25):** that `gs-blender` snapshots
   equal today's `renderSnapshot` output for every 3D corpus frame (preview
   and final, every shutter sample, nested compositions). The harness is
   built against `SnapshotEncoding::RenderSnapshotJsonV1`.
@@ -167,7 +167,7 @@ types are used. Design notes: `docs/engine/blender.md`.
    `BlenderAsset` has a `mediaRead` handle for its asset. A finished
    surface is `<hex key>.png` in the area.
 3. **Hashes.** `worker_script_hash` is SHA-256 of
-   `engine/crates/pm-blender/worker/worker.py`; host services refuse any
+   `engine/crates/gs-blender/worker/worker.py`; host services refuse any
    other. Asset hashes are SHA-256 of the bytes. Surface keys are BLAKE3 of
    `SurfaceKey::key_bytes`.
 4. **The answer marks the end.** `blenderRender` is answered `ack` after
@@ -184,7 +184,7 @@ types are used. Design notes: `docs/engine/blender.md`.
 7. **Pinned output additions.** Compression 15 (S7's fast compression),
    metadata stamps off (byte-stable files, S7 defect 7), and the resolved
    device in the manifest. `PINNED_OUTPUT.compression_percent` stays `None`
-   in `pm_protocol` (not on the wire); pm-blender's worker script is the
+   in `gs_protocol` (not on the wire); gs-blender's worker script is the
    authority.
 8. **Batching.** `batch_layers` is set: S7 measured equal surfaces, and the
    lane's test reproduces it with the pinned worker.

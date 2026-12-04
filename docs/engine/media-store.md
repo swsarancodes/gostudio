@@ -28,7 +28,7 @@ Layout under `<userData>/Media Store` (owner-only, 0700):
 - `keys/<sha256(key)>.json`: a renderer storage key (`media:v2:<size>:<sha>`,
   its `:poster` and `:preview…` keys, `rendition:<BLAKE3 of the original>`
   for browser renditions, or a bare asset id from old projects) → `{ key, hash, size, type, revision, at, source }`.
-  `revision` is the PMV4 storage revision (the hash unless the writer named
+  `revision` is the GSV4 storage revision (the hash unless the writer named
   one), so Save reuses ranges for unchanged media. `source` says where the
   bytes came from: `import`, `stream`, `indexeddb`, `project`, `rendition`.
 - `tmp/`: partial writes, removed at launch.
@@ -46,7 +46,7 @@ Clear…) or 5c.
 verified against the official implementation's digests on the standard
 test-vector input (byte i = i mod 251) for 39 lengths from 0 to 4 MiB, under
 any split of the input and at any alignment. It gives the same digest as
-`pm-media::hash` (the `blake3` crate). Main does not load an engine addon
+`gs-media::hash` (the `blake3` crate). Main does not load an engine addon
 for it.
 
 `main/media-store/hasher.ts` hashes files off main's thread on a pool of
@@ -55,7 +55,7 @@ idle). A file larger than 16 MiB is split into 16 MiB segments; each
 segment that does not hold the last byte is a complete BLAKE3 subtree whose
 chaining value a worker computes, and the tail is hashed after them with
 the chaining values pushed in order, so the digest equals a single-threaded
-hash. As in `pm-media`, a file whose size or modification time is still
+hash. As in `gs-media`, a file whose size or modification time is still
 moving is waited on (1 s quiet for imports, 0 for the store's own files),
 and a file that changes while it is hashed is hashed again (three
 attempts). Measured single-threaded in Node 24 on the M4 Max: 520 to 531
@@ -63,7 +63,7 @@ MiB/s (three 256 MiB runs).
 
 ## Importing
 
-`PM.MediaStore` keeps its shape; `media/host-media-store.ts` wraps it
+`GS.MediaStore` keeps its shape; `media/host-media-store.ts` wraps it
 (installed right after `core/media`).
 
 - **Copy into project.** A picked or dropped file with a native path is
@@ -193,7 +193,7 @@ project) reads the stored copy: content identity, not location, names it.
 
 ## Project files
 
-- **Desktop Save (PMV4).** Linked assets are records without bytes in the
+- **Desktop Save (GSV4).** Linked assets are records without bytes in the
   index (`linked: [{ id, hash, size, path, type }]`; older readers ignore
   the field). Media in the store is named by hash (`SaveMedia.stored`) and
   main copies it from the store into the transaction file itself at finish,
@@ -201,7 +201,7 @@ project) reads the stored copy: content identity, not location, names it.
   revision as before; the save keeps the user's file mode and all of
   `ProjectSave`'s durability (sibling transaction file, fsync, verified
   publish).
-- **Export › Project and agent `save_project` (PMV3)** embed every linked
+- **Export › Project and agent `save_project` (GSV3)** embed every linked
   original. In the exported document those assets become copied assets
   (`storage` and `link` removed, `contentHash` and `sourcePath` kept) and
   the engine stamp is recomputed, so the file is self-contained and opens
@@ -212,20 +212,20 @@ project) reads the stored copy: content identity, not location, names it.
   progress moves; reads go through that window's own project reader,
   `save.ts readProjectRangeFor`). The object is committed only when the
   bytes main read, and the copy read back from disk, match the SHA-256
-  the PMV4 index records (PMV3 ranges, which record none, are compared
+  the GSV4 index records (GSV3 ranges, which record none, are compared
   with the bytes main read), and it is named by its BLAKE3. Records say
   `source: "project"`. An upload may finish without naming its BLAKE3 or
   a SHA-256 only when main read at least one chunk and the page sent none;
   an empty range has nothing for main to read and goes through the page.
   A range main cannot copy falls back to the page
-  (`PM.MediaStore.put`, streamed and verified by BLAKE3); a checksum
+  (`GS.MediaStore.put`, streamed and verified by BLAKE3); a checksum
   mismatch fails the open. The page path it replaces was not measured.
   The measurement is committed as an opt-in test
   (`src/main/media-store/project-range.measure.test.ts`): it drives the
   real IPC handlers over a generated project file and prints seconds per
   GiB and the longest event-loop stall in main:
-  `PM_MEDIA_STORE_MEASURE=1 npx vitest run src/main/media-store/project-range.measure.test.ts`
-  (`PM_MEDIA_STORE_MEASURE_MIB`, default 1024; `PM_MEDIA_STORE_MEASURE_RUNS`,
+  `GS_MEDIA_STORE_MEASURE=1 npx vitest run src/main/media-store/project-range.measure.test.ts`
+  (`GS_MEDIA_STORE_MEASURE_MIB`, default 1024; `GS_MEDIA_STORE_MEASURE_RUNS`,
   default 3). Measured with it on 2026-10-14 (M4 Max, built
   hash worker pool, 1 GiB, three runs, `nice -n 15` while another
   worktree's Electron and a Rust build were running): 2.07 to 2.22 s per
@@ -266,7 +266,7 @@ project) reads the stored copy: content identity, not location, names it.
   them embeds the originals, so a release that predates renditions (and
   has no media store to convert from) cannot display those assets; the
   engine switch the plan requires is within one build. With the flag off, boot, tabs, the
-  Projects screen, opening a file, and `pm-open-project` refuse a stamped
+  Projects screen, opening a file, and `gs-open-project` refuse a stamped
   project with "This project uses the new engine. Turn on Use New Engine to
   open it."
 - Copied media round-trips on → off → on: with the flag off, IndexedDB
@@ -320,7 +320,7 @@ contained, and they have no access to this IPC.
 |---|---|
 | BLAKE3 vectors, splits, subtrees | `vitest run src/shared/blake3.test.ts` |
 | Hashing, store, classification, relink, service, handles, IPC, project ranges, still and video conversion, converting uploads | `vitest run src/main/media-store` |
-| PMV4 stored and linked records | `vitest run src/main/project-save.test.ts` |
+| GSV4 stored and linked records | `vitest run src/main/project-save.test.ts` |
 | Renderer store, decisions, bindings, content identity | `vitest run src/renderer/src/media/host-media-store.test.ts` |
 | Identity matching (fingerprint vs content hash) | `vitest run src/renderer/src/legacy/core/media.test.ts` |
 | Save, export embedding, opening ranges | `vitest run src/renderer/src/legacy/core/project-file.test.ts` |
@@ -329,8 +329,8 @@ contained, and they have no access to this IPC.
 | Settings row | `vitest run src/renderer/src/legacy/ui/project-settings.test.ts` |
 | The gate scenarios in the app | `playwright test e2e/media-store.spec.ts --workers=1` |
 
-Measured on 2026-10-13 (M4 Max, release `pm_node.node` and
-`pm_bridge.node` built in the worktree, hidden Electron under the machine
+Measured on 2026-10-13 (M4 Max, release `gs_node.node` and
+`gs_bridge.node` built in the worktree, hidden Electron under the machine
 lock, `--workers=1`): `e2e/media-store.spec.ts`, 8 of 8, passes in 31 s.
 Re-measured on 2026-10-14 after merging the wave 3 render lane: the eight
 unit files above, 99 tests, pass, as do `src/main/agent-tools` (85) and

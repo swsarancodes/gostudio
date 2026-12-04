@@ -1,5 +1,5 @@
 mod support;
-use pm_native_migrate::{
+use gs_native_migrate::{
     indexeddb,
     leveldb::Database,
     local_storage,
@@ -58,12 +58,12 @@ fn local_storage_exports_all_keys_origins_and_both_string_encodings() {
     assert!(
         entries
             .iter()
-            .any(|e| e.key == "pm.easing.library.v1" && e.json.is_some())
+            .any(|e| e.key == "gs.easing.library.v1" && e.json.is_some())
     );
     assert!(
         entries
             .iter()
-            .any(|e| e.key == "powermove:native-evaluator" && e.value == "audit")
+            .any(|e| e.key == "gostudio:native-evaluator" && e.value == "audit")
     );
 }
 #[test]
@@ -188,7 +188,7 @@ fn snapshot_rejects_symlinks_overlapping_output_and_insufficient_space() {
     fs::remove_file(source.join("unsafe.log")).unwrap();
     // Space is demanded up front only for bytes a copy must write: on one APFS
     // volume the snapshot is a clone, so this check applies off APFS only.
-    if !pm_native_migrate::snapshot::clone_volume(&source, t.path()) {
+    if !gs_native_migrate::snapshot::clone_volume(&source, t.path()) {
         let f = fs::File::create(source.join("999999.log")).unwrap();
         f.set_len(1_000_000_000_000).unwrap();
         assert_error(

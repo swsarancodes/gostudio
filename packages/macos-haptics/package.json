@@ -1,8 +1,8 @@
 {
-  "name": "@powermove/macos-haptics",
+  "name": "@gostudio/macos-haptics",
   "version": "1.0.0",
   "private": true,
-  "description": "Minimal macOS alignment haptics for Powermove.",
+  "description": "Minimal macOS alignment haptics for goStudio.",
   "main": "index.cjs",
   "types": "index.d.ts",
   "scripts": {

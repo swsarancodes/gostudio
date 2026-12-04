@@ -174,7 +174,7 @@ export function ViewerPanel({
       {m.studio && m.studio.hasScene !== false && !source ? (
         <PopUpButton
           id="viewer.studio.tier"
-          data-pm-variant="inline"
+          data-gs-variant="inline"
           binding="viewer.studio.tier"
           label={`3D preview, ${tierLabel}`}
           title={
@@ -193,7 +193,7 @@ export function ViewerPanel({
       ) : null}
       <PopUpButton
         id="viewer.channels"
-        data-pm-variant="inline"
+        data-gs-variant="inline"
         binding="viewer.channels"
         label={`Channels, ${channelViews.find((c) => c.v === channels)?.label ?? "RGB"}`}
         title="Channels"
@@ -222,7 +222,7 @@ export function ViewerPanel({
       ) : (
         <PopUpButton
           id="viewer.zoom"
-          data-pm-variant="inline"
+          data-gs-variant="inline"
           binding="viewer.zoom"
           label={`Zoom, ${m.fit ? "Fit, " : ""}${percent(m.shownZoom)} percent`}
           title="Zoom"
@@ -252,7 +252,7 @@ export function ViewerPanel({
       )}
       <PopUpButton
         id="viewer.quality"
-        data-pm-variant="inline"
+        data-gs-variant="inline"
         binding="viewer.quality"
         label={`Preview resolution, ${m.quality === "auto" ? `Auto${effective ? `, currently ${spoken(effective)}` : ""}` : resolutionTitle(m)}`}
         title="Preview Resolution"
@@ -445,7 +445,7 @@ export function ViewerPanel({
         // centred on the panel.
         <div
           id="viewer.bar"
-          data-pm-slot="header"
+          data-gs-slot="header"
           style={{
             ...row,
             height: token("metrics.header"),
@@ -684,7 +684,7 @@ export function ViewerPanel({
         state={{ interaction: state.host.interaction }}
         metadata={{
           // DESIGN-TODO(opus): map spec geometry/keylines/opacity to named
-          // pm-design tokens; the kit has no viewer canvas/overlay recipe yet.
+          // gs-design tokens; the kit has no viewer canvas/overlay recipe yet.
           frame: state.host.frame,
           source,
           presentation: state.host.presentation,

@@ -13,7 +13,7 @@ impl Scratch {
     fn new() -> Result<Self, String> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = checked(std::fs::canonicalize(std::env::temp_dir()))?.join(format!(
-            "pm-acceptance-worker-{}-{}",
+            "gs-acceptance-worker-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -57,7 +57,7 @@ pub fn check(id: &str) -> Option<Check> {
     })
 }
 fn entry() -> Check {
-    use pm_services::{
+    use gs_services::{
         entrypoints::*,
         error::{Result, ServiceError, ServiceErrorCode},
     };
@@ -88,9 +88,9 @@ fn entry() -> Check {
         }
     }
     let mut queue = EntryQueue::default();
-    checked(queue.push_file("/synthetic/First.PMV".into()))?;
-    checked(queue.push_file("/synthetic/First.PMV".into()))?;
-    checked(queue.push_file("/synthetic/Second.pmv".into()))?;
+    checked(queue.push_file("/synthetic/First.GSV".into()))?;
+    checked(queue.push_file("/synthetic/First.GSV".into()))?;
+    checked(queue.push_file("/synthetic/Second.gsv".into()))?;
     let mut host = Host {
         fail: true,
         ..Default::default()
@@ -102,25 +102,25 @@ fn entry() -> Check {
     assert_eq!(
         host.paths,
         vec![
-            PathBuf::from("/synthetic/First.PMV"),
-            PathBuf::from("/synthetic/Second.pmv")
+            PathBuf::from("/synthetic/First.GSV"),
+            PathBuf::from("/synthetic/Second.gsv")
         ]
     );
     assert_eq!(queue.pending(), (0, 0));
-    assert!(queue.push_file("relative.pmv".into()).is_err());
+    assert!(queue.push_file("relative.gsv".into()).is_err());
     Ok(())
 }
 fn storage() -> Check {
     #[cfg(test)]
     let _process_gate = crate::FIXTURE_PROCESS_GATE.lock().unwrap();
-    use pm_services::storage::ServiceStorage;
+    use gs_services::storage::ServiceStorage;
     let scratch = Scratch::new()?;
     let root = scratch.0.join("services");
     let value = json!({"unknown":{"values":[null,true,1.23456789012345]},"extension":"authored"});
     let mut storage = checked(ServiceStorage::open(&root))?;
     assert!(ServiceStorage::open(&root).is_err());
     checked(storage.set("ext.synthetic", value.clone()))?;
-    let first = checked(storage.backup("project", &b"synthetic PMV bytes"[..]))?;
+    let first = checked(storage.backup("project", &b"synthetic GSV bytes"[..]))?;
     checked(storage.archive_setting("ext.synthetic"))?;
     assert_eq!(checked(storage.setting("ext.synthetic"))?, None);
     drop(storage);
@@ -133,7 +133,7 @@ fn storage() -> Check {
     Ok(())
 }
 fn tasks() -> Check {
-    use pm_promedia::tasks::*;
+    use gs_promedia::tasks::*;
     let mut tasks = BackgroundTasks::default();
     let spec = TaskSpec {
         title: "Synthetic footage".into(),
@@ -164,7 +164,7 @@ fn tasks() -> Check {
     Ok(())
 }
 fn archive() -> Check {
-    use pm_promedia::storage::*;
+    use gs_promedia::storage::*;
     let scratch = Scratch::new()?;
     let settings = StorageSettings {
         locations: [
@@ -211,7 +211,7 @@ fn archive() -> Check {
     Ok(())
 }
 fn proxy() -> Check {
-    use pm_promedia::media::*;
+    use gs_promedia::media::*;
     let info = MediaInfo {
         width: 1920,
         height: 1080,
@@ -288,7 +288,7 @@ fn proxy() -> Check {
     Ok(())
 }
 fn cache() -> Check {
-    use pm_promedia::cache::*;
+    use gs_promedia::cache::*;
     let scratch = Scratch::new()?;
     let root = scratch.0.join("renders");
     let key = RenderKey {
@@ -315,7 +315,7 @@ fn cache() -> Check {
     Ok(())
 }
 fn raster() -> Check {
-    use pm_recorder::*;
+    use gs_recorder::*;
     let mut canvas = checked(Canvas::new(17, 2, 1))?;
     checked(canvas.set_fill_color("#ff0000"))?;
     checked(canvas.fill_rect(0., 0., 1., 1.))?;
@@ -343,7 +343,7 @@ fn raster() -> Check {
     Ok(())
 }
 fn remote() -> Check {
-    use pm_remote_dom::{protocol::*, *};
+    use gs_remote_dom::{protocol::*, *};
     struct Queue<T> {
         values: Vec<T>,
         full: bool,
@@ -425,7 +425,7 @@ pub fn admit_remote_evidence(
     evidence: serde_json::Value,
     deliver: impl FnOnce(serde_json::Value) -> Result<serde_json::Value, String>,
 ) -> Check {
-    use pm_remote_dom::{protocol::*, *};
+    use gs_remote_dom::{protocol::*, *};
     let batches: Vec<Batch> = checked(serde_json::from_value(evidence["batches"].clone()))?;
     assert_eq!(batches.len(), 1);
     let mut router = checked(Router::new(batches[0].session.clone(), Limits::default()))?;
@@ -467,7 +467,7 @@ pub fn admit_remote_evidence(
     Ok(())
 }
 fn surface() -> Check {
-    use pm_surface::{binding::*, *};
+    use gs_surface::{binding::*, *};
     #[derive(Default)]
     struct Sink {
         values: Vec<Edit>,
@@ -522,7 +522,7 @@ fn surface() -> Check {
     Ok(())
 }
 fn store_view() -> Check {
-    use pm_store_host::{identity::*, view::*};
+    use gs_store_host::{identity::*, view::*};
     let id = checked(ExtensionId::new("synthetic-ext"))?;
     let identity = checked(DataStoreIdentity::new("synthetic-profile", id.clone()))?;
     let token = ViewToken {

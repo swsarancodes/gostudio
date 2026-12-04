@@ -33,7 +33,7 @@ options.vnode = (vnode: VNode) => {
         throw new TypeError("Native surfaces do not accept HTML");
       if (value !== undefined) json(value);
       // Prevent Preact's DOM property names/style/false-attribute rules from changing native data.
-      const name = key === "value" || key.startsWith("pm:") ? key : `pm:${key}`;
+      const name = key === "value" || key.startsWith("gs:") ? key : `gs:${key}`;
       props[name] = value === "" ? EMPTY_STRING : value;
     }
   }

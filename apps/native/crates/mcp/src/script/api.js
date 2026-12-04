@@ -1,4 +1,4 @@
-// The `pm` library a script edits with (declared in api.d.ts). Each function
+// The `gs` library a script edits with (declared in api.d.ts). Each function
 // is one host tool call, made with the same access, revision and Undo rules
 // as a direct call. `__registry` and `__help` are prepended by the host.
 "use strict";
@@ -56,7 +56,7 @@
   const effectInfo = (id) => REG.effects.find((e) => e.id === id);
   const transitionInfo = (id) => REG.transitions.find((t) => t.id === id);
   const unknownEffect = (id) =>
-    fail(`No effect "${id}". Did you mean ${near(id, REG.effects.map((e) => e.id)).map((v) => JSON.stringify(v)).join(", ")}? pm.effects.list() lists them all.`);
+    fail(`No effect "${id}". Did you mean ${near(id, REG.effects.map((e) => e.id)).map((v) => JSON.stringify(v)).join(", ")}? gs.effects.list() lists them all.`);
   const unknownTransition = (id) =>
     fail(`No transition "${id}". Installed: ${REG.transitions.map((t) => JSON.stringify(t.id)).join(", ")}.`);
 
@@ -84,7 +84,7 @@
     }
     return { values, inputs };
   };
-  const instanceOf = (e) => ("effect" in e && "layer" in e ? { layer: e.layer, id: e.id } : fail("Pass an effect from pm.effects.add or pm.effects.on."));
+  const instanceOf = (e) => ("effect" in e && "layer" in e ? { layer: e.layer, id: e.id } : fail("Pass an effect from gs.effects.add or gs.effects.on."));
   const ease = (e) => e;
   // A checked MediaSource (see `checkArgs`) as tool arguments.
   const source = (s) => ("asset" in s ? { assetId: s.asset } : { layerId: s.clip });
@@ -287,7 +287,7 @@
     const [a, b] = range;
     if (!(b > a)) fail(`A range needs start < end; got [${a}, ${b}].`);
     const ss = sentencesOf(wlist);
-    if (!ss.length) fail("No words to snap to: transcribe the media first (pm.media.transcribe).");
+    if (!ss.length) fail("No words to snap to: transcribe the media first (gs.media.transcribe).");
     const nearest = (list, f) => list.reduce((best, s) => (f(s) < f(best) ? s : best));
     const first = ss.find((s) => s.start >= a - 1) ?? nearest(ss, (s) => Math.abs(s.start - a));
     const later = ss.filter((s) => s.end > first.start);
@@ -311,9 +311,9 @@
   const noted = (ranges, o) => ranges.map((r, i) => {
     const n = Array.isArray(r) ? {} : (r ?? {});
     const [s, e] = Array.isArray(r) ? r : [n.start, n.end];
-    if (typeof s !== "number" || typeof e !== "number") fail(`pm.timeline.cut: range ${i} needs start and end seconds ([start, end] or { start, end, kind, reason }).`);
+    if (typeof s !== "number" || typeof e !== "number") fail(`gs.timeline.cut: range ${i} needs start and end seconds ([start, end] or { start, end, kind, reason }).`);
     const kind = n.kind ?? o?.kind;
-    if (kind !== undefined && !CUT_KINDS.includes(kind)) fail(`pm.timeline.cut: kind is one of ${CUT_KINDS.join(", ")}; got "${kind}".`);
+    if (kind !== undefined && !CUT_KINDS.includes(kind)) fail(`gs.timeline.cut: kind is one of ${CUT_KINDS.join(", ")}; got "${kind}".`);
     const check = n.check ?? o?.check;
     const note = {};
     if (kind !== undefined) note.kind = kind;
@@ -347,17 +347,17 @@
     clear: () => void stateCall({ op: "clear" }),
   });
 
-  // Session-local tracking (best-effort through pm.state when room allows)
-  // for duck base gains and music beds placed via pm.audio.bed.
+  // Session-local tracking (best-effort through gs.state when room allows)
+  // for duck base gains and music beds placed via gs.audio.bed.
   const safeStateGet = (k) => {
     try { return stateApi.get(k); } catch { return undefined; }
   };
   const safeStateSet = (k, v) => {
-    try { stateApi.set(k, v); } catch { /* ignore if user filled pm.state */ }
+    try { stateApi.set(k, v); } catch { /* ignore if user filled gs.state */ }
   };
 
   // Run-time argument checks: TypeScript's types end at `as any` and at ids
-  // read from text, so every id and MediaSource a pm function takes is
+  // read from text, so every id and MediaSource a gs function takes is
   // checked before its tool call. A wrong shape names the function, the
   // parameter, what it expects and what it got (shape only, never values).
   const shape = (v, deep = true) => {
@@ -370,14 +370,14 @@
   };
   const isId = (v) => typeof v === "string" && v.length > 0;
   const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-  // The objects pm hands out, recognised by their own fields.
+  // The objects gs hands out, recognised by their own fields.
   const isLayerObj = (v) => isObj(v) && isId(v.id) && typeof v.type === "string" && "start" in v;
   const isMediaObj = (v) => isObj(v) && isId(v.id) && "kind" in v && "usedBy" in v;
   const isCompObj = (v) => isObj(v) && isId(v.id) && typeof v.open === "boolean" && "fps" in v;
   const EXPECT = {
-    layer: "LayerId (a string from pm.layers.list())",
-    media: "MediaId (a string from pm.media.list())",
-    composition: "CompositionId (a string from pm.compositions.list())",
+    layer: "LayerId (a string from gs.layers.list())",
+    media: "MediaId (a string from gs.media.list())",
+    composition: "CompositionId (a string from gs.compositions.list())",
     source: "{ asset: MediaId } or { clip: LayerId }",
   };
   const badArg = (where, kind, v) => fail(`${where}: expected ${EXPECT[kind]}, got ${shape(v)}.`);
@@ -407,9 +407,9 @@
     return Object.freeze(o);
   };
 
-  // Builds a lexically scoped `pm` handle bound to `compId` (null = open comp).
+  // Builds a lexically scoped `gs` handle bound to `compId` (null = open comp).
   // No mutable global scope: safe under concurrent `Promise.all`.
-  const makePm = (compId) => {
+  const makeGs = (compId) => {
     const scoped = (tool, args) =>
       compId !== null
         && REG.compositionTools.includes(tool)
@@ -531,7 +531,7 @@
         id: instance,
         layer: layerId,
         effect,
-        set: (params, options) => pm.effects.set(h, params, options),
+        set: (params, options) => gs.effects.set(h, params, options),
         animate: async (param, keys) => {
           const info = effectInfo(effect);
           if (info && !info.params.some((p) => p.key === param)) {
@@ -539,7 +539,7 @@
           }
           await one({ type: "replace_keyframes", target: layerId, path: `${instance}.${param}`, keyframes: local(layerId, keys.map((k) => ({ time: k.time, value: k.value, ...(k.ease !== undefined ? { ease: k.ease } : {}) }))) });
         },
-        remove: () => pm.effects.remove(h),
+        remove: () => gs.effects.remove(h),
       };
       return Object.freeze(h);
     };
@@ -562,7 +562,7 @@
         const [heard, said, perceived] = await Promise.all([
           sound ? parallel("media_waveform", { assetId: m.id, image: false }).catch(() => null) : Promise.resolve(null),
           sound && o.transcript !== false
-            ? (async () => { try { return await pm.media.transcribe({ asset: m.id }); } catch { return null; } })()
+            ? (async () => { try { return await gs.media.transcribe({ asset: m.id }); } catch { return null; } })()
             : Promise.resolve(null),
           sound && o.dialogue ? settled("transcribe_media", { assetId: m.id, perceive: "dialogue" }) : Promise.resolve(null),
         ]);
@@ -624,9 +624,9 @@
 
     const duck = async (music, o) => {
       const clip = strips().find((x) => x.id === music) ?? fail(`No layer "${music}".`);
-      if (clip.type !== "audio") fail(`${clip.name} is not an audio layer; pm.audio.bed places music as one, or pm.timeline.separateAudio splits a clip's sound off.`);
+      if (clip.type !== "audio") fail(`${clip.name} is not an audio layer; gs.audio.bed places music as one, or gs.timeline.separateAudio splits a clip's sound off.`);
       const depth = o.depth ?? 8, attack = o.attack ?? 0.25, release = o.release ?? 0.6;
-      const level = (await pm.layers.get(music)).properties.find((p) => p.path === "c.gain");
+      const level = (await gs.layers.get(music)).properties.find((p) => p.path === "c.gain");
       const baseKey = `__duck_base:${currentCompId()}:${music}`;
       let base;
       if (level && level.keyframes.length) {
@@ -649,8 +649,8 @@
       }
       if (!dips.length) {
         if (level && level.keyframes.length) {
-          await pm.keyframes.set(music, "c.gain", []);
-          await pm.properties.set(music, "c.gain", base, { mode: "static" });
+          await gs.keyframes.set(music, "c.gain", []);
+          await gs.properties.set(music, "c.gain", base, { mode: "static" });
         }
         return { dips: 0 };
       }
@@ -675,7 +675,7 @@
           kept.push({ time: k.time, value: k.value });
         }
       }
-      await pm.keyframes.set(music, "c.gain", kept.map((k) => ({ time: Number(k.time.toFixed(3)), value: k.value })));
+      await gs.keyframes.set(music, "c.gain", kept.map((k) => ({ time: Number(k.time.toFixed(3)), value: k.value })));
       return { dips: dips.length };
     };
 
@@ -708,18 +708,18 @@
             time: k.time,
             value: Number(Math.min(4, Math.max(0, (typeof k.value === "number" ? k.value : 1) * factor)).toFixed(4)),
           }));
-          await pm.keyframes.set(d.id, path, scaled);
+          await gs.keyframes.set(d.id, path, scaled);
         } else {
           const cur = typeof prop?.value === "number" ? prop.value : 1;
           const next = Number(Math.min(4, Math.max(0, cur * factor)).toFixed(4));
-          await pm.properties.set(d.id, path, next, { mode: "static" });
+          await gs.properties.set(d.id, path, next, { mode: "static" });
         }
       }
     };
 
     const mixLoudness = async (o = {}) => {
       if (o.composition !== undefined && o.composition !== compId) {
-        return pm.compositions.with(o.composition, (p) => p.audio.mixLoudness({ ...o, composition: undefined }));
+        return gs.compositions.with(o.composition, (p) => p.audio.mixLoudness({ ...o, composition: undefined }));
       }
       let measured = await measureMix(o);
       if (o.target === undefined) return measured;
@@ -749,7 +749,7 @@
     };
 
     const reframe = async (id) => {
-      const l = await pm.layers.get(id);
+      const l = await gs.layers.get(id);
       if (l.type !== "video" && l.type !== "image") fail(`${l.name} is a ${l.type} layer; reframe fills the frame with a video or image clip.`);
       const s = call("get_project_state", { layerLimit: 1, propertyLimit: 1, keyframeLimit: 0, cueLimit: 0 }).composition;
       const [W, H] = [s.width, s.height];
@@ -849,7 +849,7 @@
     const TRANSFORM = ["scale.x", "scale.y", "position.x", "position.y"];
     const WORD_KINDS = ["filler", "retake", "aside", "other"];
     const measureQuiet = (asset, start, end) =>
-      pm.media.waveform({ asset }, { start: Math.max(0, start), end, levels: true, minSilence: 0.3 })
+      gs.media.waveform({ asset }, { start: Math.max(0, start), end, levels: true, minSilence: 0.3 })
         .then((w) => (w.levels ? quietOf(w.levels) : "no levels came back"), (e) => String(e?.message ?? e));
     const tighten = async (clipId, o = {}) => {
       const fps = call("get_timeline", { limit: 1 }).fps ?? 30;
@@ -867,7 +867,7 @@
       const fmt = (x) => Number(x.toFixed(3));
       const sec = (x) => Number(x.toFixed(1));
       const [heard, measured] = await Promise.all([
-        o.transcript?.words ?? pm.media.transcribe({ asset: s.assetId }).then((t) => t.words),
+        o.transcript?.words ?? gs.media.transcribe({ asset: s.assetId }).then((t) => t.words),
         o.audio === false ? null : measureQuiet(s.assetId, sourceIn - 1, sourceOut + 1),
       ]);
       const q = measured && typeof measured === "object" ? measured : null;
@@ -1077,10 +1077,10 @@
           const enc = encodings.get(clip.assetId);
           if (enc.log) {
             const [gamut, transfer] = LOG[enc.log];
-            await pm.effects.add(id, "colorSpaceTransform", { inputGamut: GAMUT[enc.primaries] ?? gamut, inputTransfer: transfer, outputGamut: 0, outputTransfer: 0, toneMapping: enc.log === "appleLog" ? 7 : 6 });
+            await gs.effects.add(id, "colorSpaceTransform", { inputGamut: GAMUT[enc.primaries] ?? gamut, inputTransfer: transfer, outputGamut: 0, outputTransfer: 0, toneMapping: enc.log === "appleLog" ? 7 : 6 });
           }
         }
-        added.push(await pm.effects.add(id, "colorWheels", params));
+        added.push(await gs.effects.add(id, "colorWheels", params));
       }
       return added;
     };
@@ -1089,14 +1089,14 @@
       const comp = call("get_timeline", { limit: 1 }).duration;
       const m = media().find((x) => x.id === music) ?? fail(`No media asset "${music}".`);
       const length = Math.min(m.duration ?? comp, comp);
-      let layerId = needId(video({ operation: "insert", assetId: music, from: 0, sourceIn: 0, duration: length }).layerId, "pm.audio.bed");
+      let layerId = needId(video({ operation: "insert", assetId: music, from: 0, sourceIn: 0, duration: length }).layerId, "gs.audio.bed");
       const placed = strips().find((x) => x.id === layerId);
       if (placed?.type === "video" && !placed.embeddedAudio) {
         await one({ type: "delete_layers", targets: [layerId] });
         fail(`${m.name} has no sound to use as a music bed.`);
       }
       if (placed?.type === "video") {
-        const sound = needId(video({ operation: "separate_audio", layerId }).audioId, "pm.timeline.separateAudio");
+        const sound = needId(video({ operation: "separate_audio", layerId }).audioId, "gs.timeline.separateAudio");
         await one({ type: "delete_layers", targets: [layerId] });
         layerId = sound;
       }
@@ -1122,7 +1122,7 @@
       const [W, H] = [s.width, s.height];
       const short = Math.min(W, H);
       const at = o.at ?? 0, duration = o.duration ?? (o.kind === "lowerThird" ? 5 : 3.5);
-      const fade = (id, peak) => pm.keyframes.set(id, "opacity", [
+      const fade = (id, peak) => gs.keyframes.set(id, "opacity", [
         { time: at, value: 0, ease: "easeOut" }, { time: at + 0.4, value: peak },
         { time: at + duration - 0.4, value: peak, ease: "easeIn" }, { time: at + duration, value: 0 },
       ]);
@@ -1134,10 +1134,10 @@
         const barH = Math.round(size * (o.subtitle ? 2.4 : 1.6));
         const top = Math.round(H * 0.62);
         const barW = Math.round(Math.min(W - margin * 2, Math.max(content.length, (o.subtitle ?? "").length * 0.6) * size * 0.62 + size * 2));
-        const bar = await pm.layers.add("solid", { name: `Lower third bar: ${content}`, start: at, duration, properties: { "c.w": barW, "c.h": barH, "c.color": o.accent ?? "#0B1F3A", "position.x": margin, "position.y": top } });
-        const txt = await pm.text.add(content, { name: `Lower third: ${content}`, start: at, duration, x: margin + size * 0.6, y: top + size * 1.15, size, weight: 700, color, align: "left", ...(o.font ? { font: o.font } : {}) });
+        const bar = await gs.layers.add("solid", { name: `Lower third bar: ${content}`, start: at, duration, properties: { "c.w": barW, "c.h": barH, "c.color": o.accent ?? "#0B1F3A", "position.x": margin, "position.y": top } });
+        const txt = await gs.text.add(content, { name: `Lower third: ${content}`, start: at, duration, x: margin + size * 0.6, y: top + size * 1.15, size, weight: 700, color, align: "left", ...(o.font ? { font: o.font } : {}) });
         const subtitle = o.subtitle
-          ? await pm.text.add(o.subtitle, { name: `Lower third line 2: ${content}`, start: at, duration, x: margin + size * 0.6, y: top + size * 2.05, size: Math.round(size * 0.6), weight: 400, color: "#C9D4E3", align: "left", ...(o.font ? { font: o.font } : {}) })
+          ? await gs.text.add(o.subtitle, { name: `Lower third line 2: ${content}`, start: at, duration, x: margin + size * 0.6, y: top + size * 2.05, size: Math.round(size * 0.6), weight: 400, color: "#C9D4E3", align: "left", ...(o.font ? { font: o.font } : {}) })
           : null;
         await fade(bar, 85);
         await fade(txt, 100);
@@ -1146,14 +1146,14 @@
       }
       const size = Math.round(short * (kind === "center" ? 0.09 : 0.06));
       const y = kind === "center" ? H * 0.45 : H * 0.18;
-      const txt = await pm.text.add(content, { name: `Title: ${content}`, start: at, duration, x: W / 2, y, size, weight: 700, color, align: "center", ...(o.font ? { font: o.font } : {}) });
-      await pm.effects.add(txt, "shadow", {});
+      const txt = await gs.text.add(content, { name: `Title: ${content}`, start: at, duration, x: W / 2, y, size, weight: 700, color, align: "center", ...(o.font ? { font: o.font } : {}) });
+      await gs.effects.add(txt, "shadow", {});
       await fade(txt, 100);
       const subtitle = o.subtitle
-        ? await pm.text.add(o.subtitle, { name: `Title line 2: ${content}`, start: at, duration, x: W / 2, y: y + size * 1.1, size: Math.round(size * 0.45), weight: 500, color, align: "center", ...(o.font ? { font: o.font } : {}) })
+        ? await gs.text.add(o.subtitle, { name: `Title line 2: ${content}`, start: at, duration, x: W / 2, y: y + size * 1.1, size: Math.round(size * 0.45), weight: 500, color, align: "center", ...(o.font ? { font: o.font } : {}) })
         : null;
       if (subtitle) {
-        await pm.effects.add(subtitle, "shadow", {});
+        await gs.effects.add(subtitle, "shadow", {});
         await fade(subtitle, 100);
       }
       return { text: txt, subtitle, bar: null };
@@ -1170,7 +1170,7 @@
 
     const review = async (o) => {
       if (o.composition !== undefined && o.composition !== compId) {
-        return pm.compositions.with(o.composition, (p) => p.review({ ...o, composition: undefined }));
+        return gs.compositions.with(o.composition, (p) => p.review({ ...o, composition: undefined }));
       }
       const rubric = { loudnessLufs: -16, loudnessTolerance: 3, peakDb: -1, flashFrames: 3, ...(o.rubric ?? {}) };
       const t = call("get_timeline", { limit: 500 });
@@ -1216,7 +1216,7 @@
         for (const [a, b] of seams.sort((x, y) => x[1].from - y[1].from)) {
           if (framing.get(a.id) !== framing.get(b.id)) continue;
           const skip = Number((b.sourceIn - a.sourceOut).toFixed(2));
-          add("jump-cut", `Jump cut at ${b.from.toFixed(2)} s: ${a.name} to ${b.name} ${skip >= 0 ? `skips ${skip}` : `goes back ${-skip}`} s of the same footage at the same framing. If it is one continuous shot, punch in on every other piece (pm.timeline.tighten does) or cover the cut.`, b.from, b.id, skip, null);
+          add("jump-cut", `Jump cut at ${b.from.toFixed(2)} s: ${a.name} to ${b.name} ${skip >= 0 ? `skips ${skip}` : `goes back ${-skip}`} s of the same footage at the same framing. If it is one continuous shot, punch in on every other piece (gs.timeline.tighten does) or cover the cut.`, b.from, b.id, skip, null);
         }
       }
       // Captions in a vertical frame stay inside the platform safe zone
@@ -1259,8 +1259,8 @@
         // file whose audio can't be measured is checked on its word times.
         const transcribed = await Promise.all(uniqueAssets.map(async (assetId) => {
           const [t, quiet] = await Promise.all([
-            pm.media.transcribe({ asset: assetId }),
-            pm.media.waveform({ asset: assetId }, { silenceThresholdDb: -40, minSilence: 0.3 }).then((w) => w.silences, () => []),
+            gs.media.transcribe({ asset: assetId }),
+            gs.media.waveform({ asset: assetId }, { silenceThresholdDb: -40, minSilence: 0.3 }).then((w) => w.silences, () => []),
           ]);
           return [assetId, fitToAudio(t.words, quiet)];
         }));
@@ -1309,7 +1309,7 @@
       const peakDb = mix.truePeakDb ?? mix.peakDb;
       const target = rubric.loudnessLufs;
       if (deliveryLufs !== null && Math.abs(deliveryLufs - target) > rubric.loudnessTolerance) {
-        add("loudness", `Mix plays at ${deliveryLufs} LUFS; delivery wants ${target}. Run pm.audio.mixLoudness({ target: ${target} }).`, null, null, deliveryLufs, target);
+        add("loudness", `Mix plays at ${deliveryLufs} LUFS; delivery wants ${target}. Run gs.audio.mixLoudness({ target: ${target} }).`, null, null, deliveryLufs, target);
       }
       if (peakDb !== null && peakDb > rubric.peakDb) {
         add("clipping", `True peak reaches ${peakDb} dBTP (limit ${rubric.peakDb} dBTP).`, null, null, peakDb, rubric.peakDb);
@@ -1318,7 +1318,7 @@
         const timed = findings.filter((f) => f.time !== null).slice(0, 4);
         if (timed.length) {
           const times = timed.flatMap((f) => [Math.max(0, f.time - 1 / fps), Math.max(0, f.time)]);
-          const shot = await pm.look.frames(times, { width: 640 });
+          const shot = await gs.look.frames(times, { width: 640 });
           timed.forEach((f, n) => { f.frames = [shot[2 * n], shot[2 * n + 1]].filter(Boolean); });
         }
       }
@@ -1342,12 +1342,12 @@
     const variant = async (o) => {
       const from = o.from ?? compositions().find((c) => c.open)?.id ?? fail("No composition is open.");
       const srcComp = compositions().find((c) => c.id === from) ?? fail(`No composition "${from}".`);
-      const copy = needId((await one({ type: "duplicate_composition", target: from })).id, "pm.compositions.variant");
+      const copy = needId((await one({ type: "duplicate_composition", target: from })).id, "gs.compositions.variant");
       const W = o.width ?? srcComp.width, H = o.height ?? srcComp.height;
       const portrait = H > W;
       const narrower = W < srcComp.width;
       const safeMarginPx = Math.round(Math.min(W, H) * 0.06);
-      await pm.compositions.with(copy, async (vp) => {
+      await gs.compositions.with(copy, async (vp) => {
         await vp.compositions.set({ name: o.name, width: W, height: H });
         const all = await vp.layers.list();
         const visual = all.filter((l) => l.type === "video" || l.type === "image");
@@ -1408,9 +1408,9 @@
       return copy;
     };
 
-    const pm = {
+    const gs = {
       show: (...frames) => {
-        const ids = frames.map((f) => frameIds.get(f) ?? fail("pm.show takes frames from pm.look or pm.media.understand."));
+        const ids = frames.map((f) => frameIds.get(f) ?? fail("gs.show takes frames from gs.look or gs.media.understand."));
         if (ids.length) raw("script.show", JSON.stringify({ ids }));
       },
       review: (o) => review(o ?? {}),
@@ -1426,10 +1426,10 @@
           const all = compositions();
           const here = compId ?? all.find((c) => c.open)?.id;
           if (all.some((c) => c.id !== here && strips(c.id).some((s) => s.id === id))) return id;
-          return fail(`No layer "${id}" in any composition. pm.layers.list() lists a composition's layers (pm.compositions.with(id, …) for another one).`);
+          return fail(`No layer "${id}" in any composition. gs.layers.list() lists a composition's layers (gs.compositions.with(id, …) for another one).`);
         },
-        composition: (id) => (compositions().some((c) => c.id === id) ? id : fail(`No composition "${id}". pm.compositions.list() lists them.`)),
-        media: (id) => (media().some((m) => m.id === id) ? id : fail(`No media asset "${id}". pm.media.list() lists them.`)),
+        composition: (id) => (compositions().some((c) => c.id === id) ? id : fail(`No composition "${id}". gs.compositions.list() lists them.`)),
+        media: (id) => (media().some((m) => m.id === id) ? id : fail(`No media asset "${id}". gs.media.list() lists them.`)),
       },
       project: {
         state: async () => {
@@ -1454,12 +1454,12 @@
       },
       compositions: {
         list: async () => compositions(),
-        add: async (options) => needId((await one({ type: "add_composition", ...(options ?? {}) })).id ?? options?.id, "pm.compositions.add"),
-        duplicate: async (id, newId) => needId((await one({ type: "duplicate_composition", target: id, ...(newId ? { id: newId } : {}) })).id ?? newId, "pm.compositions.duplicate"),
+        add: async (options) => needId((await one({ type: "add_composition", ...(options ?? {}) })).id ?? options?.id, "gs.compositions.add"),
+        duplicate: async (id, newId) => needId((await one({ type: "duplicate_composition", target: id, ...(newId ? { id: newId } : {}) })).id ?? newId, "gs.compositions.duplicate"),
         set: async (patch) => void (await one({ type: "set_composition", patch })),
         with: async (id, fn) => {
-          const checked = pm.ids.composition(id);
-          return await fn(makePm(checked));
+          const checked = gs.ids.composition(id);
+          return await fn(makeGs(checked));
         },
         variant: async (o) => variant(o),
       },
@@ -1474,7 +1474,7 @@
             ...(o.index !== undefined ? { index: o.index } : {}), ...(o.parent ? { parent: o.parent } : {}), ...(o.blend ? { blend: o.blend } : {}), ...(o.color ? { color: o.color } : {}),
             ...(o.content ? { content: o.content } : {}),
           });
-          const id = needId(r.id, "pm.layers.add");
+          const id = needId(r.id, "gs.layers.add");
           const props = Object.entries(o.properties ?? {});
           if (props.length) await edit(props.map(([path, value]) => ({ type: "set_property", target: id, path, value, mode: "static" })));
           return id;
@@ -1488,7 +1488,7 @@
         remove: async (ids) => void (await one({ type: "delete_layers", targets: list(ids) })),
         group: async (ids, name) => {
           const r = await one({ type: "group_layers", targets: [...ids], ...(name ? { name } : {}) });
-          return needId(r.id ?? r.group ?? r.ids?.[0], "pm.layers.group");
+          return needId(r.id ?? r.group ?? r.ids?.[0], "gs.layers.group");
         },
         ungroup: async (groups) => void (await one({ type: "ungroup_layers", targets: [...groups] })),
         moveToGroup: async (ids, group) => void (await one({ type: "move_to_group", targets: [...ids], group })),
@@ -1505,7 +1505,7 @@
           time: c.time, length: c.length, source: c.source, media: c.mediaId ?? null, clip: c.layerId, kept: c.state === "kept",
         })),
         restore: async (id) => {
-          if (typeof id !== "string" || !id) fail("pm.cuts.restore(id): give a cut id from pm.cuts.list().");
+          if (typeof id !== "string" || !id) fail("gs.cuts.restore(id): give a cut id from gs.cuts.list().");
           const r = video({ operation: "restore_cut", cutId: id });
           return { restored: r.restored, seconds: r.seconds, at: r.at, clip: r.layerId ?? null, joined: r.joined === true, duration: r.compositionDuration };
         },
@@ -1516,7 +1516,7 @@
           const known = media();
           let t = o.at ?? 0;
           const plan = takes.map((take) => {
-            const m = known.find((x) => x.id === take.media) ?? fail(`No media asset "${take.media}". pm.media.list() lists them.`);
+            const m = known.find((x) => x.id === take.media) ?? fail(`No media asset "${take.media}". gs.media.list() lists them.`);
             const from = take.in ?? 0;
             const to = take.out ?? m.duration ?? fail(`${m.name} has no duration; give its out point.`);
             if (!(to > from)) fail(`A take of ${m.name} ends (${to}) before it starts (${from}).`);
@@ -1528,10 +1528,10 @@
           const comp = call("get_timeline", { limit: 1 }).duration;
           if (end > comp) await one({ type: "set_composition", patch: { duration: end } });
           const clips = [];
-          for (const p of plan) clips.push(needId(video({ operation: "insert", assetId: p.media, from: p.at, sourceIn: p.from, duration: p.length }).layerId, "pm.timeline.assemble"));
+          for (const p of plan) clips.push(needId(video({ operation: "insert", assetId: p.media, from: p.at, sourceIn: p.from, duration: p.length }).layerId, "gs.timeline.assemble"));
           return clips;
         },
-        split: async (clip, at) => needId(video({ operation: "split", layerId: clip, at }).tailId, "pm.timeline.split"),
+        split: async (clip, at) => needId(video({ operation: "split", layerId: clip, at }).tailId, "gs.timeline.split"),
         cut: async (clip, ranges, o) => {
           if (Array.isArray(clip)) return cutEdit(clip, ranges);
           return cutClip(clip, ranges, o);
@@ -1597,7 +1597,7 @@
           const fps = t.fps ?? 30;
           const contentEnd = Math.max(...before.map((x) => x.end));
           const fitted = Math.abs((t.duration ?? 0) - contentEnd) < 1 / fps;
-          const rate = (await pm.layers.get(clip)).properties.find((p) => p.path === "c.speed")?.value;
+          const rate = (await gs.layers.get(clip)).properties.find((p) => p.path === "c.speed")?.value;
           const length = (s.duration * (typeof rate === "number" ? rate : 1)) / speed;
           const delta = length - s.duration;
           const ratio = length / s.duration;
@@ -1613,7 +1613,7 @@
           if (delta < 0 && later.length) call("edit_layer_strips", { operation: "move", layerIds: later, delta });
           // Ripple spanning captions (both cue times and layer duration).
           for (const cap of spanningCaptions) {
-            const cues = await pm.captions.cues(cap.id);
+            const cues = await gs.captions.cues(cap.id);
             const updated = [];
             for (const q of cues) {
               const ns = Number(Math.max(cap.from, remap(q.start)).toFixed(3));
@@ -1622,7 +1622,7 @@
                 updated.push({ id: q.id, start: ns, end: ne });
               }
             }
-            if (updated.length) await pm.captions.edit(cap.id, { op: "update", cues: updated });
+            if (updated.length) await gs.captions.edit(cap.id, { op: "update", cues: updated });
             const newDur = Number(Math.max(0.1, cap.duration + delta).toFixed(6));
             await one({ type: "set_layer", target: cap.id, patch: { duration: newDur } });
           }
@@ -1645,7 +1645,7 @@
                   time: Number(Math.max(aud.from, Math.min(nextEnd, remap(k.time))).toFixed(3)),
                   value: k.value,
                 }));
-                await pm.keyframes.set(aud.id, "c.gain", remapped);
+                await gs.keyframes.set(aud.id, "c.gain", remapped);
               }
             }
           }
@@ -1661,12 +1661,12 @@
           const compEnd = call("get_timeline", { limit: 1 }).duration;
           const duration = o.duration ?? Math.min((m.duration ?? m.dur ?? 0) - sourceIn, compEnd - at);
           if (!(duration > 0)) fail(`There is no room for ${m.name ?? asset} at ${at} s: the composition ends at ${compEnd} s.`);
-          return needId(video({ operation: "insert", assetId: asset, from: at, sourceIn, duration }).layerId, "pm.timeline.insert");
+          return needId(video({ operation: "insert", assetId: asset, from: at, sourceIn, duration }).layerId, "gs.timeline.insert");
         },
         move: async (clips, to) => void call("edit_layer_strips", { operation: "move", layerIds: list(clips), ...to }),
         duplicate: async (clips, to) => {
           const ids = call("edit_layer_strips", { operation: "duplicate", layerIds: [...clips], ...to }).layerIds;
-          if (!Array.isArray(ids)) fail("pm.timeline.duplicate did not return layer ids.");
+          if (!Array.isArray(ids)) fail("gs.timeline.duplicate did not return layer ids.");
           return ids;
         },
         sequence: async (clips, o) => void call("edit_layer_strips", { operation: "sequence", layerIds: [...clips], ...o }),
@@ -1674,7 +1674,7 @@
         restack: async (clips, anchor, placement) => void call("edit_layer_strips", { operation: "reorder", layerIds: [...clips], anchorId: anchor, placement }),
         closeGap: async (clips, start, end) => void call("edit_layer_strips", { operation: "close_gap", layerIds: [...clips], start, end }),
         remove: async (clip) => void call("edit_video", { operation: "remove", layerId: clip }),
-        separateAudio: async (clip) => needId(video({ operation: "separate_audio", layerId: clip }).audioId, "pm.timeline.separateAudio"),
+        separateAudio: async (clip) => needId(video({ operation: "separate_audio", layerId: clip }).audioId, "gs.timeline.separateAudio"),
       },
       properties: {
         set: async (layerId, path, value, o = {}) =>
@@ -1704,14 +1704,14 @@
           const info = effectInfo(effect) ?? unknownEffect(effect);
           const { values, inputs } = split(info, params);
           const r = await one({ type: "add_effect", target: layerId, effect, parameters: values, ...(Object.keys(inputs).length ? { inputs } : {}) });
-          const h = handle(layerId, needId(r.effectId, "pm.effects.add"), effect);
-          if (o?.index !== undefined) await pm.effects.move(h, o.index);
+          const h = handle(layerId, needId(r.effectId, "gs.effects.add"), effect);
+          if (o?.index !== undefined) await gs.effects.move(h, o.index);
           return h;
         },
-        on: async (layerId) => (await pm.layers.get(layerId)).effects,
+        on: async (layerId) => (await gs.layers.get(layerId)).effects,
         get: async (layerId, effect) => {
           effectInfo(effect) ?? unknownEffect(effect);
-          return (await pm.layers.get(layerId)).effects.filter((e) => e.effect === effect).map((e) => handle(layerId, e.id, effect));
+          return (await gs.layers.get(layerId)).effects.filter((e) => e.effect === effect).map((e) => handle(layerId, e.id, effect));
         },
         set: async (fx, params, o) => {
           const info = effectInfo(fx.effect) ?? unknownEffect(fx.effect);
@@ -1738,7 +1738,7 @@
         lut: async (layerId, file, o) => {
           const imported = call("import_media", { path: file });
           const asset = needId(imported.assetId ?? imported.asset?.id ?? imported.id, `Importing ${file}`);
-          return pm.effects.add(layerId, "applyColorLut", { ...(o ?? {}), lut: asset });
+          return gs.effects.add(layerId, "applyColorLut", { ...(o ?? {}), lut: asset });
         },
       },
       transitions: {
@@ -1760,7 +1760,7 @@
           const properties = {};
           if (x !== undefined) properties["position.x"] = x;
           if (y !== undefined) properties["position.y"] = y;
-          return pm.layers.add("text", { name: name ?? content.slice(0, 40), ...(start !== undefined ? { start } : {}), ...(duration !== undefined ? { duration } : {}), content: { text: content, ...style }, ...(Object.keys(properties).length ? { properties } : {}) });
+          return gs.layers.add("text", { name: name ?? content.slice(0, 40), ...(start !== undefined ? { start } : {}), ...(duration !== undefined ? { duration } : {}), content: { text: content, ...style }, ...(Object.keys(properties).length ? { properties } : {}) });
         },
         set: async (layerId, patch) => void (await one({ type: "set_content", target: layerId, patch: { ...patch } })),
       },
@@ -1768,12 +1768,12 @@
         generate: async (clips, o) => {
           const r = waitFor("generate_captions", { layerIds: [...clips], ...(o?.style ? { style: o.style } : {}) });
           if (r.status !== "done") fail(r.message ?? `Captions did not finish: ${JSON.stringify(r)}`);
-          return { layer: needId(r.layerId, "pm.captions.generate"), cues: Array.isArray(r.cues) ? r.cues.length : r.cues ?? 0 };
+          return { layer: needId(r.layerId, "gs.captions.generate"), cues: Array.isArray(r.cues) ? r.cues.length : r.cues ?? 0 };
         },
         add: async (src, o = {}) => {
           const body = Array.isArray(src) ? { cues: src.map((c) => ({ ...c })) } : { text: src.text, ...(src.format ? { format: src.format } : {}) };
           const r = await one({ type: "add_captions", ...body, ...(o.name ? { name: o.name } : {}), ...(o.style ? { style: typeof o.style === "string" ? { preset: o.style } : o.style } : {}), ...(o.language ? { language: o.language } : {}) });
-          return needId(r.id, "pm.captions.add");
+          return needId(r.id, "gs.captions.add");
         },
         cues: async (layerId) => {
           const out = [];
@@ -1796,9 +1796,9 @@
       media: {
         list: async () => media(),
         understand: async (ids, o = {}) => understand(ids, o),
-        shots: async (asset) => shotsOf(media().find((m) => m.id === asset) ?? fail(`No media asset "${asset}". pm.media.list() lists them.`)),
+        shots: async (asset) => shotsOf(media().find((m) => m.id === asset) ?? fail(`No media asset "${asset}". gs.media.list() lists them.`)),
         query: async (s, pattern, o = {}) => {
-          const { segments } = await pm.media.transcribe(s);
+          const { segments } = await gs.media.transcribe(s);
           const re = typeof pattern === "string" ? new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : pattern;
           const n = Math.max(0, o.context ?? 1);
           const line = (g) => g.text.trim();
@@ -1807,15 +1807,15 @@
         add: async (path, o = {}) => {
           if (o.place !== false && !o.sequenceFps && AV.test(path)) {
             const r = call("import_media", { path });
-            const asset = needId(r.assetId ?? r.asset?.id ?? r.id, "pm.media.add");
-            return { asset, layer: await pm.timeline.insert(asset, { at: o.at ?? 0 }) };
+            const asset = needId(r.assetId ?? r.asset?.id ?? r.id, "gs.media.add");
+            return { asset, layer: await gs.timeline.insert(asset, { at: o.at ?? 0 }) };
           }
           if (o.place === false) {
             const r = call("import_media", { path });
-            return { asset: needId(r.assetId ?? r.asset?.id ?? r.id, "pm.media.add"), layer: null };
+            return { asset: needId(r.assetId ?? r.asset?.id ?? r.id, "gs.media.add"), layer: null };
           }
           const r = call("import_media_to_timeline", { path, ...(o.at !== undefined ? { at: o.at } : {}), ...(o.svg ? { svgMode: o.svg } : {}), ...(o.sequenceFps ? { sequence: { fps: o.sequenceFps } } : {}) });
-          return { asset: needId(r.assetId, "pm.media.add"), layer: r.layerId ?? null };
+          return { asset: needId(r.assetId, "gs.media.add"), layer: r.layerId ?? null };
         },
         probe: async (s) => probe(await parallel("probe_media", source(s))),
         snapToSentences: (range, ws) => snapSentences(range, ws),
@@ -1845,7 +1845,7 @@
         set: async (clips, o) => {
           for (const layerId of list(clips)) call("edit_video", { operation: "audio", layerId, ...o });
         },
-        loudness: (s) => pm.media.waveform(s),
+        loudness: (s) => gs.media.waveform(s),
       },
       look: {
         frames: async (times, o = {}) => {
@@ -1937,11 +1937,11 @@
         return (r.results ?? []).map((x) => ({ ok: x.ok !== false, data: x.data ?? {} }));
       },
     };
-    checkArgs(pm, (id) => ({ media: media().some((m) => m.id === id), layer: strips().some((s) => s.id === id) }));
-    return deepFreeze(pm);
+    checkArgs(gs, (id) => ({ media: media().some((m) => m.id === id), layer: strips().some((s) => s.id === id) }));
+    return deepFreeze(gs);
   };
 
-  // Each pm function's id parameters: "name:kind" by position, or
+  // Each gs function's id parameters: "name:kind" by position, or
   // { name: { key: kind } } for an options object. Kinds: layer, layers (one
   // or a list), layerList, layerOrRanges, media, mediaList, medias (one or a list), source,
   // sourceOrComposition, composition; "?" allows undefined (and null).
@@ -1975,7 +1975,7 @@
     "review": [{ options: { composition: "composition" } }],
     "edit": ["commands", { options: { composition: "composition" } }],
   };
-  const checkArgs = (pm, lookup) => {
+  const checkArgs = (gs, lookup) => {
     const one = (fn, param, kind, v) => {
       const where = `${fn}(${param})`;
       const optional = kind.endsWith("?");
@@ -1989,7 +1989,7 @@
         case "layer": return asLayer(where, v);
         case "layers": return Array.isArray(v) ? each("layer") : asLayer(where, v);
         case "layerList": return each("layer");
-        // pm.timeline.cut(ranges) cuts across the composition.
+        // gs.timeline.cut(ranges) cuts across the composition.
         case "layerOrRanges": return Array.isArray(v) ? v : asLayer(where, v);
         case "media": return asMedia(where, v);
         case "medias": return Array.isArray(v) ? each("media") : asMedia(where, v);
@@ -1998,28 +1998,28 @@
         case "source": return asSource(where, v, lookup);
         case "sourceOrComposition": return v === "composition" ? v : asSource(where, v, lookup);
       }
-      return fail(`pm: no argument kind "${kind}".`);
+      return fail(`gs: no argument kind "${kind}".`);
     };
     for (const [path, specs] of Object.entries(ARGS)) {
       const parts = path.split(".");
-      const holder = parts.length === 1 ? pm : pm[parts[0]];
+      const holder = parts.length === 1 ? gs : gs[parts[0]];
       const name = parts.at(-1);
       const fn = holder?.[name];
-      if (typeof fn !== "function") fail(`pm: no function pm.${path} to check.`);
+      if (typeof fn !== "function") fail(`gs: no function gs.${path} to check.`);
       holder[name] = (...args) => {
         try {
           specs.forEach((spec, i) => {
             if (typeof spec === "string") {
               const [param, kind] = spec.split(":");
-              if (kind) args[i] = one(`pm.${path}`, param, kind, args[i]);
+              if (kind) args[i] = one(`gs.${path}`, param, kind, args[i]);
             } else {
               const [[param, keys]] = Object.entries(spec);
               const o = args[i];
               if (o === undefined || o === null) return;
-              if (!isObj(o)) fail(`pm.${path}(${param}): expected an options object, got ${shape(o)}.`);
+              if (!isObj(o)) fail(`gs.${path}(${param}): expected an options object, got ${shape(o)}.`);
               const fixed = { ...o };
               for (const [key, kind] of Object.entries(keys)) {
-                if (fixed[key] !== undefined) fixed[key] = one(`pm.${path}`, `${param}.${key}`, kind, fixed[key]);
+                if (fixed[key] !== undefined) fixed[key] = one(`gs.${path}`, `${param}.${key}`, kind, fixed[key]);
               }
               args[i] = fixed;
             }
@@ -2032,5 +2032,5 @@
     }
   };
 
-  globalThis.pm = makePm(null);
+  globalThis.gs = makeGs(null);
 }

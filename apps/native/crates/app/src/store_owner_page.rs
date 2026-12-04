@@ -1,5 +1,5 @@
 use super::*;
-use pm_services::surfaces::store::Release;
+use gs_services::surfaces::store::Release;
 
 impl StoreWindow {
     pub(super) fn owner_view(&self, detail: &Detail, cx: &mut Context<Self>) -> Option<Div> {
@@ -42,7 +42,7 @@ impl StoreWindow {
         let banner = live_banner.then(|| {
             let url = format!(
                 "{}/v1/store/x/{coordinate}",
-                pm_compat_runner::store_install::ORIGIN.trim_end_matches('/')
+                gs_compat_runner::store_install::ORIGIN.trim_end_matches('/')
             );
             div()
                 .id("store-owner-live")
@@ -570,12 +570,12 @@ impl StoreWindow {
 
 /// The public catalog carries fork lineage. Hidden or removed forks are
 /// counted by the registry, but can't appear in a public comparison.
-fn find_public_forks(client: &mut Client, origin: &str) -> pm_services::Result<Vec<Listing>> {
+fn find_public_forks(client: &mut Client, origin: &str) -> gs_services::Result<Vec<Listing>> {
     let mut forks = Vec::new();
     let mut seen = HashSet::new();
     let mut cursor = None;
     loop {
-        let page = client.search(pm_services::store::Search {
+        let page = client.search(gs_services::store::Search {
             limit: Some(50),
             cursor,
             ..Default::default()

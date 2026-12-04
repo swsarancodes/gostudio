@@ -1,7 +1,7 @@
 //! Geometry preflight runs on a worker at an immutable document snapshot. The
 //! actor verifies the snapshot before accepting any geometry-derived edits.
 use crate::{Error, Result, fail, navigation::*, schema};
-use pm_geom3d::{
+use gs_geom3d::{
     gltf::{self, math, pose},
     primitives::Parameters,
     source::{MeshSource, Source},
@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 #[derive(Clone, Debug, PartialEq)]
 pub struct EvaluatedGeometry {
-    pub source: pm_model::Node,
+    pub source: gs_model::Node,
     pub comp: Option<String>,
     pub time: f64,
     pub bounds: Value,

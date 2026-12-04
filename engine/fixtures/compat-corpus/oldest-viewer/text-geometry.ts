@@ -1,4 +1,4 @@
-import type { TextCaretLayout, TextCaretLine } from 'powermove';
+import type { TextCaretLayout, TextCaretLine } from 'gostudio';
 
 /* Pure caret and selection geometry for on-canvas text editing. All inputs
    and outputs are in the text layer's local space (see RenderAPI.textLayout).

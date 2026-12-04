@@ -2,7 +2,7 @@
 /* Ported from js/core/ui-state.js — behavior-preserving. */
 import type { PMRegistry } from '../registry';
 
-export function install(PM: PMRegistry): void {
+export function install(GS: PMRegistry): void {
 
 const keyHandles: any = new Map();
 const reveal: any = new Map();
@@ -182,10 +182,10 @@ function prune(proj: any) {
 }
 
 function current() {
-  if (PM.proj !== activeProject) prune(PM.proj);
+  if (GS.proj !== activeProject) prune(GS.proj);
 }
 
-const UIState = PM.UIState = {
+const UIState = GS.UIState = {
   timelineVersion() { current(); return timelineVersion; },
   keyHandles,
   reveal,
@@ -286,6 +286,6 @@ const UIState = PM.UIState = {
   },
 };
 
-PM.bus.on('project', () => prune(PM.proj));
-PM.bus.on('layers', () => { if (PM.proj) prune(PM.proj); });
+GS.bus.on('project', () => prune(GS.proj));
+GS.bus.on('layers', () => { if (GS.proj) prune(GS.proj); });
 }

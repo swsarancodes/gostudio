@@ -1,9 +1,9 @@
 //! Test-only JSON-lines fixture. Synthetic project, real model/kernel actor.
 //! Blocking stdin/future driving belongs to this headless test executable only.
 //! HostEffects are reported separately and never claimed to have executed.
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource};
-use pm_model::json::parse;
-use pm_panel_timeline::{PropertyFacts, TimelineClient, v4};
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource};
+use gs_model::json::parse;
+use gs_panel_timeline::{PropertyFacts, TimelineClient, v4};
 use serde_json::{Value, json};
 use std::{
     future::Future,

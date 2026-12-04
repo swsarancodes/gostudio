@@ -1,7 +1,7 @@
 //! Read-only kernel evaluation: source timing, 3D digests and structural lint.
 use crate::media_tools::LayerTiming;
 use crate::{Automation, Error, Result, json_value, model};
-use pm_kernel::DocumentStore;
+use gs_kernel::DocumentStore;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 fn round(n: f64) -> f64 {
@@ -100,11 +100,11 @@ impl Evaluation {
     }
 }
 fn role(l: &Value) -> Option<&'static str> {
-    if pm_scene3d::extrusion::eligible(l) && l["d"].get("extrusion").is_some(){return Some("extrusion");}
+    if gs_scene3d::extrusion::eligible(l) && l["d"].get("extrusion").is_some(){return Some("extrusion");}
     match l["d"]["definition"].as_str() {
-        Some("powermove.3d.object") => Some("object"),
-        Some("powermove.3d.light") => Some("light"),
-        Some("powermove.3d.camera") => Some("camera"),
+        Some("gostudio.3d.object") => Some("object"),
+        Some("gostudio.3d.light") => Some("light"),
+        Some("gostudio.3d.camera") => Some("camera"),
         _ => None,
     }
 }
@@ -157,7 +157,7 @@ pub fn scene(host: &Automation, id: &str, args: &Value) -> Result<Value> {
             .ok_or_else(|| Error::invalid("pick must be [x, y] in composition pixels"))?;
         let snapshot = host.view(id)?.snapshot;
         let geometry = host.scene_geometry(id)?;
-        let hit = pm_panel_studio3d::viewport::pick_part_at(&snapshot, time, at, &*geometry)
+        let hit = gs_panel_studio3d::viewport::pick_part_at(&snapshot, time, at, &*geometry)
             .map_err(|e| Error::invalid(e.to_string()))?;
         result["pick"] = match hit {
             Some((layer, hit)) => {

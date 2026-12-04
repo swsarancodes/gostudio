@@ -1,7 +1,7 @@
 /**
  * Deterministic document builders. Every id is derived from a per-project
  * counter, every timestamp is fixed, and every layer carries the same fields
- * `PM.mkLayer` produces (`legacy/core/model.ts`), so generated documents look
+ * `GS.mkLayer` produces (`legacy/core/model.ts`), so generated documents look
  * like ones the app writes and are byte-stable across runs.
  */
 import { animatorPresets, captionModel, effectDef, EXTENSION_EFFECTS, isForeignEffect, makeAnimator, scene3d, transitionDef, typeMeta } from './catalog';
@@ -114,7 +114,7 @@ export class Builder {
     for (const field of ['blend', 'mblur', 'threeD', 'solo', 'parent', 'group', 'matteSource', 'on', 'lock', 'shy', 'fx', 'masks', 'transitionIn', 'transitionOut'] as const) {
       if (options[field] !== undefined) layer[field] = options[field];
     }
-    // The app stores the matte mode as a channel (`editing.ts` writes `PM.P('alpha')`).
+    // The app stores the matte mode as a channel (`editing.ts` writes `GS.P('alpha')`).
     if (options.matteMode !== undefined) layer.matteMode = typeof options.matteMode === 'string' ? this.ch(options.matteMode) : options.matteMode;
     return layer;
   }
@@ -133,7 +133,7 @@ export class Builder {
     return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, this.ch(value)]));
   }
 
-  /** Adds a layer above everything added so far (index 0 renders on top, as `PM.addLayer` at index 0). */
+  /** Adds a layer above everything added so far (index 0 renders on top, as `GS.addLayer` at index 0). */
   add(layer: Layer, comp: Doc = this.comp): Layer {
     comp.layers.unshift(layer);
     return layer;
@@ -306,7 +306,7 @@ function defaultContent(type: string, comp: Doc): Doc {
     case 'solid': return { color: '#1b1b1f', w: comp.w, h: comp.h, radius: 0 };
     case 'shape': return { shape: 'rect', color: '#E8E2CF', w: 480, h: 480, radius: 24, stroke: 0, strokeColor: '#ffffff', points: 5 };
     case 'text': return {
-      text: 'Powermove', boxWidth: { v: 0, kf: [], expr: null }, boxHeight: { v: 0, kf: [], expr: null },
+      text: 'goStudio', boxWidth: { v: 0, kf: [], expr: null }, boxHeight: { v: 0, kf: [], expr: null },
       font: 'SF Pro Display', weight: 600, size: 128, tracking: -2, leading: 1.1, color: '#F2F2F2', align: 'center', italic: false,
     };
     case 'image': return { asset: null, fit: 'cover', w: 1920, h: 1080 };

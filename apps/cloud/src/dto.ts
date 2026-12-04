@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { publishers as publishersTable, repos as reposTable, releases as releasesTable } from './db/schema';
 import type { Db } from './db/client';
-import type { ExtensionDetailDto, LineageDto, ListingDto, ReleaseDto } from '@powermove/registry/wire';
+import type { ExtensionDetailDto, LineageDto, ListingDto, ReleaseDto } from '@gostudio/registry/wire';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { extensions, publishers, repos, releases } from './db/schema';
-import type { ExtensionManifest } from '@powermove/registry/manifest';
+import type { ExtensionManifest } from '@gostudio/registry/manifest';
 type Repo = InferSelectModel<typeof repos>;
 type Extension = InferSelectModel<typeof extensions>;
 type Owner = InferSelectModel<typeof publishers>;

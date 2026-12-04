@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Score an edited Powermove project against a reference transcript of its talking clip.
+"""Score an edited goStudio project against a reference transcript of its talking clip.
 
     score.py <project> --reference <ref.json> [--audio <media or mono s16le>] [--comp ID|NAME]... [--scope full|span]
              [--run-log calls.jsonl] [--wall SECONDS] [--label L --model M --prompt P --commit C] [--scoreboard FILE]
              [--out result.json]
 
-<project> is a saved `.pmv` (plain JSON or PMV4), a document JSON, or a kernel checkpoint (`checkpoint-*.json`), which is
+<project> is a saved `.gsv` (plain JSON or GSV4), a document JSON, or a kernel checkpoint (`checkpoint-*.json`), which is
 brought up to date with the journal beside it (`--journal` names another). Every figure is read from what the edit plays:
 the reference words whose middle falls inside a piece of the clip on the composition, and the clip's own audio at each edge.
 
@@ -13,7 +13,7 @@ The reference (JSON, kept outside the repository) holds the clip's words in sour
 hand marks over word ranges: `filler` (um, uh), `restart` (an abandoned attempt said again), `offscript` (setup and
 production talk), `soft` (optional trims, never scored). See README.md for the format.
 
-Standard library only; audio is decoded with ffmpeg (`$PM_FFMPEG` or the one on PATH) unless a 16 kHz mono s16le file
+Standard library only; audio is decoded with ffmpeg (`$GS_FFMPEG` or the one on PATH) unless a 16 kHz mono s16le file
 is given. Prints the result JSON; with --scoreboard appends one row to that Markdown table.
 """
 from __future__ import annotations
@@ -55,22 +55,22 @@ SCORED_KINDS = ("filler", "restart", "offscript")
 
 
 # ── project documents ────────────────────────────────────────────────────────────────────────────────────────────────
-def read_pmv(raw: bytes):
+def read_gsv(raw: bytes):
     body = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
-    if not body.startswith(b"PMV4\n"):
+    if not body.startswith(b"GSV4\n"):
         return json.loads(body)
     footer = raw[-64:]
-    if footer[:8] != b"PMV4END\n":
-        raise ValueError("PMV4 footer magic missing")
+    if footer[:8] != b"GSV4END\n":
+        raise ValueError("GSV4 footer magic missing")
     index_at = int(struct.unpack("<d", footer[8:16])[0])
     index_len = struct.unpack("<I", footer[16:20])[0]
     index = raw[index_at:index_at + index_len]
     if hashlib.sha256(index).hexdigest() != footer[32:64].hex():
-        raise ValueError("PMV4 index checksum mismatch")
+        raise ValueError("GSV4 index checksum mismatch")
     rec = json.loads(index)["document"]
     doc = raw[rec["offset"]:rec["offset"] + rec["length"]]
     if rec.get("sha256") and hashlib.sha256(doc).hexdigest() != rec["sha256"]:
-        raise ValueError("PMV4 document checksum mismatch")
+        raise ValueError("GSV4 document checksum mismatch")
     return json.loads(doc)
 
 
@@ -114,7 +114,7 @@ def replay_journal(doc, revision, journal: Path):
 
 def load_document(path: Path, journal: Path | None = None):
     raw = path.read_bytes()
-    if raw.startswith(b'{"base"') and b"powermove-kernel-checkpoint" in raw[:4096]:
+    if raw.startswith(b'{"base"') and b"gostudio-kernel-checkpoint" in raw[:4096]:
         head, _, rest = raw.partition(b"\n")
         header = json.loads(head)
         doc = json.loads(rest.split(b"\n", 1)[0])
@@ -124,7 +124,7 @@ def load_document(path: Path, journal: Path | None = None):
         if journal is not None:
             doc, _ = replay_journal(doc, header.get("revision"), journal)
         return doc
-    return read_pmv(raw)
+    return read_gsv(raw)
 
 
 def val(x, default=None):
@@ -135,7 +135,7 @@ def val(x, default=None):
 
 
 def compositions(doc) -> dict:
-    """Every composition by id; a PMV4 document's root composition is `proj` (or the document itself)."""
+    """Every composition by id; a GSV4 document's root composition is `proj` (or the document itself)."""
     root = doc.get("proj") if isinstance(doc.get("proj"), dict) else doc
     comps = {}
     for source in (doc.get("comps"), root.get("comps") if root is not doc else None):
@@ -241,9 +241,9 @@ class Audio:
         if path.suffix in (".s16", ".pcm", ".raw"):
             data = path.read_bytes()
         else:
-            ffmpeg = os.environ.get("PM_FFMPEG") or shutil.which("ffmpeg")
+            ffmpeg = os.environ.get("GS_FFMPEG") or shutil.which("ffmpeg")
             if not ffmpeg:
-                raise RuntimeError("no ffmpeg: set PM_FFMPEG or pass --audio <16 kHz mono s16le>")
+                raise RuntimeError("no ffmpeg: set GS_FFMPEG or pass --audio <16 kHz mono s16le>")
             data = subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "1", "-ar", "16000",
                                    "-f", "s16le", "-"], check=True, capture_output=True).stdout
         samples = array.array("h")

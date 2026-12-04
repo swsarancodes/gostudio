@@ -6,7 +6,7 @@ use std::{io::BufRead, sync::mpsc, time::Duration};
 
 #[test]
 fn a_trace_fifo_without_a_reader_never_blocks_the_probe() {
-    let dir = std::env::temp_dir().join(format!("pm-feel-trace-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("gs-feel-trace-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let fifo = dir.join("trace");
     let _ = std::fs::remove_file(&fifo);
@@ -18,7 +18,7 @@ fn a_trace_fifo_without_a_reader_never_blocks_the_probe() {
             .success()
     );
     // SAFETY: this test binary's only test; nothing else reads the environment.
-    unsafe { std::env::set_var("PM_FEEL_TRACE", &fifo) };
+    unsafe { std::env::set_var("GS_FEEL_TRACE", &fifo) };
     // Opening a FIFO to write waits for a reader: the probe must not.
     let (done, asked) = mpsc::channel();
     std::thread::spawn(move || {

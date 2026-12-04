@@ -1,5 +1,5 @@
 [package]
-name = "pm-panel-studio3d"
+name = "gs-panel-studio3d"
 description = "Worker-side 3D Studio panels over the real kernel and scene services"
 version.workspace = true
 edition.workspace = true
@@ -7,14 +7,14 @@ license.workspace = true
 publish = false
 
 [dependencies]
-pm-kernel = { path = "../kernel" }
-pm-scene3d = { path = "../scene3d" }
-pm-geom3d = { path = "../../../../engine/crates/pm-geom3d" }
-pm-design = { path = "../design" }
-pm-eval = { path = "../../../../engine/crates/pm-eval" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-kernel = { path = "../kernel" }
+gs-scene3d = { path = "../scene3d" }
+gs-geom3d = { path = "../../../../engine/crates/gs-geom3d" }
+gs-design = { path = "../design" }
+gs-eval = { path = "../../../../engine/crates/gs-eval" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
-pm-surface = { path = "../surface" }
+gs-surface = { path = "../surface" }

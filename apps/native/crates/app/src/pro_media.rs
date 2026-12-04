@@ -2,7 +2,7 @@
 //! worker into this Mac's media storage, their Background Tasks, and what
 //! the viewer and the Project panel learn from them.
 //!
-//! - Generation is `pm_proxy::generate`: validated, content-addressed
+//! - Generation is `gs_proxy::generate`: validated, content-addressed
 //!   transcodes (proxies at Settings › Media's size and format; optimized
 //!   media as full-size ProRes 422 HQ, 4444 for alpha or deep sources).
 //! - Renditions are keyed by content identity (a media-cache object's name,
@@ -15,13 +15,13 @@
 //! - The main thread reads memory only. File work runs on one file thread,
 //!   encodes on two bounded workers; pausing a task stops its encoder and it
 //!   starts again on Resume.
-use pm_engine_service::MediaCatalog;
-use pm_promedia::storage::{Location, Storage, StorageClass, StorageSettings};
-use pm_promedia::tasks::{
+use gs_engine_service::MediaCatalog;
+use gs_promedia::storage::{Location, Storage, StorageClass, StorageSettings};
+use gs_promedia::tasks::{
     BackgroundTasks, ProgressUnit, Task, TaskFailure, TaskFailureCode, TaskId, TaskKind, TaskSpec,
     TaskState, Ticket,
 };
-use pm_protocol::priority::{ProxyFormat, ProxySize};
+use gs_protocol::priority::{ProxyFormat, ProxySize};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -227,7 +227,7 @@ impl Preferences {
             rows.push((
                 "media.backgroundDelay",
                 "Start Rendering After",
-                "How long Powermove waits after you last edit, play or scrub.",
+                "How long goStudio waits after you last edit, play or scrub.",
                 serde_json::json!(self.background_delay_s),
                 BACKGROUND_DELAYS
                     .iter()
@@ -252,11 +252,11 @@ impl Preferences {
     }
 
     /// What the render cache's background rendering does.
-    pub fn background(&self) -> pm_engine_service::render_cache::Background {
-        pm_engine_service::render_cache::Background {
+    pub fn background(&self) -> gs_engine_service::render_cache::Background {
+        gs_engine_service::render_cache::Background {
             enabled: self.background_render,
             delay: std::time::Duration::from_secs(u64::from(self.background_delay_s)),
-            floor: pm_engine_service::render_cache::BACKGROUND_FLOOR,
+            floor: gs_engine_service::render_cache::BACKGROUND_FLOOR,
         }
     }
 
@@ -336,11 +336,11 @@ struct File {
     #[serde(default)]
     attached: bool,
     /// A generated rendition of an image sequence: the sequence pipeline it
-    /// was encoded with (`pm_proxy::SEQUENCE_PIPELINE`; 0 for any other,
+    /// was encoded with (`gs_proxy::SEQUENCE_PIPELINE`; 0 for any other,
     /// and for an earlier build's sequence renditions).
     #[serde(default, skip_serializing_if = "is_zero")]
     sequence: u32,
-    /// A generated rendition: the `pm_proxy::ProxyRecipe::VERSION` it was
+    /// A generated rendition: the `gs_proxy::ProxyRecipe::VERSION` it was
     /// encoded with (0 for an attached file, and for an earlier build's).
     #[serde(default, skip_serializing_if = "is_zero")]
     recipe: u32,
@@ -431,7 +431,7 @@ impl Index {
             content.starts_with("seq:")
                 || content.strip_prefix("obj:").is_some_and(|name| {
                     matches!(
-                        pm_media::image::sequence::Manifest::read(&objects.join(name)),
+                        gs_media::image::sequence::Manifest::read(&objects.join(name)),
                         Ok(Some(_))
                     )
                 })
@@ -442,8 +442,8 @@ impl Index {
                 let slot = record.slot(kind);
                 if slot.as_ref().is_some_and(|f| {
                     !f.attached
-                        && (f.sequence != pm_proxy::SEQUENCE_PIPELINE
-                            || f.recipe != pm_proxy::ProxyRecipe::VERSION)
+                        && (f.sequence != gs_proxy::SEQUENCE_PIPELINE
+                            || f.recipe != gs_proxy::ProxyRecipe::VERSION)
                 }) && is_sequence(content)
                 {
                     retired.push((content.clone(), kind, slot.take().unwrap()));
@@ -570,7 +570,7 @@ struct State {
     present: HashSet<PathBuf>,
     jobs: BTreeMap<TaskId, Job>,
     /// Why the running encode waits (low disk, playback or an export).
-    waiting: BTreeMap<TaskId, (pm_proxy::PauseReason, u64)>,
+    waiting: BTreeMap<TaskId, (gs_proxy::PauseReason, u64)>,
     priorities: HashMap<(String, String), i32>,
     /// Runtime facts, independent of the saved project and user proxy intent.
     preview_checked: HashSet<String>,
@@ -767,9 +767,9 @@ fn load(profile: &Path, objects: &Path) -> Index {
 }
 
 /// Retires the generated movie renditions of `content` that a proxy recipe
-/// before colour tagging (`pm_proxy::ProxyRecipe::VERSION` 4) made, when they
+/// before colour tagging (`gs_proxy::ProxyRecipe::VERSION` 4) made, when they
 /// can be wrong, and returns their kinds to be made again. A copy is read as
-/// its original reads (`pm_render::footage::for_copy`), so the copy of a
+/// its original reads (`gs_render::footage::for_copy`), so the copy of a
 /// Y′CbCr original, which holds the original's codes, reads right whatever
 /// its tags said, and is kept. The copy of an R′G′B′ original was converted
 /// to Y′CbCr by the earlier generator, with a matrix it chose (Rec. 709 or
@@ -792,7 +792,7 @@ fn earlier_recipe(inner: &Inner, content: &str, original: &Path) -> Vec<Renditio
                     !f.attached
                         && f.sequence == 0
                         && !content.starts_with("seq:")
-                        && f.recipe < pm_proxy::ProxyRecipe::VERSION
+                        && f.recipe < gs_proxy::ProxyRecipe::VERSION
                 })
             })
             .collect()
@@ -803,7 +803,7 @@ fn earlier_recipe(inner: &Inner, content: &str, original: &Path) -> Vec<Renditio
             return vec![];
         }
     }
-    let affected = pm_media::probe::probe(original)
+    let affected = gs_media::probe::probe(original)
         .ok()
         .and_then(|p| p.probe.video)
         .is_some_and(|v| {
@@ -822,19 +822,19 @@ fn earlier_recipe(inner: &Inner, content: &str, original: &Path) -> Vec<Renditio
     kinds
 }
 
-/// The FFmpeg pair pm-proxy encodes with.
+/// The FFmpeg pair gs-proxy encodes with.
 pub(crate) fn ffmpeg() -> Option<(PathBuf, PathBuf)> {
     let pair = |dir: &Path| {
         let (f, p) = (dir.join("ffmpeg"), dir.join("ffprobe"));
         (f.is_file() && p.is_file()).then_some((f, p))
     };
-    if let Some(f) = std::env::var_os("POWERMOVE_FFMPEG").map(PathBuf::from)
+    if let Some(f) = std::env::var_os("GOSTUDIO_FFMPEG").map(PathBuf::from)
         && let Some(dir) = f.parent()
         && let Some(found) = pair(dir)
     {
         return Some(found);
     }
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PM_FFMPEG_DIR")
+    let mut dirs: Vec<PathBuf> = std::env::var_os("GS_FFMPEG_DIR")
         .map(|d| PathBuf::from(d).join("bin"))
         .into_iter()
         .collect();
@@ -860,21 +860,21 @@ fn picture(path: &Path) -> Option<(u32, u32, u8, u64)> {
 }
 
 fn picture_with_alpha(path: &Path) -> Option<(u32, u32, u8, u64, bool)> {
-    if let Ok(Some(sequence)) = pm_media::image::sequence::Manifest::read(path) {
+    if let Ok(Some(sequence)) = gs_media::image::sequence::Manifest::read(path) {
         let first = (sequence.first..=sequence.last)
             .map(|n| sequence.file(n))
             .find(|f| f.is_file())?;
-        let still = pm_media::image::read(&first, &pm_media::pool::FramePool::new(0)).ok()?;
+        let still = gs_media::image::read(&first, &gs_media::pool::FramePool::new(0)).ok()?;
         let format = still.frame.format;
         return Some((
             format.width as u32,
             format.height as u32,
             still.bit_depth,
             sequence.frames(),
-            still.color.alpha != pm_protocol::color::AlphaMode::Opaque,
+            still.color.alpha != gs_protocol::color::AlphaMode::Opaque,
         ));
     }
-    let v = pm_media::probe::probe(path).ok()?.probe.video?;
+    let v = gs_media::probe::probe(path).ok()?.probe.video?;
     Some((
         v.width,
         v.height,
@@ -885,15 +885,15 @@ fn picture_with_alpha(path: &Path) -> Option<(u32, u32, u8, u64, bool)> {
 }
 
 /// A failed generation in the task's words: a missing file names itself.
-fn reason(error: &pm_proxy::ProxyError) -> String {
+fn reason(error: &gs_proxy::ProxyError) -> String {
     match error {
-        pm_proxy::ProxyError::Io(e) if e.kind() == std::io::ErrorKind::NotFound => e.to_string(),
+        gs_proxy::ProxyError::Io(e) if e.kind() == std::io::ErrorKind::NotFound => e.to_string(),
         error => error.to_string(),
     }
 }
 
-fn classify(error: &pm_proxy::ProxyError) -> TaskFailureCode {
-    use pm_proxy::ProxyError as E;
+fn classify(error: &gs_proxy::ProxyError) -> TaskFailureCode {
+    use gs_proxy::ProxyError as E;
     match error {
         E::Cancelled => TaskFailureCode::Cancelled,
         E::Io(e) if e.kind() == std::io::ErrorKind::NotFound => TaskFailureCode::SourceOffline,
@@ -908,17 +908,17 @@ fn classify(error: &pm_proxy::ProxyError) -> TaskFailureCode {
 /// audio layout and colour interpretation (a proxy plays its own audio
 /// and shows its own colour).
 fn attach_check(original: &Path, file: &Path) -> Result<(), String> {
-    if let Ok(Some(sequence)) = pm_media::image::sequence::Manifest::read(original) {
+    if let Ok(Some(sequence)) = gs_media::image::sequence::Manifest::read(original) {
         return attach_check_sequence(&sequence, file);
     }
-    let a = pm_media::probe::probe(original).map_err(|_| "The original can't be read.")?;
+    let a = gs_media::probe::probe(original).map_err(|_| "The original can't be read.")?;
     let b =
-        pm_media::probe::probe(file).map_err(|_| "This file isn't a video Powermove can read.")?;
+        gs_media::probe::probe(file).map_err(|_| "This file isn't a video goStudio can read.")?;
     let (Some(va), Some(vb)) = (a.probe.video.as_ref(), b.probe.video.as_ref()) else {
-        return Err("This file isn't a video Powermove can read.".into());
+        return Err("This file isn't a video goStudio can read.".into());
     };
     let refuse = |why: &str| Err(format!("This file doesn’t match the original. {why}"));
-    let aspect = |v: &pm_media::probe::VideoProbe| {
+    let aspect = |v: &gs_media::probe::VideoProbe| {
         let (n, d) = v.pixel_aspect;
         v.width as f64 * n.max(1) as f64 / (v.height.max(1) as f64 * d.max(1) as f64)
     };
@@ -960,7 +960,7 @@ fn attach_check(original: &Path, file: &Path) -> Result<(), String> {
     if va.alpha.is_some() && vb.alpha.is_none() {
         return refuse("The original has transparency; this file doesn’t.");
     }
-    let audio = |p: &pm_media::probe::Probed| {
+    let audio = |p: &gs_media::probe::Probed| {
         p.probe
             .audio_stream
             .and_then(|i| p.probe.streams.iter().find(|s| s.index == i))
@@ -981,11 +981,11 @@ fn attach_check(original: &Path, file: &Path) -> Result<(), String> {
 /// file at its rate, from its first number, in its shape and with its
 /// transparency.
 fn attach_check_sequence(
-    sequence: &pm_media::image::sequence::Manifest,
+    sequence: &gs_media::image::sequence::Manifest,
     file: &Path,
 ) -> Result<(), String> {
-    let unreadable = "This file isn't a video Powermove can read.";
-    let b = pm_media::probe::probe(file).map_err(|_| unreadable)?;
+    let unreadable = "This file isn't a video goStudio can read.";
+    let b = gs_media::probe::probe(file).map_err(|_| unreadable)?;
     let vb = b.probe.video.as_ref().ok_or(unreadable)?;
     let refuse = |why: &str| Err(format!("This file doesn’t match the original. {why}"));
     if vb.frames as u64 != sequence.frames() {
@@ -1006,7 +1006,7 @@ fn attach_check_sequence(
     else {
         return Err("The original can't be read.".into());
     };
-    let still = pm_media::image::read(&first, &pm_media::pool::FramePool::new(0))
+    let still = gs_media::image::read(&first, &gs_media::pool::FramePool::new(0))
         .map_err(|_| "The original can't be read.")?;
     let (w, h) = (still.frame.format.width, still.frame.format.height);
     let (n, d) = vb.pixel_aspect;
@@ -1015,7 +1015,7 @@ fn attach_check_sequence(
     if (aspect - original).abs() > 0.01 * original {
         return refuse("Check its shape.");
     }
-    let alpha = still.color.alpha != pm_protocol::color::AlphaMode::Opaque;
+    let alpha = still.color.alpha != gs_protocol::color::AlphaMode::Opaque;
     if alpha && vb.alpha.is_none() {
         return refuse("The original has transparency; this file doesn’t.");
     }
@@ -1058,7 +1058,7 @@ impl Inner {
         let _ = tx.send(job);
         let inner = Arc::downgrade(self);
         if std::thread::Builder::new()
-            .name("pm-pro-media-io".into())
+            .name("gs-pro-media-io".into())
             .spawn(move || {
                 for job in rx {
                     let Some(inner) = inner.upgrade() else { break };
@@ -1076,7 +1076,7 @@ impl Inner {
     }
 
     /// The media storage at `prefs`' location (default: the profile's
-    /// `Media Storage`), opened once per location. A folder Powermove does
+    /// `Media Storage`), opened once per location. A folder goStudio does
     /// not own and that has other files in it is refused.
     fn storage(&self, prefs: &Preferences) -> Result<Arc<Storage>, String> {
         let root = storage_root(&self.profile, prefs);
@@ -1162,12 +1162,12 @@ impl Inner {
     }
 
     /// A sequence read in place is its frames: `seq:` and the aggregate of
-    /// their bytes and rate (`pm_proxy::sequence_identity`, the key of its
+    /// their bytes and rate (`gs_proxy::sequence_identity`, the key of its
     /// proxies), read again whenever a frame's stamp changes. A frame
     /// rendered again is another content, with no rendition yet. A missing
     /// frame fails, naming it: no rendition stands in for the sequence.
     fn sequence_content(&self, path: &Path, stop: &AtomicBool) -> std::io::Result<Option<String>> {
-        let Ok(Some(sequence)) = pm_media::image::sequence::Manifest::read(path) else {
+        let Ok(Some(sequence)) = gs_media::image::sequence::Manifest::read(path) else {
             return Ok(None);
         };
         // A missing frame: no identity, and no rendition stands in.
@@ -1187,7 +1187,7 @@ impl Inner {
         let stamp = Source {
             path: path.to_path_buf(),
             len: sequence.frames(),
-            modified: u128::from(pm_engine_service::sequence_watch::generation(&sequence)),
+            modified: u128::from(gs_engine_service::sequence_watch::generation(&sequence)),
         };
         if let Some((_, content)) = self
             .state
@@ -1200,10 +1200,10 @@ impl Inner {
         {
             return Ok(Some(content.clone()));
         }
-        let identity = pm_proxy::sequence_identity(path, stop)
+        let identity = gs_proxy::sequence_identity(path, stop)
             .map_err(|e| match e {
-                pm_proxy::ProxyError::Io(e) => e,
-                pm_proxy::ProxyError::Cancelled => {
+                gs_proxy::ProxyError::Io(e) => e,
+                gs_proxy::ProxyError::Cancelled => {
                     std::io::Error::new(std::io::ErrorKind::Interrupted, "stopped")
                 }
                 e => std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()),
@@ -1473,7 +1473,7 @@ impl Inner {
             let rx = rx.clone();
             let inner = Arc::downgrade(self);
             std::thread::Builder::new()
-                .name(format!("pm-pro-media-{worker}"))
+                .name(format!("gs-pro-media-{worker}"))
                 .spawn(move || {
                     loop {
                         let message = rx.lock().unwrap().recv();
@@ -1600,7 +1600,7 @@ impl Inner {
             Rendition::Optimized => StorageClass::Optimized,
         };
         let root = storage.settings().locations[&class].directory.join("store");
-        let store = pm_proxy::ProxyStore::open(&root)
+        let store = gs_proxy::ProxyStore::open(&root)
             .map_err(|e| failure(TaskFailureCode::Unknown, e.to_string()))?;
         let last = Mutex::new(std::time::Instant::now());
         let on_progress = |share: f64| {
@@ -1643,18 +1643,18 @@ impl Inner {
         };
         let required = facts
             .and_then(|(w, h, depth, frames, alpha)| {
-                pm_proxy::ProxyRecipe::new(format, size, w, h, depth, alpha)
+                gs_proxy::ProxyRecipe::new(format, size, w, h, depth, alpha)
                     .ok()
-                    .zip(pm_proxy::free_bytes(&root).ok())
+                    .zip(gs_proxy::free_bytes(&root).ok())
                     .map(|(recipe, (_, capacity))| {
-                        pm_proxy::required_free_bytes(
+                        gs_proxy::required_free_bytes(
                             capacity,
-                            pm_proxy::estimated_output_bytes(&recipe, frames),
+                            gs_proxy::estimated_output_bytes(&recipe, frames),
                         )
                     })
             })
             .unwrap_or(5 << 30);
-        let on_pause = |reason: Option<pm_proxy::PauseReason>| {
+        let on_pause = |reason: Option<gs_proxy::PauseReason>| {
             {
                 let mut state = self.state.lock().unwrap();
                 if let Some(reason) = reason {
@@ -1668,7 +1668,7 @@ impl Inner {
                 let _ = tx.send(());
             }
         };
-        let generated = pm_proxy::generate(pm_proxy::GenerationRequest {
+        let generated = gs_proxy::generate(gs_proxy::GenerationRequest {
             source: &source,
             source_hash: &hash,
             format,
@@ -1676,7 +1676,7 @@ impl Inner {
             ffmpeg: &ffmpeg,
             ffprobe: &ffprobe,
             store: &store,
-            control: pm_proxy::GenerationControl {
+            control: gs_proxy::GenerationControl {
                 cancel: &stop,
                 pause: &pause,
                 on_pause: &on_pause,
@@ -1761,7 +1761,7 @@ impl Inner {
         for (asset, path) in &originals {
             let content = inner.content_of(path, &stop);
             if content.is_err()
-                && matches!(pm_media::image::sequence::Manifest::read(path), Ok(Some(_)))
+                && matches!(gs_media::image::sequence::Manifest::read(path), Ok(Some(_)))
             {
                 // A sequence with a frame missing now: its earlier
                 // content's renditions are not its picture.
@@ -1909,7 +1909,7 @@ impl Inner {
             state.watched.retain(|_, owners| !owners.is_empty());
             state.watched.keys().cloned().collect()
         };
-        pm_engine_service::sequence_watch::global()
+        gs_engine_service::sequence_watch::global()
             .track(&format!("pro media {:p}", Arc::as_ptr(self)), files);
     }
 
@@ -1983,7 +1983,7 @@ impl ProMedia {
             event_receiver,
         };
         let inner = Arc::downgrade(&media.inner);
-        pm_engine_service::sequence_watch::global().listen(move |changed| {
+        gs_engine_service::sequence_watch::global().listen(move |changed| {
             inner.upgrade().is_some_and(|inner| {
                 inner.sequences_changed(changed);
                 true
@@ -2047,7 +2047,7 @@ impl ProMedia {
     }
 
     /// Moves the media storage to `folder` (refused unless it is empty or
-    /// Powermove's), on the file thread. Existing files stay where they
+    /// goStudio's), on the file thread. Existing files stay where they
     /// are; the next task writes to the new place.
     pub fn set_location(&self, folder: PathBuf) -> async_channel::Receiver<Result<(), String>> {
         self.io_answer(move |inner| {
@@ -2106,7 +2106,7 @@ impl ProMedia {
     }
 
     /// Reorder only queued work; running encodes keep their progress.
-    pub(crate) fn prioritize(&self, project: &str, snapshot: &pm_kernel::Snapshot, time: f64) {
+    pub(crate) fn prioritize(&self, project: &str, snapshot: &gs_kernel::Snapshot, time: f64) {
         let priorities = preview_priorities(snapshot, time);
         let mut tasks = self.inner.tasks.lock().unwrap();
         let mut state = self.inner.state.lock().unwrap();
@@ -2368,11 +2368,11 @@ impl ProMedia {
     pub fn waiting(&self, id: TaskId) -> Option<String> {
         let state = self.inner.state.lock().unwrap();
         match state.waiting.get(&id) {
-            Some((pm_proxy::PauseReason::LowDisk, required)) => Some(media_pause_line(
+            Some((gs_proxy::PauseReason::LowDisk, required)) => Some(media_pause_line(
                 state.jobs.get(&id).map_or(Rendition::Proxy, |j| j.kind),
                 *required,
             )),
-            Some((pm_proxy::PauseReason::InteractiveWork, _)) => {
+            Some((gs_proxy::PauseReason::InteractiveWork, _)) => {
                 Some("Waiting while the viewer plays or an export runs".into())
             }
             _ => None,
@@ -2383,7 +2383,7 @@ impl ProMedia {
         let state = self.inner.state.lock().unwrap();
         state.waiting.iter().find_map(|(id, (reason, required))| {
             let job = state.jobs.get(id)?;
-            (*reason == pm_proxy::PauseReason::LowDisk
+            (*reason == gs_proxy::PauseReason::LowDisk
                 && job.project == project
                 && job.kind == Rendition::Proxy)
                 .then(|| media_pause_line(Rendition::Proxy, *required))
@@ -2449,7 +2449,7 @@ fn preview_job_limit(interactive: bool) -> usize {
 
 /// Visible clips at the playhead precede nearby clips in the open comp;
 /// unused media stays at the back. A repeated source gets its best priority.
-fn preview_priorities(snapshot: &pm_kernel::Snapshot, time: f64) -> HashMap<String, i32> {
+fn preview_priorities(snapshot: &gs_kernel::Snapshot, time: f64) -> HashMap<String, i32> {
     let mut priorities = HashMap::new();
     let Some(root) = snapshot.root() else {
         return priorities;
@@ -2457,15 +2457,15 @@ fn preview_priorities(snapshot: &pm_kernel::Snapshot, time: f64) -> HashMap<Stri
     let layers = snapshot.layers(None);
     let solo = layers.iter().any(|l| l.solo);
     for layer in &layers {
-        let Some(node) = pm_kernel::model::find_layer(root, &layer.id)
-            .and_then(|loc| pm_kernel::model::layer_at(root, &loc))
+        let Some(node) = gs_kernel::model::find_layer(root, &layer.id)
+            .and_then(|loc| gs_kernel::model::layer_at(root, &loc))
         else {
             continue;
         };
         let Some(asset) = node
             .get("d")
             .and_then(|d| d.get("asset"))
-            .and_then(|n| pm_eval::node::string(Some(n)))
+            .and_then(|n| gs_eval::node::string(Some(n)))
         else {
             continue;
         };
@@ -2518,7 +2518,7 @@ impl crate::session::Controller {
         if !self.builtins.media_observation_current {
             return 0;
         }
-        let Some(pm_model::NodeKind::Object(assets)) = self
+        let Some(gs_model::NodeKind::Object(assets)) = self
             .published
             .as_ref()
             .and_then(|p| p.snapshot.root())
@@ -2544,7 +2544,7 @@ impl crate::session::Controller {
             .and_then(|p| p.snapshot.root())
             .and_then(|r| r.get("assets"))
             .and_then(|a| match a.kind() {
-                pm_model::NodeKind::Object(map) => {
+                gs_model::NodeKind::Object(map) => {
                     Some(map.keys().map(|k| k.to_string()).collect())
                 }
                 _ => None,
@@ -2611,7 +2611,7 @@ impl crate::session::Controller {
             "folders": self.waiting_folders.iter().map(|f| serde_json::json!({
                 "name": f.name,
                 "files": f.files,
-                "refused": f.outcome == pm_first_launch::source_access::Outcome::Denied,
+                "refused": f.outcome == gs_first_launch::source_access::Outcome::Denied,
             })).collect::<Vec<_>>(),
             "used": usage.map(|u| serde_json::json!({
                 "proxies": bytes(u.proxies),
@@ -2621,8 +2621,8 @@ impl crate::session::Controller {
         })
     }
 
-    fn first_launch_config(&self) -> Option<pm_first_launch::Config> {
-        Some(pm_first_launch::Config {
+    fn first_launch_config(&self) -> Option<gs_first_launch::Config> {
+        Some(gs_first_launch::Config {
             electron_profile: self.electron.clone()?,
             native_profile: self.profile.clone(),
         })
@@ -2635,7 +2635,7 @@ impl crate::session::Controller {
         };
         let read = cx
             .background_executor()
-            .spawn(async move { pm_first_launch::waiting_folders(&config) });
+            .spawn(async move { gs_first_launch::waiting_folders(&config) });
         cx.spawn(async move |this, cx| {
             let folders = read.await.unwrap_or_default();
             let _ = this.update(cx, |v, cx| {
@@ -2681,14 +2681,14 @@ impl crate::session::Controller {
             let paths: Vec<_> = folders.iter().map(|f| f.path.clone()).collect();
             let result = cx
                 .background_executor()
-                .spawn(async move { pm_first_launch::allow_folders(&config, &paths, |_| Ok(())) })
+                .spawn(async move { gs_first_launch::allow_folders(&config, &paths, |_| Ok(())) })
                 .await;
             let _ = this.update(cx, |v, cx| {
                 v.message = match result {
-                    Ok(pm_first_launch::Outcome::Complete { not_reached: 0, .. }) => {
+                    Ok(gs_first_launch::Outcome::Complete { not_reached: 0, .. }) => {
                         "Your media from those folders came across.".into()
                     }
-                    Ok(pm_first_launch::Outcome::Complete { not_reached, .. }) => format!(
+                    Ok(gs_first_launch::Outcome::Complete { not_reached, .. }) => format!(
                         "{} still couldn’t be opened.",
                         crate::panels::file_count(not_reached)
                     ),
@@ -2755,7 +2755,7 @@ impl crate::session::Controller {
                 use crate::alert::{Alert, Button};
                 let rx = Alert::new(
                     "Clear generated media?",
-                    "Proxies, optimized media and renders the open project doesn’t use are removed. Originals, attached proxies and this project’s media stay. Powermove can make them again.",
+                    "Proxies, optimized media and renders the open project doesn’t use are removed. Originals, attached proxies and this project’s media stay. goStudio can make them again.",
                     vec![
                         Button::new("Clear", true).default(),
                         Button::new("Cancel", false).cancel(),
@@ -2803,11 +2803,11 @@ impl crate::session::Controller {
     /// Nothing here touches the disk: the pro media threads do.
     pub(crate) fn renditions(
         &mut self,
-        action: pm_panel_media::RenditionAction,
+        action: gs_panel_media::RenditionAction,
         assets: Vec<String>,
         cx: &mut gpui::Context<Self>,
     ) {
-        use pm_panel_media::RenditionAction as A;
+        use gs_panel_media::RenditionAction as A;
         let Some(project) = self.session.as_ref().map(|s| s.project.clone()) else {
             return;
         };
@@ -3197,11 +3197,11 @@ mod tests {
     #[test]
     fn a_large_image_sequence_gets_its_hd_preview_from_its_files() {
         let Some((ffmpeg, _)) = ffmpeg() else {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         };
         // A shared build machine's free space is not this test's subject.
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         let frames = dir.path().join("renders");
         let frames_dir = frames.clone();
@@ -3227,8 +3227,8 @@ mod tests {
             .status()
             .unwrap();
         assert!(made.success());
-        let sequence = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let sequence = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: frames,
             prefix: "shot.".into(),
             suffix: ".png".into(),
@@ -3277,7 +3277,7 @@ mod tests {
         identify(&media, "p", &[("a", &original)]);
         let catalog = finish();
         assert!(catalog.automatic_proxies.contains("a"));
-        let proxy = pm_media::probe::probe(&catalog.proxies["a"]).unwrap();
+        let proxy = gs_media::probe::probe(&catalog.proxies["a"]).unwrap();
         let video = proxy.probe.video.unwrap();
         assert_eq!((video.frames, video.height), (4, 1080));
         let first = catalog.proxies["a"].clone();
@@ -3373,8 +3373,8 @@ mod tests {
             .status()
             .unwrap();
         assert!(made.success());
-        let sequence = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let sequence = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: folder.to_path_buf(),
             prefix: "shot.".into(),
             suffix: ".png".into(),
@@ -3396,10 +3396,10 @@ mod tests {
     #[test]
     fn an_open_project_follows_a_sequence_rendered_again() {
         if ffmpeg().is_none() {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         }
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         let objects = crate::media::objects_dir(&dir.path().join("profile"));
         let folder = dir.path().join("renders");
@@ -3492,10 +3492,10 @@ mod tests {
     #[test]
     fn a_sequence_proxy_an_earlier_build_made_is_made_again() {
         if ffmpeg().is_none() {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         }
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         let profile = dir.path().join("profile");
         let objects = crate::media::objects_dir(&profile);
@@ -3525,14 +3525,14 @@ mod tests {
         // The earlier build's store entry (a recipe without the sequence
         // pipeline) and its index record, as that build wrote them.
         let store =
-            pm_proxy::ProxyStore::open(current.parent().unwrap().parent().unwrap()).unwrap();
+            gs_proxy::ProxyStore::open(current.parent().unwrap().parent().unwrap()).unwrap();
         let record: serde_json::Value =
             serde_json::from_slice(&std::fs::read(current.with_extension("json")).unwrap())
                 .unwrap();
-        let recipe: pm_proxy::ProxyRecipe =
+        let recipe: gs_proxy::ProxyRecipe =
             serde_json::from_value(record["recipe"].clone()).unwrap();
-        assert_eq!(recipe.sequence, Some(pm_proxy::SEQUENCE_PIPELINE));
-        let earlier_recipe = pm_proxy::ProxyRecipe {
+        assert_eq!(recipe.sequence, Some(gs_proxy::SEQUENCE_PIPELINE));
+        let earlier_recipe = gs_proxy::ProxyRecipe {
             sequence: None,
             ..recipe.clone()
         };
@@ -3557,8 +3557,8 @@ mod tests {
         let third = format!("seq:{}", "e".repeat(64));
         saved["contents"][&third]["proxy"] = serde_json::json!({
             "path": older_recipe,
-            "sequence": pm_proxy::SEQUENCE_PIPELINE,
-            "recipe": pm_proxy::ProxyRecipe::VERSION - 1,
+            "sequence": gs_proxy::SEQUENCE_PIPELINE,
+            "recipe": gs_proxy::ProxyRecipe::VERSION - 1,
         });
         saved["assets"]["p"]["c"] = serde_json::json!(third);
         // (Hashed-file stamps hold u128 times a JSON value can't carry.)
@@ -3605,7 +3605,7 @@ mod tests {
             serde_json::from_slice(&std::fs::read(again.with_extension("json")).unwrap()).unwrap();
         assert_eq!(
             record["recipe"]["sequence"],
-            serde_json::json!(pm_proxy::SEQUENCE_PIPELINE)
+            serde_json::json!(gs_proxy::SEQUENCE_PIPELINE)
         );
         assert!(attached.is_file());
     }
@@ -3619,10 +3619,10 @@ mod tests {
     #[test]
     fn a_movie_proxy_an_earlier_recipe_made_of_rgb_footage_is_made_again() {
         let Some((ffmpeg, _)) = ffmpeg() else {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         };
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         let profile = dir.path().join("profile");
         let objects = crate::media::objects_dir(&profile);
@@ -3723,7 +3723,7 @@ mod tests {
         let remade = proxy(&media, &r);
         assert_eq!(
             remade.recipe,
-            pm_proxy::ProxyRecipe::VERSION,
+            gs_proxy::ProxyRecipe::VERSION,
             "the R′G′B′ clip's proxy is made again"
         );
         assert!(remade.path.is_file());
@@ -3745,7 +3745,7 @@ mod tests {
     #[test]
     fn a_sequence_takes_a_proxy_of_its_frames_at_its_rate() {
         if ffmpeg().is_none() {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         }
         let dir = tempfile::tempdir().unwrap();
@@ -3774,8 +3774,8 @@ mod tests {
             .status()
             .unwrap();
         assert!(made.success());
-        let sequence = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let sequence = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: frames,
             prefix: "shot.".into(),
             suffix: ".png".into(),
@@ -3816,7 +3816,7 @@ mod tests {
     #[test]
     fn attach_checks_alpha_audio_start_and_colour() {
         if ffmpeg().is_none() {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         }
         let dir = tempfile::tempdir().unwrap();
@@ -3965,12 +3965,12 @@ mod tests {
     #[test]
     fn created_proxies_reach_the_catalog_and_follow_the_location() {
         if ffmpeg().is_none() {
-            eprintln!("NOT RUN: no FFmpeg pair (PM_FFMPEG_DIR/bin)");
+            eprintln!("NOT RUN: no FFmpeg pair (GS_FFMPEG_DIR/bin)");
             return;
         }
         // This Mac's free space is the production guard's business, not this
         // test's: reserve 1 GiB here.
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         let make = |name: &str, size: &str| {
             clip(
@@ -4155,8 +4155,8 @@ mod tests {
         );
         let id = media.snapshot()[0].id;
         media.act(id, TaskAction::Priority(7)).unwrap();
-        let empty = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(r#"{"id":"p","layers":[]}"#).unwrap(),
+        let empty = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(r#"{"id":"p","layers":[]}"#).unwrap(),
         );
         media.prioritize("p", &empty.snapshot(), 0.);
         assert_eq!(
@@ -4181,7 +4181,7 @@ mod tests {
 
     #[test]
     fn previews_follow_visible_playhead_then_nearby_clips() {
-        let value = pm_model::json::parse(
+        let value = gs_model::json::parse(
             r#"{"id":"P","compId":"C","w":1080,"h":1920,"fps":30,"dur":20,"layers":[
             {"id":"now","type":"video","on":true,"from":0,"dur":2,"d":{"asset":"visible"}},
             {"id":"off","type":"video","on":false,"from":0,"dur":2,"d":{"asset":"hidden"}},
@@ -4191,7 +4191,7 @@ mod tests {
         ]}"#,
         )
         .unwrap();
-        let store = pm_kernel::DocumentStore::new_untitled(value);
+        let store = gs_kernel::DocumentStore::new_untitled(value);
         let p = preview_priorities(&store.snapshot(), 1.);
         assert!(p["visible"] > p["near"]);
         assert!(p["near"] > p["far"]);
@@ -4205,7 +4205,7 @@ mod tests {
         if ffmpeg().is_none() {
             return;
         }
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (dir, media) = service();
         media.inner.interactive.store(true, Ordering::Release);
         let source = clip(
@@ -4305,7 +4305,7 @@ mod tests {
             );
             state
                 .waiting
-                .insert(id, (pm_proxy::PauseReason::LowDisk, (5 << 30) + (1 << 29)));
+                .insert(id, (gs_proxy::PauseReason::LowDisk, (5 << 30) + (1 << 29)));
         }
         let expected = "Previews paused, need 6.0 GB free";
         assert_eq!(media.preview_pause_message("p").as_deref(), Some(expected));
@@ -4317,7 +4317,7 @@ mod tests {
 
     #[test]
     fn reopening_identified_media_creates_its_missing_hd_preview() {
-        pm_proxy::set_test_disk_reserve(Some(1 << 30));
+        gs_proxy::set_test_disk_reserve(Some(1 << 30));
         let (_dir, media) = service();
         std::fs::create_dir_all(media.objects()).unwrap();
         let original = clip(

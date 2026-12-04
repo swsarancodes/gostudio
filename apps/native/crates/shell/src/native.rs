@@ -33,7 +33,7 @@ use objc2::{
 use objc2_app_kit::*;
 use objc2_foundation::{NSArray, NSDate, NSNumber, NSPoint, NSRect, NSSize, NSString};
 use objc2_quartz_core::{CAGradientLayer, CAMediaTimingFunction, CATransaction, kCAMediaTimingFunctionEaseOut};
-use pm_design::{Accessibility, Material, Scheme, Surface, Tokens};
+use gs_design::{Accessibility, Material, Scheme, Surface, Tokens};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
     cell::{Cell, RefCell},
@@ -521,7 +521,7 @@ pub fn settings() -> Accessibility {
     // `increase-contrast`, `reduce-transparency`, `reduce-motion`).
     // Development builds only; release builds follow the system alone.
     let forced = if cfg!(debug_assertions) {
-        std::env::var("PM_NATIVE_ACCESSIBILITY").unwrap_or_default()
+        std::env::var("GS_NATIVE_ACCESSIBILITY").unwrap_or_default()
     } else {
         String::new()
     };
@@ -547,7 +547,7 @@ pub fn native_color(rgb: u32) -> Retained<NSColor> {
     )
 }
 pub fn appearance(w: &NSWindow, t: &Tokens) {
-    if std::env::var_os("PM_NATIVE_APPEARANCE").is_none() {
+    if std::env::var_os("GS_NATIVE_APPEARANCE").is_none() {
         w.setAppearance(None);
         return;
     }
@@ -560,7 +560,7 @@ pub fn appearance(w: &NSWindow, t: &Tokens) {
     };
     w.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
 }
-/// Applies a forced scheme (`PM_NATIVE_APPEARANCE`) app-wide, so context
+/// Applies a forced scheme (`GS_NATIVE_APPEARANCE`) app-wide, so context
 /// menus match the windows.
 pub fn app_appearance(t: &Tokens) {
     let name = unsafe {
@@ -794,9 +794,9 @@ pub fn resize_from_top(w: &gpui::Window, height: f32, tallest: f32, cx: &mut gpu
             return;
         }
         let tall = frame.size.height + grow;
-        if window.respondsToSelector(sel!(pmPinSheetTop:)) {
+        if window.respondsToSelector(sel!(gsPinSheetTop:)) {
             let most = tall.max(tall + f64::from(tallest - height));
-            let _: () = unsafe { msg_send![&*window, pmPinSheetTop: most] };
+            let _: () = unsafe { msg_send![&*window, gsPinSheetTop: most] };
         }
         window.setFrame_display(
             NSRect::new(
@@ -893,7 +893,7 @@ define_class!(
                 3 => "agent.stop",
                 _ => "agent.steer",
             };
-            crate::telemetry::command(name, pm_telemetry::Via::Toolbar);
+            crate::telemetry::command(name, gs_telemetry::Via::Toolbar);
             self.send(Command { name: name.into(), args: vec![], token: None });
         }
         #[unsafe(method(act:))]
@@ -918,8 +918,8 @@ define_class!(
                 }
                 // A key equivalent the menu bar matched, or a click in it.
                 let via = match app.currentEvent().map(|e| e.r#type()) {
-                    Some(NSEventType::KeyDown) => pm_telemetry::Via::Shortcut,
-                    _ => pm_telemetry::Via::Menu,
+                    Some(NSEventType::KeyDown) => gs_telemetry::Via::Shortcut,
+                    _ => gs_telemetry::Via::Menu,
                 };
                 crate::telemetry::command(name, via);
                 self.send(Command { name: name.clone(), args: args.clone(), token: None });
@@ -941,9 +941,9 @@ define_class!(
                 }
                 let main = NSApplication::sharedApplication(self.mtm()).mainMenu();
                 let via = if top.is_some() && top == main {
-                    pm_telemetry::Via::Menu
+                    gs_telemetry::Via::Menu
                 } else {
-                    pm_telemetry::Via::ContextMenu
+                    gs_telemetry::Via::ContextMenu
                 };
                 crate::telemetry::command(&name.to_string(), via);
                 self.send(Command { name: name.to_string(), args: vec![], token: None });
@@ -1236,7 +1236,7 @@ define_class!(
             };
             if let (Some(variant), Some(tx)) = (variant, &self.ivars().sender) {
                 let args = vec![serde_json::Value::from(variant.to_string())];
-                crate::telemetry::command("toolShape", pm_telemetry::Via::Toolbar);
+                crate::telemetry::command("toolShape", gs_telemetry::Via::Toolbar);
                 let _ = tx.try_send(Command { name: "toolShape".into(), args, token: None });
             }
         }
@@ -1249,7 +1249,7 @@ define_class!(
             };
             if let (Some(command), Some(tx)) = (command, &self.ivars().sender) {
                 for name in ["toolSelect".to_owned(), command.to_string()] {
-                    crate::telemetry::command(&name, pm_telemetry::Via::Toolbar);
+                    crate::telemetry::command(&name, gs_telemetry::Via::Toolbar);
                     let _ = tx.try_send(Command { name, args: vec![], token: None });
                 }
             }
@@ -1258,7 +1258,7 @@ define_class!(
         fn vector_tool(&self, sender: &NSSegmentedControl) {
             if let Some((command, _, _)) = VECTOR_TOOLS.get(sender.selectedSegment() as usize)
                 && let Some(tx) = &self.ivars().sender {
-                crate::telemetry::command(command, pm_telemetry::Via::Toolbar);
+                crate::telemetry::command(command, gs_telemetry::Via::Toolbar);
                 let _ = tx.try_send(Command { name: (*command).into(), args: vec![], token: None });
             }
         }
@@ -1278,7 +1278,7 @@ define_class!(
                             && event.clickCount() == 2
                     });
                 let command = toolbar_click_command(command, double_click);
-                crate::telemetry::command(command, pm_telemetry::Via::Toolbar);
+                crate::telemetry::command(command, gs_telemetry::Via::Toolbar);
                 let _ = tx.try_send(Command { name: command.to_string(), args: vec![], token: None });
             }
         }
@@ -1313,7 +1313,7 @@ impl Target {
     }
 }
 /// Editor windows share one tab identity (`tab_windows`, Merge All Windows).
-const EDITOR_TABBING: &str = "com.powermove.native.editor";
+const EDITOR_TABBING: &str = "io.goml.gostudio.native.editor";
 /// An editor window never becomes a tab on the system's own initiative, in
 /// either mode: in Tabs mode the app puts a project's window in the tab group
 /// of the window in use (`join_tab_group`, an explicit `addTabbedWindow`,
@@ -2077,9 +2077,9 @@ impl TabView {
             }
             let ink = if dark { 1. } else { 0. };
             let alpha = match (lifted.get(), active) {
-                (true, _) => pm_design::tab::FILL_LIFTED,
-                (false, true) => pm_design::tab::FILL,
-                (false, false) => pm_design::tab::FILL_INACTIVE,
+                (true, _) => gs_design::tab::FILL_LIFTED,
+                (false, true) => gs_design::tab::FILL,
+                (false, false) => gs_design::tab::FILL_INACTIVE,
             } as f64;
             NSColor::colorWithSRGBRed_green_blue_alpha(ink, ink, ink, alpha).setFill();
             shape().fill();
@@ -2964,31 +2964,31 @@ fn move_tab(window: &NSWindow, by: isize) {
         route(tab.windowNumber(), "persistSession".into());
     }
 }
-/// The tab spec shared with panel stacks (`pm_design::tab`), in AppKit's units.
+/// The tab spec shared with panel stacks (`gs_design::tab`), in AppKit's units.
 /// Widest a project tab grows; its title truncates in the middle.
-const TAB_MAX: f64 = pm_design::tab::MAX as f64;
+const TAB_MAX: f64 = gs_design::tab::MAX as f64;
 /// How far above or below the strip a dragged tab tears off into a window.
 const TAB_TEAR: f64 = 36.;
 /// How far down from a window's top edge its tab strip takes a dropped tab:
 /// the toolbar's height.
 const STRIP_REACH: f64 = 52.;
 /// Narrowest a long title's tab gets: enough of a name to tell projects apart.
-const TAB_MIN: f64 = pm_design::tab::MIN as f64;
+const TAB_MIN: f64 = gs_design::tab::MIN as f64;
 /// Between the strip's cells.
-const TAB_GAP: f64 = pm_design::tab::GAP as f64;
+const TAB_GAP: f64 = gs_design::tab::GAP as f64;
 /// A cell's corner, concentric with the toolbar's glass.
 const TAB_RADIUS: f64 = 8.;
 /// A title stands this far inside each end of its tab.
-const TAB_PAD: f64 = pm_design::tab::PAD as f64;
+const TAB_PAD: f64 = gs_design::tab::PAD as f64;
 /// An edited project's dot before its title, and the space after the dot.
 const TAB_DOT: f64 = 6.;
 const TAB_DOT_GAP: f64 = 6.;
 /// The close button: its side, how far it stands from the tab's trailing
 /// end, how far it slides in, and how much of the title fades out before it.
-const TAB_CLOSE: f64 = pm_design::tab::CLOSE as f64;
-const TAB_CLOSE_PAD: f64 = pm_design::tab::CLOSE_PAD as f64;
-const TAB_CLOSE_SLIDE: f64 = pm_design::tab::CLOSE_SLIDE as f64;
-const TAB_FADE: f64 = pm_design::tab::FADE as f64;
+const TAB_CLOSE: f64 = gs_design::tab::CLOSE as f64;
+const TAB_CLOSE_PAD: f64 = gs_design::tab::CLOSE_PAD as f64;
+const TAB_CLOSE_SLIDE: f64 = gs_design::tab::CLOSE_SLIDE as f64;
+const TAB_FADE: f64 = gs_design::tab::FADE as f64;
 /// Where the strip starts before the toolbar has laid it out (after the
 /// window buttons), the tools' width before they exist, and the clear space
 /// kept between the strip and the tools.
@@ -3292,7 +3292,7 @@ pub fn tools_geometry(mtm: MainThreadMarker) -> ToolsGeometry {
     let tokens = crate::scale().clone();
     let target = Target::new(mtm, vec![], None);
     let delegate = ToolbarDelegate::new(mtm, target, tokens);
-    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("pm.tools.probe"));
+    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("gs.tools.probe"));
     toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     let window = unsafe {
         NSWindow::initWithContentRect_styleMask_backing_defer(
@@ -5270,7 +5270,7 @@ impl Host {
         let toolbar = NSToolbar::initWithIdentifier(
             NSToolbar::alloc(mtm),
             &NSString::from_str(&format!(
-                "pm.native.main.{}",
+                "gs.native.main.{}",
                 TOOLBARS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             )),
         );
@@ -6083,7 +6083,7 @@ impl Host {
                     let pressed = self.events.get(&token).map(|e| e.timestamp());
                     self.open_palette(&state);
                     if cfg!(debug_assertions)
-                        && std::env::var_os("PM_NATIVE_PALETTE_TRACE").is_some()
+                        && std::env::var_os("GS_NATIVE_PALETTE_TRACE").is_some()
                         && let Some(pressed) = pressed
                     {
                         let now = objc2_foundation::NSProcessInfo::processInfo().systemUptime();
@@ -6100,7 +6100,7 @@ impl Host {
                     args,
                     class,
                 } => {
-                    crate::telemetry::command(&command, pm_telemetry::Via::Shortcut);
+                    crate::telemetry::command(&command, gs_telemetry::Via::Shortcut);
                     let _ = self.sender.try_send(Command {
                         name: command,
                         args,
@@ -7373,7 +7373,7 @@ impl Host {
                     s.3,
                     s.2
                 );
-                if let Ok(dir) = std::env::var("PM_NATIVE_REVIEW_SAVE_DIR") {
+                if let Ok(dir) = std::env::var("GS_NATIVE_REVIEW_SAVE_DIR") {
                     let _ = std::fs::write(std::path::Path::new(&dir).join("resize.txt"), report);
                 }
                 return;
@@ -8348,7 +8348,7 @@ impl Host {
     }
     /// Development reviews (`review/toolmenu/<segment>`): opens a tool
     /// segment's variants menu as a press on its chevron does; it closes by
-    /// itself after `PM_REVIEW_MENU_SECONDS` (3 s).
+    /// itself after `GS_REVIEW_MENU_SECONDS` (3 s).
     #[cfg(debug_assertions)]
     pub fn review_tool_menu(&self, segment: isize) {
         for item in self._toolbar.items().to_vec() {
@@ -9858,12 +9858,12 @@ fn popup_description(
         .map_or_else(|| label.fittingSize().height, |cell| cell.cellSizeForBounds(bounds).height);
     (label, height.ceil())
 }
-/// Development builds: `PM_NATIVE_REVIEW_SLOW=8` runs a menu's motion that
+/// Development builds: `GS_NATIVE_REVIEW_SLOW=8` runs a menu's motion that
 /// many times slower, so a capture can catch it on the way.
 fn review_slow() -> f64 {
     static SLOW: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     *SLOW.get_or_init(|| {
-        std::env::var("PM_NATIVE_REVIEW_SLOW")
+        std::env::var("GS_NATIVE_REVIEW_SLOW")
             .ok()
             .filter(|_| cfg!(debug_assertions))
             .and_then(|v| v.parse().ok())
@@ -10010,7 +10010,7 @@ pub struct Popup {
     list: Retained<PopupList>,
     body: Retained<NSView>,
     shadow_host: Retained<NSView>,
-    spring: Option<(std::time::Instant, pm_design::motion::Analytic)>,
+    spring: Option<(std::time::Instant, gs_design::motion::Analytic)>,
     rows: Vec<PopupRow>,
     /// Row decorations that are rebuilt instead of pooled.
     parts: Vec<Retained<NSView>>,
@@ -10500,7 +10500,7 @@ mod popup_corner_tests {
     use super::*;
     use objc2_quartz_core::{CALayer, kCACornerCurveContinuous};
 
-    const OFFSCREEN_CHILD: &str = "PM_SHELL_TEST_POPUP_CORNERS";
+    const OFFSCREEN_CHILD: &str = "GS_SHELL_TEST_POPUP_CORNERS";
 
     #[test]
     fn popup_corners_are_clipped_offscreen() {
@@ -10977,7 +10977,7 @@ pub fn check_palette_typing() {
     assert!(!popup.handle_quick_pick(&modified));
     // Save the user's defaults before exercising the real dispatch path.
     let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
-    let recents_key = NSString::from_str("PowermovePaletteRecents");
+    let recents_key = NSString::from_str("GoStudioPaletteRecents");
     let saved = defaults.objectForKey(&recents_key);
     for place in 0..9 {
         popup.model.open = true;
@@ -11267,7 +11267,7 @@ impl PopupLayout<'_> {
             } else {
                 0.
             };
-        let caption = t.text(pm_design::Text::Caption).size;
+        let caption = t.text(gs_design::Text::Caption).size;
         let caption_h = self.cache.line_height(caption, false, mtm);
         let body_h = self.cache.line_height(t.typography.body, false, mtm);
         let semibold_body_h = if model_rows {
@@ -12094,7 +12094,7 @@ pub fn capture_agent_picker(
             .find(|f| f.stringValue().to_string() == row.detail)
             .is_some_and(|f| {
                 let frame = f.frame();
-                let (_, required) = popup_description(&row.detail, t.text(pm_design::Text::Caption).size, t.colors.secondary, frame.size.width, mtm);
+                let (_, required) = popup_description(&row.detail, t.text(gs_design::Text::Caption).size, t.colors.secondary, frame.size.width, mtm);
                 required > frame.size.height + 0.5
             })
     }).map(|row| row.detail.clone()).collect();
@@ -12225,7 +12225,7 @@ impl Popup {
             save_palette_recent(&mut self.model.recents, name);
         }
         let (command, args) = menu::split_palette_command(name);
-        crate::telemetry::command(command, pm_telemetry::Via::Palette);
+        crate::telemetry::command(command, gs_telemetry::Via::Palette);
         let _ = self.sender.try_send(Command {
             name: command.to_owned(),
             args,
@@ -12676,8 +12676,8 @@ impl Popup {
         gpui_macos::child_window::show(&self.window, true);
         self.focus_search();
         animate_as(&self.window, true, true, &self.tokens, &mut self.spring);
-        // Development builds: what an open costs (`PM_NATIVE_PALETTE_TRACE`).
-        if cfg!(debug_assertions) && std::env::var_os("PM_NATIVE_PALETTE_TRACE").is_some() {
+        // Development builds: what an open costs (`GS_NATIVE_PALETTE_TRACE`).
+        if cfg!(debug_assertions) && std::env::var_os("GS_NATIVE_PALETTE_TRACE").is_some() {
             eprintln!(
                 "palette.open {:.2} ms, {} rows, fade {:.0} ms",
                 started.elapsed().as_secs_f64() * 1000.,
@@ -12839,7 +12839,7 @@ fn animate(
     w: &NSWindow,
     enter: bool,
     t: &Tokens,
-    state: &mut Option<(std::time::Instant, pm_design::motion::Analytic)>,
+    state: &mut Option<(std::time::Instant, gs_design::motion::Analytic)>,
 ) -> f64 {
     animate_as(w, enter, false, t, state)
 }
@@ -12851,7 +12851,7 @@ fn animate_as(
     enter: bool,
     menu: bool,
     t: &Tokens,
-    state: &mut Option<(std::time::Instant, pm_design::motion::Analytic)>,
+    state: &mut Option<(std::time::Instant, gs_design::motion::Analytic)>,
 ) -> f64 {
     let duration = if menu {
         t.motion.menu_fade
@@ -12883,10 +12883,10 @@ fn animate_as(
                         msg_send![objc2::class!(CAMediaTimingFunction),functionWithName:&*curve];
                     let _: () = msg_send![a,setTimingFunction:timing];
                     // No spring: a scale left from an earlier open goes too.
-                    let _: () = msg_send![&*layer,removeAnimationForKey:&*NSString::from_str("pm.shell.scale")];
+                    let _: () = msg_send![&*layer,removeAnimationForKey:&*NSString::from_str("gs.shell.scale")];
                 }
                 layer.setOpacity(if enter { 1. } else { 0. });
-                let _: () = msg_send![&*layer,addAnimation:a,forKey:&*NSString::from_str("pm.shell.opacity")];
+                let _: () = msg_send![&*layer,addAnimation:a,forKey:&*NSString::from_str("gs.shell.opacity")];
                 if enter && !menu && !t.accessibility.reduce_motion {
                     let allocated: *mut AnyObject =
                         msg_send![objc2::class!(CASpringAnimation), alloc];
@@ -12920,7 +12920,7 @@ fn animate_as(
                     let damping: f64 = msg_send![&*spring, damping];
                     *state = Some((
                         std::time::Instant::now(),
-                        pm_design::motion::Analytic {
+                        gs_design::motion::Analytic {
                             from: from_value,
                             velocity,
                             target: 1.,
@@ -12935,7 +12935,7 @@ fn animate_as(
                     let settling: f64 = msg_send![&*spring, settlingDuration];
                     let _: () = msg_send![&*spring,setDuration:settling];
                     let _: () = msg_send![&*spring,setSpeed:(1. / review_slow()) as f32];
-                    let _: () = msg_send![&*layer,addAnimation:&*spring,forKey:&*NSString::from_str("pm.shell.scale")];
+                    let _: () = msg_send![&*layer,addAnimation:&*spring,forKey:&*NSString::from_str("gs.shell.scale")];
                 }
             }
         }
@@ -13296,7 +13296,7 @@ fn bundle_accent_name() -> Option<String> {
     let value = info.objectForKey(&NSString::from_str("NSAccentColorName"))?;
     Some(unsafe { Retained::cast_unchecked::<NSString>(value) }.to_string())
 }
-/// Powermove orange as a dynamic colour: `accent` of the light or dark scheme,
+/// goStudio orange as a dynamic colour: `accent` of the light or dark scheme,
 /// resolved for whichever appearance draws it.
 pub fn accent_color() -> Retained<NSColor> {
     let light = Tokens::new(Scheme::Light, Accessibility::default())
@@ -13321,7 +13321,7 @@ pub fn accent_color() -> Retained<NSColor> {
     );
     unsafe { NSColor::colorWithName_dynamicProvider(None, &provider) }
 }
-/// The app's AccentColor is Powermove orange, so system controls (focus rings,
+/// The app's AccentColor is goStudio orange, so system controls (focus rings,
 /// default buttons, switches, selection) never show the user's blue next to
 /// our orange. A bundle does this with `NSAccentColorName` + the asset catalog
 /// (`apps/native/bundle`); unbundled dev and test runs set the same colour on
@@ -13719,14 +13719,14 @@ mod tab_layout_tests {
             selected: false,
             file: Some(file.into()),
         };
-        let twins = [twin(1, "/p/a/Run6.pmv"), twin(2, "/p/b/Run6 copy.pmv")];
+        let twins = [twin(1, "/p/a/Run6.gsv"), twin(2, "/p/b/Run6 copy.gsv")];
         assert_eq!(
             tab_label(&twins[1], &twins),
             ("Run6 copy · Run6 — Native — Native".into(), true)
         );
-        let twins = [twin(1, "/p/a/Run6.pmv"), twin(2, "/p/b/Run6.pmv")];
+        let twins = [twin(1, "/p/a/Run6.gsv"), twin(2, "/p/b/Run6.gsv")];
         assert_eq!(tab_label(&twins[0], &twins).0, "a · Run6 — Native — Native");
-        assert!(tab_tooltip(&twins[1]).ends_with("\n/p/b/Run6.pmv"));
+        assert!(tab_tooltip(&twins[1]).ends_with("\n/p/b/Run6.gsv"));
         assert_eq!(tab_label(&tabs[2], &tabs), ("Paper".into(), false));
         // No files to tell them apart: the second says it is the second.
         let library = |window: isize| Tab {
@@ -13761,7 +13761,7 @@ mod tab_layout_tests {
             selected: true,
             file: file.map(str::to_owned),
         };
-        assert_eq!(tab_tooltip(&tab(Some("/Users/someone/Movies/Paper.pmv"))), "Paper\n/Users/someone/Movies/Paper.pmv");
+        assert_eq!(tab_tooltip(&tab(Some("/Users/someone/Movies/Paper.gsv"))), "Paper\n/Users/someone/Movies/Paper.gsv");
         assert_eq!(tab_tooltip(&tab(None)), "Paper\nLibrary");
         let labels = |file| tab_place_items(file).into_iter().map(|(l, _)| l).collect::<Vec<_>>();
         assert_eq!(labels(true), ["Show in Finder", "Copy Path", "Rename…"]);
@@ -13966,7 +13966,7 @@ mod provider_state_tests {
 
     #[test]
     fn provider_choices_round_trip_without_crossing_profiles() {
-        let folder = std::env::temp_dir().join(format!("pm-model-menu-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("gs-model-menu-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let profile = folder.join("agent-model-sections.json");
         let other = folder.join("other-agent-model-sections.json");
@@ -13986,7 +13986,7 @@ mod provider_state_tests {
 fn load_palette_recents() -> Vec<String> {
     let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
     defaults
-        .stringForKey(&NSString::from_str("PowermovePaletteRecents"))
+        .stringForKey(&NSString::from_str("GoStudioPaletteRecents"))
         .and_then(|value| serde_json::from_str::<Vec<String>>(&value.to_string()).ok())
         .map(|mut ids| {
             ids.truncate(8);
@@ -14000,7 +14000,7 @@ fn save_palette_recent(recents: &mut Vec<String>, command: &str) {
     // NSString is a property-list value accepted by NSUserDefaults.
     unsafe {
         objc2_foundation::NSUserDefaults::standardUserDefaults()
-            .setObject_forKey(Some(&value), &NSString::from_str("PowermovePaletteRecents"));
+            .setObject_forKey(Some(&value), &NSString::from_str("GoStudioPaletteRecents"));
     }
 }
 
@@ -14179,7 +14179,7 @@ mod restore_tab_tests {
     }
 }
 
-fn toolbar_top_inset(measured: f32, fullscreen: bool, has_toolbar: bool, m: &pm_design::Metrics) -> f32 {
+fn toolbar_top_inset(measured: f32, fullscreen: bool, has_toolbar: bool, m: &gs_design::Metrics) -> f32 {
     if fullscreen {
         if has_toolbar {
             measured.max(m.toolbar)
@@ -14194,7 +14194,7 @@ fn toolbar_top_inset(measured: f32, fullscreen: bool, has_toolbar: bool, m: &pm_
 #[cfg(test)]
 #[test]
 fn fullscreen_overlay_reserves_top_space_without_a_content_layout_inset() {
-    let t = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let m = &t.metrics;
     assert_eq!(toolbar_top_inset(0., true, true, m), m.toolbar);
     assert_eq!(toolbar_top_inset(8., true, true, m), m.toolbar);

@@ -23,5 +23,5 @@ security validation only and does not build or publish software.
 
 Keep corners concentric on closely nested surfaces using
 `Outer R = Inner R + Padding`. Use `Radii::nested` or the corresponding
-`pm-design` tokens so the inner radius follows
+`gs-design` tokens so the inner radius follows
 `Inner R = max(Outer R - Padding, min_radius)`.

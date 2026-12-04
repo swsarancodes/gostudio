@@ -9,7 +9,7 @@
       }
     },
     {
-      "target_name": "powermove-hdr-proxy",
+      "target_name": "gostudio-hdr-proxy",
       "type": "executable",
       "sources": ["src/hdr-proxy.m"],
       "xcode_settings": {

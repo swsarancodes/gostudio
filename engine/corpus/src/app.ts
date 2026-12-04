@@ -105,8 +105,8 @@ export interface LaunchOptions {
 }
 
 export async function launchLegacyApp(options: LaunchOptions = {}): Promise<LegacyApp> {
-  if (!existsSync(mainEntry)) throw new Error(`The legacy app is not built (${mainEntry} is missing). Run \`bun run build\` in the v1 checkout (PM_V1_REF, default /tmp/pm-ref-v1.2.0).`);
-  const userData = await mkdtemp(path.join(os.tmpdir(), 'powermove-corpus-'));
+  if (!existsSync(mainEntry)) throw new Error(`The legacy app is not built (${mainEntry} is missing). Run \`bun run build\` in the v1 checkout (GS_V1_REF, default /tmp/gs-ref-v1.2.0).`);
+  const userData = await mkdtemp(path.join(os.tmpdir(), 'gostudio-corpus-'));
   const extensions = options.extensions ?? [];
   const pageErrors: string[] = [], consoleErrors: string[] = [];
   let bridge: Bridge, electronPid: number | undefined;
@@ -127,12 +127,12 @@ export async function launchLegacyApp(options: LaunchOptions = {}): Promise<Lega
   const env: Record<string, string> = {
     ...process.env as Record<string, string>,
     CODEX_BINARY: path.join(desktopRoot, 'src/main/codex/__fixtures__/fake-codex-app-server.sh'),
-    POWERMOVE_FAKE_CHATGPT_STATUS: 'connected',
-    POWERMOVE_USER_DATA: userData,
-    POWERMOVE_DEVTOOLS: '0',
-    POWERMOVE_BACKGROUND_TEST: '1',
+    GOSTUDIO_FAKE_CHATGPT_STATUS: 'connected',
+    GOSTUDIO_USER_DATA: userData,
+    GOSTUDIO_DEVTOOLS: '0',
+    GOSTUDIO_BACKGROUND_TEST: '1',
     // Corpus launches are long-lived and killed: never start a runtime download.
-    POWERMOVE_DISABLE_RUNTIME_UPDATES: '1',
+    GOSTUDIO_DISABLE_RUNTIME_UPDATES: '1',
   };
   delete env.ELECTRON_RUN_AS_NODE;
   let closePromise: Promise<void> | undefined;
@@ -169,18 +169,18 @@ export async function launchLegacyApp(options: LaunchOptions = {}): Promise<Lega
   activeApps.add(legacy);
   try {
     ({ pid: electronPid } = await bridge.request<{ pid?: number }>('launch', { env, timeout: 120_000 }));
-    await legacy.waitFor(() => Boolean((window as any).PM?.ProjectsScreen && (window as any).PM?.mkProject), undefined, 60_000);
-    await legacy.evaluate(async () => { await (window as any).PM.Kernel.loader.builtinsReady; });
+    await legacy.waitFor(() => Boolean((window as any).GS?.ProjectsScreen && (window as any).GS?.mkProject), undefined, 60_000);
+    await legacy.evaluate(async () => { await (window as any).GS.Kernel.loader.builtinsReady; });
     // Leave the Projects home for an editor composition, as the e2e helper's openEditor does.
     await legacy.evaluate(() => {
-      const PM = (window as any).PM;
-      if (!PM.ProjectsScreen.isOpen) return;
-      window.dispatchEvent(new CustomEvent('pm-open-project', { detail: PM.mkProject({ name: 'Corpus capture' }) }));
-      PM.ProjectsScreen.hide();
+      const GS = (window as any).GS;
+      if (!GS.ProjectsScreen.isOpen) return;
+      window.dispatchEvent(new CustomEvent('gs-open-project', { detail: GS.mkProject({ name: 'Corpus capture' }) }));
+      GS.ProjectsScreen.hide();
     });
-    await legacy.waitFor(() => !(window as any).PM.ProjectsScreen.isOpen);
-    await legacy.waitFor(() => Boolean((window as any).PM.GL?.gl && (window as any).PM.Kernel.services.get('viewer')?.stage?.isConnected), undefined, 60_000);
-    if (extensions.length) await legacy.waitFor((ids: string[]) => ids.every(id => (window as any).PM.Kernel.loader.activeIds().includes(id)), extensions, 60_000);
+    await legacy.waitFor(() => !(window as any).GS.ProjectsScreen.isOpen);
+    await legacy.waitFor(() => Boolean((window as any).GS.GL?.gl && (window as any).GS.Kernel.services.get('viewer')?.stage?.isConnected), undefined, 60_000);
+    if (extensions.length) await legacy.waitFor((ids: string[]) => ids.every(id => (window as any).GS.Kernel.loader.activeIds().includes(id)), extensions, 60_000);
   } catch (error) {
     await legacy.close();
     throw error;

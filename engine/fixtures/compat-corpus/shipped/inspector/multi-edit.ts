@@ -1,13 +1,13 @@
-import { canAnimateContent, isProperty } from 'powermove';
-import type { Channel, ChannelValue, ControlEditBinding, EditCommand, Layer, PowermoveAPI } from 'powermove';
+import { canAnimateContent, isProperty } from 'gostudio';
+import type { Channel, ChannelValue, ControlEditBinding, EditCommand, Layer, GoStudioAPI } from 'gostudio';
 
 export type InspectorAPI = {
-  model: Pick<PowermoveAPI['model'], 'layer'>;
-  selection: Pick<PowermoveAPI['selection'], 'layers' | 'keys'>;
-  groups: Pick<PowermoveAPI['groups'], 'ancestors'>;
-  transport: Pick<PowermoveAPI['transport'], 'time'>;
-  anim: Pick<PowermoveAPI['anim'], 'findProp' | 'evP'>;
-  edit: PowermoveAPI['edit'];
+  model: Pick<GoStudioAPI['model'], 'layer'>;
+  selection: Pick<GoStudioAPI['selection'], 'layers' | 'keys'>;
+  groups: Pick<GoStudioAPI['groups'], 'ancestors'>;
+  transport: Pick<GoStudioAPI['transport'], 'time'>;
+  anim: Pick<GoStudioAPI['anim'], 'findProp' | 'evP'>;
+  edit: GoStudioAPI['edit'];
 };
 
 type InspectorLayer = Layer & {
@@ -162,7 +162,7 @@ export function createInspectorEdit(api: InspectorAPI) {
   };
 
   return {
-    begin(label: string, meta?: Parameters<PowermoveAPI['edit']['begin']>[1]) {
+    begin(label: string, meta?: Parameters<GoStudioAPI['edit']['begin']>[1]) {
       editing = true;
       snapshot = new Map();
       keySnapshot = new Map();
@@ -170,11 +170,11 @@ export function createInspectorEdit(api: InspectorAPI) {
     },
     dispatch(commands: EditCommand | EditCommand[]) {
       const next = expandKeys(expand(commands, editing));
-      let result = { ok: true } as ReturnType<PowermoveAPI['edit']['dispatch']>;
+      let result = { ok: true } as ReturnType<GoStudioAPI['edit']['dispatch']>;
       for (const command of next) result = api.edit.dispatch(command);
       return result;
     },
-    apply(commands: EditCommand | EditCommand[], meta?: Parameters<PowermoveAPI['edit']['apply']>[1]) {
+    apply(commands: EditCommand | EditCommand[], meta?: Parameters<GoStudioAPI['edit']['apply']>[1]) {
       keySnapshot = new Map();
       const next = expandKeys(expand(commands));
       const input = Array.isArray(commands) || next.length !== 1 ? next : next[0]!;
@@ -219,7 +219,7 @@ export function inspectorMixed(api: InspectorAPI, binding: ControlEditBinding, v
 interface LegacyInspectorSource {
   time: number;
   sel: { layers: string[]; keys: string[]; chan?: string | null };
-  Edit: PowermoveAPI['edit'];
+  Edit: GoStudioAPI['edit'];
   L(id: string): Layer | null;
   selLayers(): Layer[];
   groupAncestors?(layer: Layer): Layer[];

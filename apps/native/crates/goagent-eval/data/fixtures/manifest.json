@@ -1,0 +1,18 @@
+{
+  "format": "goagent-eval-fixtures",
+  "note": "written by generate.py; do not edit",
+  "pins": {
+    "projects/cards.gsv": "cbe9ba05d725783446dbd49f4cc6d9444f0b05b9c291cb4b3b13572ef2444312",
+    "projects/chart-mono.gsv": "1583b6e1943f9e58b5041a087b8893460fbcf9a8cf997fad2ac69d6a0ec03c2c",
+    "projects/chart-plate.gsv": "8f401f6ad0dd0fa344523b20d9924144051db34d301d92adfca1c06920e084e9",
+    "projects/glow-title.gsv": "43fb352e9683829bd9f6d81710cb8e598a1c37c855218cf24182df7ad8572bfb",
+    "projects/grade-match.gsv": "881c7bf5bfdaa216129936813b72cf036ab52b28e03b830a0b6cac3a69e1f83e",
+    "projects/interview.gsv": "7271b4109279b50bcc553abe0d93adc8aeb11b205b0c71fa413858616b7e4791",
+    "projects/markers.gsv": "d940c023c8de0cd549557db5a3071e49cdeb8510c6941878e7b9a6ea4730436d",
+    "projects/promo.gsv": "b529632e6ec6d759e0dbfca8e5391b9f833ded0713ca0032fe97c79b51039113",
+    "projects/speed.gsv": "aa4a693092dc017b375e943e3407dbbb3d92b2ef169f5f6f1785635f4295c54b",
+    "extensions/mono": "66f39f849b98f27d8bf52bed6bc9b08694f56aeb01b99033a03bf99973f1e25a",
+    "extensions/shot-notes": "9099a2283bd541bb26e5124714c74c731f050f9bb4c6a26d5ce3fcad8a28ede3",
+    "extensions/softglow": "623fb3e7da2360d98a49b8e219e5d22f2af18be1b513c0588c932b55458bd916"
+  }
+}

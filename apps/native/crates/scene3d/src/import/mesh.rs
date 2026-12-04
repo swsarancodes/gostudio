@@ -2,7 +2,7 @@
 use super::{MAX_BYTES, MAX_TRIANGLES, texture};
 use crate::{Error, Result, fail};
 use image::RgbaImage;
-use pm_geom3d::{gltf::math::Mat4, model_import::glb::GlbWriter};
+use gs_geom3d::{gltf::math::Mat4, model_import::glb::GlbWriter};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -514,7 +514,7 @@ pub fn polygon(positions: &[[f32; 3]], face: &[u32], out: &mut Vec<u32>) -> Resu
     if flat.iter().any(|v| !v.is_finite()) {
         return fail("Invalid polygon positions");
     }
-    for triangle in pm_geom3d::earcut::earcut(&flat, &[]).chunks_exact(3) {
+    for triangle in gs_geom3d::earcut::earcut(&flat, &[]).chunks_exact(3) {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]];
         let area = (flat[2 * b] - flat[2 * a]) * (flat[2 * c + 1] - flat[2 * a + 1])
             - (flat[2 * b + 1] - flat[2 * a + 1]) * (flat[2 * c] - flat[2 * a]);

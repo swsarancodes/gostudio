@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in real-app measurement. Requires the app's PM_PERF_GATE stdin seam.
+"""Opt-in real-app measurement. Requires the app's GS_PERF_GATE stdin seam.
 No unlock, profile discovery, source mutation, or screenshot publication.
 Usage: foreground.py /tmp/corpus-project.json --hz 120 --seconds 60
 Run from a shell after sourcing engine/env.sh. Build before taking the GUI lock.
@@ -19,7 +19,7 @@ root=Path(__file__).resolve().parents[5]
 os.chdir(root)
 subprocess.run(['swift','apps/native/spikes/s3/screen-check.swift'],check=True)
 assert os.statvfs('/').f_bavail*os.statvfs('/').f_frsize >= 6*1024**3, 'STOP: less than 6 GiB free'
-lock=Path('/tmp/pm-shots/gui.lock'); lock.parent.mkdir(exist_ok=True)
+lock=Path('/tmp/gs-shots/gui.lock'); lock.parent.mkdir(exist_ok=True)
 deadline=time.monotonic()+600
 while True:
     try:
@@ -38,9 +38,9 @@ try:
     subprocess.run(['swift','apps/native/spikes/s3/screen-check.swift'],check=True)
     prefix=f'/tmp/es2-app-{a.hz}' + ('-scrub' if a.scrub else '')
     env=os.environ.copy()
-    env.update(TMPDIR='/tmp',PM_PERF_GATE='1',PM_NATIVE_VERIFY_HZ=str(a.hz),PM_ENGINE_TRACE=prefix+'.trace.json')
-    env['DYLD_LIBRARY_PATH']=env['PM_FFMPEG_DIR']+'/lib'
-    binary=Path.home()/'Developer/pm-target'/os.getenv('S3_PROFILE','debug')/'powermove-native'
+    env.update(TMPDIR='/tmp',GS_PERF_GATE='1',GS_NATIVE_VERIFY_HZ=str(a.hz),GS_ENGINE_TRACE=prefix+'.trace.json')
+    env['DYLD_LIBRARY_PATH']=env['GS_FFMPEG_DIR']+'/lib'
+    binary=Path.home()/'Developer/gs-target'/os.getenv('S3_PROFILE','debug')/'gostudio-native'
     profile=prefix+'-profile-'+str(os.getpid())
     with open(prefix+'.stdout.log','w') as output, open(prefix+'.stderr.log','w') as errors:
         process=subprocess.Popen([str(binary),'--profile',profile,str(project)],env=env,stdin=subprocess.PIPE,stdout=output,stderr=errors,text=True,start_new_session=True)
@@ -51,7 +51,7 @@ try:
             if process.poll() is not None: raise RuntimeError('App exited; inspect '+prefix+'.stderr.log')
             send('status'); time.sleep(.2)
             lines=Path(prefix+'.stdout.log').read_text().splitlines()
-            rows=[json.loads(s[8:]) for s in lines if s.startswith('PM_PERF ')]
+            rows=[json.loads(s[8:]) for s in lines if s.startswith('GS_PERF ')]
             if any(r.get('frame',{}).get('display_host_s') for r in rows if isinstance(r.get('frame'),dict)): break
             if time.monotonic()>ready: raise TimeoutError('No positive real-app presentedTime within 60 s; inspect logs')
         if not a.scrub: send('play')

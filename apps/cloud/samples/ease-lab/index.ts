@@ -1,7 +1,7 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 import Panel from './Panel.svelte';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.commands.register({
     id: `${api.id}.apply`, label: 'Apply Ease Lab preset', category: 'Ease Lab',
     run: async () => {

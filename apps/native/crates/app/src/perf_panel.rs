@@ -1,10 +1,10 @@
-//! Window ▸ Panels ▸ Performance (S115) over pm-services
+//! Window ▸ Panels ▸ Performance (S115) over gs-services
 //! `maintenance::Performance`. It only observes: sampling runs at most twice a
 //! second and stops while the panel isn't painted, so the panel never costs
 //! what it measures. Counters the native engine doesn't report read `—`.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_services::{
+use gs_services::{
     ServiceErrorCode,
     surface_backing::{
         copy::PERFORMANCE_LABELS,
@@ -38,7 +38,7 @@ fn render(v: &mut Controller, cx: &mut Context<Controller>) -> AnyElement {
     let t = v.host.borrow().tokens.clone();
     if v.session.is_none() {
         v.perf.perf.visible = false;
-        return pm_shell::view::empty_state(
+        return gs_shell::view::empty_state(
             &t,
             "No Project Open",
             "Open a project to see its performance.",
@@ -90,7 +90,7 @@ fn render(v: &mut Controller, cx: &mut Context<Controller>) -> AnyElement {
                         .when_some(value.clone(), |d, value| d.child(value))
                         .when(value.is_none(), |d| d.text_color(rgb(c.muted)).child("—"))
                         .when(unreported, |d| {
-                            d.tooltip(pm_shell::view::tooltip(&t, NOT_REPORTED))
+                            d.tooltip(gs_shell::view::tooltip(&t, NOT_REPORTED))
                         })
                 }),
         );
@@ -138,7 +138,7 @@ fn sample(v: &mut Controller) -> PerformanceSample {
     let status = v.viewer.as_ref().map(|viewer| viewer.status());
     let playing = status.as_ref().is_some_and(|s| {
         s.clock
-            .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing)
+            .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing)
     });
     let mut metrics = BTreeMap::new();
     let presented = status.as_ref().map_or(0, |s| s.presented);
@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(text(&Metric::Count(12)).as_deref(), Some("12"));
         assert_eq!(
             text(&Metric::Unavailable(
-                pm_services::ServiceErrorCode::Unavailable
+                gs_services::ServiceErrorCode::Unavailable
             )),
             None
         );

@@ -291,7 +291,7 @@ fn one_isolate_per_extension_and_all_snapshot_kinds() {
 
 #[test]
 fn snapshot_reuse_child() {
-    if std::env::var_os("PM_RUNTIME_SNAPSHOT_REUSE_CHILD").is_none() {
+    if std::env::var_os("GS_RUNTIME_SNAPSHOT_REUSE_CHILD").is_none() {
         return;
     }
     let f = fixture();
@@ -318,7 +318,7 @@ fn snapshot_reuse_child() {
 fn compiler_snapshot_can_be_restored_after_a_different_kind_replaces_the_shared_heap() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "tests::snapshot_reuse_child", "--nocapture"])
-        .env("PM_RUNTIME_SNAPSHOT_REUSE_CHILD", "1")
+        .env("GS_RUNTIME_SNAPSHOT_REUSE_CHILD", "1")
         .output()
         .unwrap();
     assert!(
@@ -1207,7 +1207,7 @@ fn builtin_panel_memory_failure_wakes_the_host_without_a_ticket() {
 
 #[test]
 fn heap_quota_child() {
-    if std::env::var_os("PM_RUNTIME_SYNTHETIC_HEAP_CHILD").is_none() {
+    if std::env::var_os("GS_RUNTIME_SYNTHETIC_HEAP_CHILD").is_none() {
         return;
     }
     let f = fixture_with(|c| {
@@ -1230,7 +1230,7 @@ fn heap_quota_child() {
 fn near_heap_callback_terminates_in_subprocess() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "tests::heap_quota_child", "--nocapture"])
-        .env("PM_RUNTIME_SYNTHETIC_HEAP_CHILD", "1")
+        .env("GS_RUNTIME_SYNTHETIC_HEAP_CHILD", "1")
         .output()
         .unwrap();
     assert!(
@@ -1356,7 +1356,7 @@ fn a_heap_at_rest_beside_a_large_mirror_does_not_mark_over_and_over() {
 const IDLE_WAIT: Duration = Duration::from_secs(20);
 #[test]
 fn full_account_child() {
-    if std::env::var_os("PM_RUNTIME_SYNTHETIC_ACCOUNT_CHILD").is_none() {
+    if std::env::var_os("GS_RUNTIME_SYNTHETIC_ACCOUNT_CHILD").is_none() {
         return;
     }
     // Room for two slices and 24 MiB of growth, shared by two isolates.
@@ -1392,7 +1392,7 @@ fn full_account_child() {
 /// limit, so each case must still fail only its realm, never the process.
 #[test]
 fn large_allocation_child() {
-    let Some(case) = std::env::var_os("PM_RUNTIME_SYNTHETIC_LARGE_CHILD") else {
+    let Some(case) = std::env::var_os("GS_RUNTIME_SYNTHETIC_LARGE_CHILD") else {
         return;
     };
     let case = case.to_string_lossy().into_owned();
@@ -1463,7 +1463,7 @@ fn large_allocations_fail_their_realm_not_the_process() {
     for case in ["one", "two", "account", "fits"] {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "tests::large_allocation_child", "--nocapture"])
-            .env("PM_RUNTIME_SYNTHETIC_LARGE_CHILD", case)
+            .env("GS_RUNTIME_SYNTHETIC_LARGE_CHILD", case)
             .output()
             .unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1478,7 +1478,7 @@ fn large_allocations_fail_their_realm_not_the_process() {
 fn a_full_account_fails_one_isolate_not_the_process() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "tests::full_account_child", "--nocapture"])
-        .env("PM_RUNTIME_SYNTHETIC_ACCOUNT_CHILD", "1")
+        .env("GS_RUNTIME_SYNTHETIC_ACCOUNT_CHILD", "1")
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1547,7 +1547,7 @@ fn engine_hook_runs_on_owner_and_preserves_arguments() {
             &r,
             "(()=>{const r=runtime.engine('bounds',{id:'layer-1',time:1.25});return r.operation+':'+r.input.id+':'+r.input.time+':'+r.owner})()"
         ),
-        "bounds:layer-1:1.25:pm-v8-owner"
+        "bounds:layer-1:1.25:gs-v8-owner"
     );
     assert_eq!(engine.calls.load(Ordering::Relaxed), 1);
     close(&r);
@@ -1758,7 +1758,7 @@ fn no_script_runs_after_activation_is_committed() {
     let before = f.kernel.calls.load(Ordering::Relaxed);
     // Corrupting the scheduling surface must fail before publication, rather than
     // returning failure after already installing candidate storage/registrations.
-    assert!(wait(r.reload("storage.n=99;runtime.stage({id:'no'});globalThis.__pm={take:()=>JSON.stringify({ops:[{id:'no'}],storage:{n:99},hot:{}}),nextDelay(){throw new Error('schedule')}}").unwrap()).is_err());
+    assert!(wait(r.reload("storage.n=99;runtime.stage({id:'no'});globalThis.__gs={take:()=>JSON.stringify({ops:[{id:'no'}],storage:{n:99},hot:{}}),nextDelay(){throw new Error('schedule')}}").unwrap()).is_err());
     assert_eq!(f.kernel.calls.load(Ordering::Relaxed), before);
     assert_eq!(eval(&r, "storage.n"), "7");
     close(&r);
@@ -1837,7 +1837,7 @@ fn search_params_iterators_do_not_expose_internal_pairs() {
 
 #[test]
 fn external_interrupt_child() {
-    if std::env::var_os("PM_RUNTIME_SYNTHETIC_EXTERNAL_CHILD").is_none() {
+    if std::env::var_os("GS_RUNTIME_SYNTHETIC_EXTERNAL_CHILD").is_none() {
         return;
     }
     let f = fixture_with(|c| c.limits.external_bytes = 2 * 1024 * 1024);
@@ -1859,7 +1859,7 @@ fn external_interrupt_child() {
 fn external_quota_interrupts_a_running_task_in_subprocess() {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "tests::external_interrupt_child", "--nocapture"])
-        .env("PM_RUNTIME_SYNTHETIC_EXTERNAL_CHILD", "1")
+        .env("GS_RUNTIME_SYNTHETIC_EXTERNAL_CHILD", "1")
         .output()
         .unwrap();
     assert!(
@@ -1886,7 +1886,7 @@ fn operation_budget_counts_utf8_bytes_and_native_boundary_revalidates() {
     );
     assert!(f.kernel.commits.lock().unwrap().is_empty());
     // The host independently validates even if extension JS replaces the staging facade.
-    assert!(matches!(wait(r.reload("globalThis.__pm={take:()=>JSON.stringify({ops:[{text:'😀'.repeat(30)}],storage:{},hot:{}}),nextDelay:()=>null}").unwrap()),Err(Error::Quota("staged operation bytes/count"))));
+    assert!(matches!(wait(r.reload("globalThis.__gs={take:()=>JSON.stringify({ops:[{text:'😀'.repeat(30)}],storage:{},hot:{}}),nextDelay:()=>null}").unwrap()),Err(Error::Quota("staged operation bytes/count"))));
     assert!(f.kernel.commits.lock().unwrap().is_empty());
     close(&r);
 }
@@ -1932,7 +1932,7 @@ fn svelte_snapshot_compiles_real_components_css_modules_and_reports_errors() {
     .unwrap();
     assert!(!first.cache_hit);
     assert!(first.javascript.contains("svelte/internal/client"));
-    assert!(first.javascript.contains("powermove:styles"));
+    assert!(first.javascript.contains("gostudio:styles"));
     assert!(
         first.compiled["css"]["code"]
             .as_str()
@@ -2219,7 +2219,7 @@ fn reload_cleanup_does_not_depend_on_mutable_control_globals() {
     let pin = wait(r.pin().unwrap()).unwrap();
     eval(
         &r,
-        "globalThis.__pm={take:()=>JSON.stringify({ops:[],storage:{},hot:{}}),nextDelay:()=>null,retire(){throw Error('replaced global')}}",
+        "globalThis.__gs={take:()=>JSON.stringify({ops:[],storage:{},hot:{}}),nextDelay:()=>null,retire(){throw Error('replaced global')}}",
     );
     wait(r.reload("2").unwrap()).unwrap();
     assert_eq!(
@@ -2237,18 +2237,18 @@ fn module_graphs_keep_esm_semantics_cycles_and_dynamic_import() {
     let f = fixture();
     let r = f.pool.realm(RealmKind::Compat).unwrap();
     let graph = json!({
-        "entry": "pmext://a/1/index",
+        "entry": "gsext://a/1/index",
         "sources": {
-            "pmext://a/1/index": "import {count,bump} from './counter';import {late} from './cycle';export default function(){bump();return [count,late()]};export const lazy=()=>import('./later').then(m=>m.value);",
-            "pmext://a/1/counter": "export let count=0;export function bump(){count++}",
-            "pmext://a/1/cycle": "import {late as again} from './cycle-b';export const late=()=>again();",
-            "pmext://a/1/cycle-b": "import {late as first} from './cycle';export const late=()=>typeof first;",
-            "pmext://a/1/later": "export const value=await Promise.resolve(41+1);"
+            "gsext://a/1/index": "import {count,bump} from './counter';import {late} from './cycle';export default function(){bump();return [count,late()]};export const lazy=()=>import('./later').then(m=>m.value);",
+            "gsext://a/1/counter": "export let count=0;export function bump(){count++}",
+            "gsext://a/1/cycle": "import {late as again} from './cycle-b';export const late=()=>again();",
+            "gsext://a/1/cycle-b": "import {late as first} from './cycle';export const late=()=>typeof first;",
+            "gsext://a/1/later": "export const value=await Promise.resolve(41+1);"
         },
         "edges": {
-            "pmext://a/1/index": {"./counter":"pmext://a/1/counter","./cycle":"pmext://a/1/cycle","./later":"pmext://a/1/later"},
-            "pmext://a/1/cycle": {"./cycle-b":"pmext://a/1/cycle-b"},
-            "pmext://a/1/cycle-b": {"./cycle":"pmext://a/1/cycle"}
+            "gsext://a/1/index": {"./counter":"gsext://a/1/counter","./cycle":"gsext://a/1/cycle","./later":"gsext://a/1/later"},
+            "gsext://a/1/cycle": {"./cycle-b":"gsext://a/1/cycle-b"},
+            "gsext://a/1/cycle-b": {"./cycle":"gsext://a/1/cycle"}
         }
     });
     let source = format!(
@@ -2257,8 +2257,8 @@ fn module_graphs_keep_esm_semantics_cycles_and_dynamic_import() {
     );
     assert_eq!(eval(&r, &source), r#"[[1,"function"],42]"#);
     let thrown = json!({
-        "entry": "pmext://b/1/index",
-        "sources": {"pmext://b/1/index": "throw new Error('synthetic')"},
+        "entry": "gsext://b/1/index",
+        "sources": {"gsext://b/1/index": "throw new Error('synthetic')"},
         "edges": {}
     });
     let source = format!(
@@ -2308,7 +2308,7 @@ fn finalization_callbacks_run_during_a_session() {
 /// rebalance, and a request the full mailbox refused is asked again.
 #[test]
 fn pressure_trims_follow_rises_and_lasting_pressure() {
-    use pm_memory::Pressure::{Critical, Normal, Warning};
+    use gs_memory::Pressure::{Critical, Normal, Warning};
     let mut trims = crate::runtime::PressureTrims::default();
     let t0 = std::time::Instant::now();
     let at = |s: u64| t0 + std::time::Duration::from_secs(s);

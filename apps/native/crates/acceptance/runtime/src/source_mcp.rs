@@ -1,6 +1,6 @@
 //! Actual file-backed MCP source adapter, using only disposable synthetic input.
-use pm_acceptance::fixture::{Fixture, tool_error};
-use pm_mcp::extensions::ExtensionHost;
+use gs_acceptance::fixture::{Fixture, tool_error};
+use gs_mcp::extensions::ExtensionHost;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -23,7 +23,7 @@ impl ExtensionHost for Sources {
         Some(self.builtins.clone())
     }
     fn manifest(&self, raw: &Value) -> Result<Value, String> {
-        pm_compat_runner::manifest::parse(raw)
+        gs_compat_runner::manifest::parse(raw)
     }
     fn check(&self, _: &Path, _: &Value) -> Result<(), String> {
         Ok(())

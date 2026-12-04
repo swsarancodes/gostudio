@@ -26,12 +26,12 @@ args = parser.parse_args()
 if not 1 <= args.runs <= 30 or not 10 <= args.seconds <= 70:
     parser.error('runs must be 1..30; seconds must be 10..70 (bounded GUI batches)')
 native = Path(__file__).resolve().parents[3]
-target = Path.home() / 'Developer/pm-target'
-shots = Path(os.environ.get('PTEXT_ARTIFACTS', '/tmp/pm-p120'))
+target = Path.home() / 'Developer/gs-target'
+shots = Path(os.environ.get('PTEXT_ARTIFACTS', '/tmp/gs-p120'))
 shots.mkdir(parents=True, exist_ok=True)
-gui_lock = Path('/tmp/pm-shots/gui.lock')
+gui_lock = Path('/tmp/gs-shots/gui.lock')
 gui_lock.parent.mkdir(exist_ok=True)
-binary = args.binary or target / 'debug/pm-native-s2-spike'
+binary = args.binary or target / 'debug/gs-native-s2-spike'
 os.environ['CARGO_TARGET_DIR'] = str(target)
 os.chdir(native)
 
@@ -43,7 +43,7 @@ def disk_ok():
 def guarded(command):
     disk_ok()
     if command[0] == 'cargo':
-        command = [str(Path.home() / '.local/bin/flock'), '/tmp/pm-build.lock', *command]
+        command = [str(Path.home() / '.local/bin/flock'), '/tmp/gs-build.lock', *command]
     p = subprocess.Popen([str(x) for x in command], start_new_session=True)
     try:
         while p.poll() is None:
@@ -103,10 +103,10 @@ for name, source in [('spikes/s2', native / 'spikes/s2'), ('crates/shell', nativ
                 link.symlink_to(source / f)
 
 if not args.no_build:
-    guarded(['cargo', 'build', '--manifest-path', meta / 'Cargo.toml', '-p', 'pm-native-s2-spike', '-p', 'pm-shell', '-j', '3'])
+    guarded(['cargo', 'build', '--manifest-path', meta / 'Cargo.toml', '-p', 'gs-native-s2-spike', '-p', 'gs-shell', '-j', '3'])
     if not args.display and not args.ime:
-        guarded([target / 'debug/pm-native-s2-spike', '--verify'])
-        guarded(['cargo', 'test', '--manifest-path', meta / 'Cargo.toml', '-p', 'pm-native-s2-spike', '-p', 'pm-shell', '-p', 'pm-design', '-j', '3'])
+        guarded([target / 'debug/gs-native-s2-spike', '--verify'])
+        guarded(['cargo', 'test', '--manifest-path', meta / 'Cargo.toml', '-p', 'gs-native-s2-spike', '-p', 'gs-shell', '-p', 'gs-design', '-j', '3'])
 
 if not args.display and not args.ime:
     probe = meta / 'probe'
@@ -138,7 +138,7 @@ helper = target / 'ptext-screen-state'
 guarded(['swiftc', native / 'spikes/s2/scripts/ptext-screen-state.swift', '-o', helper])
 def screen():
     state = json.loads(subprocess.check_output([helper], text=True))
-    console_check = Path('/tmp/pm-shots/is_locked.sh')
+    console_check = Path('/tmp/gs-shots/is_locked.sh')
     if console_check.exists():
         status = subprocess.check_output([console_check], text=True).strip()
         if status not in {'locked', 'unlocked'}:
@@ -165,7 +165,7 @@ class GuiLock:
             screen()
             # Avoid simultaneous timing apps; the lock cannot protect manually opened instances.
             processes = subprocess.check_output(['ps', '-A', '-o', 'comm='], text=True)
-            if any(Path(s.strip()).name == 'pm-native-s2-spike' for s in processes.splitlines()):
+            if any(Path(s.strip()).name == 'gs-native-s2-spike' for s in processes.splitlines()):
                 raise RuntimeError('another S2 instance is running; close it before measuring')
         except BaseException:
             self.path.unlink()
@@ -204,11 +204,11 @@ for run in range(args.runs):
     with GuiLock():
         # sync = pre-P-120 (every frame transactional); async = no transaction unless
         # geometry moved (first cut, drawable-pool starvation); p120 = compositor pacing.
-        workloads = ([('tiles-sync', {'S2_PACING':'1','S2_SYNC_PRESENT':'1','PM_GPUI_CV_DISPLAY_LINK':'1'}),
-                      ('tiles-async', {'S2_PACING':'1','PM_GPUI_ASYNC_PRESENT':'1','PM_GPUI_CV_DISPLAY_LINK':'1'}),
+        workloads = ([('tiles-sync', {'S2_PACING':'1','S2_SYNC_PRESENT':'1','GS_GPUI_CV_DISPLAY_LINK':'1'}),
+                      ('tiles-async', {'S2_PACING':'1','GS_GPUI_ASYNC_PRESENT':'1','GS_GPUI_CV_DISPLAY_LINK':'1'}),
                       ('tiles-p120', {'S2_PACING':'1'}),
-                      ('timeline-sync', {'S2_TIMELINE':'1','S2_SYNC_PRESENT':'1','PM_GPUI_CV_DISPLAY_LINK':'1'}),
-                      ('timeline-async', {'S2_TIMELINE':'1','PM_GPUI_ASYNC_PRESENT':'1','PM_GPUI_CV_DISPLAY_LINK':'1'}),
+                      ('timeline-sync', {'S2_TIMELINE':'1','S2_SYNC_PRESENT':'1','GS_GPUI_CV_DISPLAY_LINK':'1'}),
+                      ('timeline-async', {'S2_TIMELINE':'1','GS_GPUI_ASYNC_PRESENT':'1','GS_GPUI_CV_DISPLAY_LINK':'1'}),
                       ('timeline-p120', {'S2_TIMELINE':'1'})] if args.p120 else
                      [('tiles-before', {'S2_PACING':'1','S2_BASELINE':'1'}),
                       ('tiles-after', {'S2_PACING':'1'}),
@@ -224,7 +224,7 @@ for run in range(args.runs):
             print(json.dumps({'workload': label, 'load_start': load_start}), flush=True)
             path = shots / ('ptext-' + label + '-' + str(run) + '.log')
             with path.open('w') as log:
-                app = subprocess.Popen([binary], env={**os.environ,**env,'ZED_MEASUREMENTS':'1','PM_FRAME_PACING':'1'}, stdout=log, stderr=log)
+                app = subprocess.Popen([binary], env={**os.environ,**env,'ZED_MEASUREMENTS':'1','GS_FRAME_PACING':'1'}, stdout=log, stderr=log)
                 try:
                     time.sleep(3)
                     screen()

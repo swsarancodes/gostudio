@@ -1,4 +1,4 @@
-/** Linux kernel-channel double. Not shipped or claimed to implement pm-kernel. */
+/** Linux kernel-channel double. Not shipped or claimed to implement gs-kernel. */
 import { copy, diff, equal, patch } from "../src/mirror";
 import type {
   Data,

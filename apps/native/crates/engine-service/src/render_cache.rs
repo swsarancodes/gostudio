@@ -39,11 +39,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use pm_promedia::cache::{BarState, RenderCache, RenderKey};
-use pm_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
-use pm_protocol::definitions::DefinitionSnapshot;
-use pm_text::file_version::FileVersion;
-use pm_time::Rate;
+use gs_promedia::cache::{BarState, RenderCache, RenderKey};
+use gs_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
+use gs_protocol::definitions::DefinitionSnapshot;
+use gs_text::file_version::FileVersion;
+use gs_time::Rate;
 use serde::{Deserialize, Serialize};
 
 use crate::render::Scene;
@@ -168,7 +168,7 @@ pub struct FrameReport {
     /// Stored, and where its bytes came from is established: every media
     /// file it read is one its key names, at the version named
     /// ([`reads_listed`]), and every font file read is among the fonts
-    /// asked for, at its version (`pm_text::system_fonts::Fence`).
+    /// asked for, at its version (`gs_text::system_fonts::Fence`).
     #[serde(default)]
     pub proved: bool,
 }
@@ -191,7 +191,7 @@ pub const LIMIT_FULL: &str =
     "Kept rendered frames fill the Render Files Limit. Raise the limit or delete rendered frames.";
 
 /// One media file as a frame's key takes it: its path and its version
-/// (`pm_text::file_version`: length, modification time, device, inode and
+/// (`gs_text::file_version`: length, modification time, device, inode and
 /// status-change time, the identity the renderer keys what it reads on). A
 /// file named by its bytes is its length alone, and one that cannot be
 /// looked at the empty version ([`keyed`]).
@@ -245,7 +245,7 @@ struct Source {
     doc_id: u64,
     /// The fonts its frames' keys were taken from (`None` until they are
     /// fingerprinted): a fill draws with exactly these.
-    fonts: Option<Arc<pm_text::system_fonts::Inventory>>,
+    fonts: Option<Arc<gs_text::system_fonts::Inventory>>,
 }
 
 /// The open composition's frames.
@@ -731,7 +731,7 @@ impl DiskFrames {
         let weak = Arc::downgrade(&self.inner);
         self.inner.scheduling.call_once(|| {
             std::thread::Builder::new()
-                .name("pm-render-background".into())
+                .name("gs-render-background".into())
                 .spawn(move || schedule(weak))
                 .ok();
         });
@@ -1098,7 +1098,7 @@ impl DiskFrames {
     }
 
     /// The versions of `media`'s files as this cache's keys take them.
-    pub(crate) fn media_stamps(&self, media: &pm_export::render::MediaPaths) -> Vec<Stamp> {
+    pub(crate) fn media_stamps(&self, media: &gs_export::render::MediaPaths) -> Vec<Stamp> {
         let content_named = self.content_named();
         stamps(media, content_named.as_deref())
     }
@@ -1348,7 +1348,7 @@ impl DiskFrames {
             .map(crate::jobs::ExportHandle::control);
         let weak = Arc::downgrade(&self.inner);
         let thread = std::thread::Builder::new()
-            .name("pm-render-fill".into())
+            .name("gs-render-fill".into())
             .spawn(move || run_fill(weak, serial, storage, cache, unbound, order, started))
             .map_err(|e| e.to_string())?;
         *running = Some(Running {
@@ -1943,9 +1943,9 @@ fn plan(frames: &Frames, known: &Known, playhead: Option<Ticks>) -> Vec<(i64, Ca
 
 /// The composition's work area, in frames.
 fn work_area(frames: &Frames) -> Option<(i64, i64)> {
-    let comp = pm_eval::Comp::resolve(&frames.source.scene.doc, &frames.identity.comp).ok()?;
+    let comp = gs_eval::Comp::resolve(&frames.source.scene.doc, &frames.identity.comp).ok()?;
     let work = comp.member("work")?;
-    let number = |i: usize| pm_eval::node::to_number(work.at(i));
+    let number = |i: usize| gs_eval::node::to_number(work.at(i));
     let (a, b) = (number(0), number(1));
     if !(a.is_finite() && b.is_finite() && b > a) {
         return None;
@@ -2000,7 +2000,7 @@ fn fill_request(
     fill: CacheFill,
     reserve: u64,
 ) -> anyhow::Result<crate::jobs::ExportRequest> {
-    use pm_protocol::{
+    use gs_protocol::{
         color::{OutputColor, Precision},
         common::{FrameRate, SessionId, TickRange},
         priority::{AlphaOutput, ExportFormat, ExportSettings, JobSpec, QualityTier},
@@ -2041,14 +2041,14 @@ fn fill_request(
         .ok_or_else(|| anyhow::anyhow!("missing document"))?;
     let dir = fill.dir.clone();
     Ok(crate::jobs::ExportRequest {
-        job: pm_kernel_free_id(),
+        job: gs_kernel_free_id(),
         spec: JobSpec::Export {
             session: SessionId::new(source.doc_id)?,
             composition: source.scene.comp.as_str().into(),
             settings,
         },
         revision: source.scene.doc.revision(),
-        document: pm_model::json::to_canonical_string(&document),
+        document: gs_model::json::to_canonical_string(&document),
         originals: source.scene.media.paths.clone(),
         proxies: Default::default(),
         copies_of: source.scene.media.originals.clone(),
@@ -2073,7 +2073,7 @@ fn fill_request(
     })
 }
 
-fn pm_kernel_free_id() -> pm_protocol::common::JobId {
+fn gs_kernel_free_id() -> gs_protocol::common::JobId {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     format!(
         "render-{}-{}",
@@ -2109,7 +2109,7 @@ fn run_fill(
     order: Vec<(i64, RenderKey)>,
     started: Result<crate::jobs::ExportHandle, String>,
 ) {
-    use pm_protocol::priority::JobState;
+    use gs_protocol::priority::JobState;
     let land = |reports: Vec<FrameReport>, done: u64, end: Option<(Option<String>, bool)>| {
         let Some(inner) = inner.upgrade() else {
             // The cache is gone with its window: nothing vouches for them.
@@ -2369,7 +2369,7 @@ impl Reader {
         for _ in 0..READERS {
             let (rx, shared, end) = (rx.clone(), shared.clone(), end.clone());
             std::thread::Builder::new()
-                .name("pm-render-cache-read".into())
+                .name("gs-render-cache-read".into())
                 .spawn(move || Self::read_asks(&rx, &shared, &end))
                 .expect("render cache reader thread");
         }
@@ -2412,7 +2412,7 @@ impl Reader {
                     crate::frame_codec::decode(&d, ask.size.width, ask.size.height).ok_or(true)
                 }
                 Ok(None) => Err(true),
-                Err(e) => Err(pm_promedia::cache::corrupt(&e)),
+                Err(e) => Err(gs_promedia::cache::corrupt(&e)),
             };
             match &data {
                 // Played frames are the last the limit removes.
@@ -2657,7 +2657,7 @@ impl Indexer {
         });
         let worker = shared.clone();
         std::thread::Builder::new()
-            .name("pm-render-cache".into())
+            .name("gs-render-cache".into())
             .spawn(move || {
                 loop {
                     let job = {
@@ -2716,8 +2716,8 @@ impl IndexerShared {
         // A font file rewritten under this process is read again first (a
         // change of the installed fonts like any other: the font generation
         // moves and the state is observed again).
-        pm_text::system_fonts::refresh();
-        let fonts = pm_text::system_fonts::Inventory::current();
+        gs_text::system_fonts::refresh();
+        let fonts = gs_text::system_fonts::Inventory::current();
         // Reads the media files it has not read at their versions yet:
         // given up between files once something newer is observed.
         let media = (&media_ids, content_named.as_deref());
@@ -2801,9 +2801,9 @@ fn frame_range(frames: &Frames, from: f64, to: f64) -> std::ops::Range<i64> {
 
 /// The composition's size, frame rate and frame count.
 fn composition(scene: &Scene) -> Option<(Size, Rate, i64)> {
-    let comp = pm_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
+    let comp = gs_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
     let number = |key: &str| {
-        let v = pm_eval::node::to_number(comp.member(key));
+        let v = gs_eval::node::to_number(comp.member(key));
         (v.is_finite() && v > 0.).then_some(v)
     };
     let (w, h) = (number("w")?, number("h")?);
@@ -2852,7 +2852,7 @@ pub(crate) fn reads_listed(reads: &[(PathBuf, Option<FileVersion>)], expected: &
 }
 
 /// Whether what a frame read is what its key says. `reads` are the file
-/// versions its render looked at (`pm_render::media::take_reads`, every
+/// versions its render looked at (`gs_render::media::take_reads`, every
 /// band of it): each file among `expected` was the version named there,
 /// every file kept one version through the frame, and each is still that
 /// version now, after the read (a file that changes while it is read is
@@ -2892,7 +2892,7 @@ pub(crate) fn reads_are(
 /// missing number is the empty version). A frame of the sequence reads
 /// those files, so they are what its key names and what `reads_are` checks.
 pub(crate) fn stamps(
-    media: &pm_export::render::MediaPaths,
+    media: &gs_export::render::MediaPaths,
     content_named: Option<&Path>,
 ) -> Vec<Stamp> {
     stamps_with(
@@ -2904,7 +2904,7 @@ pub(crate) fn stamps(
 
 /// [`stamps`] with the sequence watch's snapshot `sequences`.
 fn stamps_with(
-    media: &pm_export::render::MediaPaths,
+    media: &gs_export::render::MediaPaths,
     content_named: Option<&Path>,
     sequences: &crate::sequence_watch::Snapshot,
 ) -> Vec<Stamp> {
@@ -2920,13 +2920,13 @@ fn stamps_with(
 
 /// The running renderer: a digest of this executable (any rebuild is
 /// another renderer), taken once. A development build takes
-/// `PM_RENDER_CACHE_RENDERER` instead when set, so a rebuild that did not
+/// `GS_RENDER_CACHE_RENDERER` instead when set, so a rebuild that did not
 /// change drawing keeps a long fill (measurement runs; never a release).
 fn renderer_identity() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(|| {
         if cfg!(debug_assertions)
-            && let Ok(pinned) = std::env::var("PM_RENDER_CACHE_RENDERER")
+            && let Ok(pinned) = std::env::var("GS_RENDER_CACHE_RENDERER")
         {
             return format!("pinned {pinned}");
         }
@@ -2935,7 +2935,7 @@ fn renderer_identity() -> &'static str {
             .and_then(|exe| std::fs::read(exe).ok())
             .map(|bytes| blake3::hash(&bytes).to_hex().to_string())
             .unwrap_or_else(|| format!("unknown-{}", std::process::id()));
-        format!("powermove-native {digest}")
+        format!("gostudio-native {digest}")
     })
 }
 
@@ -2966,7 +2966,7 @@ fn content_of(path: &Path, go_on: &dyn Fn() -> bool) -> Option<[u8; 32]> {
 /// How a media file's bytes are digested ([`content_of`]): part of the
 /// cache's schema, so that frames keyed under another way of telling files
 /// apart (the 64 KiB-every-2 MiB samples before) are retired.
-const CONTENT: &str = "powermove media content v2: blake3 of every byte";
+const CONTENT: &str = "gostudio media content v2: blake3 of every byte";
 /// Files up to this size are read by the indexer when it meets them
 /// (every still, most clips: 512 MiB is a fraction of a second on an
 /// internal disk); larger ones by the prover, in the background.
@@ -3034,8 +3034,8 @@ struct MediaIds {
 impl MediaIds {
     /// Kept in the frames folder (earlier versions' files are removed: their
     /// sampled contents must never be taken as proved).
-    const FILE: &'static str = ".pm-media-content-v2";
-    const EARLIER: [&'static str; 1] = [".pm-media-content"];
+    const FILE: &'static str = ".gs-media-content-v2";
+    const EARLIER: [&'static str; 1] = [".gs-media-content"];
     /// At most this many versions are remembered (a version is ~200 bytes);
     /// the earliest are forgotten first.
     const AT_MOST: usize = 20_000;
@@ -3119,7 +3119,7 @@ impl MediaIds {
             let (send, take) = std::sync::mpsc::channel::<Proof>();
             let ids = Arc::downgrade(self);
             std::thread::Builder::new()
-                .name("pm-media-prover".into())
+                .name("gs-media-prover".into())
                 .spawn(move || {
                     let _ = crate::qos::set_job_qos(crate::qos::JobQos::Utility);
                     // Ends when the ids are dropped (the sender with them).
@@ -3189,14 +3189,14 @@ impl MediaIds {
     }
 }
 
-/// The fonts text can resolve to (`pm_text::system_fonts::Inventory`):
+/// The fonts text can resolve to (`gs_text::system_fonts::Inventory`):
 /// every font file CoreText has registered (installed for the system or
 /// the user, activated from anywhere else, or registered by the process),
 /// with its version. The list is current as soon as a
 /// font is installed or removed; the font generation observes again when
 /// it changes, and a fill draws with the very list its keys were taken
 /// from (`Source::fonts`).
-fn fonts_identity(fonts: &pm_text::system_fonts::Inventory, hash: &mut blake3::Hasher) {
+fn fonts_identity(fonts: &gs_text::system_fonts::Inventory, hash: &mut blake3::Hasher) {
     for (path, version) in &fonts.0 {
         hash.update(path.as_os_str().as_encoded_bytes());
         hash.update(&[0]);
@@ -3210,7 +3210,7 @@ fn fonts_identity(fonts: &pm_text::system_fonts::Inventory, hash: &mut blake3::H
 }
 
 /// The version of the keys' layout: what a fingerprint is derived under.
-const KEYS: &str = "powermove render cache v9";
+const KEYS: &str = "gostudio render cache v9";
 
 /// How this build keys and stores its frames: the keys' layout, the stored
 /// format and the renderer. A folder's entries are of one schema
@@ -3219,9 +3219,9 @@ fn schema() -> String {
     format!("{KEYS}\n{CONTENT}\n{FORMAT}\n{}", renderer_identity())
 }
 
-/// A row in `$PM_ENGINE_TRACE.cache.jsonl` (diagnostics only).
+/// A row in `$GS_ENGINE_TRACE.cache.jsonl` (diagnostics only).
 fn diagnostic(row: serde_json::Value) {
-    let Some(trace) = std::env::var_os("PM_ENGINE_TRACE") else {
+    let Some(trace) = std::env::var_os("GS_ENGINE_TRACE") else {
         return;
     };
     let mut path = PathBuf::from(trace).into_os_string();
@@ -3242,7 +3242,7 @@ fn diagnostic(row: serde_json::Value) {
 fn fingerprint(
     source: &Source,
     identity: &Identity,
-    fonts: &pm_text::system_fonts::Inventory,
+    fonts: &gs_text::system_fonts::Inventory,
     (media_ids, content_named): (&Arc<MediaIds>, Option<&Path>),
     stale: &dyn Fn() -> bool,
 ) -> Option<[u8; 32]> {
@@ -3293,7 +3293,7 @@ fn fingerprint(
     }
     let fingerprint = *hash.finalize().as_bytes();
     // Which part of a state's identity changed (diagnostics only).
-    if std::env::var_os("PM_ENGINE_TRACE").is_some() {
+    if std::env::var_os("GS_ENGINE_TRACE").is_some() {
         let short = |digest: &[u8; 32]| -> String {
             digest[..6].iter().map(|b| format!("{b:02x}")).collect()
         };
@@ -3345,7 +3345,7 @@ fn fingerprint(
 fn fingerprint_parts(
     source: &Source,
     identity: &Identity,
-    fonts: &pm_text::system_fonts::Inventory,
+    fonts: &gs_text::system_fonts::Inventory,
     media: &[(&str, Stamp, Stamp)],
 ) -> Vec<(&'static str, [u8; 32])> {
     let part = |fill: &dyn Fn(&mut blake3::Hasher)| {
@@ -3499,8 +3499,8 @@ mod tests {
         scene_from(include_str!("../tests/fixtures/shapes.json"))
     }
     fn scene_from(source: &str) -> Scene {
-        let project = pm_model::json::parse(source).unwrap();
-        let doc = pm_model::Document::new(Some(pm_model::canonical::canonical_project(project)), 1);
+        let project = gs_model::json::parse(source).unwrap();
+        let doc = gs_model::Document::new(Some(gs_model::canonical::canonical_project(project)), 1);
         Scene {
             doc: Arc::new(doc),
             comp: "Pshapes-primitives-root".into(),
@@ -3659,7 +3659,7 @@ mod tests {
     /// A scene drawing from one media file.
     fn media_scene(file: &Path) -> Scene {
         Scene {
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [("clip".to_owned(), file.to_owned())].into(),
                 ..Default::default()
             }),
@@ -3868,8 +3868,8 @@ mod tests {
         for n in [1, 2, 4] {
             std::fs::write(frame(n), [n as u8; 64]).unwrap();
         }
-        let manifest = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let manifest = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: folder.path().to_owned(),
             prefix: "shot.".into(),
             suffix: ".png".into(),
@@ -3881,7 +3881,7 @@ mod tests {
         let retained = objects.path().join("0a1b2c");
         std::fs::write(&retained, manifest.to_bytes()).unwrap();
         let scene = Scene {
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [("clip".to_owned(), retained)].into(),
                 ..Default::default()
             }),
@@ -4092,12 +4092,12 @@ mod tests {
         assert!(read_eventually(&disk, &scene, time).is_some());
     }
 
-    /// Writes one override frame under identity 7 into `PM_RELAUNCH_DIR`:
+    /// Writes one override frame under identity 7 into `GS_RELAUNCH_DIR`:
     /// the first launch of the relaunch test, run as its own process.
     #[test]
     #[ignore]
     fn relaunch_writer() {
-        let Some(dir) = std::env::var_os("PM_RELAUNCH_DIR") else {
+        let Some(dir) = std::env::var_os("GS_RELAUNCH_DIR") else {
             return;
         };
         let disk = DiskFrames::default();
@@ -4122,7 +4122,7 @@ mod tests {
                 "--exact",
                 "render_cache::tests::relaunch_writer",
             ])
-            .env("PM_RELAUNCH_DIR", &frames)
+            .env("GS_RELAUNCH_DIR", &frames)
             .status()
             .unwrap();
         assert!(status.success(), "the first launch wrote its frame");
@@ -4171,7 +4171,7 @@ mod tests {
             !observed(1, revision + 1, &scene.comp, &[]),
             "a later revision"
         );
-        let definition = pm_render::all_builtin_definitions()
+        let definition = gs_render::all_builtin_definitions()
             .definitions
             .into_iter()
             .next()
@@ -4210,7 +4210,7 @@ mod tests {
             .unwrap()
             .parent()
             .unwrap()
-            .join("pm-engine-service");
+            .join("gs-engine-service");
         assert!(exe.exists(), "cargo test builds the job binary: {exe:?}");
         let dir = tempfile::tempdir().unwrap();
         let disk = DiskFrames::default();
@@ -4226,7 +4226,7 @@ mod tests {
         let bars = settle(&disk, |b| !b.running);
         assert_eq!((bars.done, bars.error.as_deref()), (6, None), "{bars:?}");
         assert_eq!(bars.bars, vec![(1., 1.2, BarState::Rendered)]);
-        let time = Ticks::new(pm_time::Rate::FPS_30.frame_start(31).unwrap()).unwrap();
+        let time = Ticks::new(gs_time::Rate::FPS_30.frame_start(31).unwrap()).unwrap();
         let bytes = read_eventually(&disk, &scene, time).expect("rendered frame");
         assert_eq!(bytes.len(), 640 * 360 * 8);
         assert!(
@@ -4245,7 +4245,7 @@ mod tests {
     }
     /// Frame 30's time (1 s).
     fn second() -> Ticks {
-        Ticks::new(pm_time::Rate::FPS_30.frame_start(30).unwrap()).unwrap()
+        Ticks::new(gs_time::Rate::FPS_30.frame_start(30).unwrap()).unwrap()
     }
     /// A cache with `scene`'s frame 30 rendered by a fill child.
     fn filled(scene: &Scene) -> (tempfile::TempDir, DiskFrames) {
@@ -4276,7 +4276,7 @@ mod tests {
         (width, height): (u32, u32),
     ) -> (bool, Vec<[f64; 3]>) {
         use crate::render::{Engine, FrameSpec};
-        let mut engine = Engine::new(pm_gpu::Gpu::new("paused-picture").unwrap()).unwrap();
+        let mut engine = Engine::new(gs_gpu::Gpu::new("paused-picture").unwrap()).unwrap();
         engine.disk = disk.cloned();
         let output = crate::Output {
             width,
@@ -4405,7 +4405,7 @@ mod tests {
         drawables: &[(u32, u32)],
     ) -> Vec<(bool, Vec<[f64; 3]>)> {
         use crate::render::{Engine, FrameSpec};
-        let mut engine = Engine::new(pm_gpu::Gpu::new("settled-pictures").unwrap()).unwrap();
+        let mut engine = Engine::new(gs_gpu::Gpu::new("settled-pictures").unwrap()).unwrap();
         engine.set_resources(Arc::new(crate::resources::ResourceSnapshot {
             generation: 1,
             definitions: definitions.to_vec(),
@@ -4474,7 +4474,7 @@ mod tests {
         }
         let mut scene = scene_from(&project.to_string());
         if let Some(still) = still {
-            scene.media = Arc::new(pm_export::render::MediaPaths {
+            scene.media = Arc::new(gs_export::render::MediaPaths {
                 paths: [("pic".to_owned(), still.to_owned())].into(),
                 ..Default::default()
             });
@@ -4639,7 +4639,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let still = dir.path().join("still.bmp");
         grey_still(&still, 40);
-        let media = pm_export::render::MediaPaths {
+        let media = gs_export::render::MediaPaths {
             paths: [("pic".to_owned(), still.clone())].into(),
             ..Default::default()
         };
@@ -4674,7 +4674,7 @@ mod tests {
         grey_still(&still, 40);
         let modified = std::fs::metadata(&still).unwrap().modified().unwrap();
         let scene = covered_by(&still);
-        let mut engine = Engine::new(pm_gpu::Gpu::new("live-read-binding").unwrap()).unwrap();
+        let mut engine = Engine::new(gs_gpu::Gpu::new("live-read-binding").unwrap()).unwrap();
         engine.media_look = Duration::from_secs(3600);
         let spec = |seconds: f64| FrameSpec {
             exact: false,
@@ -4724,7 +4724,7 @@ mod tests {
             .unwrap();
         let again = shown(spec(2.));
         // The same frame from an engine that never saw the file change.
-        let mut fresh = Engine::new(pm_gpu::Gpu::new("live-read-fresh").unwrap()).unwrap();
+        let mut fresh = Engine::new(gs_gpu::Gpu::new("live-read-fresh").unwrap()).unwrap();
         let mut expected = None;
         let start = Instant::now();
         while expected.is_none() {
@@ -4840,7 +4840,7 @@ mod tests {
             }),
             Some(&still),
         );
-        let mut engine = Engine::new(pm_gpu::Gpu::new("settled-stills").unwrap()).unwrap();
+        let mut engine = Engine::new(gs_gpu::Gpu::new("settled-stills").unwrap()).unwrap();
         let settled = FrameSpec {
             exact: false,
             settled: true,
@@ -5004,7 +5004,7 @@ void main() {
             .unwrap()
             .parent()
             .unwrap()
-            .join("pm-engine-service");
+            .join("gs-engine-service");
         let dir = tempfile::tempdir().unwrap();
         let disk = DiskFrames::default();
         disk.set_storage(Some((dir.path().join("frames"), 1 << 30)))
@@ -5015,7 +5015,7 @@ void main() {
             .unwrap();
         let bars = settle(&disk, |b| !b.running);
         assert!(bars.error.is_some(), "{bars:?}");
-        let time = Ticks::new(pm_time::Rate::FPS_30.frame_start(30).unwrap()).unwrap();
+        let time = Ticks::new(gs_time::Rate::FPS_30.frame_start(30).unwrap()).unwrap();
         assert!(disk.read(&scene, time).is_none(), "nothing stored");
     }
 
@@ -5088,8 +5088,8 @@ void main() {
     }
 
     fn assert_cache_is_export(project: &serde_json::Value, background: bool) {
-        use pm_export::convert::{ConvertParams, WorkingFrame, convert};
-        use pm_export::settings::{AlphaOutput, ColorTags, InputFormat, WorkingEncoding};
+        use gs_export::convert::{ConvertParams, WorkingFrame, convert};
+        use gs_export::settings::{AlphaOutput, ColorTags, InputFormat, WorkingEncoding};
         let exe = job_binary();
         let scene = scene_from(&project.to_string());
         let at = Ticks::new(Rate::FPS_30.frame_start(30).unwrap()).unwrap();
@@ -5138,20 +5138,20 @@ void main() {
         let mut request = fill_request(&source, Rate::FPS_30, frames, 0).unwrap();
         request.cache = None;
         request.destination = out.path().join("still");
-        if let pm_protocol::priority::JobSpec::Export { settings, .. } = &mut request.spec {
+        if let gs_protocol::priority::JobSpec::Export { settings, .. } = &mut request.spec {
             settings.format =
-                pm_protocol::priority::ExportFormat::PngSequence { sixteen_bit: true };
+                gs_protocol::priority::ExportFormat::PngSequence { sixteen_bit: true };
             settings.dither = true;
         }
         let export = crate::jobs::ExportHandle::start(&exe, request).unwrap();
         let status = export.wait().unwrap();
         assert_eq!(
             status.state,
-            pm_protocol::priority::JobState::Done,
+            gs_protocol::priority::JobState::Done,
             "{status:?}"
         );
         let png = walk_png(out.path()).expect("the exported frame");
-        let (_, decoded) = pm_export::png::read(&png, true).unwrap();
+        let (_, decoded) = gs_export::png::read(&png, true).unwrap();
         let decoded = decoded.unwrap();
         let exported = decoded.planes[0].u16().unwrap();
         let expected = convert(
@@ -5255,7 +5255,7 @@ void main() {
             .unwrap()
             .parent()
             .unwrap()
-            .join("pm-engine-service");
+            .join("gs-engine-service");
         let dir = tempfile::tempdir().unwrap();
         let frames_dir = dir.path().join("frames");
         let disk = DiskFrames::default();
@@ -5304,7 +5304,7 @@ void main() {
             .unwrap()
             .parent()
             .unwrap()
-            .join("pm-engine-service")
+            .join("gs-engine-service")
     }
     fn present(disk: &DiskFrames) -> BTreeSet<i64> {
         let state = disk.inner.state.lock().unwrap();

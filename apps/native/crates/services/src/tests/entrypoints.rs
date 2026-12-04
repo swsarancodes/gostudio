@@ -37,7 +37,7 @@ fn cold_auth_queue_keeps_eight_newest_and_delivers_in_order() {
     for index in 0..9 {
         let admission = queue
             .push_link(&format!(
-                "powermove://auth?state=synthetic-{index}&token=synthetic-callback"
+                "gostudio://auth?state=synthetic-{index}&token=synthetic-callback"
             ))
             .unwrap();
         assert_eq!(
@@ -62,12 +62,12 @@ fn cold_auth_queue_keeps_eight_newest_and_delivers_in_order() {
 fn auth_parser_rejects_confused_targets_and_duplicate_fields_without_echo() {
     for raw in [
         "https://auth?state=a&token=b",
-        "powermove://other?state=a&token=b",
-        "powermove://auth/path?state=a&token=b",
-        "powermove://user@auth?state=a&token=b",
-        "powermove://auth?state=a&state=b&token=c",
-        "powermove://auth?state=a",
-        "powermove://auth?state=a&token=%00",
+        "gostudio://other?state=a&token=b",
+        "gostudio://auth/path?state=a&token=b",
+        "gostudio://user@auth?state=a&token=b",
+        "gostudio://auth?state=a&state=b&token=c",
+        "gostudio://auth?state=a",
+        "gostudio://auth?state=a&token=%00",
     ] {
         let error = entrypoints::AuthLink::parse(raw).err().unwrap().to_string();
         assert!(!error.contains("token="));
@@ -77,10 +77,10 @@ fn auth_parser_rejects_confused_targets_and_duplicate_fields_without_echo() {
 fn failed_entry_delivery_keeps_pending_files_and_links_for_retry() {
     let mut queue = entrypoints::EntryQueue::default();
     queue
-        .push_link("powermove://auth?state=synthetic&token=synthetic-callback")
+        .push_link("gostudio://auth?state=synthetic&token=synthetic-callback")
         .unwrap();
-    queue.push_file("/synthetic/Project.PMV".into()).unwrap();
-    queue.push_file("/synthetic/Project.PMV".into()).unwrap();
+    queue.push_file("/synthetic/Project.GSV".into()).unwrap();
+    queue.push_file("/synthetic/Project.GSV".into()).unwrap();
     let mut hook = EntryDouble {
         fail: true,
         ..Default::default()
@@ -89,8 +89,8 @@ fn failed_entry_delivery_keeps_pending_files_and_links_for_retry() {
     assert_eq!(queue.pending(), (1, 1));
     hook.fail = false;
     queue.drain(&mut hook).unwrap();
-    assert_eq!(hook.files, [PathBuf::from("/synthetic/Project.PMV")]);
-    assert!(queue.push_file("relative.pmv".into()).is_err());
+    assert_eq!(hook.files, [PathBuf::from("/synthetic/Project.GSV")]);
+    assert!(queue.push_file("relative.gsv".into()).is_err());
     assert!(
         queue
             .push_file("/synthetic/not-project.mov".into())
@@ -103,7 +103,7 @@ fn dev_build_does_not_claim_file_associations() {
     assert!(!entrypoints::EntryQueue::register(false, false, &mut hook).unwrap());
     assert!(hook.associations.is_empty());
     assert!(entrypoints::EntryQueue::register(true, false, &mut hook).unwrap());
-    assert_eq!(hook.associations, ["pmv:powermove"]);
+    assert_eq!(hook.associations, ["gsv:gostudio"]);
 }
 
 #[test]
@@ -125,9 +125,9 @@ fn auth_failure_does_not_block_independent_project_opens() {
     }
     let mut queue = entrypoints::EntryQueue::default();
     queue
-        .push_link("powermove://auth?state=synthetic&token=synthetic-callback")
+        .push_link("gostudio://auth?state=synthetic&token=synthetic-callback")
         .unwrap();
-    queue.push_file("/synthetic/Project.pmv".into()).unwrap();
+    queue.push_file("/synthetic/Project.gsv".into()).unwrap();
     let mut hook = AuthUnavailable { files: 0 };
     assert!(queue.drain(&mut hook).is_err());
     assert_eq!(hook.files, 1);
@@ -137,9 +137,9 @@ fn auth_failure_does_not_block_independent_project_opens() {
 #[test]
 fn failed_file_context_preserves_exact_path_and_clears_after_retry() {
     let mut queue = entrypoints::EntryQueue::default();
-    let path = PathBuf::from("/synthetic/Film 日本語.PMV");
+    let path = PathBuf::from("/synthetic/Film 日本語.GSV");
     queue.push_file(path.clone()).unwrap();
-    queue.push_file("/synthetic/Later.pmv".into()).unwrap();
+    queue.push_file("/synthetic/Later.gsv".into()).unwrap();
     assert!(queue.failed_file().is_none());
     let mut hook = EntryDouble {
         fail: true,
@@ -152,7 +152,7 @@ fn failed_file_context_preserves_exact_path_and_clears_after_retry() {
     assert_eq!(queue.pending(), (0, 2));
     hook.fail = false;
     queue.drain_files(&mut hook).unwrap();
-    assert_eq!(hook.files, [path, PathBuf::from("/synthetic/Later.pmv")]);
+    assert_eq!(hook.files, [path, PathBuf::from("/synthetic/Later.gsv")]);
     assert!(queue.failed_file().is_none());
     assert_eq!(queue.pending(), (0, 0));
 }
@@ -186,10 +186,10 @@ fn file_failure_context_is_independent_of_auth_error_and_tracks_next_path() {
     }
     let mut queue = entrypoints::EntryQueue::default();
     queue
-        .push_link("powermove://auth?state=synthetic&token=synthetic-callback")
+        .push_link("gostudio://auth?state=synthetic&token=synthetic-callback")
         .unwrap();
-    let first = PathBuf::from("/synthetic/First.pmv");
-    let next = PathBuf::from("/synthetic/Next.pmv");
+    let first = PathBuf::from("/synthetic/First.gsv");
+    let next = PathBuf::from("/synthetic/Next.gsv");
     queue.push_file(first.clone()).unwrap();
     queue.push_file(next.clone()).unwrap();
     let mut hook = Failures {

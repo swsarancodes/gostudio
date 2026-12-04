@@ -12,8 +12,8 @@ use crate::{
     sheets::{OpenSheet, from_surface},
 };
 use gpui::{prelude::*, *};
-use pm_builtins::RESOLUTIONS;
-use pm_kernel::Call;
+use gs_builtins::RESOLUTIONS;
+use gs_kernel::Call;
 use std::rc::Rc;
 
 /// The least time between two posters written by saves of one project.
@@ -158,7 +158,7 @@ impl Controller {
             // Development builds: the control kit in every state, on Home.
             #[cfg(debug_assertions)]
             "reviewKit" => {
-                pm_shell::kit::GALLERY.store(true, std::sync::atomic::Ordering::Relaxed);
+                gs_shell::kit::GALLERY.store(true, std::sync::atomic::Ordering::Relaxed);
                 self.show_home(cx)
             }
             "newComposition" => self.composition_sheet(false, None, cx),
@@ -175,7 +175,7 @@ impl Controller {
             "errorLog" => crate::error_log::open(self.errors.clone(), cx),
             "panelLibrary" => self.open_panel_library(cx),
             "openTelemetryDocs" => {
-                crate::platform::open_url(pm_telemetry::DOCS_URL);
+                crate::platform::open_url(gs_telemetry::DOCS_URL);
             }
             // Settings › General › Agent Notifications, when macOS says no.
             "openNotificationSettings" => {
@@ -246,7 +246,7 @@ impl Controller {
             }
             command if command.starts_with("extensionReload.") => {
                 let id = &command["extensionReload.".len()..];
-                pm_compat_runner::host::reload_all(id);
+                gs_compat_runner::host::reload_all(id);
             }
             command if command.starts_with("extensionReveal.") => {
                 let id = command["extensionReveal.".len()..].to_owned();
@@ -275,7 +275,7 @@ impl Controller {
     }
     /// Settings › Extensions › Show in Finder: the extension's folder.
     fn reveal_extension(&mut self, id: String, cx: &mut Context<Self>) {
-        if !pm_compat_runner::manifest::extension_id(&id) {
+        if !gs_compat_runner::manifest::extension_id(&id) {
             return;
         }
         let folder = self.profile.join("extensions").join(&id);
@@ -298,12 +298,12 @@ impl Controller {
             .get(&id)
             .and_then(|e| e.source.get("hostRecord"))
             .and_then(|r| r.get("name"))
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             .map_or_else(|| id.clone(), str::to_owned);
         let window = self.account_window(cx);
         let rx = Alert::new(
             format!("Delete {name}?"),
-            "Its files move to the archive in your Powermove profile, and its settings are kept.",
+            "Its files move to the archive in your goStudio profile, and its settings are kept.",
             vec![
                 Button::new("Cancel", false).default().cancel(),
                 Button::new("Delete", true).destructive(),
@@ -317,10 +317,10 @@ impl Controller {
             }
             let done = cx
                 .background_spawn(async move {
-                    let result = pm_compat_runner::store_install::archive(&kernel, &profile, &id);
+                    let result = gs_compat_runner::store_install::archive(&kernel, &profile, &id);
                     if result.is_ok() {
                         mark_archived(&kernel, &id);
-                        pm_compat_runner::host::rescan_all();
+                        gs_compat_runner::host::rescan_all();
                     }
                     result.map_err(|e| e.to_string())
                 })
@@ -556,7 +556,7 @@ impl Controller {
         };
         // A window not shown keeps its picture as it hides (`follow_shown`)
         // and settles none meanwhile: nothing to look at again.
-        if !pm_shell::window_shown(&self.host.borrow().window) {
+        if !gs_shell::window_shown(&self.host.borrow().window) {
             return (Kept::Nothing, None);
         }
         let (project, doc) = (session.project.clone(), published.snapshot.doc_id);
@@ -574,7 +574,7 @@ impl Controller {
             crate::diag::line(serde_json::json!({"last_frame": "not this frame's"}));
             return (Kept::NotYet, None);
         }
-        let time = picture.time.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+        let time = picture.time.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
         let mark = crate::poster::last_frame_mark_for(
             picture.stamp.revision,
             time,
@@ -621,7 +621,7 @@ impl Controller {
     /// recent picture of the project (PM-384).
     pub(crate) fn watch_still(
         &mut self,
-        frame: Option<&pm_engine_service::FrameReport>,
+        frame: Option<&gs_engine_service::FrameReport>,
         cx: &mut Context<Self>,
     ) {
         let Some(frame) = frame else {
@@ -738,7 +738,7 @@ impl Controller {
         let active = self.session.as_ref().map(|s| s.project.clone());
         // Home's own thumbnails: the cache under this profile, and the frame
         // renderer of the project this window has open.
-        let factory: Rc<dyn Fn(&str) -> Option<pm_compat_runner::FrameRenderer>> = {
+        let factory: Rc<dyn Fn(&str) -> Option<gs_compat_runner::FrameRenderer>> = {
             let (kernel, profile, overrides) =
                 (self.kernel.clone(), self.profile.clone(), self.job_overrides.clone());
             Rc::new(move |project: &str| {
@@ -810,13 +810,13 @@ impl Controller {
     /// and the library stays attached: locators go through the kernel.
     fn bring_sign_ins(&mut self, cx: &mut Context<Self>) {
         use crate::alert::{Alert, Button};
-        use pm_first_launch::{Config, KeychainDenied, SecretRetryOutcome, secrets};
+        use gs_first_launch::{Config, KeychainDenied, SecretRetryOutcome, secrets};
         let window = self.account_window(cx);
         let Some(electron_profile) = self.electron.clone() else {
             self.message = "There’s no original app on this Mac.".into();
             let rx = Alert::new(
                 "No Original App Found",
-                "There’s no original Powermove app profile on this Mac to copy sign-ins from.",
+                "There’s no original goStudio app profile on this Mac to copy sign-ins from.",
                 vec![Button::new("OK", ()).default()],
             )
             .sheet(&window);
@@ -845,7 +845,7 @@ impl Controller {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    pm_first_launch::retry_secret_consent_in_library(
+                    gs_first_launch::retry_secret_consent_in_library(
                         &config,
                         &kernel,
                         &mut secrets::MacKeychain::after_user_consent(),
@@ -1003,11 +1003,11 @@ fn choose_resolution(open: &OpenSheet, seed: &CompositionDraft) {
 /// Off main: the scratch store rebuilds the document to prove the edit.
 fn apply_composition(
     context: &Dialog,
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     draft: &CompositionDraft,
     settings: bool,
 ) -> Result<Option<(String, u64)>, DialogError> {
-    let new_id = (!settings).then(|| pm_kernel::new_id("C"));
+    let new_id = (!settings).then(|| gs_kernel::new_id("C"));
     let edit = context.composition_edit(draft, new_id.as_deref())?;
     let document = edit.document();
     edit.submit(kernel, 0)
@@ -1020,23 +1020,23 @@ fn apply_composition(
 /// The kernel keeps an archived extension's entry (its saved values live
 /// there); `archived` keeps it out of Settings until a reinstall republishes
 /// a fresh host record.
-fn mark_archived(kernel: &pm_kernel::KernelHandle, id: &str) {
+fn mark_archived(kernel: &gs_kernel::KernelHandle, id: &str) {
     let Some(mut entry) = kernel.state().extensions.get(id).cloned() else {
         return;
     };
     if let Some(source) = entry.source.as_object_mut() {
         let mut record = source
             .get("hostRecord")
-            .and_then(pm_model::Value::as_object)
+            .and_then(gs_model::Value::as_object)
             .cloned()
             .unwrap_or_default();
-        record.insert("archived", pm_model::Value::Bool(true));
-        source.insert("hostRecord", pm_model::Value::Object(record));
+        record.insert("archived", gs_model::Value::Bool(true));
+        source.insert("hostRecord", gs_model::Value::Object(record));
     }
     let _ = kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
-            ops: vec![pm_kernel::state::StateOp::Extension(entry)],
+            ops: vec![gs_kernel::state::StateOp::Extension(entry)],
         })
         .wait();
 }

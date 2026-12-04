@@ -26,7 +26,7 @@ use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::task::{Context, Poll, Waker};
 use std::thread;
 
-use pm_model::json::Value;
+use gs_model::json::Value;
 
 use crate::document::{Change, Snapshot};
 use crate::journal::Recovery;
@@ -303,8 +303,8 @@ impl Published {
 // no effect on layer rows, key counts, installed effects, font choices or
 // Studio capability. Match complete paths so structure changes take the
 // ordinary invalidation path.
-fn transform_value_op(op: &pm_model::Op) -> bool {
-    use pm_model::{Op, PathPart, Value};
+fn transform_value_op(op: &gs_model::Op) -> bool {
+    use gs_model::{Op, PathPart, Value};
 
     let Op::Leaf(patch) = op else {
         return false;
@@ -411,7 +411,7 @@ fn transform_value_op(op: &pm_model::Op) -> bool {
 #[cfg(test)]
 #[test]
 fn transform_value_reuse_rejects_structure_and_keyframe_edits() {
-    use pm_model::{Op, Patch, PathPart, Value};
+    use gs_model::{Op, Patch, PathPart, Value};
     let transform = |field: &str| -> Vec<PathPart> {
         vec![
             "layers".into(),
@@ -689,7 +689,7 @@ impl KernelActor {
             let shared = shared.clone();
             let wake = tx.clone();
             thread::Builder::new()
-                .name("pm-kernel".into())
+                .name("gs-kernel".into())
                 .spawn(move || {
                     let idle_memory_relief = config.idle_memory_relief;
                     let kernel = Kernel::new(config);
@@ -1279,7 +1279,7 @@ fn run(
         let Ok(msg) = received else { break };
         let shutdown = matches!(msg, Msg::Shutdown);
         if !shutdown {
-            pm_perf::stall::stall(pm_perf::stall::Stage::Kernel);
+            gs_perf::stall::stall(gs_perf::stall::Stage::Kernel);
         }
         let scope = scope(&msg);
         crate::fault_injection::enter(match &scope {
@@ -1315,7 +1315,7 @@ mod idle_memory_tests {
     static ON_OWNER: AtomicBool = AtomicBool::new(false);
     fn collect() {
         ON_OWNER.store(
-            std::thread::current().name() == Some("pm-kernel"),
+            std::thread::current().name() == Some("gs-kernel"),
             Ordering::Release,
         );
         CALLS.fetch_add(1, Ordering::Release);
@@ -1466,7 +1466,7 @@ fn off_actor<T: Send + 'static>(
 /// The answer to a call whose worker could not be started ([`off_actor`]).
 fn not_started() -> KernelFailure {
     KernelFailure::Storage(
-        "Powermove could not start the work this needs (the system refused a new thread). \
+        "goStudio could not start the work this needs (the system refused a new thread). \
          Nothing was changed; try again."
             .into(),
     )
@@ -1657,7 +1657,7 @@ fn step(kernel: &mut Kernel, shared: &Arc<Shared>, turns: &mut Turns, msg: Msg) 
                             };
                             let run = move || job.run();
                             if let Some(Msg::PrepareSave { reply, .. }) =
-                                off_actor("pm-kernel-save", shared, back, run, again)
+                                off_actor("gs-kernel-save", shared, back, run, again)
                             {
                                 kernel.preparing.retain(|p| *p != id);
                                 reply(Err(not_started()));
@@ -1758,7 +1758,7 @@ fn step(kernel: &mut Kernel, shared: &Arc<Shared>, turns: &mut Turns, msg: Msg) 
                         };
                         let run = move || job.run();
                         if let Some(Msg::DiskDone { path, reply, .. }) =
-                            off_actor("pm-kernel-disk", shared, back, run, done)
+                            off_actor("gs-kernel-disk", shared, back, run, done)
                         {
                             if let Some(path) = path {
                                 kernel.opening.retain(|p| *p != path);
@@ -1789,7 +1789,7 @@ fn step(kernel: &mut Kernel, shared: &Arc<Shared>, turns: &mut Turns, msg: Msg) 
                         };
                         let run = move || job.run();
                         if let Some(Msg::Opened { path, reply, .. }) =
-                            off_actor("pm-kernel-open", shared, back, run, opened)
+                            off_actor("gs-kernel-open", shared, back, run, opened)
                         {
                             kernel.opening.retain(|p| *p != path);
                             reply(Err(not_started()));
@@ -2141,7 +2141,7 @@ impl ActorHandle {
 pub fn detached_publication(project: &str, stored: Value) -> Published {
     let canonical = crate::model::to_canonical(stored);
     let store = crate::document::DocumentStore::adopt(
-        pm_model::Document::new(Some(canonical), 1),
+        gs_model::Document::new(Some(canonical), 1),
         crate::history::History::new(),
     );
     Published {

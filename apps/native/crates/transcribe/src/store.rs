@@ -276,7 +276,7 @@ impl Store {
         }
         let store = self.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-transcription-find".into())
+            .name("gs-transcription-find".into())
             .spawn(move || {
                 let rejected = store.state.lock().unwrap().rejected.clone();
                 let found = match store.places.as_ref() {
@@ -640,7 +640,7 @@ impl Store {
         let id = model.id.clone();
         let store = self.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-transcription-download".into())
+            .name("gs-transcription-download".into())
             .spawn(move || {
                 let outcome = store.fetch(&model, &received, &cancel);
                 let mut state = store.state.lock().unwrap();
@@ -691,7 +691,7 @@ impl Store {
     pub fn download_in_turn(&self, ids: Vec<String>) {
         let store = self.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-transcription-queue".into())
+            .name("gs-transcription-queue".into())
             .spawn(move || {
                 for id in ids {
                     if let Err(error) = store.download(&id) {
@@ -1019,7 +1019,7 @@ mod tests {
     use super::*;
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("pm-transcribe-store-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("gs-transcribe-store-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

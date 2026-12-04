@@ -13,7 +13,7 @@ type ReferenceScan = {busy:boolean;generation:number;ids:string[];local:string[]
 const referenceScans=new WeakMap<SceneRuntime,ReferenceScan>();
 const newReferenceScan=():ReferenceScan=>({busy:false,generation:0,ids:[],local:[],byId:new Map(),records:[],size:0});
 
-function scanReferences(PM:any,comp:any,scan:ReferenceScan):void {
+function scanReferences(GS:any,comp:any,scan:ReferenceScan):void {
   let count=0,localCount=0,maxLocalCount=0;
   const append=(id:string)=>{
     if(!id)return;
@@ -39,7 +39,7 @@ function scanReferences(PM:any,comp:any,scan:ReferenceScan):void {
   if(scan.generation===Number.MAX_SAFE_INTEGER){for(const entry of scan.records)entry.scan=0;scan.generation=0;}
   const generation=++scan.generation;scan.size=0;
   for(let i=0;i<count;i++){
-    const id=scan.ids[i]!,asset=PM.assets?.get?.(id);
+    const id=scan.ids[i]!,asset=GS.assets?.get?.(id);
     let entry=scan.byId.get(id);
     if(!entry){entry={id,asset:undefined,scan:0};scan.byId.set(id,entry);scan.records.push(entry);}
     if(entry.scan!==generation){entry.scan=generation;scan.size++;}
@@ -61,44 +61,44 @@ function releaseReferenceScan(scan:ReferenceScan,complete:boolean):void {
   scan.busy=false;
 }
 
-export function compositionRuntime(PM:any,time=PM.time || 0,composition?:any):SceneRuntime {
-  let pool=runtimes.get(PM);if(!pool){pool=new Map();runtimes.set(PM,pool);}
-  const comp=composition || PM._renderComposition3D || PM.curComp?.() || PM.proj,key=`composition:${comp.id || 'root'}`;
+export function compositionRuntime(GS:any,time=GS.time || 0,composition?:any):SceneRuntime {
+  let pool=runtimes.get(GS);if(!pool){pool=new Map();runtimes.set(GS,pool);}
+  const comp=composition || GS._renderComposition3D || GS.curComp?.() || GS.proj,key=`composition:${comp.id || 'root'}`;
   let runtime=pool.get(key);if(!runtime){runtime=new SceneRuntime();pool.set(key,runtime);}
-  const cached=compositionCache.get(runtime),revision=PM._scene3dRevision || 0;
+  const cached=compositionCache.get(runtime),revision=GS._scene3dRevision || 0;
   let scan=referenceScans.get(runtime);
   if(!scan){scan=newReferenceScan();referenceScans.set(runtime,scan);}
   else if(scan.busy)scan=newReferenceScan(); // Reentrant getters need a private snapshot.
   scan.busy=true;let complete=false;
   try {
-  scanReferences(PM,comp,scan);
+  scanReferences(GS,comp,scan);
   const assetsChanged=!cached || cached.references.size!==scan.size || scan.records.some(entry=>entry.scan===scan.generation&&cached.references.get(entry.id)!==entry.asset);
-  if(assetsChanged || !cached || cached.comp!==comp || cached.time!==time || cached.revision!==revision || cached.assets!==PM.proj.assets){
+  if(assetsChanged || !cached || cached.comp!==comp || cached.time!==time || cached.revision!==revision || cached.assets!==GS.proj.assets){
     const references=new Map<string,any>();
     for(const id of scan.ids)references.set(id,scan.byId.get(id)!.asset);
     const starts=new Map<string,number>(comp.layers.map((l:any)=>[l.id,l.from]));
-    runtime.sync(compositionScene(PM,time,comp),(id:string)=>PM.assets?.get?.(id),prop=>prop.v,time,true,id=>time-(starts.get(id) || 0));
+    runtime.sync(compositionScene(GS,time,comp),(id:string)=>GS.assets?.get?.(id),prop=>prop.v,time,true,id=>time-(starts.get(id) || 0));
     const models=comp.layers.filter((l:any)=>layer3DRole(l)==='object');
     // Use exactly the native layer hierarchy, orientation and anchor matrices.
     // Flattening the evaluated world avoids applying parent transforms twice.
     for(const l of models){const object=runtime.objects.get(l.id);if(!object)continue;
-      runtime.scene.add(object);object.matrixAutoUpdate=false;object.matrix.fromArray(world3D(PM,l,time));
+      runtime.scene.add(object);object.matrixAutoUpdate=false;object.matrix.fromArray(world3D(GS,l,time));
       object.matrix.decompose(object.position,object.quaternion,object.scale);object.rotation.order='ZYX';
-      object.userData.layerOpacity=PM.worldOpacity?PM.worldOpacity(l,time):1;
-      object.userData.layerOccludes=!(l.masks || []).some((mask:any)=>typeof mask.on==='object'?PM.evP(l,mask.on,time,`m.${mask.id}.on`)!==false:mask.on!==false);
+      object.userData.layerOpacity=GS.worldOpacity?GS.worldOpacity(l,time):1;
+      object.userData.layerOccludes=!(l.masks || []).some((mask:any)=>typeof mask.on==='object'?GS.evP(l,mask.on,time,`m.${mask.id}.on`)!==false:mask.on!==false);
     }
     for(const l of comp.layers.filter((l:any)=>layer3DRole(l)==='light' || layer3DRole(l)==='camera')){
-      const role=layer3DRole(l),node=role==='light'?runtime.objects.get(l.id):comp.layers.find((c:any)=>layer3DRole(c)==='camera' && PM.active(c,time))===l?runtime.camera:null;
+      const role=layer3DRole(l),node=role==='light'?runtime.objects.get(l.id):comp.layers.find((c:any)=>layer3DRole(c)==='camera' && GS.active(c,time))===l?runtime.camera:null;
       if(!node || !role)continue;
-      node.position.setFromMatrixPosition(new THREE.Matrix4().fromArray(world3D(PM,l,time)));
-      const p=l.d.data[role].p,ev=(key:string)=>PM.evP(l,p[key],time,`${role}.${key}`);
-      const parent=new THREE.Matrix4().fromArray(parent3D(PM,l,time));
+      node.position.setFromMatrixPosition(new THREE.Matrix4().fromArray(world3D(GS,l,time)));
+      const p=l.d.data[role].p,ev=(key:string)=>GS.evP(l,p[key],time,`${role}.${key}`);
+      const parent=new THREE.Matrix4().fromArray(parent3D(GS,l,time));
       const target=new THREE.Vector3(ev('targetX'),ev('targetY'),ev('targetZ')).applyMatrix4(parent);
-      if(role==='camera'){node.up.set(0,1,0).transformDirection(new THREE.Matrix4().fromArray(world3D(PM,l,time)));node.lookAt(target);node.updateMatrixWorld(true);}
+      if(role==='camera'){node.up.set(0,1,0).transformDirection(new THREE.Matrix4().fromArray(world3D(GS,l,time)));node.lookAt(target);node.updateMatrixWorld(true);}
       else if((node as THREE.DirectionalLight).target)(node as THREE.DirectionalLight).target.position.copy(target);
     }
     runtime.scene.updateMatrixWorld(true);
-    compositionCache.set(runtime,{comp,time,revision,assets:PM.proj.assets,references});
+    compositionCache.set(runtime,{comp,time,revision,assets:GS.proj.assets,references});
   }
   runtime.resizeCamera(comp.w,comp.h);
   complete=true;
@@ -106,39 +106,39 @@ export function compositionRuntime(PM:any,time=PM.time || 0,composition?:any):Sc
   } finally {releaseReferenceScan(scan,complete);}
 }
 /** 2D layers remain compositing barriers between independent model depth groups. */
-export function compositionDepthIds(PM:any,layer:any,time:number):Set<string> {
+export function compositionDepthIds(GS:any,layer:any,time:number):Set<string> {
   // A flattened render pass retains styled group boundaries; plain group
   // headers are organizational and must never split the shared depth buffer.
-  const source=(PM._renderComposition3D || PM.curComp?.() || PM.proj).layers;
-  const layers=PM._renderComposition3DPass || source.filter((l:any)=>l.type!=='group');
+  const source=(GS._renderComposition3D || GS.curComp?.() || GS.proj).layers;
+  const layers=GS._renderComposition3DPass || source.filter((l:any)=>l.type!=='group');
   const index=layers.indexOf(layer),ids=new Set<string>(),solo=source.some((l:any)=>l.solo);
-  const visit=(i:number)=>{const l=layers[i];if(!l)return false;if(!PM.active(l,time))return true;
+  const visit=(i:number)=>{const l=layers[i];if(!l)return false;if(!GS.active(l,time))return true;
     const role=layer3DRole(l);if(!role)return false;
-    if(role==='object' && (!solo || l.solo || (PM.groupAncestors?.(l,layers) || []).some((g:any)=>g.solo)) && (!PM.worldOpacity || PM.worldOpacity(l,time)>.001))ids.add(l.id);
+    if(role==='object' && (!solo || l.solo || (GS.groupAncestors?.(l,layers) || []).some((g:any)=>g.solo)) && (!GS.worldOpacity || GS.worldOpacity(l,time)>.001))ids.add(l.id);
     return true;};
   for(let i=index;i>=0 && visit(i);i--){}
   for(let i=index+1;i<layers.length && visit(i);i++){}
   return ids;
 }
 /** Real geometry bounds in the group's local world-unit space, not projected pixels. */
-export function modelGroupBounds(PM:any,group:any,time:number):any {
-  if(!isModelGroup(PM,group))return null;
-  const runtime=compositionRuntime(PM,time),box=new THREE.Box3();
-  const inverse=new THREE.Matrix4().fromArray(world3D(PM,group,time)).invert();
-  for(const child of (PM.curComp?.() || PM.proj).layers){
-    if(!(PM.groupAncestors?.(child) || []).some((g:any)=>g.id===group.id) || !PM.active(child,time))continue;
+export function modelGroupBounds(GS:any,group:any,time:number):any {
+  if(!isModelGroup(GS,group))return null;
+  const runtime=compositionRuntime(GS,time),box=new THREE.Box3();
+  const inverse=new THREE.Matrix4().fromArray(world3D(GS,group,time)).invert();
+  for(const child of (GS.curComp?.() || GS.proj).layers){
+    if(!(GS.groupAncestors?.(child) || []).some((g:any)=>g.id===group.id) || !GS.active(child,time))continue;
     const object=layer3DRole(child)==='object'?runtime.objects.get(child.id):null;
     if(object)box.union(new THREE.Box3().setFromObject(object).applyMatrix4(inverse));
-    else if(layer3DRole(child))box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(world3D(PM,child,time))).applyMatrix4(inverse));
+    else if(layer3DRole(child))box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(world3D(GS,child,time))).applyMatrix4(inverse));
   }
   if(box.isEmpty())return null;
   return {x0:box.min.x,y0:box.min.y,z0:box.min.z,x1:box.max.x,y1:box.max.y,z1:box.max.z,
     w:box.max.x-box.min.x,h:box.max.y-box.min.y,ax:0,ay:0};
 }
 /** Transparent models sort in the shared camera's depth, keeping every 2D stack boundary. */
-export function compositionOrderedLayers(PM:any,layers:any[],time:number,camera?:THREE.Camera):any[] {
-  if(!layers.some(layer3DRole))return depthOrderedLayers(PM,layers,time);
-  const world=compositionRuntime(PM,time),result:any[]=[],position=new THREE.Vector3();
+export function compositionOrderedLayers(GS:any,layers:any[],time:number,camera?:THREE.Camera):any[] {
+  if(!layers.some(layer3DRole))return depthOrderedLayers(GS,layers,time);
+  const world=compositionRuntime(GS,time),result:any[]=[],position=new THREE.Vector3();
   for(let start=0;start<layers.length;){
     const modelBlock=!!layer3DRole(layers[start]);let end=start+1;
     while(end<layers.length && !!layer3DRole(layers[end])===modelBlock)end++;
@@ -146,17 +146,17 @@ export function compositionOrderedLayers(PM:any,layers:any[],time:number,camera?
     if(modelBlock){
       const depth=(l:any)=>{const object=world.objects.get(l.id);return object?object.getWorldPosition(position).applyMatrix4((camera||world.camera).matrixWorldInverse).z:0;};
       block.sort((a,b)=>depth(b)-depth(a));result.push(...block);
-    }else result.push(...depthOrderedLayers(PM,block,time));
+    }else result.push(...depthOrderedLayers(GS,block,time));
     start=end;
   }
   return result;
 }
-export function sceneForLayer(PM:any,layer:any,time:number):Scene3D|null {
+export function sceneForLayer(GS:any,layer:any,time:number):Scene3D|null {
   if(layer.d?.definition===SCENE3D_DEFINITION)return layer.d.data?.scene || null;
-  const definition=PM.layerDefinition?.(layer.d?.definition);
+  const definition=GS.layerDefinition?.(layer.d?.definition);
   if(definition?.renderer?.kind!=='mesh')return null;
   const get=(key:string,fallback:any)=> {
-    const prop=layer.d.params?.[key];return prop?PM.evP(layer,prop,time,`x.${key}`):fallback;
+    const prop=layer.d.params?.[key];return prop?GS.evP(layer,prop,time,`x.${key}`):fallback;
   };
   const values={yaw:get('yaw',28),pitch:get('pitch',18),distance:get('distance',4.2),
     rx:get('rotationX',0),ry:get('rotationY',25),rz:get('rotationZ',0),size:get('size',1.35),
@@ -176,20 +176,20 @@ export function sceneForLayer(PM:any,layer:any,time:number):Scene3D|null {
     environment:{background:values.background,p:{ambient:.4}} });
   legacyScenes.set(layer,{signature,scene});return scene;
 }
-export function sceneRuntime(PM:any,layer:any,time=PM.time || 0):SceneRuntime|null {
-  const scene=sceneForLayer(PM,layer,time);if(!scene)return null;
-  let pool=runtimes.get(PM);if(!pool){pool=new Map();runtimes.set(PM,pool);}
+export function sceneRuntime(GS:any,layer:any,time=GS.time || 0):SceneRuntime|null {
+  const scene=sceneForLayer(GS,layer,time);if(!scene)return null;
+  let pool=runtimes.get(GS);if(!pool){pool=new Map();runtimes.set(GS,pool);}
   let runtime=pool.get(layer.id);if(!runtime){runtime=new SceneRuntime();pool.set(layer.id,runtime);}
   // Retain geometry across edits and frame changes; refresh only evaluated channels.
-  runtime.sync(scene,(id:string)=>PM.assets?.get?.(id), (prop:any,path:string)=>PM.evP?PM.evP(layer,prop,time,path):prop.v,time-layer.from);
+  runtime.sync(scene,(id:string)=>GS.assets?.get?.(id), (prop:any,path:string)=>GS.evP?GS.evP(layer,prop,time,path):prop.v,time-layer.from);
   return runtime;
 }
-export function pruneSceneRuntimes(PM:any):void {
-  const pool=runtimes.get(PM);if(!pool)return;
-  const all=PM.ProjectIndex?.allLayers?.() || [...(PM.proj?.layers || []),...Object.values<any>(PM.proj?.comps || {}).flatMap(c=>c.layers || [])];
+export function pruneSceneRuntimes(GS:any):void {
+  const pool=runtimes.get(GS);if(!pool)return;
+  const all=GS.ProjectIndex?.allLayers?.() || [...(GS.proj?.layers || []),...Object.values<any>(GS.proj?.comps || {}).flatMap(c=>c.layers || [])];
   const keep=new Set(all.filter((l:any)=>l.type==='extension').map((l:any)=>l.id));
   for(const [id,runtime] of pool)if(!id.startsWith('composition:')&&!keep.has(id)){runtime.dispose();pool.delete(id);}
 }
-export function disposeSceneRuntimes(PM:any):void {
-  const pool=runtimes.get(PM);for(const runtime of pool?.values() || [])runtime.dispose();pool?.clear();
+export function disposeSceneRuntimes(GS:any):void {
+  const pool=runtimes.get(GS);for(const runtime of pool?.values() || [])runtime.dispose();pool?.clear();
 }

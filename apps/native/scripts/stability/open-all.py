@@ -3,7 +3,7 @@
 
 For each project: copy it to a scratch folder, launch the app in the background
 (`open -g -n`, never frontmost) with that copy, a fresh or migrated profile and
-`PM_NATIVE_MAIN_TRACE=1`, and read the app's `PM_MAIN` lines:
+`GS_NATIVE_MAIN_TRACE=1`, and read the app's `GS_MAIN` lines:
   opened       the kernel answered (ms after the open began)
   settled      every panel drew the project
   first_frame  the viewer presented a frame of the project
@@ -14,16 +14,16 @@ that never settles or fails within --timeout is a hang. The app is quit
 normally after each run; nothing is left running.
 
 Originals are never opened: only copies under --scratch. Usage:
-  open-all.py --binary $CARGO_TARGET_DIR/release/powermove-native \
+  open-all.py --binary $CARGO_TARGET_DIR/release/gostudio-native \
       [--profile-template DIR] [--warm] [--timeout 90] [--json out.json] PROJECT...
-A folder argument adds every *.pmv inside it (the hostile corpus, a profile's
+A folder argument adds every *.gsv inside it (the hostile corpus, a profile's
 projects). Results print as one JSON line per run.
 """
 import argparse, json, os, plistlib, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LANE_ID = 'com.powermove.native.dev.{lane}'
+LANE_ID = 'io.goml.gostudio.native.dev.{lane}'
 REPORTS = Path.home() / 'Library/Logs/DiagnosticReports'
 
 
@@ -42,7 +42,7 @@ def bundle(binary, root, lane):
     root.mkdir(parents=True, exist_ok=True)
     subprocess.run([str(HERE.parent / 'bundle-dev.sh'), str(binary), str(root)], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    app = root / 'Powermove.app'
+    app = root / 'goStudio.app'
     plist = app / 'Contents/Info.plist'
     with plist.open('rb') as f:
         info = plistlib.load(f)
@@ -53,7 +53,7 @@ def bundle(binary, root, lane):
 
 
 def pids(app):
-    exe = str(app / 'Contents/MacOS/powermove-native')
+    exe = str(app / 'Contents/MacOS/gostudio-native')
     out = subprocess.run(['pgrep', '-f', exe], capture_output=True, text=True).stdout
     return [int(p) for p in out.split()]
 
@@ -80,7 +80,7 @@ def rss_mb(pid):
 
 
 def run_one(app, lane, project, profile, log, timeout, env):
-    reports = set(REPORTS.glob('powermove-native*'))
+    reports = set(REPORTS.glob('gostudio-native*'))
     if log.exists():
         log.unlink()
     args = ['open', '-g', '-n', '-a', str(app), '--stdout', str(log), '--stderr', str(log)]
@@ -103,7 +103,7 @@ def run_one(app, lane, project, profile, log, timeout, env):
             result['frontmost'] = True
         text = log.read_text(errors='replace') if log.exists() else ''
         for line in text[seen:].splitlines():
-            if not line.startswith('PM_MAIN '):
+            if not line.startswith('GS_MAIN '):
                 continue
             try:
                 v = json.loads(line[8:])
@@ -129,10 +129,10 @@ def run_one(app, lane, project, profile, log, timeout, env):
         time.sleep(1.5)  # stalls just after the first frame count too
         text = log.read_text(errors='replace')
         result['stalls'] = [round(json.loads(l[8:])['stall_ms']) for l in text.splitlines()
-                            if l.startswith('PM_MAIN ') and '"stall_ms"' in l]
+                            if l.startswith('GS_MAIN ') and '"stall_ms"' in l]
         result['rss_mb'] = rss_mb(pid)
         result['quit'] = quit_app(app, lane, pid)
-    new = sorted(set(REPORTS.glob('powermove-native*')) - reports)
+    new = sorted(set(REPORTS.glob('gostudio-native*')) - reports)
     if new:
         result['crash_reports'] = [str(p) for p in new]
         if result.get('verdict') == 'opened':
@@ -147,7 +147,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--binary', type=Path, required=True)
     p.add_argument('--lane', default='w21-stability')
-    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/pm-w21/open-all'))
+    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/gs-w21/open-all'))
     p.add_argument('--profile-template', type=Path, help='copy this profile per run (a migrated profile)')
     p.add_argument('--warm', action='store_true', help='open each project twice in one profile')
     p.add_argument('--timeout', type=float, default=90)
@@ -157,13 +157,13 @@ def main():
     if shutil.disk_usage('/private/tmp').free < 25 * 1024 ** 3:
         sys.exit('STOP: less than 25 GB free')
     a.scratch.mkdir(parents=True, exist_ok=True)
-    app = bundle(a.binary, Path.home() / 'Developer/pm-durable/gui' / a.lane, a.lane)
+    app = bundle(a.binary, Path.home() / 'Developer/gs-durable/gui' / a.lane, a.lane)
     if pids(app):
         sys.exit('the lane app is already running; quit it first')
     projects = []
     for path in a.projects:
-        projects += sorted(path.glob('*.pmv')) if path.is_dir() else [path]
-    env = {'PM_NATIVE_MAIN_TRACE': '1', 'PM_NATIVE_DRAW_OCCLUDED': '1', 'RUST_BACKTRACE': '1'}
+        projects += sorted(path.glob('*.gsv')) if path.is_dir() else [path]
+    env = {'GS_NATIVE_MAIN_TRACE': '1', 'GS_NATIVE_DRAW_OCCLUDED': '1', 'RUST_BACKTRACE': '1'}
     results = []
     for i, original in enumerate(projects):
         work = a.scratch / f'{i:03d}'

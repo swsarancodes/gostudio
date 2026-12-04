@@ -1,5 +1,5 @@
 [package]
-name = "pm-acceptance"
+name = "gs-acceptance"
 description = "Headless W1 acceptance inventory, execution and coverage reporting"
 version.workspace = true
 edition.workspace = true
@@ -7,8 +7,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
-pm-kernel = { path = "../kernel" }
-pm-mcp = { path = "../mcp" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-kernel = { path = "../kernel" }
+gs-mcp = { path = "../mcp" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

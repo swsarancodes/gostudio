@@ -1,9 +1,9 @@
 //! App-owned MCP connections. Every tool runs through `McpSession` on an MCP
 //! worker, against the app's actor. This layer adds the app's session fence.
-use pm_agents::aero::Session;
-use pm_kernel::{session::*, *};
-pub use pm_mcp::app_host::{Host, Operation};
-use pm_mcp::{Automation, Error, McpSession, Result, transport::ToolConnection};
+use gs_agents::goagent::Session;
+use gs_kernel::{session::*, *};
+pub use gs_mcp::app_host::{Host, Operation};
+use gs_mcp::{Automation, Error, McpSession, Result, transport::ToolConnection};
 use serde_json::Value;
 use std::{
     path::PathBuf,
@@ -43,19 +43,19 @@ pub fn still(project: &str, time: f64, width: u32) -> std::result::Result<Vec<u8
         .map_err(|e| e.to_string())
 }
 
-pub(crate) fn aero_launcher() -> pm_agents::aero::Launcher {
-    pm_agents::aero::Launcher(Arc::new(|request, scope, token| {
-        let host = STILLS.get().ok_or("Powermove's tool host is still starting.")?;
-        let project = request.project.as_deref().ok_or("Open a project to use Aero.")?;
-        pm_mcp::session::aero_tools::Tools::open(
+pub(crate) fn goagent_launcher() -> gs_agents::goagent::Launcher {
+    gs_agents::goagent::Launcher(Arc::new(|request, scope, token| {
+        let host = STILLS.get().ok_or("goStudio's tool host is still starting.")?;
+        let project = request.project.as_deref().ok_or("Open a project to use goStudio Agent.")?;
+        gs_mcp::session::goagent_tools::Tools::open(
             host.clone(), project, None, scope, request.access, Some(token),
         )
-        .map(|tools| Box::new(Scripted(tools)) as Box<dyn pm_agents::aero::Session>)
+        .map(|tools| Box::new(Scripted(tools)) as Box<dyn gs_agents::goagent::Session>)
         .map_err(|e| e.to_string())
     }))
 }
 
-/// Agent scripts running now (MCP `run_script`, Aero `script`), counted for
+/// Agent scripts running now (MCP `run_script`, goStudio Agent `script`), counted for
 /// the viewer's agent glow (`agent_glow`).
 pub mod agent_scripts {
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -83,22 +83,22 @@ pub mod agent_scripts {
             RUNNING.fetch_sub(1, Ordering::AcqRel);
         }
     }
-    /// An agent script starts (MCP `run_script`, Aero `script` `run`).
+    /// An agent script starts (MCP `run_script`, goStudio Agent `script` `run`).
     pub fn script() -> Running {
         STARTED.fetch_add(1, Ordering::AcqRel);
         RUNNING.fetch_add(1, Ordering::AcqRel);
         Running(())
     }
-    /// Aero names its script tool `script`, run by `op: "run"`.
-    pub fn is_aero_script(tool: &str, input: &str) -> bool {
+    /// goStudio Agent names its script tool `script`, run by `op: "run"`.
+    pub fn is_goagent_script(tool: &str, input: &str) -> bool {
         tool == "script"
             && serde_json::from_str::<serde_json::Value>(input).is_ok_and(|v| v["op"] == "run")
     }
 }
 
-/// Aero's tools, with its `script` runs counted for the viewer's agent glow.
-struct Scripted(pm_mcp::session::aero_tools::Tools);
-impl pm_agents::aero::Session for Scripted {
+/// goStudio Agent's tools, with its `script` runs counted for the viewer's agent glow.
+struct Scripted(gs_mcp::session::goagent_tools::Tools);
+impl gs_agents::goagent::Session for Scripted {
     fn context(&mut self) -> std::result::Result<Value, String> {
         Session::context(&mut self.0)
     }
@@ -107,12 +107,12 @@ impl pm_agents::aero::Session for Scripted {
         tool: &str,
         input: &str,
         approve: &mut dyn FnMut(&str) -> bool,
-    ) -> std::result::Result<pm_agents::aero::ToolResult, String> {
+    ) -> std::result::Result<gs_agents::goagent::ToolResult, String> {
         let _running =
-            agent_scripts::is_aero_script(tool, input).then(agent_scripts::script);
+            agent_scripts::is_goagent_script(tool, input).then(agent_scripts::script);
         Session::call(&mut self.0, tool, input, approve)
     }
-    fn failures(&mut self) -> Vec<pm_agents::aero::Failure> {
+    fn failures(&mut self) -> Vec<gs_agents::goagent::Failure> {
         Session::failures(&mut self.0)
     }
     fn finish(&mut self) -> std::result::Result<(), String> {
@@ -245,7 +245,7 @@ impl ToolConnection for Connection {
         if name != "finish_session" {
             self.session.wait_for_pause()?;
         }
-        if name == pm_mcp::script::TOOL {
+        if name == gs_mcp::script::TOOL {
             let _running = agent_scripts::script();
             let host = self.host.clone();
             return Ok(self.session.call_script_with(&args, |session, name, args| {
@@ -255,7 +255,7 @@ impl ToolConnection for Connection {
         }
         Ok(match self.admit(name, true) {
             Ok(_operation) => self.session.call(name, args),
-            Err(error) => pm_mcp::failure(error),
+            Err(error) => gs_mcp::failure(error),
         })
     }
     fn disconnect(&mut self) -> Result<()> {
@@ -273,19 +273,19 @@ pub fn attach(kernel: &KernelHandle, profile: &std::path::Path) -> anyhow::Resul
     match kernel
         .shell(ShellCall::AttachLibrary {
             profile: profile.to_owned(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait()
     {
-        Some(Ok(ShellReply::Library(pm_kernel::locks::OpenDecision::Writable))) => Ok(()),
-        Some(Ok(ShellReply::Library(pm_kernel::locks::OpenDecision::AsCopy(
-            pm_kernel::locks::CopyReason::Locked,
+        Some(Ok(ShellReply::Library(gs_kernel::locks::OpenDecision::Writable))) => Ok(()),
+        Some(Ok(ShellReply::Library(gs_kernel::locks::OpenDecision::AsCopy(
+            gs_kernel::locks::CopyReason::Locked,
         )))) => match lock_holder_pid(profile) {
             Some(pid) => anyhow::bail!(
-                "The library is currently open in another Powermove process (PID {pid})."
+                "The library is currently open in another goStudio process (PID {pid})."
             ),
-            None => anyhow::bail!("The library is currently open in another Powermove process."),
+            None => anyhow::bail!("The library is currently open in another goStudio process."),
         },
         other => anyhow::bail!("Cannot attach isolated native library: {other:?}"),
     }

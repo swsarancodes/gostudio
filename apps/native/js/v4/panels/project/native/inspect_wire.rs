@@ -1,7 +1,7 @@
 //! Test-only inspection of the real validator and AccessKit projection.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_project_panel_check::accessibility;
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_project_panel_check::accessibility;
+use gs_surface::{
     Surface,
     kit::{Layout, Panel, focus_order},
 };
@@ -24,7 +24,7 @@ fn main() {
                     None,
                     false,
                 );
-                let enriched = serde_json::from_value::<pm_panel_media::v4::Projection>(
+                let enriched = serde_json::from_value::<gs_panel_media::v4::Projection>(
                     envelope["projection"].clone(),
                 )
                 .ok()

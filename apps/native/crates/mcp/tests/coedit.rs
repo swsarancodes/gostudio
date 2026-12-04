@@ -1,5 +1,5 @@
 //! Synthetic, headless co-editing regressions.
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 fn ok(v: Value) -> Value {
@@ -12,7 +12,7 @@ fn fixture() -> (
     McpSession,
     String,
 ) {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("coedit"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("coedit"));
     let mut h = Automation::new(root.clone(), root.join("exports")).unwrap();
     let id = h
         .create_project(&json!({"name":"Synthetic coedit"}))
@@ -144,13 +144,13 @@ fn a_deleted_agent_target_returns_target_removed() {
         h.apply_commands(
             &id,
             vec![
-                pm_kernel::LayerCommand::Delete {
+                gs_kernel::LayerCommand::Delete {
                     layer_ids: vec!["gone".into()],
                 }
                 .into(),
             ],
             "User delete",
-            pm_kernel::Origin::Mcp,
+            gs_kernel::Origin::Mcp,
             revision,
             7,
         )
@@ -176,7 +176,7 @@ fn a_deleted_agent_target_returns_target_removed() {
 fn attached_fixture() -> (
     std::path::PathBuf,
     Arc<Mutex<Automation>>,
-    pm_kernel::KernelActor,
+    gs_kernel::KernelActor,
     McpSession,
     String,
 ) {
@@ -193,17 +193,17 @@ fn attached_fixture_windows(
 ) -> (
     std::path::PathBuf,
     Arc<Mutex<Automation>>,
-    pm_kernel::KernelActor,
+    gs_kernel::KernelActor,
     McpSession,
     String,
 ) {
-    use pm_kernel::{
+    use gs_kernel::{
         KernelActor, KernelConfig,
         locks::OpenDecision,
         persistence::DiskFormat,
         session::{ShellCall, ShellReply},
     };
-    let root = std::env::temp_dir().join(pm_kernel::new_id("coedit-attached"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("coedit-attached"));
     std::fs::create_dir_all(&root).unwrap();
     let actor = KernelActor::spawn(KernelConfig::default());
     assert!(matches!(
@@ -219,7 +219,7 @@ fn attached_fixture_windows(
             .unwrap(),
         ShellReply::Library(OpenDecision::Writable)
     ));
-    let app = pm_mcp::app_host::Host::new(actor.handle(), root.clone());
+    let app = gs_mcp::app_host::Host::new(actor.handle(), root.clone());
     for window in windows {
         let _changed = app.attach_window(*window);
     }
@@ -242,7 +242,7 @@ fn attached_fixture_windows(
 #[test]
 fn a_live_interface_lease_holds_an_agent_write_then_lands_after_release() {
     for cancel in [false, true] {
-        use pm_kernel::{Caller, GestureCall, Reply, Request};
+        use gs_kernel::{Caller, GestureCall, Reply, Request};
         let (root, host, actor, mut session, id) = attached_fixture();
         let kernel = actor.handle();
         let ack = kernel
@@ -270,7 +270,7 @@ fn a_live_interface_lease_holds_an_agent_write_then_lands_after_release() {
                         GestureCall::Step {
                             gesture,
                             replace: false,
-                            body: vec![pm_kernel::Command::SetStaticOpacity {
+                            body: vec![gs_kernel::Command::SetStaticOpacity {
                                 layer_id: "L".into(),
                                 value: 17.,
                             }]
@@ -323,9 +323,9 @@ fn a_live_interface_lease_holds_an_agent_write_then_lands_after_release() {
 }
 #[test]
 fn typing_holds_after_four_seconds_and_user_wins_at_release() {
-    use pm_kernel::{Call, Caller, Command, Request, WriteBody};
+    use gs_kernel::{Call, Caller, Command, Request, WriteBody};
     let (root, host, actor, mut session, id) = attached_fixture();
-    pm_mcp::coedit::touch_field(&id, "synthetic-opacity", true);
+    gs_mcp::coedit::touch_field(&id, "synthetic-opacity", true);
     let result = session
         .dispatch(
             "apply_commands",
@@ -358,7 +358,7 @@ fn typing_holds_after_four_seconds_and_user_wins_at_release() {
         .wait()
         .unwrap()
         .unwrap();
-    pm_mcp::coedit::touch_field(&id, "synthetic-opacity", false);
+    gs_mcp::coedit::touch_field(&id, "synthetic-opacity", false);
     let result = session
         .dispatch("finish_session", &json!({"commit":true}))
         .unwrap();
@@ -397,7 +397,7 @@ fn agent_evaluation_time_is_private_and_reported_consistently() {
 
 #[test]
 fn deleting_an_attached_target_reports_target_removed() {
-    use pm_kernel::{Call, Caller, LayerCommand, Request};
+    use gs_kernel::{Call, Caller, LayerCommand, Request};
     let (root, host, actor, mut session, id) = attached_fixture();
     actor
         .handle()
@@ -477,7 +477,7 @@ fn coedit_paused_worker_observes_panel_stop_without_a_resume() {
 #[test]
 fn stopping_a_bound_run_drops_its_held_write_without_waiting_for_blur() {
     let (root, host, actor, mut session, id) = attached_fixture();
-    pm_mcp::coedit::touch_field(&id, "synthetic-stop", true);
+    gs_mcp::coedit::touch_field(&id, "synthetic-stop", true);
     let result = session
         .dispatch(
             "apply_commands",
@@ -492,7 +492,7 @@ fn stopping_a_bound_run_drops_its_held_write_without_waiting_for_blur() {
         host.lock().unwrap().read_document(&id).unwrap()["layers"][0]["p"]["opacity"]["v"],
         40
     );
-    pm_mcp::coedit::touch_field(&id, "synthetic-stop", false);
+    gs_mcp::coedit::touch_field(&id, "synthetic-stop", false);
     drop(session);
     drop(host);
     drop(actor);
@@ -501,7 +501,7 @@ fn stopping_a_bound_run_drops_its_held_write_without_waiting_for_blur() {
 
 #[test]
 fn non_open_composition_commits_independently_of_user_commit_or_cancel() {
-    use pm_kernel::{Call, Caller, Command, CompCommand, GestureCall, HistoryCall, Reply, Request};
+    use gs_kernel::{Call, Caller, Command, CompCommand, GestureCall, HistoryCall, Reply, Request};
     for cancel in [false, true] {
         let (root, host, actor, mut session, id) = attached_fixture();
         session.finish(true).unwrap();
@@ -686,34 +686,34 @@ fn pause_keeps_the_turn_past_tool_ack_timeout_and_legacy_mcp_bypasses_it() {
 }
 
 fn ui_call(
-    actor: &pm_kernel::KernelActor,
+    actor: &gs_kernel::KernelActor,
     id: &str,
-    call: impl Into<pm_kernel::Call>,
-) -> pm_kernel::Reply {
+    call: impl Into<gs_kernel::Call>,
+) -> gs_kernel::Reply {
     let ack = actor
         .handle()
         .call(
             id,
-            pm_kernel::Request::new(pm_kernel::Caller::native(), call),
+            gs_kernel::Request::new(gs_kernel::Caller::native(), call),
         )
         .wait()
         .unwrap()
         .unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
     ack.reply
 }
-fn user_opacity(actor: &pm_kernel::KernelActor, id: &str, value: f64) {
+fn user_opacity(actor: &gs_kernel::KernelActor, id: &str, value: f64) {
     ui_call(
         actor,
         id,
-        pm_kernel::Call::Transact {
+        gs_kernel::Call::Transact {
             label: Some("User opacity".into()),
             expected_revision: None,
-            body: vec![pm_kernel::Command::SetStaticOpacity {
+            body: vec![gs_kernel::Command::SetStaticOpacity {
                 layer_id: "L".into(),
                 value,
             }]
@@ -724,7 +724,7 @@ fn user_opacity(actor: &pm_kernel::KernelActor, id: &str, value: f64) {
 
 #[test]
 fn ownership_survives_a_remote_write_a_cancelled_drag_and_a_composition_switch() {
-    use pm_kernel::{Call, CompCommand, GestureCall, Reply};
+    use gs_kernel::{Call, CompCommand, GestureCall, Reply};
     let (root, host, actor, mut session, id) = attached_fixture();
     session.finish(true).unwrap();
     ui_call(
@@ -767,7 +767,7 @@ fn ownership_survives_a_remote_write_a_cancelled_drag_and_a_composition_switch()
         GestureCall::Step {
             gesture,
             replace: false,
-            body: vec![pm_kernel::Command::SetStaticOpacity {
+            body: vec![gs_kernel::Command::SetStaticOpacity {
                 layer_id: "L".into(),
                 value: 17.,
             }]
@@ -826,7 +826,7 @@ fn ownership_survives_a_remote_write_a_cancelled_drag_and_a_composition_switch()
 
 #[test]
 fn cancelled_provisional_edit_does_not_claim_ownership() {
-    use pm_kernel::{GestureCall, Reply};
+    use gs_kernel::{GestureCall, Reply};
     let (root, host, actor, mut session, id) = attached_fixture();
     let Reply::Gesture(gesture) = ui_call(
         &actor,
@@ -843,7 +843,7 @@ fn cancelled_provisional_edit_does_not_claim_ownership() {
         GestureCall::Step {
             gesture,
             replace: false,
-            body: vec![pm_kernel::Command::SetStaticOpacity {
+            body: vec![gs_kernel::Command::SetStaticOpacity {
                 layer_id: "L".into(),
                 value: 17.,
             }]
@@ -877,13 +877,13 @@ fn key_presence_uses_composition_time_and_includes_auto_keyframes() {
     ok(session.call("apply_commands", json!({"commands":[{"type":"set_property","target":"offset","path":"opacity","mode":"keyframe","time":3,"value":40}]})));
     let first = events
         .try_iter()
-        .find(|e| e.kind == pm_mcp::presence::Kind::Key)
+        .find(|e| e.kind == gs_mcp::presence::Kind::Key)
         .unwrap();
     assert_eq!(first.times, vec![3.]);
     ok(session.call("apply_commands", json!({"commands":[{"type":"set_property","target":"offset","path":"opacity","time":3.5,"value":60}]})));
     let second = events
         .try_iter()
-        .find(|e| e.kind == pm_mcp::presence::Kind::Key)
+        .find(|e| e.kind == gs_mcp::presence::Kind::Key)
         .unwrap();
     assert_eq!(second.times, vec![3.5]);
     session.finish(true).unwrap();
@@ -895,7 +895,7 @@ fn key_presence_uses_composition_time_and_includes_auto_keyframes() {
 
 #[test]
 fn remote_layer_seen_in_state_or_selection_reports_target_removed() {
-    use pm_kernel::{Call, CompCommand, LayerCommand};
+    use gs_kernel::{Call, CompCommand, LayerCommand};
     for select in [false, true] {
         let (root, host, actor, mut session, id) = attached_fixture();
         session.finish(true).unwrap();
@@ -968,13 +968,13 @@ fn remote_layer_seen_in_state_or_selection_reports_target_removed() {
 
 #[test]
 fn committed_user_roundtrip_drops_the_waiting_write_and_retains_ownership() {
-    use pm_kernel::{Call, Caller, Command, Request};
+    use gs_kernel::{Call, Caller, Command, Request};
     let (root, host, actor, mut session, id) = attached_fixture();
     let initial =
         host.lock().unwrap().read_document(&id).unwrap()["layers"][0]["p"]["opacity"]["v"]
             .as_f64()
             .unwrap();
-    pm_mcp::coedit::touch_field(&id, "roundtrip-opacity", true);
+    gs_mcp::coedit::touch_field(&id, "roundtrip-opacity", true);
     let kernel = actor.handle();
     let project = id.clone();
     let user = std::thread::spawn(move || {
@@ -1000,12 +1000,12 @@ fn committed_user_roundtrip_drops_the_waiting_write_and_retains_ownership() {
                 .unwrap()
                 .unwrap();
             assert!(
-                !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+                !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
                 "{:?}",
                 ack.reply
             );
         }
-        pm_mcp::coedit::touch_field(&project, "roundtrip-opacity", false);
+        gs_mcp::coedit::touch_field(&project, "roundtrip-opacity", false);
     });
     let args =
         json!({"commands":[{"type":"set_property","target":"L","path":"opacity","value":40}]});
@@ -1033,7 +1033,7 @@ fn committed_user_roundtrip_drops_the_waiting_write_and_retains_ownership() {
 /// goes back and every Redo forward, never an Undo that redoes.
 #[test]
 fn undo_during_an_open_agent_turn_takes_back_the_agents_edits_first() {
-    use pm_kernel::{Call, Caller, Command, HistoryCall, Reply, Request, WriteBody};
+    use gs_kernel::{Call, Caller, Command, HistoryCall, Reply, Request, WriteBody};
     let (root, host, actor, mut s, id) = attached_fixture();
     let kernel = actor.handle();
     let read = |key: &str| {
@@ -1124,7 +1124,7 @@ fn undo_during_an_open_agent_turn_takes_back_the_agents_edits_first() {
 /// time runs out: it never lands after the script.
 #[test]
 fn a_held_scripted_write_never_lands_after_the_script() {
-    use pm_kernel::{Caller, GestureCall, Reply, Request};
+    use gs_kernel::{Caller, GestureCall, Reply, Request};
     let (root, host, actor, mut session, id) = attached_fixture();
     let kernel = actor.handle();
     let ack = kernel
@@ -1145,7 +1145,7 @@ fn a_held_scripted_write_never_lands_after_the_script() {
     };
     let ran = session.call(
         "run_script",
-        json!({"script":"await pm.properties.set(pm.ids.layer('L'), 'opacity', 40);","timeoutSeconds":1}),
+        json!({"script":"await gs.properties.set(gs.ids.layer('L'), 'opacity', 40);","timeoutSeconds":1}),
     );
     // The script is over; now the person lets go.
     kernel
@@ -1178,7 +1178,7 @@ fn pause_holds_a_scripts_calls() {
         let mut session = session;
         let ran = session.call(
             "run_script",
-            json!({"script":"return (await pm.project.state()).layerCount","timeoutSeconds":20}),
+            json!({"script":"return (await gs.project.state()).layerCount","timeoutSeconds":20}),
         );
         (session, ran)
     });
@@ -1206,7 +1206,7 @@ fn user_edit_on_one_layer_does_not_drop_timeline_edits_on_another_layer() {
     // Add a second layer via the agent so the project has layers L and Second.
     let added = session.call(
         "run_script",
-        json!({"script":"await pm.layers.add('solid', { name: 'Second', start: 0, duration: 2 });\nreturn (await pm.layers.list()).map((l) => l.id);"}),
+        json!({"script":"await gs.layers.add('solid', { name: 'Second', start: 0, duration: 2 });\nreturn (await gs.layers.list()).map((l) => l.id);"}),
     );
     assert_eq!(added["isError"], false, "{added}");
     let out: Value = serde_json::from_str(added["content"][0]["text"].as_str().unwrap()).unwrap();
@@ -1221,12 +1221,12 @@ fn user_edit_on_one_layer_does_not_drop_timeline_edits_on_another_layer() {
     kernel
         .call(
             &id,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::Transact {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::Transact {
                     label: Some("User opacity".into()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::Command::SetStaticOpacity {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::Command::SetStaticOpacity {
                             layer_id: "L".into(),
                             value: 55.0,
                         },
@@ -1241,7 +1241,7 @@ fn user_edit_on_one_layer_does_not_drop_timeline_edits_on_another_layer() {
     // Moving the OTHER layer via edit_layer_strips succeeds (per-layer scope!).
     let moved = session.call(
         "run_script",
-        json!({"script": format!("await pm.timeline.move(pm.ids.layer({other_id:?}), {{ delta: 1 }});\nreturn (await pm.layers.get(pm.ids.layer({other_id:?}))).start;")}),
+        json!({"script": format!("await gs.timeline.move(gs.ids.layer({other_id:?}), {{ delta: 1 }});\nreturn (await gs.layers.get(gs.ids.layer({other_id:?}))).start;")}),
     );
     assert_eq!(moved["isError"], false, "{moved}");
     let moved_out: Value =
@@ -1250,7 +1250,7 @@ fn user_edit_on_one_layer_does_not_drop_timeline_edits_on_another_layer() {
     // Attempting to overwrite layer L's user-owned opacity throws (never silent drop).
     let blocked = session.call(
         "run_script",
-        json!({"script":"await pm.properties.set(pm.ids.layer('L'), 'opacity', 90);"}),
+        json!({"script":"await gs.properties.set(gs.ids.layer('L'), 'opacity', 90);"}),
     );
     assert_eq!(blocked["isError"], true, "{blocked}");
     let blocked_out: Value =
@@ -1289,7 +1289,7 @@ fn a_paused_script_write_past_deadline_never_lands_after_resume() {
     let worker = std::thread::spawn(move || {
         let ran = session.call(
             "run_script",
-            json!({"script":"await pm.layers.add('solid', { name: 'Late' });","timeoutSeconds":1}),
+            json!({"script":"await gs.layers.add('solid', { name: 'Late' });","timeoutSeconds":1}),
         );
         (session, ran)
     });

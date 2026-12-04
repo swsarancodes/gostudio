@@ -1,10 +1,10 @@
 //! All profiles/projects in this suite are disposable synthetic fixtures.
 mod common;
-use pm_kernel::{persistence::DiskFormat, profile::*, session::*, *};
-use pm_model::Value;
+use gs_kernel::{persistence::DiskFormat, profile::*, session::*, *};
+use gs_model::Value;
 use std::{fs, path::Path};
 fn value() -> Value {
-    pm_model::json::parse(r##"{"id":"p","name":"Synthetic","compId":"c","w":320,"h":180,"fps":30,"dur":2,"bg":"#000000","layers":[{"id":"l","type":"shape","name":"Layer","from":0,"dur":2,"p":{"opacity":{"v":100,"kf":[]}}}],"assets":{},"comps":{}}"##).unwrap()
+    gs_model::json::parse(r##"{"id":"p","name":"Synthetic","compId":"c","w":320,"h":180,"fps":30,"dur":2,"bg":"#000000","layers":[{"id":"l","type":"shape","name":"Layer","from":0,"dur":2,"p":{"opacity":{"v":100,"kf":[]}}}],"assets":{},"comps":{}}"##).unwrap()
 }
 fn attach(k: &mut Kernel, root: &Path) {
     k.shell(ShellCall::AttachLibrary {
@@ -378,7 +378,7 @@ fn open_saved_version_sets_an_unreadable_journal_aside_and_opens_the_saved_proje
         .insert("name", Value::from("Foreign change"));
     fs::write(
         root.path("store/project.p.json"),
-        pm_model::json::to_canonical_string(&changed),
+        gs_model::json::to_canonical_string(&changed),
     )
     .unwrap();
     let mut k = kernel(&root.0);
@@ -471,7 +471,7 @@ fn recovery_ticket_refuses_changed_base() {
         .insert("name", Value::from("Foreign change"));
     fs::write(
         root.path("store/project.p.json"),
-        pm_model::json::to_canonical_string(&changed),
+        gs_model::json::to_canonical_string(&changed),
     )
     .unwrap();
     assert!(
@@ -490,7 +490,7 @@ fn save_handoff_allows_foreign_edits_but_refuses_close_quit_and_second_save() {
     let s = new(&mut k);
     edit(&mut k, caller(5), 60.);
     let save = k
-        .prepare_session_save(s.clone(), Some(root.path("saved.pmv")), false)
+        .prepare_session_save(s.clone(), Some(root.path("saved.gsv")), false)
         .unwrap();
     assert!(k.shell(ShellCall::Close(s.clone())).is_err());
     assert!(k.shell(ShellCall::PrepareQuit).is_err());
@@ -500,17 +500,17 @@ fn save_handoff_allows_foreign_edits_but_refuses_close_quit_and_second_save() {
     k.finish_session_save(save.run()).unwrap();
     assert!(k.project("p").unwrap().store().is_dirty());
     assert_eq!(
-        common::opacity_of(&common::open_store(&root.path("saved.pmv")), "l"),
+        common::opacity_of(&common::open_store(&root.path("saved.gsv")), "l"),
         Some(60.)
     );
     k.shell(ShellCall::Close(s)).unwrap();
     assert_eq!(
-        common::opacity_of(&common::open_store(&root.path("saved.pmv")), "l"),
+        common::opacity_of(&common::open_store(&root.path("saved.gsv")), "l"),
         Some(22.)
     );
     assert!(
-        pm_kernel::locks::FileLock::acquire(&pm_kernel::locks::project_lock_path(
-            &root.path("saved.pmv")
+        gs_kernel::locks::FileLock::acquire(&gs_kernel::locks::project_lock_path(
+            &root.path("saved.gsv")
         ))
         .is_ok()
     );
@@ -521,13 +521,13 @@ fn failed_save_completion_clears_flight_and_retains_dirty_journal() {
     let mut k = kernel(&root.0);
     let s = new(&mut k);
     edit(&mut k, caller(5), 25.);
-    fs::write(root.path("exists.pmv"), b"keep").unwrap();
+    fs::write(root.path("exists.gsv"), b"keep").unwrap();
     let save = k
-        .prepare_session_save(s.clone(), Some(root.path("exists.pmv")), false)
+        .prepare_session_save(s.clone(), Some(root.path("exists.gsv")), false)
         .unwrap();
     assert!(k.finish_session_save(save.run()).is_err());
     assert!(k.project("p").unwrap().store().is_dirty());
-    assert_eq!(fs::read(root.path("exists.pmv")).unwrap(), b"keep");
+    assert_eq!(fs::read(root.path("exists.gsv")).unwrap(), b"keep");
     k.shell(ShellCall::Close(s)).unwrap();
 }
 /// A deferred close saves nothing, and a quit folds in nothing the person
@@ -686,8 +686,8 @@ fn extension_writes_use_overlay_shared_stays_read_only_and_traversal_is_refused(
 fn external_media_read_capability_never_locks_source_and_checks_changed_bytes() {
     let root = common::TempDir::new("external-media");
     let mut k = kernel(&root.0);
-    let source = root.path("external.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &source).unwrap();
+    let source = root.path("external.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &source).unwrap();
     let before = fs::read(&source).unwrap();
     let ProfileReply::Media(media) = k
         .profile(ProfileCall::ExternalMedia {
@@ -697,7 +697,7 @@ fn external_media_read_capability_never_locks_source_and_checks_changed_bytes() 
     else {
         panic!()
     };
-    assert!(!pm_kernel::locks::project_lock_path(&source).exists());
+    assert!(!gs_kernel::locks::project_lock_path(&source).exists());
     assert!(!media.is_empty());
     let item = media.iter().next().unwrap();
     let mut next = media.clone();
@@ -741,7 +741,7 @@ fn actor_save_handoff_publishes_saving_and_finishes_on_same_session() {
         .unwrap(),
     );
     let save = k
-        .prepare_save(session.clone(), Some(root.path("saved.pmv")))
+        .prepare_save(session.clone(), Some(root.path("saved.gsv")))
         .wait()
         .unwrap()
         .unwrap();
@@ -771,7 +771,7 @@ fn dropped_handoff_requires_explicit_abort_before_close() {
     let mut k = kernel(&root.0);
     let s = new(&mut k);
     let save = k
-        .prepare_session_save(s.clone(), Some(root.path("saved.pmv")), false)
+        .prepare_session_save(s.clone(), Some(root.path("saved.gsv")), false)
         .unwrap();
     let ticket = save.ticket.clone();
     assert!(
@@ -793,20 +793,20 @@ fn dropped_handoff_requires_explicit_abort_before_close() {
 #[test]
 fn migrated_library_media_association_never_becomes_source_save_destination() {
     let root = common::TempDir::new("migration-media");
-    let external = root.path("external.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &external).unwrap();
+    let external = root.path("external.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &external).unwrap();
     let before = fs::read(&external).unwrap();
     let opened_file = open_project(&external, OpenOptions::default()).unwrap();
     {
-        let w = pm_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
+        let w = gs_kernel::persistence::LibraryWriter::open(&root.0, DiskFormat::V1_2, None)
             .unwrap_or_else(|e| panic!("{e:?}"));
         let meta = serde_json::json!({"embeddedMedia":{"path":external,"savedHash":opened_file.file.version.as_ref().unwrap().hash}});
         w.save_project(
             "copy",
-            pm_model::canonical::realize_project(opened_file.document.to_value().unwrap()),
+            gs_model::canonical::realize_project(opened_file.document.to_value().unwrap()),
             Value::Null,
             Value::Null,
-            pm_model::json::parse(&meta.to_string()).unwrap(),
+            gs_model::json::parse(&meta.to_string()).unwrap(),
         )
         .unwrap();
     }
@@ -826,7 +826,7 @@ fn migrated_library_media_association_never_becomes_source_save_destination() {
         k.session_metadata("copy").unwrap().destination,
         SessionDestination::Library(_)
     ));
-    assert!(!pm_kernel::locks::project_lock_path(&external).exists());
+    assert!(!gs_kernel::locks::project_lock_path(&external).exists());
     assert!(!k.project("copy").unwrap().store().media().is_empty());
     k.shell(ShellCall::Close(s)).unwrap();
     assert_eq!(fs::read(&external).unwrap(), before);
@@ -864,7 +864,7 @@ fn explicit_recover_on_changed_base_opens_copy_instead_of_overwriting_base() {
         .insert("name", Value::from("Foreign change"));
     fs::write(
         root.path("store/project.p.json"),
-        pm_model::json::to_canonical_string(&changed),
+        gs_model::json::to_canonical_string(&changed),
     )
     .unwrap();
     let before = fs::read(root.path("store/project.p.json")).unwrap();
@@ -1020,7 +1020,7 @@ fn coedit_undo_turn_preserves_interleaved_user_edits() {
         matches!(reply, Reply::Applied { changed: true, .. }),
         "{reply:?}"
     );
-    let document = pm_model::canonical::realize_project(
+    let document = gs_model::canonical::realize_project(
         k.project("p").unwrap().store().root().unwrap().to_value(),
     );
     let layers = document.get("layers").unwrap().as_array().unwrap();
@@ -1094,7 +1094,7 @@ fn coedit_command_z_during_a_run_takes_back_the_runs_steps_first() {
     edit(&mut k, agent, 70.);
     edit(&mut k, agent, 60.);
     let layer = |k: &Kernel| {
-        let document = pm_model::canonical::realize_project(
+        let document = gs_model::canonical::realize_project(
             k.project("p").unwrap().store().root().unwrap().to_value(),
         );
         let layer = document.get("layers").unwrap().as_array().unwrap()[0].clone();
@@ -1168,7 +1168,7 @@ fn coedit_keep_mine_undoes_independent_values_inside_one_segment() {
         matches!(reply, Reply::Applied { changed: true, .. }),
         "{reply:?}"
     );
-    let document = pm_model::canonical::realize_project(
+    let document = gs_model::canonical::realize_project(
         k.project("p").unwrap().store().root().unwrap().to_value(),
     );
     let layer = &document.get("layers").unwrap().as_array().unwrap()[0];
@@ -1250,7 +1250,7 @@ fn coedit_turn_finish_during_user_drag_groups_after_commit_or_cancel() {
             matches!(reply, Reply::Applied { changed: true, .. }),
             "{reply:?}"
         );
-        let document = pm_model::canonical::realize_project(
+        let document = gs_model::canonical::realize_project(
             k.project("p").unwrap().store().root().unwrap().to_value(),
         );
         let layer = &document.get("layers").unwrap().as_array().unwrap()[0];

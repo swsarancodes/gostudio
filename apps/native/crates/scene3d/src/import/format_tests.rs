@@ -13,13 +13,13 @@ fn fixture(name: &str, bytes: &[u8]) -> ImportFile {
     }
 }
 
-fn round_trip(name: &str, bytes: &[u8]) -> pm_geom3d::gltf::Model {
+fn round_trip(name: &str, bytes: &[u8]) -> gs_geom3d::gltf::Model {
     let prepared =
         prepare(vec![fixture(name, bytes)], None).unwrap_or_else(|e| panic!("{name}: {e}"));
     assert!(prepared.name.ends_with(".glb"), "{name}");
     assert_eq!(&prepared.bytes[..4], b"glTF");
     assert_eq!(prepared.original[0].bytes, bytes);
-    let parsed = pm_geom3d::gltf::load(&prepared.bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let parsed = gs_geom3d::gltf::load(&prepared.bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
     assert!(!parsed.geometries.is_empty(), "{name}");
     assert_eq!(parsed.geometries[0].vertex_count(), 3, "{name}");
     assert!(matches!(load(name, bytes), Ok(Model::Gltf(_))), "{name}");
@@ -139,7 +139,7 @@ fn three_mf_reads_the_primary_part_and_material() {
     let parsed = round_trip("triangle.3mf", &bytes);
     assert!(parsed.materials.iter().any(|m| m.name == "Red"));
     let bounds =
-        pm_geom3d::gltf::pose::scene_box(&parsed, &pm_geom3d::gltf::pose::Pose::rest(&parsed))
+        gs_geom3d::gltf::pose::scene_box(&parsed, &gs_geom3d::gltf::pose::Pose::rest(&parsed))
             .unwrap();
     assert_eq!([bounds.0[0], bounds.1[0]], [2., 3.]);
 }
@@ -162,7 +162,7 @@ fn collada_reads_indexed_geometry_material_and_transforms() {
     let parsed = round_trip("triangle.dae", bytes);
     assert!(parsed.materials.iter().any(|m| m.name == "Blue"));
     let bounds =
-        pm_geom3d::gltf::pose::scene_box(&parsed, &pm_geom3d::gltf::pose::Pose::rest(&parsed))
+        gs_geom3d::gltf::pose::scene_box(&parsed, &gs_geom3d::gltf::pose::Pose::rest(&parsed))
             .unwrap();
     assert_eq!([bounds.0[0], bounds.1[0]], [2., 3.]);
 }
@@ -222,7 +222,7 @@ fn zip_selects_one_model_and_embeds_its_companions() {
     );
     let prepared = prepare(vec![fixture("packed.zip", &imported)], None).unwrap();
     assert_eq!(prepared.name, "triangle.gltf");
-    assert!(pm_geom3d::gltf::load(&prepared.bytes).is_ok());
+    assert!(gs_geom3d::gltf::load(&prepared.bytes).is_ok());
 }
 
 #[test]
@@ -251,7 +251,7 @@ fn all_cad_extensions_use_the_supplied_tessellator() {
         let name = format!("triangle.{ext}");
         let prepared = prepare(vec![fixture(&name, b"CAD fixture")], Some(&Cad(format))).unwrap();
         assert_eq!(prepared.name, "triangle.glb");
-        assert!(pm_geom3d::gltf::load(&prepared.bytes).is_ok());
+        assert!(gs_geom3d::gltf::load(&prepared.bytes).is_ok());
         assert!(matches!(
             load_with_cad(&name, b"CAD fixture", Some(&Cad(format))),
             Ok(Model::Gltf(_))
@@ -281,14 +281,14 @@ fn modelio_reads_usd_variants_usdz_and_alembic() {
 /// Opt-in, read-only check against a local source that is not part of the repo.
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "requires PM_TEST_USDZ pointing at a local USDZ"]
+#[ignore = "requires GS_TEST_USDZ pointing at a local USDZ"]
 fn local_usdz_round_trip() {
-    let source = std::fs::read(std::env::var_os("PM_TEST_USDZ").unwrap()).unwrap();
+    let source = std::fs::read(std::env::var_os("GS_TEST_USDZ").unwrap()).unwrap();
     assert!(matches!(load("local.usdz", &source), Ok(Model::Gltf(_))));
     let glb = prepare(vec![fixture("local.usdz", &source)], None)
         .unwrap()
         .bytes;
-    let doc = pm_geom3d::model_import::json_of(&glb).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&glb).unwrap();
     let len = |key: &str| doc[key].as_array().map_or(0, Vec::len);
     let mut positions = std::collections::HashSet::new();
     let mut triangles = 0;
@@ -335,7 +335,7 @@ fn local_usdz_round_trip() {
         let raster = super::texture::decode(&image.bytes).unwrap();
         assert!(raster.width().max(raster.height()) <= super::texture::MAX_EDGE);
     }
-    if let Some(path) = std::env::var_os("PM_TEST_GLB_OUTPUT") {
+    if let Some(path) = std::env::var_os("GS_TEST_GLB_OUTPUT") {
         std::fs::write(path, glb).unwrap();
     }
 }
@@ -379,7 +379,7 @@ fn shared_mesh_compacts_material_parts_and_reuses_instances() {
     let a = scene.node("First", Some(mesh), None, vec![]).unwrap();
     let b = scene.node("Second", Some(mesh), None, vec![]).unwrap();
     let glb = scene.finish(vec![a, b]).unwrap();
-    let doc = pm_geom3d::model_import::json_of(&glb).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&glb).unwrap();
     assert_eq!(doc["nodes"][0]["mesh"], doc["nodes"][1]["mesh"]);
     assert_eq!(doc["meshes"].as_array().unwrap().len(), 1);
     assert_eq!(doc["meshes"][0]["primitives"].as_array().unwrap().len(), 2);
@@ -441,12 +441,12 @@ fn pbr_maps_preserve_alpha_channels_and_reuse_embedded_image_bytes() {
         .unwrap();
     let root = scene.node("Triangle", Some(mesh), None, vec![]).unwrap();
     let glb = scene.finish(vec![root]).unwrap();
-    let doc = pm_geom3d::model_import::json_of(&glb).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&glb).unwrap();
     assert_eq!(doc["images"].as_array().unwrap().len(), 2);
     assert_eq!(doc["samplers"].as_array().unwrap().len(), 1);
     assert_eq!(doc["materials"][0]["alphaMode"], "MASK");
     assert_eq!(doc["materials"][0]["doubleSided"], true);
-    let model = pm_geom3d::gltf::load(&glb).unwrap();
+    let model = gs_geom3d::gltf::load(&glb).unwrap();
     assert_eq!(
         texture::decode(&model.images[0].bytes)
             .unwrap()
@@ -516,7 +516,7 @@ fn collada_texture_resolves_from_selected_files_and_nested_zip() {
         vec![fixture("card.zip", &bundle)],
     ] {
         let glb = prepare(files, None).unwrap().bytes;
-        let model = pm_geom3d::gltf::load(&glb).unwrap();
+        let model = gs_geom3d::gltf::load(&glb).unwrap();
         assert_eq!(model.images.len(), 1);
         assert!(
             model
@@ -556,7 +556,7 @@ fn three_mf_texture_group_keeps_corner_uvs() {
 #[test]
 fn fbx_reads_a_selected_external_color_texture() {
     let source =
-        include_str!("../../../../../../engine/crates/pm-import-fbx/fixtures/tiny-static.fbx");
+        include_str!("../../../../../../engine/crates/gs-import-fbx/fixtures/tiny-static.fbx");
     let source = source
         .replace(
             "Objects: {",
@@ -584,7 +584,7 @@ fn fbx_reads_a_selected_external_color_texture() {
         None,
     )
     .unwrap();
-    let model = pm_geom3d::gltf::load(&prepared.bytes).unwrap();
+    let model = gs_geom3d::gltf::load(&prepared.bytes).unwrap();
     assert_eq!(model.images.len(), 1);
     assert!(
         model
@@ -844,7 +844,7 @@ def Xform "Deck" {
             .with_alignment(64),
     );
     let prepared = prepare(vec![fixture("deck.usdz", &bytes)], None).unwrap();
-    let doc = pm_geom3d::model_import::json_of(&prepared.bytes).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&prepared.bytes).unwrap();
     let materials = doc["materials"].as_array().unwrap();
     let find = |name: &str| {
         materials
@@ -895,7 +895,7 @@ def Xform "Deck" {
     assert_eq!(wraps(grille), (Some(33071), Some(33071)), "authored clamp across tiled UVs");
     assert_eq!(wraps(find("Tiled")), (Some(10497), Some(10497)), "authored repeat");
 
-    let model = pm_geom3d::gltf::load(&prepared.bytes).unwrap();
+    let model = gs_geom3d::gltf::load(&prepared.bytes).unwrap();
     assert!(
         model.geometries.iter().any(|g| g.uv[1].is_some()),
         "Key mesh must preserve TEXCOORD_1"
@@ -1053,7 +1053,7 @@ def Xform "Deck" {
             .with_alignment(64),
     );
     let prepared = prepare(vec![fixture("deck.usdz", &bytes)], None).unwrap();
-    let doc = pm_geom3d::model_import::json_of(&prepared.bytes).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&prepared.bytes).unwrap();
     let materials = doc["materials"].as_array().unwrap();
     let find = |name: &str| {
         materials
@@ -1144,7 +1144,7 @@ def Xform "Root" {
             .with_alignment(64),
     );
     let prepared = prepare(vec![fixture("decal.usdz", &bytes)], None).unwrap();
-    let doc = pm_geom3d::model_import::json_of(&prepared.bytes).unwrap();
+    let doc = gs_geom3d::model_import::json_of(&prepared.bytes).unwrap();
     let materials = doc["materials"].as_array().unwrap();
     let logo = materials
         .iter()
@@ -1158,7 +1158,7 @@ def Xform "Root" {
 
 #[test]
 fn gltf_selected_and_zip_companions_cap_large_images() {
-    let mut writer = pm_geom3d::model_import::glb::GlbWriter::default();
+    let mut writer = gs_geom3d::model_import::glb::GlbWriter::default();
     let position = writer.floats(&TRIANGLE, true);
     let uv = writer.floats(&[[0., 0.], [1., 0.], [0., 1.]], false);
     let glb = writer.finish(serde_json::json!({
@@ -1168,7 +1168,7 @@ fn gltf_selected_and_zip_companions_cap_large_images() {
         "textures":[{"source":0}], "images":[{"uri":"textures/wide.png"}],
     }).as_object().unwrap().clone());
     let size = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
-    let mut doc = pm_geom3d::model_import::json_of(&glb).unwrap();
+    let mut doc = gs_geom3d::model_import::json_of(&glb).unwrap();
     doc["buffers"][0]["uri"] = "mesh.bin".into();
     let json = serde_json::to_vec(&doc).unwrap();
     let bin = &glb[28 + size..];
@@ -1191,7 +1191,7 @@ fn gltf_selected_and_zip_companions_cap_large_images() {
     ];
     for files in [selected, vec![fixture("card.zip", &zip)]] {
         let prepared = prepare(files, None).unwrap();
-        let model = pm_geom3d::gltf::load(&prepared.bytes).unwrap();
+        let model = gs_geom3d::gltf::load(&prepared.bytes).unwrap();
         let image = super::texture::decode(&model.images[0].bytes).unwrap();
         assert_eq!(image.dimensions(), (2048, 64));
         assert_eq!(image.get_pixel(0, 0).0, [21, 87, 231, 240]);

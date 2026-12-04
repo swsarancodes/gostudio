@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
 source "$ROOT/engine/env.sh"
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 cd "$ROOT/apps/native"
 # Build and test only this lane; never clean the shared target or change caches.
 # GUARD_SECONDS bounds the owned child (default 8 minutes for builds/tests).
@@ -27,11 +27,11 @@ PY
 }
 case "${1:-test}" in
   build)
-    run_guarded cargo build -p pm-compat-host --features macos-probes --examples
+    run_guarded cargo build -p gs-compat-host --features macos-probes --examples
     ;;
   test)
-    run_guarded cargo test -p pm-compat-host --lib
-    run_guarded cargo build -p pm-compat-host --features macos-probes --example offscreen-probe
+    run_guarded cargo test -p gs-compat-host --lib
+    run_guarded cargo build -p gs-compat-host --features macos-probes --example offscreen-probe
     page="$(mktemp -d)"
     (cd js/compat && run_guarded bun scripts/build-app.ts "$page")
     run_guarded "$CARGO_TARGET_DIR/debug/examples/offscreen-probe" "$page/page.js"

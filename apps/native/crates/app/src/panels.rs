@@ -1,7 +1,7 @@
 //! Shared native geometry and library navigation, retained by the v4 host.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_shell::layout::Rect;
+use gs_shell::layout::Rect;
 
 /// The Scopes panel beside the viewer (Window ▸ Panels ▸ Scopes).
 pub fn scopes(v: &mut Controller, id: &str, cx: &mut Context<Controller>) -> Option<AnyElement> {
@@ -179,16 +179,16 @@ pub fn file_count(count: usize) -> String {
         format!("{count} files")
     }
 }
-fn refused(f: &pm_first_launch::WaitingFolder) -> bool {
-    f.outcome == pm_first_launch::source_access::Outcome::Denied
+fn refused(f: &gs_first_launch::WaitingFolder) -> bool {
+    f.outcome == gs_first_launch::source_access::Outcome::Denied
 }
 /// Whether macOS can still ask about any of `folders` (one it refused it
 /// won't ask about again).
-pub fn askable(folders: &[pm_first_launch::WaitingFolder]) -> bool {
+pub fn askable(folders: &[gs_first_launch::WaitingFolder]) -> bool {
     folders.iter().any(|f| !refused(f))
 }
-/// The explanation before Powermove opens the folders (Settings › Media).
-pub fn folder_access_prompt(folders: &[pm_first_launch::WaitingFolder]) -> String {
+/// The explanation before goStudio opens the folders (Settings › Media).
+pub fn folder_access_prompt(folders: &[gs_first_launch::WaitingFolder]) -> String {
     let named = |refused_ones: bool| {
         folders
             .iter()
@@ -200,13 +200,13 @@ pub fn folder_access_prompt(folders: &[pm_first_launch::WaitingFolder]) -> Strin
     let mut text = Vec::new();
     if askable(folders) {
         text.push(format!(
-            "Some originals are in folders macOS protects: {}. When you continue, macOS asks once for each folder; allow it so Powermove can bring the files in.",
+            "Some originals are in folders macOS protects: {}. When you continue, macOS asks once for each folder; allow it so goStudio can bring the files in.",
             named(false)
         ));
     }
     if folders.iter().any(refused) {
         text.push(format!(
-            "macOS refused {}. If you've since allowed Powermove in System Settings › Privacy & Security › Files and Folders, continuing checks again; otherwise those files stay offline.",
+            "macOS refused {}. If you've since allowed goStudio in System Settings › Privacy & Security › Files and Folders, continuing checks again; otherwise those files stay offline.",
             named(true)
         ));
     }
@@ -297,11 +297,11 @@ mod tests {
     #[test]
     fn the_folder_prompt_names_each_folder_and_what_macos_will_ask() {
         assert_eq!(file_count(1), "1 file");
-        let folder = |name: &str, files| pm_first_launch::WaitingFolder {
+        let folder = |name: &str, files| gs_first_launch::WaitingFolder {
             path: format!("/x/{name}").into(),
             name: name.into(),
             files,
-            outcome: pm_first_launch::source_access::Outcome::Pending,
+            outcome: gs_first_launch::source_access::Outcome::Pending,
         };
         let text = folder_access_prompt(&[folder("Downloads", 3), folder("Desktop", 1)]);
         assert!(

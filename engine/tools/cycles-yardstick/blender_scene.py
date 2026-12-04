@@ -1,4 +1,4 @@
-"""TEST ONLY. Run by run.py inside headless Blender; never imported by Powermove."""
+"""TEST ONLY. Run by run.py inside headless Blender; never imported by goStudio."""
 import json
 import math
 import pathlib

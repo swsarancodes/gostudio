@@ -1,6 +1,6 @@
 use crate::{Automation, Error, Result, catalog, commands, failure, json_value, success, views};
-use pm_kernel::session::{ShellCall, ShellReply};
-use pm_kernel::{ActorHistoryMark, Origin};
+use gs_kernel::session::{ShellCall, ShellReply};
+use gs_kernel::{ActorHistoryMark, Origin};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -13,8 +13,8 @@ use std::{
 mod hold;
 mod script;
 pub(crate) use script::{FrameStore, SHOW as SCRIPT_SHOW, SKILLS as SCRIPT_SKILLS, STATE as SCRIPT_STATE};
-#[path = "aero_tools.rs"]
-pub mod aero_tools;
+#[path = "goagent_tools.rs"]
+pub mod goagent_tools;
 use hold::PendingHold;
 
 /// Tools the running app answers on its main thread (`SurfaceHook`).
@@ -71,7 +71,7 @@ const ORCHESTRATION_TOOLS: &[&str] = &[
 struct Transaction {
     /// The document as the run found it (shared with the kernel's
     /// publication, never copied), restored by a rollback.
-    snapshot: pm_kernel::Snapshot,
+    snapshot: gs_kernel::Snapshot,
     mark: ActorHistoryMark,
     revision: u64,
     changed: bool,
@@ -108,7 +108,7 @@ struct Active {
     focus_comp: Option<String>,
     comp_focus: std::collections::HashMap<Option<String>, Vec<String>>,
     known_layers: std::collections::HashSet<String>,
-    owned_scopes: Vec<Vec<pm_model::patch::PathPart>>,
+    owned_scopes: Vec<Vec<gs_model::patch::PathPart>>,
     observed_revision: u64,
     steer_epoch: u64,
 }
@@ -138,24 +138,24 @@ pub struct McpSession {
     /// Its close rolled the run's edits back ([`Self::take_rolled_back`]).
     rolled_back: bool,
     panel_lease: Option<crate::panel_lease::Lease>,
-    aero_project: Option<String>,
-    aero_revision: Option<u64>,
+    goagent_project: Option<String>,
+    goagent_revision: Option<u64>,
     /// While a script runs: when its time is up. Its calls wait at most
     /// until then, and nothing it asked for lands after.
     script_deadline: Option<std::time::Instant>,
-    /// While a script runs: Aero's Stop flag (if any), polled alongside
+    /// While a script runs: goStudio Agent's Stop flag (if any), polled alongside
     /// `script_deadline` and `run_revoked()` during waits (pause, exports).
     script_halt: Option<Arc<std::sync::atomic::AtomicBool>>,
     /// While a script starts a parallel read: the media and speech tools
     /// hand back their work in `deferred` (checked and prepared, not run).
     pub(crate) defer_reads: bool,
     pub(crate) deferred: Option<Box<dyn FnOnce() -> Result<Value> + Send>>,
-    /// Images the running script showed (`pm.show`), for its result.
+    /// Images the running script showed (`gs.show`), for its result.
     pub(crate) script_shown: Vec<Value>,
     /// Host-side image bytes behind opaque frame handles during a script run
     /// (keeps pixels out of the V8 heap).
     pub(crate) script_frames: Arc<Mutex<FrameStore>>,
-    /// Per-session bounded scratchpad (`pm.state`), persists across scripts
+    /// Per-session bounded scratchpad (`gs.state`), persists across scripts
     /// in one session and clears when the session ends.
     pub(crate) script_state: std::collections::BTreeMap<String, Value>,
     /// The running script's starting focus, restored when it rolls back.
@@ -163,9 +163,9 @@ pub struct McpSession {
     /// The open composition (id, name) at this session's last read: a read
     /// after the person opens another one says so.
     pub(crate) seen_comp: Option<(String, String)>,
-    /// Aero's `edit captions`: a finished caption job hands back its
-    /// command, which Aero writes as its own checked edit.
-    aero_captions: bool,
+    /// goStudio Agent's `edit captions`: a finished caption job hands back its
+    /// command, which goStudio Agent writes as its own checked edit.
+    goagent_captions: bool,
 }
 fn attach_hold_note(name: &str, result: &mut Value, pending: &mut Option<Value>) {
     let Some(note) = pending.take() else {
@@ -235,9 +235,9 @@ impl McpSession {
             bypass_hold: false,
             hold_note: None,
             panel_lease: None,
-            aero_project: None,
-            aero_revision: None,
-            aero_captions: false,
+            goagent_project: None,
+            goagent_revision: None,
+            goagent_captions: false,
             rolled_back: false,
             script_deadline: None,
             script_halt: None,
@@ -275,7 +275,7 @@ impl McpSession {
         self.agent_token = Some(token.to_owned());
     }
     pub fn call(&mut self, name: &str, args: Value) -> Value {
-        if std::env::var_os("PM_MCP_TIMING").as_deref() != Some(std::ffi::OsStr::new("1")) {
+        if std::env::var_os("GS_MCP_TIMING").as_deref() != Some(std::ffi::OsStr::new("1")) {
             return self.call_tool(name, args);
         }
         let started = std::time::Instant::now();
@@ -288,7 +288,7 @@ impl McpSession {
             "unknown"
         };
         eprintln!(
-            "pm_mcp tool={tool} elapsed_us={} result_bytes={bytes}",
+            "gs_mcp tool={tool} elapsed_us={} result_bytes={bytes}",
             elapsed.as_micros()
         );
         result
@@ -333,7 +333,7 @@ impl McpSession {
     /// No schema admission, as on main: the session and memory switch refuse
     /// first, and a JavaScript slice's lone surrogate is kept (tests/wave4.rs,
     /// tests/main_memory.rs).
-    fn project_memory(&mut self, args: &Value) -> Result<pm_model::Value> {
+    fn project_memory(&mut self, args: &Value) -> Result<gs_model::Value> {
         self.check_agent_grant()?;
         if self.closed {
             return Err(Error::invalid("This MCP connection is closed."));
@@ -342,7 +342,7 @@ impl McpSession {
         let session = self
             .active
             .as_ref()
-            .ok_or_else(|| Error::invalid("Call start_session before using Powermove tools."))?;
+            .ok_or_else(|| Error::invalid("Call start_session before using goStudio tools."))?;
         if session.access == "editor" && !session.editor_permits("project_memory") {
             return Err(Error::invalid(
                 "This connection can only inspect the project.",
@@ -527,7 +527,7 @@ impl McpSession {
         let session = self
             .active
             .as_mut()
-            .ok_or_else(|| Error::invalid("Call start_session before using Powermove tools."))?;
+            .ok_or_else(|| Error::invalid("Call start_session before using goStudio tools."))?;
         // External-session gates run before the bridge and body parsers in the tag.
         if name == "publish_extensions" && session.access == "editor" && !session.internal {
             return Err(Error::invalid(
@@ -552,7 +552,7 @@ impl McpSession {
             ));
         }
         if catalog::spec(name).is_none() {
-            return Err(Error::invalid(format!("Unknown Powermove tool: {name}")));
+            return Err(Error::invalid(format!("Unknown goStudio tool: {name}")));
         }
         if session.access == "editor" && !session.editor_permits(name) {
             return Err(Error::invalid(if session.internal {
@@ -861,7 +861,7 @@ impl McpSession {
                 .map(|(run, _)| run)
                 .ok_or_else(|| {
                     Error::invalid(
-                        "Subagents and thread watches belong to a Powermove agent run. Ask in Powermove's Agent panel, or use thread_launch and thread_read.",
+                        "Subagents and thread watches belong to a goStudio agent run. Ask in goStudio's Agent panel, or use thread_launch and thread_read.",
                     )
                 })?;
             let project = session.project.clone();
@@ -1212,7 +1212,7 @@ impl McpSession {
                 let frozen = host.freeze(&id)?;
                 drop(host);
                 let mut result = speech.captions(&frozen, &self.script_wait(args), self.writer)?;
-                if result["status"] != "done" || self.aero_captions {
+                if result["status"] != "done" || self.goagent_captions {
                     return Ok(result);
                 }
                 if self.script_late() {
@@ -1242,7 +1242,7 @@ impl McpSession {
                     .media_importer
                     .clone()
                     .ok_or_else(|| Error::unavailable(catalog::backing(name)))?;
-                let expected = self.aero_revision.unwrap_or_else(|| {
+                let expected = self.goagent_revision.unwrap_or_else(|| {
                     session
                         .transaction
                         .as_ref()
@@ -1308,12 +1308,12 @@ impl McpSession {
                     result["importReport"] = json!({"notes": report});
                 }
                 // The placement follows the import: it runs at the revision
-                // the asset registration left (an Aero edit names the one
+                // the asset registration left (an goStudio Agent edit names the one
                 // before it), and the reply names the revision it leaves.
-                let aero = self.aero_revision.is_some();
+                let goagent = self.goagent_revision.is_some();
                 let mut place = |this: &mut Self, tool: &str, edit: Value| -> Result<()> {
-                    if aero {
-                        this.aero_revision = result["revision"].as_u64();
+                    if goagent {
+                        this.goagent_revision = result["revision"].as_u64();
                     }
                     let placed = this.dispatch(tool, &edit)?;
                     result["revision"] = placed["revision"].clone();
@@ -1323,7 +1323,7 @@ impl McpSession {
                     result["layerId"] = json!(layer);
                 } else if name == "import_media_to_timeline" && imported.kind == "model" {
                     drop(host);
-                    let layer = pm_kernel::new_id("layer");
+                    let layer = gs_kernel::new_id("layer");
                     place(
                         self,
                         "edit_3d",
@@ -1361,7 +1361,7 @@ impl McpSession {
                     .media_importer
                     .clone()
                     .ok_or_else(|| Error::unavailable(catalog::backing(name)))?;
-                let expected = self.aero_revision.unwrap_or_else(|| {
+                let expected = self.goagent_revision.unwrap_or_else(|| {
                     session
                         .transaction
                         .as_ref()
@@ -1391,7 +1391,7 @@ impl McpSession {
                 )
             }
             "manage_media" => {
-                let expected = self.aero_revision.unwrap_or_else(|| {
+                let expected = self.goagent_revision.unwrap_or_else(|| {
                     session
                         .transaction
                         .as_ref()
@@ -1441,13 +1441,13 @@ impl McpSession {
                 Ok(result)
             }
             "select_layers" => {
-                if let Some(expected) = self.aero_revision
+                if let Some(expected) = self.goagent_revision
                     && host.revision(&id)? != expected
                 {
                     return Err(Error::conflict("Project revision changed. Read project state and retry."));
                 }
                 let ids = prepared_selection.unwrap();
-                if self.agent_token.is_none() && self.aero_project.is_none() {
+                if self.agent_token.is_none() && self.goagent_project.is_none() {
                     let selection =
                         host.select_layers(&id, &ids, args["add"] == true, self.writer)?;
                     return Ok(json!({"selection":selection}));
@@ -1474,7 +1474,7 @@ impl McpSession {
             "save_project" => host.save_project(&id),
             "export_project" => host.export_project(&id),
             "apply_commands" | "edit_layer_strips" | "edit_video" | "edit_3d" => {
-                let expected = self.aero_revision.unwrap_or_else(|| {
+                let expected = self.goagent_revision.unwrap_or_else(|| {
                     session.transaction.as_ref().map_or(session.baseline, |t| t.revision)
                 });
                 let revision = host.revision(&id)?;
@@ -1579,7 +1579,7 @@ impl McpSession {
                     None
                 };
                 let scene_assets = if name == "edit_3d"
-                    && (pm_scene3d::geometry::needs_geometry(args)
+                    && (gs_scene3d::geometry::needs_geometry(args)
                         || args["keepRealWorldScale"] == true)
                 {
                     Some(host.scene_geometry(&id)?)
@@ -1596,7 +1596,7 @@ impl McpSession {
                         session.time,
                         scene_assets
                             .as_deref()
-                            .unwrap_or(&pm_scene3d::geometry::NoAssets),
+                            .unwrap_or(&gs_scene3d::geometry::NoAssets),
                     )?)
                 } else if let Some((mode, cleaned)) = command_edits {
                     let edits = commands::plan_edits(
@@ -1638,7 +1638,7 @@ impl McpSession {
                         &label,
                         expected,
                         self.writer,
-                        self.agent_token.is_some() && self.aero_project.is_none(),
+                        self.agent_token.is_some() && self.goagent_project.is_none(),
                     )?;
                     let applied = if ack.revision != revision {
                         vec![crate::video::describe(args)]
@@ -1653,7 +1653,7 @@ impl McpSession {
                         &label,
                         expected,
                         self.writer,
-                        self.agent_token.is_some() && self.aero_project.is_none(),
+                        self.agent_token.is_some() && self.goagent_project.is_none(),
                     )?;
                     let result = if plan.state {
                         json!({"results":plan.results,"revision":ack.revision})
@@ -1670,9 +1670,9 @@ impl McpSession {
                         Origin::Mcp,
                         expected,
                         self.writer,
-                        self.agent_token.is_some() && self.aero_project.is_none(),
+                        self.agent_token.is_some() && self.goagent_project.is_none(),
                     )?;
-                    if self.agent_token.is_none() && self.aero_project.is_none() {
+                    if self.agent_token.is_none() && self.goagent_project.is_none() {
                         host.select_layers(&id, &batch.selection, false, self.writer)?;
                     }
                     session.focus = batch.selection;
@@ -1704,10 +1704,10 @@ impl McpSession {
                                 .and_then(|target| {
                                     host.view(&id).ok().and_then(|v| {
                                         let root = v.snapshot.root()?;
-                                        let location = pm_kernel::model::find_layer(root, target)?;
-                                        let layer = pm_kernel::model::layer_at(root, &location)?;
+                                        let location = gs_kernel::model::find_layer(root, target)?;
+                                        let layer = gs_kernel::model::layer_at(root, &location)?;
                                         match layer.get("from")?.kind() {
-                                            pm_model::NodeKind::Number(n) => Some(*n),
+                                            gs_model::NodeKind::Number(n) => Some(*n),
                                             _ => None,
                                         }
                                     })
@@ -1751,7 +1751,7 @@ impl McpSession {
                         &id,
                         document,
                         session.owner.as_deref(),
-                        pm_kernel::Caller::realm(self.writer, 1, Origin::Mcp).writer,
+                        gs_kernel::Caller::realm(self.writer, 1, Origin::Mcp).writer,
                         &label,
                     );
                 }
@@ -1870,7 +1870,7 @@ impl McpSession {
         };
         let context = args["context"].as_str().unwrap_or("project");
         // A run works in its thread's project, not whichever window is in front.
-        let pinned = self.aero_project.clone().or_else(|| {
+        let pinned = self.goagent_project.clone().or_else(|| {
             self.agent_token
                 .as_deref()
                 .and_then(|token| (host.agent_projects.as_ref()?)(token))
@@ -1900,8 +1900,8 @@ impl McpSession {
             .transpose()?;
         let baseline = view.as_ref().map_or(0, |view| view.revision);
         let document = view.as_ref().map(|view| view.document);
-        let run_id = format!("mcp-{}", pm_kernel::new_id("run"));
-        let mut result = json!({"runId":run_id,"projectId":project.as_deref().unwrap_or("powermove-global"),"access":access});
+        let run_id = format!("mcp-{}", gs_kernel::new_id("run"));
+        let mut result = json!({"runId":run_id,"projectId":project.as_deref().unwrap_or("gostudio-global"),"access":access});
         if let Some(view) = &view {
             result["summary"] = views::session_summary(view)?;
         }
@@ -1909,19 +1909,19 @@ impl McpSession {
         let include_extension_staging = args["includeExtensionStaging"] == true;
         let has_workspace =
             access != "editor" || context == "app" || granted.is_some() || include_extension_staging;
-        let has_workspace = has_workspace && self.aero_project.is_none();
+        let has_workspace = has_workspace && self.goagent_project.is_none();
         let input = if (has_workspace || full) && let Some(id) = &project {
             crate::memory::agent_snapshot_model(&host.read_document_model(id)?)
         } else {
-            pm_model::Value::Object(pm_model::Map::new())
+            gs_model::Value::Object(gs_model::Map::new())
         };
         if full && view.is_some() {
             result["project"] = json_value(&input);
         }
-        // Every agent's instructions, word for word (pm-agents
+        // Every agent's instructions, word for word (gs-agents
         // agent/instructions.md); what is particular to this session is
         // its situation.
-        result["instructions"] = json!(pm_agents::AGENT_INSTRUCTIONS);
+        result["instructions"] = json!(gs_agents::AGENT_INSTRUCTIONS);
         if access == "editor" {
             result["situation"] = json!(
                 "Planning only: read with run_script and look with render_frames; edits are refused in this session."
@@ -1935,8 +1935,8 @@ impl McpSession {
                 std::fs::create_dir_all(root.join(name))?;
             }
             std::fs::write(
-                root.join("inputs/powermove-project.json"),
-                pm_model::json::to_canonical_string(&input),
+                root.join("inputs/gostudio-project.json"),
+                gs_model::json::to_canonical_string(&input),
             )?;
             static TOOL_DOCS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
             std::fs::write(
@@ -1946,7 +1946,7 @@ impl McpSession {
             // The full typed API for this project, to read or search.
             let registry = host.script_registry(project.as_deref());
             std::fs::write(
-                root.join("api/pm.d.ts"),
+                root.join("api/gs.d.ts"),
                 crate::script::declarations(&registry),
             )?;
             result["workspace"] = json!(root);
@@ -1963,7 +1963,7 @@ impl McpSession {
             result["situation"] = json!(if context == "app" {
                 "No project is open. Call create_project (or open_project), then edit with run_script and look with render_frames. For effect work, iterate with render_effect_lab from the first draft. It works without a project."
             } else {
-                "api/pm.d.ts in the workspace has the full pm declarations for this project to read or search. finish_session commit:true keeps edits; false or disconnect attempts guarded rollback."
+                "api/gs.d.ts in the workspace has the full gs declarations for this project to read or search. finish_session commit:true keeps edits; false or disconnect attempts guarded rollback."
             });
             Some(root)
         };
@@ -1987,7 +1987,7 @@ impl McpSession {
                         std::fs::set_permissions(&path, permissions)?;
                     }
                 }
-                let project = project.as_deref().unwrap_or("powermove-global");
+                let project = project.as_deref().unwrap_or("gostudio-global");
                 Some(crate::extensions::prepare(
                     extensions.as_ref(),
                     &root.join("extensions"),
@@ -2019,7 +2019,7 @@ impl McpSession {
             document,
             access: access.into(),
             context: context.into(),
-            internal: granted.is_some() || self.aero_project.is_some(),
+            internal: granted.is_some() || self.goagent_project.is_some(),
             baseline,
             transaction: None,
             workspace,
@@ -2096,7 +2096,7 @@ impl McpSession {
                         app.forget_turn_writer(
                             &id,
                             document,
-                            pm_kernel::Caller::realm(writer, 1, Origin::Mcp).writer,
+                            gs_kernel::Caller::realm(writer, 1, Origin::Mcp).writer,
                         );
                     }
                     *rolled_back = true;
@@ -2139,7 +2139,7 @@ impl McpSession {
         }
         if operation == "list" {
             let projects = host.list_projects()?["projects"].clone();
-            let trash = pm_kernel::LibraryStore::open(&host.profile)
+            let trash = gs_kernel::LibraryStore::open(&host.profile)
                 .read("projectTrash")
                 .map_err(Error::kernel)?
                 .map(|v| json_value(&v))
@@ -2204,8 +2204,8 @@ impl McpSession {
                 host.apply_commands(
                     &id,
                     vec![
-                        pm_kernel::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                        gs_kernel::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some(name()?.into()),
                                 ..Default::default()
                             }),
@@ -2220,7 +2220,7 @@ impl McpSession {
                 host.save_library(&id)?;
             }
             "duplicate" => {
-                let new_id = pm_kernel::new_id("P");
+                let new_id = gs_kernel::new_id("P");
                 let n = name()?.to_owned();
                 host.library_action(ShellCall::Duplicate {
                     project: id,
@@ -2347,7 +2347,7 @@ fn observe_foreign(session: &mut Active, host: &Automation, id: &str) {
         .as_ref()
         .map_or(publication.revision(), |before| before.revision);
     let mut human_paths = Vec::new();
-    let mut gesture_paths: Vec<Vec<pm_model::patch::PathPart>> = Vec::new();
+    let mut gesture_paths: Vec<Vec<gs_model::patch::PathPart>> = Vec::new();
     let mut entry_id = None;
     for change in publication
         .changes
@@ -2355,7 +2355,7 @@ fn observe_foreign(session: &mut Active, host: &Automation, id: &str) {
         .filter(|c| c.revision > session.observed_revision && c.revision <= frontier)
     {
         match &change.cause {
-            pm_kernel::ChangeCause::Write {
+            gs_kernel::ChangeCause::Write {
                 origin: Origin::Interface,
                 entry: Some(entry),
                 ..
@@ -2366,11 +2366,11 @@ fn observe_foreign(session: &mut Active, host: &Automation, id: &str) {
                 }
                 gesture_paths.extend(change.ops.iter().map(|o| o.path().to_vec()));
             }
-            pm_kernel::ChangeCause::GestureStep { .. } => {
+            gs_kernel::ChangeCause::GestureStep { .. } => {
                 gesture_paths.extend(change.ops.iter().map(|o| o.path().to_vec()));
             }
-            pm_kernel::ChangeCause::Revert { .. }
-            | pm_kernel::ChangeCause::GestureCancel { .. } => {
+            gs_kernel::ChangeCause::Revert { .. }
+            | gs_kernel::ChangeCause::GestureCancel { .. } => {
                 // Cancel erases only provisional ownership, never an earlier
                 // committed edit to that same path.
                 gesture_paths.retain(|path| {
@@ -2380,20 +2380,20 @@ fn observe_foreign(session: &mut Active, host: &Automation, id: &str) {
                         .any(|op| path.starts_with(op.path()) || op.path().starts_with(path))
                 });
             }
-            pm_kernel::ChangeCause::Write {
+            gs_kernel::ChangeCause::Write {
                 origin: Origin::Interface,
                 ..
             }
-            | pm_kernel::ChangeCause::Edit {
+            | gs_kernel::ChangeCause::Edit {
                 origin: Origin::Interface,
                 ..
             }
-            | pm_kernel::ChangeCause::Restore {
+            | gs_kernel::ChangeCause::Restore {
                 origin: Origin::Interface,
                 ..
             }
-            | pm_kernel::ChangeCause::Undo { .. }
-            | pm_kernel::ChangeCause::Redo { .. } => {
+            | gs_kernel::ChangeCause::Undo { .. }
+            | gs_kernel::ChangeCause::Redo { .. } => {
                 human_paths.append(&mut gesture_paths);
                 entry_id = None;
                 human_paths.extend(change.ops.iter().map(|o| o.path().to_vec()));
@@ -2491,11 +2491,11 @@ fn rollback(session: &mut Active, host: &mut Automation, id: &str, writer: u32) 
 
 /// The agent whose extension versions a run records, by its launch grant.
 pub(crate) fn agent_name(token: Option<&str>) -> &'static str {
-    use pm_agents::Provider;
-    match token.and_then(pm_agents::launch::grants::provider) {
+    use gs_agents::Provider;
+    match token.and_then(gs_agents::launch::grants::provider) {
         Some(Provider::Claude) => "Claude",
         Some(Provider::Chatgpt) => "Codex",
-        Some(Provider::Aero) => "Aero",
+        Some(Provider::GoAgent) => "goStudio Agent",
         Some(Provider::Compatible) | None => "An agent",
     }
 }

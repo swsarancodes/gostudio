@@ -28,29 +28,29 @@ impl std::error::Error for Error {}
 pub(crate) fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error(message.into()))
 }
-pub fn to_model(v: &Value) -> pm_model::Value {
-    pm_model::json::parse(&v.to_string()).expect("JSON is representable in pm-model")
+pub fn to_model(v: &Value) -> gs_model::Value {
+    gs_model::json::parse(&v.to_string()).expect("JSON is representable in gs-model")
 }
-pub fn from_model(v: &pm_model::Value) -> Result<Value> {
-    serde_json::from_str(&pm_model::json::to_canonical_string(v)).map_err(|e| Error(e.to_string()))
+pub fn from_model(v: &gs_model::Value) -> Result<Value> {
+    serde_json::from_str(&gs_model::json::to_canonical_string(v)).map_err(|e| Error(e.to_string()))
 }
 
 /// Copy just the fields a Studio operation reads, without walking other content.
-pub fn node_fields(node: &pm_model::Node, keys: &[&str]) -> pm_model::Map {
+pub fn node_fields(node: &gs_model::Node, keys: &[&str]) -> gs_model::Map {
     keys.iter()
         .filter_map(|&key| Some((key.into(), node.get(key)?.to_value())))
         .collect()
 }
 
 /// Reads a Studio layer's authored role without materializing its content.
-pub fn layer_role(layer: &pm_model::Node) -> Option<schema::Role> {
+pub fn layer_role(layer: &gs_model::Node) -> Option<schema::Role> {
     role_from_content(layer.get("d")?)
 }
 
 /// Reads the Studio definition from a layer's content node.
-pub fn role_from_content(content: &pm_model::Node) -> Option<schema::Role> {
+pub fn role_from_content(content: &gs_model::Node) -> Option<schema::Role> {
     let definition = content.get("definition")?;
-    let pm_model::NodeKind::String(definition) = definition.kind() else {
+    let gs_model::NodeKind::String(definition) = definition.kind() else {
         return None;
     };
     match definition.as_str()? {

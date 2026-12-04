@@ -1,7 +1,7 @@
 //! A provider run's tool server carries its run's grant token (`--agent-run`):
 //! orchestration calls reach the app's surfaces as that run, over the real
 //! loopback bridge; a token the host didn't issue acts as no run.
-use pm_mcp::{Automation, McpSession, automation::SurfaceHook, transport::LoopbackServer};
+use gs_mcp::{Automation, McpSession, automation::SurfaceHook, transport::LoopbackServer};
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -9,18 +9,18 @@ use std::{
     sync::{Arc, Mutex},
 };
 fn scratch() -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-agent-run"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-agent-run"));
     std::fs::create_dir_all(&root).unwrap();
     root.canonicalize().unwrap()
 }
 /// What the app's resolver answers: one issued token, for a planning run.
-fn grants() -> pm_mcp::automation::AgentGrants {
+fn grants() -> gs_mcp::automation::AgentGrants {
     Arc::new(|token: &str| (token == "token-7").then(|| ("run-7".to_owned(), "editor".to_owned())))
 }
 #[derive(Default)]
 struct Recorded(Mutex<Vec<(String, Value)>>);
 impl SurfaceHook for Recorded {
-    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
         self.0.lock().unwrap().push((tool.into(), args.clone()));
         Ok(json!({"taskId":"t1","status":"running"}))
     }
@@ -40,8 +40,8 @@ fn orchestration_calls_carry_the_launching_run() {
         move || McpSession::new(host.clone())
     })
     .unwrap();
-    let mut process = Command::new(env!("CARGO_BIN_EXE_powermove-mcp"))
-        .args(["--powermove-mcp", "--profile"])
+    let mut process = Command::new(env!("CARGO_BIN_EXE_gostudio-mcp"))
+        .args(["--gostudio-mcp", "--profile"])
         .arg(&profile)
         .args(["--agent-run", "token-7"])
         .stdin(Stdio::piped())
@@ -113,7 +113,7 @@ fn a_session_without_its_runs_token_acts_as_no_run() {
         .dispatch("delegate_task", &json!({"task":"Child brief"}))
         .unwrap_err();
     assert!(
-        refused.message.contains("belong to a Powermove agent run"),
+        refused.message.contains("belong to a goStudio agent run"),
         "{}",
         refused.message
     );

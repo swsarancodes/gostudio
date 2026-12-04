@@ -1,9 +1,9 @@
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, KernelActor, KernelConfig, OpenSource, Reply, Request, Scene3dCommand,
     SelectionCall, WriteBody,
 };
-use pm_panel_studio3d::Session;
-use pm_scene3d::{from_model, to_model};
+use gs_panel_studio3d::Session;
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 use std::{
     future::Future,
@@ -30,8 +30,8 @@ fn run<F: Future>(future: F) -> F::Output {
         }
     }
 }
-fn tokens() -> pm_design::Tokens {
-    pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default())
+fn tokens() -> gs_design::Tokens {
+    gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default())
 }
 fn fixture() -> (KernelActor, Session) {
     let a = KernelActor::spawn(KernelConfig::default());
@@ -167,7 +167,7 @@ fn inspector_edits_and_undo_are_real_and_exact() {
             .unwrap()["value"],
         0.7
     );
-    call(&a, pm_kernel::HistoryCall::Undo);
+    call(&a, gs_kernel::HistoryCall::Undo);
     assert_eq!(root(&a), before);
 }
 #[test]
@@ -271,7 +271,7 @@ fn gestures_commit_one_undo_and_escape_restores_exactly() {
         a.handle().published("p").unwrap().history.entries,
         count + 1
     );
-    call(&a, pm_kernel::HistoryCall::Undo);
+    call(&a, gs_kernel::HistoryCall::Undo);
     assert_eq!(root(&a), before);
     let v = publish(&mut s);
     run(s.begin(v["ticket"].as_str().unwrap(), "Change Roughness")).unwrap();
@@ -318,7 +318,7 @@ fn source_materials_hide_override_fields_and_finishes_use_source_values() {
     select(&a, &created(&a));
     drive(&mut s, "finish", json!("gold"));
     let v = publish(&mut s);
-    let preset = pm_scene3d::service::presets();
+    let preset = gs_scene3d::service::presets();
     let gold = preset
         .as_array()
         .unwrap()
@@ -346,7 +346,7 @@ fn shots_and_final_quality_are_kernel_tracks_and_settings() {
         let before = root(&a);
         drive(&mut s, "shot", json!(shot));
         assert_ne!(root(&a), before);
-        call(&a, pm_kernel::HistoryCall::Undo);
+        call(&a, gs_kernel::HistoryCall::Undo);
         assert_eq!(root(&a), before);
     }
     drive(&mut s, "samples", json!(256));
@@ -365,7 +365,7 @@ fn primitive_geometry_setup_and_drop_use_real_evaluator() {
         run(s.geometry(
             v["ticket"].as_str().unwrap(),
             op,
-            &pm_scene3d::geometry::NoAssets,
+            &gs_scene3d::geometry::NoAssets,
         ))
         .unwrap();
     }
@@ -438,7 +438,7 @@ fn frame_dispatch_changes_only_free_view_with_real_geometry() {
     let v = publish(&mut s);
     run(s.dispatch(
         json!({"ticket":v["ticket"],"element":"frame","argument":null}),
-        &pm_scene3d::geometry::NoAssets,
+        &gs_scene3d::geometry::NoAssets,
     ))
     .unwrap();
     let v = publish(&mut s);
@@ -465,11 +465,11 @@ fn changed_gesture_selection_refuses_instead_of_editing_a_new_target() {
 }
 #[test]
 fn durable_import_is_one_undo_and_originals_survive_undo() {
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let (a, mut s) = fixture();
     let before = root(&a);
     let temp = std::env::temp_dir().join(format!(
-        "pm-studio-ui-import-{}-{}",
+        "gs-studio-ui-import-{}-{}",
         std::process::id(),
         a.handle().published("p").unwrap().snapshot.doc_id
     ));
@@ -505,7 +505,7 @@ fn durable_import_is_one_undo_and_originals_survive_undo() {
         5
     );
     assert_eq!(a.handle().published("p").unwrap().history.entries, 1);
-    call(&a, pm_kernel::HistoryCall::Undo);
+    call(&a, gs_kernel::HistoryCall::Undo);
     assert_eq!(root(&a), before);
     assert_eq!(std::fs::read(receipt.primary().path()).unwrap(), bytes);
     std::fs::remove_dir_all(temp).unwrap();
@@ -513,7 +513,7 @@ fn durable_import_is_one_undo_and_originals_survive_undo() {
 #[test]
 fn automatic_upgrade_reaches_panel_without_mutating_archived_source() {
     let a = KernelActor::spawn(KernelConfig::default());
-    let old = json!({"id":"old","name":"Old","type":"extension","from":0,"dur":5,"lock":true,"p":{},"d":{"definition":"powermove.3d.scene","data":{"scene":{"objects":[{"id":"product","source":{"primitive":"box"}}]}}}});
+    let old = json!({"id":"old","name":"Old","type":"extension","from":0,"dur":5,"lock":true,"p":{},"d":{"definition":"gostudio.3d.scene","data":{"scene":{"objects":[{"id":"product","source":{"primitive":"box"}}]}}}});
     a.handle().open("p",OpenSource::Untitled(to_model(&json!({"id":"p","compId":"c","w":640,"h":360,"fps":30,"dur":10,"layers":[old.clone()],"assets":{}})))).wait().unwrap().unwrap();
     let mut s = Session::new(a.handle(), "p", Caller::native());
     let p = root(&a);
@@ -523,7 +523,7 @@ fn automatic_upgrade_reaches_panel_without_mutating_archived_source() {
     assert_eq!(group["lock"], true);
     let model = ls
         .iter()
-        .find(|l| l["d"]["definition"] == "powermove.3d.object")
+        .find(|l| l["d"]["definition"] == "gostudio.3d.object")
         .unwrap();
     select(&a, model["id"].as_str().unwrap());
     let v = publish(&mut s);
@@ -534,11 +534,11 @@ fn automatic_upgrade_reaches_panel_without_mutating_archived_source() {
 #[test]
 fn screen_cycles_are_disabled_and_refused_and_none_clears_reference() {
     let a = KernelActor::spawn(KernelConfig::default());
-    let model = pm_scene3d::service::new_layer(
+    let model = gs_scene3d::service::new_layer(
         &json!({"w":640,"h":360,"fps":30,"dur":10}),
         "product",
         "Product",
-        pm_scene3d::schema::Role::Object,
+        gs_scene3d::schema::Role::Object,
         json!({"object":{"source":{"primitive":"box"}}}),
         json!({}),
         true,
@@ -595,7 +595,7 @@ fn disposed_gesture_from_a_reopened_document_preserves_the_new_lease() {
     actor.handle().open("p",OpenSource::Untitled(to_model(&json!({"id":"p","compId":"c","w":640,"h":360,"fps":30,"dur":10,"layers":[],"assets":{},"comps":{}})))).wait().unwrap().unwrap();
     call(
         &actor,
-        pm_kernel::GestureCall::Begin {
+        gs_kernel::GestureCall::Begin {
             label: "Replacement edit".into(),
         },
     );
@@ -622,7 +622,7 @@ fn scene_summary_needs_a_3d_layer() {
         Call::Transact {
             label: None,
             body: WriteBody::Commands(vec![
-                pm_kernel::LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+                gs_kernel::LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
                     id: "flat".into(),
                     layer_type: "solid".into(),
                     comp: None,
@@ -649,13 +649,13 @@ fn scene_summary_needs_a_3d_layer() {
     );
     let p = a.handle().published("p").unwrap();
     assert!(
-        pm_panel_studio3d::properties::scene_summary(&p)
+        gs_panel_studio3d::properties::scene_summary(&p)
             .unwrap()
             .is_none()
     );
     drive(&mut s, "add", json!("point"));
     let p = a.handle().published("p").unwrap();
-    let summary = pm_panel_studio3d::properties::scene_summary(&p)
+    let summary = gs_panel_studio3d::properties::scene_summary(&p)
         .unwrap()
         .expect("a 3D scene");
     assert_eq!(summary["lights"], 1);

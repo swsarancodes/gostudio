@@ -1,4 +1,4 @@
-//! Powermove P-FEEL: opt-in input-to-photon probe (`PM_FEEL_TRACE=<file>`).
+//! goStudio P-FEEL: opt-in input-to-photon probe (`GS_FEEL_TRACE=<file>`).
 //!
 //! The window notes the timestamp of each input event it handles; the next
 //! drawable it paints carries the oldest one and, when it reaches the glass,
@@ -30,17 +30,17 @@ pub const QUEUE: usize = 4096;
 /// Whether the probe is on: the variable alone decides, read once.
 pub fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PM_FEEL_TRACE").is_some_and(|p| !p.is_empty()))
+    *ON.get_or_init(|| std::env::var_os("GS_FEEL_TRACE").is_some_and(|p| !p.is_empty()))
 }
 
 /// The writer thread's queue, started by the first line.
 fn sink() -> Option<&'static mpsc::SyncSender<String>> {
     static SINK: OnceLock<Option<mpsc::SyncSender<String>>> = OnceLock::new();
     SINK.get_or_init(|| {
-        let path = std::env::var_os("PM_FEEL_TRACE").filter(|_| enabled())?;
+        let path = std::env::var_os("GS_FEEL_TRACE").filter(|_| enabled())?;
         let (sender, lines) = mpsc::sync_channel::<String>(QUEUE);
         std::thread::Builder::new()
-            .name("pm-feel-trace".into())
+            .name("gs-feel-trace".into())
             .spawn(move || {
                 let Ok(mut file) = std::fs::File::options()
                     .create(true)
@@ -118,7 +118,7 @@ pub fn set_frame_start() {
     }
 }
 
-/// P-FEEL-OBSERVE (Powermove telemetry): the app's observers of each
+/// P-FEEL-OBSERVE (goStudio telemetry): the app's observers of each
 /// frame's build time (ms, from its start until it is encoded, before any
 /// wait for a drawable) and of
 /// drags and scrolls (`1` drag, `2` scroll). Unset, one atomic load a frame.

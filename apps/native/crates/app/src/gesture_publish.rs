@@ -101,13 +101,13 @@ impl Deferral {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_builtins::{Builtins, Publication};
-    use pm_kernel::commands::{Origin, properties::SetProperty};
-    use pm_kernel::{
+    use gs_builtins::{Builtins, Publication};
+    use gs_kernel::commands::{Origin, properties::SetProperty};
+    use gs_kernel::{
         Call, Caller, GestureCall, HistoryCall, KernelActor, KernelConfig, KernelHandle,
         OpenSource, PropertyCommand, Reply, Request, SelectionCall, WriteBody,
     };
-    use pm_runtime_v8::{Evaluation, Ticket};
+    use gs_runtime_v8::{Evaluation, Ticket};
     use serde_json::Value;
     use std::time::{Duration, Instant};
 
@@ -128,8 +128,8 @@ mod tests {
         // Anchor Point runs on the separate compatibility worker. A local
         // profile copies its code and adds a completion marker to its panel
         // listener. The marker is stored only in the temporary kernel.
-        let anchor = std::env::var_os("PM_PROFILE_ANCHOR_POINT").map(|installed| {
-            use pm_compat_runner::host::{ExtensionHost, HostConfig, settle_document};
+        let anchor = std::env::var_os("GS_PROFILE_ANCHOR_POINT").map(|installed| {
+            use gs_compat_runner::host::{ExtensionHost, HostConfig, settle_document};
             let installed = std::path::PathBuf::from(installed);
             let roots = temp.path().join("extensions");
             let copied = roots.join("anchor-point");
@@ -192,12 +192,12 @@ mod tests {
 
     fn wait_for_anchor_turn(
         kernel: &KernelHandle,
-        host: &pm_compat_runner::host::ExtensionHost,
+        host: &gs_compat_runner::host::ExtensionHost,
         turn: u64,
     ) {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            let storage = pm_compat_runner::adapter::storage_of(kernel);
+            let storage = gs_compat_runner::adapter::storage_of(kernel);
             if storage.as_object().unwrap().iter().any(|(key, value)| {
                 key.ends_with(".dragProbe") && value.as_u64().is_some_and(|value| value >= turn)
                     || value["dragProbe"].as_u64().is_some_and(|value| value >= turn)
@@ -323,7 +323,7 @@ mod tests {
     fn stage() -> Stage {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(r##"{"id":"n2","name":"Gesture","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+        let project = gs_model::json::parse(r##"{"id":"n2","name":"Gesture","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
         kernel
             .open(PROJECT, OpenSource::Untitled(project))
             .wait()
@@ -545,7 +545,7 @@ mod tests {
         // An MCP edit.
         call(
             &s.kernel,
-            Caller::realm(pm_kernel::tx::NATIVE_REALM, 1, Origin::Mcp),
+            Caller::realm(gs_kernel::tx::NATIVE_REALM, 1, Origin::Mcp),
             Call::Transact {
                 label: Some("Opacity".into()),
                 body: opacity(40.),

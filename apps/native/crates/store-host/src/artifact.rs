@@ -33,7 +33,7 @@ impl ReleaseStatement {
     /// Protocol v1 signing bytes: domain + deterministic struct JSON. Map keys
     /// sort lexicographically; this is not arbitrary JSON/JCS canonicalization.
     pub fn signing_bytes(&self) -> Result<Vec<u8>> {
-        let mut bytes = b"powermove.store-release.v1\0".to_vec();
+        let mut bytes = b"gostudio.store-release.v1\0".to_vec();
         bytes.extend(serde_json::to_vec(self).map_err(|_| Error::Invalid("release statement"))?);
         Ok(bytes)
     }

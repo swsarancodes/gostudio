@@ -1,5 +1,5 @@
 import { mediaCommand } from "./media-command";
-import * as powermove from "./frozen/reference/kernel/editor-helpers";
+import * as gostudio from "./frozen/reference/kernel/editor-helpers";
 import { installIcons } from "./frozen/host/icons";
 import { HostChannel, HostError } from "./channel";
 import {
@@ -50,8 +50,8 @@ export interface RealmOptions {
   host: KernelHost;
   recorder?: RecorderHost;
   dom?: RemoteDOMBridge;
-  /** Existing pure-JS PM helpers can install here; native capabilities are explicit. */
-  installLegacy?: (PM: Data) => void;
+  /** Existing pure-JS GS helpers can install here; native capabilities are explicit. */
+  installLegacy?: (GS: Data) => void;
   /** Complete namespace backends supplied by the embedding runtime, not stubbed APIs. */
   capabilities?: Data;
   /** Shared Svelte/compiler modules are supplied by the embedding runtime. */
@@ -72,7 +72,7 @@ type BaseState = {
 };
 /** Exports whose frozen projects the realm keeps at once. */
 export class CompatRealm {
-  readonly PM: Data;
+  readonly GS: Data;
   readonly keymap: CompatKeymap;
   readonly kernel = createKernel();
   readonly services: ServicesRegistry = this.kernel.services;
@@ -299,7 +299,7 @@ export class CompatRealm {
       },
     };
     const realm = this;
-    this.PM = {
+    this.GS = {
       get proj() {
         return realm.mirror.document;
       },
@@ -351,26 +351,26 @@ export class CompatRealm {
         realm.mirror.replace(document);
         realm.schedule();
       },
-      curComp: () => this.PM.proj,
+      curComp: () => this.GS.proj,
       L: (id: string) =>
-        this.PM.proj.layers?.find((layer: Data) => layer.id === id) ?? null,
+        this.GS.proj.layers?.find((layer: Data) => layer.id === id) ?? null,
       byName: (name: string) =>
-        this.PM.proj.layers?.find((layer: Data) => layer.name === name) ?? null,
+        this.GS.proj.layers?.find((layer: Data) => layer.name === name) ?? null,
       P: (v: any, extra: Data = {}) => ({ v, kf: [], expr: null, ...extra }),
     };
     let uid = 0;
-    this.PM.uid = (prefix = "l") =>
+    this.GS.uid = (prefix = "l") =>
       `${options.id}:${options.generation}:${prefix}:${++uid}`;
-    this.PM.clamp = (value: number, min: number, max: number) =>
+    this.GS.clamp = (value: number, min: number, max: number) =>
       Math.max(min, Math.min(max, value));
-    this.PM.Ease = options.capabilities?.ease ?? {
+    this.GS.Ease = options.capabilities?.ease ?? {
       handles: (ease: string) => options.host.query("ease.handles", { ease }),
     };
-    this.PM.version = "1.0.0";
-    installModelFactories(this.PM);
-    this.PM.layerDefinition = (id: string) => this.kernel.layerTypes.get(id);
+    this.GS.version = "1.0.0";
+    installModelFactories(this.GS);
+    this.GS.layerDefinition = (id: string) => this.kernel.layerTypes.get(id);
     // As main: a new canvas, or `target` resized and filled, returned.
-    this.PM.renderFrameTo = (
+    this.GS.renderFrameTo = (
       time: number,
       width: number,
       height: number,
@@ -389,18 +389,18 @@ export class CompatRealm {
       target.getContext("2d").drawImage(frame, 0, 0);
       return target;
     };
-    this.PM.Export = {
+    this.GS.Export = {
       snapshot: (...args: any[]) => this.renderQuery("render.snapshot", args),
       snapshotAsync: async (...args: any[]) =>
         this.renderQuery("render.snapshot", args),
     };
-    this.PM.commandForAsset = mediaCommand(this.PM, this.kernel);
-    Object.assign(this.PM, options.capabilities?.PM ?? {});
+    this.GS.commandForAsset = mediaCommand(this.GS, this.kernel);
+    Object.assign(this.GS, options.capabilities?.GS ?? {});
     this.bridgeEvents();
-    options.installLegacy?.(this.PM);
-    // Extensions also replace `PM.raster` itself (and put it back).
+    options.installLegacy?.(this.GS);
+    // Extensions also replace `GS.raster` itself (and put it back).
     let raster: unknown = this.serviceRaster;
-    Object.defineProperty(this.PM, "raster", {
+    Object.defineProperty(this.GS, "raster", {
       configurable: true,
       enumerable: true,
       get: () => raster,
@@ -430,8 +430,8 @@ export class CompatRealm {
       task: (run) => this.task(run),
     });
     const window = this.domConnection?.globals.window;
-    if (window && typeof this.PM.icon !== "function")
-      installIcons(this.PM, window);
+    if (window && typeof this.GS.icon !== "function")
+      installIcons(this.GS, window);
     if (window)
       this.kernel.installKeyListener(
         (id: string, args: any[]) => this.keymap.run(id, args),
@@ -439,8 +439,8 @@ export class CompatRealm {
       );
     this.globals = {
       ...(this.domConnection?.globals ?? {}),
-      PM: this.PM,
-      __powermove_runtime: { ...options.runtimeModules, powermove },
+      GS: this.GS,
+      __gostudio_runtime: { ...options.runtimeModules, gostudio },
     };
   }
   /** The owning remote document; logic-only realms have none. */
@@ -695,10 +695,10 @@ export class CompatRealm {
       on(name, () => events.emit("project:changed", { kind }));
     on("sel", () => events.emit("selection", this.selectionSnapshot()));
     on("time", (time: number) =>
-      events.emit("time", Number(time ?? this.PM.time ?? 0)),
+      events.emit("time", Number(time ?? this.GS.time ?? 0)),
     );
     on("transport", () =>
-      events.emit("transport", { playing: !!this.PM.playing }),
+      events.emit("transport", { playing: !!this.GS.playing }),
     );
     on("fonts", (families: string[]) => events.emit("fonts", families));
     on("layout", () => events.emit("layout", undefined));
@@ -906,7 +906,7 @@ export class CompatRealm {
 
   /** The composition holding layer `id` (null: the open one). */
   private compositionOf(id: string): string | null {
-    const project = this.PM.proj;
+    const project = this.GS.proj;
     if ((project?.layers ?? []).some((layer: Data) => layer?.id === id))
       return null;
     const comps = project?.comps;
@@ -925,7 +925,7 @@ export class CompatRealm {
   private baseRaster = (
     layer: any,
     scale = 1,
-    time = this.PM.time,
+    time = this.GS.time,
     _uploaded?: unknown,
     crop?: { x: number; y: number; width: number; height: number },
   ): any => {
@@ -1016,13 +1016,13 @@ export class CompatRealm {
     return surface;
   };
   /** Changes whenever what draws `raster` changes (a wrapper registered,
-   * removed or reloaded; `PM.raster` replaced): earlier answers are stale. */
+   * removed or reloaded; `GS.raster` replaced): earlier answers are stale. */
   private rasterEpoch = 0;
   private rasterTop: unknown[] = [];
   /** Tells the host whether an extension wraps the `raster` service, and
    * which generation of wrappers answers. */
   private rasterChanged(): void {
-    const top = [this.services.get("raster"), this.PM.raster];
+    const top = [this.services.get("raster"), this.GS.raster];
     const on = top[0] !== this.baseRaster || top[1] !== this.serviceRaster;
     if (top[0] === this.rasterTop[0] && top[1] === this.rasterTop[1]) return;
     this.rasterTop = top;
@@ -1035,7 +1035,7 @@ export class CompatRealm {
   get rasterGeneration(): number {
     return this.rasterEpoch;
   }
-  /** `PM.raster` as the realm defines it: the `raster` service's top. */
+  /** `GS.raster` as the realm defines it: the `raster` service's top. */
   private serviceRaster = (...args: any[]): any =>
     (this.services.get<Function>("raster") ?? this.baseRaster)(...args);
   /** Metadata only: safe for headless inspection without exposing vars/user data. */

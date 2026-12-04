@@ -2,7 +2,7 @@
 //! [`ParentMessage`] and [`ChildMessage`] lines on inherited pipes; pixels go
 //! through private files. A line either end cannot read fails the job.
 use anyhow::{Result, ensure};
-use pm_protocol::{
+use gs_protocol::{
     common::{AssetId, JobId},
     error::{EngineError, ErrorCode, ErrorDetail, ErrorScope, Retry},
     priority::{JobSpec, JobState, JobStatus, PriorityClass},
@@ -79,7 +79,7 @@ pub struct ExportRequest {
     /// fails: an export is the viewer's picture, and a frame rendered into
     /// the cache is stored under a key taken from these fonts.
     #[serde(default)]
-    pub fonts: Option<pm_text::system_fonts::Inventory>,
+    pub fonts: Option<gs_text::system_fonts::Inventory>,
     /// The asking app's folder of translated shaders ([`set_shader_cache`]):
     /// the job reads them instead of translating every built-in program
     /// again before its first frame.
@@ -100,11 +100,11 @@ pub struct ExportRequest {
 static SHADER_CACHE: Mutex<Option<PathBuf>> = Mutex::new(None);
 /// The asking app's font registry ([`ExportRequest::check_faces`]): the
 /// viewer engine's broker (`EngineService::start_with_fonts`).
-static FONT_BROKER: Mutex<Option<pm_text::host::FontBroker>> = Mutex::new(None);
-pub fn set_font_broker(broker: Option<pm_text::host::FontBroker>) {
+static FONT_BROKER: Mutex<Option<gs_text::host::FontBroker>> = Mutex::new(None);
+pub fn set_font_broker(broker: Option<gs_text::host::FontBroker>) {
     *FONT_BROKER.lock().unwrap_or_else(|e| e.into_inner()) = broker;
 }
-pub(crate) fn font_broker() -> Option<pm_text::host::FontBroker> {
+pub(crate) fn font_broker() -> Option<gs_text::host::FontBroker> {
     FONT_BROKER
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -129,7 +129,7 @@ const FONT_TURN_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 /// export's: what did not answer, not a change of fonts.
 pub(crate) fn fonts_uncompared_message(why: &str) -> String {
     format!(
-        "Rendering stopped because Powermove could not check the export's fonts: {why}. Try again."
+        "Rendering stopped because goStudio could not check the export's fonts: {why}. Try again."
     )
 }
 /// A job whose process cannot draw with the fonts it was asked to
@@ -383,7 +383,7 @@ impl JobSession {
     }
     /// The job draws its raster override layers with `answers`' answers.
     pub fn answer_overrides(&mut self, answers: OverrideAnswers) {
-        let override_source = pm_protocol::snapshot::CompatSource::RasterOverride;
+        let override_source = gs_protocol::snapshot::CompatSource::RasterOverride;
         if let JobSpec::Export { settings, .. } = &mut self.request.spec
             && !settings.delivery.compat.contains(&override_source)
         {
@@ -430,9 +430,9 @@ enum ParentMessage {
         agree: std::result::Result<(), Dispute>,
     },
 }
-/// A row in `$PM_ENGINE_TRACE.jobs.jsonl` (diagnostics only).
+/// A row in `$GS_ENGINE_TRACE.jobs.jsonl` (diagnostics only).
 fn job_diagnostic(row: serde_json::Value) {
-    let Some(trace) = std::env::var_os("PM_ENGINE_TRACE") else {
+    let Some(trace) = std::env::var_os("GS_ENGINE_TRACE") else {
         return;
     };
     let mut path = PathBuf::from(trace).into_os_string();
@@ -452,7 +452,7 @@ fn job_diagnostic(row: serde_json::Value) {
 enum Dispute {
     /// Its registry answered a question with another face: why, and the
     /// job's question (to name its font and text).
-    Differ(String, Option<pm_text::answers::Query>),
+    Differ(String, Option<gs_text::answers::Query>),
     /// It could not compare (no registry, a question it did not answer):
     /// what did not answer.
     Moved(String),
@@ -485,7 +485,7 @@ enum ChildMessage {
     /// [`ParentMessage::Faces`] with the same `id` before it keeps a frame.
     Faces {
         id: u64,
-        answers: pm_text::answers::Answers,
+        answers: gs_text::answers::Answers,
     },
 }
 /// One need's answer on the child's stdin.
@@ -540,7 +540,7 @@ fn wire_answers(
                 uv,
             } => {
                 let file = std::env::temp_dir().join(format!(
-                    "powermove-compat-{}-{job}-{id}-{i}.rgba",
+                    "gostudio-compat-{}-{job}-{id}-{i}.rgba",
                     std::process::id()
                 ));
                 if let Err(e) = std::fs::write(&file, &rgba) {
@@ -630,7 +630,7 @@ impl ExportRequest {
             job,
             spec,
             revision: snapshot.revision,
-            document: pm_model::json::to_canonical_string(document),
+            document: gs_model::json::to_canonical_string(document),
             originals: media.originals,
             proxies: media.proxies,
             copies_of: Default::default(),
@@ -646,8 +646,8 @@ impl ExportRequest {
             fonts: Some({
                 // A font file rewritten under this process is read again
                 // first: the list names the fonts the viewer draws with.
-                pm_text::system_fonts::refresh();
-                pm_text::system_fonts::Inventory::current()
+                gs_text::system_fonts::refresh();
+                gs_text::system_fonts::Inventory::current()
             }),
             shader_cache: shader_cache(),
             faces_of: font_broker().map(|broker| broker.generation()),
@@ -684,9 +684,9 @@ fn status(
 /// A file missing from an image sequence read in place stops the export
 /// in the person's words, naming the file: it is the media's state, not
 /// something the engine cannot draw.
-fn missing_frame(error: pm_export::render::JobError) -> anyhow::Error {
+fn missing_frame(error: gs_export::render::JobError) -> anyhow::Error {
     const MISSING: &str = " of the image sequence is missing: ";
-    if let pm_export::render::JobError::Unsupported(items) = &error
+    if let gs_export::render::JobError::Unsupported(items) = &error
         && let Some(item) = items.iter().find(|i| i.contains(MISSING))
         && let Some(at) = item.rfind(": frame ")
     {
@@ -704,7 +704,7 @@ fn missing_frame(error: pm_export::render::JobError) -> anyhow::Error {
 /// is [`ErrorCode::MediaOffline`] with the clips' assets, on which the Export
 /// sheet offers Export Without Them.
 #[derive(Debug)]
-struct OfflineRefusal(Vec<pm_export::render::OfflineClip>);
+struct OfflineRefusal(Vec<gs_export::render::OfflineClip>);
 impl std::fmt::Display for OfflineRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let names: Vec<_> = self.0.iter().take(3).map(|c| c.name.as_str()).collect();
@@ -721,7 +721,7 @@ impl std::fmt::Display for OfflineRefusal {
 }
 impl std::error::Error for OfflineRefusal {}
 /// The note an export made without its offline clips carries: which it left out.
-fn left_out_note(clips: &[pm_export::render::OfflineClip]) -> String {
+fn left_out_note(clips: &[gs_export::render::OfflineClip]) -> String {
     let names: Vec<_> = clips.iter().take(3).map(|c| c.name.as_str()).collect();
     let more = match clips.len().saturating_sub(3) {
         0 => String::new(),
@@ -882,7 +882,7 @@ impl ExportHandle {
             let broken = loop {
                 let message = match lines.next() {
                     None => break None,
-                    Some(Err(e)) => break Some(format!("Powermove lost the export engine: {e}")),
+                    Some(Err(e)) => break Some(format!("goStudio lost the export engine: {e}")),
                     Some(Ok(line)) => serde_json::from_str::<ChildMessage>(&line),
                 };
                 match message {
@@ -1064,7 +1064,7 @@ fn end_with_parent() {
     // SAFETY: getppid has no preconditions.
     let parent = unsafe { libc::getppid() };
     let _ = std::thread::Builder::new()
-        .name("pm-job-parent".into())
+        .name("gs-job-parent".into())
         .spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(250));
@@ -1076,7 +1076,7 @@ fn end_with_parent() {
         });
 }
 /// The variable an export job reads its ledger folder from.
-const EXPORT_LEDGER_ENV: &str = "PM_EXPORT_LEDGER";
+const EXPORT_LEDGER_ENV: &str = "GS_EXPORT_LEDGER";
 static EXPORT_LEDGER: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 fn export_ledger() -> Option<std::path::PathBuf> {
     EXPORT_LEDGER.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -1086,15 +1086,15 @@ fn export_ledger() -> Option<std::path::PathBuf> {
 /// nothing else), then records every new one there, in this process and in
 /// each export job (PM-478). Returns what it removed.
 pub fn adopt_export_ledger(dir: std::path::PathBuf) -> Vec<std::path::PathBuf> {
-    let removed = pm_export::atomic::clean_ledger(&dir);
-    pm_export::atomic::set_ledger(Some(dir.clone()));
+    let removed = gs_export::atomic::clean_ledger(&dir);
+    gs_export::atomic::set_ledger(Some(dir.clone()));
     *EXPORT_LEDGER.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir);
     removed
 }
 pub fn run_child() -> Result<()> {
     end_with_parent();
     if let Some(ledger) = std::env::var_os(EXPORT_LEDGER_ENV) {
-        pm_export::atomic::set_ledger(Some(ledger.into()));
+        gs_export::atomic::set_ledger(Some(ledger.into()));
     }
     let mut lines = std::io::BufReader::new(std::io::stdin()).lines();
     let first = lines
@@ -1176,14 +1176,14 @@ pub fn run_child() -> Result<()> {
     // the fence stands: this process's fonts are the ones asked for (its
     // own registrations delivered, the list looked at once more), and
     // whatever the job draws is kept only while they still are.
-    pm_text::system_fonts::watch();
+    gs_text::system_fonts::watch();
     // Everything this process's registry answers, as it answers it.
-    let resolved: Arc<Mutex<pm_text::answers::Answers>> = Arc::default();
+    let resolved: Arc<Mutex<gs_text::answers::Answers>> = Arc::default();
     let check_faces = request.faces_of.is_some();
     let job_fonts = request.fonts.take().map(|asked| {
         asked.adopt()?;
-        pm_text::system_fonts::pump();
-        let fence = pm_text::system_fonts::Fence::new(&asked);
+        gs_text::system_fonts::pump();
+        let fence = gs_text::system_fonts::Fence::new(&asked);
         asked.verify()?;
         Ok::<_, String>(Arc::new(JobFonts {
             fence,
@@ -1219,14 +1219,14 @@ pub fn run_child() -> Result<()> {
     let turns = job_fonts.as_ref().map(|fonts| fonts.turns.clone());
     // CoreText registry stays on main; rendering waits only on this serviced
     // broker, never on GPUI or a Node event loop.
-    let mut font_service = pm_text::host::FontService::new().map_err(anyhow::Error::msg)?;
-    let broker = pm_text::host::FontBroker::new();
+    let mut font_service = gs_text::host::FontService::new().map_err(anyhow::Error::msg)?;
+    let broker = gs_text::host::FontBroker::new();
     let asked = wake.clone();
     broker.set_wake(Arc::new(move || {
         let _ = asked.try_send(());
     }));
     broker.set_generation(font_service.generation());
-    let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+    let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
     let job_id = request.job.clone();
     // A failure names the text layers it is about.
     let document = request.document.clone();
@@ -1274,14 +1274,14 @@ pub fn run_child() -> Result<()> {
         else {
             anyhow::bail!("expected export spec");
         };
-        use pm_protocol::validate::Validate;
+        use gs_protocol::validate::Validate;
         settings.validate().map_err(|e| anyhow::anyhow!("{e:?}"))?;
         ensure!(
             settings
                 .delivery
                 .compat
                 .iter()
-                .all(|s| *s == pm_protocol::snapshot::CompatSource::RasterOverride),
+                .all(|s| *s == gs_protocol::snapshot::CompatSource::RasterOverride),
             "this export needs an extension's WebGL context, which the app does not host"
         );
         let overriding = !settings.delivery.compat.is_empty();
@@ -1292,13 +1292,13 @@ pub fn run_child() -> Result<()> {
         };
         let mut media = catalog.export_paths(settings.draft_from_proxies);
         media.originals.extend(request.copies_of);
-        let mut doc = pm_model::Document::new(
-            Some(pm_model::json::parse(&request.document)?),
+        let mut doc = gs_model::Document::new(
+            Some(gs_model::json::parse(&request.document)?),
             request.revision,
         );
         doc.set_saving_app_version(request.saving_app_version);
         // An output without audio doesn't need an offline audio clip.
-        let offline = pm_export::render::offline_media_with_audio(
+        let offline = gs_export::render::offline_media_with_audio(
             &doc,
             composition.as_str(),
             &media,
@@ -1308,13 +1308,13 @@ pub fn run_child() -> Result<()> {
         // would hear stops it by name, as the shipped app's exports did. It is
         // checked before the offline refusal so Export Without Them is never
         // offered for a retry that can't succeed.
-        let tick = |t: pm_protocol::common::Ticks| {
-            t.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64
+        let tick = |t: gs_protocol::common::Ticks| {
+            t.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64
         };
         if !request.preview && settings.audio && !settings.format.is_image() {
             let range = (tick(settings.range.start), tick(settings.range.end));
             if let Some(clip) =
-                pm_export::render::offline_audible_media(&doc, composition.as_str(), &media, range)
+                gs_export::render::offline_audible_media(&doc, composition.as_str(), &media, range)
                     .first()
             {
                 anyhow::bail!(
@@ -1334,13 +1334,13 @@ pub fn run_child() -> Result<()> {
             anyhow::bail!("cancelled");
         }
         let starting = std::time::Instant::now();
-        let mut renderer = pm_render::Renderer::headless()?;
-        // The app's translated shaders. `PM_JOB_SHADER_CACHE=0` leaves the
+        let mut renderer = gs_render::Renderer::headless()?;
+        // The app's translated shaders. `GS_JOB_SHADER_CACHE=0` leaves the
         // folder unused (to measure what it saves; never set otherwise).
         let shaders = request
             .shader_cache
             .clone()
-            .filter(|_| std::env::var("PM_JOB_SHADER_CACHE").as_deref() != Ok("0"));
+            .filter(|_| std::env::var("GS_JOB_SHADER_CACHE").as_deref() != Ok("0"));
         renderer.set_program_cache_dir(shaders.clone());
         let made = starting.elapsed();
         // Previews isolate failing layers, as the viewer: the card draws.
@@ -1375,7 +1375,7 @@ pub fn run_child() -> Result<()> {
             };
             match &missing.revision {
                 Some(revision) => anyhow::bail!(
-                    "{} version {revision} was saved by a newer Powermove ({uses}{others}). Export it there, or turn the effect off, then export again.",
+                    "{} version {revision} was saved by a newer goStudio ({uses}{others}). Export it there, or turn the effect off, then export again.",
                     missing.effect
                 ),
                 // The app waits for extensions before it starts a delivery;
@@ -1409,7 +1409,7 @@ pub fn run_child() -> Result<()> {
         // can draw its healthy layers. Deliveries continue to refuse it.
         if !request.preview
             && let Some(failure) = failures.iter().find(|failure| {
-                matches!(&failure.scope, pm_protocol::error::ErrorScope::Definition { definition }
+                matches!(&failure.scope, gs_protocol::error::ErrorScope::Definition { definition }
                     if request.document.contains(&format!("\"{}\"", definition.as_str())))
             })
         {
@@ -1440,38 +1440,38 @@ pub fn run_child() -> Result<()> {
                 job_fonts.as_deref(),
                 &rasters.deferred_us,
                 // Stored frames are exported ones: the export's request.
-                &pm_export::render::frame_request(
+                &gs_export::render::frame_request(
                     &settings,
-                    pm_export::settings::AlphaOutput::None,
+                    gs_export::settings::AlphaOutput::None,
                     None,
                 ),
             )
             .map(|path| (path, vec![]));
         }
-        let job = pm_export::render::ExportJob {
+        let job = gs_export::render::ExportJob {
             document: Arc::new(doc),
             composition: composition.as_str().to_owned(),
             settings,
             media: Arc::new(media),
             destination: request.destination,
             overwrite: if request.replace {
-                pm_export::settings::Overwrite::Replace
+                gs_export::settings::Overwrite::Replace
             } else {
-                pm_export::settings::Overwrite::Fail
+                gs_export::settings::Overwrite::Fail
             },
             mode: Some(0o600),
             seed: 1,
         };
-        let delivered = pm_export::render::with_encoder_retry(&cancel, |pacing| {
-            if pacing == pm_export::render::EncoderPacing::Backpressure {
+        let delivered = gs_export::render::with_encoder_retry(&cancel, |pacing| {
+            if pacing == gs_export::render::EncoderPacing::Backpressure {
                 let _ = emit(status(&request.job, JobState::Running, 0., None, None));
             }
-            let plan = pm_export::render::plan_export_for(&job, &renderer)?;
+            let plan = gs_export::render::plan_export_for(&job, &renderer)?;
             let sink = FencedSink {
-                inner: pm_export::render::sink_for_with_pacing(&plan, pacing)?,
+                inner: gs_export::render::sink_for_with_pacing(&plan, pacing)?,
                 fonts: job_fonts.clone(),
             };
-            pm_export::render::run_export_into(
+            gs_export::render::run_export_into(
                 &mut renderer,
                 &job,
                 plan,
@@ -1488,11 +1488,11 @@ pub fn run_child() -> Result<()> {
                         preview: p
                             .preview
                             .as_ref()
-                            .map(|frame| pm_protocol::priority::JobPreview {
+                            .map(|frame| gs_protocol::priority::JobPreview {
                                 frame: u32::try_from(frame.frame).unwrap_or(u32::MAX),
                                 width: frame.width,
                                 height: frame.height,
-                                jpeg: pm_protocol::common::Bytes(frame.jpeg.clone()),
+                                jpeg: gs_protocol::common::Bytes(frame.jpeg.clone()),
                             }),
                         ..status(&request.job, JobState::Running, p.fraction(), None, None)
                     });
@@ -1518,11 +1518,11 @@ pub fn run_child() -> Result<()> {
         {
             break;
         }
-        pm_text::system_fonts::pump();
+        gs_text::system_fonts::pump();
         if let Some(turns) = &turns {
             turns.fetch_add(1, Ordering::AcqRel);
         }
-        pm_text::host::serve(
+        gs_text::host::serve(
             &mut Recorded {
                 inner: &mut font_service,
                 answers: &resolved,
@@ -1600,11 +1600,11 @@ pub fn run_child() -> Result<()> {
 }
 
 /// A job's fonts held to the ones it was asked to draw with
-/// ([`pm_text::system_fonts::Fence`]), asked from the job's worker thread.
+/// ([`gs_text::system_fonts::Fence`]), asked from the job's worker thread.
 /// CoreText's change notifications arrive on the main thread, which is
 /// asked to deliver what is pending before the fence is looked at.
 struct JobFonts {
-    fence: pm_text::system_fonts::Fence,
+    fence: gs_text::system_fonts::Fence,
     wake: std::sync::mpsc::SyncSender<()>,
     /// The main thread's turns of its run loop so far.
     turns: Arc<AtomicU64>,
@@ -1636,14 +1636,14 @@ type FaceReplies = Arc<
 /// and font bytes to the job, which replays them (`ReplayResolver`, as the
 /// viewer's renderers do) and never resolves a font itself.
 struct Faces {
-    resolved: Arc<Mutex<pm_text::answers::Answers>>,
-    agreed: Mutex<pm_text::answers::Answers>,
+    resolved: Arc<Mutex<gs_text::answers::Answers>>,
+    agreed: Mutex<gs_text::answers::Answers>,
     replies: FaceReplies,
     next: AtomicU64,
     /// The app's registry answered something else.
     differ: AtomicBool,
     /// The job's question it answered otherwise.
-    disputed: Mutex<Option<pm_text::answers::Query>>,
+    disputed: Mutex<Option<gs_text::answers::Query>>,
     /// Why the app could not compare at all (its font service did not
     /// answer): what the failure says, never that the fonts changed.
     uncompared: Mutex<Option<String>>,
@@ -1656,7 +1656,7 @@ impl Faces {
         let mut agreed = self.agreed.lock().unwrap();
         let ask = {
             let resolved = self.resolved.lock().unwrap();
-            let new: Vec<pm_text::answers::Answer> = resolved
+            let new: Vec<gs_text::answers::Answer> = resolved
                 .answers
                 .iter()
                 .filter(|a| !agreed.answers.contains(a))
@@ -1665,7 +1665,7 @@ impl Faces {
             if new.is_empty() {
                 return Ok(());
             }
-            pm_text::answers::Answers {
+            gs_text::answers::Answers {
                 faces: resolved.faces.clone(),
                 answers: with_resolving(new, &agreed.answers),
             }
@@ -1680,8 +1680,8 @@ impl Faces {
         let asked = std::time::Instant::now();
         send(&mut std::io::stdout().lock(), &message).map_err(|e| e.to_string())?;
         // Longer than the app waits for its own font service to take the
-        // question up (`pm_text::host::ASK_TIMEOUT`): its answer, or why not.
-        let answer = answered.recv_timeout(pm_text::host::ASK_TIMEOUT * 2);
+        // question up (`gs_text::host::ASK_TIMEOUT`): its answer, or why not.
+        let answer = answered.recv_timeout(gs_text::host::ASK_TIMEOUT * 2);
         job_diagnostic(serde_json::json!({
             "faces_compared": ask.answers.len(),
             "faces": ask.faces.len(),
@@ -1717,16 +1717,16 @@ impl Faces {
 /// [`FACES_DIFFER`], naming the font, the character and the text layers of
 /// `document` (canonical JSON) it is in: what a person can change or install.
 pub(crate) fn faces_differ_message(
-    query: Option<&pm_text::answers::Query>,
-    answers: &pm_text::answers::Answers,
+    query: Option<&gs_text::answers::Query>,
+    answers: &gs_text::answers::Answers,
     document: &str,
 ) -> String {
-    use pm_text::answers::Query;
+    use gs_text::answers::Query;
     let Some(query) = query else {
         return FACES_DIFFER.into();
     };
     // A face by the family the job asked for it by, else its own name.
-    let family_of = |id: pm_text::font::FaceId| {
+    let family_of = |id: gs_text::font::FaceId| {
         answers
             .answers
             .iter()
@@ -1796,8 +1796,8 @@ fn text_layers_with(doc: &serde_json::Value, font: Option<&str>, ch: Option<char
     out
 }
 /// The face a question is asked about (a fallback after it, its advance).
-fn asked_about(query: &pm_text::answers::Query) -> Option<pm_text::font::FaceId> {
-    use pm_text::answers::Query;
+fn asked_about(query: &gs_text::answers::Query) -> Option<gs_text::font::FaceId> {
+    use gs_text::answers::Query;
     match query {
         Query::Fallback { primary, .. } => Some(*primary),
         Query::EmAdvance { face, .. } | Query::SbixMetric { face, .. } => Some(*face),
@@ -1810,9 +1810,9 @@ fn asked_about(query: &pm_text::answers::Query) -> Option<pm_text::font::FaceId>
 /// (a fallback after a face resolved in an earlier frame's comparison was
 /// "a face the app never resolved").
 fn with_resolving(
-    mut new: Vec<pm_text::answers::Answer>,
-    agreed: &[pm_text::answers::Answer],
-) -> Vec<pm_text::answers::Answer> {
+    mut new: Vec<gs_text::answers::Answer>,
+    agreed: &[gs_text::answers::Answer],
+) -> Vec<gs_text::answers::Answer> {
     let mut i = 0;
     while i < new.len() {
         if let Some(face) = asked_about(&new[i].query)
@@ -1830,21 +1830,21 @@ fn with_resolving(
 /// A registry whose answers are kept as it gives them.
 struct Recorded<'a, S> {
     inner: &'a mut S,
-    answers: &'a Mutex<pm_text::answers::Answers>,
+    answers: &'a Mutex<gs_text::answers::Answers>,
 }
-impl<S: pm_text::host::FontSource> pm_text::host::FontSource for Recorded<'_, S> {
+impl<S: gs_text::host::FontSource> gs_text::host::FontSource for Recorded<'_, S> {
     fn generation(&self) -> u64 {
         self.inner.generation()
     }
     fn answer(
         &mut self,
-        queries: &[pm_text::answers::Query],
-    ) -> std::result::Result<pm_text::answers::Answers, String> {
+        queries: &[gs_text::answers::Query],
+    ) -> std::result::Result<gs_text::answers::Answers, String> {
         let answers = self.inner.answer(queries)?;
         self.answers.lock().unwrap().merge(&answers);
         Ok(answers)
     }
-    fn blob(&self, key: &str) -> Option<pm_text::font::FontBytes> {
+    fn blob(&self, key: &str) -> Option<gs_text::font::FontBytes> {
         self.inner.blob(key)
     }
 }
@@ -1852,7 +1852,7 @@ impl<S: pm_text::host::FontSource> pm_text::host::FontSource for Recorded<'_, S>
 /// blob key) and face index, variation coordinates (bits), synthesized
 /// bold and italic, PostScript name.
 type FaceName = (String, u32, Vec<(u32, u32)>, bool, bool, String);
-fn face_name(answers: &pm_text::answers::Answers, id: pm_text::font::FaceId) -> Option<FaceName> {
+fn face_name(answers: &gs_text::answers::Answers, id: gs_text::font::FaceId) -> Option<FaceName> {
     let f = answers.faces.iter().find(|f| f.id == id)?;
     Some((
         f.blob.clone(),
@@ -1869,10 +1869,10 @@ fn face_name(answers: &pm_text::answers::Answers, id: pm_text::font::FaceId) -> 
 /// A question about the child's face asked about the app's face that
 /// matched it; `None` while that face is not matched yet.
 fn in_app_terms(
-    query: &pm_text::answers::Query,
-    ours: &std::collections::HashMap<pm_text::font::FaceId, pm_text::font::FaceId>,
-) -> Option<pm_text::answers::Query> {
-    use pm_text::answers::Query;
+    query: &gs_text::answers::Query,
+    ours: &std::collections::HashMap<gs_text::font::FaceId, gs_text::font::FaceId>,
+) -> Option<gs_text::answers::Query> {
+    use gs_text::answers::Query;
     let mapped = |id| ours.get(&id).copied();
     Some(match query.clone() {
         Query::Fallback {
@@ -1906,7 +1906,7 @@ fn in_app_terms(
 /// registry's while that is still of `faces_of`, the generation the job's
 /// fonts were taken at (before and after the comparison).
 fn faces_agree(
-    child: &pm_text::answers::Answers,
+    child: &gs_text::answers::Answers,
     faces_of: Option<u64>,
 ) -> std::result::Result<(), Dispute> {
     let broker = font_broker()
@@ -1928,12 +1928,12 @@ fn faces_agree(
 ///
 /// This proves the answers the job's text was laid out with, not the
 /// bytes it drew with: the files are the fence's
-/// (`pm_text::system_fonts::Fence`).
+/// (`gs_text::system_fonts::Fence`).
 fn same_faces(
-    child: &pm_text::answers::Answers,
-    broker: &pm_text::host::FontBroker,
+    child: &gs_text::answers::Answers,
+    broker: &gs_text::host::FontBroker,
 ) -> std::result::Result<(), Dispute> {
-    use pm_text::answers::Answer;
+    use gs_text::answers::Answer;
     let mut ours = std::collections::HashMap::new();
     let mut left: Vec<&Answer> = child.answers.iter().collect();
     while !left.is_empty() {
@@ -1952,7 +1952,7 @@ fn same_faces(
         }
         let queries = asked.iter().filter_map(|(_, q)| q.clone()).collect();
         let reply = broker
-            .ask(queries, Vec::new(), pm_text::host::ASK_TIMEOUT)
+            .ask(queries, Vec::new(), gs_text::host::ASK_TIMEOUT)
             .map_err(|why| Dispute::Moved(format!("the app's registry did not answer: {why}")))?;
         for (theirs, query) in &asked {
             let query = query.as_ref().expect("partitioned");
@@ -1976,7 +1976,7 @@ fn same_faces(
                 && theirs.rect.map(|r| r.map(f64::to_bits))
                     == mine.rect.map(|r| r.map(f64::to_bits));
             if !same {
-                let named = |answers, id: Option<pm_text::font::FaceId>| {
+                let named = |answers, id: Option<gs_text::font::FaceId>| {
                     id.and_then(|id| face_name(answers, id))
                         .map(|f| format!("{} (face {} of {})", f.5, f.1, f.0))
                         .unwrap_or_else(|| "nothing".into())
@@ -2042,65 +2042,65 @@ struct FencedSink<S> {
     fonts: Option<Arc<JobFonts>>,
 }
 impl<S> FencedSink<S> {
-    fn hold(&self) -> std::result::Result<(), pm_export::Error> {
+    fn hold(&self) -> std::result::Result<(), gs_export::Error> {
         match self.fonts.as_ref().map(|fonts| fonts.hold()) {
-            Some(Err(_)) => Err(pm_export::Error::InvalidFrame(FONTS_CHANGED.into())),
+            Some(Err(_)) => Err(gs_export::Error::InvalidFrame(FONTS_CHANGED.into())),
             _ => Ok(()),
         }
     }
 }
-impl<S: pm_export::Sink> pm_export::Sink for FencedSink<S> {
+impl<S: gs_export::Sink> gs_export::Sink for FencedSink<S> {
     type Output = S::Output;
     fn video(
         &mut self,
         index: u64,
-        input: &pm_export::EncoderInput,
-    ) -> std::result::Result<(), pm_export::Error> {
+        input: &gs_export::EncoderInput,
+    ) -> std::result::Result<(), gs_export::Error> {
         self.hold()?;
         self.inner.video(index, input)
     }
     fn video_owned(
         &mut self,
         index: u64,
-        input: pm_export::EncoderInput,
-    ) -> std::result::Result<(), pm_export::Error> {
+        input: gs_export::EncoderInput,
+    ) -> std::result::Result<(), gs_export::Error> {
         self.hold()?;
         self.inner.video_owned(index, input)
     }
     #[cfg(target_os = "macos")]
-    fn pixel_buffer_pool(&self) -> Option<pm_export::mac::pixbuf::PoolHandle> {
+    fn pixel_buffer_pool(&self) -> Option<gs_export::mac::pixbuf::PoolHandle> {
         self.inner.pixel_buffer_pool()
     }
     #[cfg(target_os = "macos")]
     fn video_pixel_buffer(
         &mut self,
         index: u64,
-        buffer: pm_export::mac::pixbuf::PixelBuffer,
-        light: Option<pm_export::convert::FrameLight>,
-    ) -> std::result::Result<(), pm_export::Error> {
+        buffer: gs_export::mac::pixbuf::PixelBuffer,
+        light: Option<gs_export::convert::FrameLight>,
+    ) -> std::result::Result<(), gs_export::Error> {
         self.hold()?;
         self.inner.video_pixel_buffer(index, buffer, light)
     }
-    fn audio(&mut self, interleaved: &[f32]) -> std::result::Result<(), pm_export::Error> {
+    fn audio(&mut self, interleaved: &[f32]) -> std::result::Result<(), gs_export::Error> {
         self.inner.audio(interleaved)
     }
-    fn idle(&mut self) -> std::result::Result<(), pm_export::Error> {
+    fn idle(&mut self) -> std::result::Result<(), gs_export::Error> {
         self.inner.idle()
     }
     fn count_checked(&mut self, checked: Arc<std::sync::atomic::AtomicU64>) {
         self.inner.count_checked(checked);
     }
-    fn with_mix(output: S::Output, mix: Option<pm_export::verify::MixLevels>) -> S::Output {
+    fn with_mix(output: S::Output, mix: Option<gs_export::verify::MixLevels>) -> S::Output {
         S::with_mix(output, mix)
     }
-    fn finish(self) -> std::result::Result<Self::Output, pm_export::Error> {
+    fn finish(self) -> std::result::Result<Self::Output, gs_export::Error> {
         self.hold()?;
         self.inner.finish()
     }
     fn finish_with_cancel(
         self,
         cancel: &AtomicBool,
-    ) -> std::result::Result<Self::Output, pm_export::Error> {
+    ) -> std::result::Result<Self::Output, gs_export::Error> {
         self.hold()?;
         self.inner.finish_with_cancel(cancel)
     }
@@ -2136,7 +2136,7 @@ type Answers = std::result::Result<Vec<WireAnswer>, String>;
 type JobKey = (String, String, u64, u64);
 #[derive(Default)]
 struct JobAnswers {
-    map: std::collections::HashMap<JobKey, pm_render::compat::CompatAnswer>,
+    map: std::collections::HashMap<JobKey, gs_render::compat::CompatAnswer>,
     time: u64,
 }
 impl JobRasters {
@@ -2153,8 +2153,8 @@ impl JobRasters {
         }
         Ok(())
     }
-    fn raster(answer: WireAnswer) -> std::result::Result<pm_render::compat::CompatAnswer, String> {
-        use pm_render::compat::CompatAnswer;
+    fn raster(answer: WireAnswer) -> std::result::Result<gs_render::compat::CompatAnswer, String> {
+        use gs_render::compat::CompatAnswer;
         let WireAnswer::Raster {
             width,
             height,
@@ -2206,9 +2206,9 @@ impl JobRasters {
         None
     }
 }
-impl pm_render::compat::CompatRasters for JobRasters {
-    fn producing(&self, source: pm_protocol::snapshot::CompatSource) -> bool {
-        source == pm_protocol::snapshot::CompatSource::RasterOverride
+impl gs_render::compat::CompatRasters for JobRasters {
+    fn producing(&self, source: gs_protocol::snapshot::CompatSource) -> bool {
+        source == gs_protocol::snapshot::CompatSource::RasterOverride
     }
     fn answer(
         &self,
@@ -2216,11 +2216,11 @@ impl pm_render::compat::CompatRasters for JobRasters {
         layer: &str,
         time: f64,
         scale: f64,
-        source: pm_protocol::snapshot::CompatSource,
-        _crop: Option<pm_protocol::common::PixelRect>,
-    ) -> pm_render::compat::CompatAnswer {
-        use pm_render::compat::CompatAnswer;
-        if source != pm_protocol::snapshot::CompatSource::RasterOverride {
+        source: gs_protocol::snapshot::CompatSource,
+        _crop: Option<gs_protocol::common::PixelRect>,
+    ) -> gs_render::compat::CompatAnswer {
+        use gs_render::compat::CompatAnswer;
+        if source != gs_protocol::snapshot::CompatSource::RasterOverride {
             return CompatAnswer::Native;
         }
         let key = (
@@ -2317,10 +2317,10 @@ impl pm_render::compat::CompatRasters for JobRasters {
 /// layer failed) is never stored.
 #[allow(clippy::too_many_arguments)]
 fn fill_cache(
-    renderer: &mut pm_render::Renderer,
-    doc: Arc<pm_model::Document>,
+    renderer: &mut gs_render::Renderer,
+    doc: Arc<gs_model::Document>,
     composition: &str,
-    media: pm_export::render::MediaPaths,
+    media: gs_export::render::MediaPaths,
     fill: &crate::render_cache::CacheFill,
     gate: &ChildGate,
     cancel: &AtomicBool,
@@ -2328,7 +2328,7 @@ fn fill_cache(
     report: &mut dyn FnMut(crate::render_cache::FrameReport),
     fonts: Option<&JobFonts>,
     deferred: &AtomicU64,
-    export_request: &pm_render::RenderRequest,
+    export_request: &gs_render::RenderRequest,
 ) -> Result<PathBuf> {
     use crate::render_cache::{DISK_FULL, FrameReport, LIMIT_FULL};
     // A background fill runs at the job process's utility class, not the
@@ -2337,14 +2337,14 @@ fn fill_cache(
     // through the viewer's activity instead: a frame is granted the GPU only
     // once they have stopped playing, drawing, pressing and typing for a
     // while (the parent's grant loop), and a Play waits behind one frame.
-    let cache = pm_promedia::cache::RenderCache::open(&fill.dir, fill.quota)?;
+    let cache = gs_promedia::cache::RenderCache::open(&fill.dir, fill.quota)?;
     let scene = crate::render::Scene {
         doc: doc.clone(),
         comp: composition.to_owned(),
         media: Arc::new(media),
         content: 0,
     };
-    let size = pm_protocol::common::Size::new(fill.width, fill.height);
+    let size = gs_protocol::common::Size::new(fill.width, fill.height);
     let output = crate::policy::Output {
         width: size.width,
         height: size.height,
@@ -2352,21 +2352,21 @@ fn fill_cache(
         headroom: 1.,
         crop: None,
     };
-    let pass = pm_export::render::pass_key(2, size);
+    let pass = gs_export::render::pass_key(2, size);
     isolate_for_fill(renderer);
     // One frame drawn as `spec` asks, with its GPU time, or `None` when it
     // can't be drawn exactly (a layer failed): it is left out and the fill
     // goes on. An error (often passing: an override answer that didn't
     // come) stops the fill.
-    let render_as = |renderer: &mut pm_render::Renderer,
+    let render_as = |renderer: &mut gs_render::Renderer,
                      frame: &crate::render_cache::CacheFrame,
                      spec: crate::render::FrameSpec,
-                     request: Option<&pm_render::RenderRequest>|
-     -> Result<Option<(pm_export::render::ReadFrame, Sample)>> {
+                     request: Option<&gs_render::RenderRequest>|
+     -> Result<Option<(gs_export::render::ReadFrame, Sample)>> {
         if cancel.load(Ordering::Acquire) {
             anyhow::bail!("cancelled");
         }
-        let time = pm_protocol::common::Ticks::new(frame.ticks)?;
+        let time = gs_protocol::common::Ticks::new(frame.ticks)?;
         let request = match request {
             Some(request) => request.clone(),
             None => spec.request(&scene)?,
@@ -2375,7 +2375,7 @@ fn fill_cache(
         gate.take_waited();
         let deferred_before = deferred.load(Ordering::Acquire);
         let (started, cpu) = (std::time::Instant::now(), crate::trace::thread_cpu_ms());
-        let read = match pm_export::render::render_frame_reusing(
+        let read = match gs_export::render::render_frame_reusing(
             renderer,
             &doc,
             composition,
@@ -2387,7 +2387,7 @@ fn fill_cache(
             cancel,
         ) {
             Ok(read) => read,
-            Err(pm_export::render::JobError::Cancelled) => anyhow::bail!("cancelled"),
+            Err(gs_export::render::JobError::Cancelled) => anyhow::bail!("cancelled"),
             Err(e) => anyhow::bail!("{e}"),
         };
         let (gpu_us, submissions, untimed) = gate.take_measured();
@@ -2405,10 +2405,10 @@ fn fill_cache(
         Ok(read.failures.is_empty().then_some((read, cost)))
     };
     let time_of = |frame: &crate::render_cache::CacheFrame| {
-        pm_protocol::common::Ticks::new(frame.ticks).map_err(anyhow::Error::from)
+        gs_protocol::common::Ticks::new(frame.ticks).map_err(anyhow::Error::from)
     };
     // The exported frame (the export's own request), coded for the cache.
-    let draw = |renderer: &mut pm_render::Renderer,
+    let draw = |renderer: &mut gs_render::Renderer,
                 frame: &crate::render_cache::CacheFrame|
      -> Result<Option<Vec<u8>>> {
         let spec = crate::render::FrameSpec::exact(time_of(frame)?, output);
@@ -2426,7 +2426,7 @@ fn fill_cache(
     };
     // What the frame costs as playback draws it (its motion samples and
     // resampler), at the composition's size: whether it plays in real time.
-    let measure = |renderer: &mut pm_render::Renderer,
+    let measure = |renderer: &mut gs_render::Renderer,
                    frame: &crate::render_cache::CacheFrame|
      -> Result<Option<Sample>> {
         let spec = crate::render::FrameSpec {
@@ -2439,7 +2439,7 @@ fn fill_cache(
     };
     // A probe as playback meets it: the frame before it drawn first, so
     // programs, decoders and caches are warm, then the probe measured.
-    let probe = |renderer: &mut pm_render::Renderer,
+    let probe = |renderer: &mut gs_render::Renderer,
                  frame: &crate::render_cache::CacheFrame|
      -> Result<Option<(Sample, Sample)>> {
         let Some(cold) = measure(renderer, frame)? else {
@@ -2454,7 +2454,7 @@ fn fill_cache(
         }
         Ok(measure(renderer, frame)?.map(|warm| (cold, warm)))
     };
-    let diagnostics = std::env::var_os("PM_ENGINE_TRACE").map(|t| {
+    let diagnostics = std::env::var_os("GS_ENGINE_TRACE").map(|t| {
         let mut path = std::path::PathBuf::from(t).into_os_string();
         path.push(".fill.jsonl");
         path
@@ -2552,9 +2552,9 @@ fn fill_cache(
                 continue;
             }
             // Every file the frame looks at, in every band of it.
-            pm_render::media::note_reads();
+            gs_render::media::note_reads();
             let drawn = draw(renderer, frame);
-            let reads = pm_render::media::take_reads();
+            let reads = gs_render::media::take_reads();
             let drawn = drawn?;
             if let Some(bytes) = &drawn {
                 // The frame's key was taken from its media as the app saw
@@ -2614,7 +2614,7 @@ fn grants_whole_frames(active_at: Option<std::time::Instant>) -> bool {
 /// A fill's renderer: a layer that fails is reported, not drawn into a
 /// frame the cache would keep (the frame is refused), and a missing effect
 /// is never bypassed, though isolation turns bypassing on for the viewer.
-fn isolate_for_fill(renderer: &mut pm_render::Renderer) {
+fn isolate_for_fill(renderer: &mut gs_render::Renderer) {
     renderer.set_isolate_layers(true);
     renderer.set_bypass_missing_effects(false);
 }
@@ -2736,7 +2736,7 @@ impl ChildGate {
         std::mem::take(&mut *self.measured.lock().unwrap())
     }
 }
-impl pm_export::render::GpuGate for ChildGate {
+impl gs_export::render::GpuGate for ChildGate {
     fn admit(&self, _: u64, units: u32, cancel: &AtomicBool) -> Option<u32> {
         match self.queue_qos.load(Ordering::Acquire) {
             1 => { let _ = crate::qos::set_job_qos(crate::qos::JobQos::Default); }
@@ -2790,24 +2790,24 @@ impl pm_export::render::GpuGate for ChildGate {
 mod tests {
     use super::*;
 
-    fn answer(query: pm_text::answers::Query, face: Option<u32>) -> pm_text::answers::Answer {
-        pm_text::answers::Answer {
+    fn answer(query: gs_text::answers::Query, face: Option<u32>) -> gs_text::answers::Answer {
+        gs_text::answers::Answer {
             query,
             face,
             advance: None,
             rect: None,
         }
     }
-    fn family(name: &str) -> pm_text::answers::Query {
-        pm_text::answers::Query::Family {
+    fn family(name: &str) -> gs_text::answers::Query {
+        gs_text::answers::Query::Family {
             name: name.into(),
             weight: 400,
             italic: false,
             size: 21,
         }
     }
-    fn fallback(ch: char, primary: u32) -> pm_text::answers::Query {
-        pm_text::answers::Query::Fallback {
+    fn fallback(ch: char, primary: u32) -> gs_text::answers::Query {
+        gs_text::answers::Query::Fallback {
             weight: 400,
             italic: false,
             size: 21,
@@ -2847,7 +2847,7 @@ mod tests {
     /// A real mismatch names the character, the font and the text layer.
     #[test]
     fn a_face_mismatch_names_the_font_the_character_and_the_layer() {
-        let answers = pm_text::answers::Answers {
+        let answers = gs_text::answers::Answers {
             faces: Vec::new(),
             answers: vec![answer(family("SF Pro Text"), Some(1))],
         };
@@ -2923,7 +2923,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(300));
             permit.send(true).unwrap();
         });
-        use pm_export::render::GpuGate;
+        use gs_export::render::GpuGate;
         assert_eq!(gate.admit(0, 4, &AtomicBool::new(false)), Some(4));
         late.join().unwrap();
         let waited = gate.take_waited();
@@ -2940,27 +2940,27 @@ mod tests {
         let mut project: serde_json::Value =
             serde_json::from_str(include_str!("../tests/fixtures/shapes.json")).unwrap();
         project["layers"][0]["fx"] = serde_json::json!([{"id": "fx-gone", "type": "not-installed.effect", "on": true, "p": {}}]);
-        let doc = pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(
-                pm_model::json::parse(&project.to_string()).unwrap(),
+        let doc = gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(
+                gs_model::json::parse(&project.to_string()).unwrap(),
             )),
             1,
         );
         // Set up as the fill child sets its renderer up.
-        let mut renderer = pm_render::Renderer::headless().unwrap();
+        let mut renderer = gs_render::Renderer::headless().unwrap();
         let _ = renderer.set_document_effects(&doc, &[]);
         isolate_for_fill(&mut renderer);
-        let size = pm_protocol::common::Size::new(640, 360);
-        let request = pm_render::RenderRequest::sized(size, pm_protocol::color::Precision::Float16);
-        let time = pm_protocol::common::Ticks::new(0).unwrap();
-        let read = pm_export::render::render_frame_reusing(
+        let size = gs_protocol::common::Size::new(640, 360);
+        let request = gs_render::RenderRequest::sized(size, gs_protocol::color::Precision::Float16);
+        let time = gs_protocol::common::Ticks::new(0).unwrap();
+        let read = gs_export::render::render_frame_reusing(
             &mut renderer,
             &doc,
             "Pshapes-primitives-root",
             time,
             &request,
             &Default::default(),
-            &pm_export::render::Unrestricted,
+            &gs_export::render::Unrestricted,
             1,
             &AtomicBool::new(false),
         );
@@ -3074,7 +3074,7 @@ mod tests {
         let clips = |n: usize| {
             OfflineRefusal(
                 (0..n)
-                    .map(|i| pm_export::render::OfflineClip {
+                    .map(|i| gs_export::render::OfflineClip {
                         asset: format!("A{i}"),
                         name: format!("take {i}.mov"),
                     })
@@ -3169,7 +3169,7 @@ mod tests {
         assert_ne!(file(&a), file(&b));
         for item in [a, b] {
             match JobRasters::raster(item).unwrap() {
-                pm_render::compat::CompatAnswer::Raster(r) => assert_eq!(&r.data[..], b"expo"),
+                gs_render::compat::CompatAnswer::Raster(r) => assert_eq!(&r.data[..], b"expo"),
                 other => panic!("{other:?}"),
             }
         }
@@ -3196,7 +3196,7 @@ mod tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(1));
         assert!(matches!(
             JobRasters::raster(WireAnswer::Hidden),
-            Ok(pm_render::compat::CompatAnswer::Raster(_))
+            Ok(gs_render::compat::CompatAnswer::Raster(_))
         ));
     }
     /// An answer to a request the child never made is the parent's mistake;
@@ -3213,8 +3213,8 @@ mod tests {
     /// don't fill it, fails with the reason instead of drawing.
     #[test]
     fn a_short_answer_fails_the_layer() {
-        use pm_protocol::snapshot::CompatSource;
-        use pm_render::compat::{CompatAnswer, CompatRasters};
+        use gs_protocol::snapshot::CompatSource;
+        use gs_render::compat::{CompatAnswer, CompatRasters};
         let rasters = Arc::new(JobRasters::default());
         let parent = rasters.clone();
         let replied = std::thread::spawn(move || {

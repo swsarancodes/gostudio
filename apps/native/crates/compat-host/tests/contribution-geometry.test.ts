@@ -15,7 +15,7 @@ test("a worker style update preserves the dock bounds before the next paint", as
   const acks: any[] = [];
   let respond: ((reply: any) => void) | undefined;
   const host = Object.assign(window, {
-    PM_HOST_CONFIG: { base: "", generation: 1 },
+    GS_HOST_CONFIG: { base: "", generation: 1 },
     PMRemoteDOM: { PageApplier },
     requestAnimationFrame: (f: () => void) => frames.push(f),
     fetch: () => new Promise(resolve => { respond = resolve; }),
@@ -50,7 +50,7 @@ test("a worker style update preserves the dock bounds before the next paint", as
     host.eval(source("panel-layout.js"));
     host.eval(source("remote-dom.js"));
     const root = realm.document.createElement("section");
-    root.setAttribute("data-pm-contribution", "fixture");
+    root.setAttribute("data-gs-contribution", "fixture");
     root.style.cssText = "width:420px;overflow:auto";
     const fill = realm.document.createElement("div");
     root.append(fill);

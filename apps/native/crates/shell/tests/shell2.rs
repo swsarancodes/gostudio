@@ -1,7 +1,7 @@
 //! Shell 2 models: drag-to-dock targets, tab order, panel close/reopen, saved
 //! layouts and the multi-window session. Screen-free.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{layout::*, session::*};
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{layout::*, session::*};
 
 fn tokens() -> Tokens {
     Tokens::new(Scheme::Dark, Accessibility::default())
@@ -114,7 +114,7 @@ fn drag_to_new_edge_dock_creates_it_and_reopens_collapsed_docks() {
     assert_eq!(right.groups[0].tabs, ["assets"]);
     assert_eq!(right.groups.len(), 3);
 }
-const DEFAULT_LEFT_FOR_TEST: f32 = pm_design::workspace::DEFAULT_LEFT;
+const DEFAULT_LEFT_FOR_TEST: f32 = gs_design::workspace::DEFAULT_LEFT;
 
 #[test]
 fn tab_drop_inserts_at_index_and_same_group_reorders() {
@@ -306,7 +306,7 @@ fn session_restores_one_window_per_tab_group_and_respects_close_windows_on_quit(
     s.upsert(moved);
     assert_eq!(s.windows.len(), 3);
     assert_eq!(s.windows[1].workspace, "edit");
-    let path = std::env::temp_dir().join(format!("pm-shell2-session-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("gs-shell2-session-{}.json", std::process::id()));
     s.save(&path).unwrap();
     assert_eq!(Session::load(&path).unwrap(), s);
     std::fs::write(&path, br#"{"version":2,"windows":[]}"#).unwrap();
@@ -351,7 +351,7 @@ fn restored_frames_are_sane_and_on_screen() {
 
 #[test]
 fn display_only_menu_items_carry_the_old_apps_registry_shortcuts() {
-    use pm_shell::{keyboard::shipped, menu};
+    use gs_shell::{keyboard::shipped, menu};
     let registry = shipped();
     let mut items: Vec<menu::Item> = menu::menus()
         .into_iter()
@@ -407,7 +407,7 @@ fn display_only_menu_items_carry_the_old_apps_registry_shortcuts() {
 
 #[test]
 fn accelerators_map_special_keys_and_render_glyphs() {
-    use pm_shell::menu::{accelerator, glyphs};
+    use gs_shell::menu::{accelerator, glyphs};
     assert_eq!(
         accelerator("Command+Shift+H"),
         ("h".into(), (1 << 20) | (1 << 17))
@@ -432,7 +432,7 @@ fn accelerators_map_special_keys_and_render_glyphs() {
 
 #[test]
 fn palette_ranks_prefix_word_substring_then_subsequence() {
-    use pm_shell::transient::{Choice, Picker, rank};
+    use gs_shell::transient::{Choice, Picker, rank};
     let c = |l: &str, cmd: &str| Choice {
         label: l.into(),
         command: cmd.into(),
@@ -468,7 +468,7 @@ fn the_project_menu_holds_every_project_job_and_names_recent_projects() {
     let recent: Vec<(String, String)> = (0..8)
         .map(|i| (format!("id{i}"), format!("Film {i}")))
         .collect();
-    let entries = pm_shell::project_menu_entries("Film 1", &recent);
+    let entries = gs_shell::project_menu_entries("Film 1", &recent);
     let labels: Vec<&str> = entries.iter().map(|e| e.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -482,6 +482,6 @@ fn the_project_menu_holds_every_project_job_and_names_recent_projects() {
     assert_eq!(entries[7].command, "openRecentProject:id2");
     assert_eq!(entries.last().unwrap().command, "closeProject");
     // No recent projects: no Recent heading.
-    let bare = pm_shell::project_menu_entries("Film", &[]);
+    let bare = gs_shell::project_menu_entries("Film", &[]);
     assert!(bare.iter().all(|e| e.label != "Recent"));
 }

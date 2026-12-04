@@ -42,11 +42,11 @@ pub fn configure_layer(
     unsafe {
         let p = layer.as_ptr() as *mut AnyObject;
         disable_layer_actions(p);
-        // Diagnostics: PM_FIX_LAYER_EDR=0 asks for SDR composition;
-        // PM_FIX_LAYER_DRAWABLES=N changes the drawable queue depth.
-        let edr = pm_media::decode::diag::knob("PM_FIX_LAYER_EDR") != Some(0);
+        // Diagnostics: GS_FIX_LAYER_EDR=0 asks for SDR composition;
+        // GS_FIX_LAYER_DRAWABLES=N changes the drawable queue depth.
+        let edr = gs_media::decode::diag::knob("GS_FIX_LAYER_EDR") != Some(0);
         let _: () = msg_send![p,setWantsExtendedDynamicRangeContent:edr];
-        let drawables = pm_media::decode::diag::knob("PM_FIX_LAYER_DRAWABLES")
+        let drawables = gs_media::decode::diag::knob("GS_FIX_LAYER_DRAWABLES")
             .filter(|n| (2..=3).contains(n))
             .unwrap_or(3);
         let _: () = msg_send![p,setMaximumDrawableCount:drawables];
@@ -87,9 +87,9 @@ impl PlaybackLayers {
     pub fn update(
         &self,
         _: MainThreadMarker,
-        clock: &pm_protocol::clock::ClockSample,
-        at: pm_protocol::common::HostMicros,
-        rate: pm_time::Rate,
+        clock: &gs_protocol::clock::ClockSample,
+        at: gs_protocol::common::HostMicros,
+        rate: gs_time::Rate,
         fraction: f64,
         levels: [f64; 2],
     ) -> Result<()> {
@@ -98,7 +98,7 @@ impl PlaybackLayers {
             "invalid layer feed"
         );
         let ticks = clock.media_time_at(at).get();
-        let label = pm_time::timecode::TimecodeFormat::for_rate(rate).format(rate.frame_of(ticks));
+        let label = gs_time::timecode::TimecodeFormat::for_rate(rate).format(rate.frame_of(ticks));
         unsafe {
             let _: () = msg_send![class!(CATransaction), begin];
             let _: () = msg_send![class!(CATransaction),setDisableActions:true];

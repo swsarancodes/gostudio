@@ -7,9 +7,9 @@
 //! registered for this process only (nothing is installed) and unregistered
 //! again.
 
-use pm_engine_service::*;
-use pm_promedia::cache::BarState;
-use pm_protocol::common::TICKS_PER_SECOND;
+use gs_engine_service::*;
+use gs_promedia::cache::BarState;
+use gs_protocol::common::TICKS_PER_SECOND;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 const FAMILY: &str = "Recorder Test";
 
 fn main() {
-    let broker = pm_text::host::FontBroker::new();
+    let broker = gs_text::host::FontBroker::new();
     // The loop below answers asks every few milliseconds.
     broker.set_wake(Arc::new(|| {}));
-    let mut fonts = pm_text::host::FontService::new().expect("the main thread's font service");
+    let mut fonts = gs_text::host::FontService::new().expect("the main thread's font service");
     let scenario = std::thread::Builder::new()
         .name("scenario".into())
         .spawn({
@@ -32,7 +32,7 @@ fn main() {
     while !scenario.is_finished() {
         let until = objc2_foundation::NSDate::dateWithTimeIntervalSinceNow(0.005);
         objc2_foundation::NSRunLoop::mainRunLoop().runUntilDate(&until);
-        pm_text::host::serve(&mut fonts, broker.take_asks());
+        gs_text::host::serve(&mut fonts, broker.take_asks());
         std::thread::sleep(Duration::from_millis(1));
     }
     if scenario.join().is_err() {
@@ -56,18 +56,18 @@ fn snapshot() -> Snapshot {
              "scale.x":{"v":100,"kf":[],"expr":null},"scale.y":{"v":100,"kf":[],"expr":null},
              "opacity":{"v":100,"kf":[],"expr":null}},"fx":[],"masks":[]
     }]);
-    let project = pm_model::json::parse(&project.to_string()).unwrap();
+    let project = gs_model::json::parse(&project.to_string()).unwrap();
     #[cfg(feature = "kernel")]
     {
-        pm_kernel::document::DocumentStore::new_untitled(project).snapshot()
+        gs_kernel::document::DocumentStore::new_untitled(project).snapshot()
     }
     #[cfg(not(feature = "kernel"))]
     {
         Snapshot {
             doc_id: 1,
             revision: 1,
-            document: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(project)),
+            document: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(project)),
                 1,
             )),
         }
@@ -109,12 +109,12 @@ fn settled(
     viewer: &Viewer,
     scope: &async_channel::Receiver<ScopeResult>,
     ticks: i64,
-) -> (FrameReport, pm_render::scopes::ScopeFrame) {
+) -> (FrameReport, gs_render::scopes::ScopeFrame) {
     while scope.try_recv().is_ok() {}
     viewer
-        .command(pm_protocol::clock::TransportCommand::Seek {
-            time: pm_protocol::common::Ticks::new(ticks).unwrap(),
-            mode: pm_protocol::clock::SeekMode::Exact,
+        .command(gs_protocol::clock::TransportCommand::Seek {
+            time: gs_protocol::common::Ticks::new(ticks).unwrap(),
+            mode: gs_protocol::clock::SeekMode::Exact,
         })
         .unwrap();
     let (mut last, mut heard) = (None, Instant::now());
@@ -137,12 +137,12 @@ fn settled(
 /// why the export failed. `fonts` changes the request the app would send.
 fn exported(
     to: &Path,
-    fonts: impl FnOnce(&mut pm_text::system_fonts::Inventory),
+    fonts: impl FnOnce(&mut gs_text::system_fonts::Inventory),
 ) -> Result<Vec<u8>, String> {
-    use pm_protocol::priority::JobState;
+    use gs_protocol::priority::JobState;
     let mut request = export_request(to);
     fonts(request.fonts.as_mut().expect("an export names its fonts"));
-    let exe = Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     let status = jobs::ExportHandle::start(exe, request)
         .unwrap()
         .wait()
@@ -160,7 +160,7 @@ fn exported(
 
 /// The app's request for the composition's first frame as a PNG in `to`.
 fn export_request(to: &Path) -> jobs::ExportRequest {
-    use pm_protocol::{
+    use gs_protocol::{
         color::{OutputColor, Precision},
         common::{FrameRate, SessionId, Size, TickRange, Ticks},
         priority::{AlphaOutput, ExportFormat, ExportSettings, JobSpec, QualityTier},
@@ -224,7 +224,7 @@ fn rewritten_in_place(font: &Path) {
 /// again with the installed font. Removing the font brings the first state
 /// back: its frames are rendered again and its picture is the first one.
 fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
-    broker: pm_text::host::FontBroker,
+    broker: gs_text::host::FontBroker,
 ) {
     let dir = tempfile::tempdir().unwrap();
     let font = dir.path().join("probe.ttf");
@@ -234,8 +234,8 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     )
     .unwrap();
     let service = EngineService::start_with_fonts(
-        pm_gpu::Gpu::new("font-change-test").unwrap(),
-        pm_render::text::host::RenderFonts::new(broker),
+        gs_gpu::Gpu::new("font-change-test").unwrap(),
+        gs_render::text::host::RenderFonts::new(broker),
         None,
     )
     .unwrap();
@@ -256,7 +256,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(3 * TICKS_PER_SECOND),
             audio: false,
         })
@@ -268,7 +268,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     );
     let exported_fallback = exported(&dir.path().join("fallback"), |_| {}).unwrap();
     // Frames 30 to 32 rendered by the fill child.
-    let exe = Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     eventually("the scene is observed and the fill starts", || {
         disk.start_fill(1., 1.1, exe, jobs::Activity::default(), |_| {})
             .is_ok()
@@ -285,7 +285,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     };
     assert!(rendered(), "{:?}", disk.bars());
 
-    pm_text::system_fonts::register_for_process(&font).unwrap();
+    gs_text::system_fonts::register_for_process(&font).unwrap();
     eventually("the frames rendered with the fallback are retired", || {
         !rendered()
     });
@@ -307,7 +307,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
         exported(&dir.path().join("unmatched"), |fonts| {
             fonts.0.push((
                 dir.path().join("gone.ttf"),
-                pm_text::file_version::FileVersion {
+                gs_text::file_version::FileVersion {
                     len: 1,
                     ..Default::default()
                 },
@@ -341,7 +341,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     // is the picture the viewer draws.
     let (frames, scope) = async_channel::bounded(1);
     viewer
-        .scopes(Some((pm_render::scopes::ScopeConfig::PANEL, frames)))
+        .scopes(Some((gs_render::scopes::ScopeConfig::PANEL, frames)))
         .unwrap();
     let frame = |n: i64| n * TICKS_PER_SECOND / 30;
     let (report, drawn) = settled(&viewer, &scope, frame(31));
@@ -383,7 +383,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     let waiting = jobs::Activity::default();
     waiting.set(true);
     fill(2., 2.1, waiting.clone());
-    pm_text::system_fonts::unregister_for_process(&font).unwrap();
+    gs_text::system_fonts::unregister_for_process(&font).unwrap();
     eventually("the viewer draws without the font", || {
         picture(&viewer) == fallback
     });
@@ -392,7 +392,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
         !disk.bars().running && disk.bars().error.is_some()
     });
     assert_eq!(disk.bars().error.as_deref(), Some(jobs::FONTS_CHANGED));
-    pm_text::system_fonts::register_for_process(&font).unwrap();
+    gs_text::system_fonts::register_for_process(&font).unwrap();
     eventually("the viewer draws with the font again", || {
         picture(&viewer) == installed
     });
@@ -410,7 +410,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
     // lists nothing (a frame's check costs one look per font file read,
     // not one per installed font), and a font removed and installed again
     // in between does not pass, though the list is as it was.
-    use pm_text::system_fonts;
+    use gs_text::system_fonts;
     let asked = system_fonts::Inventory::current();
     let fence = system_fonts::Fence::new(&asked);
     let listed = system_fonts::listings();
@@ -492,7 +492,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
             status.error.map(|e| e.message).unwrap_or_default()
         ),
         (
-            pm_protocol::priority::JobState::Failed,
+            gs_protocol::priority::JobState::Failed,
             jobs::FONTS_CHANGED.to_owned()
         ),
         "an export delivered frames drawn after its font file was rewritten"
@@ -508,7 +508,7 @@ fn a_font_installed_while_a_project_is_open_retires_its_rendered_frames(
         read_as(&font).is_some_and(|version| version != before)
     });
 
-    pm_text::system_fonts::unregister_for_process(&font).unwrap();
+    gs_text::system_fonts::unregister_for_process(&font).unwrap();
     eventually("the first state's frames are this state's again", rendered);
     assert_eq!(
         picture(&viewer),

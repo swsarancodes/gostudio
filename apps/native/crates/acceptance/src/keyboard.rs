@@ -1,5 +1,5 @@
 //! Linux can exercise the actual shell's pure resolver without linking the
-//! macOS-only pm-shell crate. This compiles its source in place, never a copy or
+//! macOS-only gs-shell crate. This compiles its source in place, never a copy or
 //! alternative dispatcher. Command effects and AppKit focus still need macOS.
 #[path = "../../shell/src/keyboard.rs"]
 pub mod production;

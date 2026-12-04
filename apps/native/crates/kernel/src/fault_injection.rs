@@ -48,7 +48,7 @@ mod armed {
         CURRENT.with(|c| *c.borrow_mut() = project.map(str::to_owned));
     }
 
-    /// `PM_KERNEL_INJECT=<Stage>:<n>` (feature builds only, for checking a
+    /// `GS_KERNEL_INJECT=<Stage>:<n>` (feature builds only, for checking a
     /// running app): the n-th call on any project that reaches the stage
     /// panics, once.
     fn from_env(stage: Stage) -> bool {
@@ -56,7 +56,7 @@ mod armed {
         use std::sync::atomic::{AtomicU32, Ordering};
         static PLAN: OnceLock<Option<(String, AtomicU32)>> = OnceLock::new();
         let Some((name, left)) = PLAN.get_or_init(|| {
-            let v = std::env::var("PM_KERNEL_INJECT").ok()?;
+            let v = std::env::var("GS_KERNEL_INJECT").ok()?;
             let (name, n) = v.split_once(':')?;
             Some((name.to_owned(), AtomicU32::new(n.parse().ok()?)))
         }) else {

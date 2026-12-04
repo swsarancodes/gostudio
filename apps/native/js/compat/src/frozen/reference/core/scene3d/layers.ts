@@ -2,7 +2,7 @@
 import { objectSchema, lightSchema, cameraSchema, environmentSchema, parseScene, validateSceneChannel, type Scene3D } from './schema';
 
 export const LAYER3D_DEFINITIONS = {
-  object: 'powermove.3d.object', light: 'powermove.3d.light', camera: 'powermove.3d.camera'
+  object: 'gostudio.3d.object', light: 'gostudio.3d.light', camera: 'gostudio.3d.camera'
 } as const;
 export type Layer3DRole = keyof typeof LAYER3D_DEFINITIONS;
 export function layer3DRole(layer: any): Layer3DRole|null {
@@ -10,10 +10,10 @@ export function layer3DRole(layer: any): Layer3DRole|null {
 }
 /** Model groups use the same world coordinates as their contents. Mixed artwork
  * groups retain the composition's existing 2D interaction. */
-export function isModelGroup(PM:any,layer:any):boolean {
+export function isModelGroup(GS:any,layer:any):boolean {
   if(layer?.type!=='group')return false;
-  const members=(PM.curComp?.() || PM.proj)?.layers?.filter((child:any)=>child.type!=='group' && child.type!=='audio'
-    && (PM.groupAncestors?.(child) || []).some((group:any)=>group.id===layer.id)) || [];
+  const members=(GS.curComp?.() || GS.proj)?.layers?.filter((child:any)=>child.type!=='group' && child.type!=='audio'
+    && (GS.groupAncestors?.(child) || []).some((group:any)=>group.id===layer.id)) || [];
   return members.length>0 && members.every((child:any)=>!!layer3DRole(child));
 }
 export const TRANSFORM_PATHS: Record<string,string> = {x:'position.x',y:'position.y',z:'position.z',rx:'rotation.x',ry:'rotation.y',rz:'rotation',sx:'scale.x',sy:'scale.y',sz:'scale.z'};
@@ -85,12 +85,12 @@ export function layer3DAssetIds(layer:any):string[] {
 }
 
 /** Assemble a transient world for rendering; there is no scene container in project data. */
-export function compositionScene(PM:any,time=PM.time || 0, composition=PM.curComp?.() || PM.proj):Scene3D {
+export function compositionScene(GS:any,time=GS.time || 0, composition=GS.curComp?.() || GS.proj):Scene3D {
   const layers=(composition?.layers || []).filter((l:any)=>layer3DRole(l));
-  const active=(layer:any)=>PM.active?PM.active(layer,time):layer.on!==false;
+  const active=(layer:any)=>GS.active?GS.active(layer,time):layer.on!==false;
   const ev=(layer:any,prop:any,path:string)=>{
     try{
-      const value=PM.evP?PM.evP(layer,prop,time,path):prop.v;
+      const value=GS.evP?GS.evP(layer,prop,time,path):prop.v;
       if(typeof value!==typeof prop.v || typeof value==='number' && !Number.isFinite(value))return prop.v;
       validateSceneChannel(path,value);return value;
     }catch{return prop.v;}

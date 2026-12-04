@@ -23,7 +23,7 @@ export interface PanelProps {
   /** Properties shares the stack without the standalone panel chrome. */
   embedded?: boolean;
   controller: EffectsController;
-  /** Must be resolved from pm-design Tokens.metrics.row by the native worker. */
+  /** Must be resolved from gs-design Tokens.metrics.row by the native worker. */
   rowHeight: number;
   increaseContrast?: boolean;
   reduceMotion?: boolean;
@@ -115,8 +115,8 @@ export function EffectControls(props: PanelProps) {
     // accidentally address a same-named effect in another project/layer.
     const id = drag?.id;
     const definition =
-      typeof data?.["application/x-powermove-effect-definition"] === "string"
-        ? (data["application/x-powermove-effect-definition"] as string)
+      typeof data?.["application/x-gostudio-effect-definition"] === "string"
+        ? (data["application/x-gostudio-effect-definition"] as string)
         : undefined;
     if (id || definition || drag?.id) {
       e.stopPropagation();
@@ -172,7 +172,7 @@ export function EffectControls(props: PanelProps) {
         <div
           role="group"
           label={PANEL_TITLE}
-          data-pm-slot="header"
+          data-gs-slot="header"
           style={{
             display: "flex",
             flexDirection: "row",

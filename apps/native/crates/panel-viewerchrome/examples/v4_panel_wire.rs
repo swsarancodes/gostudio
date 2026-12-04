@@ -1,6 +1,6 @@
 //! Test-only Linux replay through the real six-op, token and AccessKit validators.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel, focus_order},
 };

@@ -1,10 +1,10 @@
 // @ts-nocheck: verbatim reference source (scripts/freeze-reference.ts)
 import { EditGesture, type EditBinding } from './gesture';
-import type { PowermoveAPI } from '../kernel/api';
+import type { GoStudioAPI } from '../kernel/api';
 
 /** One drag is one undo step. Escape, pointer cancellation and unmount restore it. */
 export function visualDrag(node: HTMLElement, options: {
-  api: PowermoveAPI; edit: EditBinding; get: () => unknown;
+  api: GoStudioAPI; edit: EditBinding; get: () => unknown;
   value: (event: PointerEvent, bounds: DOMRect) => unknown;
   bounds?: (node: HTMLElement) => DOMRect;
 }) {

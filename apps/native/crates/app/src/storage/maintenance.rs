@@ -67,7 +67,7 @@ pub(super) const CATEGORIES: &[Category] = &[
     Category {
         id: "cache",
         title: "Media Cache",
-        detail: "Powermove can rebuild these media copies and previews.",
+        detail: "goStudio can rebuild these media copies and previews.",
         paths: &[
             "media-cache",
             "caches/thumbnails",
@@ -100,7 +100,7 @@ pub(super) const CATEGORIES: &[Category] = &[
     Category {
         id: "migration",
         title: "Migration Snapshots",
-        detail: "Finished imports can leave old snapshots. Powermove keeps the ones it still needs.",
+        detail: "Finished imports can leave old snapshots. goStudio keeps the ones it still needs.",
         paths: &["first-launch-checkpoint", "first-launch-deltas"],
         bucket: Bucket::Migration,
     },
@@ -265,7 +265,7 @@ fn clean_logs(
     now: SystemTime,
     idle: &impl Fn() -> bool,
 ) -> io::Result<u64> {
-    let quiet = || idle() && !pm_agents::launch::grants::any_live();
+    let quiet = || idle() && !gs_agents::launch::grants::any_live();
     let mut list = Vec::new();
     for folder in folders {
         if let Some(root) = owned_dir(profile, folder) {
@@ -410,7 +410,7 @@ fn clean_mcp(
                 .or_insert(modified);
         }
     }
-    let can_clean_dups = manual && !pm_agents::launch::grants::any_live();
+    let can_clean_dups = manual && !gs_agents::launch::grants::any_live();
     let mut runs = Vec::new();
     for (id, time) in run_times {
         if !idle() {
@@ -425,7 +425,7 @@ fn clean_mcp(
             format!("mcp-archives/{id}/workspace"),
         ] {
             if let Some(inputs) = owned_dir(profile, &format!("{workspace}/inputs"))
-                && let Some(file) = File::read(inputs.join("powermove-project.json"))
+                && let Some(file) = File::read(inputs.join("gostudio-project.json"))
             {
                 run_files.push(file);
             }
@@ -500,13 +500,13 @@ pub(super) fn clean_with_manual(
         }
         let manual = manual_buckets.contains(&category.bucket);
         let bytes = match category.bucket {
-            Bucket::Backups => pm_kernel::project_io::tidy_backups(
+            Bucket::Backups => gs_kernel::project_io::tidy_backups(
                 &profile.join("backups"),
                 now,
                 if manual { 0 } else { BACKUP_LIMIT },
                 idle,
             )?,
-            Bucket::Journals => pm_kernel::journal::tidy_discarded(
+            Bucket::Journals => gs_kernel::journal::tidy_discarded(
                 &profile.join("journals"),
                 now,
                 if manual { 0 } else { JOURNAL_LIMIT },
@@ -524,9 +524,9 @@ pub(super) fn clean_with_manual(
             Bucket::Recovery => clean_recovery(profile, manual, now, idle)?,
             Bucket::Migration => {
                 if manual {
-                    pm_first_launch::later::tidy_superseded_now(profile, now, idle)?
+                    gs_first_launch::later::tidy_superseded_now(profile, now, idle)?
                 } else {
-                    pm_first_launch::later::tidy_superseded(profile, now, idle)?
+                    gs_first_launch::later::tidy_superseded(profile, now, idle)?
                 }
             }
             Bucket::Codex | Bucket::Claude => clean_logs(
@@ -581,7 +581,7 @@ fn clean_history(
         };
         if let Some(root) = owned_dir(profile, history) {
             freed =
-                freed.saturating_add(pm_mcp::extensions::tidy_history(&root, now, limit, idle)?);
+                freed.saturating_add(gs_mcp::extensions::tidy_history(&root, now, limit, idle)?);
         }
     }
     Ok(freed)
@@ -596,7 +596,7 @@ fn clean_recovery(
     let Some(root) = owned_dir(profile, "recovery-files") else {
         return Ok(0);
     };
-    // Published PMVs can be the only backing for a library project or an
+    // Published GSVs can be the only backing for a library project or an
     // embedded asset. This pass retires only interrupted atomic staging.
     let min_age = if manual {
         Duration::from_secs(300)
@@ -609,7 +609,7 @@ fn clean_recovery(
             break;
         }
         let name = entry.file_name();
-        if pm_kernel::project_io::is_recovery_stage(&name)
+        if gs_kernel::project_io::is_recovery_stage(&name)
             && let Some(file) = File::read(entry.path())
             && (manual || file.len() == 0)
             && file.age(now) >= min_age
@@ -719,7 +719,7 @@ mod tests {
 
     #[test]
     fn profile_hygiene_bloated_fixture() {
-        let Some(path) = std::env::var_os("PM_HYGIENE_PROFILE") else {
+        let Some(path) = std::env::var_os("GS_HYGIENE_PROFILE") else {
             return;
         };
         let root = PathBuf::from(path);
@@ -731,17 +731,17 @@ mod tests {
         let selected = CATEGORIES.iter().map(|category| category.bucket).collect();
         let worker_root = root.clone();
         let freed = std::thread::spawn(move || {
-            let mut kernel = pm_kernel::Kernel::new(Default::default());
+            let mut kernel = gs_kernel::Kernel::new(Default::default());
             let reply = kernel
-                .shell(pm_kernel::session::ShellCall::AttachLibrary {
+                .shell(gs_kernel::session::ShellCall::AttachLibrary {
                     profile: worker_root.clone(),
-                    format: pm_kernel::persistence::DiskFormat::V1_2,
+                    format: gs_kernel::persistence::DiskFormat::V1_2,
                     electron_profile: None,
                 })
                 .unwrap();
             assert!(matches!(
                 reply,
-                pm_kernel::session::ShellReply::Library(pm_kernel::locks::OpenDecision::Writable)
+                gs_kernel::session::ShellReply::Library(gs_kernel::locks::OpenDecision::Writable)
             ));
             assert_eq!(
                 kernel.state().settings["ext.synthetic-113"]
@@ -781,7 +781,7 @@ mod tests {
             "Media Store/keep.mov",
             "Media Storage/Originals/keep.mov",
             "mcp-archives/mcp-run0000219/workspace/artifacts/keep.mov",
-            "recovery-files/recovery-embedded.pmv",
+            "recovery-files/recovery-embedded.gsv",
             "first-launch-checkpoint/checkpoint.json",
         ] {
             assert!(root.join(path).is_file(), "keeper {path} disappeared");
@@ -789,7 +789,7 @@ mod tests {
         assert!(
             !root
                 .join(
-                    "recovery-files/.recovery-orphan.pmv.50000000-4000-4000-8000-000000000000.tmp"
+                    "recovery-files/.recovery-orphan.gsv.50000000-4000-4000-8000-000000000000.tmp"
                 )
                 .exists()
         );
@@ -816,7 +816,7 @@ mod tests {
                 .exists()
         );
         assert!(root.join("first-launch-deltas/bbbbbbbbbbbbbbbb-bbbbbbbbbbbbbbbb-bbbbbbbbbbbbbbbb/checkpoint.json").is_file());
-        assert!(root.join("recovery-files/recovery-orphan.pmv").is_file());
+        assert!(root.join("recovery-files/recovery-orphan.gsv").is_file());
     }
 
     #[test]
@@ -838,7 +838,7 @@ mod tests {
         fs::create_dir_all(run.join("api/v3")).unwrap();
         fs::create_dir_all(run.join("extensions/rotoscope")).unwrap();
         fs::create_dir_all(run.join("artifacts")).unwrap();
-        let proj = run.join("inputs/powermove-project.json");
+        let proj = run.join("inputs/gostudio-project.json");
         let builtin = run.join("api/builtin-effects.json");
         let docs = run.join("api/v3/EXTENSIONS.md");
         let dup_ext = run.join("extensions/rotoscope/weights.bin");
@@ -958,9 +958,9 @@ mod tests {
         let root = dir.path();
         let rec = root.join("recovery-files");
         fs::create_dir_all(&rec).unwrap();
-        let pmv = rec.join("project.pmv");
-        let stale_stage = rec.join(".project.pmv.50000000-4000-4000-8000-000000000000.tmp");
-        fs::write(&pmv, vec![1u8; 16_384]).unwrap();
+        let gsv = rec.join("project.gsv");
+        let stale_stage = rec.join(".project.gsv.50000000-4000-4000-8000-000000000000.tmp");
+        fs::write(&gsv, vec![1u8; 16_384]).unwrap();
         fs::write(&stale_stage, vec![2u8; 16_384]).unwrap();
         let old = SystemTime::now() - Duration::from_secs(600);
         fs::File::open(&stale_stage)
@@ -986,6 +986,6 @@ mod tests {
 
         assert!(freed[&Bucket::Recovery] > 0);
         assert!(!stale_stage.exists());
-        assert!(pmv.is_file(), "backing recovery .pmv must never be deleted");
+        assert!(gsv.is_file(), "backing recovery .gsv must never be deleted");
     }
 }

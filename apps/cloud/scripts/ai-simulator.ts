@@ -1,4 +1,4 @@
-/* A local stand-in for the OpenAI Responses API and the Anthropic Messages API, so Aero runs with no provider keys.
+/* A local stand-in for the OpenAI Responses API and the Anthropic Messages API, so goStudio Agent runs with no provider keys.
    It streams a canned reply in each provider's own SSE format: summarized reasoning (with a signature or an encrypted
    item), text, and a call to the first tool when the request offers tools and the newest message is not a tool result.
    Usage is reported like the real APIs, cache included: the first request of a thread writes the cache (Anthropic) and
@@ -8,7 +8,7 @@
    mid-stream, a stream cut off before its usage).
 
    bun scripts/ai-simulator.ts [--port 4010]
-   AERO_OPENAI_BASE_URL=http://localhost:4010/openai/v1  AERO_ANTHROPIC_BASE_URL=http://localhost:4010/anthropic/v1 */
+   GOAGENT_OPENAI_BASE_URL=http://localhost:4010/openai/v1  GOAGENT_ANTHROPIC_BASE_URL=http://localhost:4010/anthropic/v1 */
 
 export interface SimulatorRequest { provider: 'openai' | 'anthropic'; body: Record<string, any>; headers: Record<string, string> }
 /** One scripted reply. `usage` is the provider's own usage JSON: Anthropic's `start` (message_start) and `delta`
@@ -223,6 +223,6 @@ if (import.meta.main) {
   const portFlag = process.argv.indexOf('--port');
   const simulator = startAiSimulator({ port: portFlag > 0 ? Number(process.argv[portFlag + 1]) : 4010 });
   console.log(`AI simulator on ${simulator.url}`);
-  console.log(`AERO_OPENAI_BASE_URL=${simulator.url}/openai/v1`);
-  console.log(`AERO_ANTHROPIC_BASE_URL=${simulator.url}/anthropic/v1`);
+  console.log(`GOAGENT_OPENAI_BASE_URL=${simulator.url}/openai/v1`);
+  console.log(`GOAGENT_ANTHROPIC_BASE_URL=${simulator.url}/anthropic/v1`);
 }

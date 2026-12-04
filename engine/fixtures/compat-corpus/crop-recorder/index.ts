@@ -1,10 +1,10 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 type Raster = (layer: any, scale?: number, time?: number, uploaded?: unknown, crop?: unknown) => any;
 
 // A pass-through wrapper that records what the compositor asks of the
 // raster service: each layer's density and crop window.
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   const w = window as any;
   w.__crops = [] as Array<{ layer: string; scale: number; time?: number; crop: unknown }>;
   api.events.on('extensions:ready', () => install());

@@ -1,9 +1,9 @@
 //! View › Render Selection, Keep Rendered and Delete Rendered Frames: the
-//! disk render cache's commands (`pm_engine_service::render_cache`). A
+//! disk render cache's commands (`gs_engine_service::render_cache`). A
 //! Render Selection is a Background Tasks row with frame progress and Cancel.
 use crate::session::Controller;
 use gpui::Context;
-use pm_promedia::tasks::{ProgressUnit, TaskKind, TaskSpec, TaskState};
+use gs_promedia::tasks::{ProgressUnit, TaskKind, TaskSpec, TaskState};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -51,7 +51,7 @@ impl Settling {
 fn wait_step(
     asked: &Asked,
     now: Option<&Asked>,
-    resources: &pm_engine_service::resources::ResourceSnapshot,
+    resources: &gs_engine_service::resources::ResourceSnapshot,
     observed: bool,
     settled_for: Option<Duration>,
 ) -> Wait {
@@ -73,12 +73,12 @@ fn wait_step(
 }
 
 /// The engine's render cache, for the timeline's render bar.
-static DISK: OnceLock<pm_engine_service::render_cache::DiskFrames> = OnceLock::new();
+static DISK: OnceLock<gs_engine_service::render_cache::DiskFrames> = OnceLock::new();
 /// Timelines waiting for the render bar to change.
 static WATCHERS: Mutex<Vec<async_channel::Sender<()>>> = Mutex::new(Vec::new());
 
 /// The session's engine cache; its changes wake every [`watch`]er.
-pub(crate) fn install(disk: pm_engine_service::render_cache::DiskFrames) {
+pub(crate) fn install(disk: gs_engine_service::render_cache::DiskFrames) {
     disk.set_notify(Some(std::sync::Arc::new(|| {
         WATCHERS
             .lock()
@@ -92,7 +92,7 @@ pub(crate) fn install(disk: pm_engine_service::render_cache::DiskFrames) {
 /// overrides answered by the window whose document it renders, and none
 /// while an export renders. Each window calls it; the first host stays.
 pub(crate) fn serve_background(
-    engine: &pm_engine_service::EngineService,
+    engine: &gs_engine_service::EngineService,
     windows: crate::raster_overrides::OverrideWindows,
 ) {
     // Unit tests' executables are not the app and render no jobs.
@@ -103,14 +103,14 @@ pub(crate) fn serve_background(
         return;
     };
     engine.render_cache().set_background_host(Some(
-        pm_engine_service::render_cache::BackgroundHost {
+        gs_engine_service::render_cache::BackgroundHost {
             executable,
             pin: std::sync::Arc::new(move |doc_id, session| {
                 if let Some(jobs) = windows.of(doc_id) {
                     jobs.pin_current(session);
                 }
             }),
-            busy: std::sync::Arc::new(pm_engine_service::jobs::exports_running),
+            busy: std::sync::Arc::new(gs_engine_service::jobs::exports_running),
         },
     ));
 }
@@ -132,8 +132,8 @@ pub(crate) fn background_paused_note() -> Option<String> {
 
 /// The render bar of `composition` (`None`: the open root composition), as
 /// the timeline paints it.
-pub(crate) fn bars(composition: Option<&str>) -> Vec<pm_panel_timeline::render::Bar> {
-    use pm_panel_timeline::render::{Bar, BarState};
+pub(crate) fn bars(composition: Option<&str>) -> Vec<gs_panel_timeline::render::Bar> {
+    use gs_panel_timeline::render::{Bar, BarState};
     let Some(bars) = DISK.get().map(|d| d.bars()) else {
         return vec![];
     };
@@ -146,10 +146,10 @@ pub(crate) fn bars(composition: Option<&str>) -> Vec<pm_panel_timeline::render::
             from,
             to,
             state: match state {
-                pm_promedia::cache::BarState::Missing => BarState::Missing,
-                pm_promedia::cache::BarState::Rendering => BarState::Rendering,
-                pm_promedia::cache::BarState::Rendered => BarState::Rendered,
-                pm_promedia::cache::BarState::Kept => BarState::Kept,
+                gs_promedia::cache::BarState::Missing => BarState::Missing,
+                gs_promedia::cache::BarState::Rendering => BarState::Rendering,
+                gs_promedia::cache::BarState::Rendered => BarState::Rendered,
+                gs_promedia::cache::BarState::Kept => BarState::Kept,
             },
         })
         .collect()
@@ -161,11 +161,11 @@ impl Controller {
     fn render_range(&self) -> Option<(f64, f64)> {
         let p = self.published.as_ref()?;
         let root = p.snapshot.root()?;
-        let comp = pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())?;
-        let number = |n: Option<&pm_model::Node>| n.and_then(|n| n.to_value().as_f64());
+        let comp = gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())?;
+        let number = |n: Option<&gs_model::Node>| n.and_then(|n| n.to_value().as_f64());
         let duration = number(comp.get("dur")).unwrap_or(0.);
         if let Some(id) = &self.selected
-            && let Some(layer) = pm_kernel::model::layers_of(comp)
+            && let Some(layer) = gs_kernel::model::layers_of(comp)
                 .find(|l| l.get("id").and_then(crate::node_string) == Some(id.as_str()))
         {
             let from = number(layer.get("from")).unwrap_or(0.);
@@ -194,7 +194,7 @@ impl Controller {
         self.published.as_ref().is_some_and(|p| {
             self.engine
                 .render_cache()
-                .observed(pm_engine_service::render_cache::Observation {
+                .observed(gs_engine_service::render_cache::Observation {
                     doc_id: asked.doc_id,
                     revision: p.snapshot.revision,
                     comp: &asked.composition,
@@ -300,7 +300,7 @@ impl Controller {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             // Its overrides answer from the window's publication, whatever is
             // edited meanwhile.
-            let of = pm_engine_service::render_cache::Observation {
+            let of = gs_engine_service::render_cache::Observation {
                 doc_id: asked.doc_id,
                 revision,
                 comp: &asked.composition,
@@ -416,7 +416,7 @@ fn within_composition(from: f64, to: f64, duration: f64) -> Option<(f64, f64)> {
 }
 
 /// The status line after Keep Rendered.
-fn keep_message(kept: pm_engine_service::render_cache::Kept) -> String {
+fn keep_message(kept: gs_engine_service::render_cache::Kept) -> String {
     match (kept.changed, kept.already) {
         (0, 0) => "Render the selection first, then keep it".to_owned(),
         (0, n) => format!("Already kept: {n} rendered frames"),
@@ -428,13 +428,13 @@ fn keep_message(kept: pm_engine_service::render_cache::Kept) -> String {
 /// render cache, Cancel stopping its child, and a failure (a full disk or
 /// limit, a frame that could not render) reported as one.
 fn follow(
-    disk: pm_engine_service::render_cache::DiskFrames,
-    tasks: std::sync::Arc<Mutex<pm_promedia::tasks::BackgroundTasks>>,
+    disk: gs_engine_service::render_cache::DiskFrames,
+    tasks: std::sync::Arc<Mutex<gs_promedia::tasks::BackgroundTasks>>,
     project: String,
     title: String,
     total: u64,
 ) {
-    use pm_promedia::tasks::{TaskFailure, TaskFailureCode};
+    use gs_promedia::tasks::{TaskFailure, TaskFailureCode};
     let ticket = {
         let mut tasks = tasks.lock().unwrap();
         tasks
@@ -454,7 +454,7 @@ fn follow(
     };
     let Some(ticket) = ticket else { return };
     std::thread::Builder::new()
-        .name("pm-render-task".into())
+        .name("gs-render-task".into())
         .spawn(move || {
             loop {
                 std::thread::sleep(Duration::from_millis(250));
@@ -507,7 +507,7 @@ mod tests {
     /// or project, or nothing.
     #[test]
     fn a_waiting_render_selection_is_bound_to_its_project_and_composition() {
-        use pm_engine_service::resources::ResourceSnapshot;
+        use gs_engine_service::resources::ResourceSnapshot;
         let asked = Asked {
             doc_id: 7,
             composition: "main".into(),
@@ -598,7 +598,7 @@ mod tests {
 
     #[test]
     fn keeping_kept_frames_again_says_so() {
-        use pm_engine_service::render_cache::Kept;
+        use gs_engine_service::render_cache::Kept;
         let kept = |changed, already| keep_message(Kept { changed, already });
         assert_eq!(kept(0, 0), "Render the selection first, then keep it");
         assert_eq!(kept(0, 300), "Already kept: 300 rendered frames");

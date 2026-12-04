@@ -1,4 +1,4 @@
-# Powermove's FFmpeg build
+# goStudio's FFmpeg build
 
 A reproducible, LGPL-only FFmpeg for macOS arm64 and x86_64, built from pinned and checksummed
 sources. It replaces the bundled `ffmpeg-static` binary, a third-party build whose
@@ -23,22 +23,22 @@ against their checksums before every extraction. `out/`, `work/`, and `downloads
 gitignored.
 
 Builds are bit-for-bit reproducible with the same toolchain: three clean builds
-(two in this directory, one with different `PM_FFMPEG_WORK`, `PM_FFMPEG_OUT`, and
-`PM_FFMPEG_DOWNLOADS` and fresh downloads) produced identical binaries and identical
+(two in this directory, one with different `GS_FFMPEG_WORK`, `GS_FFMPEG_OUT`, and
+`GS_FFMPEG_DOWNLOADS` and fresh downloads) produced identical binaries and identical
 `manifest.json` files. A different Xcode or SDK changes the binaries; the manifest
 records which was used.
 
 For Intel CLI prebuilds, cross-compile on Apple silicon with
-`PM_FFMPEG_ARCH=x86_64` and distinct `PM_FFMPEG_OUT` / `PM_FFMPEG_WORK`
+`GS_FFMPEG_ARCH=x86_64` and distinct `GS_FFMPEG_OUT` / `GS_FFMPEG_WORK`
 directories. The sources, enabled components, licensing flags and minimum macOS
 version stay the same. Architecture-specific compiler, Meson and configure settings
 select Intel code; `nasm` is required. Verification runs the Intel executables under
 Rosetta and checks the requested architecture. Both architectures are ad-hoc signed
 after binary edits, before the manifest records their checksums.
 
-Environment overrides: `PM_FFMPEG_ARCH` (`arm64`, the default, or `x86_64`), `PM_FFMPEG_OUT`, `PM_FFMPEG_WORK`, `PM_FFMPEG_DOWNLOADS`,
-`PM_FFMPEG_JOBS`, `PM_FFMPEG_PYTHON` (python 3.10 or newer, for meson), and
-`PM_FFMPEG_SKIP_VERIFY=1`.
+Environment overrides: `GS_FFMPEG_ARCH` (`arm64`, the default, or `x86_64`), `GS_FFMPEG_OUT`, `GS_FFMPEG_WORK`, `GS_FFMPEG_DOWNLOADS`,
+`GS_FFMPEG_JOBS`, `GS_FFMPEG_PYTHON` (python 3.10 or newer, for meson), and
+`GS_FFMPEG_SKIP_VERIFY=1`.
 
 ### Build requirements
 
@@ -110,8 +110,8 @@ licensing question for Phase 2; removing it is one line in `build.sh`
 engine/third_party/ffmpeg/package.sh [build-out-dir] [stage-dir]   # bun run stage:ffmpeg in apps/desktop
 ```
 
-`package.sh` runs `verify.sh` on a build (default `$PM_FFMPEG_DIR`, then the shared
-`~/Library/Caches/powermove-engine/ffmpeg/out`), stages only what ships into
+`package.sh` runs `verify.sh` on a build (default `$GS_FFMPEG_DIR`, then the shared
+`~/Library/Caches/gostudio-engine/ffmpeg/out`), stages only what ships into
 `apps/desktop/vendor/ffmpeg` (gitignored): `bin/ffmpeg`, `bin/ffprobe`, each dylib once
 under its install name as a regular file, `share/licenses/`, `manifest.json`, and
 `NOTICE.txt` (the LGPL notice with the exact source URL and SHA-256). It then checks the
@@ -123,9 +123,9 @@ absent) and replaces the stage atomically. electron-builder copies the stage to
 hardened runtime.
 
 At run time the packaged app uses only `Contents/Resources/ffmpeg`. Development and tests
-use `$PM_FFMPEG_DIR`, then `apps/desktop/vendor/ffmpeg`, then the shared build. The CLI
+use `$GS_FFMPEG_DIR`, then `apps/desktop/vendor/ffmpeg`, then the shared build. The CLI
 host (`packages/cli`, which no longer depends on `ffmpeg-static`) uses
-`$POWERMOVE_FFMPEG`, then `$PM_FFMPEG_DIR` or the shared build, then `ffmpeg` from PATH.
+`$GOSTUDIO_FFMPEG`, then `$GS_FFMPEG_DIR` or the shared build, then `ffmpeg` from PATH.
 
 ## Output
 
@@ -147,7 +147,7 @@ flags and `-buildconf`; the toolchain (clang, SDK, cmake, ninja, meson, python,
 pkg-config, autotools); and for every shipped binary its SHA-256, size, install name,
 rpaths, minimum macOS, and linked libraries. It contains no timestamps or local paths.
 
-Install prefix `/powermove/ffmpeg` is a placeholder compiled into the binaries so no
+Install prefix `/gostudio/ffmpeg` is a placeholder compiled into the binaries so no
 local path reaches them; nothing is read from it at run time. `-ffile-prefix-map`
 keeps the work directory out of dependency `__FILE__` strings, and FFmpeg itself is
 built in-tree with relative source paths.
@@ -167,7 +167,7 @@ built in-tree with relative source paths.
 - `manifest.json` checksums match the files.
 
 `required-components.tsv` lists every protocol, device, demuxer, muxer, decoder,
-encoder, filter, and hwaccel Powermove uses today, with its call sites, collected from
+encoder, filter, and hwaccel goStudio uses today, with its call sites, collected from
 `render-encoder.ts`, `media-proxy.ts`, `agent-tools/media-ffmpeg.ts` and
 `media-tools.ts`, `transcription/audio.ts`, `shared/media-formats.ts`,
 `apps/desktop/scripts/test-mcp.mjs`, the e2e specs, the unit tests that spawn the bundled binary,

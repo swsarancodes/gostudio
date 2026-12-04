@@ -5,8 +5,8 @@
 //! queue's, so priority never reorders what a person is reading.
 use crate::pro_media::{ProMedia, TaskAction};
 use gpui::{prelude::*, *};
-use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, Task, TaskProgress, TaskState};
-use pm_shell::{
+use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, Task, TaskProgress, TaskState};
+use gs_shell::{
     kit::{Kit, Recipes},
     motion::Motion,
     tokens,
@@ -45,10 +45,10 @@ pub fn detail(task: &Task) -> String {
         TaskState::Paused => "Paused".into(),
         TaskState::Cancelled => "Cancelled".into(),
         TaskState::Completed => match task.kind {
-            pm_promedia::tasks::TaskKind::Export => "Exported".into(),
-            pm_promedia::tasks::TaskKind::Render => "Rendered".into(),
-            pm_promedia::tasks::TaskKind::Import => "Imported".into(),
-            pm_promedia::tasks::TaskKind::Captions => "Added".into(),
+            gs_promedia::tasks::TaskKind::Export => "Exported".into(),
+            gs_promedia::tasks::TaskKind::Render => "Rendered".into(),
+            gs_promedia::tasks::TaskKind::Import => "Imported".into(),
+            gs_promedia::tasks::TaskKind::Captions => "Added".into(),
             _ => "Created".into(),
         },
         TaskState::Failed => p.error_message.unwrap_or("").into(),
@@ -81,18 +81,18 @@ impl TasksWindow {
     /// Selection row asks its task to stop (its follower stops the child); an
     /// export, the person's or an agent's, cancels exactly that export. Neither
     /// has a pause.
-    fn act(&self, media: bool, id: pm_promedia::tasks::TaskId, action: TaskAction) {
+    fn act(&self, media: bool, id: gs_promedia::tasks::TaskId, action: TaskAction) {
         if media {
             let _ = self.pro.act(id, action);
         } else if action == TaskAction::Cancel {
             let tasks = crate::export_coordinator::tasks();
             let mut tasks = tasks.lock().unwrap();
             match tasks.get(id).map(|t| t.kind.clone()) {
-                Some(pm_promedia::tasks::TaskKind::Render) => {
+                Some(gs_promedia::tasks::TaskKind::Render) => {
                     let _ = tasks.cancel(id);
                 }
                 Some(
-                    pm_promedia::tasks::TaskKind::Export | pm_promedia::tasks::TaskKind::Captions,
+                    gs_promedia::tasks::TaskKind::Export | gs_promedia::tasks::TaskKind::Captions,
                 ) => {
                     drop(tasks);
                     crate::export_coordinator::cancel_export(id);
@@ -184,14 +184,14 @@ impl TasksWindow {
             .child(kit.symbol(
                 if matches!(
                     task.kind,
-                    pm_promedia::tasks::TaskKind::Export | pm_promedia::tasks::TaskKind::Render
+                    gs_promedia::tasks::TaskKind::Export | gs_promedia::tasks::TaskKind::Render
                 ) {
                     "film"
                 } else {
                     "bolt.horizontal"
                 },
                 m.symbol_panel,
-                pm_shell::symbol::Weight::Regular,
+                gs_shell::symbol::Weight::Regular,
                 c.secondary,
             ))
             .child(
@@ -209,7 +209,7 @@ impl TasksWindow {
                     .when(!task.state.terminal(), |d| d.child(kit.progress(share)))
                     .child(
                         div()
-                            .text_role(&t, pm_design::Text::Caption)
+                            .text_role(&t, gs_design::Text::Caption)
                             .text_color(rgb(if failed { c.danger } else { c.secondary }))
                             .child(
                                 media
@@ -319,7 +319,7 @@ impl crate::session::Controller {
 #[cfg(test)]
 mod tests {
     use super::detail;
-    use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
+    use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
 
     /// The detail line reads as the review specifies for each state.
     #[test]
@@ -369,9 +369,9 @@ fn capture_utility_tasks() {
                 .enqueue(
                     "main".into(),
                     "synthetic".into(),
-                    pm_promedia::tasks::TaskSpec {
+                    gs_promedia::tasks::TaskSpec {
                         title: "Opening Sequence".into(),
-                        kind: pm_promedia::tasks::TaskKind::Export,
+                        kind: gs_promedia::tasks::TaskKind::Export,
                         unit: ProgressUnit::Frames,
                         priority: 0,
                         total: 300,

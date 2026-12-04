@@ -4,7 +4,7 @@ import type { CaptionsContent } from './captions';
 export type { CaptionCue, CaptionStyle, CaptionWord, CaptionsContent } from './captions';
 
 /**
- * Serializable Powermove project source.
+ * Serializable goStudio project source.
  *
  * Time values are seconds. Layer property channels use the legacy flat,
  * dot-separated names (for example `position.x`).
@@ -238,7 +238,7 @@ export interface ShaderContent {
  * Structured instance data for a layer whose rendering capability is supplied
  * by an extension. The definition's code stays in the extension; the project
  * stores only editable values and opaque JSON data. `params` are ordinary
- * Powermove channels, so they participate in keyframes, expressions and Undo.
+ * goStudio channels, so they participate in keyframes, expressions and Undo.
  */
 export interface ExtensionLayerContent {
   [key: string]: unknown;

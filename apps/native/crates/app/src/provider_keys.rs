@@ -1,5 +1,5 @@
 //! Settings › Providers, the app's part: the Keychain and the system HTTP
-//! stack for `pm-agents` (the Anthropic key, Powermove's model requests;
+//! stack for `gs-agents` (the Anthropic key, goStudio's model requests;
 //! never Codex's or Claude Code's own sign-in items), and the native sheet that takes an OpenAI
 //! or Anthropic API key in a secure field. The key goes from the field to
 //! the Keychain (Anthropic) or to Codex, which saves it in the shared item
@@ -9,7 +9,7 @@ use crate::sheets::{OpenSheet, from_surface};
 use gpui::{App, AsyncApp, Global};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use pm_agents::edge::{Chunk, Net, NetRequest, Secrets};
+use gs_agents::edge::{Chunk, Net, NetRequest, Secrets};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -39,14 +39,14 @@ impl Net for SystemNet {
         stop: &AtomicBool,
         on: &mut dyn FnMut(Chunk<'_>) -> Result<(), String>,
     ) -> Result<(), String> {
-        use pm_compat_runner::net::{self, Reach, Streamed};
+        use gs_compat_runner::net::{self, Reach, Streamed};
         use std::sync::mpsc;
         let origin = url::Url::parse(request.url)
             .map(|u| u.origin().ascii_serialization())
             .map_err(|e| e.to_string())?;
         let (tx, chunks) = mpsc::channel();
         let mut pending = net::stream(
-            pm_runtime_v8::FetchRequest {
+            gs_runtime_v8::FetchRequest {
                 url: request.url.into(),
                 method: request.method.into(),
                 headers: request.headers.to_vec(),
@@ -85,7 +85,7 @@ impl Net for SystemNet {
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     return pending
                         .poll()
-                        .unwrap_or_else(|| Err(pm_runtime_v8::Error::Host("ended".into())))
+                        .unwrap_or_else(|| Err(gs_runtime_v8::Error::Host("ended".into())))
                         .map(|_| ())
                         .map_err(|e| e.to_string());
                 }
@@ -94,28 +94,28 @@ impl Net for SystemNet {
     }
 }
 
-/// The network client every agent that talks to a server needs (Aero's
-/// Powermove inference too), whether or not the development switch is on.
-pub fn attach_network(environment: &mut pm_agents::launch::Environment) {
-    environment.net = Some(pm_agents::edge::Reroute::from_env(
+/// The network client every agent that talks to a server needs (goStudio Agent's
+/// goStudio inference too), whether or not the development switch is on.
+pub fn attach_network(environment: &mut gs_agents::launch::Environment) {
+    environment.net = Some(gs_agents::edge::Reroute::from_env(
         &environment.vars,
         Arc::new(SystemNet),
     ));
 }
-/// The hosts `pm-agents` gets: the Keychain, the network (provider origins
+/// The hosts `gs-agents` gets: the Keychain, the network (provider origins
 /// answered by local fakes in a development build that names them), this
 /// build's Keychain prefix, and the browser hop.
-pub fn attach(environment: &mut pm_agents::launch::Environment) -> Arc<pm_agents::account::Opener> {
+pub fn attach(environment: &mut gs_agents::launch::Environment) -> Arc<gs_agents::account::Opener> {
     // The app's one Keychain door: a development build named to the local
     // fakes answers from their fake store instead (`cloud::keychain`).
     environment.secrets = Some(Arc::new(Keychain));
     attach_network(environment);
     environment.keychain_prefix =
-        crate::platform::bundle_id().unwrap_or_else(|| "com.powermove.native.dev".into());
+        crate::platform::bundle_id().unwrap_or_else(|| "io.goml.gostudio.native.dev".into());
     let fake_browser = cfg!(debug_assertions)
         && environment
             .vars
-            .get("PM_AGENT_FAKE_BROWSER")
+            .get("GS_AGENT_FAKE_BROWSER")
             .is_some_and(|v| v == "1");
     if fake_browser {
         // A development build against local fakes: the sign-in page is a
@@ -127,11 +127,11 @@ pub fn attach(environment: &mut pm_agents::launch::Environment) -> Arc<pm_agents
             Ok(())
         })
     } else {
-        Arc::new(pm_agents::account::open_in_browser)
+        Arc::new(gs_agents::account::open_in_browser)
     }
 }
 fn follow_loopback(url: &str) {
-    use pm_agents::edge::{Loopback, fetch};
+    use gs_agents::edge::{Loopback, fetch};
     let mut next = url.to_owned();
     for _ in 0..4 {
         let mut location = None;
@@ -176,7 +176,7 @@ impl Global for KeySheet {}
 pub fn open(
     kind: Kind,
     window: Retained<NSWindow>,
-    accounts: Option<Arc<pm_agents::account::Accounts>>,
+    accounts: Option<Arc<gs_agents::account::Accounts>>,
     cx: &mut App,
 ) {
     use crate::dialogs::{Button, DialogId, Field, NativePiece, Surface, WindowId};
@@ -218,7 +218,7 @@ pub fn open(
     );
     surface.line = Some(line.into());
     surface.buttons = vec![Button::cancel(false), Button::action("Save")];
-    let tokens = pm_shell::tokens();
+    let tokens = gs_shell::tokens();
     let open = OpenSheet::present(from_surface(&surface, &tokens), &window, Some("key"));
     let actions = open.actions.clone();
     cx.set_global(KeySheet(Some(open)));

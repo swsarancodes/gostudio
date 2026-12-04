@@ -1,9 +1,9 @@
 #[path = "support/render_fixture.rs"]
 mod fixture;
 use fixture::*;
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_kernel::commands::keyframes::EaseSide;
-use pm_panel_timeline::render::*;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_kernel::commands::keyframes::EaseSide;
+use gs_panel_timeline::render::*;
 use serde_json::json;
 use std::collections::HashMap;
 fn tokens() -> Tokens {
@@ -33,7 +33,7 @@ fn all_reviewed_paint_states_have_wire_snapshots_in_each_appearance() {
     }
     let wire = serde_json::to_string_pretty(&snapshots).unwrap() + "\n";
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/render.json");
-    if std::env::var_os("PM_UPDATE_TIMELINE_RENDER").is_some() {
+    if std::env::var_os("GS_UPDATE_TIMELINE_RENDER").is_some() {
         std::fs::write(&path, &wire).unwrap();
     }
     // Workspace feature unification can enable serde_json preserve_order.
@@ -58,8 +58,8 @@ fn selected_clips_keep_their_hue_with_a_white_rim_and_exact_authored_times() {
         assert_eq!(clip.clip.unwrap().x, column);
         // The body is the layer's strip in its selected state: its own hue
         // with a bright rim inside the edge, never an accent fill or ring.
-        let material = t.strip(t.colors.labels.teal, pm_design::StripState::Selected);
-        let rest = t.strip(t.colors.labels.teal, pm_design::StripState::Rest);
+        let material = t.strip(t.colors.labels.teal, gs_design::StripState::Selected);
+        let rest = t.strip(t.colors.labels.teal, gs_design::StripState::Rest);
         assert_eq!(clip.shape, "clip");
         assert_eq!(clip.detail["top"], material.top);
         assert_eq!(clip.detail["ring"], material.ring.0);
@@ -305,7 +305,7 @@ fn malformed_geometry_and_nan_never_reach_native_painter() {
 
 #[test]
 fn graph_draws_v1s_ground_legend_axis_colours_key_shapes_and_playhead_values() {
-    use pm_panel_timeline::graph_render::*;
+    use gs_panel_timeline::graph_render::*;
     let t = tokens();
     let v = viewport(&t);
     let a = Point {
@@ -406,7 +406,7 @@ fn graph_draws_v1s_ground_legend_axis_colours_key_shapes_and_playhead_values() {
         serde_json::to_string_pretty(&ops.iter().map(Op::wire).collect::<Vec<_>>()).unwrap() + "\n";
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/graph-render.json");
-    if std::env::var_os("PM_UPDATE_TIMELINE_RENDER").is_some() {
+    if std::env::var_os("GS_UPDATE_TIMELINE_RENDER").is_some() {
         std::fs::write(&path, &wire).unwrap();
     }
     // Workspace feature unification can enable serde_json preserve_order.
@@ -479,7 +479,7 @@ fn sixty_thousand_clips_in_one_track_cull_by_time() {
 
 #[test]
 fn marquee_ignores_layer_summary_dots_but_includes_property_keys() {
-    use pm_panel_timeline::{RowId, v4::row_id};
+    use gs_panel_timeline::{RowId, v4::row_id};
 
     let t = tokens();
     let layer_row = |id: &str| row(&row_id(&RowId::Layer(id.into())), RowContent::Layer {
@@ -662,14 +662,14 @@ fn audio_clips_draw_perceptual_columns_from_their_trimmed_media() {
     let body = f.ops.iter().find(|o| o.id == "clip:a").unwrap();
     let wave = f.ops.iter().find(|o| o.id == "clip-content:a").unwrap();
     assert_eq!(wave.shape, "waveform");
-    let material = t.strip(t.colors.labels.green, pm_design::StripState::Rest);
+    let material = t.strip(t.colors.labels.green, gs_design::StripState::Rest);
     assert_eq!(wave.color, material.primary);
     assert_eq!(
         (wave.detail["wave"].as_u64(), wave.detail["waveAlpha"].as_f64()),
         (Some(u64::from(material.wave.0)), Some(f64::from(material.wave.1))),
         "light caught in the clip's own glass"
     );
-    let columns = pm_panel_timeline::waveform::decode(wave.detail["peak"].as_str().unwrap());
+    let columns = gs_panel_timeline::waveform::decode(wave.detail["peak"].as_str().unwrap());
     // Over the strip's whole length: its rounded corners cut it (the
     // painter follows them from the strip's own ends and corner).
     let clip = body.clip.unwrap();
@@ -682,7 +682,7 @@ fn audio_clips_draw_perceptual_columns_from_their_trimmed_media() {
     // Two columns per point: device pixels on Retina.
     assert_eq!(columns.len(), ((x1 - x0) * 2.).ceil() as usize);
     // The trimmed media only, on the square-root scale (−12 dB at half).
-    let expected = pm_panel_timeline::waveform::perceptual(0.25);
+    let expected = gs_panel_timeline::waveform::perceptual(0.25);
     assert!(
         columns.iter().all(|c| (c - expected).abs() < 1. / 255. + 1e-6),
         "trimmed media only: {:?}",
@@ -748,7 +748,7 @@ fn hidden_layers_draw_at_half_strength_and_keys_mark_their_span_ends() {
     assert_eq!(
         f.ops.iter().find(|o| o.id == "clip:h").unwrap().opacity,
         // A hidden layer's strip is the material's disabled state.
-        t.strip(t.colors.labels.teal, pm_design::StripState::Disabled)
+        t.strip(t.colors.labels.teal, gs_design::StripState::Disabled)
             .opacity as f64
     );
     let f = scene(&t).prepare(viewport(&t), &t).unwrap();
@@ -889,7 +889,7 @@ fn a_very_short_layer_keeps_a_visible_strip_at_any_zoom() {
 
 #[test]
 fn text_stagger_bands_draw_the_first_and_last_unit_intervals() {
-    use pm_panel_timeline::{Key, Layer, RowId, TimelineIndex, TimelineModel};
+    use gs_panel_timeline::{Key, Layer, RowId, TimelineIndex, TimelineModel};
     struct Presenter;
     impl ModelPresenter for Presenter {
         fn accessibility_label(&self, _: &RowId) -> String {
@@ -904,8 +904,8 @@ fn text_stagger_bands_draw_the_first_and_last_unit_intervals() {
         fn interpolation(&self, _: &Key) -> Interpolation {
             Interpolation::Linear
         }
-        fn stagger_bands(&self, layer: &Layer, _: f64) -> Vec<pm_panel_timeline::stagger::Band> {
-            vec![pm_panel_timeline::stagger::Band {
+        fn stagger_bands(&self, layer: &Layer, _: f64) -> Vec<gs_panel_timeline::stagger::Band> {
+            vec![gs_panel_timeline::stagger::Band {
                 layer: layer.id.clone(),
                 animator: "a".into(),
                 delay: 0.5,
@@ -920,8 +920,8 @@ fn text_stagger_bands_draw_the_first_and_last_unit_intervals() {
             }]
         }
     }
-    let document = pm_model::json::parse(r#"{"id":"p","compId":"c","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"text","name":"Text","type":"text","from":1,"dur":4,"p":{},"d":{"text":"Hello"}}],"assets":{},"comps":{}}"#).unwrap();
-    let store = pm_kernel::DocumentStore::new_untitled(document);
+    let document = gs_model::json::parse(r#"{"id":"p","compId":"c","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"text","name":"Text","type":"text","from":1,"dur":4,"p":{},"d":{"text":"Hello"}}],"assets":{},"comps":{}}"#).unwrap();
+    let store = gs_kernel::DocumentStore::new_untitled(document);
     let mut model = TimelineModel::default();
     model.index = std::sync::Arc::new(TimelineIndex::from_snapshot(&store.snapshot()));
     model.rebuild_rows();
@@ -1021,8 +1021,8 @@ fn both_ends_of_a_strip_trim_five_points_in() {
 
 /// Two Bézier keys of Position X (1 s at 0, 3 s at 1), both selected or not;
 /// in the Speed Graph or the Value Graph.
-fn graph(selected: bool, speed: bool) -> pm_panel_timeline::graph_render::Graph {
-    use pm_panel_timeline::graph_render::*;
+fn graph(selected: bool, speed: bool) -> gs_panel_timeline::graph_render::Graph {
+    use gs_panel_timeline::graph_render::*;
     let a = Point {
         seconds: 1.,
         value: 0.,
@@ -1089,7 +1089,7 @@ fn graph(selected: bool, speed: bool) -> pm_panel_timeline::graph_render::Graph 
 /// `timeline_surface::transform_box_tests`.
 #[test]
 fn the_transform_box_frames_two_selected_keys_and_scales_as_v1() {
-    use pm_panel_timeline::graph_render::*;
+    use gs_panel_timeline::graph_render::*;
     let t = tokens();
     let v = viewport(&t);
     let area = Rect::new(v.layer_column, 220., v.width - v.layer_column, 220.);
@@ -1119,7 +1119,7 @@ fn the_transform_box_frames_two_selected_keys_and_scales_as_v1() {
 /// curve's ink beside a dot on it; none near the layer column or the edge.
 #[test]
 fn the_playhead_marks_each_curve_with_its_value_as_v1() {
-    use pm_panel_timeline::graph_render::*;
+    use gs_panel_timeline::graph_render::*;
     let t = tokens();
     let v = viewport(&t);
     let area = Rect::new(v.layer_column, 220., v.width - v.layer_column, 220.);
@@ -1151,7 +1151,7 @@ fn the_playhead_marks_each_curve_with_its_value_as_v1() {
 
 #[test]
 fn electron_snap_guide_is_yellow_dashed_and_clipped() {
-    use pm_panel_timeline::render::{Viewport, snap_guide};
+    use gs_panel_timeline::render::{Viewport, snap_guide};
     let v = Viewport {
         width: 600.,
         height: 300.,

@@ -1,15 +1,15 @@
 // @ts-nocheck: verbatim reference source (scripts/freeze-reference.ts)
 /* The only renderer module allowed to read the preload's global bridge. */
-import type { PowermoveBridge } from '../../../shared/ipc';
+import type { GoStudioBridge } from '../../../shared/ipc';
 
-let captured: PowermoveBridge | undefined;
+let captured: GoStudioBridge | undefined;
 let sealed = false;
-const KEY = 'powermove';
+const KEY = 'gostudio';
 
 /** Capture once at boot, then remove the raw global before extensions run. */
-export function captureBridge(scope: object = globalThis): PowermoveBridge | undefined {
+export function captureBridge(scope: object = globalThis): GoStudioBridge | undefined {
   if (sealed) return captured;
-  const value = (scope as { powermove?: PowermoveBridge }).powermove;
+  const value = (scope as { gostudio?: GoStudioBridge }).gostudio;
   if (value && typeof value === 'object') captured = value;
   try {
     Reflect.deleteProperty(scope, KEY);
@@ -22,18 +22,18 @@ export function captureBridge(scope: object = globalThis): PowermoveBridge | und
 }
 
 /** The web host builds its bridge in this realm before extensions run. */
-export function provideBridge(value: PowermoveBridge): void {
+export function provideBridge(value: GoStudioBridge): void {
   if (captured) throw new Error('The host bridge is already installed.');
   captured = value;
 }
 
 /** After boot this reads only the captured bridge. The preboot path serves unit fixtures. */
-export function bridge(): PowermoveBridge | undefined {
-  return sealed ? captured : captured ?? (globalThis as { powermove?: PowermoveBridge }).powermove;
+export function bridge(): GoStudioBridge | undefined {
+  return sealed ? captured : captured ?? (globalThis as { gostudio?: GoStudioBridge }).gostudio;
 }
 
 /** Test-only seam for fixtures that install a host bridge after module load. */
-export function installBridgeForTests(value: PowermoveBridge | undefined): void {
+export function installBridgeForTests(value: GoStudioBridge | undefined): void {
   if (!import.meta.env?.VITEST) return;
   captured = value;
 }

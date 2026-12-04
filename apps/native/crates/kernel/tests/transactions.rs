@@ -2,15 +2,15 @@
 //! ported to the real document, plus history nesting, external entries,
 //! gestures and txids.
 
-use pm_kernel::commands::layers::{AddLayer, LayerCommand};
-use pm_kernel::tx::{
+use gs_kernel::commands::layers::{AddLayer, LayerCommand};
+use gs_kernel::tx::{
     Ack, Call, Caller, Direction, EditCall, EditResult, GestureCall, HistoryCall, KernelError,
     Notice, Project, RealmMessage, Reply, Request, TxId, WorkspaceCall, Writer,
 };
-use pm_kernel::{Command, DocumentStore, Origin, WriteBody};
-use pm_model::Op;
-use pm_model::json::{Value, parse};
-use pm_model::patch::{Patch, PathPart};
+use gs_kernel::{Command, DocumentStore, Origin, WriteBody};
+use gs_model::Op;
+use gs_model::json::{Value, parse};
+use gs_model::patch::{Patch, PathPart};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",
@@ -1203,7 +1203,7 @@ fn transact_refuses_stale_expected_revision() {
     assert!(matches!(
         stale.reply,
         Reply::Throw(KernelError::Transaction(
-            pm_kernel::TransactionError::Stale { .. }
+            gs_kernel::TransactionError::Stale { .. }
         ))
     ));
 }
@@ -1414,7 +1414,7 @@ fn document_guard_fences_selection_and_every_gesture_lifecycle_call() {
     let document = replacement.store().doc_id();
     let original = replacement.store().snapshot().document.to_value();
     for call in [
-        Call::Selection(pm_kernel::SelectionCall::Layers {
+        Call::Selection(gs_kernel::SelectionCall::Layers {
             ids: vec!["layer0".into()],
             add: false,
         }),

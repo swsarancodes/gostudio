@@ -1,7 +1,7 @@
 //! Saved-layout conformance and behaviour on an isolated corpus copy.
 use super::*;
 use crate::{McpSession, catalog};
-use pm_kernel::state::{Registration, StateOp, StateTransaction};
+use gs_kernel::state::{Registration, StateOp, StateTransaction};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};
 use std::sync::Mutex;
@@ -39,11 +39,11 @@ fn result(value: Value) -> Value {
 
 #[test]
 fn saved_panel_layout_matches_tag_on_corpus_copy_and_app_context() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-layout"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-layout"));
     {
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let corpus = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
-            "../../../../engine/crates/pm-model/tests/fixtures/corpus/compositing-blend-modes.json",
+            "../../../../engine/crates/gs-model/tests/fixtures/corpus/compositing-blend-modes.json",
         );
         let project: Value = serde_json::from_slice(&std::fs::read(corpus).unwrap()).unwrap();
         let id = project["id"].as_str().unwrap();
@@ -80,7 +80,7 @@ fn saved_panel_layout_matches_tag_on_corpus_copy_and_app_context() {
                 entry: Registration {
                     project: None,
                     token: format!("panel-{i}"),
-                    owner: pm_kernel::tx::Writer {
+                    owner: gs_kernel::tx::Writer {
                         realm: 4,
                         generation: 1,
                     },
@@ -107,7 +107,7 @@ fn saved_panel_layout_matches_tag_on_corpus_copy_and_app_context() {
                 id,
                 Request::new(
                     Caller::realm(5, 1, Origin::Mcp),
-                    pm_kernel::WorkspaceCall::Mutate {
+                    gs_kernel::WorkspaceCall::Mutate {
                         next: model(&local),
                         threw: None,
                     },
@@ -159,7 +159,7 @@ fn get_panel_layout_schema_is_frozen_and_rejects_unknown_arguments() {
 
 #[test]
 fn layout_empty_and_contribution_override_disposal_match_tag() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-layout-stacks"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-layout-stacks"));
     {
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         assert_eq!(
@@ -176,7 +176,7 @@ fn layout_empty_and_contribution_override_disposal_match_tag() {
                         entry: Registration {
                             project: None,
                             token: token.into(),
-                            owner: pm_kernel::tx::Writer {
+                            owner: gs_kernel::tx::Writer {
                                 realm: 7,
                                 generation: 1,
                             },
@@ -211,11 +211,11 @@ fn layout_empty_and_contribution_override_disposal_match_tag() {
 
 #[test]
 fn corpus_project_reads_selection_rollback_and_library_management() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-corpus"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-corpus"));
     {
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
-            "../../../../engine/crates/pm-model/tests/fixtures/corpus/compositing-blend-modes.json",
+            "../../../../engine/crates/gs-model/tests/fixtures/corpus/compositing-blend-modes.json",
         );
         let bytes = std::fs::read(&source).unwrap();
         let project: Value = serde_json::from_slice(&bytes).unwrap();

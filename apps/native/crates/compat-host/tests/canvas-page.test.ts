@@ -88,7 +88,7 @@ async function page(events: unknown[]) {
   dom.window.requestAnimationFrame = (frame: () => void) =>
     dom.window.setTimeout(frame, 0);
   dom.window.eval(
-    `const PM_HOST_CONFIG={base:'pmcompat://host/synthetic/',generation:1};${built.stdout.toString()}\n${shell}`,
+    `const GS_HOST_CONFIG={base:'gscompat://host/synthetic/',generation:1};${built.stdout.toString()}\n${shell}`,
   );
   await new Promise((resolve) => setTimeout(resolve, 0));
   return { dom, calls, draws, resources, decode: decode!, deliver: (events: any[]) => deliver!(events), polls: () => polls };
@@ -108,7 +108,7 @@ test("native canvas resource is decoded before release or the next poll", async 
     },
   ]);
   try {
-    expect(p.resources).toEqual(["pmcompat://host/synthetic/canvas?q=17"]);
+    expect(p.resources).toEqual(["gscompat://host/synthetic/canvas?q=17"]);
     expect(p.calls.some((c) => c.kind === "canvas_applied")).toBe(false);
     expect(p.polls()).toBe(1);
     p.decode();
@@ -145,7 +145,7 @@ test("a canvas preceding its DOM sequence waits and releases only after the matc
     expect(p.draws).toEqual([]);
     p.deliver([{kind:"batch",panel:1,batch:{...batch,seq:2,ops:[]}}]);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(p.resources).toEqual(["pmcompat://host/synthetic/canvas?q=17"]);
+    expect(p.resources).toEqual(["gscompat://host/synthetic/canvas?q=17"]);
     expect(p.calls.some((c) => c.kind === "canvas_applied")).toBe(false);
     p.decode();
     await new Promise((resolve) => setTimeout(resolve, 0));

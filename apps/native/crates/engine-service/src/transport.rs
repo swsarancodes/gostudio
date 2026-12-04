@@ -2,7 +2,7 @@
 use crate::audio::{AudioCtl, AudioLink};
 use crate::clock::TransportClock;
 use crate::media::MediaMap;
-use pm_protocol::{
+use gs_protocol::{
     clock::{ClockSample, TransportCommand, TransportState},
     common::PlaybackRate,
 };
@@ -49,7 +49,7 @@ pub fn shuttle(key: ShuttleKey, rate: PlaybackRate, from_pause: bool) -> Option<
 
 /// Publish a stopped clock as soon as Pause is accepted by the viewer.
 pub(crate) fn freeze_sample(sample: &mut ClockSample, at: i64, frame_ticks: i64) {
-    use pm_protocol::common::{HostMicros, Ticks};
+    use gs_protocol::common::{HostMicros, Ticks};
     let at = HostMicros::new(at.max(0) as u64).unwrap_or(sample.host_time);
     let media = sample.media_time_at(at.max(sample.host_time)).get().max(0);
     let snap = media / frame_ticks * frame_ticks;
@@ -91,10 +91,10 @@ pub fn align_to_grid(at: i64, grid: Option<(f64, f64)>) -> i64 {
     ((aligned * 1e6).round() as i64).max(at)
 }
 /// The end of composition `comp` of `doc` in ticks, as the audio clock reads it.
-fn composition_end(doc: &pm_model::Document, comp: &str) -> Option<i64> {
-    let dur = pm_eval::Comp::resolve(doc, comp).ok()?.duration();
+fn composition_end(doc: &gs_model::Document, comp: &str) -> Option<i64> {
+    let dur = gs_eval::Comp::resolve(doc, comp).ok()?.duration();
     dur.is_finite()
-        .then(|| (dur * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64)
+        .then(|| (dur * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64)
         .filter(|&e| e > 0)
 }
 impl Transport {
@@ -113,7 +113,7 @@ impl Transport {
     /// Worker only. AudioLink lazily opens Playback after WARM_IDLE if audible.
     pub fn enable_audio(
         &mut self,
-        doc: &pm_model::Document,
+        doc: &gs_model::Document,
         comp: String,
         media: MediaMap,
         levels: crate::audio::LevelsSink,
@@ -133,7 +133,7 @@ impl Transport {
         snapshot: &crate::Snapshot,
         media: MediaMap,
         comp: &str,
-    ) -> pm_audio::Result<()> {
+    ) -> gs_audio::Result<()> {
         let audible = self.refresh_audible(&snapshot.document, comp);
         // A viewer that stops at the composition's end stops at its end as
         // it is now: a duration changed in Project Settings moves it at once
@@ -147,7 +147,7 @@ impl Transport {
             // Composition identity is fixed for a viewer.
             audio.send(AudioCtl::Document {
                 root: snapshot.document.root().cloned(),
-                revision: pm_protocol::common::Revision::new(snapshot.revision)
+                revision: gs_protocol::common::Revision::new(snapshot.revision)
                     .expect("kernel revision"),
             });
             audio.send(AudioCtl::Media(media));
@@ -156,8 +156,8 @@ impl Transport {
     }
     /// An empty document or an unresolved composition is an error, not
     /// silence. It leaves nothing to hear, so playback follows the host clock.
-    fn refresh_audible(&mut self, doc: &pm_model::Document, comp: &str) -> pm_audio::Result<()> {
-        let audible = pm_audio::graph::audible(doc, comp, &mut pm_eval::Evaluator::new());
+    fn refresh_audible(&mut self, doc: &gs_model::Document, comp: &str) -> gs_audio::Result<()> {
+        let audible = gs_audio::graph::audible(doc, comp, &mut gs_eval::Evaluator::new());
         self.audible = matches!(audible, Ok(true));
         audible.map(drop)
     }
@@ -261,7 +261,7 @@ impl Transport {
                             time.get(),
                         ));
                     } else {
-                        a.send(if mode == pm_protocol::clock::SeekMode::Scrub {
+                        a.send(if mode == gs_protocol::clock::SeekMode::Scrub {
                             AudioCtl::Scrub(time.get())
                         } else {
                             AudioCtl::Seek(time.get())
@@ -329,7 +329,7 @@ impl Transport {
     /// discontinuities are fenced by poll() before this line is followed.
     pub fn audio_host_for(
         &self,
-        time: pm_protocol::common::Ticks,
+        time: gs_protocol::common::Ticks,
         near_host_us: i64,
     ) -> Option<f64> {
         if !self.clock.following() {
@@ -395,7 +395,7 @@ mod start_wait_tests {
 
     #[test]
     fn a_delayed_pause_keeps_the_frame_at_the_request_time() {
-        use pm_protocol::common::TICKS_PER_SECOND as S;
+        use gs_protocol::common::TICKS_PER_SECOND as S;
 
         let mut transport = Transport::new(S / 30);
         transport.command(
@@ -418,7 +418,7 @@ mod start_wait_tests {
     /// that it fell back to the host clock; the trace takes it once.
     #[test]
     fn a_start_that_falls_back_reports_its_wait_once() {
-        let doc = pm_model::Document::new(None, 1);
+        let doc = gs_model::Document::new(None, 1);
         let mut transport = Transport::new(1);
         transport.audio = Some(std::sync::Arc::new(
             AudioLink::start(doc, "C".into(), Default::default(), Box::new(|_| {})).unwrap(),
@@ -465,7 +465,7 @@ mod grid_tests {
 #[cfg(test)]
 mod audible_tests {
     use super::Transport;
-    use pm_model::{Document, json::parse};
+    use gs_model::{Document, json::parse};
 
     fn project(layers: &str) -> Document {
         let text = format!(
@@ -478,7 +478,7 @@ mod audible_tests {
     /// next revision moves where a run stops, so it plays on past 10 s.
     #[test]
     fn a_run_stops_at_the_compositions_end_as_it_is_now() {
-        use pm_protocol::common::{PlaybackRate, TICKS_PER_SECOND as S};
+        use gs_protocol::common::{PlaybackRate, TICKS_PER_SECOND as S};
         let snapshot = |dur: f64| {
             let text = format!(
                 concat!(
@@ -497,7 +497,7 @@ mod audible_tests {
         transport.clock.set_end(Some(10 * S));
         let _ = transport.update(&snapshot(90.), Default::default(), "C");
         assert_eq!(transport.clock.end(), Some(90 * S));
-        let play = pm_protocol::clock::TransportCommand::Play {
+        let play = gs_protocol::clock::TransportCommand::Play {
             rate: PlaybackRate::NORMAL,
         };
         transport.command(play, 0);

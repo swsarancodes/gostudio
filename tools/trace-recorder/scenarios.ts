@@ -2,62 +2,62 @@
 export const scenarios = ['history-nesting', 'history-cancel', 'edit-cancel', 'edit-admission',
   'external-history', 'gesture-modes', 'workspace-direct', 'keymap-fields', 'keymap-order', 'menu-equivalents', 'history-async'];
 export function runScenario({name, metadata}: {name:string; metadata:Record<string, unknown>}) {
-  const PM = (window as any).PM, trace = (window as any).__PMTrace;
+  const GS = (window as any).GS, trace = (window as any).__PMTrace;
   const {history, edit, workspace} = trace.apis;
   const assert = (value: any, message: string) => { if (!value) throw new Error(`${name}: ${message}`); };
   const expectThrow = (fn: () => unknown) => { try { fn(); } catch (error) { return error; } throw new Error('Expected throw'); };
-  const fresh = PM.mkProject({name:'Synthetic trace fixture'});
+  const fresh = GS.mkProject({name:'Synthetic trace fixture'});
   fresh.created=0;
-  PM.replaceProject(fresh);
-  PM.hist.clear();
-  PM.sel.layers = []; PM.sel.keys = [];
+  GS.replaceProject(fresh);
+  GS.hist.clear();
+  GS.sel.layers = []; GS.sel.keys = [];
   if(name==='workspace-direct') {
     // Recreate a synthetic workspace fixture before each capture; never reuse a prior mutation.
-    trace.workspaceFixture ??= JSON.parse(JSON.stringify(PM.WS.current));
+    trace.workspaceFixture ??= JSON.parse(JSON.stringify(GS.WS.current));
     const current=JSON.parse(JSON.stringify(trace.workspaceFixture));
-    PM.WS.current=current;
-    const index=PM.WS.all.findIndex((w:any)=>w.id===current.id);
-    if(index>=0)PM.WS.all[index]=current;
+    GS.WS.current=current;
+    const index=GS.WS.all.findIndex((w:any)=>w.id===current.id);
+    if(index>=0)GS.WS.all[index]=current;
   }
   trace.start({...metadata, scenario:name, role:'trusted', apiVersions:[1,2,3], synthetic:true});
   try {
     if (name === 'history-async') {
       const promise=Promise.resolve(false);
-      const result=history.do('sync commit of async callback',()=>{PM.proj.name='synchronous part';return promise;});
-      assert(result===promise && PM.hist.canUndo(),'Promise returned unchanged, history already committed');
-      trace.point('driver.after-return',{name:PM.proj.name,canUndo:PM.hist.canUndo()});
+      const result=history.do('sync commit of async callback',()=>{GS.proj.name='synchronous part';return promise;});
+      assert(result===promise && GS.hist.canUndo(),'Promise returned unchanged, history already committed');
+      trace.point('driver.after-return',{name:GS.proj.name,canUndo:GS.hist.canUndo()});
       result.then((value:any)=>{
         trace.point('callback.promise',{value});
-        trace.call('PM.proj.direct',['name','asynchronous part'],()=>PM.proj.name='asynchronous part');
+        trace.call('GS.proj.direct',['name','asynchronous part'],()=>GS.proj.name='asynchronous part');
       });
       return null;
     } else if (name === 'menu-equivalents') {
-      history.do('Menu edit',()=>{PM.proj.name='menu edit';});
+      history.do('Menu edit',()=>{GS.proj.name='menu edit';});
       trace.point('driver.menu',{id:'contextUndo',equivalent:'CommandOrControl+Z'});
       return null; // The runner invokes the real Electron MenuItem and awaits renderer IPC.
     } else if (name === 'history-nesting') {
       const outer = history.begin('outer'), inner = history.begin('inner');
       assert(outer === inner, 'nested begin reuses snapshot');
       const sentinel = {label:'same return object'};
-      assert(history.do('folded', () => { PM.proj.name='folded'; return sentinel; }) === sentinel,'exact callback result');
+      assert(history.do('folded', () => { GS.proj.name='folded'; return sentinel; }) === sentinel,'exact callback result');
       assert(history.commit('inner') === false, 'inner commit');
       assert(history.commit('outer') === true, 'outer commit');
-      assert(history.undo() && PM.proj.name==='Synthetic trace fixture','undo folded edit');
-      assert(history.redo() && PM.proj.name==='folded','redo folded edit');
+      assert(history.undo() && GS.proj.name==='Synthetic trace fixture','undo folded edit');
+      assert(history.redo() && GS.proj.name==='folded','redo folded edit');
       const boom = new Error('synthetic callback failure');
-      assert(expectThrow(() => history.do('throw', () => { PM.proj.name='bad'; throw boom; })) === boom,'same thrown error');
-      assert(PM.proj.name==='folded','throw rollback');
+      assert(expectThrow(() => history.do('throw', () => { GS.proj.name='bad'; throw boom; })) === boom,'same thrown error');
+      assert(GS.proj.name==='folded','throw rollback');
       assert(history.commit()===false,'no pending commit');
     } else if (name === 'history-cancel') {
-      history.begin('keep edits'); PM.proj.name='kept';
-      assert(history.cancel()===undefined && PM.proj.name==='kept' && !PM.hist.canUndo(),'cancel keeps edits, no entry');
+      history.begin('keep edits'); GS.proj.name='kept';
+      assert(history.cancel()===undefined && GS.proj.name==='kept' && !GS.hist.canUndo(),'cancel keeps edits, no entry');
     } else if (name === 'edit-cancel') {
-      const project=PM.proj;
-      edit.begin('empty'); assert(edit.cancel()===true && PM.proj===project,'empty cancel retains project');
+      const project=GS.proj;
+      edit.begin('empty'); assert(edit.cancel()===true && GS.proj===project,'empty cancel retains project');
       edit.begin('changed');
       assert(edit.dispatch({type:'add_layer',id:'synthetic-layer',layerType:'shape',name:'Synthetic shape'}).ok,'live add');
       edit.cancel();
-      assert(!PM.proj.layers.length && !PM.hist.canUndo(),'changed cancel reverts');
+      assert(!GS.proj.layers.length && !GS.hist.canUndo(),'changed cancel reverts');
       assert(edit.cancel()===false,'no live cancel');
     } else if (name === 'edit-admission') {
       edit.begin('live');
@@ -71,38 +71,38 @@ export function runScenario({name, metadata}: {name:string; metadata:Record<stri
       const sentinel={label:'callback identity'};
       const noop=edit.mutate('noop',()=>sentinel);
       assert(noop.ok && noop.data.result===sentinel,'EditResult wraps callback');
-      assert(!edit.mutate('invalid non-tree',()=>{PM.proj.name='rejected';}).ok,'non-tree rollback');
-      assert(PM.proj.name==='Synthetic trace fixture','rollback restored');
+      assert(!edit.mutate('invalid non-tree',()=>{GS.proj.name='rejected';}).ok,'non-tree rollback');
+      assert(GS.proj.name==='Synthetic trace fixture','rollback restored');
       assert(!edit.commit().ok,'commit without live');
       assert(!edit.apply([],{}).ok,'empty edit');
       assert(!edit.apply({type:'add_layer',layerType:'shape'}, {baseRevision:999}).ok,'stale revision');
     } else if (name === 'external-history') {
       let local=1;
       assert(history.external('invalid',null,()=>{})===null,'invalid external');
-      history.begin('pending document'); PM.proj.name='pending';
+      history.begin('pending document'); GS.proj.name='pending';
       const undo=()=>{ local=0; trace.point('callback.external',{phase:'undo',local}); };
       const redo=()=>{ local=1; trace.point('callback.external',{phase:'redo',local}); };
       const cleanup=()=>trace.point('callback.external',{phase:'cleanup'});
       const id=history.external('external',undo,redo,{cleanup,group:'synthetic-group'});
-      assert(typeof id==='string' && PM.hist.busy(),'external independent of pending');
-      assert(history.undo() && local===0 && PM.hist.busy(),'undo while begin open');
+      assert(typeof id==='string' && GS.hist.busy(),'external independent of pending');
+      assert(history.undo() && local===0 && GS.hist.busy(),'undo while begin open');
       assert(history.redo() && local===1,'external redo');
-      history.cancel(); PM.hist.clear();
+      history.cancel(); GS.hist.clear();
       history.external('throw external',()=>{throw new Error('synthetic external failure');},()=>{});
-      expectThrow(()=>history.undo()); assert(!PM.hist.canUndo() && PM.hist.canRedo(),'cursor moved before throw');
-      PM.hist.clear();
+      expectThrow(()=>history.undo()); assert(!GS.hist.canUndo() && GS.hist.canRedo(),'cursor moved before throw');
+      GS.hist.clear();
     } else if (name === 'gesture-modes') {
       const Gesture=trace.gesture;
-      const setter=(value:any)=>{PM.proj.name=value;return value;};
+      const setter=(value:any)=>{GS.proj.name=value;return value;};
       const set=new Gesture({edit,history},{mode:'set',label:'set gesture',set:setter});
       set.begin();set.write('kept by set cancel');set.cancel();
-      assert(PM.proj.name==='kept by set cancel','set cancel keeps write');
+      assert(GS.proj.name==='kept by set cancel','set cancel keeps write');
       assert(set.once('set once')==='set once','set once callback return');
       const command=new Gesture({edit,history},{mode:'command',label:'command gesture',command:{type:'add_layer',id:'gesture-layer',layerType:'shape'}});
       command.begin();command.write(1);command.cancel();
-      assert(!PM.proj.layers.length,'command cancel reverts');
+      assert(!GS.proj.layers.length,'command cancel reverts');
       command.begin();command.write(1);command.commit();
-      assert(PM.proj.layers.length===1,'command commit');
+      assert(GS.proj.layers.length===1,'command commit');
       let value:any;
       const local=new Gesture({edit,history},{mode:'local',label:'local',set:(x:any)=>{value=x;}});
       local.begin();local.write(2);local.commit();local.cancel();
@@ -111,14 +111,14 @@ export function runScenario({name, metadata}: {name:string; metadata:Record<stri
       workspace.mutate((w:any)=>{w.name='Synthetic workspace';},{inPlace:true});
       const boom=new Error('synthetic workspace failure');
       assert(expectThrow(()=>workspace.mutate((w:any)=>{w.name='Partial synthetic workspace';throw boom;},{inPlace:true}))===boom,'workspace rethrows');
-      assert(PM.WS.current.name==='Partial synthetic workspace','workspace retains partial writes on throw');
-      const held=PM.proj;
-      // This explicit operation boundary observes the assignment without proxying PM.proj.
-      const result=trace.call('PM.proj.direct',['name','raw synthetic'],()=>PM.proj.name='raw synthetic');
-      assert(result==='raw synthetic' && PM.proj===held && !PM.hist.canUndo(),'raw assignment keeps reference and creates no history');
-      PM.touch(); trace.checkpoint('after direct touch');
+      assert(GS.WS.current.name==='Partial synthetic workspace','workspace retains partial writes on throw');
+      const held=GS.proj;
+      // This explicit operation boundary observes the assignment without proxying GS.proj.
+      const result=trace.call('GS.proj.direct',['name','raw synthetic'],()=>GS.proj.name='raw synthetic');
+      assert(result==='raw synthetic' && GS.proj===held && !GS.hist.canUndo(),'raw assignment keeps reference and creates no history');
+      GS.touch(); trace.checkpoint('after direct touch');
     } else if (name.startsWith('keymap-')) {
-      const kernel=PM.Kernel, disposals:any[]=[];
+      const kernel=GS.Kernel, disposals:any[]=[];
       const owner='synthetic.trace';
       const root=document.createElement('div'), input=document.createElement('input');
       root.id='trace-panel';input.id='trace-field';root.append(input);document.body.append(root);

@@ -1,6 +1,6 @@
 # Linux verification of the exact production sources without macOS workspace resolution.
 [package]
-name = "pm-panel-timeline"
+name = "gs-panel-timeline"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
@@ -15,10 +15,10 @@ path = "../tests/behaviours.rs"
 
 [dependencies]
 accesskit = "=0.24.1"
-pm-design = { path = "../../design" }
+gs-design = { path = "../../design" }
 serde_json = "1"
-pm-kernel = { path = "../../kernel" }
-pm-model = { path = "../../../../../engine/crates/pm-model" }
+gs-kernel = { path = "../../kernel" }
+gs-model = { path = "../../../../../engine/crates/gs-model" }
 
 [workspace]
 
@@ -27,4 +27,4 @@ name = "v4"
 path = "../tests/v4.rs"
 
 [dev-dependencies]
-pm-surface = { path = "../../surface" }
+gs-surface = { path = "../../surface" }

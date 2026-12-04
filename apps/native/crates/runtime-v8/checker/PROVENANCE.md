@@ -7,6 +7,6 @@ references from the same package, concatenated with their `/// <reference>`
 lines removed (the checker runs with `noLib` and this one file).
 
 `host.js` is ours: it runs TypeScript's checker in strict mode over that lib,
-a run's `pm` declarations and one agent script, inside V8 (`src/checker.rs`).
+a run's `gs` declarations and one agent script, inside V8 (`src/checker.rs`).
 
-- typescript.js SHA-256: `3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675`
+- typescript.js SHA-256: `e240e551edce3c2871821be5a51331ce0eb491473446396c57940f769b982167`

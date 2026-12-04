@@ -1,4 +1,4 @@
-use pm_acceptance::headless;
+use gs_acceptance::headless;
 macro_rules! tools {
     ($($name:ident),* $(,)?) => {$ (
         #[test] fn $name() { headless::check(stringify!($name)).unwrap(); }
@@ -27,9 +27,9 @@ fn registry_doubles_cannot_promote_full_media_bodies() {
         "project_memory",
     ] {
         assert!(headless::check(tool).is_err());
-        let report = pm_acceptance::main_reference::run(
-            &pm_acceptance::catalog::Catalog::embedded().unwrap(),
-            &pm_acceptance::runner::Filter {
+        let report = gs_acceptance::main_reference::run(
+            &gs_acceptance::catalog::Catalog::embedded().unwrap(),
+            &gs_acceptance::runner::Filter {
                 workflow: None,
                 case: Some(format!("MAIN.MCP.{tool}.behavior")),
             },

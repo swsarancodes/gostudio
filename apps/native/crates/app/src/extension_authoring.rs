@@ -1,12 +1,12 @@
-//! The app side of agent extension authoring (`pm_mcp::extensions`): where
+//! The app side of agent extension authoring (`gs_mcp::extensions`): where
 //! extensions live, the shipped built-in sources, and the isolated check that
 //! compiles and activates staged code before it is promoted. Runs on MCP
 //! workers, never on the main thread.
-use pm_builtins::{BUILTIN_PANELS, Builtins, is_protected_surface};
-use pm_compat_runner::{CompatRunner, manifest};
-use pm_mcp::{effect::compile_program, extensions::ExtensionHost};
-use pm_protocol::definitions::DefinitionSnapshot;
-use pm_runtime_v8::{Evaluation, Ticket};
+use gs_builtins::{BUILTIN_PANELS, Builtins, is_protected_surface};
+use gs_compat_runner::{CompatRunner, manifest};
+use gs_mcp::{effect::compile_program, extensions::ExtensionHost};
+use gs_protocol::definitions::DefinitionSnapshot;
+use gs_runtime_v8::{Evaluation, Ticket};
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
@@ -22,7 +22,7 @@ const PACK: &[(&str, &str)] = &[
     ("HANDOFF.md", HANDOFF_GUIDE),
     (
         "builtin-effects.json",
-        include_str!("../../../../../engine/crates/pm-fx-defs/src/main-effects.json"),
+        include_str!("../../../../../engine/crates/gs-fx-defs/src/main-effects.json"),
     ),
     (
         "v4/builtin.ts",
@@ -144,11 +144,11 @@ impl ExtensionHost for AppExtensions {
     fn history(&self) -> PathBuf {
         self.profile.join("agent-change-history")
     }
-    fn recorder(&self) -> Option<pm_ext_history::History> {
-        Some(pm_ext_history::History::new(&self.profile))
+    fn recorder(&self) -> Option<gs_ext_history::History> {
+        Some(gs_ext_history::History::new(&self.profile))
     }
     fn builtins(&self) -> Option<PathBuf> {
-        pm_builtins::builtin_sources(&self.profile.join("builtin-extensions")).ok()
+        gs_builtins::builtin_sources(&self.profile.join("builtin-extensions")).ok()
     }
     fn manifest(&self, raw: &Value) -> Result<Value, String> {
         parse_manifest(raw)
@@ -157,11 +157,11 @@ impl ExtensionHost for AppExtensions {
         check(dir, manifest)
     }
     fn reload(&self, _: &[String]) {
-        pm_compat_runner::host::rescan_all();
+        gs_compat_runner::host::rescan_all();
     }
-    fn health(&self) -> pm_mcp::Result<Vec<Value>> {
-        pm_compat_runner::host::extension_health(&self.roots, ACTIVATION)
-            .map_err(|error| pm_mcp::Error::invalid(error.to_string()))
+    fn health(&self) -> gs_mcp::Result<Vec<Value>> {
+        gs_compat_runner::host::extension_health(&self.roots, ACTIVATION)
+            .map_err(|error| gs_mcp::Error::invalid(error.to_string()))
     }
     fn api_pack(&self) -> Vec<(String, String)> {
         PACK.iter()
@@ -223,7 +223,7 @@ pub fn check_with_dependencies(dir: &Path, raw: &Value, roots: &[PathBuf]) -> Re
     if api >= 4 || depends(&manifest).is_empty() {
         return check_activation(dir, &manifest);
     }
-    let runner = CompatRunner::new(&pm_compat_runner::initial()).map_err(|e| e.to_string())?;
+    let runner = CompatRunner::new(&gs_compat_runner::initial()).map_err(|e| e.to_string())?;
     let compile = |dir: &Path, m: &Value| {
         runner
             .compile(
@@ -232,7 +232,7 @@ pub fn check_with_dependencies(dir: &Path, raw: &Value, roots: &[PathBuf]) -> Re
                 m["apiVersion"].as_u64().unwrap_or(1),
             )
             .map_err(|e| match e {
-                pm_runtime_v8::Error::Host(message) => message,
+                gs_runtime_v8::Error::Host(message) => message,
                 other => other.to_string(),
             })
     };
@@ -317,7 +317,7 @@ fn compat_effects(runner: &CompatRunner, owner: &Value) -> Result<Vec<Definition
     let snapshots = runner
         .json(&format!(
             r#"
-        PowermoveCompat.definitionSnapshots({{
+        GoStudioCompat.definitionSnapshots({{
             effects: {{ entries: () => __compat.realm.kernel.effects.ownerEntries({}) }},
             transitions: {{ entries: () => [] }},
             layerTypes: {{ entries: () => [] }},
@@ -356,9 +356,9 @@ fn activate(
     validate_replaces(manifest)?;
     let api = manifest["apiVersion"].as_u64().unwrap_or(1);
     let entry = manifest["entry"].as_str().unwrap_or("index.ts");
-    let runner = CompatRunner::new(&pm_compat_runner::initial()).map_err(|e| e.to_string())?;
+    let runner = CompatRunner::new(&gs_compat_runner::initial()).map_err(|e| e.to_string())?;
     let graph = runner.compile(dir, entry, api).map_err(|e| match e {
-        pm_runtime_v8::Error::Host(message) => message,
+        gs_runtime_v8::Error::Host(message) => message,
         other => other.to_string(),
     })?;
     if api < 4 {
@@ -373,13 +373,13 @@ fn activate(
         };
     }
     drop(runner);
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let result = (|| {
-        let document = pm_model::json::parse(&pm_compat_runner::initial()["document"].to_string())
+        let document = gs_model::json::parse(&gs_compat_runner::initial()["document"].to_string())
             .map_err(|_| "synthetic project".to_owned())?;
         actor
             .handle()
-            .open("extension-check", pm_kernel::OpenSource::Untitled(document))
+            .open("extension-check", gs_kernel::OpenSource::Untitled(document))
             .wait()
             .ok_or("kernel stopped")?
             .map_err(|e| e.to_string())?;
@@ -406,7 +406,7 @@ fn activate(
             for entry in state.registries.get(registry).into_iter().flatten() {
                 if let Some(snapshot) = entry.definition.get("nativeSnapshot") {
                     let parsed: DefinitionSnapshot =
-                        serde_json::from_str(&pm_model::json::to_canonical_string(snapshot))
+                        serde_json::from_str(&gs_model::json::to_canonical_string(snapshot))
                             .map_err(|e| e.to_string())?;
                     snapshots.push(parsed);
                 }

@@ -6,7 +6,7 @@
 use gpui::{
     Bounds, BoxShadow, Corners, PaintQuad, PathBuilder, Pixels, Point, Window, point, px, size,
 };
-use pm_design::Tokens;
+use gs_design::Tokens;
 
 /// `[x1, y1, x2, y2]`: the outgoing handle, then the incoming one.
 pub type Curve = [f64; 4];

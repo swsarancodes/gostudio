@@ -1,5 +1,5 @@
 /* Loads docs/support/*.md into Mallo's knowledge base (Median), which is also the help center at
-   support.trypowermove.com. Run with bun from the repo root after `median login`; run it again any time.
+   support.gostudio.goml.io. Run with bun from the repo root after `median login`; run it again any time.
    - Each document is found by its `# title`: unchanged ones are left alone, changed ones edited in place, new ones written.
    - Each sits in its collection below and is published on the help center. A sync never unpublishes, moves out of its
      collection or deletes anything, and never touches documents from other sources (the site crawl, learned answers).
@@ -10,9 +10,9 @@ import { join } from 'node:path';
 
 /** The help center's collections, in order, and the files in each. A new article goes in one of these. */
 const COLLECTIONS: Record<string, string[]> = {
-  'Getting started': ['what-is-powermove.md', 'features.md', 'system-requirements.md', 'install-and-update.md', 'v1-to-v2.md'],
+  'Getting started': ['what-is-gostudio.md', 'features.md', 'system-requirements.md', 'install-and-update.md', 'v1-to-v2.md'],
   'Account and billing': ['account-and-sign-in.md', 'plans-and-credits.md', 'billing.md'],
-  'Aero and extensions': ['agent.md', 'extensions-and-store.md'],
+  'goStudio Agent and extensions': ['agent.md', 'extensions-and-store.md'],
   'Troubleshooting': ['troubleshooting-launch-and-crashes.md', 'troubleshooting-playback.md', 'troubleshooting-media-and-export.md'],
   'Privacy and community': ['privacy-and-telemetry.md', 'community-and-feedback.md'],
 };

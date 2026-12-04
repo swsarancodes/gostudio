@@ -6,10 +6,10 @@ Plan references: section 13 (media input, "Formats at cutover"), section 9
 alpha, SDR color bars, model import correctness), amendments 2, 6, 13,
 appendix D ("Interpret Footage…"), and spike S6.
 
-Code: `engine/crates/pm-media` (probe, index, readers, decode service,
-interpretation), `pm-color::tonemap` (BT.2390 EETF), `pm-render`
-(`footage.rs`, `stills.rs`, `media.rs`, the source pass), `pm-geom3d`
-(`gltf`, `obj`), `pm-protocol::media` (`probeMedia` / `mediaFacts`), and the
+Code: `engine/crates/gs-media` (probe, index, readers, decode service,
+interpretation), `gs-color::tonemap` (BT.2390 EETF), `gs-render`
+(`footage.rs`, `stills.rs`, `media.rs`, the source pass), `gs-geom3d`
+(`gltf`, `obj`), `gs-protocol::media` (`probeMedia` / `mediaFacts`), and the
 renderer's Interpret Footage sheet (`apps/desktop/src/renderer/src/media/`).
 
 ## Corpora and how to regenerate them
@@ -18,12 +18,12 @@ Every corpus is synthetic and lives outside the repository.
 
 | Corpus | Command | Default location |
 |---|---|---|
-| Format matrix (207 files: 84 video, 5 HDR, 53 stills, 25 sequence frames, 4 animated, 36 audio) | `engine/crates/pm-media/tests/corpus/formats.sh [out]` | `~/Library/Caches/powermove-engine/media-corpus/formats` (`$PM_MEDIA_CORPUS/formats`) |
-| Seek corpus (open GOP, B-pyramid, x264/x265 files) | `engine/crates/pm-media/tests/corpus/gen.sh` | `~/Library/Caches/powermove-engine/media-corpus` |
-| Model corpus (parity GLBs, glTF edge cases, OBJ bundles) and the three.js references | `bun engine/crates/pm-geom3d/tools/three-models.ts --corpus [dir]` | `~/Library/Caches/powermove-engine/model-corpus` (`$PM_MODEL_CORPUS`) |
+| Format matrix (207 files: 84 video, 5 HDR, 53 stills, 25 sequence frames, 4 animated, 36 audio) | `engine/crates/gs-media/tests/corpus/formats.sh [out]` | `~/Library/Caches/gostudio-engine/media-corpus/formats` (`$GS_MEDIA_CORPUS/formats`) |
+| Seek corpus (open GOP, B-pyramid, x264/x265 files) | `engine/crates/gs-media/tests/corpus/gen.sh` | `~/Library/Caches/gostudio-engine/media-corpus` |
+| Model corpus (parity GLBs, glTF edge cases, OBJ bundles) and the three.js references | `bun engine/crates/gs-geom3d/tools/three-models.ts --corpus [dir]` | `~/Library/Caches/gostudio-engine/model-corpus` (`$GS_MODEL_CORPUS`) |
 
-`formats.sh` uses our LGPL FFmpeg build (`PM_FFMPEG_DIR`, default
-`~/Library/Caches/powermove-engine/ffmpeg/out`). Where our build has no
+`formats.sh` uses our LGPL FFmpeg build (`GS_FFMPEG_DIR`, default
+`~/Library/Caches/gostudio-engine/ffmpeg/out`). Where our build has no
 encoder a named tool writes the file and the script says why next to it:
 Homebrew FFmpeg for the GPL x264/x265 and libmp3lame, `cwebp`/`img2webp`,
 `sips` for HEIF, the ICC-tagged and CMYK stills and their sRGB references,
@@ -36,18 +36,18 @@ bars use exact codes so depth and color can be checked code by code.
 The model tool loads each model with the app's own `loadGltf`
 (`core/scene3d/import-model.ts`), `parseObj` (`kernel/obj.ts`), and
 `prepareModelImport` (`core/scene3d/import-bundle.ts`) under Bun, and writes
-`engine/crates/pm-geom3d/tests/fixtures/three-models.json` and
+`engine/crates/gs-geom3d/tests/fixtures/three-models.json` and
 `three-obj.json` with each input's SHA-256, so a test against a changed
 corpus fails instead of comparing different files.
 
 Tests (corpus tests skip with a message when their corpus is absent; the
-pm-media ones are `#[ignore]` and run with `--ignored`):
+gs-media ones are `#[ignore]` and run with `--ignored`):
 
 ```sh
 cd engine
-pm-electron-lock cargo test -p pm-media --test formats --test random_access -- --ignored --test-threads=4
-pm-electron-lock cargo test -p pm-render --test footage --test stills --test corpus -- --test-threads=4
-cargo test -p pm-geom3d --features import
+gs-electron-lock cargo test -p gs-media --test formats --test random_access -- --ignored --test-threads=4
+gs-electron-lock cargo test -p gs-render --test footage --test stills --test corpus -- --test-threads=4
+cargo test -p gs-geom3d --features import
 ```
 
 FFmpeg 7.1 and later apply container cropping (`clap`) and display
@@ -126,9 +126,9 @@ VOB, MXF, AVI, MOV, OGV, WebM, and WMV, all through FFmpeg.
 
 | Input | Engine path |
 |---|---|
-| GLB, glTF (self-contained, data URIs) | `pm_geom3d::gltf::import`: GLTFLoader r180's object graph with `loadGltf`'s checks and normalization |
-| OBJ alone (a legacy `mesh` layer asset; stays OBJ) | `pm_geom3d::obj::parse`, the kernel's `parseObj` |
-| OBJ with its MTL and images | `pm_geom3d::obj::prepare_import` (feature `import`): packed to one GLB as `prepareModelImport` packs it, then imported as a GLB |
+| GLB, glTF (self-contained, data URIs) | `gs_geom3d::gltf::import`: GLTFLoader r180's object graph with `loadGltf`'s checks and normalization |
+| OBJ alone (a legacy `mesh` layer asset; stays OBJ) | `gs_geom3d::obj::parse`, the kernel's `parseObj` |
+| OBJ with its MTL and images | `gs_geom3d::obj::prepare_import` (feature `import`): packed to one GLB as `prepareModelImport` packs it, then imported as a GLB |
 | `.blend` | through Blender only (the host's Blender worker, `import_blend`); its outputs are imported as GLBs |
 
 ## Probe and color metadata
@@ -181,11 +181,11 @@ Members that cannot be used are reported (`interpret.<member>: <message>`)
 and read as absent. `frameRate` is also read in the exact form `[num, den]`
 (positive integers), which the motion lane's tests write; the sheet writes
 the float with `frameRateRational` beside it. The renderer has one reading
-of the member: `pm_render::retime::rate_override` and the video source's
-`interpret` both go through `pm_media::interpret::Interpretation`.
+of the member: `gs_render::retime::rate_override` and the video source's
+`interpret` both go through `gs_media::interpret::Interpretation`.
 
 Stills whose ICC profile is neither sRGB-equivalent nor Display P3
-(`pm_media::interpret::interpret_still`, which both the sheet and the
+(`gs_media::interpret::interpret_still`, which both the sheet and the
 renderer use):
 
 - Alpha overrides change how ColorSync's input is read, never its output:
@@ -219,14 +219,14 @@ duration it implies, as one Undo step.
 What the renderer does with each kind of source (see Routing below).
 
 - **HDR in Standard projects.** PQ and HLG sources decode per BT.2100 and
-  take the perceptual tone mapping by default (`pm_color::perceptual`, the
-  WGSL `pm_perceptual_sdr` in the source pass; owner decision HDR-2): a
+  take the perceptual tone mapping by default (`gs_color::perceptual`, the
+  WGSL `gs_perceptual_sdr` in the source pass; owner decision HDR-2): a
   luminance shoulder to BT.2408 white and hue-preserving gamut compression
   into Rec.709. Interpret Footage › Tone Mapping chooses BT.2390 or BT.2446
   instead. Through the renderer the result equals the f64 oracle applied to
   the same decode within 1e-3.
 - **Apple Log in Standard projects** takes Apple's Rec.709 look by default
-  (`pm_color::apple_log`, an analytic model of Apple's AppleLogToRec709
+  (`gs_color::apple_log`, an analytic model of Apple's AppleLogToRec709
   LUT); Tone Mapping None keeps scene light for a log LUT applied after. Dolby Vision draws its base layer; profile 5
   (no base layer other decoders show) stays unsupported.
 - **Interlaced sources** deinterlace with bwdif on normalized Y′CbCr before
@@ -251,7 +251,7 @@ What the renderer does with each kind of source (see Routing below).
   exact permutations and crops of the decoded picture, rotated as FFmpeg's
   autorotate rotates; other angles are unsupported.
 
-### Routing (`pm_render::unsupported`)
+### Routing (`gs_render::unsupported`)
 
 The capability check stays conservative: a feature leaves it only when the
 renderer draws it and a parity test against today's viewer proves it. An
@@ -268,7 +268,7 @@ match and only what the renderer cannot draw at all is refused.
 | Wide-gamut video (Display P3, BT.2020, DCI-P3, camera gamuts by override) | drawn, converted in linear light | drawn, converted in linear light |
 | Stills with other ICC profiles | legacy | drawn through ColorSync |
 | CMYK, Lab, and indexed stills (converted to sRGB by ImageIO) | legacy (Chromium converts CMYK itself; not compared) | drawn from the converted samples |
-| AVIF, BMP, ICO, GIF, EXR, DPX, 16-bit PNG, PNG with `gAMA`/`cHRM`, and other still classes `pm_render::stills` has not proven against the legacy look | legacy | drawn (decoded and tested against reference decoders in `pm-media`) |
+| AVIF, BMP, ICO, GIF, EXR, DPX, 16-bit PNG, PNG with `gAMA`/`cHRM`, and other still classes `gs_render::stills` has not proven against the legacy look | legacy | drawn (decoded and tested against reference decoders in `gs-media`) |
 | Image sequences and animated images | legacy | legacy |
 | HDR stills (a PQ or HLG reading, from the file or an override); OpenEXR chromaticities other than Rec.709 (no primaries override) | legacy | legacy |
 | Other rotation angles, Dolby Vision profile 5, primaries with no chromaticities | refused | refused |
@@ -282,7 +282,7 @@ open and index); each interpretation is resolved from those facts. On a
 3.6 s and the following ones, under other interpretations, 4–23 µs.
 
 A project stamped `requiresEngine` routes to the engine only when every
-native-only field it uses (the section 6 table, `pm_protocol::patch::
+native-only field it uses (the section 6 table, `gs_protocol::patch::
 FIELD_TABLE`) is one this engine draws or judges elsewhere and at least one
 it draws is present: linked media and `interpret` are drawn; project
 `color` (its own `ProjectColor` check) and clip `pitch` (audio) are judged
@@ -297,7 +297,7 @@ field table, so a new native-only field must be classified first.
 
 ## 3D model import against three.js r180
 
-`pm_geom3d::gltf::import` builds what GLTFLoader builds and what `loadGltf`
+`gs_geom3d::gltf::import` builds what GLTFLoader builds and what `loadGltf`
 measures, compared with the app's own loader on the model corpus
 (`tests/gltf_three.rs`): object types in traversal order; names
 (`createUniqueName`, `sanitizeNodeName`, and `_getNodeRef`'s
@@ -370,7 +370,7 @@ Known packer differences, by construction:
 
 ## Measurements (this lane, Apple silicon Mac, debug builds)
 
-From `cargo test -p pm-media --test formats -- --ignored --nocapture`:
+From `cargo test -p gs-media --test formats -- --ignored --nocapture`:
 
 - Random access equals sequential decode and FFmpeg's framemd5 for every
   video file in the matrix, through VideoToolbox, FFmpeg, and dav1d (for
@@ -413,7 +413,7 @@ From `cargo test -p pm-media --test formats -- --ignored --nocapture`:
   pack to imports identical to `prepareModelImport`'s; 19 `parseObj`
   inputs (3 files, 16 malformed or edge sources) match exactly.
 
-From `cargo test -p pm-render --test footage -- --nocapture` (renderer,
+From `cargo test -p gs-render --test footage -- --nocapture` (renderer,
 float32 targets):
 
 - HDR through Method A against the f64 oracle: HDR10 6.78e-4, HLG 1.34e-5.
@@ -435,7 +435,7 @@ float32 targets):
 ## Phase 3c media closure status
 
 The native source-preview API and original animation timing reader are in
-`pm-media::preview` and `image::animation`; see `media.md` for the caller
+`gs-media::preview` and `image::animation`; see `media.md` for the caller
 contract and the distinction between source frames and encoded thumbnails.
 Fixture regressions cover original GIF/APNG/WebP timing, alpha, non-monotonic
 reads, mixed-padding selected sequences with gaps, replacement/offline media,

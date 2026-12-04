@@ -1,4 +1,4 @@
-use pm_first_launch::{Event, Outcome, Step, surfaces::migration as m};
+use gs_first_launch::{Event, Outcome, Step, surfaces::migration as m};
 
 #[test]
 fn n001_raw_progress_pause_resume_and_announcement_are_bounded() {
@@ -59,7 +59,7 @@ fn n001_low_disk_says_how_much_and_a_stranger_asks_for_a_check() {
     model.gate = m::Gate::LowDisk;
     assert_eq!(
         model.low_disk_view("8 GB", "4 GB").line,
-        "Powermove needs 8 GB free to copy your library, and this Mac has 4 GB. Nothing was deleted."
+        "goStudio needs 8 GB free to copy your library, and this Mac has 4 GB. Nothing was deleted."
     );
 }
 #[test]
@@ -67,7 +67,7 @@ fn n002_defaults_skip_and_denial_match_spec_without_secret_counts() {
     let mut model = m::Model::default();
     model.outcome(&Outcome::NeedsSecretConsent { interrupted: false });
     let view = model.view();
-    assert_eq!(view.line, pm_first_launch::secrets::PROMPT);
+    assert_eq!(view.line, gs_first_launch::secrets::PROMPT);
     assert_eq!(view.default, Some("resume_with_secret_consent"));
     assert!(
         view.buttons
@@ -183,7 +183,7 @@ fn n001_folder_access_is_explained_before_macos_asks_and_waiting_can_be_skipped(
     assert_eq!(
         ids,
         [
-            ("quit", "Quit Powermove"),
+            ("quit", "Quit goStudio"),
             ("skip_folders", "Skip These Files"),
             ("allow_folders", "Continue")
         ]
@@ -234,7 +234,7 @@ fn n003_media_not_reached_is_reported_and_stays_recoverable() {
     );
 }
 #[test]
-fn gate_copy_names_the_app_powermove() {
+fn gate_copy_names_the_app_gostudio() {
     let mut model = m::Model::default();
     for gate in [
         m::Gate::WaitingLocal,

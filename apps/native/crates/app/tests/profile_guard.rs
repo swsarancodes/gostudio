@@ -9,7 +9,7 @@ use std::{
 };
 
 fn run(home: &Path, args: &[&std::ffi::OsStr]) -> (i32, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_powermove-native"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gostudio-native"))
         .args(args)
         .env_clear()
         .env("HOME", home)
@@ -64,7 +64,7 @@ fn a_development_build_started_bare_opens_nothing() {
     // nothing is made).
     let product = home
         .path()
-        .join("Library/Application Support/com.zellzoi.powermove.native-beta");
+        .join("Library/Application Support/io.goml.gostudio.native-beta");
     let (code, stderr) = run(home.path(), &["--profile".as_ref(), product.as_os_str()]);
     assert_eq!(code, 64, "{stderr}");
     assert_eq!(stderr.lines().count(), 1, "{stderr}");

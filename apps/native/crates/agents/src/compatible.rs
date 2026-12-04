@@ -1,6 +1,6 @@
 //! Runs on an API or local model (A01): an OpenAI-compatible chat loop with
-//! the same Powermove tools other runs get. The tools come from the running
-//! app's own tool server (`--powermove-mcp --agent-run <grant>`), spoken to
+//! the same goStudio tools other runs get. The tools come from the running
+//! app's own tool server (`--gostudio-mcp --agent-run <grant>`), spoken to
 //! over MCP stdio; the chat streams over HTTP the app supplies (`ChatHost`).
 //! Everything here runs on the run's own worker threads.
 use crate::{
@@ -675,7 +675,7 @@ struct Tools {
 const TOOL_TIMEOUT: Duration = Duration::from_secs(3600);
 impl Tools {
     fn start(run: &Run, stop: Arc<AtomicBool>) -> Result<Self, String> {
-        let failed = |e: io::Error| format!("Powermove's tools could not start: {e}");
+        let failed = |e: io::Error| format!("goStudio's tools could not start: {e}");
         let mut command = Command::new(&run.tools.0);
         command
             .args(&run.tools.1)
@@ -724,7 +724,7 @@ impl Tools {
         tools.request(
             "initialize",
             json!({"protocolVersion":"2025-06-18","capabilities":{},
-                "clientInfo":{"name":"powermove-compatible","version":"1"}}),
+                "clientInfo":{"name":"gostudio-compatible","version":"1"}}),
             Duration::from_secs(30),
         )?;
         tools.write(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))?;
@@ -736,7 +736,7 @@ impl Tools {
         self.stdin
             .write_all(&bytes)
             .and_then(|()| self.stdin.flush())
-            .map_err(|_| "Powermove's tools stopped responding.".to_owned())
+            .map_err(|_| "goStudio's tools stopped responding.".to_owned())
     }
     fn request(&mut self, method: &str, params: Value, limit: Duration) -> Result<Value, String> {
         self.next += 1;
@@ -748,7 +748,7 @@ impl Tools {
                 return Err("Stopped.".into());
             }
             if Instant::now() >= deadline {
-                return Err("A Powermove tool took too long to answer.".into());
+                return Err("A goStudio tool took too long to answer.".into());
             }
             match self.lines.recv_timeout(Duration::from_millis(50)) {
                 Ok(message) if message["id"] == id => {
@@ -762,7 +762,7 @@ impl Tools {
                 }
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err("Powermove's tools stopped responding.".into());
+                    return Err("goStudio's tools stopped responding.".into());
                 }
             }
         }

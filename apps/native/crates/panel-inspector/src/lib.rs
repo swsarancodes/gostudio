@@ -22,8 +22,8 @@ mod view;
 
 pub use edit::{Binding, EditSession, PropertyAction, ServiceIntent};
 pub use effects::{EffectClipboard, EffectSelection, EffectUiAction, KeyDisposition};
-pub use pm_kernel::commands::effects::{EffectDefinition, ParamDefinition};
-pub use pm_model::Value;
+pub use gs_kernel::commands::effects::{EffectDefinition, ParamDefinition};
+pub use gs_model::Value;
 pub use relations::ParentPick;
 pub use view::{
     FieldState, Inspector, InspectorError, PropertyId, PropertyRow, ReadoutClock, RowWindow,

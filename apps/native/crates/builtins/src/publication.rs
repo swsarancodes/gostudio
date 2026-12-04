@@ -1,6 +1,6 @@
 //! Decide whether a shipped panel needs a V8 publication from its native inputs.
 use crate::data::Backend;
-use pm_kernel::Published;
+use gs_kernel::Published;
 use serde_json::Value;
 use std::sync::Arc;
 

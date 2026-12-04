@@ -1,6 +1,6 @@
 //! Exercise the real launch boundary with an in-memory model and synthetic MCP.
 mod support;
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Event, Provider, RunResult,
     compatible::{ChatHost, Saved},
     launch::{self, Environment, Request},
@@ -102,17 +102,17 @@ fn ordinary_provider_launch_receives_task_creative_response_and_authoring_guidan
     assert!(user_prompt.ends_with("Create an effect panel and theme"));
 }
 
-/// Aero brings its own instructions and project context (aero.rs): the CLI
-/// providers' brief, which names tools Aero does not have, never rides its
+/// goStudio Agent brings its own instructions and project context (goagent.rs): the CLI
+/// providers' brief, which names tools goStudio Agent does not have, never rides its
 /// prompt, so it is not resent on every model call (w119).
 #[test]
-fn an_aero_launch_receives_the_request_without_the_cli_brief() {
+fn an_goagent_launch_receives_the_request_without_the_cli_brief() {
     let temp = support::Temp::new();
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = Mutex::new(tx);
     let env = Environment {
         profile: temp.0.join("isolated-profile"),
-        aero: Some(pm_agents::aero::Launcher(Arc::new(move |request, _, _| {
+        goagent: Some(gs_agents::goagent::Launcher(Arc::new(move |request, _, _| {
             let _ = tx.lock().unwrap().send(request.prompt.clone());
             Err("captured".into())
         }))),
@@ -121,10 +121,10 @@ fn an_aero_launch_receives_the_request_without_the_cli_brief() {
     let _handle = launch::launch(
         &env,
         Request {
-            run: "aero-context-fixture".into(),
+            run: "goagent-context-fixture".into(),
             prompt: "Create an effect panel and theme".into(),
-            provider: Provider::Aero,
-            model: Some(pm_agents::inference::FAKE_MODEL.into()),
+            provider: Provider::GoAgent,
+            model: Some(gs_agents::inference::FAKE_MODEL.into()),
             effort: None,
             access: Access::Project,
             approval: ApprovalMode::Auto,

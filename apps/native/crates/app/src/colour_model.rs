@@ -1,4 +1,4 @@
-//! Composition-space RGBA picker arithmetic. UI chrome belongs to pm-design.
+//! Composition-space RGBA picker arithmetic. UI chrome belongs to gs-design.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color(pub [f32; 4]);
 impl Color {

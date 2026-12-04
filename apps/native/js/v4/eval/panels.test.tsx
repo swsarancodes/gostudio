@@ -12,7 +12,7 @@ import {
   browseEffects,
   recentAfterApply,
 } from "../examples/panels/effects";
-const wire = process.env.PM_SURFACE_WIRE;
+const wire = process.env.GS_SURFACE_WIRE;
 const wireTest = test.skipIf(!wire);
 const rows: LayerRow[] = Array.from({ length: 10000 }, (_, i) => ({
   id: `layer-${i}`,

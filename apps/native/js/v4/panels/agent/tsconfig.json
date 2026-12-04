@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "baseUrl": "../..",
-    "paths": { "powermove-v4/jsx-runtime": ["./src/jsx-runtime.ts"] }
+    "paths": { "gostudio-v4/jsx-runtime": ["./src/jsx-runtime.ts"] }
   },
   "include": ["./**/*.ts", "./**/*.tsx"],
   "exclude": []

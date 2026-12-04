@@ -31,13 +31,13 @@ fn main() {
         };
         unsafe { w.setReleasedWhenClosed(false) };
         w.setTitle(&NSString::from_str(title));
-        pm_shell::editor_window_tabbing(&w);
+        gs_shell::editor_window_tabbing(&w);
         w
     };
     let tabs = |w: &Retained<NSWindow>| w.tabbedWindows().map_or(1, |t| t.count());
 
     // Tabs: nothing joins on its own; the app's join makes a group of two.
-    pm_shell::set_tabs_mode(true);
+    gs_shell::set_tabs_mode(true);
     let project = window("Paper");
     let home = window("Home");
     project.makeKeyAndOrderFront(None);
@@ -52,7 +52,7 @@ fn main() {
     println!("window_tabs: tabs mode ok");
 
     // Separate Windows: two windows stay two windows.
-    pm_shell::set_tabs_mode(false);
+    gs_shell::set_tabs_mode(false);
     let first = window("Paper");
     let second = window("Launch day");
     first.makeKeyAndOrderFront(None);

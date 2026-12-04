@@ -116,8 +116,8 @@ test("§4 UI drag/drop inserts before a header; Escape cancels and foreign reord
     expect(c.snapshot().effectCount).toBe(3);
     await event(root, header("f2").id, "dragover", {
       drag: {
-        types: ["application/x-powermove-effect"],
-        data: { "application/x-powermove-effect": "f1" },
+        types: ["application/x-gostudio-effect"],
+        data: { "application/x-gostudio-effect": "f1" },
         effect: "move",
       },
     });
@@ -126,8 +126,8 @@ test("§4 UI drag/drop inserts before a header; Escape cancels and foreign reord
     expect(c.snapshot().effectCount).toBe(3);
     await event(root, header("f2").id, "dragover", {
       drag: {
-        types: ["application/x-powermove-effect-definition"],
-        data: { "application/x-powermove-effect-definition": "glow" },
+        types: ["application/x-gostudio-effect-definition"],
+        data: { "application/x-gostudio-effect-definition": "glow" },
         effect: "copy",
       },
     });

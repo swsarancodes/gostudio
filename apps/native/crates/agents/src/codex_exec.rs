@@ -50,11 +50,11 @@ impl Options {
                 ]
             };
             config.extend([
-                "default_permissions=\"powermove\"".into(),
-                "permissions.powermove.extends=\":workspace\"".into(),
+                "default_permissions=\"gostudio\"".into(),
+                "permissions.gostudio.extends=\":workspace\"".into(),
             ]);
             if self.shell_network {
-                config.push("permissions.powermove.network.enabled=true".into());
+                config.push("permissions.gostudio.network.enabled=true".into());
             }
             for c in config {
                 a.extend(["--config".into(), c]);

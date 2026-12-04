@@ -4,7 +4,7 @@ use std::time::Instant;
 // Read the kernel publication: the outline deliberately keeps its own preview.
 fn published_x(s: &Stage) -> f64 {
     let published = s.rig.kernel.published(PROJECT).unwrap();
-    pm_kernel::QueryMirror::new(&published)
+    gs_kernel::QueryMirror::new(&published)
         .queries()
         .evaluate(None, "l0", "position.x", 0.5)
         .unwrap()

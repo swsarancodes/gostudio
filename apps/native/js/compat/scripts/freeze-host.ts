@@ -10,7 +10,7 @@ const sources: Record<string, string> = {
   "store-api": "apps/desktop/src/renderer/sandbox/shim-api.ts",
   "sandbox-rpc": "apps/desktop/src/shared/sandbox-rpc.ts",
   icons: "apps/desktop/src/renderer/src/legacy/core/util.ts",
-  "pm-facades": "apps/desktop/src/renderer/src/kernel/install.ts",
+  "gs-facades": "apps/desktop/src/renderer/src/kernel/install.ts",
   "layout-model": "apps/desktop/src/renderer/src/layout/model.ts",
   "side-scroll": "apps/desktop/src/renderer/src/layout/side-scroll.ts",
   drop: "apps/desktop/src/renderer/src/fx/drop.ts",
@@ -39,14 +39,14 @@ export async function frozen(name: string): Promise<string> {
       (node) =>
         ts.isExpressionStatement(node) &&
         ts.isBinaryExpression(node.expression) &&
-        ["PM.svg", "PM.icon", "PM.ICONS"].includes(
+        ["GS.svg", "GS.icon", "GS.ICONS"].includes(
           node.expression.left.getText(tree),
         ),
     );
     if (statements?.length !== 3) throw Error("Unsupported frozen icon source");
-    input = `/* Phosphor Icons 2.1.1, regular weight. MIT licensed. */\nexport function installIcons(PM:any,window:any){${statements.map((node) => node.getText(tree)).join("\n")}}`;
+    input = `/* Phosphor Icons 2.1.1, regular weight. MIT licensed. */\nexport function installIcons(GS:any,window:any){${statements.map((node) => node.getText(tree)).join("\n")}}`;
   }
-  if (name === "pm-facades") {
+  if (name === "gs-facades") {
     const selected = new Set([
       "makeAnim",
       "makeModel",
@@ -224,7 +224,7 @@ if (import.meta.main)
     "side-scroll",
     "drop",
     "binding",
-    "pm-facades",
+    "gs-facades",
     "icons",
   ]) {
     await Bun.write(

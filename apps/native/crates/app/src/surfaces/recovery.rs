@@ -2,7 +2,7 @@
 //! RecoveryRequired reply as an NSAlert sheet, and the answer as its decision.
 //! Discard requires a confirmed Recently Deleted archive capability (N4).
 use crate::alert::{Alert, Button};
-use pm_kernel::session::{RecoveryDecision, RecoveryResult, ShellCall, ShellReply};
+use gs_kernel::session::{RecoveryDecision, RecoveryResult, ShellCall, ShellReply};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -24,7 +24,7 @@ pub fn ask_other_files_work(name: &str, from: &str, truncated: bool) -> Alert<Ac
     Alert::new(
         format!("Recover unsaved changes from “{from}” into “{name}”?"),
         format!(
-            "Powermove has unsaved changes for “{from}”, a file with exactly the content of this one that is no longer where it was. If this is that file (moved, renamed or restored from a backup), Recover opens those changes here. If it is a different file, leave them: they stay with “{from}”.{}",
+            "goStudio has unsaved changes for “{from}”, a file with exactly the content of this one that is no longer where it was. If this is that file (moved, renamed or restored from a backup), Recover opens those changes here. If it is a different file, leave them: they stay with “{from}”.{}",
             if truncated {
                 " The last few seconds of edits may be missing."
             } else {
@@ -56,9 +56,9 @@ pub fn ask_recovery(
     buttons.push(Button::new("Cancel", Action::Cancel).cancel());
     Alert::new(
         if signal {
-            format!("Powermove quit before the changes to “{name}” were saved.")
+            format!("goStudio quit before the changes to “{name}” were saved.")
         } else {
-            format!("Powermove quit unexpectedly while “{name}” had unsaved changes.")
+            format!("goStudio quit unexpectedly while “{name}” had unsaved changes.")
         },
         format!(
             "Recover opens your latest edits. Open as Copy keeps the saved project unchanged and opens the edits beside it.{}",
@@ -80,7 +80,7 @@ pub fn after_stop(mut alert: Alert<Action>, name: &str) -> Alert<Action> {
 /// "12:35" in local time.
 fn clock(seconds: u64) -> String {
     // "YYYY-MM-DD HH.MM.SS"
-    let local = pm_kernel::project_io::local_time(seconds);
+    let local = gs_kernel::project_io::local_time(seconds);
     local
         .get(11..16)
         .map_or(local.clone(), |hm| hm.replace('.', ":"))
@@ -88,7 +88,7 @@ fn clock(seconds: u64) -> String {
 
 /// What could not be recovered, in words: how many changes, when, and
 /// the names of their last steps.
-fn lost_in_words(lost: &pm_kernel::journal::LostWork) -> Option<String> {
+fn lost_in_words(lost: &gs_kernel::journal::LostWork) -> Option<String> {
     if lost.changes == 0 && lost.steps.is_empty() {
         return None;
     }
@@ -114,7 +114,7 @@ fn lost_in_words(lost: &pm_kernel::journal::LostWork) -> Option<String> {
 pub fn unrecoverable(
     name: &str,
     saved_file_exists: bool,
-    lost: &pm_kernel::journal::LostWork,
+    lost: &gs_kernel::journal::LostWork,
 ) -> Alert<Action> {
     let mut buttons = Vec::new();
     if saved_file_exists {
@@ -125,7 +125,7 @@ pub fn unrecoverable(
     let informative = match lost_in_words(lost) {
         Some(what) => format!(
             "{what} couldn’t be added to the saved project, which is unchanged. They’re kept \
-             with Powermove’s recovery data. Details are in Window ▸ Error Log."
+             with goStudio’s recovery data. Details are in Window ▸ Error Log."
         ),
         None => "The saved project is unchanged. Details are in Window ▸ Error Log.".into(),
     };

@@ -24,31 +24,31 @@ test('an admin seeds a reserved handle for an existing user; nobody else can', (
     // The reserved list still applies to the user's own claim.
     const own = await app.request(
       '/v1/me/handle',
-      { method: 'POST', headers: { ...s.headers, 'content-type': 'application/json' }, body: JSON.stringify({ handle: 'powermove' }) },
+      { method: 'POST', headers: { ...s.headers, 'content-type': 'application/json' }, body: JSON.stringify({ handle: 'gostudio' }) },
       env
     );
     expect(own.status).toBe(400);
     expect((await json(own)).error).toBe('handle_reserved');
 
     // Signed out → 401, a signed-in non-admin → 403, and nothing written.
-    expect((await post({ handle: 'powermove', userId: s.id }, {})).status).toBe(401);
-    expect((await post({ handle: 'powermove', userId: s.id }, s.headers)).status).toBe(403);
+    expect((await post({ handle: 'gostudio', userId: s.id }, {})).status).toBe(401);
+    expect((await post({ handle: 'gostudio', userId: s.id }, s.headers)).status).toBe(403);
     expect(await data.db.select().from(publishers)).toHaveLength(0);
 
     // Unknown user → 404.
-    expect((await post({ handle: 'powermove', userId: 'missing-user' })).status).toBe(404);
+    expect((await post({ handle: 'gostudio', userId: 'missing-user' })).status).toBe(404);
 
     // Seeded.
-    const ok = await post({ handle: 'powermove', userId: s.id });
+    const ok = await post({ handle: 'gostudio', userId: s.id });
     expect(ok.status).toBe(201);
-    expect((await json(ok)).publisher.handle).toBe('powermove');
+    expect((await json(ok)).publisher.handle).toBe('gostudio');
     const [row] = await data.db.select().from(publishers).where(eq(publishers.userId, s.id));
-    expect(row?.handle).toBe('powermove');
+    expect(row?.handle).toBe('gostudio');
 
     // GET /v1/me sees it; a second seed for the same user is refused; the handle is taken for others.
     const me = await app.request('/v1/me', { headers: s.headers }, env);
-    expect((await json(me)).publisher.handle).toBe('powermove');
+    expect((await json(me)).publisher.handle).toBe('gostudio');
     expect((await json(await post({ handle: 'official', userId: s.id }))).error).toBe('handle_already_set');
     const other = await seedSession(data, env, 'other@example.com');
-    expect((await json(await post({ handle: 'powermove', userId: other.id }))).error).toBe('handle_taken');
+    expect((await json(await post({ handle: 'gostudio', userId: other.id }))).error).toBe('handle_taken');
   }));

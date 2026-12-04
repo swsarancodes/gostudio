@@ -19,12 +19,12 @@ fn main() {
         NSWindow, NSWindowStyleMask,
     };
     use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-    use pm_shell::{Command, ExportActivity, Host, integration::Integration, layout::Rect};
+    use gs_shell::{Command, ExportActivity, Host, integration::Integration, layout::Rect};
     use std::{cell::RefCell, collections::BTreeSet, rc::Rc, time::Duration};
 
     struct Probe(Rc<RefCell<Vec<String>>>);
     impl Integration for Probe {
-        fn observe(&self, _: &mut Context<pm_shell::view::Editor>) {}
+        fn observe(&self, _: &mut Context<gs_shell::view::Editor>) {}
         fn command(&self, command: &Command, _: &mut Window, _: &mut App) -> bool {
             self.0.borrow_mut().push(command.name.clone());
             true
@@ -70,12 +70,12 @@ fn main() {
 
         let original = host.tokens.clone();
         let scheme = match original.scheme {
-            pm_design::Scheme::Dark => pm_design::Scheme::Light,
-            _ => pm_design::Scheme::Dark,
+            gs_design::Scheme::Dark => gs_design::Scheme::Light,
+            _ => gs_design::Scheme::Dark,
         };
-        let mut tokens = pm_design::Tokens::new(scheme, original.accessibility);
+        let mut tokens = gs_design::Tokens::new(scheme, original.accessibility);
         tokens.colors.accent = 0xFF6633;
-        let accent = pm_shell::native_color(tokens.colors.accent);
+        let accent = gs_shell::native_color(tokens.colors.accent);
         host.update_tokens(tokens);
         assert_eq!(item.backgroundTintColor().unwrap(), accent);
         host.set_extension_toolbar_mods(&[]);
@@ -124,7 +124,7 @@ fn main() {
         assert_eq!(Retained::as_ptr(&back), Retained::as_ptr(&item));
         assert!(!back.isHidden());
         // An extension that hides Panels takes it out in the editor too.
-        let hide = pm_shell::ExtensionToolbarMod {
+        let hide = gs_shell::ExtensionToolbarMod {
             target: "panelLibrary".into(),
             hidden: Some(true),
             ..Default::default()
@@ -137,7 +137,7 @@ fn main() {
     /// The commands the menu bar offers now: every row the shell answers for
     /// (its tag is the row's place in `menu::menus`, separators counted).
     fn offered() -> BTreeSet<String> {
-        let rows: Vec<String> = pm_shell::menu::menus()
+        let rows: Vec<String> = gs_shell::menu::menus()
             .into_iter()
             .flat_map(|(_, items)| items)
             .map(|i| i.command)
@@ -184,7 +184,7 @@ fn main() {
     }
 
     let scratch = std::env::temp_dir().join(format!(
-        "pm-modal-sheets-{}-{}",
+        "gs-modal-sheets-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -194,18 +194,18 @@ fn main() {
     std::fs::create_dir_all(&scratch).unwrap();
     // No restored user windows and no writes to the person's shell session.
     unsafe {
-        std::env::set_var("PM_NATIVE_SHELL_STATE", scratch.join("session.json"));
+        std::env::set_var("GS_NATIVE_SHELL_STATE", scratch.join("session.json"));
     }
-    let tabs_mode = pm_shell::tabs_mode();
-    pm_shell::set_tabs_mode(false);
-    let (_, file) = pm_shell::menu::menus()
+    let tabs_mode = gs_shell::tabs_mode();
+    gs_shell::set_tabs_mode(false);
+    let (_, file) = gs_shell::menu::menus()
         .into_iter()
         .find(|(title, _)| *title == "File")
         .unwrap();
     // Separate Windows names Command-W Close Project; it is still closeTab (w83 P1-3).
     assert!(file.iter().any(|item| item.label == "Close Project" && item.command == "closeTab"));
     assert!(file.iter().any(|item| item.label == "Close Window" && item.command == "closeWindow"));
-    pm_shell::set_tabs_mode(tabs_mode);
+    gs_shell::set_tabs_mode(tabs_mode);
 
     let heard = Rc::new(RefCell::new(Vec::<String>::new()));
     let started = Rc::new(std::cell::Cell::new(false));
@@ -246,7 +246,7 @@ fn main() {
                     let open = offered();
                     let stray: Vec<_> = open
                         .iter()
-                        .filter(|c| !pm_shell::menu::BESIDE_SHEET.contains(&c.as_str()))
+                        .filter(|c| !gs_shell::menu::BESIDE_SHEET.contains(&c.as_str()))
                         .collect();
                     assert!(
                         stray.is_empty(),
@@ -348,7 +348,7 @@ fn main() {
                 wait(400).await;
                 let reopened = cx.update(|cx| cx.windows());
                 assert_eq!(reopened.len(), 1);
-                assert!(reopened[0].downcast::<pm_shell::view::Editor>().is_some());
+                assert!(reopened[0].downcast::<gs_shell::view::Editor>().is_some());
                 assert_ne!(reopened[0], handle);
                 println!(
                     "modal_sheets: sheets hold project commands and Dock reopen opens an editor"
@@ -359,7 +359,7 @@ fn main() {
             probe
         },
     );
-    pm_shell::run_integrated(metal::Device::system_default().expect("Metal"), factory).unwrap();
+    gs_shell::run_integrated(metal::Device::system_default().expect("Metal"), factory).unwrap();
 }
 #[cfg(not(target_os = "macos"))]
 fn main() {}

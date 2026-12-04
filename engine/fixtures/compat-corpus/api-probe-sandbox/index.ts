@@ -1,4 +1,4 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 /*
  * The API probe for the Store sandbox (owner amendment 24), at apiVersion 1,
@@ -11,7 +11,7 @@ import type { PowermoveAPI } from 'powermove';
  */
 type Result = { ok: boolean; detail?: unknown };
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   const seen: Record<string, number> = {};
   // The editor events a sandbox gets (sandbox-host.ts HOST_EVENTS; `theme` is
   // `theme:changed`); frame and overlay events never reach a sandbox.

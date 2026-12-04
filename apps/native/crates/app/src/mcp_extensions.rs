@@ -2,12 +2,12 @@
 //! applier lays out hidden measurement elements; no editor or window is shown.
 use objc2::MainThreadMarker;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSRunLoop};
-use pm_compat_host::{
+use gs_compat_host::{
     DomPanelHost, HostEvent, MacDomHost, PanelSlot, PanelSpec, Rect, StoreDataStores, SyncHandler,
     Trust,
 };
-use pm_compat_runner::host::ExtensionHost;
-use pm_render::text::host::RenderFonts;
+use gs_compat_runner::host::ExtensionHost;
+use gs_render::text::host::RenderFonts;
 use serde_json::Value;
 use std::{
     cell::RefCell,
@@ -40,12 +40,12 @@ impl SyncHandler for Feedback {
     fn event(&self, event: HostEvent) {
         self.events.borrow_mut().push(event);
     }
-    fn remote_dom(&self, payload: Value) -> pm_compat_host::Result<()> {
+    fn remote_dom(&self, payload: Value) -> gs_compat_host::Result<()> {
         self.messages
             .try_send(payload)
             .map_err(|error| match error {
-                mpsc::TrySendError::Full(_) => pm_compat_host::Error::Backpressure,
-                mpsc::TrySendError::Disconnected(_) => pm_compat_host::Error::StaleGeneration,
+                mpsc::TrySendError::Full(_) => gs_compat_host::Error::Backpressure,
+                mpsc::TrySendError::Disconnected(_) => gs_compat_host::Error::StaleGeneration,
             })
     }
 }
@@ -81,7 +81,7 @@ impl Page {
             Trust::Trusted,
             feedback.clone(),
             stores,
-            &pm_compat_runner::page_bundle(false, false, false),
+            &gs_compat_runner::page_bundle(false, false, false),
         )?;
         web.create(PanelSpec {
             id: PANEL,
@@ -117,14 +117,14 @@ impl Drop for Page {
 
 struct Faces {
     keys: Vec<String>,
-    faces: Vec<pm_compat_host::PageFace>,
+    faces: Vec<gs_compat_host::PageFace>,
 }
 struct Owner {
     host: Weak<ExtensionHost>,
     pages: BTreeMap<String, Page>,
     stores: StoreDataStores,
     wanted: BTreeSet<(String, u16, bool)>,
-    faces: Vec<pm_compat_host::PageFace>,
+    faces: Vec<gs_compat_host::PageFace>,
     unavailable: BTreeSet<String>,
     fonts: mpsc::Sender<Faces>,
     resolved: mpsc::Receiver<Faces>,
@@ -282,8 +282,8 @@ pub(crate) fn run(
     let app = objc2_app_kit::NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(objc2_app_kit::NSApplicationActivationPolicy::Prohibited);
     app.finishLaunching();
-    let mut service = pm_text::host::FontService::new().map_err(anyhow::Error::msg)?;
-    let broker = pm_text::host::FontBroker::new();
+    let mut service = gs_text::host::FontService::new().map_err(anyhow::Error::msg)?;
+    let broker = gs_text::host::FontBroker::new();
     broker.set_generation(service.generation());
     // The bounded main-loop turn below admits and serves every font ask.
     broker.set_wake(Arc::new(|| {}));
@@ -293,7 +293,7 @@ pub(crate) fn run(
     let mut owners = vec![];
     while !worker.is_finished() {
         objc2::rc::autoreleasepool(|_| {
-            pm_text::host::serve(&mut service, broker.take_asks());
+            gs_text::host::serve(&mut service, broker.take_asks());
             owners.extend(HOSTS.lock().unwrap().drain(..).map(Owner::new));
             owners.retain_mut(Owner::tick);
             NSRunLoop::mainRunLoop().runMode_beforeDate(

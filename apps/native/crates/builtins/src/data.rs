@@ -1,11 +1,11 @@
 //! Worker-side application adapter; typed plans and actual actor receipts only.
 use crate::LockShared;
-use pm_kernel::*;
-use pm_panel_inspector::{
+use gs_kernel::*;
+use gs_panel_inspector::{
     EffectClipboard, Inspector,
     v4_effects::{EffectsPanel, Presentation},
 };
-use pm_surface::{
+use gs_surface::{
     host_api::*,
     host_data::{KernelData, QuerySnapshot},
 };
@@ -18,8 +18,8 @@ use std::{
         mpsc::SyncSender,
     },
 };
-pub(crate) fn wire(value: &pm_model::Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).expect("model JSON")
+pub(crate) fn wire(value: &gs_model::Value) -> Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).expect("model JSON")
 }
 /// The effect parameter rows a binding writes, or `None` if it may not. A
 /// row's own binding writes that row. A group writes several rows of one
@@ -65,15 +65,15 @@ pub(crate) fn effect_binding_rows<'a>(
     (distinct && handles.join("+") == handle && found.iter().all(|p| p["effect"] == *effect))
         .then_some(found)
 }
-pub(crate) fn model(value: &Value) -> Result<pm_model::Value, String> {
-    pm_model::json::parse(&value.to_string()).map_err(|e| format!("{e:?}"))
+pub(crate) fn model(value: &Value) -> Result<gs_model::Value, String> {
+    gs_model::json::parse(&value.to_string()).map_err(|e| format!("{e:?}"))
 }
 static NEXT_WRITER: AtomicU32 = AtomicU32::new(10_000);
 struct Inflight {
     request: HostRequest,
     reply: SyncSender<HostAck>,
     pending: Pending<Result<Ack, KernelFailure>>,
-    plan: Option<pm_panel_inspector::v4_effects::Plan>,
+    plan: Option<gs_panel_inspector::v4_effects::Plan>,
     delete_message: Option<String>,
 }
 struct StateInflight {
@@ -206,7 +206,7 @@ impl Backend {
         }
     }
     pub(crate) fn sync(&mut self) -> Result<(), String> {
-        // A sign-in or sign-out of the Powermove account: Aero reads its plan again.
+        // A sign-in or sign-out of the goStudio account: goStudio Agent reads its plan again.
         self.native
             .agent_link
             .follow_account(self.native.facts["cloud"]["revision"].as_u64().unwrap_or(0));
@@ -338,11 +338,11 @@ impl Backend {
                 if d.get("id").is_none() {
                     d["id"] = json!(id);
                 }
-                serde_json::from_value::<pm_fx_defs::Definition>(d).map_err(|e| e.to_string())
+                serde_json::from_value::<gs_fx_defs::Definition>(d).map_err(|e| e.to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
         let catalog =
-            pm_fx_defs::catalog::EffectCatalog::new(definitions).map_err(|e| e.to_string())?;
+            gs_fx_defs::catalog::EffectCatalog::new(definitions).map_err(|e| e.to_string())?;
         for id in self
             .model
             .as_mut()
@@ -370,7 +370,7 @@ impl Backend {
                     continue;
                 };
                 let kind = p["type"].as_str().unwrap_or("number");
-                params.push(pm_panel_inspector::ParamDefinition {
+                params.push(gs_panel_inspector::ParamDefinition {
                     key: key.into(),
                     kind: kind.into(),
                     default: model(p.get("def").unwrap_or(&Value::Null))?,
@@ -381,7 +381,7 @@ impl Backend {
                 if let Some(label) = p["label"].as_str() {
                     self.panel.presentation.parameters.insert(
                         (id.clone(), key.into()),
-                        pm_panel_inspector::v4_effects::ParameterPresentation {
+                        gs_panel_inspector::v4_effects::ParameterPresentation {
                             label: label.into(),
                             control: match kind {
                                 "number" => "number",
@@ -408,7 +408,7 @@ impl Backend {
             self.model
                 .as_mut()
                 .ok_or("No open project")?
-                .register_effect(pm_panel_inspector::EffectDefinition {
+                .register_effect(gs_panel_inspector::EffectDefinition {
                     effect_type: id.clone(),
                     version: d["version"].as_u64().unwrap_or(1) as u32,
                     label: d["label"].as_str().unwrap_or(&id).into(),
@@ -463,7 +463,7 @@ impl Backend {
             for entry in state.registries.get(registry).into_iter().flatten()
                 .filter(|entry| entry.visible_to(&self.identity.project))
             {
-                let text = |key: &str| entry.definition.get(key).and_then(pm_model::Value::as_str);
+                let text = |key: &str| entry.definition.get(key).and_then(gs_model::Value::as_str);
                 let group = if kind == "transition" {
                     "Transitions"
                 } else {
@@ -493,7 +493,7 @@ impl Backend {
         target: &str,
         time: f64,
         pair: bool,
-    ) -> Result<Vec<pm_kernel::Command>, String> {
+    ) -> Result<Vec<gs_kernel::Command>, String> {
         let state = self.kernel.state();
         let entry = state
             .registries
@@ -509,7 +509,7 @@ impl Backend {
             .into_iter()
             .flatten()
             .map(|p| {
-                Ok(pm_kernel::commands::effects::ParamDefinition {
+                Ok(gs_kernel::commands::effects::ParamDefinition {
                     key: p["k"].as_str().ok_or("Transition parameter key")?.into(),
                     kind: p["type"].as_str().unwrap_or("number").into(),
                     default: model(&p["def"])?,
@@ -529,27 +529,27 @@ impl Backend {
             .map_err(|e| e.to_string())?;
         let start = clip
             .get("from")
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
             .unwrap_or(0.);
         let end = start
             + clip
                 .get("dur")
-                .and_then(pm_model::Value::as_f64)
+                .and_then(gs_model::Value::as_f64)
                 .unwrap_or(0.);
         let edge = if (time - start).abs() <= (time - end).abs() {
-            pm_kernel::commands::effects::Edge::In
+            gs_kernel::commands::effects::Edge::In
         } else {
-            pm_kernel::commands::effects::Edge::Out
+            gs_kernel::commands::effects::Edge::Out
         };
-        let mut view = pm_panel_timeline::TimelineModel::default();
+        let mut view = gs_panel_timeline::TimelineModel::default();
         view.restore_ui(&publication.ui_state);
-        let pair = pair && view.mode == pm_panel_timeline::TimelineMode::Tracks;
-        return pm_kernel::commands::transition_edges::plan(
+        let pair = pair && view.mode == gs_panel_timeline::TimelineMode::Tracks;
+        return gs_kernel::commands::transition_edges::plan(
             root,
             target,
             edge,
-            Some(pm_kernel::commands::effects::TransitionSpec {
-                definition: pm_kernel::commands::effects::TransitionDefinition {
+            Some(gs_kernel::commands::effects::TransitionSpec {
+                definition: gs_kernel::commands::effects::TransitionDefinition {
                     transition_type: definition.into(),
                     params,
                 },
@@ -567,7 +567,7 @@ impl Backend {
         if !self.model.as_ref().ok_or("No open project")?.editable(id) {
             return Ok(Value::Null);
         }
-        use pm_model::{Node, NodeKind};
+        use gs_model::{Node, NodeKind};
         let layer = self
             .model
             .as_ref()
@@ -575,7 +575,7 @@ impl Backend {
             .layer_node(id)
             .map_err(|e| e.to_string())?;
         fn text(node: Option<&Node>) -> Option<&str> {
-            pm_eval::node::string(node).and_then(pm_model::JsString::as_str)
+            gs_eval::node::string(node).and_then(gs_model::JsString::as_str)
         }
         if text(layer.get("type")) == Some("audio") {
             return Ok(Value::Null);
@@ -631,11 +631,11 @@ impl Backend {
             .iter()
             .map(|row| {
                 let address = model(&row["id"])?;
-                pm_panel_inspector::PropertyId::from_value(
-                    &pm_model::json::parse(address.as_str().ok_or("Effect property id")?)
+                gs_panel_inspector::PropertyId::from_value(
+                    &gs_model::json::parse(address.as_str().ok_or("Effect property id")?)
                         .map_err(|e| e.to_string())?,
                 )
-                .map(pm_panel_inspector::Binding::Property)
+                .map(gs_panel_inspector::Binding::Property)
                 .map_err(|e| e.to_string())
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -705,7 +705,7 @@ impl Backend {
                     return Err(format!("{error:?}"));
                 }
                 if matches!(&ack.reply, Reply::Memory { .. })
-                    && let Some(pm_kernel::Notice::NotDurable { message }) = &ack.notice
+                    && let Some(gs_kernel::Notice::NotDurable { message }) = &ack.notice
                 {
                     return Err(format!("Notes remain applied but could not be saved: {message}. Read the latest notes before retrying."));
                 }
@@ -715,9 +715,9 @@ impl Backend {
                     && let Some(p) = self.published()
                     && p.revision() == ack.revision
                 {
-                    self.native.platform.push(("project.effect".into(), serde_json::to_value(pm_panel_media::HostRequest {
-                        owner: pm_panel_media::Stamp { project: p.project.clone(), document: p.snapshot.doc_id, revision: ack.revision },
-                        effect: pm_panel_media::Effect::Deleted { message },
+                    self.native.platform.push(("project.effect".into(), serde_json::to_value(gs_panel_media::HostRequest {
+                        owner: gs_panel_media::Stamp { project: p.project.clone(), document: p.snapshot.doc_id, revision: ack.revision },
+                        effect: gs_panel_media::Effect::Deleted { message },
                     }).map_err(|e| e.to_string())?));
                 }
                 if let Some(plan) = item.plan {
@@ -781,7 +781,7 @@ fn timeline_view(p: &Published) -> String {
     .map(|key| view.get(key))
     .chain([view.get("nativeModel").and_then(|n| n.get("disclosure"))]);
     for part in shown {
-        part.map(pm_model::json::to_canonical_string)
+        part.map(gs_model::json::to_canonical_string)
             .hash(&mut hasher);
     }
     format!("{:x}", hasher.finish())
@@ -918,7 +918,7 @@ impl KernelData for Data {
                         .settings
                         .get(&b.extension)
                         .cloned()
-                        .unwrap_or(pm_model::Value::Object(Default::default()));
+                        .unwrap_or(gs_model::Value::Object(Default::default()));
                     storage
                         .as_object_mut()
                         .ok_or("extension storage is not an object")?
@@ -955,8 +955,8 @@ impl KernelData for Data {
                             let next = m
                                 .apply_preset(caller, &saved, &targets, time)
                                 .map_err(|e| e.to_string())?;
-                            if let pm_kernel::Call::Transact {
-                                body: pm_kernel::WriteBody::Commands(commands),
+                            if let gs_kernel::Call::Transact {
+                                body: gs_kernel::WriteBody::Commands(commands),
                                 ..
                             } = next.call
                             {
@@ -985,7 +985,7 @@ impl KernelData for Data {
                         for layer in targets {
                             if !model.editable(&layer)
                                 || model.layer(&layer).ok().is_none_or(|node| {
-                                    node.get("type").and_then(pm_model::Value::as_str) == Some("audio")
+                                    node.get("type").and_then(gs_model::Value::as_str) == Some("audio")
                                 })
                             {
                                 continue;
@@ -993,8 +993,8 @@ impl KernelData for Data {
                             let request = model
                                 .add_effect_at(caller, &layer, definition, time)
                                 .map_err(|e| e.to_string())?;
-                            if let pm_kernel::Call::Transact {
-                                body: pm_kernel::WriteBody::Commands(commands),
+                            if let gs_kernel::Call::Transact {
+                                body: gs_kernel::WriteBody::Commands(commands),
                                 ..
                             } = request.call
                             {
@@ -1002,11 +1002,11 @@ impl KernelData for Data {
                             }
                         }
                     }
-                    kernel = Some(pm_kernel::Request::new(
+                    kernel = Some(gs_kernel::Request::new(
                         b.caller,
-                        pm_kernel::Call::Transact {
+                        gs_kernel::Call::Transact {
                             label: Some(label.clone()),
-                            body: pm_kernel::WriteBody::Commands(all),
+                            body: gs_kernel::WriteBody::Commands(all),
                             expected_revision: Some(request.expected_revision),
                         },
                     ));
@@ -1128,8 +1128,8 @@ pub(crate) fn kind_label(kind: &str) -> &'static str {
 /// One contributed layer type parameter in main's schema: options make it a
 /// choice; else `type` color, toggle or select, else a number with `min`,
 /// `max` and `step`.
-fn layer_param(param: &Value) -> Option<pm_panel_inspector::LayerParam> {
-    use pm_panel_inspector::FieldType;
+fn layer_param(param: &Value) -> Option<gs_panel_inspector::LayerParam> {
+    use gs_panel_inspector::FieldType;
     let key = param["k"].as_str()?.to_owned();
     let options = param["options"].as_array().filter(|o| !o.is_empty());
     let kind = match param["type"].as_str() {
@@ -1139,7 +1139,7 @@ fn layer_param(param: &Value) -> Option<pm_panel_inspector::LayerParam> {
         Some("select") => FieldType::Choice,
         Some("number") | None => {
             let (min, max) = (param["min"].as_f64(), param["max"].as_f64());
-            FieldType::Number(pm_panel_inspector::input::NumericSpec {
+            FieldType::Number(gs_panel_inspector::input::NumericSpec {
                 step: param["step"].as_f64().unwrap_or(match (min, max) {
                     (Some(a), Some(b)) if a != b => (b - a) / 200.0,
                     _ => 0.01,
@@ -1151,7 +1151,7 @@ fn layer_param(param: &Value) -> Option<pm_panel_inspector::LayerParam> {
         }
         Some(_) => return None,
     };
-    Some(pm_panel_inspector::LayerParam {
+    Some(gs_panel_inspector::LayerParam {
         label: param["label"].as_str().unwrap_or(&key).to_owned(),
         key,
         kind,
@@ -1196,14 +1196,14 @@ fn media_stamp(facts: &Value) -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::{Builtins, tests::finish};
-    use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
+    use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
     use serde_json::Value;
 
     #[test]
     fn properties_show_text_after_many_selection_changes() {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{
                 "id":"synthetic","name":"Text test","compId":"c",
                 "w":1920,"h":1080,"fps":30,"dur":60,"bg":"#000000","assets":{},"comps":{},

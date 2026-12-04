@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patches P-TOOLS, P-STEPS,
+// goStudio notice: modified from upstream fx (patches P-TOOLS, P-STEPS,
 // P-EVENTS): a host tool call goes to Config.host_tool_bridge when the
 // embedder installed one, a turn the step limit ended stops as
 // max_model_turns, and with Config.host_event_sink the updates a turn streams
@@ -354,7 +354,7 @@ const AcpContext = struct {
     message_id: acp_types.MessageIdBuffer = undefined,
     message_kind: ?AgentMessageKind = null,
     stop_reason: acp_types.StopReason = .end_turn,
-    /// Powermove (P-STEPS): the turn the step limit ended, from its typed
+    /// goStudio (P-STEPS): the turn the step limit ended, from its typed
     /// finalization cause, or 0.
     step_limited_turn: u64 = 0,
     /// The request ended on fx's content-filter status: the filter blocked
@@ -456,7 +456,7 @@ const AcpContext = struct {
     fn sendAgentText(self: *AcpContext, message_id: []const u8, text: []const u8) !void {
         const plain = try stripAnsiAlloc(self.alloc, text);
         defer if (plain.ptr != text.ptr) self.alloc.free(plain);
-        // Powermove (P-EVENTS): the reply reaches the host as a value.
+        // goStudio (P-EVENTS): the reply reaches the host as a value.
         if (self.state.cfg.host_event_sink) |sink| return sink.text(.reply, plain);
         var out: std.Io.Writer.Allocating = .init(self.alloc);
         defer out.deinit();
@@ -526,7 +526,7 @@ const AcpContext = struct {
         const registry = self.toolRegistry();
         // A toolbox run shows as the tool it runs.
         const shown = try tool_call_presentation.shownCall(arena, call);
-        // Powermove (P-EVENTS): the card opens as a value, its input unparsed.
+        // goStudio (P-EVENTS): the card opens as a value, its input unparsed.
         if (self.state.cfg.host_event_sink) |sink| {
             try self.published_tool_calls.ensureUnusedCapacity(self.alloc, 1);
             const owned_id = try self.alloc.dupe(u8, call.id);
@@ -950,7 +950,7 @@ fn callHostTool(
 ) tool_dispatch.DispatchError!tool_dispatch.ToolResult {
     const state: *server.ServerState = @ptrCast(@alignCast(raw_state));
     if (cancel_flag) |flag| if (flag.load(.seq_cst)) return error.Cancelled;
-    // Powermove (P-TOOLS): the embedder's executor, with the input in place.
+    // goStudio (P-TOOLS): the embedder's executor, with the input in place.
     if (state.cfg.host_tool_bridge) |bridge| {
         return bridge.call_fn(bridge.context, alloc, name, call_id, arguments_json, max_result_bytes, cancel_flag);
     }
@@ -2669,7 +2669,7 @@ fn finalizeTurn(raw_ctx: *anyopaque, turn_id: u64, outcome: types.TurnPresentati
     if (disposition == .length_limited) {
         ctx.stop_reason = .max_output_tokens;
     } else if (outcome == .failed and ctx.step_limited_turn == turn_id) {
-        // Powermove (P-STEPS): fx's own max_model_turns, from the typed cause.
+        // goStudio (P-STEPS): fx's own max_model_turns, from the typed cause.
         ctx.stop_reason = .max_model_turns;
     } else if (outcome == .failed or outcome == .paused) {
         ctx.stop_reason = .refused;
@@ -3856,7 +3856,7 @@ fn pushContextNotice(raw_ctx: *anyopaque, text: []const u8) !void {
     const ctx: *AcpContext = @ptrCast(@alignCast(raw_ctx));
     const session = if (ctx.state.active_session) |*active| active else return;
     if (!try session.session_rt.claimContextNotice(ctx.alloc, text)) return;
-    // Powermove (P-EVENTS): a context notice is the core's note for the
+    // goStudio (P-EVENTS): a context notice is the core's note for the
     // model, not reply text; the embedded host's reply carries only the
     // model's and the user-facing operational text, routed by where it
     // comes from rather than by a "[context]" prefix (engine.js's filter

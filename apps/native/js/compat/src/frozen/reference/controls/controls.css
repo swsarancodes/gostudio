@@ -1,4 +1,4 @@
-.pm-control-input:focus-visible,
+.gs-control-input:focus-visible,
 .num:focus-visible,
 .sel:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
@@ -41,7 +41,7 @@ select.sel {
 }
 
 /* ── Colour picker ─────────────────────────────────────────
-   Paper's picker on the dropdown menu's surface and motion (pm-menu-in/out
+   Paper's picker on the dropdown menu's surface and motion (gs-menu-in/out
    from app.css): a tabbed header, then plane | hue | details. Paper's greys
    map onto the ink ladder so both themes hold. */
 .color-picker-layer {
@@ -74,9 +74,9 @@ select.sel {
   box-shadow: 0 0 0 var(--hairline) rgb(255 255 255 / .1), 0 12px 32px -8px rgb(0 0 0 / .6), 0 2px 6px rgb(0 0 0 / .3);
 }
 .color-picker[data-side="bottom"] { transform-origin: top right; }
-.color-picker[data-side="top"] { transform-origin: bottom right; --pm-menu-slide: 4px; }
-.color-picker[data-state="open"] { animation: pm-menu-in .18s cubic-bezier(.23, 1, .32, 1) both; }
-.color-picker[data-state="closed"] { animation: pm-menu-out .12s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+.color-picker[data-side="top"] { transform-origin: bottom right; --gs-menu-slide: 4px; }
+.color-picker[data-state="open"] { animation: gs-menu-in .18s cubic-bezier(.23, 1, .32, 1) both; }
+.color-picker[data-state="closed"] { animation: gs-menu-out .12s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
 
 .color-picker button {
   padding: 0;
@@ -448,13 +448,13 @@ select.sel {
   background: var(--bg-float);
   box-shadow: 0 0 0 var(--hairline) var(--line-strong), 0 8px 24px -8px rgb(var(--ink-rgb) / .22), 0 2px 6px rgb(var(--ink-rgb) / .06);
   outline: 0;
-  animation: pm-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
+  animation: gs-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
 }
 :root[data-theme="dark"] .fill-picker {
   box-shadow: 0 0 0 var(--hairline) rgb(255 255 255 / .1), 0 12px 32px -8px rgb(0 0 0 / .6), 0 2px 6px rgb(0 0 0 / .3);
 }
 .fill-picker[data-side="bottom"] { transform-origin: top right; }
-.fill-picker[data-side="top"] { transform-origin: bottom right; --pm-menu-slide: 4px; }
+.fill-picker[data-side="top"] { transform-origin: bottom right; --gs-menu-slide: 4px; }
 :root .color-picker.cp-embedded {
   position: relative;
   z-index: auto;

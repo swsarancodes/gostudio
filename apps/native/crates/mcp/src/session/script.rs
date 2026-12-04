@@ -3,21 +3,21 @@
 //! changes become one Undo step.
 use super::*;
 use crate::script::{self, DEFAULT_SECONDS};
-use pm_runtime_v8::{ScriptApi, ScriptFailure, ScriptLimits, ScriptRun};
+use gs_runtime_v8::{ScriptApi, ScriptFailure, ScriptLimits, ScriptRun};
 use std::time::{Duration, Instant};
 
 /// A script's speech calls wait at most this long, so Stop and the time
 /// limit reach the script between them; it calls again while they run.
 const SCRIPT_WAIT: Duration = Duration::from_secs(5);
-/// The pseudo-call `pm.show` makes: images the script hands back.
+/// The pseudo-call `gs.show` makes: images the script hands back.
 pub const SHOW: &str = "script.show";
-/// The pseudo-call `pm.state` makes: small per-session scratchpad.
+/// The pseudo-call `gs.state` makes: small per-session scratchpad.
 pub const STATE: &str = "script.state";
-/// The pseudo-call `pm.skills` makes: the editing skills every agent shares.
+/// The pseudo-call `gs.skills` makes: the editing skills every agent shares.
 pub const SKILLS: &str = "script.skills";
 /// The most images one script hands back with its result.
 const SHOWN_MAX: usize = 16;
-/// Byte and entry caps for `pm.state`.
+/// Byte and entry caps for `gs.state`.
 const STATE_MAX_BYTES: usize = 64 * 1024;
 const STATE_MAX_KEYS: usize = 128;
 /// Byte and entry caps for `KEPT_READS` (LRU).
@@ -28,14 +28,14 @@ const KEPT_MAX_ENTRIES: usize = 256;
 const FRAMES_MAX_BYTES: usize = 64 * 1024 * 1024;
 const FRAMES_MAX_COUNT: usize = 64;
 /// Reads of an asset's own file that are kept: the same file read the same
-/// way answers at once (`pm.media.understand` a second time).
+/// way answers at once (`gs.media.understand` a second time).
 const KEPT_READS: &[&str] = &[
     "probe_media",
     "media_waveform",
     "transcribe_media",
     "sample_media_frames",
 ];
-/// Commands safe to run via `pm.commands.run` inside a script. History
+/// Commands safe to run via `gs.commands.run` inside a script. History
 /// commands (`undo`, `redo`) are excluded because they break Undo squashing.
 pub const SCRIPT_ALLOWED_COMMANDS: &[&str] = &[
     "transport.play",
@@ -94,7 +94,7 @@ impl FrameStore {
     }
 }
 
-/// Byte-bounded LRU cache for `KEPT_READS`, shared by MCP and Aero.
+/// Byte-bounded LRU cache for `KEPT_READS`, shared by MCP and goStudio Agent.
 #[derive(Default)]
 struct ReadCache {
     tick: u64,
@@ -211,12 +211,12 @@ impl McpSession {
         Some(format!("{name}\n{fingerprint}\n{args}"))
     }
 
-    /// `pm.show(...)`: images the script hands back with its result, resolved
+    /// `gs.show(...)`: images the script hands back with its result, resolved
     /// host-side from opaque frame ids (no image bytes ride in the V8 heap).
     pub(crate) fn script_show(&mut self, args: &Value) -> Result<Value> {
         let frames = self.script_frames.lock().unwrap();
         let ids = args["ids"].as_array().ok_or_else(|| {
-            Error::invalid("Show frames that pm.look or pm.media returned.")
+            Error::invalid("Show frames that gs.look or gs.media returned.")
         })?;
         for id in ids {
             if self.script_shown.len() >= SHOWN_MAX {
@@ -226,12 +226,12 @@ impl McpSession {
             }
             let Some(id) = id.as_str() else {
                 return Err(Error::invalid(
-                    "Show frames that pm.look or pm.media returned.",
+                    "Show frames that gs.look or gs.media returned.",
                 ));
             };
             let Some(image) = frames.get(id) else {
                 return Err(Error::invalid(
-                    "Show frames that pm.look or pm.media returned.",
+                    "Show frames that gs.look or gs.media returned.",
                 ));
             };
             self.script_shown.push(image);
@@ -239,14 +239,14 @@ impl McpSession {
         Ok(json!({"shown": self.script_shown.len()}))
     }
 
-    /// `pm.state`: small per-session scratchpad persisted between scripts in
+    /// `gs.state`: small per-session scratchpad persisted between scripts in
     /// one session, size-bounded and cleared when the session ends.
     pub(crate) fn script_state_call(&mut self, args: &Value) -> Result<Value> {
         match args["op"].as_str() {
             Some("get") => {
                 let key = args["key"]
                     .as_str()
-                    .ok_or_else(|| Error::invalid("pm.state.get requires a string key."))?;
+                    .ok_or_else(|| Error::invalid("gs.state.get requires a string key."))?;
                 match self.script_state.get(key) {
                     Some(value) => Ok(json!({"found": true, "value": value})),
                     None => Ok(json!({"found": false})),
@@ -257,17 +257,17 @@ impl McpSession {
                     .as_str()
                     .filter(|k| !k.is_empty() && k.len() <= 128)
                     .ok_or_else(|| {
-                        Error::invalid("pm.state.set requires a nonempty key up to 128 bytes.")
+                        Error::invalid("gs.state.set requires a nonempty key up to 128 bytes.")
                     })?;
                 let value = args
                     .get("value")
                     .cloned()
-                    .ok_or_else(|| Error::invalid("pm.state.set requires a JSON value."))?;
+                    .ok_or_else(|| Error::invalid("gs.state.set requires a JSON value."))?;
                 let mut next = self.script_state.clone();
                 next.insert(key.to_owned(), value);
                 if next.len() > STATE_MAX_KEYS {
                     return Err(Error::invalid(format!(
-                        "pm.state holds at most {STATE_MAX_KEYS} keys."
+                        "gs.state holds at most {STATE_MAX_KEYS} keys."
                     )));
                 }
                 let size = serde_json::to_string(&next)
@@ -275,7 +275,7 @@ impl McpSession {
                     .len();
                 if size > STATE_MAX_BYTES {
                     return Err(Error::invalid(format!(
-                        "pm.state is limited to {} KB (got {} KB).",
+                        "gs.state is limited to {} KB (got {} KB).",
                         STATE_MAX_BYTES / 1024,
                         size.div_ceil(1024)
                     )));
@@ -286,7 +286,7 @@ impl McpSession {
             Some("remove") => {
                 let key = args["key"]
                     .as_str()
-                    .ok_or_else(|| Error::invalid("pm.state.remove requires a string key."))?;
+                    .ok_or_else(|| Error::invalid("gs.state.remove requires a string key."))?;
                 self.script_state.remove(key);
                 Ok(json!({"ok": true}))
             }
@@ -298,14 +298,14 @@ impl McpSession {
                 self.script_state.clear();
                 Ok(json!({"ok": true}))
             }
-            _ => Err(Error::invalid("Unknown pm.state operation.")),
+            _ => Err(Error::invalid("Unknown gs.state operation.")),
         }
     }
 
     /// The script's result as MCP content: its text, then the images it
     /// showed.
     pub(crate) fn with_shown(&mut self, result: &Value) -> Vec<Value> {
-        let text = pm_model::json::to_canonical_string(&crate::model(result));
+        let text = gs_model::json::to_canonical_string(&crate::model(result));
         let mut parts = vec![json!({"type":"text","text":text})];
         parts.append(&mut self.script_shown);
         parts
@@ -330,8 +330,8 @@ impl McpSession {
         }
     }
 
-    /// Shared pre-dispatch step for MCP and Aero scripts: handles `pm.show`,
-    /// `pm.state`, command allowlisting, Pause, and the shared `KEPT_READS` LRU
+    /// Shared pre-dispatch step for MCP and goStudio Agent scripts: handles `gs.show`,
+    /// `gs.state`, command allowlisting, Pause, and the shared `KEPT_READS` LRU
     /// cache lookup. Returns `Ok(Ok(value))` on a short-circuit/cache hit, or
     /// `Ok(Err(cache_key))` when the caller should dispatch the host tool.
     pub(crate) fn script_call_begin(
@@ -360,7 +360,7 @@ impl McpSession {
         Ok(Err(key))
     }
 
-    /// Shared post-dispatch step for MCP and Aero scripts: settles held writes
+    /// Shared post-dispatch step for MCP and goStudio Agent scripts: settles held writes
     /// and inserts cacheable reads into the shared `KEPT_READS` LRU cache.
     pub(crate) fn script_call_end(&mut self, key: Option<String>, result: Value) -> Value {
         let result = self.settle_hold().unwrap_or(result);
@@ -370,12 +370,12 @@ impl McpSession {
         result
     }
 
-    /// Shared parallel-read pre-dispatch step for MCP and Aero scripts.
+    /// Shared parallel-read pre-dispatch step for MCP and goStudio Agent scripts.
     pub(crate) fn script_start_begin(
         &mut self,
         name: &str,
         args: &Value,
-    ) -> Result<std::result::Result<pm_runtime_v8::Job, Option<String>>> {
+    ) -> Result<std::result::Result<gs_runtime_v8::Job, Option<String>>> {
         self.wait_for_pause()?;
         let frames = self.script_frames.clone();
         let key = self.read_key(name, args);
@@ -390,12 +390,12 @@ impl McpSession {
         Ok(Err(key))
     }
 
-    /// Shared parallel-read post-dispatch step for MCP and Aero scripts.
+    /// Shared parallel-read post-dispatch step for MCP and goStudio Agent scripts.
     pub(crate) fn script_start_end(
         &mut self,
         key: Option<String>,
         result: Result<Value>,
-    ) -> Result<pm_runtime_v8::Job> {
+    ) -> Result<gs_runtime_v8::Job> {
         self.defer_reads = false;
         let deferred = self.deferred.take();
         let frames = self.script_frames.clone();
@@ -438,7 +438,7 @@ impl McpSession {
     /// A script's parallel read (probe, waveform, transcription): checked
     /// exactly as a direct call is, then handed back as work to run off this
     /// thread. A tool that answers at once is a job holding its answer.
-    pub fn script_start(&mut self, name: &str, args: Value) -> Result<pm_runtime_v8::Job> {
+    pub fn script_start(&mut self, name: &str, args: Value) -> Result<gs_runtime_v8::Job> {
         match self.script_start_begin(name, &args)? {
             Ok(hit) => Ok(hit),
             Err(key) => {
@@ -511,13 +511,13 @@ impl McpSession {
         let project = self.active.as_ref().and_then(|s| s.project.clone());
         match self.host.lock() {
             Ok(host) => host.script_registry(project.as_deref()),
-            Err(_) => script::registry(&pm_kernel::state::StateSnapshot::seeded(), None),
+            Err(_) => script::registry(&gs_kernel::state::StateSnapshot::seeded(), None),
         }
     }
 
     /// Checks the arguments and the session, type-checks the script, and
-    /// marks where its changes start. `halt` also ends the script (Aero's
-    /// Stop). `allowed` says which host tools this harness's `pm` reaches.
+    /// marks where its changes start. `halt` also ends the script (goStudio Agent's
+    /// Stop). `allowed` says which host tools this harness's `gs` reaches.
     pub(crate) fn plan_script(
         &mut self,
         args: &Value,
@@ -548,7 +548,7 @@ impl McpSession {
         let session = self
             .active
             .as_ref()
-            .ok_or_else(|| Error::invalid("Call start_session before using Powermove tools."))?;
+            .ok_or_else(|| Error::invalid("Call start_session before using goStudio tools."))?;
         let (project, document) = (session.project.clone(), session.document);
         let had_transaction = session.transaction.is_some();
         let before_tx_changed = session.transaction.as_ref().is_some_and(|t| t.changed);
@@ -563,7 +563,7 @@ impl McpSession {
             .and_then(|host| host.agent_grants.clone());
         let token = self.agent_token.clone();
         let halt_for_stop = halt.clone();
-        let stop_check: pm_runtime_v8::StopCheck = Arc::new(move || {
+        let stop_check: gs_runtime_v8::StopCheck = Arc::new(move || {
             halt_for_stop
                 .as_ref()
                 .is_some_and(|halt| halt.load(std::sync::atomic::Ordering::Acquire))
@@ -574,7 +574,7 @@ impl McpSession {
         });
         let wrapped = format!("async function __main() {{{source}\n}}");
         let started = Instant::now();
-        let found = pm_runtime_v8::type_check_with(
+        let found = gs_runtime_v8::type_check_with(
             &script::declarations(&registry),
             &wrapped,
             wall,
@@ -674,7 +674,7 @@ impl McpSession {
             let view = host.view(project)?;
             let root = view.snapshot.root();
             let exists =
-                |id: &str| root.is_some_and(|r| pm_kernel::model::find_layer(r, id).is_some());
+                |id: &str| root.is_some_and(|r| gs_kernel::model::find_layer(r, id).is_some());
             if let Some(session) = self.active.as_ref() {
                 let mut kept = mark.known_layers.clone();
                 kept.extend(session.known_layers.iter().filter(|id| exists(id)).cloned());
@@ -793,7 +793,7 @@ impl McpSession {
 }
 
 /// A script that did not type-check: each error at its line, and nothing ran.
-fn type_errors(found: &[pm_runtime_v8::Diagnostic], checked_ms: u64) -> Value {
+fn type_errors(found: &[gs_runtime_v8::Diagnostic], checked_ms: u64) -> Value {
     let errors: Vec<String> = found
         .iter()
         .map(|d| {
@@ -808,7 +808,7 @@ fn type_errors(found: &[pm_runtime_v8::Diagnostic], checked_ms: u64) -> Value {
         })
         .collect();
     json!({"ok": false, "error": format!("The script did not type-check:\n{}", errors.join("\n")),
-        "note": "Nothing ran. Fix these and run again; types: [\"overview\"] lists every pm function, effect and preset.",
+        "note": "Nothing ran. Fix these and run again; types: [\"overview\"] lists every gs function, effect and preset.",
         "calls": "none", "trace": [], "changed": false, "typeCheckMs": checked_ms})
 }
 
@@ -862,14 +862,14 @@ pub(crate) struct Script {
 impl Script {
     pub(crate) fn run(
         &mut self,
-        call: &mut pm_runtime_v8::Call<'_>,
-        start: &mut pm_runtime_v8::Start<'_>,
+        call: &mut gs_runtime_v8::Call<'_>,
+        start: &mut gs_runtime_v8::Start<'_>,
     ) -> ScriptRun {
         let frames = self.frames.clone();
         let mut data = |name: &str, args: Value| {
             call(name, args).map(|v| script_value_with_frames(v, &frames))
         };
-        pm_runtime_v8::run_script(
+        gs_runtime_v8::run_script(
             &self.source,
             &self.api,
             &self.limits,
@@ -920,7 +920,7 @@ pub(crate) fn script_value_with_frames(value: Value, frames: &Arc<Mutex<FrameSto
     data
 }
 
-fn trace_json(trace: &[pm_runtime_v8::ScriptCallRecord]) -> Vec<Value> {
+fn trace_json(trace: &[gs_runtime_v8::ScriptCallRecord]) -> Vec<Value> {
     trace
         .iter()
         .map(|c| {
@@ -1055,7 +1055,7 @@ mod tests {
     }
     impl Fixture {
         fn new() -> Self {
-            let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-script"));
+            let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-script"));
             std::fs::create_dir_all(&root).unwrap();
             let root = root.canonicalize().unwrap();
             let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
@@ -1099,7 +1099,7 @@ mod tests {
         serde_json::from_str(value["content"][0]["text"].as_str().unwrap())
             .unwrap_or_else(|_| value["content"][0]["text"].clone())
     }
-    const THREE_SOLIDS: &str = "for (const name of ['a', 'b', 'c']) {\n  await pm.layers.add('solid', { name });\n}\nreturn (await pm.project.state()).layerCount;";
+    const THREE_SOLIDS: &str = "for (const name of ['a', 'b', 'c']) {\n  await gs.layers.add('solid', { name });\n}\nreturn (await gs.project.state()).layerCount;";
 
     #[test]
     fn run_script_is_listed_with_only_what_a_script_cannot_do() {
@@ -1146,7 +1146,7 @@ mod tests {
         // ...and so is the same edit from a script, with the same words.
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const s = await pm.project.state();\ntext('read', s.revision);\nawait pm.layers.add('solid');"}),
+            json!({"script":"const s = await gs.project.state();\ntext('read', s.revision);\nawait gs.layers.add('solid');"}),
         );
         assert_eq!(ran["isError"], true, "{ran}");
         let out = result(&ran);
@@ -1159,12 +1159,12 @@ mod tests {
         assert_eq!(out["calls"], "get_project_state, apply_commands (1 failed)");
         assert_eq!(out["changed"], false);
         assert_eq!(f.revision(), before);
-        // Lifecycle tools are not part of pm: the type check says so and
+        // Lifecycle tools are not part of gs: the type check says so and
         // nothing runs.
         let mut editor = f.session("project");
         let ran = editor.call(
             script::TOOL,
-            json!({"script":"await pm.project.state();\nawait pm.finish_session({commit: true})"}),
+            json!({"script":"await gs.project.state();\nawait gs.finish_session({commit: true})"}),
         );
         let out = result(&ran);
         assert!(
@@ -1221,7 +1221,7 @@ mod tests {
     fn a_throw_rolls_back_atomically_by_default_and_keep_partial_opts_in() {
         let f = Fixture::new();
         let mut session = f.session("project");
-        let throwing = "await pm.layers.add('solid');\nawait pm.layers.add('solid');\ntext('two added');\nthrow new Error('stop here');";
+        let throwing = "await gs.layers.add('solid');\nawait gs.layers.add('solid');\ntext('two added');\nthrow new Error('stop here');";
         // Default: atomic rollback to before the script started.
         let ran = session.call(script::TOOL, json!({"script": throwing}));
         assert_eq!(ran["isError"], true);
@@ -1259,13 +1259,13 @@ mod tests {
         let typed = session.call(script::TOOL, json!({"types":["overview"]}));
         let overview = result(&typed)["declarations"].as_str().unwrap().to_owned();
         for expected in [
-            "pm.effects:",
+            "gs.effects:",
             "colorWheels",
             "colorCurves",
             "applyColorLut",
             "crossfade",
             "boxed",
-            "pm.media.understand",
+            "gs.media.understand",
         ] {
             assert!(overview.contains(expected), "{expected}");
         }
@@ -1274,7 +1274,7 @@ mod tests {
             result(&one)["declarations"]
                 .as_str()
                 .unwrap()
-                .contains("pm.effects.add(layer, \"colorCurves\"")
+                .contains("gs.effects.add(layer, \"colorCurves\"")
         );
         let unknown = session.call(script::TOOL, json!({"types":["effect:curves"]}));
         assert_eq!(unknown["isError"], true);
@@ -1297,23 +1297,23 @@ mod tests {
         let before = f.revision();
         for (script, expect) in [
             (
-                "const [l] = await pm.layers.list();\nawait pm.layers.add('solid');\nawait pm.effects.add(l.id, 'curves', {});",
+                "const [l] = await gs.layers.list();\nawait gs.layers.add('solid');\nawait gs.effects.add(l.id, 'curves', {});",
                 "Did you mean \"colorCurves\"?",
             ),
             (
-                "await pm.layers.add('solid');\nconst [l] = await pm.layers.list();\nawait pm.compositions.duplicate(l.id);",
+                "await gs.layers.add('solid');\nconst [l] = await gs.layers.list();\nawait gs.compositions.duplicate(l.id);",
                 "not assignable to parameter of type 'CompositionId'",
             ),
             (
-                "await pm.layers.add('solid');\nconst [l] = await pm.layers.list();\nawait pm.effects.add(l.id, 'blur', { amount: 'lots' });",
+                "await gs.layers.add('solid');\nconst [l] = await gs.layers.list();\nawait gs.effects.add(l.id, 'blur', { amount: 'lots' });",
                 "'string' is not assignable to type 'number'",
             ),
             (
-                "await pm.layers.add('solid');\nconst [l] = await pm.layers.list();\nawait pm.effects.add(l.id, 'blur', { dimensions: 5 });",
+                "await gs.layers.add('solid');\nconst [l] = await gs.layers.list();\nawait gs.effects.add(l.id, 'blur', { dimensions: 5 });",
                 "Valid values: ",
             ),
             (
-                "await pm.layers.add('solid');\nawait pm.layers.add('soild');",
+                "await gs.layers.add('solid');\nawait gs.layers.add('soild');",
                 "Did you mean \"solid\"?",
             ),
         ] {
@@ -1342,7 +1342,7 @@ mod tests {
         let mut calls = 0;
         let out = session
             .run_script(
-                &json!({"script":"await pm.layers.add('solid');\nawait pm.project.state();\nawait pm.layers.add('solid');","label":"Two"}),
+                &json!({"script":"await gs.layers.add('solid');\nawait gs.project.state();\nawait gs.layers.add('solid');","label":"Two"}),
                 |session, name, args| {
                     let result = session.script_call(name, args);
                     calls += 1;
@@ -1388,7 +1388,7 @@ mod tests {
         session.call("transcribe_media", json!({"assetId":"a"}));
         session.call(
             script::TOOL,
-            json!({"script":"return (await pm.media.transcribe({ asset: 'a' as MediaId })).text","timeoutSeconds":2}),
+            json!({"script":"return (await gs.media.transcribe({ asset: 'a' as MediaId })).text","timeoutSeconds":2}),
         );
         let seen = speech.0.lock().unwrap().clone();
         assert!(seen.len() >= 2, "{seen:?}");
@@ -1404,7 +1404,7 @@ mod tests {
         }
         let late = session.call(
             script::TOOL,
-            json!({"script":"await pm.captions.generate(['x' as LayerId])","timeoutSeconds":1}),
+            json!({"script":"await gs.captions.generate(['x' as LayerId])","timeoutSeconds":1}),
         );
         assert_eq!(late["isError"], true);
         assert_eq!(
@@ -1414,7 +1414,7 @@ mod tests {
         );
     }
 
-    /// pm.compositions.with points a scoped handle at another composition
+    /// gs.compositions.with points a scoped handle at another composition
     /// without opening it and is safe under Promise.all.
     #[test]
     fn a_script_works_inside_another_composition_with_scoped_handle() {
@@ -1422,7 +1422,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const v = await pm.compositions.add({ name: 'Vertical', width: 1080, height: 1920 });\nconst s = await pm.compositions.add({ name: 'Square', width: 1080, height: 1080 });\nconst [vert, sq] = await Promise.all([\n  pm.compositions.with(v, async (p) => {\n    await p.layers.add('solid', { name: 'In vertical' });\n    return { inside: (await p.layers.list()).map((l) => l.name), size: (await p.project.state()).composition.height };\n  }),\n  pm.compositions.with(s, async (p) => {\n    await p.layers.add('solid', { name: 'In square' });\n    return { inside: (await p.layers.list()).map((l) => l.name), size: (await p.project.state()).composition.height };\n  }),\n]);\nreturn { vert, sq, open: (await pm.layers.list()).length, all: (await pm.compositions.list()).length };"}),
+            json!({"script":"const v = await gs.compositions.add({ name: 'Vertical', width: 1080, height: 1920 });\nconst s = await gs.compositions.add({ name: 'Square', width: 1080, height: 1080 });\nconst [vert, sq] = await Promise.all([\n  gs.compositions.with(v, async (p) => {\n    await p.layers.add('solid', { name: 'In vertical' });\n    return { inside: (await p.layers.list()).map((l) => l.name), size: (await p.project.state()).composition.height };\n  }),\n  gs.compositions.with(s, async (p) => {\n    await p.layers.add('solid', { name: 'In square' });\n    return { inside: (await p.layers.list()).map((l) => l.name), size: (await p.project.state()).composition.height };\n  }),\n]);\nreturn { vert, sq, open: (await gs.layers.list()).length, all: (await gs.compositions.list()).length };"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         let out = result(&ran);
@@ -1441,20 +1441,20 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const bar = await pm.layers.add('solid', { start: 4, duration: 5 });\nawait pm.keyframes.set(bar, 'opacity', [{ time: 4, value: 0 }, { time: 5, value: 100 }]);\nconst opacity = (await pm.layers.get(bar)).properties.find((p) => p.path === 'opacity')!;\nreturn opacity.keyframes.map((k) => k.time);"}),
+            json!({"script":"const bar = await gs.layers.add('solid', { start: 4, duration: 5 });\nawait gs.keyframes.set(bar, 'opacity', [{ time: 4, value: 0 }, { time: 5, value: 100 }]);\nconst opacity = (await gs.layers.get(bar)).properties.find((p) => p.path === 'opacity')!;\nreturn opacity.keyframes.map((k) => k.time);"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         assert_eq!(result(&ran)["value"], json!([4, 5]));
     }
 
-    /// Frames a script looks at become handles; pm.show hands them back as
+    /// Frames a script looks at become handles; gs.show hands them back as
     /// images with the result, and nothing else carries pixels.
     #[test]
     fn shown_frames_come_back_as_images() {
         let f = Fixture::new();
         let mut session = f.session("project");
         let ran = session.call_script_with(
-            &json!({"script":"const frames = await pm.look.frames([0.5, 1]);\npm.show(frames[1]);\nreturn frames.map((f) => f.label);"}),
+            &json!({"script":"const frames = await gs.look.frames([0.5, 1]);\ngs.show(frames[1]);\nreturn frames.map((f) => f.label);"}),
             |session, name, args| {
                 if name == "render_frames" {
                     return Ok(json!([
@@ -1513,13 +1513,13 @@ mod tests {
         };
         let (together, out) = time(
             &mut session,
-            "const ids = ['a', 'b', 'c'] as MediaId[];\nconst all = await Promise.all(ids.map((asset) => pm.media.transcribe({ asset })));\nreturn all.map((t) => t.words[0].text).join('');",
+            "const ids = ['a', 'b', 'c'] as MediaId[];\nconst all = await Promise.all(ids.map((asset) => gs.media.transcribe({ asset })));\nreturn all.map((t) => t.words[0].text).join('');",
         );
         assert_eq!(out["value"], "abc");
         assert_eq!(out["calls"], "transcribe_media ×3");
         let (apart, out) = time(
             &mut session,
-            "let s = '';\nfor (const asset of ['a', 'b', 'c'] as MediaId[]) s += (await pm.media.transcribe({ asset })).words[0].text;\nreturn s;",
+            "let s = '';\nfor (const asset of ['a', 'b', 'c'] as MediaId[]) s += (await gs.media.transcribe({ asset })).words[0].text;\nreturn s;",
         );
         assert_eq!(out["value"], "abc");
         // At least two run at once (the pool is 2–4 by machine load), so
@@ -1533,7 +1533,7 @@ mod tests {
         f.host.lock().unwrap().speech = Some(Arc::new(TimedSpeech(Duration::from_secs(4))));
         let mut script = match session
             .plan_script(
-                &json!({"script":"await Promise.all((['a', 'b', 'c'] as MediaId[]).map((asset) => pm.media.transcribe({ asset })));\nawait pm.layers.add('solid');"}),
+                &json!({"script":"await Promise.all((['a', 'b', 'c'] as MediaId[]).map((asset) => gs.media.transcribe({ asset })));\nawait gs.layers.add('solid');"}),
                 Some(halt.clone()),
                 &|_| true,
             )
@@ -1614,13 +1614,13 @@ mod tests {
         assert_eq!(ran["isError"], true, "{ran}");
         let msg = ran["content"][0]["text"].as_str().unwrap();
         assert!(
-            msg.contains("Call start_session before using Powermove tools."),
+            msg.contains("Call start_session before using goStudio tools."),
             "{msg}"
         );
         assert!(!msg.contains("did not type-check"), "{msg}");
     }
 
-    /// Item 9: pm.commands.run allowlist forbids undo/redo and unlisted commands.
+    /// Item 9: gs.commands.run allowlist forbids undo/redo and unlisted commands.
     #[test]
     fn script_commands_allowlist_blocks_history_commands() {
         let f = Fixture::new();
@@ -1628,7 +1628,7 @@ mod tests {
         // Type-check rejects "undo" before running.
         let typed = session.call(
             script::TOOL,
-            json!({"script":"await pm.commands.run('undo');"}),
+            json!({"script":"await gs.commands.run('undo');"}),
         );
         assert_eq!(typed["isError"], true, "{typed}");
         assert!(
@@ -1641,7 +1641,7 @@ mod tests {
         // Runtime allowlist also blocks casts that bypass TS.
         let runtime = session.call(
             script::TOOL,
-            json!({"script":"await pm.commands.run('undo' as never);"}),
+            json!({"script":"await gs.commands.run('undo' as never);"}),
         );
         assert_eq!(runtime["isError"], true, "{runtime}");
         let out = result(&runtime);
@@ -1672,7 +1672,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"await pm.layers.add('solid', { name: 'One' });\nawait pm.timeline.remove('missing' as LayerId);"}),
+            json!({"script":"await gs.layers.add('solid', { name: 'One' });\nawait gs.timeline.remove('missing' as LayerId);"}),
         );
         assert_eq!(ran["isError"], true, "{ran}");
         let out = result(&ran);
@@ -1692,55 +1692,55 @@ mod tests {
         assert_eq!(trace[1]["label"], "Remove clip");
         assert_eq!(trace[1]["ok"], false);
         // Media bytes are redacted from argument shapes.
-        let shaped = pm_runtime_v8::summarize_args(&json!({"data":"iVBORw0KGgoAAA","id":"x"}));
+        let shaped = gs_runtime_v8::summarize_args(&json!({"data":"iVBORw0KGgoAAA","id":"x"}));
         assert_eq!(shaped["id"], "x");
         assert!(!shaped.to_string().contains("iVBORw0KGgoAAA"), "{shaped}");
     }
 
-    /// Item 7: pm.state persists across scripts in one session, enforces size
+    /// Item 7: gs.state persists across scripts in one session, enforces size
     /// bounds, rolls back on script failure, and clears when the session ends.
     #[test]
-    fn pm_state_persists_within_session_bounds_size_and_clears_on_end() {
+    fn gs_state_persists_within_session_bounds_size_and_clears_on_end() {
         let f = Fixture::new();
         let mut session = f.session("project");
         let s1 = session.call(
             script::TOOL,
-            json!({"script":"pm.state.set('note', { count: 3 });\nreturn pm.state.keys();"}),
+            json!({"script":"gs.state.set('note', { count: 3 });\nreturn gs.state.keys();"}),
         );
         assert_eq!(s1["isError"], false, "{s1}");
         assert_eq!(result(&s1)["value"], json!(["note"]));
         // Persists to the next script in the same session.
         let s2 = session.call(
             script::TOOL,
-            json!({"script":"return pm.state.get<{ count: number }>('note')?.count;"}),
+            json!({"script":"return gs.state.get<{ count: number }>('note')?.count;"}),
         );
         assert_eq!(s2["isError"], false, "{s2}");
         assert_eq!(result(&s2)["value"], 3);
         // Oversized write is rejected.
         let big = session.call(
             script::TOOL,
-            json!({"script":"pm.state.set('huge', 'x'.repeat(70000));"}),
+            json!({"script":"gs.state.set('huge', 'x'.repeat(70000));"}),
         );
         assert_eq!(big["isError"], true, "{big}");
         assert!(
             result(&big)["error"]
                 .as_str()
                 .unwrap()
-                .contains("pm.state is limited to 64 KB"),
+                .contains("gs.state is limited to 64 KB"),
             "{big}"
         );
         // State change in a failing script rolls back with the script.
         let fail_state = session.call(
             script::TOOL,
-            json!({"script":"pm.state.set('temp', 99);\nthrow new Error('boom');"}),
+            json!({"script":"gs.state.set('temp', 99);\nthrow new Error('boom');"}),
         );
         assert_eq!(fail_state["isError"], true, "{fail_state}");
         let check_temp = session.call(
             script::TOOL,
-            json!({"script":"return pm.state.get('temp') ?? null;"}),
+            json!({"script":"return gs.state.get('temp') ?? null;"}),
         );
         assert_eq!(result(&check_temp)["value"], Value::Null);
-        // Ending the session clears pm.state.
+        // Ending the session clears gs.state.
         session.finish(true).unwrap();
         let started = session.call(
             "start_session",
@@ -1749,7 +1749,7 @@ mod tests {
         assert_eq!(started["isError"], false, "{started}");
         let after_end = session.call(
             script::TOOL,
-            json!({"script":"return pm.state.keys();"}),
+            json!({"script":"return gs.state.keys();"}),
         );
         assert_eq!(result(&after_end)["value"], json!([]));
     }
@@ -1760,7 +1760,7 @@ mod tests {
         let f = Fixture::new();
         let mut session = f.session("project");
         let ran = session.call_script_with(
-            &json!({"script":"const id = await pm.layers.add('solid');\nreturn id;"}),
+            &json!({"script":"const id = await gs.layers.add('solid');\nreturn id;"}),
             |_session, name, _args| {
                 if name == "apply_commands" {
                     return Ok(json!({
@@ -1783,14 +1783,14 @@ mod tests {
         );
     }
 
-    /// Item 8: pm.layers.get(ids) batches into one get_project_state call.
+    /// Item 8: gs.layers.get(ids) batches into one get_project_state call.
     #[test]
-    fn pm_layers_get_batches_multiple_ids_in_one_call() {
+    fn gs_layers_get_batches_multiple_ids_in_one_call() {
         let f = Fixture::new();
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const a = await pm.layers.add('solid', { name: 'A' });\nconst b = await pm.layers.add('solid', { name: 'B' });\nconst c = await pm.layers.add('solid', { name: 'C' });\nconst got = await pm.layers.get([c, a, b]);\nreturn got.map((l) => l.name);"}),
+            json!({"script":"const a = await gs.layers.add('solid', { name: 'A' });\nconst b = await gs.layers.add('solid', { name: 'B' });\nconst c = await gs.layers.add('solid', { name: 'C' });\nconst got = await gs.layers.get([c, a, b]);\nreturn got.map((l) => l.name);"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         let out = result(&ran);
@@ -1810,7 +1810,7 @@ mod tests {
         let f = Fixture::new();
         let mut session = f.session("project");
         let ran = session.call_script_with(
-            &json!({"script":"return await pm.review({ frames: false, transcript: false });"}),
+            &json!({"script":"return await gs.review({ frames: false, transcript: false });"}),
             |session, name, args| {
                 if name == "get_timeline" {
                     return Ok(json!({
@@ -1848,7 +1848,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"await pm.layers.add('solid', { name: 'Temp' });\nfor (;;) {}","timeoutSeconds":1}),
+            json!({"script":"await gs.layers.add('solid', { name: 'Temp' });\nfor (;;) {}","timeoutSeconds":1}),
         );
         assert_eq!(ran["isError"], true, "{ran}");
         let out = result(&ran);
@@ -1913,7 +1913,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const v = await pm.compositions.add({ name: 'V', width: 1080, height: 1920 });\nreturn await pm.exports.video({ composition: v, format: 'mp4' });","timeoutSeconds":20}),
+            json!({"script":"const v = await gs.compositions.add({ name: 'V', width: 1080, height: 1920 });\nreturn await gs.exports.video({ composition: v, format: 'mp4' });","timeoutSeconds":20}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         assert!(
@@ -1935,7 +1935,7 @@ mod tests {
         let started = Instant::now();
         let timed = session2.call(
             script::TOOL,
-            json!({"script":"return await pm.exports.video({ format: 'mp4' });","timeoutSeconds":1}),
+            json!({"script":"return await gs.exports.video({ format: 'mp4' });","timeoutSeconds":1}),
         );
         assert_eq!(timed["isError"], true, "{timed}");
         assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
@@ -1946,7 +1946,7 @@ mod tests {
         );
     }
 
-    /// Sol #8: concurrent pm.compositions.variant calls in Promise.all each
+    /// Sol #8: concurrent gs.compositions.variant calls in Promise.all each
     /// edit their own copy with no cross-talk.
     #[test]
     fn concurrent_variants_in_promise_all_land_on_their_own_copies() {
@@ -1954,7 +1954,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"await pm.layers.add('solid', { name: 'Card', properties: { 'c.w': 400, 'c.h': 100, 'position.x': 960, 'position.y': 600 } });\nconst [v1, v2] = await Promise.all([\n  pm.compositions.variant({ name: 'Tall', width: 1080, height: 1920 }),\n  pm.compositions.variant({ name: 'Square', width: 1080, height: 1080 }),\n]);\nconst [s1, s2] = await Promise.all([\n  pm.compositions.with(v1, async (p) => ({ h: (await p.project.state()).composition.height, y: (await p.layers.get((await p.layers.list())[0].id)).properties.find((q) => q.path === 'position.y')!.value })),\n  pm.compositions.with(v2, async (p) => ({ h: (await p.project.state()).composition.height, y: (await p.layers.get((await p.layers.list())[0].id)).properties.find((q) => q.path === 'position.y')!.value })),\n]);\nreturn { s1, s2 };"}),
+            json!({"script":"await gs.layers.add('solid', { name: 'Card', properties: { 'c.w': 400, 'c.h': 100, 'position.x': 960, 'position.y': 600 } });\nconst [v1, v2] = await Promise.all([\n  gs.compositions.variant({ name: 'Tall', width: 1080, height: 1920 }),\n  gs.compositions.variant({ name: 'Square', width: 1080, height: 1080 }),\n]);\nconst [s1, s2] = await Promise.all([\n  gs.compositions.with(v1, async (p) => ({ h: (await p.project.state()).composition.height, y: (await p.layers.get((await p.layers.list())[0].id)).properties.find((q) => q.path === 'position.y')!.value })),\n  gs.compositions.with(v2, async (p) => ({ h: (await p.project.state()).composition.height, y: (await p.layers.get((await p.layers.list())[0].id)).properties.find((q) => q.path === 'position.y')!.value })),\n]);\nreturn { s1, s2 };"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         let v = &result(&ran)["value"];
@@ -1964,14 +1964,14 @@ mod tests {
         assert_eq!(v["s2"]["y"], 600.0, "{v}");
     }
 
-    /// Sol #9: audio reads inside pm.compositions.with send compositionId.
+    /// Sol #9: audio reads inside gs.compositions.with send compositionId.
     #[test]
     fn audio_reads_inside_compositions_with_target_that_composition() {
         let f = Fixture::new();
         let mut session = f.session("project");
         let mut seen = Vec::new();
         let ran = session.call_script_with(
-            &json!({"script":"const v = await pm.compositions.add({ name: 'Alt', width: 1080, height: 1920 });\nawait pm.compositions.with(v, async (p) => {\n  await p.media.waveform({ clip: 'c1' as LayerId });\n  await p.media.transcribe({ clip: 'c1' as LayerId });\n});\nreturn v;"}),
+            &json!({"script":"const v = await gs.compositions.add({ name: 'Alt', width: 1080, height: 1920 });\nawait gs.compositions.with(v, async (p) => {\n  await p.media.waveform({ clip: 'c1' as LayerId });\n  await p.media.transcribe({ clip: 'c1' as LayerId });\n});\nreturn v;"}),
             |session, name, args| {
                 if matches!(name, "media_waveform" | "transcribe_media") {
                     seen.push((name.to_owned(), args["compositionId"].clone()));
@@ -1996,7 +1996,7 @@ mod tests {
         let mut s2 = f.session("project");
         let _ = s2.call(
             script::TOOL,
-            json!({"script":"const v = await pm.compositions.add({ name: 'Alt2' });\nawait pm.compositions.with(v, (p) => p.media.transcribe({ clip: 'c1' as LayerId }));","timeoutSeconds":2}),
+            json!({"script":"const v = await gs.compositions.add({ name: 'Alt2' });\nawait gs.compositions.with(v, (p) => p.media.transcribe({ clip: 'c1' as LayerId }));","timeoutSeconds":2}),
         );
         let calls = speech.0.lock().unwrap();
         assert!(
@@ -2013,7 +2013,7 @@ mod tests {
         let mut session = f.session("project");
         let mut batches = vec![];
         let ran = session.call_script_with(
-            &json!({"script":"const f = await pm.look.frames([0, 0.5, 1, 1.5, 2, 2.5, 3], { width: 640 });\nreturn f.map((x) => x.time);"}),
+            &json!({"script":"const f = await gs.look.frames([0, 0.5, 1, 1.5, 2, 2.5, 3], { width: 640 });\nreturn f.map((x) => x.time);"}),
             |_session, name, args| {
                 let times = args["times"].as_array().cloned().unwrap_or_default();
                 if name != "render_frames" || times.len() > 5 {
@@ -2047,7 +2047,7 @@ mod tests {
         let mut session = f.session("project");
         let mut mutations = Vec::new();
         let ran = session.call_script_with(
-            &json!({"script":"await pm.timeline.speed('v1' as LayerId, 0.5);","keepPartial":true}),
+            &json!({"script":"await gs.timeline.speed('v1' as LayerId, 0.5);","keepPartial":true}),
             |_session, name, args| {
                 if name == "get_timeline" {
                     return Ok(json!({
@@ -2085,7 +2085,7 @@ mod tests {
         let mut session = f.session("project");
         let mut keyframes_written: Option<Value> = None;
         let ran = session.call_script_with(
-            &json!({"script":"return await pm.audio.duck('bed' as LayerId, { depth: 8 });"}),
+            &json!({"script":"return await gs.audio.duck('bed' as LayerId, { depth: 8 });"}),
             |_session, name, args| {
                 match name {
                     "get_timeline" => Ok(json!({
@@ -2180,7 +2180,7 @@ mod tests {
         let mut s2 = f2.session("project");
         let ducked = s2.call(
             script::TOOL,
-            json!({"script":"const d = await pm.audio.duck(pm.ids.layer('bed'), { depth: 8 });\nconst kfs = (await pm.layers.get(pm.ids.layer('bed'))).properties.find((p) => p.path === 'c.gain')!.keyframes;\nreturn { dips: d.dips, kfs };"}),
+            json!({"script":"const d = await gs.audio.duck(gs.ids.layer('bed'), { depth: 8 });\nconst kfs = (await gs.layers.get(gs.ids.layer('bed'))).properties.find((p) => p.path === 'c.gain')!.keyframes;\nreturn { dips: d.dips, kfs };"}),
         );
         assert_eq!(ducked["isError"], false, "{ducked}");
         let val = &result(&ducked)["value"];
@@ -2217,7 +2217,7 @@ mod tests {
         let mut session = f.session("project");
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const cut = await pm.timeline.cut([[4, 6]]);\nconst end = (await pm.project.state()).composition.duration;\nreturn { removed: cut.removed, duration: end };"}),
+            json!({"script":"const cut = await gs.timeline.cut([[4, 6]]);\nconst end = (await gs.project.state()).composition.duration;\nreturn { removed: cut.removed, duration: end };"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         let val = &result(&ran)["value"];
@@ -2227,7 +2227,7 @@ mod tests {
         assert!((duration - 8.0).abs() < 0.1, "expected 8s composition remaining: {val}");
     }
 
-    /// The same `pm.timeline.cut` script cuts the same way in the app (a
+    /// The same `gs.timeline.cut` script cuts the same way in the app (a
     /// speech service with the clip's transcript) and a headless host (none):
     /// exactly the ranges asked for, so the same words stay, every pause it
     /// leaves within a frame of its target, and no kept word loses a frame
@@ -2261,7 +2261,7 @@ mod tests {
             let list = ranges.iter().map(|(a, b)| format!("[{a}, {b}]")).collect::<Vec<_>>().join(", ");
             let ran = session.call(
                 script::TOOL,
-                json!({"script": format!("return await pm.timeline.cut(pm.ids.layer(\"talk\"), [{list}]);")}),
+                json!({"script": format!("return await gs.timeline.cut(gs.ids.layer(\"talk\"), [{list}]);")}),
             );
             assert_eq!(ran["isError"], false, "{ran}");
             let doc = f.host.lock().unwrap().read_document(&f.project).unwrap();
@@ -2305,7 +2305,7 @@ mod tests {
         }
     }
 
-    /// A media read given the wrong shape (a MediaAsset from pm.media.list(),
+    /// A media read given the wrong shape (a MediaAsset from gs.media.list(),
     /// `{ asset: undefined }`) once reached the host as `{times, quality}`
     /// with no id ("Supply assetId or layerId"). A MediaAsset is now taken
     /// as its asset; a wrong shape throws before any tool call and says what
@@ -2334,7 +2334,7 @@ mod tests {
         };
         let ran = run(
             &mut session,
-            "const m = (await pm.media.list())[0];\nconst f = await pm.look.source(m, [1, 2], { quality: 'small' });\nreturn f.map((x) => x.time);",
+            "const m = (await gs.media.list())[0];\nconst f = await gs.look.source(m, [1, 2], { quality: 'small' });\nreturn f.map((x) => x.time);",
             &mut sampled,
         );
         assert_eq!(ran["isError"], false, "{ran}");
@@ -2346,14 +2346,14 @@ mod tests {
         sampled.clear();
         let ran = run(
             &mut session,
-            "const m = (await pm.media.list())[0];\nawait pm.look.source({ asset: (m as any).asset }, [10, 90, 180, 300], { quality: 'small' });",
+            "const m = (await gs.media.list())[0];\nawait gs.look.source({ asset: (m as any).asset }, [10, 90, 180, 300], { quality: 'small' });",
             &mut sampled,
         );
         assert_eq!(ran["isError"], true, "{ran}");
         let out = result(&ran);
         assert!(
             out["error"].as_str().unwrap().contains(
-                "pm.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { asset: undefined }."
+                "gs.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { asset: undefined }."
             ),
             "{out}"
         );
@@ -2374,7 +2374,7 @@ mod tests {
         let mut session = f.session("project");
         let made = session.call(
             script::TOOL,
-            json!({"script":"for (let i = 0; i < 40; i++) await pm.layers.add('solid', { name: `Plate ${i}` });\nconst vertical = await pm.compositions.add({ name: 'Vertical', width: 1080, height: 1920, fps: 60 });\nconst s = await pm.project.state();\nreturn { vertical, open: (await pm.compositions.list()).find((c) => c.open), state: { id: s.composition.id, name: s.composition.name, projectId: s.projectId, changed: s.compositionChanged } };"}),
+            json!({"script":"for (let i = 0; i < 40; i++) await gs.layers.add('solid', { name: `Plate ${i}` });\nconst vertical = await gs.compositions.add({ name: 'Vertical', width: 1080, height: 1920, fps: 60 });\nconst s = await gs.project.state();\nreturn { vertical, open: (await gs.compositions.list()).find((c) => c.open), state: { id: s.composition.id, name: s.composition.name, projectId: s.projectId, changed: s.compositionChanged } };"}),
         );
         assert_eq!(made["isError"], false, "{made}");
         let made = result(&made)["value"].clone();
@@ -2402,13 +2402,13 @@ mod tests {
             host.apply_commands(
                 &f.project,
                 vec![
-                    pm_kernel::CompCommand::Open {
+                    gs_kernel::CompCommand::Open {
                         comp_id: vertical.clone(),
                     }
                     .into(),
                 ],
                 "Open Vertical",
-                pm_kernel::Origin::Mcp,
+                gs_kernel::Origin::Mcp,
                 rev,
                 9,
             )
@@ -2421,7 +2421,7 @@ mod tests {
         );
         let ran = session.call(
             script::TOOL,
-            json!({"script":"const s = await pm.project.state();\nreturn { id: s.composition.id, name: s.composition.name, height: s.composition.height, changed: s.compositionChanged, revision: s.revision };"}),
+            json!({"script":"const s = await gs.project.state();\nreturn { id: s.composition.id, name: s.composition.name, height: s.composition.height, changed: s.compositionChanged, revision: s.revision };"}),
         );
         assert_eq!(ran["isError"], false, "{ran}");
         let out = result(&ran);
@@ -2446,7 +2446,7 @@ mod tests {
         );
         let again = session.call(
             script::TOOL,
-            json!({"script":"return (await pm.project.state()).compositionChanged;"}),
+            json!({"script":"return (await gs.project.state()).compositionChanged;"}),
         );
         assert!(result(&again)["value"].is_null(), "{again}");
         assert!(
@@ -2455,9 +2455,9 @@ mod tests {
         );
     }
 
-    /// Inside `pm.compositions.with(reel, …)` every family acts on the reel
+    /// Inside `gs.compositions.with(reel, …)` every family acts on the reel
     /// while Main is open: layers, captions (cues, style, generate), edits
-    /// and looks. Ids checked with the outer `pm.ids.layer` are the
+    /// and looks. Ids checked with the outer `gs.ids.layer` are the
     /// project's, as an owner's run wrote them (it failed four times with
     /// "No layer … in this composition").
     #[test]
@@ -2466,7 +2466,7 @@ mod tests {
         let mut session = f.session("project");
         let made = session.call(
             script::TOOL,
-            json!({"script":"const reel = await pm.compositions.add({ name: 'Reel', width: 1080, height: 1920 });\nreturn await pm.compositions.with(reel, async (p) => {\n  const clip = await p.layers.add('solid', { name: 'Clip', duration: 4 });\n  const cap = await p.captions.add([{ start: 0, end: 1, text: 'A laugh?' }, { start: 1, end: 2, text: 'Yes.' }]);\n  return { reel, clip, cap };\n});"}),
+            json!({"script":"const reel = await gs.compositions.add({ name: 'Reel', width: 1080, height: 1920 });\nreturn await gs.compositions.with(reel, async (p) => {\n  const clip = await p.layers.add('solid', { name: 'Clip', duration: 4 });\n  const cap = await p.captions.add([{ start: 0, end: 1, text: 'A laugh?' }, { start: 1, end: 2, text: 'Yes.' }]);\n  return { reel, clip, cap };\n});"}),
         );
         assert_eq!(made["isError"], false, "{made}");
         let ids = result(&made)["value"].clone();
@@ -2476,16 +2476,16 @@ mod tests {
             ids["cap"].as_str().unwrap(),
         );
         let script = format!(
-            "const reel = pm.ids.composition({reel:?});\n\
-             const cues = await pm.compositions.with(reel, (p) => p.captions.cues(pm.ids.layer({cap:?})));\n\
-             await pm.compositions.with(reel, (p) => p.captions.style(pm.ids.layer({cap:?}), 'pop'));\n\
-             await pm.compositions.with(reel, (p) => p.edit([{{ type: 'edit_captions', target: pm.ids.layer({cap:?}), op: 'style', style: {{ offsetY: -110 }} }}]));\n\
-             await pm.edit([{{ type: 'edit_captions', target: pm.ids.layer({cap:?}), op: 'style', style: {{ offsetY: -120 }} }}], {{ composition: reel }});\n\
-             const gen = await pm.compositions.with(reel, (p) => p.captions.generate([pm.ids.layer({clip:?})], {{ style: 'pop' }}));\n\
-             const frames = await pm.compositions.with(reel, (p) => p.look.frames([0.5]));\n\
-             const names = await pm.compositions.with(reel, async (p) => {{ await p.layers.set(pm.ids.layer({clip:?}), {{ name: 'Renamed in reel' }}); return (await p.layers.list()).map((l) => l.name); }});\n\
-             const detail = await pm.compositions.with(reel, (p) => p.layers.get(pm.ids.layer({cap:?})));\n\
-             return {{ cues: cues.length, gen: gen.layer, frames: frames.length, names, style: JSON.stringify(detail.content), open: (await pm.layers.list()).length }};"
+            "const reel = gs.ids.composition({reel:?});\n\
+             const cues = await gs.compositions.with(reel, (p) => p.captions.cues(gs.ids.layer({cap:?})));\n\
+             await gs.compositions.with(reel, (p) => p.captions.style(gs.ids.layer({cap:?}), 'pop'));\n\
+             await gs.compositions.with(reel, (p) => p.edit([{{ type: 'edit_captions', target: gs.ids.layer({cap:?}), op: 'style', style: {{ offsetY: -110 }} }}]));\n\
+             await gs.edit([{{ type: 'edit_captions', target: gs.ids.layer({cap:?}), op: 'style', style: {{ offsetY: -120 }} }}], {{ composition: reel }});\n\
+             const gen = await gs.compositions.with(reel, (p) => p.captions.generate([gs.ids.layer({clip:?})], {{ style: 'pop' }}));\n\
+             const frames = await gs.compositions.with(reel, (p) => p.look.frames([0.5]));\n\
+             const names = await gs.compositions.with(reel, async (p) => {{ await p.layers.set(gs.ids.layer({clip:?}), {{ name: 'Renamed in reel' }}); return (await p.layers.list()).map((l) => l.name); }});\n\
+             const detail = await gs.compositions.with(reel, (p) => p.layers.get(gs.ids.layer({cap:?})));\n\
+             return {{ cues: cues.length, gen: gen.layer, frames: frames.length, names, style: JSON.stringify(detail.content), open: (await gs.layers.list()).length }};"
         );
         let mut asked = vec![];
         let ran = session.call_script_with(&json!({ "script": script }), |session, name, args| match name {
@@ -2520,7 +2520,7 @@ mod tests {
         }
         assert_eq!(asked[0].1["layerIds"], json!([clip]));
         // An id in no composition still fails, and says where it looked.
-        let missing = session.call(script::TOOL, json!({"script":"pm.ids.layer('Lnowhere');"}));
+        let missing = session.call(script::TOOL, json!({"script":"gs.ids.layer('Lnowhere');"}));
         assert!(
             result(&missing)["error"]
                 .as_str()
@@ -2531,17 +2531,17 @@ mod tests {
     }
 }
 
-/// `pm.skills`: list, read and (after the person's OK) learn into the
-/// editing skills, from the one library Aero's `skill` tool also reads.
+/// `gs.skills`: list, read and (after the person's OK) learn into the
+/// editing skills, from the one library goStudio Agent's `skill` tool also reads.
 fn script_skills_call(args: &Value) -> Result<Value> {
-    use pm_agents::skills;
+    use gs_agents::skills;
     let name = || {
         args["name"]
             .as_str()
             .filter(|n| skills::valid_name(n))
-            .ok_or_else(|| Error::invalid("A skill name is lowercase letters, digits and dashes (pm.skills.list() names them)."))
+            .ok_or_else(|| Error::invalid("A skill name is lowercase letters, digits and dashes (gs.skills.list() names them)."))
     };
-    let missing = |n: &str| Error::invalid(format!("No skill named \"{n}\". pm.skills.list() names them all."));
+    let missing = |n: &str| Error::invalid(format!("No skill named \"{n}\". gs.skills.list() names them all."));
     match args["op"].as_str() {
         Some("list") => Ok(Value::Array(
             skills::library()
@@ -2560,6 +2560,6 @@ fn script_skills_call(args: &Value) -> Result<Value> {
             skills::learn(n, preference).map_err(|e| Error::invalid(e.to_string()))?;
             Ok(json!({"learned": n}))
         }
-        _ => Err(Error::invalid("pm.skills: use list, read or learn.")),
+        _ => Err(Error::invalid("gs.skills: use list, read or learn.")),
     }
 }

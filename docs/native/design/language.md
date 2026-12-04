@@ -1,4 +1,4 @@
-# Powermove Native design system
+# goStudio Native design system
 
 One system, in `apps/native/crates/design` (values) and
 `apps/native/crates/shell/src/kit.rs` (controls). A view never writes a colour,
@@ -9,18 +9,18 @@ The bar: next to Final Cut Pro, Finder and Xcode it reads as a first-class Mac
 app, and it is better than v1 on every surface side by side.
 
 Kit API, additive changes since the first hand-back: `Kit::disabled`;
-`pm_shell::native_control` (the real AppKit control host, moved from the app,
+`gs_shell::native_control` (the real AppKit control host, moved from the app,
 with `Radio`, `Segmented` and `Slider` kinds, `tint` and `symbol`);
 `typography.display_weight`; `Strip::glow`, `Strip::grid`, `Strip::under_label`
-and `Strip::rim_inset`; `translucency.glass_tint`; `pm_shell::request_close`;
+and `Strip::rim_inset`; `translucency.glass_tint`; `gs_shell::request_close`;
 the surface host's native `SegmentedControl`; the `flexWrap` panel style;
 the `Search` control kind (`focus`, `placeholder`, `host_text`) and a panel
 text field's `metadata.search`; `metrics.symbol_action`;
-`pm_shell::native::selected_color`; `ControlSpec::quiet` and the panel
-variant `quiet`; `pm_shell::sidebar_frame`; source-list rows (`ListItem`,
-`TreeItem`) are rounded; `pm_shell::resize_from_top`;
+`gs_shell::native::selected_color`; `ControlSpec::quiet` and the panel
+variant `quiet`; `gs_shell::sidebar_frame`; source-list rows (`ListItem`,
+`TreeItem`) are rounded; `gs_shell::resize_from_top`;
 `NativeControl::stretch` (a `SegmentedControl` with `flexGrow`); a sheet's
-`data-pm-slot="body"`; a `Switch` in a sheet; `translucency.glass_menu`;
+`data-gs-slot="body"`; a `Switch` in a sheet; `translucency.glass_menu`;
 `Kit::menu_light` and `Kit::menu_heading`; a `transient::Choice` has a
 `category` and a `checked` state (`Choice::new(..).within(..).checked(..)`).
 One change of meaning: `transient::Picker::selected` is gone. A menu has no
@@ -143,9 +143,9 @@ before macOS 26 glass falls back to the matching visual effect.
 
 ## Motion
 
-`pm_design::motion`: substepped, velocity-carrying springs; retargeting keeps
+`gs_design::motion`: substepped, velocity-carrying springs; retargeting keeps
 value and velocity, so everything is interruptible. A view owns one
-`pm_shell::motion::Motion`, calls `frame` at the top of `render`, and nothing
+`gs_shell::motion::Motion`, calls `frame` at the top of `render`, and nothing
 ticks while nothing moves.
 
 | Preset | Use |
@@ -164,7 +164,7 @@ snaps anything that moves and turns fades into a 0.15 s cross-fade.
 
 Real controls first. Wherever AppKit has the control and the system draws it
 (liquid glass on macOS 26 and later), host the real one:
-`pm_shell::native_control::NativeControl` with a `ControlSpec` of kind `Push`
+`gs_shell::native_control::NativeControl` with a `ControlSpec` of kind `Push`
 (optionally tinted, the view's one accent action; with `glass`, the system's
 glass button at the large size, a surface's one raised action), `Popup`, `Segmented`,
 `Switch`, `Checkbox`, `Radio`, `Slider` or `Search` (the system search
@@ -181,18 +181,18 @@ its action. Focus, disabled state, Reduce Transparency and both
 appearances are the system's own. Extension panels get the same controls from
 the surface host (`PopUpButton`, `PushButton`, `Checkbox`, `Toggle`, `Switch`,
 `SegmentedControl`, and a `TextField` with `metadata.search`). A borderless
-pop-up in a bar of controls (`data-pm-variant="inline"`: the viewer's zoom
+pop-up in a bar of controls (`data-gs-variant="inline"`: the viewer's zoom
 and resolution) keeps the primary ink; one in an option row under the content
 it qualifies (`"quiet"`: a composer's options, Home's sort) is titled in the
 secondary ink. A header's one mode switch (`"glass"` on a `SegmentedControl`:
 the timeline's Layers | Tracks) is the system's capsule at the large size,
 the macOS 26 control, its selection still the neutral pill. A panel's
 header is the child it marks
-`data-pm-slot="header"`: the dock shows it as the panel's one title row. A
+`data-gs-slot="header"`: the dock shows it as the panel's one title row. A
 composer is the kit's multi-line `TextField` with `metadata.submitOnReturn`,
 written on a surface its panel draws.
 
-Drawn controls (`pm_shell::kit`) are for where a view per control cannot work:
+Drawn controls (`gs_shell::kit`) are for where a view per control cannot work:
 long scrolling lists, the timeline, anything over the viewer, and windows with
 no AppKit view (tests). `Kit::new(&tokens, &motion, access, window, cx)` once
 per frame, then: `button` (primary, neutral, quiet, destructive),
@@ -201,7 +201,7 @@ per frame, then: `button` (primary, neutral, quiet, destructive),
 (checkbox or radio), `slider`, `disclosure`, `row`, `menu` and `menu_row`,
 `card` and `form_row` (the Settings anatomy sheets reuse), `progress`,
 `empty_state`, `banner`, `tooltip`, `disabled`. Text and numeric fields are
-`pm_shell::text::TextField` (a native field in a drawn well). Right-click
+`gs_shell::text::TextField` (a native field in a drawn well). Right-click
 menus are `NSMenu` (`Host::context_menu`).
 
 Menus. The system's menu (`NSMenu`) is for a right-click and for a pop-up
@@ -279,7 +279,7 @@ controls are for forms: Settings, sheets, panel option rows).
 
 ## Settings
 
-Its own window in Home's shape (`pm_shell::sidebar_frame`): the sections on
+Its own window in Home's shape (`gs_shell::sidebar_frame`): the sections on
 the window's glass below the window buttons (the system search field, quiet
 group headings, rows whose selected state is a rounded neutral wash) and one
 content sheet. A page is a title and a line of description, then cards
@@ -317,8 +317,8 @@ keyframe value, velocity and scale, captions, sequence import, sign-in and
 Store forms). Confirmations are the system's alert sheets.
 
 A sheet whose content changes height marks the part between its title and
-its actions `data-pm-slot="body"`. Its window follows the body's height on
-the layout spring from a fixed top edge (`pm_shell::resize_from_top`; AppKit
+its actions `data-gs-slot="body"`. Its window follows the body's height on
+the layout spring from a fixed top edge (`gs_shell::resize_from_top`; AppKit
 would centre the sheet again on every frame, so the window class hangs it
 from the top it was first given), the actions ride the bottom edge, and
 nothing else moves. Hosted controls keep their distance from the window's
@@ -400,7 +400,7 @@ panels built from `InspectorRow`), from the kit, so a panel never sets it:
 `Tokens::strip(layer colour, StripState)` (`crates/design/src/strip.rs`): a
 slab of tinted glass on the solid timeline canvas, derived from the layer's
 hue for the appearance it stands in. Only the hue is shared; every value
-below lives in pm-design, none in the timeline's code.
+below lives in gs-design, none in the timeline's code.
 
 - Dark canvas (the body of `Tokens::strip`): a deep, saturated band a name
   stands on (L 0.39, chroma 0.15) opening into a luminous foot (L 0.52 plus
@@ -463,7 +463,7 @@ ruler 24, layer rows 30 (strip 26), property rows 22, bottom bar 24.
   stretch of the ruler (ink at 9 %) between two short bars at its foot, in
   the ink, never the accent; the tracks outside it are veiled. The playhead
   is the ruler's one bright mark.
-- Bottom bar (`pm_panel_timeline::footer`): under the layer column, zoom (a
+- Bottom bar (`gs_panel_timeline::footer`): under the layer column, zoom (a
   minus, a slider on a logarithmic scale, a plus; twice on the slider fits
   the composition); under the tracks, the
   navigator: a thumb as long as the time on screen, dragged to scroll, a

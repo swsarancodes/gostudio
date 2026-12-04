@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { Admin } from '@powermove/registry/wire';
+import { Admin } from '@gostudio/registry/wire';
 import { cloud, CloudError, problem } from '$lib/server/cloud';
 import { requireAdmin } from '$lib/server/session';
 import type { Actions, PageServerLoad } from './$types';

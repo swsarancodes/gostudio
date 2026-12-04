@@ -1,6 +1,6 @@
 # Inspector and Effect Controls model
 
-Package `pm-panel-inspector`, `apps/native/crates/panel-inspector`. Model only:
+Package `gs-panel-inspector`, `apps/native/crates/panel-inspector`. Model only:
 no GPUI, platform UI, Node, Chromium, JS execution, layout, colours or new copy.
 The shipped baseline is `v1.2.0` (`07ed5fa17ee640659cb075f9cad1af2095011d60`).
 This is a Wave 4 head start, not a panel activation or a parity/cutover claim.
@@ -167,8 +167,8 @@ locked inspector/kernel tests, strict inspector Clippy and formatting:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
-PM_INSPECTOR_VERIFY_DIR=/workspace/scratch/work/inspector-check-new \
+cd /workspace/gostudio
+GS_INSPECTOR_VERIFY_DIR=/workspace/scratch/work/inspector-check-new \
   apps/native/crates/panel-inspector/scripts/check.sh
 ```
 
@@ -177,13 +177,13 @@ oracles require the local `v1.2.0` and `v1.3.0` Git objects and the test JS runt
 this is development verification only, with no Node dependency in the app.
 
 The parent workspace includes `crates/*`, so no member edit is required. Its
-shared Cargo.lock needs a `pm-panel-inspector` package entry with the existing
-`pm-kernel`, `pm-model` and `pm-eval` dependencies. The verification lock added
+shared Cargo.lock needs a `gs-panel-inspector` package entry with the existing
+`gs-kernel`, `gs-model` and `gs-eval` dependencies. The verification lock added
 only that local package; every existing registry/git version stayed pinned.
 That file is outside this lane's ownership. Verify the
 exact sources in an isolated copy with the same engine/kernel source and existing
 lock pins; tests run `--locked` after registering the new local package there.
-The normal `cd apps/native && cargo test --locked -p pm-panel-inspector` was
+The normal `cd apps/native && cargo test --locked -p gs-panel-inspector` was
 attempted and correctly refused the absent lock entry; it becomes available
 when the integration owner adds that entry.
 

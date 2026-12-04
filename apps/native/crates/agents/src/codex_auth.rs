@@ -1,14 +1,14 @@
-//! Codex's own OpenAI sign-in. Powermove's bundled Codex keeps its login in
-//! Powermove's private Codex home with Codex's file store (`auth.json`,
+//! Codex's own OpenAI sign-in. goStudio's bundled Codex keeps its login in
+//! goStudio's private Codex home with Codex's file store (`auth.json`,
 //! 0600; never the Keychain). Codex is its only reader and writer: it signs
-//! in, signs out, saves the API key and refreshes the token. Powermove never
+//! in, signs out, saves the API key and refreshes the token. goStudio never
 //! reads the login; it asks Codex through the App Server (`account/read`)
-//! who is signed in and how. Aero never uses it.
+//! who is signed in and how. goStudio Agent never uses it.
 use crate::launch::Environment;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Powermove's own Codex home (never the person's `~/.codex`).
+/// goStudio's own Codex home (never the person's `~/.codex`).
 pub fn codex_home(env: &Environment) -> PathBuf {
     env.profile.join("codex-runtime")
 }

@@ -48,7 +48,7 @@ fn main() {
     }
     // Far off screen, it still draws (and so takes the press).
     // SAFETY: before any other thread starts.
-    unsafe { std::env::set_var("PM_NATIVE_DRAW_OCCLUDED", "1") };
+    unsafe { std::env::set_var("GS_NATIVE_DRAW_OCCLUDED", "1") };
     let bounds = Some(WindowBounds::Windowed(Bounds::new(
         point(px(-20000.), px(-20000.)),
         size(px(200.), px(200.)),

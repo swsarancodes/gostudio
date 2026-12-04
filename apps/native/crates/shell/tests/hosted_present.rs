@@ -1,4 +1,4 @@
-//! Frames that carry hosted AppKit views (vendor/gpui-ce POWERMOVE.md, P-120):
+//! Frames that carry hosted AppKit views (vendor/gpui-ce GOSTUDIO.md, P-120):
 //! the main thread never waits for a drawable, a scene is never drawn into a
 //! drawable of another size, a view staged by a paint that was never shown is
 //! not placed over a later scene, and a pop-up's rows follow a publication
@@ -47,7 +47,7 @@ mod macos {
         NSMenuDidEndTrackingNotification, NSView, NSWindow, NSWindowStyleMask,
     };
     use objc2_foundation::{NSDate, NSNotificationCenter, NSPoint, NSRect, NSRunLoop, NSSize};
-    use pm_shell::native_control::PopupRows;
+    use gs_shell::native_control::PopupRows;
     use serde_json::json;
     use std::time::{Duration, Instant};
 
@@ -526,7 +526,7 @@ mod macos {
     /// their content position; a step moves the container only (one view,
     /// whatever the number of slots), in the slot transaction, and each slot
     /// lands on the window position its row is drawn at. Nested regions nest
-    /// their containers. `PM_REGION_SLOTS=<n>` sets how many slots the timing
+    /// their containers. `GS_REGION_SLOTS=<n>` sets how many slots the timing
     /// uses (default 300) and prints the per-step cost both ways.
     pub fn regions(mtm: MainThreadMarker) {
         use gpui::{Bounds, SlotRegionGeometry, point, px, size};
@@ -573,7 +573,7 @@ mod macos {
             fade: [px(0.), px(0.)],
         };
         let open = rect(-1.0e6, -1.0e6, 2.0e6, 2.0e6);
-        let count: usize = std::env::var("PM_REGION_SLOTS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
+        let count: usize = std::env::var("GS_REGION_SLOTS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
         let slots: Vec<_> = (0..count).map(|_| NativeControlSlot::new(&gpui, button())).collect();
         // Region 1: a panel body at (0, 50), 200 x 300, scrolled to the top.
         let mut offset = 0f32;
@@ -971,7 +971,7 @@ mod macos {
                     all.push(json!({ "v": id, "label": format!("Layer {}", id.to_uppercase()) }));
                 }
                 all
-            }) as pm_shell::native_control::RowSource
+            }) as gs_shell::native_control::RowSource
         };
         rows.fill_rows(Some(source));
         assert_eq!(
@@ -999,7 +999,7 @@ mod macos {
         assert_eq!(rows.popup.numberOfItems(), 2);
         // A source that no longer offers the current row keeps it listed.
         let gone = std::rc::Rc::new(|| vec![json!({ "v": null, "label": "None" })])
-            as pm_shell::native_control::RowSource;
+            as gs_shell::native_control::RowSource;
         rows.popup.selectItemAtIndex(1);
         rows.fill_rows(Some(gone));
         rows.menu_will_show();
@@ -1097,7 +1097,7 @@ mod macos {
     /// view's layer, so showing the view alone left the picture hidden (an
     /// empty viewer and the viewer's ground). Showing the slot shows it.
     pub fn viewer_slot(mtm: MainThreadMarker) {
-        use pm_shell::viewer_slot;
+        use gs_shell::viewer_slot;
         let window = unsafe {
             NSWindow::initWithContentRect_styleMask_backing_defer(
                 NSWindow::alloc(mtm),

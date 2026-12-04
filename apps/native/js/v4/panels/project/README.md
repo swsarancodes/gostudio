@@ -2,7 +2,7 @@
 
 Panel `assets`, title **Project**, left dock, tabbed with **Effect Controls**.
 Built against `docs/native/design/panels/media-browser.md`, the shared panel
-rules/owner decisions, `docs/native/ui-kit.md` and the actual `pm-panel-media`
+rules/owner decisions, `docs/native/ui-kit.md` and the actual `gs-panel-media`
 serde contract. The layer-list width (266 pt), Agent popover/pin, **Effects** name
 and removal of web export remain shell/other-panel responsibilities; this panel
 introduces no override for them.
@@ -95,13 +95,13 @@ v1–3 API is introduced.
 | §4 interactions   | Pointer/keyboard/model dispatch, exact model menus, preview/locate/download/import requests, atomic folder edits, guarded delete confirmation, move and kernel Undo/Redo tested                                                                                                                      | AppKit menus/alerts/pickers, Finder, viewer, import/archive/task workers and actual native completion handling                                                              |
 | §5 keyboard/focus | Header → search → crumbs → one grid stop → Delete order asserted; hover actions not Tab stops; Escape, F2/IME guard, model wrap/Return/Space wired                                                                                                                                                   | Grid-row Up/Down differs from tagged model; native shortcut modifier admission, focus requests, rename select-all and capture/autoscroll require host                       |
 | §6 VoiceOver      | Real AccessKit cells, selected states, full count, labels/units, applicable custom actions and stale-action guards                                                                                                                                                                                   | App window grafting, native announcements, traversal/scroll to unmounted rows and real VoiceOver walkthrough                                                                |
-| §7 appearance     | Known pm-design token references; no literal visual values; no invented kit component                                                                                                                                                                                                                | Missing tokens/paint recipes, native light/dark/accessibility captures and design approval                                                                                    |
+| §7 appearance     | Known gs-design token references; no literal visual values; no invented kit component                                                                                                                                                                                                                | Missing tokens/paint recipes, native light/dark/accessibility captures and design approval                                                                                    |
 | §8 copy           | Spec strings/menu grouping and tagged formatting; missing states never acquire invented copy                                                                                                                                                                                                         | Transport/unknown-state design questions below; announcements need actual completion callbacks                                                                              |
 | §9 constraints    | No import progress UI, list/sort controls, glass, filesystem deletion, browser/Node runtime dependency or replacement/removal of old consumers                                                                                                                                                       | Production integration remains necessary; these headless checks do not certify the application                                                                              |
 
 ## API requests (additive only; outside lane ownership)
 
-1. **pm-design:** shared rules §6 request `metrics.thumbnail_min` and
+1. **gs-design:** shared rules §6 request `metrics.thumbnail_min` and
    `colors.media_badge`; neither exists in the merged token struct. The spec
    explicitly blocks substitution. This view has neutral thumbnail/badge slots;
    it does not choose literal fallback values. Native grid geometry must use the
@@ -158,7 +158,7 @@ visuals are implementation gates, not requests for a new design decision.
 
 | Decision                                                                            | Rule                                                               |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Rust model owns selection, ranges, menus and edits; no parallel JS document/index   | N3 correctness; pm-kernel single writer; N7 inspectable id input   |
+| Rust model owns selection, ranges, menus and edits; no parallel JS document/index   | N3 correctness; gs-kernel single writer; N7 inspectable id input   |
 | Actual kernel ack before accepted edit projection; stale owner/epoch results refuse | N3/N4; no phantom edits or cross-project completion                |
 | Keep archived source bytes, opaque fields, old consumers and v1–3 paths untouched   | N4/N6; prune rule                                                  |
 | Bounded model pages, row virtualization and native geometry/resources               | N1/N2 pro-scale; N8 worker work only                               |
@@ -226,7 +226,7 @@ Select All stores "all except"; count/page/AX requests do not enumerate all
 selected assets. The existing `selected_assets()` slice remains compatible
 and lazily materializes only when a caller explicitly needs the full batch.
 
-`pm-panel-media::render` supplies the reviewed 16:9 media-card geometry,
+`gs-panel-media::render` supplies the reviewed 16:9 media-card geometry,
 black/55% capsules, round actions, selection/focus/contrast rings, name padding
 and native-measured middle truncation preserving the extension. The native
 adapter `native/render.rs` joins model facts and native font/capsule metrics;

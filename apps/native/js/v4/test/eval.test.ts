@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { tasks } from "../eval/tasks";
 import { runTask } from "../eval/runner";
-const wire = process.env.PM_SURFACE_WIRE;
+const wire = process.env.GS_SURFACE_WIRE;
 for (const task of tasks.filter((t) => t.status === "ready"))
   test(`${task.id}: ${task.brief}`, async () => {
     const result = await runTask(task.id, wire);

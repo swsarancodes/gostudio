@@ -11,7 +11,7 @@ use crate::math::{Vec3, v3};
 use crate::mesh::Mesh;
 use crate::scene::{GpuMaterial, GpuTri, Prepared, Scene};
 
-pub use pm_render::scene3d::provider::SceneRequest;
+pub use gs_render::scene3d::provider::SceneRequest;
 
 /// Interface with the scene/core lane. No kernel mutations, JS or DOM calls.
 pub trait SceneSource: Send + Sync {
@@ -19,7 +19,7 @@ pub trait SceneSource: Send + Sync {
     fn refine_progress(&self, _request: &SceneRequest, _progress: crate::status::RefineProgress) -> bool { true }
     fn scene(&self, request: &SceneRequest) -> Result<SceneInput, String>;
     /// Failed contributions omitted from this immutable scene, by timeline ID.
-    fn layer_failures(&self, _request: &SceneRequest) -> Result<Vec<pm_render::LayerFailure>, String> { Ok(vec![]) }
+    fn layer_failures(&self, _request: &SceneRequest) -> Result<Vec<gs_render::LayerFailure>, String> { Ok(vec![]) }
     /// Optional saved/export policy. Legacy sources retain their authored sample
     /// count; native policy is resolved on the worker from the frozen document.
     fn final_quality(&self, _request: &SceneRequest) -> Result<Option<FinalQuality>, String> {
@@ -41,7 +41,7 @@ pub struct AuxiliaryLayer {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FinalQuality {
-    pub sampling: pm_studio::sampling::SamplingPolicy,
+    pub sampling: gs_studio::sampling::SamplingPolicy,
     pub min_samples: u32,
     pub max_samples: u32,
     pub noise_threshold: f32,
@@ -588,7 +588,7 @@ impl Extractor {
         Ok(Extracted {
             tlas_capacity: capacity,
             prepared: Prepared {
-                instancing: Some(pm_studio::geometry::Instancing {
+                instancing: Some(gs_studio::geometry::Instancing {
                     geometries,
                     placements,
                     top_nodes: capacity,

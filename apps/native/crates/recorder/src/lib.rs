@@ -16,10 +16,10 @@ use kurbo::{BezPath, ParamCurveNearest, Shape};
 use paint::FrozenPaint;
 pub use paint::{Gradient, GradientKind, Paint, Pattern, Repetition};
 pub use path::Path;
-pub use pm_text::render::smoothing::Smoothing;
-use pm_text::render::smoothing::{self, Weight};
-use pm_vector::render::scene::{CoverageItem, ItemStyle};
-pub use pm_vector::render::{color::CanvasColor as Color, scene::FillRule};
+pub use gs_text::render::smoothing::Smoothing;
+use gs_text::render::smoothing::{self, Weight};
+use gs_vector::render::scene::{CoverageItem, ItemStyle};
+pub use gs_vector::render::{color::CanvasColor as Color, scene::FillRule};
 pub use raster::CpuRasterizer;
 use std::sync::Arc;
 pub use text::{
@@ -101,7 +101,7 @@ pub struct DrawCommand {
     clips: Arc<Vec<Clip>>,
     clear: bool,
     /// The coverage curve of today's text weight
-    /// (`pm_text::render::smoothing`), the identity for other draws.
+    /// (`gs_text::render::smoothing`), the identity for other draws.
     curve: [f32; 3],
 }
 #[derive(Debug, Clone)]

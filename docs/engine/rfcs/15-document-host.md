@@ -3,7 +3,7 @@
 Status: the TypeScript worker interface is frozen at version 1
 (`apps/desktop/src/engine/document-host/protocol.ts`, docs/engine/document-host.md,
 2026-10-18); the Rust types below are its wire description. Open question 1 is
-decided: one child process per project. Module: `pm_protocol::document_host`. Gates
+decided: one child process per project. Module: `gs_protocol::document_host`. Gates
 Phase 2 (drafted with the rest); freezes when Phase 3c starts, when the
 hidden MCP host moves onto it. Owners: Renderer write path (the headless
 document host and its per-project instances, section 27), with Export and
@@ -11,12 +11,12 @@ agents for the hidden MCP host and tool routing.
 
 ## Purpose
 
-`powermove mcp` today runs the production editor in Playwright Chromium on
+`gostudio mcp` today runs the production editor in Playwright Chromium on
 SwiftShader, one project per host, with no headless document host
 (section 22). From Phase 3c on macOS the hidden host runs host services in
 the CLI process, **one headless document host worker per open project**
-(`pm-wasm`, the kernel, history, the agent harness, and the extension
-registry), persisted to the profile store, a `pm-node` engine child
+(`gs-wasm`, the kernel, history, the agent harness, and the extension
+registry), persisted to the profile store, a `gs-node` engine child
 process, and Chromium only on demand for DOM tools. The document model
 stays TypeScript (`server/mcp.ts:26-27`). This contract is the interface
 between the host and those workers: instances, persistence, the extension
@@ -46,7 +46,7 @@ without the editor.
 
 | Route | Tools |
 |---|---|
-| Chromium on demand | DOM tools: `capture_panel`, `computer_use_panel`, `interact_panel`, `get_panel_state`, `open_panel`, `get_panel_layout`, `set_panel_layout`. Chromium joins the session's pinned project as a tab whose viewer uses CPU frames from `pm-node`; when Chromium is missing the call fails with a named error |
+| Chromium on demand | DOM tools: `capture_panel`, `computer_use_panel`, `interact_panel`, `get_panel_state`, `open_panel`, `get_panel_layout`, `set_panel_layout`. Chromium joins the session's pinned project as a tab whose viewer uses CPU frames from `gs-node`; when Chromium is missing the call fails with a named error |
 | Job engine | `export_video`, `get_render_status` (contract 12) |
 | Host services | `save_project` (the project packer, against the media store), the agent media tools (`probe_media`, `sample_media_frames`, `media_contact_sheet`, `media_waveform`, `transcribe_media`, over our `ffmpeg` executable), the Store tools, creative-workspace inspection, extension forking, and orchestration. The same split as the desktop's `main/agent-tools/bridge.ts` |
 | Document host instance | Everything else: document and 3D tools (`apply_commands`, `edit_video`, `edit_3d`, `get_project_state`, `get_3d_scene`), media import and replace (bytes through host services), captions, `render_frames` (frames from the job engine at agent priority), `check_project` |
@@ -57,7 +57,7 @@ tool sent to an instance.
 
 ## Invariants
 
-1. **One instance per open project.** Each has its own `pm-wasm` mirror,
+1. **One instance per open project.** Each has its own `gs-wasm` mirror,
    kernel, history, harness, and extension registry. On the hidden host
    each pinned project has its own document host; a desktop window with an
    active agent session asks before switching project (section 20).
@@ -100,19 +100,19 @@ here: the default route is the document host.
 
 None of the eight spikes exercises this contract directly; it is drafted
 in Phase 0 so the Renderer write path lane can build the Phase 1
-headless-host switch to `pm-wasm` against stable instance and persistence
+headless-host switch to `gs-wasm` against stable instance and persistence
 messages. Before the freeze:
 
-- **S5 (WASM evaluator):** the per-window `pm-wasm` memory budget, which
+- **S5 (WASM evaluator):** the per-window `gs-wasm` memory budget, which
   bounds how many instances one hidden host can keep open, and whether
   instances run as worker threads or child processes.
-- **Phase 1 (headless document host on `pm-wasm`):** that the kernel,
+- **Phase 1 (headless document host on `gs-wasm`):** that the kernel,
   history, and harness run without happy-dom, and that the appendix A
   item 16 fixes hold (captions tools without `captions/install`,
   `editing.ts:927` guarded, history not cleared on project switch).
 - **The tool lists against the code:** `HOST_TOOLS` mirrors
   `AGENT_MEDIA_TOOL_NAMES` (`shared/media-tools.ts`),
-  `POWERMOVE_STORE_TOOL_NAMES` (`main/agent-tools/spec.ts`), and
+  `GOSTUDIO_STORE_TOOL_NAMES` (`main/agent-tools/spec.ts`), and
   `ORCHESTRATION_TOOL_NAMES` (`shared/agent-orchestration.ts`), and every
   other host tool is dispatched by name in `main/agent-tools/bridge.ts`.
   `tests/tool_routing.rs` reads those TypeScript files and fails on drift,

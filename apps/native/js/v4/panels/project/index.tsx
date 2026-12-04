@@ -245,7 +245,7 @@ export function ProjectView(props: ProjectViewProps) {
     });
   };
   const dropHandlers = (folder: string | null) => ({
-    "data-pm-drop": "files" as const,
+    "data-gs-drop": "files" as const,
     onDragOver: (event: SurfaceEvent) => {
       event.stopPropagation();
       input({ DragOver: { target: folder, files: external(event) } });
@@ -866,7 +866,7 @@ export function ProjectView(props: ProjectViewProps) {
       }}
     >
       <div
-        data-pm-slot="header"
+        data-gs-slot="header"
         style={{
           display: "flex",
           flexDirection: "row",

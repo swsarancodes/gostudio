@@ -1,5 +1,5 @@
-/* Powermove website — All-black design with live Panel-Generation Dot-Matrix Aurora,
-   native macOS app previews, Apple silicon benchmarks, and Powermove Aerolite pricing. */
+/* goStudio website — All-black design with live Panel-Generation Dot-Matrix Aurora,
+   native macOS app previews, Apple silicon benchmarks, and goStudio Agent Lite pricing. */
 
 /* ---- base ---- */
 html {
@@ -290,21 +290,21 @@ main { overflow: clip; }
 
 /* ---- native app previews ---- */
 :is(#agent, #extensions, #performance, #export) .app-preview {
-  --pm-window: #0c0a09;
-  --pm-panel: #1c1917;
-  --pm-floating: #292524;
-  --pm-raised: #373433;
-  --pm-field: #282523;
-  --pm-fill: #292624;
-  --pm-text: #f5f5f4;
-  --pm-secondary: #b4b3b2;
-  --pm-muted: #9c9b99;
-  --pm-faint: #6a6867;
-  --pm-hairline: #2b2826;
-  --pm-separator: #363332;
-  --pm-accent: #fa6310;
-  color: var(--pm-text);
-  background: var(--pm-window);
+  --gs-window: #0c0a09;
+  --gs-panel: #1c1917;
+  --gs-floating: #292524;
+  --gs-raised: #373433;
+  --gs-field: #282523;
+  --gs-fill: #292624;
+  --gs-text: #f5f5f4;
+  --gs-secondary: #b4b3b2;
+  --gs-muted: #9c9b99;
+  --gs-faint: #6a6867;
+  --gs-hairline: #2b2826;
+  --gs-separator: #363332;
+  --gs-accent: #fa6310;
+  color: var(--gs-text);
+  background: var(--gs-window);
   color-scheme: dark;
   font: 400 12px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   text-align: left;
@@ -333,7 +333,7 @@ main { overflow: clip; }
   min-height: 24px;
   padding: 2px 10px;
   border-radius: 6px;
-  background: var(--pm-raised);
+  background: var(--gs-raised);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.07);
   white-space: nowrap;
 }
@@ -349,8 +349,8 @@ main { overflow: clip; }
   min-height: 26px;
   padding: 2px;
   border-radius: 999px;
-  background: var(--pm-field);
-  color: var(--pm-secondary);
+  background: var(--gs-field);
+  color: var(--gs-secondary);
   font-variant-numeric: tabular-nums;
 }
 :is(#extensions, #export) .preview-segments span {
@@ -361,9 +361,9 @@ main { overflow: clip; }
 }
 :is(#extensions, #export) .preview-segments .selected {
   border-radius: 999px;
-  background: var(--pm-raised);
+  background: var(--gs-raised);
   box-shadow: inset 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.24);
-  color: var(--pm-text);
+  color: var(--gs-text);
 }
 
 /* Settings › Extensions preview */
@@ -373,7 +373,7 @@ main { overflow: clip; }
   padding-block: 4px;
 }
 #extensions .extensions-heading { font-size: 15px; font-weight: 700; }
-#extensions .extensions-description { margin-top: 4px; color: var(--pm-secondary); }
+#extensions .extensions-description { margin-top: 4px; color: var(--gs-secondary); }
 #extensions .extensions-filters {
   display: flex;
   align-items: center;
@@ -390,8 +390,8 @@ main { overflow: clip; }
   box-sizing: border-box;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--pm-field);
-  color: var(--pm-muted);
+  background: var(--gs-field);
+  color: var(--gs-muted);
 }
 #extensions .extensions-search span {
   white-space: nowrap;
@@ -403,13 +403,13 @@ main { overflow: clip; }
   align-items: center;
   gap: 6px;
   margin: 14px 12px 6px;
-  color: var(--pm-secondary);
+  color: var(--gs-secondary);
   font-weight: 600;
 }
 #extensions .extensions-list {
   border-radius: 10px;
-  background: var(--pm-panel);
-  box-shadow: inset 0 0 0 0.5px var(--pm-separator);
+  background: var(--gs-panel);
+  box-shadow: inset 0 0 0 0.5px var(--gs-separator);
 }
 #extensions .extension-row {
   display: flex;
@@ -425,10 +425,10 @@ main { overflow: clip; }
   position: absolute;
   inset: 0 12px auto;
   height: 1px;
-  background: var(--pm-separator);
+  background: var(--gs-separator);
 }
 #extensions .extension-name { flex: 1; min-width: 0; }
-#extensions .extension-source { color: var(--pm-secondary); }
+#extensions .extension-source { color: var(--gs-secondary); }
 #extensions .extension-toggle {
   display: flex;
   align-items: center;
@@ -437,7 +437,7 @@ main { overflow: clip; }
   height: 24px;
   padding: 2px;
   border-radius: 999px;
-  background: var(--pm-raised);
+  background: var(--gs-raised);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
 #extensions .extension-toggle.on {
@@ -453,7 +453,7 @@ main { overflow: clip; }
 }
 #extensions .extensions-summary {
   margin: 14px 12px 0;
-  color: var(--pm-secondary);
+  color: var(--gs-secondary);
 }
 @container (max-width: 400px) {
   #extensions .extension-row {
@@ -577,7 +577,7 @@ main { overflow: clip; }
   flex-shrink: 0;
   display: block;
 }
-.perf-bar-row.pm .perf-app {
+.perf-bar-row.gs .perf-app {
   color: #FFFFFF;
   font-weight: 500;
 }
@@ -593,7 +593,7 @@ main { overflow: clip; }
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.2);
 }
-.perf-bar-row.pm .perf-fill {
+.perf-bar-row.gs .perf-fill {
   background: linear-gradient(90deg, #FA6310 0%, #FF9642 100%);
   box-shadow: 0 0 12px rgba(250, 99, 16, 0.45);
 }
@@ -604,7 +604,7 @@ main { overflow: clip; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.perf-bar-row.pm .perf-val {
+.perf-bar-row.gs .perf-val {
   color: #FFFFFF;
   font-weight: 500;
 }
@@ -642,8 +642,8 @@ main { overflow: clip; }
   zoom: clamp(0.64, calc((100cqw - 36px) / 520px), 1);
   padding: 16px 20px;
   border-radius: 16px;
-  background: var(--pm-panel);
-  box-shadow: inset 0 0 0 1px var(--pm-hairline), 0 14px 32px rgb(0 0 0 / 0.32);
+  background: var(--gs-panel);
+  box-shadow: inset 0 0 0 1px var(--gs-hairline), 0 14px 32px rgb(0 0 0 / 0.32);
 }
 #export .export-heading {
   display: flex;
@@ -659,7 +659,7 @@ main { overflow: clip; }
   width: 24px;
   height: 24px;
   place-items: center;
-  color: var(--pm-secondary);
+  color: var(--gs-secondary);
 }
 #export .export-heading,
 #export .export-hint,
@@ -672,15 +672,15 @@ main { overflow: clip; }
 #export .export-tabs span { flex: 1 1 0; }
 #export .export-hint {
   margin: 12px 0;
-  color: var(--pm-secondary);
+  color: var(--gs-secondary);
   font-size: 11px;
 }
 #export .export-section {
   margin-bottom: 6px;
-  color: var(--pm-secondary);
+  color: var(--gs-secondary);
   font-weight: 500;
 }
-#export .export-rows { border-radius: 12px; background: var(--pm-fill); }
+#export .export-rows { border-radius: 12px; background: var(--gs-fill); }
 #export .export-row {
   display: flex;
   align-items: center;
@@ -697,9 +697,9 @@ main { overflow: clip; }
   position: absolute;
   inset: -1px 12px auto;
   height: 1px;
-  background: var(--pm-separator);
+  background: var(--gs-separator);
 }
-#export .export-row p { margin-top: 1px; color: var(--pm-muted); font-size: 12px; }
+#export .export-row p { margin-top: 1px; color: var(--gs-muted); font-size: 12px; }
 #export .export-row .preview-popup,
 #export .export-destination {
   flex-shrink: 0;
@@ -707,14 +707,14 @@ main { overflow: clip; }
   font-variant-numeric: tabular-nums;
 }
 #export .export-destination { display: flex; align-items: center; gap: 8px; }
-#export .export-destination > span:first-child { color: var(--pm-muted); }
+#export .export-destination > span:first-child { color: var(--gs-muted); }
 #export .export-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   padding-top: 12px;
 }
-#export .export-action { background: var(--pm-accent); color: #ffffff; }
+#export .export-action { background: var(--gs-accent); color: #ffffff; }
 @container (max-width: 330px) {
   #export .export-dialog { padding-inline: 12px; }
   #export .export-row { gap: 8px; }
@@ -788,7 +788,7 @@ main { overflow: clip; }
   .slab:hover { transform: none; }
 }
 
-/* ---- pricing (2-column Free + Aerolite Night Zenith) ---- */
+/* ---- pricing (2-column Free + goStudio Agent Lite Night Zenith) ---- */
 @property --mx { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
 .pricing {
   max-width: var(--col);
@@ -825,7 +825,7 @@ main { overflow: clip; }
     0 0 0 1px rgba(255, 255, 255, 0.08),
     0 24px 48px -24px rgba(0, 0, 0, 0.8);
 }
-.plan[data-plan=aerolite] {
+.plan[data-plan=goagentlite] {
   padding: 0;
   background: #061322;
   color: #F2F9FF;
@@ -836,7 +836,7 @@ main { overflow: clip; }
     0 32px 80px -32px rgba(14, 165, 233, 0.34);
   transition: --mx 0.7s var(--ease);
 }
-.aerolite-aurora-head {
+.goagentlite-aurora-head {
   position: relative;
   height: 88px;
   width: 100%;
@@ -846,19 +846,19 @@ main { overflow: clip; }
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 100%);
 }
-.aerolite-aurora-head canvas {
+.goagentlite-aurora-head canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
 }
-.aerolite-aurora-bloom {
+.goagentlite-aurora-bloom {
   filter: blur(14px);
   opacity: 0.65;
   transform: scale(1.06);
 }
-.aerolite-card-body {
+.goagentlite-card-body {
   position: relative;
   z-index: 2;
   padding: 0 28px 28px;
@@ -881,7 +881,7 @@ main { overflow: clip; }
   color: var(--accent-tx);
   white-space: nowrap;
 }
-.plan[data-plan=aerolite] .tag {
+.plan[data-plan=goagentlite] .tag {
   background: rgba(56, 189, 248, 0.16);
   color: #7DD3FC;
 }
@@ -892,10 +892,10 @@ main { overflow: clip; }
   gap: 4px 8px;
   margin-top: 20px;
 }
-.plan[data-plan=aerolite] .plan-price { margin-top: 16px; }
+.plan[data-plan=goagentlite] .plan-price { margin-top: 16px; }
 .plan-price .amount { font-size: 32px; font-weight: 500; line-height: 1; letter-spacing: -0.04em; color: #ffffff; }
 .plan-price .period { font-size: 14px; color: var(--tx-3); }
-.plan[data-plan=aerolite] .period { color: rgba(214, 239, 255, 0.60); }
+.plan[data-plan=goagentlite] .period { color: rgba(214, 239, 255, 0.60); }
 .plan-note {
   margin-top: 12px;
   max-width: 30ch;
@@ -905,24 +905,24 @@ main { overflow: clip; }
   color: var(--tx-2);
   text-wrap: pretty;
 }
-.plan[data-plan=aerolite] .plan-note { color: rgba(214, 239, 255, 0.76); }
+.plan[data-plan=goagentlite] .plan-note { color: rgba(214, 239, 255, 0.76); }
 .plan-cta { display: flex; align-items: center; margin-top: 24px; }
 .plan-cta .pill { width: 100%; }
-.plan[data-plan=aerolite] .pill.sky {
+.plan[data-plan=goagentlite] .pill.sky {
   background: #38BDF8;
   color: #061322;
   font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 16px -4px rgba(56, 189, 248, 0.45);
 }
-.plan[data-plan=aerolite] .pill.sky:hover { background: #7DD3FC; }
+.plan[data-plan=goagentlite] .pill.sky:hover { background: #7DD3FC; }
 .plan-features {
   margin-top: 28px;
   padding-top: 24px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
-.plan[data-plan=aerolite] .plan-features { border-top-color: rgba(125, 211, 252, 0.14); }
+.plan[data-plan=goagentlite] .plan-features { border-top-color: rgba(125, 211, 252, 0.14); }
 .features-lead { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--tx-3); }
-.plan[data-plan=aerolite] .features-lead { color: rgba(125, 211, 252, 0.62); }
+.plan[data-plan=goagentlite] .features-lead { color: rgba(125, 211, 252, 0.62); }
 .plan-features ul { display: grid; gap: 14px; margin-top: 14px; }
 .plan-features li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }
 .feature-mark { width: 16px; height: 16px; margin-top: 2px; color: var(--tx-2); }
@@ -940,10 +940,10 @@ main { overflow: clip; }
 }
 .feature-detail { font-size: 12px; line-height: 1.45; color: var(--tx-3); text-wrap: pretty; }
 .plan-features li[data-soon] .feature-mark { color: var(--tx-4); }
-.plan[data-plan=aerolite] .feature-mark { color: #38BDF8; }
-.plan[data-plan=aerolite] li[data-soon] .feature-mark { color: rgba(125, 211, 252, 0.36); }
-.plan[data-plan=aerolite] .feature-detail { color: rgba(214, 239, 255, 0.58); }
-.plan[data-plan=aerolite] a:focus-visible { box-shadow: 0 0 0 2px #061322, 0 0 0 4px rgb(255 255 255 / 0.7); }
+.plan[data-plan=goagentlite] .feature-mark { color: #38BDF8; }
+.plan[data-plan=goagentlite] li[data-soon] .feature-mark { color: rgba(125, 211, 252, 0.36); }
+.plan[data-plan=goagentlite] .feature-detail { color: rgba(214, 239, 255, 0.58); }
+.plan[data-plan=goagentlite] a:focus-visible { box-shadow: 0 0 0 2px #061322, 0 0 0 4px rgb(255 255 255 / 0.7); }
 .pricing-fine { margin-top: 24px; font-size: 13px; color: rgba(255, 255, 255, 0.42); }
 @media (prefers-reduced-motion: no-preference) {
   .plan {

@@ -1,6 +1,6 @@
-# Powermove design language
+# goStudio design language
 
-This is the implementation guide for every new Powermove interface. It turns the current codebase into a reusable design library so an agent can assemble a native-looking feature from existing parts instead of inventing a new visual system.
+This is the implementation guide for every new goStudio interface. It turns the current codebase into a reusable design library so an agent can assemble a native-looking feature from existing parts instead of inventing a new visual system.
 
 The design is **quiet, compact, precise, source-connected, and native to macOS**. Neutral surfaces carry the structure. Type and spacing carry most of the hierarchy. The active workspace accent marks primary creation, active editing, selection, and AI actions; orange is the default, while specialized workspaces may use another registered accent. Controls appear when useful and recede when idle.
 
@@ -11,11 +11,11 @@ For nearly every feature:
 1. Find the closest existing surface in the component map below.
 2. Let the dock system create panel chrome. Do not draw another card or title bar inside it.
 3. Use `api.ui.controls` for fields and inspector-style controls.
-4. Use tokens from `@powermove/tokens/tokens.css` (`packages/tokens/tokens.css`); never introduce a private palette, type scale, shadow system, or spacing system.
+4. Use tokens from `@gostudio/tokens/tokens.css` (`packages/tokens/tokens.css`); never introduce a private palette, type scale, shadow system, or spacing system.
 5. Use the existing icon set through `api.ui.icon(name)`.
-6. Route document changes through `api.project.apply(...)`, a shared edit binding, or `PM.Edit.apply(...)`. One user action must equal one Undo step.
+6. Route document changes through `api.project.apply(...)`, a shared edit binding, or `GS.Edit.apply(...)`. One user action must equal one Undo step.
 7. Implement resting, hover, active, selected, disabled, empty, loading, error, narrow, light, and dark states.
-8. Hot-reload and verify the existing app window in place. Never restart Powermove for a panel-only change.
+8. Hot-reload and verify the existing app window in place. Never restart goStudio for a panel-only change.
 
 Preference order:
 
@@ -34,7 +34,7 @@ Paths in this guide are relative to the desktop package, `apps/desktop/`, except
 
 | Layer | Source of truth | What it owns |
 |---|---|---|
-| Theme foundations | `packages/tokens/tokens.css` (`@powermove/tokens`) | Color, surfaces, text, radii, type, density, shadows, motion |
+| Theme foundations | `packages/tokens/tokens.css` (`@gostudio/tokens`) | Color, surfaces, text, radii, type, density, shadows, motion |
 | Shared app patterns | `css/app.css` | Shell, docks, panels, buttons, rows, lists, overlays, agent UI, project/library surfaces |
 | Shared field behavior | `src/renderer/src/controls/` | Svelte fields, edit gestures, labeling, keyboard behavior |
 | Panel helpers | `src/renderer/src/panels/` | Panel registration, simple lists, generated panels, media, agent and specialized panels |
@@ -49,10 +49,10 @@ Do not copy long blocks of CSS from one feature to another. If a pattern appears
 
 ### Code boundaries
 
-- A built-in under `src/extensions/<id>/` may import only `powermove`, Svelte, and files inside its own extension folder. Compose host UI through the API it receives.
+- A built-in under `src/extensions/<id>/` may import only `gostudio`, Svelte, and files inside its own extension folder. Compose host UI through the API it receives.
 - A user or project extension follows the same rule and must never import a private renderer path.
 - Renderer-owned panels under `src/renderer/src/panels/` may import the shared control and state modules directly.
-- `api.host.pm` and `api.host.state` are temporary unstable escape hatches. Use them only where the versioned API does not yet expose a required behavior; isolate the use so it can be removed later.
+- `api.host.gs` and `api.host.state` are temporary unstable escape hatches. Use them only where the versioned API does not yet expose a required behavior; isolate the use so it can be removed later.
 - Prefer a contribution or a small same-id override over forking an entire built-in. Fork only when the whole surface must change.
 
 ## The product character
@@ -223,10 +223,10 @@ Panel rules:
 ### Standard panel registration
 
 ```ts
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 import MyPanel from './MyPanel.svelte';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.panels.register({
     id: 'my-feature',
     title: 'My feature',
@@ -240,9 +240,9 @@ export default function activate(api: PowermoveAPI) {
 
 ```svelte
 <script lang="ts">
-  import type { PanelProps, PowermoveAPI } from 'powermove';
+  import type { PanelProps, GoStudioAPI } from 'gostudio';
 
-  let { panelId, api }: PanelProps & { api: PowermoveAPI } = $props();
+  let { panelId, api }: PanelProps & { api: GoStudioAPI } = $props();
 </script>
 
 <div class="my-panel" data-svelte-panel={panelId}>
@@ -352,7 +352,7 @@ The property row is the most important reusable layout primitive.
 
 ```svelte
 <Row label="Opacity">
-  <NumField {PM} get={() => opacity} edit={opacityEdit} min={0} max={100} unit="%" />
+  <NumField {GS} get={() => opacity} edit={opacityEdit} min={0} max={100} unit="%" />
 </Row>
 ```
 
@@ -425,7 +425,7 @@ Use `ColorField` when gradients are not part of the data model. Do not expose a 
 
 ### Font field: `FontField.svelte`
 
-Use for font family. It provides a searchable menu, font previews, current selection, truncation, keyboard search/choose, outside dismissal, and font loading through `PM.Fonts.ensure`.
+Use for font family. It provides a searchable menu, font previews, current selection, truncation, keyboard search/choose, outside dismissal, and font loading through `GS.Fonts.ensure`.
 
 Pair it with a separate weight `SelectField`, as `ContentSection.svelte` does.
 
@@ -538,7 +538,7 @@ Floating dialogs use the shared modal material: `--bg-float` with `--r-xl`, `--s
 
 Collection surfaces follow Settings' fill hierarchy: Library and command palette shells use the opaque equivalent of `--bg-content`, groups use `--bg-panel`, and nested controls use `--bg-float`. Workspace preview tiles use `--ink-1` to stay distinct in both themes. Workspace cards retain the Active label instead of outlining the card and every miniature panel. Their 16px outer radius minus the 10px inset gives nested tiles a 6px radius. Use tone changes for hover, and inset focus rings where clipping would hide an outer ring. Search controls in collection browsers and fields in New Composition and Export keep their backgrounds without decorative borders. Preserve meaningful selection, drag target, and color-swatch indicators.
 
-A dialog that can be reached from more than one place (menu item, shortcut, titlebar button) opens once. Reuse the open instance and move it to the requested tab instead of stacking a second copy — `PM.SettingsUI.open(tab)` is the reference.
+A dialog that can be reached from more than one place (menu item, shortcut, titlebar button) opens once. Reuse the open instance and move it to the requested tab instead of stacking a second copy — `GS.SettingsUI.open(tab)` is the reference.
 
 ### Toast: `api.ui.toast(...)`
 
@@ -602,7 +602,7 @@ Do not copy chat bubbles, 20px composer radii, or streaming animation into ordin
 
 ## Editing and behavior contract
 
-Visual consistency without edit consistency is a broken Powermove feature.
+Visual consistency without edit consistency is a broken goStudio feature.
 
 ### Document edits
 
@@ -610,7 +610,7 @@ Use, in order:
 
 1. `api.project.apply(commandOrCommands, meta)` in extensions.
 2. A binding from `api.ui.controls.binding` in built-in property panels.
-3. `PM.Edit.apply(...)` only in internal/legacy seams.
+3. `GS.Edit.apply(...)` only in internal/legacy seams.
 
 Never mutate document fields directly unless the code contains a clearly documented migration exception.
 
@@ -696,7 +696,7 @@ Panels can be moved and resized. Assume every panel will eventually be narrower 
 
 ## Copy language
 
-Powermove copy is direct and editor-specific.
+goStudio copy is direct and editor-specific.
 
 - Panel titles: nouns (`Media`, `Takes`, `Inspector`).
 - Commands: verbs (`Import media`, `Add effect`, `Save take`).
@@ -716,19 +716,19 @@ Use when editing selected or project-level values.
 ```svelte
 <script lang="ts">
   const { Row, Section, NumField, SelectField, ToggleField } = api.ui.controls;
-  const PM = api.host.pm as Record<string, any>;
+  const GS = api.host.gs as Record<string, any>;
 </script>
 
 <div class="insp" data-svelte-panel={panelId}>
   <Section title="Appearance" />
   <Row label="Opacity">
-    <NumField {PM} get={() => opacity} edit={opacityEdit} min={0} max={100} step={1} unit="%" />
+    <NumField {GS} get={() => opacity} edit={opacityEdit} min={0} max={100} step={1} unit="%" />
   </Row>
   <Row label="Blend mode">
-    <SelectField {PM} get={() => blend} edit={blendEdit} options={blendModes} />
+    <SelectField {GS} get={() => blend} edit={blendEdit} options={blendModes} />
   </Row>
   <Row label="Enabled">
-    <ToggleField {PM} get={() => enabled} edit={enabledEdit} />
+    <ToggleField {GS} get={() => enabled} edit={enabledEdit} />
   </Row>
 </div>
 ```
@@ -805,7 +805,7 @@ Use a compact, structured preview with a title, message, and list of changes. Er
 - Permanent action bars when contextual actions can live in the header or appear on approach.
 - Orange on every selected control.
 - A hardcoded alternate selection color when the workspace accent already carries that state.
-- Browser-default number, color, range, dialog, or context-menu UI when a Powermove primitive exists.
+- Browser-default number, color, range, dialog, or context-menu UI when a goStudio primitive exists.
 - A custom popup without shared dismissal, focus, and viewport behavior.
 - A feature that mutates project state outside the edit boundary.
 - A control that only works with a mouse.
@@ -842,7 +842,7 @@ Before handing off:
 - [ ] Verify Apply, Cancel, one-step Undo, and Redo.
 - [ ] Verify the existing visible app updated in place; do not restart it.
 - [ ] Run focused unit tests, `bun run typecheck`, and the hidden Electron harness as appropriate.
-- [ ] Keep all test windows hidden and use isolated `POWERMOVE_USER_DATA`.
+- [ ] Keep all test windows hidden and use isolated `GOSTUDIO_USER_DATA`.
 - [ ] Review the diff for hardcoded color, spacing, radius, shadow, icon, and direct document mutation.
 
 ## Fast reference by task

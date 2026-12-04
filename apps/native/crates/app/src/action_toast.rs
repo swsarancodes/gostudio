@@ -1,9 +1,9 @@
 //! A window-local, non-focusing action toast shared by Home and the editor.
 use gpui::{prelude::*, *};
-use pm_design::{Elevation, Text};
-use pm_shell::kit::{Button, Kit, Recipes};
-use pm_shell::symbol::Weight;
-use pm_surface::kit::ActionToast;
+use gs_design::{Elevation, Text};
+use gs_shell::kit::{Button, Kit, Recipes};
+use gs_shell::symbol::Weight;
+use gs_surface::kit::ActionToast;
 use std::time::{Duration, Instant};
 
 /// A toast button: its label and what it does.
@@ -20,7 +20,7 @@ pub(crate) struct ToastView {
     /// The decline is a close ✕, and the toast stays until it is answered.
     close: bool,
     hovered: bool,
-    motion: pm_shell::motion::Motion<u64>,
+    motion: gs_shell::motion::Motion<u64>,
 }
 impl ToastView {
     pub(crate) fn new(
@@ -151,7 +151,7 @@ impl Render for ToastView {
             return div().into_any_element();
         };
         let message = toast.message.clone();
-        let tokens = pm_shell::tokens();
+        let tokens = gs_shell::tokens();
         let kit = Kit::new(&tokens, &self.motion, |v| &mut v.motion, window, cx);
         let action_btn = self.action.is_some().then(|| {
             kit.button(

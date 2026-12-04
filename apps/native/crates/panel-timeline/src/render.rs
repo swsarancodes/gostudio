@@ -1,7 +1,7 @@
 //! Native timeline paint plan. Preparation is worker-only; playback changes only
 //! the overlay. Coordinates are points; authored seconds are never frame-rounded.
 //! Spec: docs/native/design/panels/timeline.md §2–3. No platform/JS dependency.
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
@@ -163,7 +163,7 @@ impl Label {
     }
     /// The `colors.labels.*` field name.
     pub fn name(self) -> &'static str {
-        pm_design::Labels::NAMES[self as usize]
+        gs_design::Labels::NAMES[self as usize]
     }
     fn color(self, t: &Tokens) -> u32 {
         let l = t.colors.labels;
@@ -513,7 +513,7 @@ struct MorphSpan {
 
 fn vector_row(layer: &crate::Layer, channel: &crate::Channel) -> Option<VectorRow> {
     if channel.vector_path() {
-        use pm_model::schema::{Codec, PathGeometry};
+        use gs_model::schema::{Codec, PathGeometry};
         let mut keys: Vec<_> = channel.keys.iter()
             .map(|key| (key, PathGeometry::decode(key.value.clone()).ok()))
             .collect();
@@ -521,7 +521,7 @@ fn vector_row(layer: &crate::Layer, channel: &crate::Channel) -> Option<VectorRo
         let pairs = keys.windows(2).filter_map(|pair| {
             let [(from, Some(a)), (to, Some(b))] = pair else { return None };
             let morph = from.stored.get("morph").is_some_and(|settings|
-                matches!(settings.kind(), pm_model::NodeKind::Object(_)));
+                matches!(settings.kind(), gs_model::NodeKind::Object(_)));
             (from.time < to.time && (morph || a.differs_as_morph_target(b))).then(|| MorphSpan {
                 from: from.id.clone(),
                 to: to.id.clone(),
@@ -1045,7 +1045,7 @@ impl Scene {
                         peer.and_then(|id| model.index.source_ordinal(id))
                             .and_then(|i| layers.get(i))
                             .and_then(|peer| {
-                                pm_kernel::commands::transition_edges::fitted_pair(
+                                gs_kernel::commands::transition_edges::fitted_pair(
                                     root, layer, peer, true,
                                 )
                             })
@@ -1885,7 +1885,7 @@ impl Scene {
                 tint.opacity = 0.35;
                 ops.push(tint);
                 if selected {
-                    let selected = t.strip(clip.label.color(t), pm_design::StripState::Selected);
+                    let selected = t.strip(clip.label.color(t), gs_design::StripState::Selected);
                     let mut ring = wedge(format!("transition-selection:{}:{}", clip.id, capsule.edge), selected.ring.0);
                     ring.stroke = 2.;
                     // The outline straddles the outer path by one point.
@@ -1915,20 +1915,20 @@ impl Scene {
             op.opacity = if capsule.disabled { 0.16 } else { 0.35 };
             op.detail = json!({"layer":clip.id,"edge":capsule.edge,"disabled":capsule.disabled,
                 "effectiveDuration":capsule.duration,"effectiveFrom":capsule.from,
-                "tooltip":if capsule.shortened {Some(pm_kernel::commands::transition_edges::SHORTENED_REASON)} else {None}});
+                "tooltip":if capsule.shortened {Some(gs_kernel::commands::transition_edges::SHORTENED_REASON)} else {None}});
             ops.push(op);
             if selected {
                 let mut outline = Op::new(
                     format!("transition-selection:{}:{}", clip.id, capsule.edge),
                     "ring",
                     bounds,
-                    t.strip(clip.label.color(t), pm_design::StripState::Selected)
+                    t.strip(clip.label.color(t), gs_design::StripState::Selected)
                         .ring
                         .0,
                 );
                 outline.radius = bounds.height / 2.;
                 outline.stroke = t
-                    .strip(clip.label.color(t), pm_design::StripState::Selected)
+                    .strip(clip.label.color(t), gs_design::StripState::Selected)
                     .ring_width as f64;
                 ops.push(outline);
             }
@@ -2515,8 +2515,8 @@ const MISSING_EFFECT_ADVANCE: f64 = 6.6;
 /// the bright rim, and the clip whose edge is under the pointer is hovered
 /// (it also shows the trim grip). A surface that drags a clip paints it with
 /// `StripState::Dragging` itself.
-fn strip_state(c: &Clip, selected: bool) -> pm_design::StripState {
-    use pm_design::StripState;
+fn strip_state(c: &Clip, selected: bool) -> gs_design::StripState {
+    use gs_design::StripState;
     if c.hidden {
         StripState::Disabled
     } else if selected {
@@ -2592,7 +2592,7 @@ fn paint_clip(
     } else {
         c.label.color(t)
     };
-    // The strip (pm-design `strip`): a slab of tinted glass in the layer's
+    // The strip (gs-design `strip`): a slab of tinted glass in the layer's
     // hue, a rim of light inside its edge, no outline. Its state carries
     // selection, the hovered edge and a hidden layer.
     let material = t.strip(fill, strip_state(c, selected));
@@ -2850,7 +2850,7 @@ fn paint_clip(
             t.typography.body
         } as f64;
         o.opacity = strength * if c.media == Media::Loading { 0.7 } else { 1. };
-        // Names are semibold (pm-design: large-bold text against the slab).
+        // Names are semibold (gs-design: large-bold text against the slab).
         o.detail = json!({"truncate":"tail","weight":600,"offlineSymbol":if offline {Some("exclamationmark.triangle.fill")}else{None},"lockSymbol":if c.locked {Some("lock")}else{None}});
         ops.push(o);
     }
@@ -3285,7 +3285,7 @@ impl Frame {
         if x < v.layer_column || x > v.width {
             return Ok(vec![]);
         }
-        // pm-design `playhead` (v1's): a hairline under a pin whose point
+        // gs-design `playhead` (v1's): a hairline under a pin whose point
         // rests on the foot of the ruler; it passes over everything.
         let p = t.playhead();
         let (line, d) = (p.line as f64, p.head as f64);
@@ -3711,7 +3711,7 @@ mod decoration_tests {
     }
     /// TL-PAINT-1: extension shapes for 1,000 clips become ops in ≤ 2 ms on the
     /// main thread, at the 95th percentile of 40 runs. The gate is defined for
-    /// an optimized build: `cargo test --release -p pm-panel-timeline`.
+    /// an optimized build: `cargo test --release -p gs-panel-timeline`.
     #[test]
     #[cfg_attr(
         debug_assertions,
@@ -3820,7 +3820,7 @@ mod drop_tests {
 
     #[test]
     fn reveal_scroll_keeps_a_complete_row_in_view() {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let rows = (0..12).map(|i| row(RowId::Layer(format!("l{i}")), 0)).collect();
         let scene = Scene::new(rows, 10., 30., &tokens).unwrap();
         let target = crate::v4::row_id(&RowId::Layer("l8".into()));
@@ -3837,7 +3837,7 @@ mod drop_tests {
     /// its block, past the last row at the bottom.
     #[test]
     fn dropped_media_joins_the_stack_between_layers_as_v1_did() {
-        let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let layer = |id: &str, depth| row(RowId::Layer(id.into()), depth);
         let property = |id: &str| {
             row(
@@ -3899,7 +3899,7 @@ mod key_cover_tests {
     fn marquee_on_600_layers_shares_geometry_and_updates_four_key_highlights() {
         use crate::{MarqueeSession, RowId, TimelineModel};
 
-        let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let rows = (0..600)
             .flat_map(|i| {
                 let layer = format!("layer-{i}");
@@ -3978,7 +3978,7 @@ mod key_cover_tests {
     /// its op for hit testing and marquee selection.
     #[test]
     fn identical_keys_on_one_half_pixel_are_covered_not_dropped() {
-        let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let v = Viewport {
             width: 1000.,
             height: 300.,
@@ -4016,9 +4016,9 @@ mod key_cover_tests {
 /// The kind a row's badge and clip read as: a Studio 3D layer by its role.
 pub fn display_kind<'a>(kind: &'a str, definition: Option<&str>) -> &'a str {
     match (kind, definition) {
-        ("extension", Some("powermove.3d.object")) => "model3d",
-        ("extension", Some("powermove.3d.light")) => "light3d",
-        ("extension", Some("powermove.3d.camera")) => "camera3d",
+        ("extension", Some("gostudio.3d.object")) => "model3d",
+        ("extension", Some("gostudio.3d.light")) => "light3d",
+        ("extension", Some("gostudio.3d.camera")) => "camera3d",
         _ => kind,
     }
 }

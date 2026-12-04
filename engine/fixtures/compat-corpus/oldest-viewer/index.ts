@@ -1,4 +1,4 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 import { createViewerRuntime, viewerPanelOptions } from './viewer';
 import { installSourcePreview } from './source-preview';
@@ -29,7 +29,7 @@ const VIEWER_STYLES = `
   #stage.fx-drop-over > #stage-inner{outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 0 0 4px color-mix(in oklab, var(--accent) 28%, transparent);transition:box-shadow 120ms ease}
 `;
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   // Install at activation time so engine and panels can consume the viewer
   // service even before the panel has mounted.
   const runtime = createViewerRuntime(api);

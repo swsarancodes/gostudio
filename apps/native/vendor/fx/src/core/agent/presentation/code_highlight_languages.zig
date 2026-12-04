@@ -392,7 +392,7 @@ const profiles = [_]Profile{
     },
     .{
         .label = "perl",
-        .aliases = &.{ "perl", "pl", "pm" },
+        .aliases = &.{ "perl", "pl", "gs" },
         .line_comments = &.{"#"},
         .quotes = shell_quotes,
         .dollar_vars = true,

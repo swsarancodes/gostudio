@@ -28,7 +28,7 @@ impl AuthLink {
             )
         })?;
         ensure!(
-            url.scheme() == "powermove"
+            url.scheme() == "gostudio"
                 && url.host_str() == Some("auth")
                 && url.username().is_empty()
                 && url.password().is_none()
@@ -108,8 +108,8 @@ impl EntryQueue {
             path.is_absolute()
                 && path
                     .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("pmv")),
-            InvalidProject; "expected absolute .pmv file"
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("gsv")),
+            InvalidProject; "expected absolute .gsv file"
         );
         if !self.files.contains(&path) {
             self.files.push_back(path);
@@ -119,7 +119,7 @@ impl EntryQueue {
     /// Start only after first-launch/migration completes. On hook failure leave the
     /// failing entry and later entries queued; kernel/auth hooks must be idempotent.
     pub fn drain(&mut self, hook: &mut impl EntryHook) -> Result<()> {
-        // Independent streams: a rejected auth callback cannot prevent a .pmv open.
+        // Independent streams: a rejected auth callback cannot prevent a .gsv open.
         let auth = self.drain_auth(hook);
         let files = self.drain_files(hook);
         auth?;
@@ -163,7 +163,7 @@ impl EntryQueue {
         if !packaged_macos && !explicit_dev_override {
             return Ok(false);
         }
-        hook.register_associations("pmv", "powermove")?;
+        hook.register_associations("gsv", "gostudio")?;
         Ok(true)
     }
 }

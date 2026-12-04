@@ -1,13 +1,13 @@
 //! A realm's kernel channel on the shared actor. Reads never serialize the
 //! document: a reply carries a document only when its revision moved, and then
 //! as operations against the last one sent, or whole when those can't express it.
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, Direction, EditCall, HistoryCall, KernelHandle, Origin, Published,
     QueryMirror, Reply, Request, SelectionCall, WorkspaceCall, WriteBody, Writer,
     state::{StateOp, StateTransaction},
 };
-use pm_model::{Op, PathPart, canonical};
-use pm_runtime_v8::{Error, Result};
+use gs_model::{Op, PathPart, canonical};
+use gs_runtime_v8::{Error, Result};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -19,13 +19,13 @@ use std::{
 /// question waits on the person).
 const OPEN_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
 
-fn model(value: &Value) -> pm_model::Value {
-    pm_model::json::parse(&value.to_string()).expect("JSON model input")
+fn model(value: &Value) -> gs_model::Value {
+    gs_model::json::parse(&value.to_string()).expect("JSON model input")
 }
 /// The project's workspace, or the shipped app's default one when it stores
-/// none: in v1–3 `PM.WS.current` always held a workspace with `layout.docks`,
+/// none: in v1–3 `GS.WS.current` always held a workspace with `layout.docks`,
 /// and extensions (themes among them) edit it on activation.
-fn workspace(value: &pm_model::Value) -> Value {
+fn workspace(value: &gs_model::Value) -> Value {
     let stored = wire(value);
     if stored["layout"]["docks"].is_array() {
         return stored;
@@ -47,8 +47,8 @@ fn workspace(value: &pm_model::Value) -> Value {
         {"id":"right","size":300,"panels":[p("inspector",json!({"flex":true})),p("fxbrowser",json!({"size":268}))]}
     ]}})
 }
-fn wire(value: &pm_model::Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).expect("JSON model output")
+fn wire(value: &gs_model::Value) -> Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).expect("JSON model output")
 }
 fn ops(args: &Value) -> Result<Vec<Op>> {
     args["ops"]
@@ -64,16 +64,16 @@ fn label(args: &Value) -> String {
 fn lease(args: &Value) -> Result<u64> {
     args["lease"].as_u64().ok_or(Error::Invalid("edit lease"))
 }
-fn realized(published: &Published) -> pm_model::Value {
+fn realized(published: &Published) -> gs_model::Value {
     canonical::realize_project(
         published
             .snapshot
             .document
             .to_value()
-            .unwrap_or(pm_model::Value::Null),
+            .unwrap_or(gs_model::Value::Null),
     )
 }
-fn selection_wire(selection: &pm_kernel::Selection) -> Value {
+fn selection_wire(selection: &gs_kernel::Selection) -> Value {
     json!({"layers":selection.layers(),"keys":selection.keys(),"chan":selection.channel()})
 }
 
@@ -127,7 +127,7 @@ struct Sent {
     revision: u64,
     open: Option<String>,
     selection: Value,
-    workspace: pm_model::Value,
+    workspace: gs_model::Value,
 }
 
 /// `ext.*` settings as a realm's storage object: durable, and already the
@@ -239,7 +239,7 @@ impl KernelAdapter {
     }
     /// The app's own effect and transition definitions (the kernel's seeded
     /// registrations), by id: what v1's built-in extensions registered, so
-    /// the shipped app's `PM.FX` and `PM.TRANSITIONS` held them.
+    /// the shipped app's `GS.FX` and `GS.TRANSITIONS` held them.
     pub fn builtin_definitions(&self) -> Value {
         let state = self.kernel.state();
         let native = Caller::native().writer;
@@ -258,7 +258,7 @@ impl KernelAdapter {
         if self.frozen.is_some() {
             return Ok(());
         }
-        let value = pm_model::json::parse(&value.to_string())
+        let value = gs_model::json::parse(&value.to_string())
             .map_err(|_| Error::Invalid("storage value"))?;
         self.kernel
             .state_transaction(StateTransaction {
@@ -323,7 +323,7 @@ impl KernelAdapter {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         let p = self.published()?;
-        let document = pm_model::json::to_canonical_string(&realized(&p));
+        let document = gs_model::json::to_canonical_string(&realized(&p));
         let selection = selection_wire(&p.selection);
         let rest = json!({"revision":p.revision(),"selection":selection,
             "workspace":workspace(&p.workspace),"facts":Self::facts(&p)})
@@ -399,12 +399,12 @@ impl KernelAdapter {
     }
     /// Revision and timing facts for a transport without a document copy.
     /// The published document and the composition the viewer renders.
-    pub fn document(&self) -> Result<(Arc<pm_model::Document>, String)> {
+    pub fn document(&self) -> Result<(Arc<gs_model::Document>, String)> {
         let p = self.published()?;
         Ok((p.snapshot.document.clone(), p.snapshot.render_comp()))
     }
     /// [`Self::document`] and the revision it is.
-    pub fn revision_document(&self) -> Result<(u64, Arc<pm_model::Document>, String)> {
+    pub fn revision_document(&self) -> Result<(u64, Arc<gs_model::Document>, String)> {
         let p = self.published()?;
         Ok((
             p.revision(),
@@ -417,7 +417,7 @@ impl KernelAdapter {
         let p = self.published()?;
         let root = p.snapshot.root().ok_or(Error::Invalid("no open project"))?;
         let open = p.snapshot.open_comp();
-        let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+        let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
         let number = |key: &str, default: f64| {
             comp.get(key)
                 .and_then(|n| n.to_value().as_f64())
@@ -458,7 +458,7 @@ impl KernelAdapter {
                 json!({"value":{"ok":true,"message":"","data":{"lease":lease}}})
             }
             Reply::Before(value) => {
-                json!({"value":value.map(|s|pm_model::json::to_canonical_string(&canonical::realize_project(s.document.to_value().unwrap_or(pm_model::Value::Null))))})
+                json!({"value":value.map(|s|gs_model::json::to_canonical_string(&canonical::realize_project(s.document.to_value().unwrap_or(gs_model::Value::Null))))})
             }
             Reply::Entry(value) => json!({"value":value.map(|n|n.to_string())}),
             Reply::Edit(value) => {
@@ -479,7 +479,7 @@ impl KernelAdapter {
             .map(|(h, _)| h.clone())
     }
     /// Reply form of an external closure the realm must run.
-    pub fn continuation(&self, c: &pm_kernel::Continuation) -> Result<Value> {
+    pub fn continuation(&self, c: &gs_kernel::Continuation) -> Result<Value> {
         let handle = self
             .handle_name(c.handle)
             .ok_or(Error::Invalid("unknown external handle"))?;
@@ -521,7 +521,7 @@ impl KernelAdapter {
         args: &Value,
         p: &Published,
         time: f64,
-    ) -> Result<Option<Vec<pm_kernel::Command>>> {
+    ) -> Result<Option<Vec<gs_kernel::Command>>> {
         let values = if let Some(a) = args["commands"].as_array() {
             a.clone()
         } else {
@@ -529,7 +529,7 @@ impl KernelAdapter {
         };
         let document = wire(&realized(p));
         let state = self.kernel.state().for_project(&self.project);
-        match pm_mcp::commands::plan_with_definitions(
+        match gs_mcp::commands::plan_with_definitions(
             &document,
             p.selection.layers(),
             &values,
@@ -569,7 +569,7 @@ impl KernelAdapter {
         }
         Ok(None)
     }
-    /// Raw `PM.proj` writes are expressed on the realized document.
+    /// Raw `GS.proj` writes are expressed on the realized document.
     fn direct_ops(&self, args: &Value, p: &Published) -> Result<Vec<Op>> {
         let requested = ops(args)?;
         let open = p.snapshot.open_comp();
@@ -603,10 +603,10 @@ impl KernelAdapter {
             .to_value()
             .ok_or(Error::Invalid("empty document"))?;
         let mut after = Some(canonical::realize_project(before.clone()));
-        pm_model::ops::apply_ops(&mut after, &requested)
+        gs_model::ops::apply_ops(&mut after, &requested)
             .map_err(|_| Error::Invalid("invalid stored-project operation"))?;
-        let canonical = after.map(pm_kernel::model::to_canonical);
-        Ok(pm_model::ops::diff_ops(Some(&before), canonical.as_ref()))
+        let canonical = after.map(gs_kernel::model::to_canonical);
+        Ok(gs_model::ops::diff_ops(Some(&before), canonical.as_ref()))
     }
     fn call_uncached(&mut self, request: &Value, txid: u64, time: f64) -> Result<Value> {
         let args = &request["args"];
@@ -664,7 +664,7 @@ impl KernelAdapter {
                             .filter_map(|v| v.as_str().map(str::to_owned))
                             .collect()
                     };
-                    pm_kernel::Selection::from_parts(
+                    gs_kernel::Selection::from_parts(
                         strings("layers"),
                         strings("keys"),
                         args[key]["chan"].as_str().map(str::to_owned),
@@ -735,12 +735,12 @@ impl KernelAdapter {
             "scene3d.edit" => {
                 let selection = p.selection.layers().to_vec();
                 let before = wire(&realized(&p));
-                let batch = match pm_mcp::scene3d::batch(
+                let batch = match gs_mcp::scene3d::batch(
                     &p.snapshot,
                     &args["args"],
                     &selection,
                     time,
-                    &pm_scene3d::geometry::NoAssets,
+                    &gs_scene3d::geometry::NoAssets,
                 ) {
                     Ok(batch) => batch,
                     Err(error) => {
@@ -761,7 +761,7 @@ impl KernelAdapter {
                 )?;
                 if reply["value"]["ok"] == true {
                     let after = wire(&realized(&*self.published()?));
-                    let id = pm_mcp::scene3d::result_id(&before, &after, &args["args"], &selection);
+                    let id = gs_mcp::scene3d::result_id(&before, &after, &args["args"], &selection);
                     let layer = id
                         .clone()
                         .or_else(|| args["args"]["target"].as_str().map(str::to_owned))
@@ -835,7 +835,7 @@ impl KernelAdapter {
                     args["x"].as_f64().ok_or(Error::Invalid("pick x"))?,
                     args["y"].as_f64().ok_or(Error::Invalid("pick y"))?,
                     time,
-                    &pm_kernel::queries::PickOptions {
+                    &gs_kernel::queries::PickOptions {
                         include_locked: args["includeLocked"] == true,
                         focus_group: None,
                     },
@@ -846,15 +846,15 @@ impl KernelAdapter {
             // MCP's 3D inspection builds it.
             Some("scene3d.describe") => {
                 let document = wire(&realized(&p));
-                let mut ev = pm_mcp::inspection::Evaluation::new(&document);
-                pm_mcp::scene3d::evaluated_scene(&document, time, &mut ev)
+                let mut ev = gs_mcp::inspection::Evaluation::new(&document);
+                gs_mcp::scene3d::evaluated_scene(&document, time, &mut ev)
                     .map_err(|e| Error::Host(e.message))
             }
             // The inspector's `@param` annotations, as the kernel parses them.
             Some("shader.parameters") => {
                 let code = model(&args["code"]).to_js_string();
-                Ok(wire(&pm_model::Value::Array(
-                    pm_kernel::commands::shader::parameters(&code),
+                Ok(wire(&gs_model::Value::Array(
+                    gs_kernel::commands::shader::parameters(&code),
                 )))
             }
             method => Err(Error::Host(format!(
@@ -868,7 +868,7 @@ impl KernelAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
     fn request(txid: u64, method: &str, args: Value) -> Value {
         json!({"realm":"compat","generation":1,"txid":txid,"method":method,"args":args})
     }

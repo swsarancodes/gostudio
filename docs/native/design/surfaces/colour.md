@@ -2,11 +2,11 @@
 
 Rows S068 N004. Grammar: [README](README.md) §1–5. Sources:
 `R/legacy/ui/project-settings.ts`, `R/core/color-depth.ts`,
-`engine/crates/pm-color/src/{scopes,lut}.rs`, [pro-media.md](../../pro-media.md). N004
+`engine/crates/gs-color/src/{scopes,lut}.rs`, [pro-media.md](../../pro-media.md). N004
 isn't a shipped surface: v1.2.0 has no scopes. Timeline and Mixer waveforms are audio
 and are not scopes.
 
-Three new tokens for the pm-design lane. They are data colours, not chrome, always on
+Three new tokens for the gs-design lane. They are data colours, not chrome, always on
 `c.viewer`, and identical in both schemes because scopes are drawn over-the-image.
 
 | Token | Value | Role |

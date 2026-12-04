@@ -1,7 +1,7 @@
-//! The realm's view of playback. `PM.time` is a lock and a copy, never a
+//! The realm's view of playback. `GS.time` is a lock and a copy, never a
 //! document read; the app's clock owner pushes time here and receives requests.
-use pm_kernel::Published;
-use pm_runtime_v8::{Error, Result};
+use gs_kernel::Published;
+use gs_runtime_v8::{Error, Result};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 

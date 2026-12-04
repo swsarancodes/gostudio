@@ -1,5 +1,5 @@
 mod support;
-use pm_first_launch::{ConflictKind, DeltaPrepared, Outcome, State, delta, delta_if_changed, run};
+use gs_first_launch::{ConflictKind, DeltaPrepared, Outcome, State, delta, delta_if_changed, run};
 use serde_json::json;
 use std::fs;
 use support::*;
@@ -14,7 +14,7 @@ fn fresh_disabled_store_and_delta_preserve_native_edits() {
         &json!({"id":"synthetic","name":"Synthetic effect","version":"1.0.0","apiVersion":1,"entry":"main.ts"}),
     );
     write(
-        &source.join(".powermove-store.json"),
+        &source.join(".gostudio-store.json"),
         &json!({"repoId":"synthetic-repo","releaseId":"synthetic-release"}),
     );
     write(
@@ -34,7 +34,7 @@ fn fresh_disabled_store_and_delta_preserve_native_edits() {
     let active = config.native_profile.join("extensions/synthetic");
     assert!(active.join("main.ts").is_file());
     assert!(!active.join("node_modules").exists());
-    assert!(active.join(".powermove-store.json").is_file());
+    assert!(active.join(".gostudio-store.json").is_file());
     let provenance: serde_json::Value =
         read(&config.native_profile.join("extensions-provenance.json"));
     assert_eq!(provenance["synthetic"]["trusted"], false);
@@ -83,7 +83,7 @@ fn old_migration_receipt_repairs_even_when_source_stamp_is_unchanged() {
     write(&path, &state);
     assert!(
         delta_if_changed(&config, |event| {
-            if event == pm_first_launch::Event::Started(pm_first_launch::Step::Extensions) {
+            if event == gs_first_launch::Event::Started(gs_first_launch::Step::Extensions) {
                 anyhow::bail!("synthetic interrupted registration");
             }
             Ok(())

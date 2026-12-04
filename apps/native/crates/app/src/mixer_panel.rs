@@ -1,4 +1,4 @@
-//! Window ▸ Panels ▸ Mixer (S097) over pm-services `surface_backing::mixer`:
+//! Window ▸ Panels ▸ Mixer (S097) over gs-services `surface_backing::mixer`:
 //! a strip per top-level layer that carries sound, Master pinned first. Meters
 //! read the engine's level taps of what is heard and run the backing's
 //! ballistics; they sample only while the panel is painted. Levels, mute and
@@ -6,9 +6,9 @@
 //! engine's monitor solo, a listening aid that is never saved.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_engine_service::audio::GainPreview;
-use pm_kernel::{Call, Caller, Command, Published, Reply, Request, WriteBody};
-use pm_services::surface_backing::mixer::{
+use gs_engine_service::audio::GainPreview;
+use gs_kernel::{Call, Caller, Command, Published, Reply, Request, WriteBody};
+use gs_services::surface_backing::mixer::{
     self as backing, Kind, Listening, Meter, MixerSource, Silence, Strip,
 };
 use serde_json::{Value, json};
@@ -20,7 +20,7 @@ use std::{
 const TICK: Duration = Duration::from_millis(33);
 const HIDDEN: Duration = Duration::from_secs(1);
 // The fader's law, shared with the timeline's level line.
-pub use pm_panel_timeline::level::{DETENT_DB, MARKS, fader_db, fader_position, format_db};
+pub use gs_panel_timeline::level::{DETENT_DB, MARKS, fader_db, fader_position, format_db};
 /// `levelLabel`: the Undo step a level edit is named for.
 fn level_label(strip: Option<&Strip>) -> &'static str {
     match strip {
@@ -31,11 +31,11 @@ fn level_label(strip: Option<&Strip>) -> &'static str {
 }
 /// The backing's command objects (today's edit commands) as kernel commands.
 fn kernel_command(command: &Value) -> Option<Command> {
-    use pm_kernel::commands::{comps::CompPatch, layers::LayerPatch, properties::SetProperty};
+    use gs_kernel::commands::{comps::CompPatch, layers::LayerPatch, properties::SetProperty};
     let target = || command["target"].as_str().map(str::to_owned);
-    let model = |v: &Value| pm_model::json::parse(&v.to_string()).ok();
+    let model = |v: &Value| gs_model::json::parse(&v.to_string()).ok();
     Some(match command["type"].as_str()? {
-        "set_composition" => pm_kernel::CompCommand::Set {
+        "set_composition" => gs_kernel::CompCommand::Set {
             patch: Box::new(CompPatch {
                 audio_gain: command["patch"]["audioGain"].as_f64(),
                 ..Default::default()
@@ -50,20 +50,20 @@ fn kernel_command(command: &Value) -> Option<Command> {
                 command["time"].as_f64()?,
             );
             set.preserve_hand_edits = command["preserveHandEdits"] != false;
-            pm_kernel::PropertyCommand::Set(set).into()
+            gs_kernel::PropertyCommand::Set(set).into()
         }
         "set_content" => {
-            let pm_model::Value::Object(patch) = model(&command["patch"])? else {
+            let gs_model::Value::Object(patch) = model(&command["patch"])? else {
                 return None;
             };
-            pm_kernel::ContentCommand::Set {
+            gs_kernel::ContentCommand::Set {
                 layer_id: target()?,
                 patch,
                 time: command["time"].as_f64().unwrap_or(0.),
             }
             .into()
         }
-        "set_layer" => pm_kernel::LayerCommand::Set {
+        "set_layer" => gs_kernel::LayerCommand::Set {
             layer_id: target()?,
             patch: LayerPatch {
                 visible: command["patch"]["visible"].as_bool(),
@@ -112,7 +112,7 @@ pub struct State {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
     (id == "mixer").then(|| render(v, bounds, cx))
@@ -123,7 +123,7 @@ struct Source<'a> {
     published: &'a Published,
     layers: &'a [Value],
     fps: f64,
-    mirror: std::cell::RefCell<pm_kernel::QueryMirror>,
+    mirror: std::cell::RefCell<gs_kernel::QueryMirror>,
 }
 impl MixerSource for Source<'_> {
     fn evaluate(
@@ -132,22 +132,22 @@ impl MixerSource for Source<'_> {
         raw: &Value,
         time: f64,
         path: &str,
-    ) -> pm_services::Result<Value> {
+    ) -> gs_services::Result<Value> {
         if !raw.get("kf").is_some_and(Value::is_array) {
             return Ok(raw.clone());
         }
         let index = self.layers.iter().position(|l| l["id"] == layer["id"]);
         let open = self.published.snapshot.open_comp();
         let query = json!({"op":"evP","comp":open,"open":open,"layer":index,"t":time,"key":path,"prop":raw});
-        let value = pm_model::json::parse(&query.to_string())
+        let value = gs_model::json::parse(&query.to_string())
             .ok()
             .and_then(|q| self.mirror.borrow_mut().queries().query(&q).ok())
-            .map(|v| pm_model::json::to_canonical_string(&v));
+            .map(|v| gs_model::json::to_canonical_string(&v));
         Ok(value
             .and_then(|v| serde_json::from_str(&v).ok())
             .unwrap_or_else(|| raw["v"].clone()))
     }
-    fn key_at(&self, layer: &Value, raw: &Value, time: f64) -> pm_services::Result<bool> {
+    fn key_at(&self, layer: &Value, raw: &Value, time: f64) -> gs_services::Result<bool> {
         let local = ((time - layer["from"].as_f64().unwrap_or(0.)) * self.fps).round() / self.fps;
         let half = 0.5 / self.fps;
         Ok(raw["kf"].as_array().is_some_and(|keys| {
@@ -155,7 +155,7 @@ impl MixerSource for Source<'_> {
                 .any(|k| k["t"].as_f64().is_some_and(|t| (t - local).abs() < half))
         }))
     }
-    fn group_ancestors(&self, layer: &Value) -> pm_services::Result<Vec<Value>> {
+    fn group_ancestors(&self, layer: &Value) -> gs_services::Result<Vec<Value>> {
         let mut out = vec![];
         let mut next = layer["group"].as_str();
         while let Some(id) = next {
@@ -186,9 +186,9 @@ impl Controller {
         {
             let root = published.snapshot.root()?;
             let open = published.snapshot.open_comp();
-            let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
-            let wire = |n: &pm_model::Node| -> Option<Value> {
-                serde_json::from_str(&pm_model::json::to_canonical_string(&n.to_value())).ok()
+            let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+            let wire = |n: &gs_model::Node| -> Option<Value> {
+                serde_json::from_str(&gs_model::json::to_canonical_string(&n.to_value())).ok()
             };
             let comp = wire(comp)?;
             let comps = root
@@ -204,7 +204,7 @@ impl Controller {
             published: &published,
             layers: comp["layers"].as_array().map(Vec::as_slice).unwrap_or(&[]),
             fps: comp["fps"].as_f64().filter(|f| *f > 0.).unwrap_or(30.),
-            mirror: std::cell::RefCell::new(pm_kernel::QueryMirror::new(&published)),
+            mirror: std::cell::RefCell::new(gs_kernel::QueryMirror::new(&published)),
         };
         let strips = backing::strips(comp, comps, &source, time).ok()?;
         let master = backing::clamp_gain(comp["audioGain"].as_f64().unwrap_or(1.));
@@ -350,7 +350,7 @@ impl Controller {
         let levels = status.as_ref().and_then(|s| s.levels.as_ref());
         let playing = status.as_ref().is_some_and(|s| {
             s.clock
-                .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing)
+                .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing)
         });
         let step = |meters: &mut [Meter; 2], peak: &[f32], rms: &[f32]| {
             for (i, meter) in meters.iter_mut().enumerate() {
@@ -409,7 +409,7 @@ fn start(cx: &mut Context<Controller>) {
                     viewer
                         .status()
                         .clock
-                        .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing)
+                        .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing)
                 });
                 let stamp = v
                     .published
@@ -431,7 +431,7 @@ fn start(cx: &mut Context<Controller>) {
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
     let t = v.host.borrow().tokens.clone();
@@ -450,7 +450,7 @@ fn render(
         return div()
             .w_full()
             .h(px(height))
-            .child(pm_shell::view::empty_state(
+            .child(gs_shell::view::empty_state(
                 &t,
                 "No Audio",
                 "No audio in this composition.",
@@ -575,7 +575,7 @@ fn strip_view(
     v: &mut Controller,
     strip: Option<Strip>,
     gain: f64,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
     selected: bool,
     this: Entity<Controller>,
     cx: &mut Context<Controller>,
@@ -615,9 +615,9 @@ fn strip_view(
     let locked = strip.as_ref().is_some_and(|s| s.locked);
     // The unlit channel (meter, rail, clip light): a visible channel on paper,
     // a quiet one in the dark (v1), as steps of the one ink.
-    let channel = pm_shell::kit::ink(
+    let channel = gs_shell::kit::ink(
         c.text,
-        if t.scheme == pm_design::Scheme::Light {
+        if t.scheme == gs_design::Scheme::Light {
             t.translucency.selected
         } else {
             t.translucency.hover
@@ -674,11 +674,11 @@ fn strip_view(
                 })
                 .when(!locked, |d| {
                     d.on_click(cx.listener(move |v, _, _, cx| {
-                        let command = pm_kernel::KeyframeCommand::Toggle {
+                        let command = gs_kernel::KeyframeCommand::Toggle {
                             layer_id: s2.id.clone(),
                             channel: format!("c.{}", s2.gain_key()),
                             time: v.time(),
-                            key_id: pm_kernel::new_id("k"),
+                            key_id: gs_kernel::new_id("k"),
                             value: None,
                         };
                         v.mixer_apply(level_label(Some(&s2)), vec![command.into()], cx);
@@ -851,7 +851,7 @@ fn strip_view(
         .size(px(m.status_dot))
         .rounded_full()
         .bg(if clipped { rgb(c.danger) } else { channel })
-        .tooltip(pm_shell::view::tooltip(
+        .tooltip(gs_shell::view::tooltip(
             t,
             if clipped {
                 "Clipped · Click to Clear"
@@ -898,7 +898,7 @@ fn strip_view(
         };
         buttons = buttons.child(
             toggle("mute", "M", format!("Mute {name}"), s.muted, false)
-                .tooltip(pm_shell::view::tooltip(t, tip))
+                .tooltip(gs_shell::view::tooltip(t, tip))
                 .on_click(cx.listener(move |v, _, _, cx| {
                     if let Ok(command) = backing::mute_command(&mute, v.time())
                         && let Some(command) = kernel_command(&command)
@@ -915,7 +915,7 @@ fn strip_view(
         let soloed = v.mixer.listening.solo.contains(&s.id);
         buttons = buttons.child(
             toggle("solo", "S", format!("Solo {name}"), soloed, true)
-                .tooltip(pm_shell::view::tooltip(t, "Option-click to hear only this"))
+                .tooltip(gs_shell::view::tooltip(t, "Option-click to hear only this"))
                 .on_click(cx.listener(move |v, e: &ClickEvent, _, cx| {
                     v.mixer.listening.toggle(&solo, e.modifiers().alt);
                     v.mixer_monitor();
@@ -936,11 +936,11 @@ fn strip_view(
         .text_ellipsis()
         .whitespace_nowrap()
         .child(name.clone())
-        .when_some(quiet, |d, why| d.tooltip(pm_shell::view::tooltip(t, why)))
+        .when_some(quiet, |d, why| d.tooltip(gs_shell::view::tooltip(t, why)))
         .when_some(select, |d, id| {
             d.on_click(cx.listener(move |v, _, _, cx| {
                 v.call(
-                    pm_kernel::SelectionCall::Layers {
+                    gs_kernel::SelectionCall::Layers {
                         ids: vec![id.clone()],
                         add: false,
                     }
@@ -1024,7 +1024,7 @@ mod tests {
             silence: None,
         };
         let level = kernel_command(&backing::level_command(Some(&strip), 0.5, 2.).unwrap());
-        let Some(Command::Content(pm_kernel::ContentCommand::Set { layer_id, .. })) = level else {
+        let Some(Command::Content(gs_kernel::ContentCommand::Set { layer_id, .. })) = level else {
             panic!("{level:?}");
         };
         assert_eq!(layer_id, "a");
@@ -1033,17 +1033,17 @@ mod tests {
             ..strip.clone()
         };
         let keyed = kernel_command(&backing::level_command(Some(&animated), 0.5, 2.).unwrap());
-        let Some(Command::Property(pm_kernel::PropertyCommand::Set(set))) = keyed else {
+        let Some(Command::Property(gs_kernel::PropertyCommand::Set(set))) = keyed else {
             panic!("{keyed:?}");
         };
         assert_eq!((set.channel.as_str(), set.time), ("c.gain", 2.));
         let master = kernel_command(&backing::level_command(None, 2., 0.).unwrap());
-        let Some(Command::Comp(pm_kernel::CompCommand::Set { patch })) = master else {
+        let Some(Command::Comp(gs_kernel::CompCommand::Set { patch })) = master else {
             panic!("{master:?}");
         };
         assert_eq!(patch.audio_gain, Some(2.));
         let mute = kernel_command(&backing::mute_command(&strip, 0.).unwrap());
-        let Some(Command::Layer(pm_kernel::LayerCommand::Set { patch, .. })) = mute else {
+        let Some(Command::Layer(gs_kernel::LayerCommand::Set { patch, .. })) = mute else {
             panic!("{mute:?}");
         };
         assert_eq!(patch.visible, Some(false));

@@ -1,9 +1,9 @@
 use crate::input::Modifiers;
 use crate::view::{array, text};
 use crate::{Inspector, InspectorError};
-use pm_kernel::commands::effects::{AddEffect, EffectPatch};
-use pm_kernel::{Caller, EffectCommand, Request};
-use pm_model::{Map, Value};
+use gs_kernel::commands::effects::{AddEffect, EffectPatch};
+use gs_kernel::{Caller, EffectCommand, Request};
+use gs_model::{Map, Value};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
@@ -223,7 +223,7 @@ impl Inspector {
         crate::view::node_array(self.layer_node(layer)?.get("fx"))
             .iter()
             .find(|f| crate::view::node_text(f, "id") == id)
-            .map(pm_model::Node::to_value)
+            .map(gs_model::Node::to_value)
             .ok_or_else(|| InspectorError::MissingEffect(id.into()))
     }
     pub fn toggle_effect(
@@ -414,7 +414,7 @@ impl Inspector {
             let Some(definition) = self.saved_effect_definition(fx) else {
                 continue;
             };
-            let id = pm_kernel::new_id("f");
+            let id = gs_kernel::new_id("f");
             ids.push(id.clone());
             let on = fx.get("on");
             commands.push(
@@ -478,7 +478,7 @@ impl Inspector {
             vec![
                 EffectCommand::Add(Box::new(AddEffect {
                     layer_id: layer.into(),
-                    effect_id: pm_kernel::new_id("f"),
+                    effect_id: gs_kernel::new_id("f"),
                     definition,
                     parameters: Map::new(),
                     inputs: None,
@@ -508,8 +508,8 @@ impl Inspector {
                 continue;
             }
             let (request, _) = self.paste_saved(caller, layer, &saved)?;
-            if let pm_kernel::Call::Transact {
-                body: pm_kernel::WriteBody::Commands(batch),
+            if let gs_kernel::Call::Transact {
+                body: gs_kernel::WriteBody::Commands(batch),
                 ..
             } = request.call
             {

@@ -1,6 +1,6 @@
-# Powermove: the Zig toolchain this vendored core is built with. build.rs reads
-# this file and uses exactly this Zig, found under $PM_ZIG_HOME (default
-# ~/.cache/powermove/zig) as zig-<target>-<version>/zig; it never downloads.
+# goStudio: the Zig toolchain this vendored core is built with. build.rs reads
+# this file and uses exactly this Zig, found under $GS_ZIG_HOME (default
+# ~/.cache/gostudio/zig) as zig-<target>-<version>/zig; it never downloads.
 # install-zig.sh downloads the tarball below, checks its sha256 and unpacks it
 # there. Values are from ziglang.org's download index
 # (https://ziglang.org/download/index.json).

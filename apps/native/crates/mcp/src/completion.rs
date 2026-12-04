@@ -1,13 +1,13 @@
 //! Private host receipts. Provider output never supplies rollback snapshots.
 use crate::{Automation, Error, Result, commands};
-use pm_kernel::Origin;
+use gs_kernel::Origin;
 use serde_json::{Value, json};
 
 pub(crate) struct Receipt {
     project: String,
     thread: Option<String>,
     document: Option<u64>,
-    before: Option<pm_kernel::Snapshot>,
+    before: Option<gs_kernel::Snapshot>,
     expected: u64,
     pub(crate) changed: bool,
     pub(crate) unsafe_undo: bool,
@@ -58,7 +58,7 @@ fn extension_results(
     rows
 }
 fn document_scope(project: &str) -> Option<&str> {
-    (!matches!(project, "" | "builtin-application" | "powermove-global")).then_some(project)
+    (!matches!(project, "" | "builtin-application" | "gostudio-global")).then_some(project)
 }
 impl Automation {
     pub(crate) fn completion_receipt_mut(&mut self, run: &str) -> Option<&mut Receipt> {
@@ -408,7 +408,7 @@ impl Automation {
                         .extensions
                         .as_ref()
                         .ok_or_else(|| Error::unavailable("Extension recovery"))?;
-                    crate::extensions::restore(host.as_ref(), journals.get(set).map(String::as_str).unwrap_or(project), set).inspect(|record| crate::extensions::record_restore(host.as_ref(), record, &pm_ext_history::Author::person(None))).map_err(|mut error| {
+                    crate::extensions::restore(host.as_ref(), journals.get(set).map(String::as_str).unwrap_or(project), set).inspect(|record| crate::extensions::record_restore(host.as_ref(), record, &gs_ext_history::Author::person(None))).map_err(|mut error| {
                         if self.completions[run].extensions.len() < sets.len() {
                             error.message = format!("Some extension changes were restored before recovery stopped: {}. Project edits were preserved.",error.message);
                         }

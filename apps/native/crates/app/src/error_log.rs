@@ -2,15 +2,15 @@
 //! first, on the recovery lane's table recipe. Nothing here leaves this Mac
 //! unless the person saves a diagnostics bundle, which holds no free text.
 //!
-//! Rows persist through pm-services `diagnostics` on one worker thread that
+//! Rows persist through gs-services `diagnostics` on one worker thread that
 //! owns the profile's `diagnostics` store; the main thread only sends to it.
 //! The same worker records an unexpected quit as a crash at the next launch.
 use gpui::{prelude::*, *};
-use pm_services::{
+use gs_services::{
     diagnostics::{CrashRecord, Diagnostics, Level, LogRedactor},
     storage::ServiceStorage,
 };
-use pm_shell::{
+use gs_shell::{
     kit::{Button, Kit, Recipes},
     motion::Motion,
     tokens,
@@ -29,8 +29,8 @@ use std::{
 
 const LOG_TITLE: &str = "Error Log";
 const LOG_EMPTY_TITLE: &str = "No Errors";
-const LOG_EMPTY_LINE: &str = "Problems Powermove notices appear here.";
-const UNEXPECTED_QUIT: &str = "Powermove quit unexpectedly last time.";
+const LOG_EMPTY_LINE: &str = "Problems goStudio notices appear here.";
+const UNEXPECTED_QUIT: &str = "goStudio quit unexpectedly last time.";
 /// Rows brought back from earlier launches.
 const KEPT_ROWS: usize = 500;
 const RUNNING: &str = "app.session.running";
@@ -245,7 +245,7 @@ fn launch(storage: &mut ServiceStorage, profile: &Path, redactor: &mut Home) {
                 storage,
                 redactor,
                 Level::Error,
-                "Powermove",
+                "goStudio",
                 UNEXPECTED_QUIT,
             );
         }
@@ -259,7 +259,7 @@ fn launch(storage: &mut ServiceStorage, profile: &Path, redactor: &mut Home) {
 fn unsaved_work(profile: &Path) -> bool {
     std::fs::read_dir(profile.join("journals")).is_ok_and(|dirs| {
         dirs.flatten()
-            .any(|d| !pm_kernel::journal::sessions(&d.path()).is_empty())
+            .any(|d| !gs_kernel::journal::sessions(&d.path()).is_empty())
     })
 }
 fn mark_signal_quit(profile: &Path, signal: bool) {
@@ -305,7 +305,7 @@ impl ErrorLogWindow {
         let Some(ns) = crate::platform::ns_window(window) else {
             return;
         };
-        let chosen = crate::platform::paths_named(&ns, true, "Powermove Diagnostics.json");
+        let chosen = crate::platform::paths_named(&ns, true, "goStudio Diagnostics.json");
         cx.spawn(async move |_, _| {
             let Ok(Some(path)) = chosen.recv().await else {
                 return;
@@ -377,12 +377,12 @@ impl Render for ErrorLogWindow {
                             .gap(px(t.space.xs))
                             .child(
                                 div()
-                                    .text_role(&t, pm_design::Text::Body)
+                                    .text_role(&t, gs_design::Text::Body)
                                     .child(entry.message.clone()),
                             )
                             .child(
                                 div()
-                                    .text_role(&t, pm_design::Text::Caption)
+                                    .text_role(&t, gs_design::Text::Caption)
                                     .text_color(rgb(t.colors.muted))
                                     .child(format!("{} · {}", entry.source, age(entry.at))),
                             ),
@@ -441,8 +441,8 @@ mod tests {
         assert_eq!(log.entries[0].source, "Media Offline");
         let mut home = Home(Some("/Users/someone".into()));
         assert_eq!(
-            home.redact("“/Users/someone/Film.pmv” couldn’t be opened."),
-            "“~/Film.pmv” couldn’t be opened."
+            home.redact("“/Users/someone/Film.gsv” couldn’t be opened."),
+            "“~/Film.gsv” couldn’t be opened."
         );
         assert_eq!(Home(None).redact("/Users/x"), "/Users/x");
     }

@@ -10,8 +10,8 @@ tools/perf-gate/run.sh --runs 30 --playback-runs 3 --refresh-hz 60
 
 The wrapper checks `df -h /` before each build and refuses below 8 GiB. It
 creates a detached `v1.2.0` reference outside the repo, installs with Bun,
-builds with the tag's desktop `build` script, then builds `powermove-native`
-in release using `engine/env.sh` and `~/Developer/pm-target`. Existing reference
+builds with the tag's desktop `build` script, then builds `gostudio-native`
+in release using `engine/env.sh` and `~/Developer/gs-target`. Existing reference
 or release directories are refused rather than reused or deleted. An exit trap
 removes its reference (including node_modules) and release build. Raw JSON,
 generated documents and runtime data remain in the printed `/tmp` directory;
@@ -25,10 +25,10 @@ sources and the reference's behavior remain unchanged; no behavior trace
 probes are enabled for timing. Electron always gets a fresh temporary profile.
 
 The Python driver alternates native/Electron order across independent launch
-pairs. Every pair owns `/tmp/pm-shots/gui.lock` using noclobber, retries an
+pairs. Every pair owns `/tmp/gs-shots/gui.lock` using noclobber, retries an
 occupied lock every 30 seconds (up to the configured wait), and releases it
 after both apps close. A nine-minute alarm bounds each batch. A foreign lock
-is never removed. Existing Powermove/Electron instances and active builds
+is never removed. Existing goStudio/Electron instances and active builds
 block timings; the runner does not close them. A locked or unverifiable Mac
 session also blocks every on-screen run; there is no unlock action. It records load, AC power,
 disk and OS build before and after each app. Invalid-condition pairs are
@@ -57,13 +57,13 @@ before that interpretation can accept a result.
 
 ## Measurements and deliberate limits
 
-- Native opt-in `PM_PERF_GATE=1` requires a temporary profile. JSON-lines stdin
+- Native opt-in `GS_PERF_GATE=1` requires a temporary profile. JSON-lines stdin
   commands drive the existing controller's open, seek, edit and transport
   methods. The controller-ready marker is a diagnostic, not first interactive
   frame. `status` reads the existing engine-service FrameReport, exact frame
   ticks/stamp/cache hit, physical drawable presentation, GPU completion and
   Metal device allocation. It adds no frame timer in normal runs.
-- Electron uses the shipped `PM`/kernel paths, matching render-event identity,
+- Electron uses the shipped `GS`/kernel paths, matching render-event identity,
   then a WebGL fence and next rAF, as the existing 120 Hz rig does. This is a
   compositor opportunity, **not physical display presentation**. Native and
   Electron latency endpoints differ and are never used for a passing gate.
@@ -80,7 +80,7 @@ before that interpretation can accept a result.
   CPU accounting remains available. Native public status has no Metal GPU-time
   interval counters; energy and GPU are missing rather than inferred from CPU
   or machine-wide power. The gate requires all three cost clauses.
-- The runner retains the service lane's opt-in `PM_ENGINE_TRACE` in `/tmp` and
+- The runner retains the service lane's opt-in `GS_ENGINE_TRACE` in `/tmp` and
   analyzes positive display timestamps, input origins, worker-to-completion
   spans and matched-frame audio host times. Missing timestamps stay missing;
   worker span is never called GPU-only time. A native-only trace has no paired
@@ -111,7 +111,7 @@ runner never removes a caller-owned lock. Ordinary runs keep their per-pair lock
 and nine-minute alarm.
 
 Each app receives its own writable project copy for every pair. The prepared
-corpus file remains immutable even when native edits save a PMV back to their
+corpus file remains immutable even when native edits save a GSV back to their
 source path. Setup seeks skip a frame already displayed by native; the measured
 cached seek still changes frame identity and requires a new presentation.
 Playback errors retain earlier observations. Service traces accept both JSON
@@ -132,7 +132,7 @@ retained; these native-only runs never certify the paired gate.
 
 ```sh
 source engine/env.sh
-export DYLD_LIBRARY_PATH="$PM_FFMPEG_DIR/lib"
+export DYLD_LIBRARY_PATH="$GS_FFMPEG_DIR/lib"
 python3 tools/perf-gate/native.py --project /tmp/public-shape.json --output /tmp/fix-120.json --hz 120 --runs 30 --seconds 60
 ```
 
@@ -157,11 +157,11 @@ GPUI/main-thread frame work.
 collectors. The new acceptance entry point is:
 
 ```sh
-PM_PERF_GATE_CONFIG=/tmp/pm-p1-config.json tools/perf-gate/run-gate.sh p1
+GS_PERF_GATE_CONFIG=/tmp/gs-p1-config.json tools/perf-gate/run-gate.sh p1
 ```
 
 It writes a table (`report.md`), raw attempts, per-side logs, binary SHA-256s,
-conditions and distributions (`report.json`) into a new private `/tmp/pm-gate-*`
+conditions and distributions (`report.json`) into a new private `/tmp/gs-gate-*`
 directory. `--output` accepts only a new directory under the canonical temporary
 root. Existing reports and source projects are never overwritten. Each side has
 its own writable project copy and retained temporary profile. No application is
@@ -177,18 +177,18 @@ personal projects or profiles. Manifest preparation runs no app:
 
 ```sh
 python3 tools/perf-gate/configure.py \
-  --native /tmp/pm-build/powermove-native \
-  --electron /tmp/Powermove.app \
-  --reference /tmp/pm-ref-v1.2.0 \
+  --native /tmp/gs-build/gostudio-native \
+  --electron /tmp/goStudio.app \
+  --reference /tmp/gs-ref-v1.2.0 \
   --shape /tmp/public-shapes-60.json \
   --video /tmp/public-long-gop.json --video-media /tmp/public-4k.mp4 \
   --audio /tmp/public-audio.json --hz 120 --rig xdr-120 \
-  --output /tmp/pm-p1-config.json
+  --output /tmp/gs-p1-config.json
 ```
 
 The Electron path can be an app bundle or an executable. For an Electron runtime
-instead of a packaged Powermove app, add
-`--electron-arg /tmp/pm-ref-v1.2.0/apps/desktop`. Native startup must have the
+instead of a packaged goStudio app, add
+`--electron-arg /tmp/gs-ref-v1.2.0/apps/desktop`. Native startup must have the
 usual FFmpeg environment already configured. The runner hashes the actual
 executables and verifies the reference commit; the operator must supply the
 unmodified build from that reference, not infer its provenance from a filename.
@@ -202,7 +202,7 @@ The `base-60` rig is the cohort's common base M-series machine. A build Mac at
 Apple-silicon MacBook Pro can fill `xdr-120` per the recorded owner adjustment.
 Use `--allow-app <bundle-id>` only for deliberately reviewed system UI processes
 such as Finder; the allowed list is retained in the report. No other application
-is stopped. An existing instance of the configured Powermove executable remains
+is stopped. An existing instance of the configured goStudio executable remains
 foreign; only the measured executable in the runner-owned process group is exempt.
 
 All ten rows request **30 independent native/Electron pairs**, including 30 full
@@ -245,7 +245,7 @@ known budget breach. Missing is displayed as `—`, never zero.
 ### Adapter contract and remaining instrumentation
 
 `collect.py` is the bundled adapter. It launches the configured apps with private
-profiles and drives the existing PM/kernel commands. Native reports both latency
+profiles and drives the existing GS/kernel commands. Native reports both latency
 endpoints when available, retaining GPU completion even if the physical callback
 is missing. Electron reports fence completion separately from rAF and explicitly
 leaves `on_screen_ms` missing. rAF cannot attest physical presentation. Frame
@@ -290,6 +290,6 @@ Replay intentionally exits **2** and labels the report `REPLAY ONLY`. The compac
 recording contains **synthetic protocol responses**, not Mac measurements; its
 row PASS values only exercise the policy. Three existing Darwin counter/clock
 tests skip with explicit reasons on Linux. The Node test uses the vendored
-Playwright/PM protocol double; the ffprobe tests inject recorded responses and
+Playwright/GS protocol double; the ffprobe tests inject recorded responses and
 do not depend on an installed codec build. Live collection on Linux prints an
 INCOMPLETE table and exits 2 before launching anything.

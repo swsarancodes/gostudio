@@ -1,25 +1,25 @@
 //! Opt-in, headless regression for the private Switch 2 Rig fixture.
 
-use pm_engine_service::studio::{self, Preview, SceneRequest};
-use pm_export::render::{MediaPaths, asset_ids};
-use pm_kernel::project_io::{OpenOptions, open_project};
-use pm_protocol::{
+use gs_engine_service::studio::{self, Preview, SceneRequest};
+use gs_export::render::{MediaPaths, asset_ids};
+use gs_kernel::project_io::{OpenOptions, open_project};
+use gs_protocol::{
     color::{Precision, WorkingEncoding},
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer, text::host::RenderFonts};
-use pm_text::host::{FontBroker, FontService, serve};
+use gs_render::{OutputKind, RenderRequest, Renderer, text::host::RenderFonts};
+use gs_text::host::{FontBroker, FontService, serve};
 use std::{path::Path, sync::Arc};
 
 const FULL_SIZE: Size = Size::new(1920, 1080);
 const FAST_SIZE: Size = Size::new(FULL_SIZE.width / 2, FULL_SIZE.height / 2);
 
 fn main() {
-    let Some(project) = std::env::var_os("PM_SWITCH2_PROJECT") else {
-        println!("ignored: supply PM_SWITCH2_PROJECT and PM_SWITCH2_CAPTURES");
+    let Some(project) = std::env::var_os("GS_SWITCH2_PROJECT") else {
+        println!("ignored: supply GS_SWITCH2_PROJECT and GS_SWITCH2_CAPTURES");
         return;
     };
-    let captures = std::env::var_os("PM_SWITCH2_CAPTURES").expect("PM_SWITCH2_CAPTURES");
+    let captures = std::env::var_os("GS_SWITCH2_CAPTURES").expect("GS_SWITCH2_CAPTURES");
     let mut service = FontService::new().unwrap();
     let broker = FontBroker::new();
     broker.set_wake(Arc::new(|| {}));
@@ -29,7 +29,7 @@ fn main() {
         switch2_fast_preview_matches_full(Path::new(&project), Path::new(&captures), &fonts);
     });
     while !comparison.is_finished() {
-        pm_text::system_fonts::pump();
+        gs_text::system_fonts::pump();
         serve(&mut service, broker.take_asks());
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
@@ -44,7 +44,7 @@ fn switch2_fast_preview_matches_full(file: &Path, output: &Path, fonts: &RenderF
     let project = open_project(file, OpenOptions { verify_media: true }).unwrap();
     let comp = project.open_comp.unwrap();
     let document = Arc::new(project.document);
-    let working = pm_render::composite::project_color(document.root().unwrap())
+    let working = gs_render::composite::project_color(document.root().unwrap())
         .unwrap()
         .working();
     let mut media = MediaPaths::default();
@@ -56,11 +56,11 @@ fn switch2_fast_preview_matches_full(file: &Path, output: &Path, fonts: &RenderF
             .root()
             .and_then(|root| root.get("assets"))
             .and_then(|assets| assets.get(&asset));
-        let value = record.map(pm_model::Node::to_value);
+        let value = record.map(gs_model::Node::to_value);
         let name = value
             .as_ref()
             .and_then(|asset| asset.get("name"))
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             .unwrap_or("");
         let mut path = temp.path().join(index.to_string());
         if let Some(extension) = Path::new(name).extension() {
@@ -69,11 +69,11 @@ fn switch2_fast_preview_matches_full(file: &Path, output: &Path, fonts: &RenderF
         entry.copy_to(&path).unwrap();
         media.insert(asset, path);
     }
-    let frame: i64 = std::env::var("PM_SWITCH2_FRAME")
+    let frame: i64 = std::env::var("GS_SWITCH2_FRAME")
         .unwrap_or_else(|_| "64".into())
         .parse()
         .unwrap();
-    let ticks = Ticks::new(frame * (pm_protocol::common::TICKS_PER_SECOND / 60)).unwrap();
+    let ticks = Ticks::new(frame * (gs_protocol::common::TICKS_PER_SECOND / 60)).unwrap();
     let render = |size: Size, preview: Preview, export: bool, name: &str| {
         let mut renderer = Renderer::headless().unwrap();
         let refused = renderer.set_document_effects(&document, &[]).unwrap();
@@ -132,7 +132,7 @@ fn switch2_fast_preview_matches_full(file: &Path, output: &Path, fonts: &RenderF
             })
             .collect();
         let path = output.join(format!("{name}.png"));
-        pm_studio3d_engine::gpu::write_png(&path, size.width, size.height, &bytes).unwrap();
+        gs_studio3d_engine::gpu::write_png(&path, size.width, size.height, &bytes).unwrap();
         (rgba, counters.samples)
     };
     let (fast, fast_samples) = render(FAST_SIZE, Preview::Fast, false, "fast");
@@ -184,5 +184,5 @@ fn switch2_fast_preview_matches_full(file: &Path, output: &Path, fonts: &RenderF
 }
 
 fn display(working: WorkingEncoding, value: f32) -> f32 {
-    pm_color::transfer::working_to_display(working, f64::from(value)).clamp(0., 1.) as f32
+    gs_color::transfer::working_to_display(working, f64::from(value)).clamp(0., 1.) as f32
 }

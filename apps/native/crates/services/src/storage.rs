@@ -50,9 +50,9 @@ impl ServiceStorage {
         }
         if root.exists() {
             ensure!(root.is_dir(), "service root is not a directory");
-            reject_symlink(&root.join("pm-services-root"))?;
+            reject_symlink(&root.join("gs-services-root"))?;
             ensure!(
-                fs::read(root.join("pm-services-root"))? == b"pm-services-v1\n",
+                fs::read(root.join("gs-services-root"))? == b"gs-services-v1\n",
                 "unrecognized service root"
             );
         } else {
@@ -62,8 +62,8 @@ impl ServiceStorage {
                 use std::os::unix::fs::PermissionsExt;
                 fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
             }
-            let mut marker = private_file(&root.join("pm-services-root"))?;
-            marker.write_all(b"pm-services-v1\n")?;
+            let mut marker = private_file(&root.join("gs-services-root"))?;
+            marker.write_all(b"gs-services-v1\n")?;
             marker.sync_all()?;
             File::open(root)?.sync_all()?;
             File::open(root.parent().context("missing root parent")?)?.sync_all()?;

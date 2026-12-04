@@ -1,4 +1,4 @@
-/* Powermove compat-v1/dark; generated from pm-design::Tokens. */
+/* goStudio compat-v1/dark; generated from gs-design::Tokens. */
 :root{
   color-scheme:dark;
 }
@@ -28,7 +28,7 @@
   --tx-2:#b4b4b4;
   --tx-3:#949494;
   --tx-4:rgb(var(--ink-rgb) / .32);
-  --accent:#ff6019;
+  --accent:#e47600;
   --accent-hover:color-mix(in srgb,var(--accent) 90%,white);
   --accent-dim:color-mix(in srgb,var(--accent) 12%,transparent);
   --accent-tx:color-mix(in oklab,var(--accent) 82%,var(--tx));
@@ -134,7 +134,7 @@
   --tx-2:#b4b4b4;
   --tx-3:#949494;
   --tx-4:rgb(var(--ink-rgb) / .28);
-  --accent:#ff6019;
+  --accent:#e47600;
   --accent-hover:color-mix(in srgb,var(--accent) 90%,white);
   --accent-dim:color-mix(in srgb,var(--accent) 12%,transparent);
   --accent-tx:color-mix(in oklab,var(--accent) 82%,var(--tx));

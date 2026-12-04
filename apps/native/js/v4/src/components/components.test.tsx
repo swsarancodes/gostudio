@@ -15,10 +15,10 @@ function recorder() {
   return { root, commits };
 }
 function replay(commits: Commit[]) {
-  const wire = process.env.PM_UI_KIT_WIRE;
+  const wire = process.env.GS_UI_KIT_WIRE;
   if (!wire)
     throw new Error(
-      "Build ui_kit_wire and set PM_UI_KIT_WIRE to run component conformance",
+      "Build ui_kit_wire and set GS_UI_KIT_WIRE to run component conformance",
     );
   const result = Bun.spawnSync([wire], {
     stdin: Buffer.from(commits.map((c) => JSON.stringify(c)).join("\n") + "\n"),
@@ -32,7 +32,7 @@ function replay(commits: Commit[]) {
 }
 function node(root: SurfaceRoot, kind: string) {
   return [...root.host.nodes.values()].find(
-    (n) => n.props["data-pm-component"] === kind,
+    (n) => n.props["data-gs-component"] === kind,
   )!;
 }
 async function event(
@@ -76,7 +76,7 @@ const cases: [string, () => ComponentChild][] = [
     () => (
       <UI.TextField
         label="Text"
-        value={"Made with\nPowermove"}
+        value={"Made with\nGoStudio"}
         binding="text"
         multiline
       />
@@ -234,7 +234,7 @@ test("row association, shared token column, unit colour and authored numeric des
   // The host sizes a row's columns: the value slot pins no width.
   expect(
     [...root.host.nodes.values()].find(
-      (n) => n.props["data-pm-slot"] === "value",
+      (n) => n.props["data-gs-slot"] === "value",
     )!.props.style,
   ).toBeUndefined();
   expect(n.props.labelledBy).toBeDefined();
@@ -258,7 +258,7 @@ test("segmented keyboard navigation skips disabled choices, requests focus and k
   );
   await root.render(render("x"));
   const segments = [...root.host.nodes.values()].filter(
-    (n) => n.props["data-pm-component"] === "segment",
+    (n) => n.props["data-gs-component"] === "segment",
   );
   await event(root, segments[0].id, "keydown", "ArrowRight");
   expect(changes).toEqual(["z"]);
@@ -350,7 +350,7 @@ test("popover Esc closes the innermost transient; closed anchors retain no subtr
 test("progress has explicit determinate and indeterminate states without a fake percentage", async () => {
   const { root } = recorder();
   await root.render(<UI.ProgressRow label="Rendering" />);
-  expect(node(root, "progress-row").props["data-pm-indeterminate"]).toBe(true);
+  expect(node(root, "progress-row").props["data-gs-indeterminate"]).toBe(true);
   expect(node(root, "progress-row").props.value).toBeUndefined();
   for (const value of [NaN, Infinity, -0.1, 1.1])
     expect(() => UI.ProgressRow({ label: "Rendering", value })).toThrow();
@@ -447,7 +447,7 @@ test("inspector leading and trailing actions stay outside the shared value colum
     </UI.InspectorRow>,
   );
   const slots = node(root, "inspector-row").children.map(
-    (n) => n.props["data-pm-slot"],
+    (n) => n.props["data-gs-slot"],
   );
   expect(slots).toEqual(["leading", "label", "value", "trailing"]);
   expect(replay(commits).at(-1).diagnostics).toEqual([]);

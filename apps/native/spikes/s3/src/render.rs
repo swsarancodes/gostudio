@@ -4,13 +4,13 @@ use crate::policy::Output;
 use crate::trace::{Trace, now};
 use anyhow::{Result, anyhow, bail};
 use foreign_types::ForeignTypeRef;
-use pm_gpu::{Gpu, Target, bridge_out::surface::ExportedSurface};
-use pm_protocol::{
+use gs_gpu::{Gpu, Target, bridge_out::surface::ExportedSurface};
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
     interop::{SurfaceFormat, SurfaceRequest},
 };
-use pm_render::Renderer;
+use gs_render::Renderer;
 use std::{
     collections::VecDeque,
     sync::{Arc, atomic::AtomicBool},
@@ -23,28 +23,28 @@ pub struct Presentation<'a> {
 }
 
 pub struct Scene {
-    pub doc: pm_model::Document,
+    pub doc: gs_model::Document,
     pub comp: String,
-    pub media: pm_export::render::MediaPaths,
+    pub media: gs_export::render::MediaPaths,
 }
 impl Scene {
     pub fn load(path: &str) -> Result<Self> {
         let bytes = std::fs::read(path)?;
-        let container = pm_model::container::read_container_bytes(
+        let container = gs_model::container::read_container_bytes(
             &bytes,
-            pm_model::container::ReadOptions { verify_media: true },
+            gs_model::container::ReadOptions { verify_media: true },
         )?;
-        let project = pm_model::canonical::canonical_project(pm_model::canonical::into_project(
+        let project = gs_model::canonical::canonical_project(gs_model::canonical::into_project(
             container.document,
         ));
         let json: serde_json::Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&project))?;
+            serde_json::from_str(&gs_model::json::to_canonical_string(&project))?;
         let comp = json["compId"]
             .as_str()
             .ok_or_else(|| anyhow!("document needs compId"))?
             .to_string();
         Ok(Self {
-            doc: pm_model::Document::new(Some(project), 1),
+            doc: gs_model::Document::new(Some(project), 1),
             comp,
             media: Default::default(),
         })
@@ -52,11 +52,11 @@ impl Scene {
     pub fn pq(path: &str) -> Result<Self> {
         let j = serde_json::json!({"id":"s3-pq","compId":"s3-pq-root","name":"PQ fixture","w":320,"h":180,"fps":25,"dur":4,"bg":"#000000","colorDepth":32,"requiresEngine":"native","backgroundFill":{"type":"solid","stops":[{"id":"s","position":0,"color":"#000000"}]},"layers":[{"id":"pq","type":"video","name":"PQ","from":0,"dur":4,"on":true,"blend":"normal","threeD":false,"p":{"position.x":{"v":160},"position.y":{"v":90},"scale.x":{"v":100},"scale.y":{"v":100},"opacity":{"v":100}},"d":{"asset":"pq-source","fit":"stretch","w":320,"h":180,"trim":0,"speed":1},"fx":[],"masks":[]}],"assets":{"pq-source":{"id":"pq-source","name":"PQ test source","kind":"video","format":"mov","w":320,"h":180,"dur":4,"fps":25,"persisted":true,"interpret":{"transfer":"pq","primaries":"bt2020","matrix":"bt2020Ncl"}}},"comps":{}});
         let project =
-            pm_model::canonical::canonical_project(pm_model::json::parse(&j.to_string())?);
-        let mut media = pm_export::render::MediaPaths::default();
+            gs_model::canonical::canonical_project(gs_model::json::parse(&j.to_string())?);
+        let mut media = gs_export::render::MediaPaths::default();
         media.insert("pq-source", path.into());
         Ok(Self {
-            doc: pm_model::Document::new(Some(project), 2),
+            doc: gs_model::Document::new(Some(project), 2),
             comp: "s3-pq-root".into(),
             media,
         })
@@ -118,7 +118,7 @@ impl Engine {
             .new_render_pipeline_state(&desc)
             .map_err(|s| anyhow!(s))?;
         let mut renderer = Renderer::new(gpu.device.clone(), gpu.queue.clone());
-        renderer.set_definitions(&pm_render::all_builtin_definitions())?;
+        renderer.set_definitions(&gs_render::all_builtin_definitions())?;
         Ok(Self {
             // Use the producer's actual queue. Metal tracks the shared source
             // texture between producer and consumer command buffers. No CPU
@@ -146,15 +146,15 @@ impl Engine {
         self.cache.clear();
     }
     pub fn export(&mut self, scene: &Scene, time: Ticks, size: Size) -> Result<Vec<f32>> {
-        let request = pm_render::RenderRequest::sized(size, Precision::Float16);
-        let f = pm_export::render::render_frame(
+        let request = gs_render::RenderRequest::sized(size, Precision::Float16);
+        let f = gs_export::render::render_frame(
             &mut self.renderer,
             &scene.doc,
             &scene.comp,
             time,
             &request,
             &scene.media,
-            &pm_export::render::Unrestricted,
+            &gs_export::render::Unrestricted,
             1,
             &AtomicBool::new(false),
         )?;
@@ -238,7 +238,7 @@ impl Engine {
                 }
             };
             let target = Target::wrap(surface.texture.clone());
-            let request = pm_render::RenderRequest::sized(size, Precision::Float16);
+            let request = gs_render::RenderRequest::sized(size, Precision::Float16);
             trace.lock().unwrap().render_start = now();
             let rendered = self.renderer.render_into(
                 &scene.doc,

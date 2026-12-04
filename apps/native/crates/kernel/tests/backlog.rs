@@ -1,8 +1,8 @@
 mod common;
 
-use pm_kernel::tx::{Call, Caller, HistoryCall, Reply, Request, SelectionCall};
-use pm_kernel::{Command, Kernel, OpenSource, WriteBody};
-use pm_model::json::parse;
+use gs_kernel::tx::{Call, Caller, HistoryCall, Reply, Request, SelectionCall};
+use gs_kernel::{Command, Kernel, OpenSource, WriteBody};
+use gs_model::json::parse;
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",
@@ -50,7 +50,7 @@ fn selection_history_is_ephemeral_and_preserves_redo() {
     let dir = common::TempDir::new("selection-clean");
     common::save_as(
         k.project_mut("P").unwrap().store_mut(),
-        &dir.path("clean.pmv"),
+        &dir.path("clean.gsv"),
     )
     .unwrap();
     assert!(!k.project("P").unwrap().store().is_dirty());
@@ -153,10 +153,10 @@ fn shared_budget_trims_parked_redo_then_undo_before_active_and_keeps_latest() {
     }
 }
 
-use pm_kernel::extensions::ExtensionCall;
-use pm_kernel::{Origin, Writer};
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{Op, Value};
+use gs_kernel::extensions::ExtensionCall;
+use gs_kernel::{Origin, Writer};
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{Op, Value};
 fn ext(k: &mut Kernel, generation: u32, c: ExtensionCall) -> Reply {
     k.handle(
         "P",
@@ -183,7 +183,7 @@ fn begin(k: &mut Kernel, generation: u32) -> u64 {
 fn name_op(name: &str) -> Op {
     Op::Leaf(Patch::set(vec![PathPart::from("name")], Value::from(name)))
 }
-fn pinned(k: &mut Kernel) -> pm_kernel::extensions::ExportJob {
+fn pinned(k: &mut Kernel) -> gs_kernel::extensions::ExportJob {
     let Reply::Export(job) = ext(k, 99, ExtensionCall::PinExport) else {
         panic!()
     };
@@ -387,7 +387,7 @@ fn activation_throw_stale_invalid_and_foreign_ticket_never_publish_partial_edits
 
 #[test]
 fn default_shared_count_budget_publishes_parked_histories_and_delivers_cleanup() {
-    let actor = pm_kernel::KernelActor::spawn(Default::default());
+    let actor = gs_kernel::KernelActor::spawn(Default::default());
     let h = actor.handle();
     let caller = Caller::realm(7, 1, Origin::Extension);
     let mailbox = h.register_realm(caller.writer);
@@ -421,7 +421,7 @@ fn default_shared_count_budget_publishes_parked_histories_and_delivers_cleanup()
     for (index, message) in messages.iter().enumerate() {
         assert_eq!(message.project, "A");
         assert!(
-            matches!(message.message,pm_kernel::RealmMessage::Cleanup {handle,..} if handle == index as u64)
+            matches!(message.message,gs_kernel::RealmMessage::Cleanup {handle,..} if handle == index as u64)
         );
     }
 }

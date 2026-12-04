@@ -1,8 +1,8 @@
 # P5 pro media and colour (package 21)
 
-Worker implementation: `apps/native/crates/promedia` (`pm-promedia`), including
+Worker implementation: `apps/native/crates/promedia` (`gs-promedia`), including
 the portable `proxy.rs` and `cache_frame.rs` worker ports, and the existing
-`engine/crates/pm-color/src/lut.rs` / `scopes.rs` sources. Real Linux software
+`engine/crates/gs-color/src/lut.rs` / `scopes.rs` sources. Real Linux software
 encodes and exact source frames drive the job/cache/LUT/scopes paths. Native
 composition-renderer wiring, VideoToolbox, UI, platform performance and cutover
 acceptance remain unverified. The final slice-2 evidence below supersedes the
@@ -17,8 +17,8 @@ No Electron code is removed and no extension contract changes.
 
 ## In the app (wave 16)
 
-`app/src/pro_media.rs` runs `pm_proxy::generate` on one worker thread into
-this Mac's media storage (`pm_promedia::storage`, default
+`app/src/pro_media.rs` runs `gs_proxy::generate` on one worker thread into
+this Mac's media storage (`gs_promedia::storage`, default
 `<profile>/Media Storage`): proxies at Settings › Media's size and format,
 optimized media as full-size ProRes 422 HQ (4444 for alpha or deeper than 10
 bits). An index (`<profile>/Pro Media/index.json`) keys renditions by the
@@ -39,12 +39,12 @@ on the pro media file thread, never the main thread. Reachable from:
   Pause/Resume, Cancel, and a priority on right-click (an NSMenu, plan
   section 1; the list keeps queue order). An export row offers Cancel, which
   stops its encode; pause and priority are for media tasks. A paused task's encode stops and
-  starts again on Resume. An encode waiting on pm-proxy's disk guard (keeps
+  starts again on Resume. An encode waiting on gs-proxy's disk guard (keeps
   max(20 GiB, 10%) free) or on playback says so.
 - Settings › Media: Create Proxies (When Needed: larger than 1080p, or
   deeper than 8 bits at 4K; For All Video; Only When I Ask) applied on
   import, Proxy Size (Automatic, Full, Half, Quarter, 1080p, 720p), Proxy
-  Format; Storage: Location (Change…, refused unless empty or Powermove's;
+  Format; Storage: Location (Change…, refused unless empty or goStudio's;
   existing files stay; the next task writes there), Space Used, Clear… (keeps originals, attached proxies
   and the open project's media), Show in Finder. Kept in
   `<profile>/Pro Media/settings.json`: the v1.2.0 profile keys are unchanged.
@@ -54,7 +54,7 @@ on the pro media file thread, never the main thread. Reachable from:
   a still export always reads originals.
 
 Not reachable yet: the disk render cache, its timeline render bar and Keep
-Rendered (the `pm_promedia::cache` model has no engine writer or timeline
+Rendered (the `gs_promedia::cache` model has no engine writer or timeline
 painter), and per-project storage locations.
 
 ## Decisions and selecting rules
@@ -150,7 +150,7 @@ remain readable after reducing quota. Capacity counts frame headers and payloads
 small pin/marker metadata and preserved partials are outside cache capacity.
 `render_bar` produces coalesced exact half-open tick ranges and rejects overlap.
 `render_bar_frames(segments, rate)` is the shared display conversion: pass the
-composition's `pm_time::Rate`, never the source or nominal rounded frame rate.
+composition's `gs_time::Rate`, never the source or nominal rounded frame rate.
 Each frame belongs to the segment containing its exact engine frame-start tick;
 end frames are exclusive and intervals containing no frame start disappear.
 Views must use this helper rather than convert ticks ad hoc.
@@ -193,20 +193,20 @@ They cover all six tetrahedra and nontrilinear fixtures, domains/shapers, malfor
 alpha/audio/timing metadata refusal, proxy-only relink, stale jobs/queue lifetimes,
 window event compaction, cancellation races, checksums, Keep Rendered across
 reopen/quota changes, quota refusal, archive preservation and symlink rejection.
-The unchanged engine suite passes **61 pm-color tests**. Strict Clippy
+The unchanged engine suite passes **61 gs-color tests**. Strict Clippy
 (`--all-targets -- -D warnings`) and formatting pass on the new crate/sources.
 
-The first-slice root `cd apps/native && cargo test --locked -p pm-promedia`
+The first-slice root `cd apps/native && cargo test --locked -p gs-promedia`
 refused because the workspace package was absent from the native lockfile.
 The slice-2 base includes it and the root locked command now passes. The lockfile
 remains outside this lane's ownership and unchanged. Reproducible isolation:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
+cd /workspace/gostudio
 apps/native/crates/promedia/scripts/check-linux.sh
 cd engine
-cargo test --locked -p pm-color
+cargo test --locked -p gs-color
 ```
 
 The script copies exactly this crate and both engine sources to a temporary
@@ -216,17 +216,17 @@ inspection. This is portable crate validation, not a root-workspace locked pass.
 
 Integration required outside owned paths:
 
-1. Native workspace owner: the first slice required the `pm-promedia` lock entry;
+1. Native workspace owner: the first slice required the `gs-promedia` lock entry;
    the current base already includes it. The native locked command now passes
    without changing the lockfile or root manifest.
-2. Colour owner: add `pub mod lut; pub mod scopes;` to `pm-color/src/lib.rs`, then
-   replace this crate's temporary source-path exports with a `pm-color` dependency
+2. Colour owner: add `pub mod lut; pub mod scopes;` to `gs-color/src/lib.rs`, then
+   replace this crate's temporary source-path exports with a `gs-color` dependency
    when its integration lock entry is available. Tests currently compile the
    actual engine source files, not a copied colour implementation.
 3. Kernel/host owners: own the models, persist media relationships and settings
    through the existing authority, publish task/window facts, bind menus/UI/MCP,
    supply full closure and complete render hashes, archive superseded outputs,
-   and wire `pm-engine-service` media selection/invalidation. These are additions,
+   and wire `gs-engine-service` media selection/invalidation. These are additions,
    not changes to v1–3 calls or extension execution realms.
 4. macOS media owner: implement native probe/decoder/encoder and resumable worker
    adapters, codec capability negotiation and free-space reservation. Verify exact
@@ -245,13 +245,13 @@ Review: `design/reviews/na-cloud-promedia.md`, must-fix items 1 and 2.
 
 | Decision | Selecting rule |
 | --- | --- |
-| Centralize half-open display ranges with `pm-time`'s exact composition rate and frame-start semantics; no view-specific float conversion. | N1/N3: one exact time-base interpretation preserves authored timing, including fractional rates. |
+| Centralize half-open display ranges with `gs-time`'s exact composition rate and frame-start semantics; no view-specific float conversion. | N1/N3: one exact time-base interpretation preserves authored timing, including fractional rates. |
 | Use the review's immediate-`Missing` alternative; old graph frames and Keep Rendered pins remain stored but cannot be hits for the edited graph. | N3 correctness and N4 retention: invalidate identity immediately without destroying retained bytes. |
 
 Three regression tests cover integer/fractional/non-flick-dividing rates,
 subframe ranges, invalid ranges, maximum tick bounds, and changed graphs with
 both kept and unkept old bytes. The Linux harness now copies the unchanged
-`pm-time` sources into its disposable dependency workspace. Native painter,
+`gs-time` sources into its disposable dependency workspace. Native painter,
 pattern, Reduce Motion and VoiceOver verification remain with the macOS host;
 this change introduces no visual literals or UI copy.
 
@@ -309,18 +309,18 @@ item 11 (legacy modal Retry/Remove routing) remains host/shell integration; the
 old modal still has consumers and is not removed. No new visual surface is built.
 The shell still owns toolbar visibility/aggregate progress, project grouping,
 popover/window controls, Retry routing and completion-row lifecycle. Verify these
-and live VoiceOver, Reduce Motion and render patterns on macOS using pm-design
+and live VoiceOver, Reduce Motion and render patterns on macOS using gs-design
 and the review, with design review before treating any visual result as final.
 
 ## Pro media integration, slice 2: real worker encodes
 
-`pm-promedia/src/proxy.rs` adds the portable `RenditionEncoder` worker port and a
+`gs-promedia/src/proxy.rs` adds the portable `RenditionEncoder` worker port and a
 Linux `SoftwareEncoder` using explicit FFmpeg/ffprobe executables, never a shell.
-The existing engine's encode sinks live in `pm-export`, not `pm-media`; its
+The existing engine's encode sinks live in `gs-export`, not `gs-media`; its
 native build requires macOS dylibs/frameworks. This slice introduces the allowed
-portable pm-media path without changing that build or claiming to have connected
+portable gs-media path without changing that build or claiming to have connected
 VideoToolbox. A macOS adapter implements this same trait using the existing
-`pm-export` sink; it must satisfy the same output-verification contract.
+`gs-export` sink; it must satisfy the same output-verification contract.
 
 The software profile is deliberately `ffv1` / `mkv`: lossless, alpha-capable
 video and copied optional audio. Other profiles return typed `CodecUnsupported`.
@@ -344,18 +344,18 @@ paused task uses a fresh job/output and reports monotone frame progress.
 
 | Decision | Selecting rule |
 | --- | --- |
-| Add a portable FFV1 encode path and native encoder trait rather than importing the Apple-only `pm-export` graph into Linux. | N1/N8 and ownership: real CPU codec work, no Node/Chromium or main-thread JS wait; preserve existing engine consumers. |
+| Add a portable FFV1 encode path and native encoder trait rather than importing the Apple-only `gs-export` graph into Linux. | N1/N8 and ownership: real CPU codec work, no Node/Chromium or main-thread JS wait; preserve existing engine consumers. |
 | Verify the ordered sample timeline and audio sample counts, beyond nominal frame-rate/duration metadata. Refuse missing exact timing. | N3: exact authored timing; do not manufacture unavailable evidence. |
 | Admit only explicitly supported software profiles/stream layouts and retain originals for everything else. | N1/N3/N4: no silent flattening, discarded streams or user-data loss. |
 | Validate output-path absence independently of process exit status; keep `-n` as defense in depth. | N3 quirk policy: FFmpeg 7.1.5 can report success for an existing-output refusal; correctness wins over reproducing the tool's status quirk. |
 | Freeze work on the actor and accept only current job/ticket results; controls win after codec release. | N3/N7/N8: headless inspectable jobs without a second writer. |
 
-The actual portable engine module is compiled by source path from `pm-promedia`,
+The actual portable engine module is compiled by source path from `gs-promedia`,
 following the existing colour-module boundary. Out-of-lane follow-up: the media
-owner exports `pub mod proxy;` from `pm-media/src/lib.rs`, gates Apple-only build
+owner exports `pub mod proxy;` from `gs-media/src/lib.rs`, gates Apple-only build
 requirements for Linux, and the native workspace owner then replaces the source
-path with a normal `pm-media` dependency. No existing pm-media file is changed.
-The current base already includes `pm-promedia` in the native lockfile; the earlier
+path with a normal `gs-media` dependency. No existing gs-media file is changed.
+The current base already includes `gs-promedia` in the native lockfile; the earlier
 lockfile limitation above is historical and no longer applies to this slice.
 
 Synthetic tests exercise real alpha/audio transcodes, nonzero start timestamps,
@@ -367,15 +367,15 @@ or new UI copy is introduced.
 
 ## Pro media integration, slice 2: engine frame render path
 
-`pm-promedia/src/cache_frame.rs` defines worker `FrameSource`, `GraphIdentity`,
+`gs-promedia/src/cache_frame.rs` defines worker `FrameSource`, `GraphIdentity`,
 `FrameRequest` and validated `EngineFrame` readback. The port carries exact
 engine ticks, complete graph/media digests, renderer version and an explicit
 colour encoding. Pixels are straight float RGBA at that declared stage. The
 macOS renderer adapter must decode engine E and handle premultiplication through
-`pm-color`; labelling raw E/premultiplied data as RGB violates this contract.
+`gs-color`; labelling raw E/premultiplied data as RGB violates this contract.
 
 `render::RenderWork` routes those frames through the real engine
-`pm-color/src/lut.rs` implementation before immutable cache publication. The key
+`gs-color/src/lut.rs` implementation before immutable cache publication. The key
 combines the supplied complete graph digest with LUT content bytes, colour stage
 and the versioned readback representation; media digest, dimensions, exact ticks
 and renderer version remain separate key fields. A changed graph/LUT/media key
@@ -399,17 +399,17 @@ invalid scope configurations and overlarge readbacks refuse before cache fill.
 | --- | --- |
 | Require the engine's complete graph/media identity; derive only the additional LUT/readback-stage identity in this lane. | N1/N3: document revision is not a semantic graph hash. |
 | Verify frame identity around worker rendering and again at actor receipt. Keep old bytes under old keys. | N3/N4/N7: no stale presentation or destructive invalidation. |
-| Apply the actual pm-color LUT source and compute scopes from the selected engine RGB stage on both cache misses and hits. | N1/N3: one numerical implementation; picture and analysis share authored colour intent. |
+| Apply the actual gs-color LUT source and compute scopes from the selected engine RGB stage on both cache misses and hits. | N1/N3: one numerical implementation; picture and analysis share authored colour intent. |
 | Keep the renderer/readback port platform independent and inject native frames. | N7/N8: Linux test double and headless operation, no UI/JS wait. |
 
 The native locked crate command now passes **102 tests** (83 existing, nine real
 encode integrations and ten render-path regressions). Strict crate Clippy with
 `--all-targets -- -D warnings` and package formatting pass; unchanged
-`cd engine && cargo test --locked -p pm-color` passes **61 tests**. The isolation
+`cd engine && cargo test --locked -p gs-color` passes **61 tests**. The isolation
 harness copies both new engine files as well as the existing LUT/scopes sources.
 
 Remaining out-of-lane changes: export `cache_frame` alongside `proxy` from
-pm-media; export `lut`/`scopes` from pm-color; replace temporary source exports
+gs-media; export `lut`/`scopes` from gs-color; replace temporary source exports
 with normal dependencies when those owners provide portable build boundaries.
 The engine-service owner implements `FrameSource` around actual renderer graph
 hashes and E-to-straight readback at the declared stage, wires task dispatch and
@@ -472,7 +472,7 @@ not schedule themselves or create another project/settings authority.
 `source_frames::SoftwareSourceFrames` implements the engine frame port for a
 single source-media graph. It hashes the complete source interpretation and
 explicit decoder/conversion version, uses the artifact fingerprint for media
-identity, and maps engine ticks through `pm-time` to an exact native PTS. The
+identity, and maps engine ticks through `gs-time` to an exact native PTS. The
 FFmpeg decode selector requires that PTS; between-frame and fractional-source
 requests refuse. Nonzero starts stay nonzero. Source bytes are verified before
 and after readback under the host's media lease. Cache hits require the host to
@@ -481,7 +481,7 @@ source identity, as with composition-renderer sources.
 
 This software RGB source path drives both direct `RenderWork` scopes and a real
 BackgroundTasks Render cache fill. One integration test runs actual encoded
-synthetic media through exact-PTS decode, float frames, the pm-color LUT, cache
+synthetic media through exact-PTS decode, float frames, the gs-color LUT, cache
 miss/hit, integer scopes and task completion. The native composition renderer
 must implement its own `FrameSource` using complete composition graph hashes;
 this source-only graph does not impersonate a composition render.
@@ -489,28 +489,28 @@ this source-only graph does not impersonate a composition render.
 | Decision | Selecting rule |
 | --- | --- |
 | Use exact PTS selection and engine rational conversion; reject absent timestamps rather than nearest-frame seeking. | N3: exact authored timing, including nonzero starts. |
-| Restrict software scope readback to decoded RGB layouts; leave generic YUV/working-E conversion to the native pm-color adapter. | N1/N3: never let an implicit FFmpeg matrix/transfer choice become authored colour intent. |
+| Restrict software scope readback to decoded RGB layouts; leave generic YUV/working-E conversion to the native gs-color adapter. | N1/N3: never let an implicit FFmpeg matrix/transfer choice become authored colour intent. |
 | Disable automatic encoder pixel-format conversion (`-pix_fmt +`). | N3: an unsupported lossless input format must refuse instead of silently losing component precision. |
 | Include decoder version and source interpretation in source-graph identity. | N3/N7: cache identity is inspectable and changes with the actual decode contract. |
 
 Final Linux evidence, Rust **1.96.1**, synthetic fixtures only:
 
-- `cd apps/native && cargo test --locked -p pm-promedia`: **115 passed** —
+- `cd apps/native && cargo test --locked -p gs-promedia`: **115 passed** —
   83 existing plus 16 engine-work and 16 render-work tests (32 additions).
-- `cargo clippy --locked -p pm-promedia --all-targets -- -D warnings`: pass.
-- `cargo fmt -p pm-promedia -- --check` and formatting of both new engine files:
+- `cargo clippy --locked -p gs-promedia --all-targets -- -D warnings`: pass.
+- `cargo fmt -p gs-promedia -- --check` and formatting of both new engine files:
   pass. The lane's disposable-workspace Linux harness also passes 115 tests and
   strict Clippy against the actual engine source files.
-- `cd engine && cargo test --locked -p pm-color`: **61 passed**, unchanged.
-- `cd engine && cargo test --locked -p pm-media`: attempted; the existing
-  `build.rs` refuses because this Linux container lacks the required Powermove
-  macOS FFmpeg dylib build (`PM_FFMPEG_DIR`). No pm-media build/export file was
+- `cd engine && cargo test --locked -p gs-color`: **61 passed**, unchanged.
+- `cd engine && cargo test --locked -p gs-media`: attempted; the existing
+  `build.rs` refuses because this Linux container lacks the required goStudio
+  macOS FFmpeg dylib build (`GS_FFMPEG_DIR`). No gs-media build/export file was
   modified. The new portable modules are tested via the native crate's source
-  exports; this is not a full pm-media/platform pass.
+  exports; this is not a full gs-media/platform pass.
 - Staged gitleaks scans and the repository pre-commit hook pass before commits.
 
-Remaining integration outside ownership: `pm-media` exports and portable build
-boundary; `pm-color` exports; normal crate dependencies replacing source-path
+Remaining integration outside ownership: `gs-media` exports and portable build
+boundary; `gs-color` exports; normal crate dependencies replacing source-path
 exports; engine-service composition graph/readback and native VideoToolbox
 adapters; kernel/host scheduling, current-result receipt, durable catalog/task
 persistence, source leases, capability negotiation, free-space reservations and

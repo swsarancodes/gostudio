@@ -2,15 +2,15 @@
 //! reaping. The snapshot/options/playhead stay frozen across an in-place retry.
 use crate::session::Controller;
 use gpui::Context;
-use pm_promedia::{
+use gs_promedia::{
     export_panel::{Format, Options},
     tasks::{BackgroundTasks, ProgressUnit, TaskId, TaskKind, TaskSpec, TaskState},
 };
-use pm_protocol::{
+use gs_protocol::{
     common::SessionId,
     priority::{JobSpec, JobState},
 };
-use pm_shell::ExportActivity;
+use gs_shell::ExportActivity;
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -30,12 +30,12 @@ pub struct Destination {
 }
 #[derive(Clone)]
 pub struct Frozen {
-    publication: Arc<pm_kernel::Published>,
+    publication: Arc<gs_kernel::Published>,
     queue: Option<u64>,
     options: Options,
-    media: pm_engine_service::MediaCatalog,
-    resources: Arc<pm_engine_service::resources::ResourceSnapshot>,
-    extensions: Arc<pm_mcp::project_extensions::Bundle>,
+    media: gs_engine_service::MediaCatalog,
+    resources: Arc<gs_engine_service::resources::ResourceSnapshot>,
+    extensions: Arc<gs_mcp::project_extensions::Bundle>,
     playhead: f64,
     pub destination: PathBuf,
     /// The person said Replace: the files there are replaced once the export
@@ -46,7 +46,7 @@ pub struct Frozen {
 }
 #[derive(Default)]
 pub struct Run {
-    pub handle: Mutex<Option<pm_engine_service::jobs::ExportHandle>>,
+    pub handle: Mutex<Option<gs_engine_service::jobs::ExportHandle>>,
     pub cancel: AtomicBool,
     progress: AtomicU8,
     task_id: OnceLock<TaskId>,
@@ -81,7 +81,7 @@ impl QueuedRun {
     }
 }
 
-fn publish_queue(queue: &crate::render_queue::Queue, runtime: &pm_builtins::Builtins) {
+fn publish_queue(queue: &crate::render_queue::Queue, runtime: &gs_builtins::Builtins) {
     let _ = runtime.observe_render_queue(queue.projection());
 }
 
@@ -144,7 +144,7 @@ pub(crate) fn exporting() -> bool {
 }
 
 /// Background Tasks ▸ Cancel. False if no running export has that task.
-pub fn cancel_export(id: pm_promedia::tasks::TaskId) -> bool {
+pub fn cancel_export(id: gs_promedia::tasks::TaskId) -> bool {
     match cancellers().lock().unwrap().get(&id.0) {
         Some(Canceller::Flag(flag)) => flag.store(true, Ordering::Release),
         Some(Canceller::Run(run)) => match run.upgrade() {
@@ -158,7 +158,7 @@ pub fn cancel_export(id: pm_promedia::tasks::TaskId) -> bool {
 /// An agent's export as a Background Task: listed beside the person's, with its
 /// progress, and cancellable there.
 pub struct AgentExport {
-    ticket: pm_promedia::tasks::Ticket,
+    ticket: gs_promedia::tasks::Ticket,
     pub cancel: Arc<AtomicBool>,
 }
 impl AgentExport {
@@ -216,7 +216,7 @@ impl AgentExport {
     }
     /// The row's task, as Background Tasks ▸ Cancel names it (`cancel_export`).
     #[cfg(test)]
-    pub fn id(&self) -> pm_promedia::tasks::TaskId {
+    pub fn id(&self) -> gs_promedia::tasks::TaskId {
         self.ticket.id
     }
     /// Settles the row: completed, failed with its reason, or cancelled.
@@ -237,7 +237,7 @@ impl Controller {
     pub fn choose_builtin_export_destination(&mut self, options: Value, cx: &mut Context<Self>) {
         let Some(runtime) = self.builtins.runtime.clone() else { return; };
         let Some(p) = self.published.clone() else { return; };
-        let typed = match pm_builtins::delivery::options(&options) {
+        let typed = match gs_builtins::delivery::options(&options) {
             Ok(options) if self.builtins.export_job.is_none() => options,
             _ => { let _ = runtime.observe_export_destination(Value::Null); return; }
         };
@@ -323,7 +323,7 @@ impl Controller {
             let Some(p) = self.published.clone() else {
                 return;
             };
-            let typed = match pm_builtins::delivery::options(&options) {
+            let typed = match gs_builtins::delivery::options(&options) {
                 Ok(o) => o,
                 Err(e) => {
                     let _ = runtime.observe_export(json!({"phase":"failed","message":e}));
@@ -715,7 +715,7 @@ impl Controller {
         .detach();
     }
 }
-async fn observe(runtime: &pm_builtins::Builtins, run: Value) {
+async fn observe(runtime: &gs_builtins::Builtins, run: Value) {
     if let Ok(ticket) = runtime.observe_export(run) {
         let _ = ticket.await;
     }
@@ -725,7 +725,7 @@ fn start_tracked_export(
     frozen: Frozen,
     job: Job,
     engine: EngineJob,
-    runtime: Arc<pm_builtins::Builtins>,
+    runtime: Arc<gs_builtins::Builtins>,
     tasks: Arc<Mutex<BackgroundTasks>>,
     store: crate::render_queue::Store,
 ) -> (gpui::Task<Result<Finished, String>>, Option<crate::render_queue::Reply<u64>>) {
@@ -757,12 +757,12 @@ async fn execute(
     frozen: Frozen,
     job: Job,
     engine: EngineJob,
-    runtime: Arc<pm_builtins::Builtins>,
+    runtime: Arc<gs_builtins::Builtins>,
     executor: gpui::BackgroundExecutor,
     tasks: Arc<Mutex<BackgroundTasks>>,
     queue: QueuedRun,
 ) -> Result<Finished, String> {
-    let planned = pm_builtins::delivery::plan(
+    let planned = gs_builtins::delivery::plan(
         &frozen.publication.snapshot,
         &frozen.options,
         frozen.playhead,
@@ -884,13 +884,13 @@ async fn execute(
     if let Some(telemetry) = telemetry {
         let (outcome, kind) = match &result {
             Err(error) if job.cancel.load(Ordering::Acquire) && error.message == "cancelled" => {
-                (pm_telemetry::Outcome::Cancelled, None)
+                (gs_telemetry::Outcome::Cancelled, None)
             }
             Err(error) if !error.offline.is_empty() => {
-                (pm_telemetry::Outcome::Failed, Some("media_offline"))
+                (gs_telemetry::Outcome::Failed, Some("media_offline"))
             }
-            Err(_) => (pm_telemetry::Outcome::Failed, Some("render_failed")),
-            Ok(_) => (pm_telemetry::Outcome::Ok, None),
+            Err(_) => (gs_telemetry::Outcome::Failed, Some("render_failed")),
+            Ok(_) => (gs_telemetry::Outcome::Ok, None),
         };
         crate::telemetry::export_finished(telemetry, outcome, kind);
     }
@@ -922,7 +922,7 @@ impl Finished {
 /// Them).
 struct Failure {
     message: String,
-    offline: Vec<pm_protocol::common::AssetId>,
+    offline: Vec<gs_protocol::common::AssetId>,
 }
 impl From<String> for Failure {
     fn from(message: String) -> Self {
@@ -937,9 +937,9 @@ impl From<&str> for Failure {
         message.to_owned().into()
     }
 }
-impl From<pm_protocol::error::EngineError> for Failure {
-    fn from(error: pm_protocol::error::EngineError) -> Self {
-        use pm_protocol::error::{ErrorCode, ErrorDetail};
+impl From<gs_protocol::error::EngineError> for Failure {
+    fn from(error: gs_protocol::error::EngineError) -> Self {
+        use gs_protocol::error::{ErrorCode, ErrorDetail};
         let offline = match error.detail {
             Some(ErrorDetail::Offline { assets }) if error.code == ErrorCode::MediaOffline => {
                 assets
@@ -956,14 +956,14 @@ impl From<pm_protocol::error::EngineError> for Failure {
 /// keeps precedence on the GPU, and its extensions, which answer the job's
 /// raster overrides.
 struct EngineJob {
-    activity: pm_engine_service::jobs::Activity,
+    activity: gs_engine_service::jobs::Activity,
     overrides: Option<crate::raster_overrides::JobOverrides>,
     #[cfg(test)]
     executable: Option<PathBuf>,
 }
 struct TaskAdmission<'a> {
     tasks: &'a Arc<Mutex<BackgroundTasks>>,
-    ticket: pm_promedia::tasks::Ticket,
+    ticket: gs_promedia::tasks::Ticket,
 }
 
 /// Caption files beside the exported video (today's delivery sidecars):
@@ -971,9 +971,9 @@ struct TaskAdmission<'a> {
 /// captions layers, in times from the start of the exported range. Each
 /// path with its text; none when the project has no captions.
 pub(crate) fn sidecar_files(
-    publication: &pm_kernel::Published,
+    publication: &gs_kernel::Published,
     exported_range: &str,
-    format: pm_captions::CaptionFormat,
+    format: gs_captions::CaptionFormat,
     video: &Path,
 ) -> Vec<(PathBuf, String)> {
     let Some(doc) = crate::captions_panel::read(publication) else {
@@ -983,7 +983,7 @@ pub(crate) fn sidecar_files(
         Some(work) => work,
         None => [0., doc.duration],
     };
-    let extension = if format == pm_captions::CaptionFormat::Vtt {
+    let extension = if format == gs_captions::CaptionFormat::Vtt {
         "vtt"
     } else {
         "srt"
@@ -1004,10 +1004,10 @@ pub(crate) fn sidecar_files(
         .collect()
 }
 /// The caption format the sheet's options write beside a video, if any.
-fn sidecar_format(options: &Options) -> Option<pm_captions::CaptionFormat> {
+fn sidecar_format(options: &Options) -> Option<gs_captions::CaptionFormat> {
     match options.captions_sidecar.as_str() {
-        "srt" if options.format.video() => Some(pm_captions::CaptionFormat::Srt),
-        "vtt" if options.format.video() => Some(pm_captions::CaptionFormat::Vtt),
+        "srt" if options.format.video() => Some(gs_captions::CaptionFormat::Srt),
+        "vtt" if options.format.video() => Some(gs_captions::CaptionFormat::Vtt),
         _ => None,
     }
 }
@@ -1033,22 +1033,22 @@ pub(crate) fn shown_name(path: &Path) -> String {
 /// archive.
 pub(crate) fn write_sidecars(files: &[(PathBuf, String)], replace: bool) -> Result<(), String> {
     let overwrite = if replace {
-        pm_export::Overwrite::Replace
+        gs_export::Overwrite::Replace
     } else {
-        pm_export::Overwrite::Fail
+        gs_export::Overwrite::Fail
     };
     for (path, text) in files {
-        let refused = |e: pm_export::Error| match e {
-            pm_export::Error::Exists(_) => format!(
+        let refused = |e: gs_export::Error| match e {
+            gs_export::Error::Exists(_) => format!(
                 "The video was exported, but “{}” is already there, so its captions weren’t written over it.",
                 shown_name(path)
             ),
             _ => "The video was exported, but its caption file couldn’t be written.".to_owned(),
         };
         let output =
-            pm_export::atomic::AtomicOutput::new(path, overwrite, None).map_err(refused)?;
+            gs_export::atomic::AtomicOutput::new(path, overwrite, None).map_err(refused)?;
         std::fs::write(output.temp_path(), text.as_bytes())
-            .map_err(|e| refused(pm_export::Error::Io(e.to_string())))?;
+            .map_err(|e| refused(gs_export::Error::Io(e.to_string())))?;
         output.commit().map_err(refused)?;
     }
     Ok(())
@@ -1082,10 +1082,10 @@ async fn execute_inner(
     frozen: &Frozen,
     job: &Job,
     engine: EngineJob,
-    runtime: &Arc<pm_builtins::Builtins>,
+    runtime: &Arc<gs_builtins::Builtins>,
     executor: &gpui::BackgroundExecutor,
     task: TaskAdmission<'_>,
-    planned: &pm_builtins::delivery::Plan,
+    planned: &gs_builtins::delivery::Plan,
     queue: &QueuedRun,
 ) -> Result<Finished, Failure> {
     let TaskAdmission { tasks, ticket } = task;
@@ -1095,15 +1095,15 @@ async fn execute_inner(
     }
     let intent = frozen.options.intent(planned.has_audio, planned.captions)?;
     let sidecar = match intent.sidecar.as_str() {
-        "srt" => Some(pm_captions::CaptionFormat::Srt),
-        "vtt" => Some(pm_captions::CaptionFormat::Vtt),
+        "srt" => Some(gs_captions::CaptionFormat::Srt),
+        "vtt" => Some(gs_captions::CaptionFormat::Vtt),
         _ => None,
     };
     // Progress publication may rebuild the Export panel for a large project.
     // The delivery worker can start while that update is in flight.
     let _ = runtime.observe_export(json!({"phase":"preparing"}));
     if frozen.options.format == Format::Json {
-        let path = pm_builtins::delivery::portable_with_extensions(
+        let path = gs_builtins::delivery::portable_with_extensions(
             &frozen.publication.snapshot,
             &frozen.media.originals,
             &frozen.destination,
@@ -1119,8 +1119,8 @@ async fn execute_inner(
     let document = frozen.publication.snapshot.doc_id;
     #[cfg(test)]
     let request_began = std::time::Instant::now();
-    let mut request = pm_engine_service::jobs::ExportRequest::new(
-        pm_kernel::new_id("export").as_str().into(),
+    let mut request = gs_engine_service::jobs::ExportRequest::new(
+        gs_kernel::new_id("export").as_str().into(),
         &frozen.publication.snapshot,
         JobSpec::Export {
             session: SessionId::new(document).map_err(|e| e.to_string())?,
@@ -1139,7 +1139,7 @@ async fn execute_inner(
     // remembered answer outlives a relink).
     let without_offline = frozen.without_offline
         && planned.settings.as_ref().is_some_and(|settings| {
-            !pm_export::render::offline_media_with_audio(
+            !gs_export::render::offline_media_with_audio(
                 &frozen.publication.snapshot.document,
                 frozen.publication.snapshot.render_comp().as_str(),
                 &frozen.media.export_paths(settings.draft_from_proxies),
@@ -1162,7 +1162,7 @@ async fn execute_inner(
         .and_then(serde_json::Value::as_bool)
         .filter(|v| *v)
         .map(|_| 0.75);
-    let mut session = pm_engine_service::jobs::JobSession::new(request);
+    let mut session = gs_engine_service::jobs::JobSession::new(request);
     // Its raster overrides answer from this publication, whatever is edited
     // meanwhile; while their extensions are slow, the sheet says what for.
     let waiting = engine
@@ -1175,7 +1175,7 @@ async fn execute_inner(
     let executable = engine.executable.unwrap_or(executable);
     #[cfg(test)]
     let start_began = std::time::Instant::now();
-    let handle = pm_engine_service::jobs::ExportHandle::start_scheduled(
+    let handle = gs_engine_service::jobs::ExportHandle::start_scheduled(
         &executable, session, engine.activity,
     )
     .map_err(|e| e.to_string())?;
@@ -1248,7 +1248,7 @@ async fn execute_inner(
                 }
                 JobState::Cancelled => Err("cancelled".into()),
                 _ => Err(final_status.error.map_or_else(
-                    || "Powermove lost contact with the export engine. Try again.".into(),
+                    || "goStudio lost contact with the export engine. Try again.".into(),
                     Failure::from,
                 )),
             };
@@ -1326,13 +1326,13 @@ struct Preview {
 impl Preview {
     /// The key of the picture of `preview` (written if it is new), or of the
     /// last one when the worker sent none this time.
-    fn show(&mut self, preview: Option<&pm_protocol::priority::JobPreview>) -> Option<&str> {
+    fn show(&mut self, preview: Option<&gs_protocol::priority::JobPreview>) -> Option<&str> {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         if let Some(p) = preview
             && self.file.as_ref().is_none_or(|(frame, ..)| *frame != p.frame)
         {
             let n = NEXT.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join("powermove-export-previews");
+            let dir = std::env::temp_dir().join("gostudio-export-previews");
             let path = dir.join(format!("{}-{n}.jpg", std::process::id()));
             if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&path, &p.jpeg.0).is_ok() {
                 let key = format!("export-preview/{n}");
@@ -1425,7 +1425,7 @@ mod agent_tests {
     }
     /// The archived copies of `name` in `folder`'s export archive.
     fn archived(folder: &Path, name: &str) -> Vec<String> {
-        std::fs::read_dir(folder.join(".powermove-export-archive"))
+        std::fs::read_dir(folder.join(".gostudio-export-archive"))
             .map(|entries| {
                 entries
                     .map(|e| e.unwrap().path())
@@ -1470,7 +1470,7 @@ mod agent_tests {
         names.sort();
         assert_eq!(
             names,
-            [".powermove-export-archive", "Film.en.srt", "Film.srt"]
+            [".gostudio-export-archive", "Film.en.srt", "Film.srt"]
         );
     }
     /// The video and its caption files are one question; Cancel is the default.
@@ -1496,9 +1496,9 @@ mod agent_tests {
         let replace = one.buttons.iter().find(|b| b.action);
         assert!(replace.is_some_and(|b| b.destructive && !b.default));
     }
-    use pm_promedia::tasks::TaskState;
+    use gs_promedia::tasks::TaskState;
 
-    fn row(project: &str) -> pm_promedia::tasks::Task {
+    fn row(project: &str) -> gs_promedia::tasks::Task {
         tasks()
             .lock()
             .unwrap()
@@ -1535,12 +1535,12 @@ mod agent_tests {
                 .unwrap()
                 .insert(id, Canceller::Run(Arc::downgrade(job)));
         }
-        assert!(cancel_export(pm_promedia::tasks::TaskId(9_002)));
+        assert!(cancel_export(gs_promedia::tasks::TaskId(9_002)));
         assert!(second.cancel.load(Ordering::Acquire));
         assert!(!first.cancel.load(Ordering::Acquire));
         drop(second);
         assert!(
-            !cancel_export(pm_promedia::tasks::TaskId(9_002)),
+            !cancel_export(gs_promedia::tasks::TaskId(9_002)),
             "a finished job"
         );
         cancellers().lock().unwrap().retain(|id, _| *id < 9_000);
@@ -1548,7 +1548,7 @@ mod agent_tests {
     /// Export Without Them follows the job's typed refusal, never its words.
     #[test]
     fn only_an_offline_refusal_offers_export_without_them() {
-        use pm_protocol::error::{EngineError, ErrorCode, ErrorDetail, ErrorScope};
+        use gs_protocol::error::{EngineError, ErrorCode, ErrorDetail, ErrorScope};
         let job = ErrorScope::Job { job: "j".into() };
         let refused = EngineError::new(ErrorCode::MediaOffline, job.clone(), "Any words")
             .with_detail(ErrorDetail::Offline {
@@ -1592,27 +1592,27 @@ fn plain_failure(message: &str) -> String {
 impl Frozen {
     fn record(&self) -> Result<Value, String> {
         let root = self.publication.snapshot.root().ok_or("Missing queued composition")?;
-        let comp = pm_kernel::model::comp_node(root, self.publication.snapshot.open_comp().as_deref());
+        let comp = gs_kernel::model::comp_node(root, self.publication.snapshot.open_comp().as_deref());
         let name = comp.and_then(|c| c.get("name")).or_else(|| root.get("name")).and_then(crate::node_string).unwrap_or("Untitled");
         Ok(json!({"name":name,
-            "project": self.publication.project, "document": pm_model::json::to_canonical_string(root),
+            "project": self.publication.project, "document": gs_model::json::to_canonical_string(root),
             "options": self.options, "originals": self.media.originals, "proxies":self.media.proxies,
             "resources":self.resources, "extensionBundle":self.extensions.queued(),
             "playhead":self.playhead, "destination":self.destination,
             "replace": self.replace, "withoutOffline":self.without_offline}))
     }
-    fn restore(record: &Value, template: &pm_kernel::Published, id: u64) -> Result<Self, String> {
+    fn restore(record: &Value, template: &gs_kernel::Published, id: u64) -> Result<Self, String> {
         let mut publication = template.clone();
-        let document = pm_model::json::parse(record["document"].as_str().ok_or("Missing queued composition")?).map_err(|e|e.to_string())?;
-        publication.snapshot.document = Arc::new(pm_model::Document::from_root(Some(pm_model::Node::from_value(document, 0)), 0));
+        let document = gs_model::json::parse(record["document"].as_str().ok_or("Missing queued composition")?).map_err(|e|e.to_string())?;
+        publication.snapshot.document = Arc::new(gs_model::Document::from_root(Some(gs_model::Node::from_value(document, 0)), 0));
         publication.snapshot.revision = 0;
         publication.project = record["project"].as_str().unwrap_or_default().into();
         Ok(Self { publication: Arc::new(publication), queue:Some(id),
             options:serde_json::from_value(record["options"].clone()).map_err(|e|e.to_string())?,
-            media:pm_engine_service::MediaCatalog { originals:serde_json::from_value(record["originals"].clone()).map_err(|e|e.to_string())?,
+            media:gs_engine_service::MediaCatalog { originals:serde_json::from_value(record["originals"].clone()).map_err(|e|e.to_string())?,
                 proxies:serde_json::from_value(record["proxies"].clone()).map_err(|e|e.to_string())?, ..Default::default() },
             resources: Arc::new(serde_json::from_value(record["resources"].clone()).map_err(|e|e.to_string())?),
-            extensions: Arc::new(pm_mcp::project_extensions::Bundle::from_queue(&record["extensionBundle"])?),
+            extensions: Arc::new(gs_mcp::project_extensions::Bundle::from_queue(&record["extensionBundle"])?),
             playhead: record["playhead"].as_f64().unwrap_or(0.), destination:serde_json::from_value(record["destination"].clone()).map_err(|e|e.to_string())?,
             replace:record["replace"] == true, without_offline:record["withoutOffline"] == true })
     }
@@ -1696,22 +1696,22 @@ mod frozen_queue_tests {
         use gpui::{Modifiers, px, size};
         use std::time::{Duration, Instant};
 
-        let project = PathBuf::from(std::env::var_os("PM_EXPORT_HANG_FIXTURE").unwrap());
-        let engine = PathBuf::from(std::env::var_os("PM_EXPORT_HANG_ENGINE").unwrap());
-        let opened = pm_kernel::open_project(&project, Default::default()).unwrap();
+        let project = PathBuf::from(std::env::var_os("GS_EXPORT_HANG_FIXTURE").unwrap());
+        let engine = PathBuf::from(std::env::var_os("GS_EXPORT_HANG_ENGINE").unwrap());
+        let opened = gs_kernel::open_project(&project, Default::default()).unwrap();
         let directory = tempfile::tempdir().unwrap();
-        let mut media = pm_engine_service::MediaCatalog::default();
+        let mut media = gs_engine_service::MediaCatalog::default();
         for (index, item) in opened.file.media.iter().enumerate() {
-            if matches!(&item.source, pm_kernel::project_io::MediaSource::Embedded { .. }) {
+            if matches!(&item.source, gs_kernel::project_io::MediaSource::Embedded { .. }) {
                 let path = directory.path().join(format!("launch-audio-{index}.mp3"));
                 item.copy_to(&path).unwrap();
                 media.originals.insert(item.id.to_string(), path);
             }
         }
         assert!(!media.originals.is_empty(), "Launch fixture lost its embedded audio");
-        let rig = rig_source("export", pm_kernel::OpenSource::File(opened));
+        let rig = rig_source("export", gs_kernel::OpenSource::File(opened));
         rig.runtime.update_media(media.originals.clone(), Default::default());
-        let wait = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+        let wait = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
             let deadline = Instant::now() + Duration::from_secs(30);
             loop {
                 if let Some(result) = ticket.try_take() {
@@ -1795,7 +1795,7 @@ mod frozen_queue_tests {
         let frozen = Frozen {
             publication: rig.kernel.published(PROJECT).unwrap(),
             queue: None,
-            options: pm_builtins::delivery::options(&request.input).unwrap(),
+            options: gs_builtins::delivery::options(&request.input).unwrap(),
             media,
             resources: Arc::default(),
             extensions: Arc::default(),
@@ -1851,10 +1851,10 @@ mod frozen_queue_tests {
         let publication = rig.kernel.published(crate::v4_view_tests::PROJECT).unwrap();
         let mut options = Options::new(640, 360, 30.);
         options.format = Format::Json;
-        let mut media = pm_engine_service::MediaCatalog::default();
+        let mut media = gs_engine_service::MediaCatalog::default();
         media.originals.insert("clip".into(), PathBuf::from("/media/clip.mov"));
-        let mut extensions = pm_mcp::project_extensions::Bundle::default();
-        extensions.entries.push(pm_mcp::project_extensions::Entry {
+        let mut extensions = gs_mcp::project_extensions::Bundle::default();
+        extensions.entries.push(gs_mcp::project_extensions::Entry {
             id: "test-effect".into(),
             name: "Test Effect".into(),
             version: "1.0".into(),
@@ -1864,15 +1864,15 @@ mod frozen_queue_tests {
             hash: None,
             bytes: 0,
             items: vec![],
-            status: pm_mcp::project_extensions::Status::Excluded,
+            status: gs_mcp::project_extensions::Status::Excluded,
         });
         let frozen = Frozen { publication:publication.clone(), queue:None, options,
             media, resources:Arc::default(), extensions:Arc::new(extensions),
-            playhead:1.25, destination:PathBuf::from("/exports/Film.pmv"),
+            playhead:1.25, destination:PathBuf::from("/exports/Film.gsv"),
             replace:false, without_offline:false };
         let record = frozen.record().unwrap();
         let mut changed = (*publication).clone();
-        changed.snapshot.document = Arc::new(pm_model::Document::new(Some(pm_model::json::parse(r#"{"name":"Other project","layers":[]}"#).unwrap()), 99));
+        changed.snapshot.document = Arc::new(gs_model::Document::new(Some(gs_model::json::parse(r#"{"name":"Other project","layers":[]}"#).unwrap()), 99));
         let restored = Frozen::restore(&record, &changed, 42).unwrap();
         assert_eq!(restored.publication.snapshot.document.to_value(), publication.snapshot.document.to_value());
         assert_eq!(restored.options.format, Format::Json);

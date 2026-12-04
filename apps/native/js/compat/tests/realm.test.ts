@@ -19,65 +19,65 @@ const setup = () => {
   return {
     host,
     realm,
-    PM: realm.PM,
+    GS: realm.GS,
     history: realm.history,
     edit: realm.edit,
   };
 };
 describe("kernel-backed compatibility returns", () => {
   test("nested history, exact callback identity, inline undo and redo", () => {
-    const { history, PM } = setup(),
+    const { history, GS } = setup(),
       value = {};
     expect(history.begin("outer")).toBe(history.begin("inner"));
     expect(
       history.do("folded", () => {
-        PM.proj.name = "folded";
+        GS.proj.name = "folded";
         return value;
       }),
     ).toBe(value);
     expect(history.commit()).toBe(false);
     expect(history.commit()).toBe(true);
     expect(history.undo()).toBe(true);
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
     expect(history.redo()).toBe(true);
-    expect(PM.proj.name).toBe("folded");
+    expect(GS.proj.name).toBe("folded");
   });
   test("throw rolls back and preserves error object; cancel keeps writes", () => {
-    const { history, PM } = setup(),
+    const { history, GS } = setup(),
       error = {};
     try {
       history.do("bad", () => {
-        PM.proj.name = "bad";
+        GS.proj.name = "bad";
         throw error;
       });
     } catch (caught) {
       expect(caught).toBe(error);
     }
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
     history.begin("keep");
-    PM.proj.name = "kept";
+    GS.proj.name = "kept";
     expect(history.cancel()).toBeUndefined();
-    expect(PM.proj.name).toBe("kept");
-    expect(PM.hist.canUndo()).toBe(false);
+    expect(GS.proj.name).toBe("kept");
+    expect(GS.hist.canUndo()).toBe(false);
   });
   test("Promise not awaited; commit precedes continuation", async () => {
-    const { history, realm, PM, host } = setup();
+    const { history, realm, GS, host } = setup();
     const promise = Promise.resolve(false);
     expect(
       history.do("async", () => {
-        PM.proj.name = "sync";
+        GS.proj.name = "sync";
         return promise;
       }),
     ).toBe(promise);
-    expect(PM.hist.canUndo()).toBe(true);
+    expect(GS.hist.canUndo()).toBe(true);
     await promise.then(() =>
       realm.task(() => {
-        PM.proj.name = "async";
+        GS.proj.name = "async";
       }),
     );
     host.drain();
     expect(history.undo()).toBe(true);
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
   });
   test("edit admission precedes callback and errors have original forms", () => {
     const { edit, history } = setup();
@@ -108,55 +108,55 @@ describe("kernel-backed compatibility returns", () => {
     ).toBe("Project changed: expected revision 99, found 0");
   });
   test("structural mutation rejects non-tree changes and keeps result identity", () => {
-    const { edit, PM } = setup();
-    const project = PM.proj,
+    const { edit, GS } = setup();
+    const project = GS.proj,
       result = {};
     expect(
       edit.mutate("wrong", () => {
-        PM.proj.name = "wrong";
+        GS.proj.name = "wrong";
       }).ok,
     ).toBe(false);
-    expect(PM.proj).toBe(project);
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.proj).toBe(project);
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
     expect(
       edit.mutate("tree", () => {
-        PM.proj.layers.push({ id: "a" });
+        GS.proj.layers.push({ id: "a" });
         return result;
       }).data!.result,
     ).toBe(result);
-    expect(PM.proj.layers[0].id).toBe("a");
-    expect(PM.hist.canUndo()).toBe(true);
+    expect(GS.proj.layers[0].id).toBe("a");
+    expect(GS.hist.canUndo()).toBe(true);
   });
   test("empty cancel retains mounted references; failed live batch is atomic", () => {
-    const { edit, PM } = setup(),
-      project = PM.proj;
+    const { edit, GS } = setup(),
+      project = GS.proj;
     edit.begin("empty");
     expect(edit.cancel()).toBe(true);
-    expect(PM.proj).toBe(project);
+    expect(GS.proj).toBe(project);
     edit.begin("drag");
     expect(edit.dispatch({ type: "add_layer", id: "a" }).ok).toBe(true);
     expect(
       edit.apply([{ type: "add_layer", id: "b" }, { type: "invalid" }]).ok,
     ).toBe(false);
-    expect(PM.proj.layers.map((x: any) => x.id)).toEqual(["a"]);
+    expect(GS.proj.layers.map((x: any) => x.id)).toEqual(["a"]);
     expect(edit.cancel()).toBe(true);
-    expect(PM.proj.layers).toEqual([]);
+    expect(GS.proj.layers).toEqual([]);
     expect(edit.cancel()).toBe(false);
   });
   test("all three EditGesture modes preserve discarded and once returns", () => {
-    const { realm, PM } = setup();
+    const { realm, GS } = setup();
     const set = new EditGesture(realm, {
       mode: "set",
       label: "set",
       set: (value) => {
-        PM.proj.name = value;
+        GS.proj.name = value;
         return value;
       },
     });
     expect(set.begin()).toBeUndefined();
     expect(set.write("kept")).toBeUndefined();
     expect(set.cancel()).toBeUndefined();
-    expect(PM.proj.name).toBe("kept");
+    expect(GS.proj.name).toBe("kept");
     expect(set.once("once")).toBe("once");
     const command = new EditGesture(realm, {
       mode: "command",
@@ -166,11 +166,11 @@ describe("kernel-backed compatibility returns", () => {
     command.begin();
     command.write(1);
     command.cancel();
-    expect(PM.proj.layers).toEqual([]);
+    expect(GS.proj.layers).toEqual([]);
     command.begin();
     command.write(1);
     command.commit();
-    expect(PM.proj.layers.length).toBe(1);
+    expect(GS.proj.layers.length).toBe(1);
     let local: any;
     const localGesture = new EditGesture(realm, {
       mode: "local",
@@ -186,7 +186,7 @@ describe("kernel-backed compatibility returns", () => {
     expect(local).toBe(3);
   });
   test("workspace partial writes survive callback error with exact error identity", () => {
-    const { realm, host, PM } = setup(),
+    const { realm, host, GS } = setup(),
       error = {};
     try {
       realm.workspace.mutate(
@@ -199,18 +199,18 @@ describe("kernel-backed compatibility returns", () => {
     } catch (caught) {
       expect(caught).toBe(error);
     }
-    expect(PM.WS.current.name).toBe("partial");
+    expect(GS.WS.current.name).toBe("partial");
     expect(host.state.workspace.name).toBe("partial");
     const current = realm.workspace.current();
     current.name = "detached";
-    expect(PM.WS.current.name).toBe("partial");
+    expect(GS.WS.current.name).toBe("partial");
   });
 });
 describe("live mirror and transaction boundary", () => {
   test("raw aliases, defineProperty, array changes and root replacement are captured", () => {
-    const { realm, PM, host } = setup();
+    const { realm, GS, host } = setup();
     const raw: Data = { id: "a", nested: { value: 1 } };
-    PM.proj.layers.push(raw);
+    GS.proj.layers.push(raw);
     realm.flush();
     raw.nested.value = 2;
     Object.defineProperty(raw, "extra", {
@@ -227,21 +227,21 @@ describe("live mirror and transaction boundary", () => {
     delete raw.extra;
     realm.flush();
     expect(host.state.document.layers[0].extra).toBeUndefined();
-    const next = { ...PM.proj, name: "replacement" };
-    PM.proj = next;
-    expect(PM.proj).toBe(next);
+    const next = { ...GS.proj, name: "replacement" };
+    GS.proj = next;
+    expect(GS.proj).toBe(next);
     host.drain();
     expect(host.state.document.name).toBe("replacement");
   });
   test("native publication merges disjoint paths and local last writer wins", () => {
-    const { realm, PM, host } = setup(),
-      held = PM.proj;
-    PM.proj.name = "local";
+    const { realm, GS, host } = setup(),
+      held = GS.proj;
+    GS.proj.name = "local";
     host.state.document.name = "foreign";
     host.state.document.extra = "foreign";
     host.state.revision++;
     realm.receive(host.publication());
-    expect(PM.proj).toBe(held);
+    expect(GS.proj).toBe(held);
     realm.flush();
     expect(host.state.document.name).toBe("local");
     expect(host.state.document.extra).toBe("foreign");
@@ -269,23 +269,23 @@ describe("live mirror and transaction boundary", () => {
     expect(mirror.pending()).toEqual([]);
   });
   test("rejection resyncs and throws, without inventing success or undo", () => {
-    const { realm, PM, host } = setup();
-    const held = PM.proj;
-    PM.proj.name = "rejected";
+    const { realm, GS, host } = setup();
+    const held = GS.proj;
+    GS.proj.name = "rejected";
     host.rejectNextWrite = true;
     expect(() => realm.flush()).toThrow("Synthetic validation rejection");
-    expect(PM.proj).toBe(held);
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
-    expect(PM.hist.canUndo()).toBe(false);
+    expect(GS.proj).toBe(held);
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.hist.canUndo()).toBe(false);
   });
   test("lost acknowledgement reuses txid exactly once and preserves later local writes", () => {
-    const { realm, PM, host } = setup();
-    PM.proj.name = "acknowledged";
+    const { realm, GS, host } = setup();
+    GS.proj.name = "acknowledged";
     host.failAfterApply = true;
     expect(() => realm.flush()).toThrow("lost acknowledgement");
     expect(host.state.document.name).toBe("acknowledged");
     expect(realm.channel.pending).toBe(true);
-    PM.proj.name = "later";
+    GS.proj.name = "later";
     realm.flush();
     expect(host.state.document.name).toBe("later");
     expect(
@@ -296,19 +296,19 @@ describe("live mirror and transaction boundary", () => {
   test.each([undefined, NaN, Infinity, 1n, () => 1])(
     "lossy value %p is rejected and resynced",
     (value) => {
-      const { realm, PM, host } = setup();
-      PM.proj.bad = value;
+      const { realm, GS, host } = setup();
+      GS.proj.bad = value;
       expect(() => realm.flush()).toThrow();
-      expect(PM.proj.bad).toBeUndefined();
+      expect(GS.proj.bad).toBeUndefined();
       expect(host.requests).toHaveLength(0);
     },
   );
   test("cycles, accessors and prototype keys reject without running getters", () => {
-    const { realm, PM } = setup();
-    PM.proj.cycle = PM.proj;
+    const { realm, GS } = setup();
+    GS.proj.cycle = GS.proj;
     expect(() => realm.flush()).toThrow();
     let read = false;
-    Object.defineProperty(PM.proj, "getter", {
+    Object.defineProperty(GS.proj, "getter", {
       enumerable: true,
       configurable: true,
       get: () => {
@@ -321,17 +321,17 @@ describe("live mirror and transaction boundary", () => {
     expect(() => copy(JSON.parse('{"__proto__":{"x":1}}'))).toThrow();
   });
   test("task boundary flush and attributed failure are inspectable", () => {
-    const { realm, PM, host } = setup();
+    const { realm, GS, host } = setup();
     host.rejectNextWrite = true;
     expect(
       realm.task(() => {
-        PM.proj.name = "bad";
+        GS.proj.name = "bad";
         return 7;
       }),
     ).toBe(7);
     host.drain();
     expect(host.errors).toHaveLength(1);
-    expect(PM.proj.name).toBe("Synthetic trace fixture");
+    expect(GS.proj.name).toBe("Synthetic trace fixture");
   });
 });
 describe("realm identity and ownership", () => {
@@ -359,7 +359,7 @@ describe("realm identity and ownership", () => {
     expect(realm.services.get("timeline")).toBeNull();
   });
   test("external closure pins survive extension disposal; throwing undo moves cursor", () => {
-    const { realm, history, host, PM } = setup();
+    const { realm, history, host, GS } = setup();
     const extension = realm.extension("a");
     let value = 1,
       cleanup = 0;
@@ -395,26 +395,26 @@ describe("realm identity and ownership", () => {
     } catch (caught) {
       expect(caught).toBe(error);
     }
-    expect(PM.hist.canRedo()).toBe(true);
+    expect(GS.hist.canRedo()).toBe(true);
   });
   test("external undo can synchronously call another history operation", () => {
-    const { history, PM } = setup();
+    const { history, GS } = setup();
     history.external(
       "reentry",
       () => {
         history.do("nested", () => {
-          PM.proj.name = "nested";
+          GS.proj.name = "nested";
         });
       },
       () => {},
     );
     expect(history.undo()).toBe(true);
-    expect(PM.proj.name).toBe("nested");
+    expect(GS.proj.name).toBe("nested");
   });
   test("dispose seals acknowledged edits; stale realm API refuses work", () => {
-    const { realm, history, PM, host } = setup();
+    const { realm, history, GS, host } = setup();
     history.begin("open");
-    PM.proj.name = "kept";
+    GS.proj.name = "kept";
     realm.dispose();
     expect(host.state.document.name).toBe("kept");
     expect(host.entries).toHaveLength(1);
@@ -422,11 +422,11 @@ describe("realm identity and ownership", () => {
   });
   test("temporary globals restore prior descriptors", () => {
     const { realm } = setup();
-    const target = { PM: "prior" };
+    const target = { GS: "prior" };
     const restore = realm.installGlobals(target);
-    expect(target.PM as unknown).toBe(realm.PM);
+    expect(target.GS as unknown).toBe(realm.GS);
     restore();
-    expect(target.PM).toBe("prior");
+    expect(target.GS).toBe("prior");
   });
 });
 test("retained layer and keyframe writes rebase by identity over native reorder", () => {
@@ -483,10 +483,10 @@ test("pending retained write to a deleted record fails with authoritative resync
   expect(mirror.document.layers).toEqual([{ id: "b", name: "foreign" }]);
 });
 test("structural callback lease permits reentrant synchronous host edits and keeps exact result", () => {
-  const { realm, PM, host } = setup(),
+  const { realm, GS, host } = setup(),
     sentinel = {};
   const result = realm.edit.mutate("outer structural", () => {
-    PM.proj.layers.push({ id: "raw", name: "Raw", type: "shape" });
+    GS.proj.layers.push({ id: "raw", name: "Raw", type: "shape" });
     expect(
       realm.edit.apply({ type: "add_layer", id: "typed", layerType: "shape" })
         .ok,
@@ -495,20 +495,20 @@ test("structural callback lease permits reentrant synchronous host edits and kee
   });
   expect(result.ok).toBe(true);
   expect(result.data!.result).toBe(sentinel);
-  expect(PM.proj.layers.map((v: Data) => v.id)).toEqual(["raw", "typed"]);
+  expect(GS.proj.layers.map((v: Data) => v.id)).toEqual(["raw", "typed"]);
   expect(host.entries).toHaveLength(1);
   expect(realm.history.undo()).toBe(true);
-  expect(PM.proj.layers).toEqual([]);
+  expect(GS.proj.layers).toEqual([]);
 });
 test("throwing structural callback aborts a lease after reentrant writes", () => {
-  const { realm, PM } = setup();
+  const { realm, GS } = setup();
   const result = realm.edit.mutate("throwing", () => {
     realm.edit.apply({ type: "add_layer", id: "typed" });
     throw new Error("synthetic mutation failure");
   });
   expect(result).toEqual({ ok: false, message: "synthetic mutation failure" });
-  expect(PM.proj.layers).toEqual([]);
-  expect(PM.hist.busy()).toBe(false);
+  expect(GS.proj.layers).toEqual([]);
+  expect(GS.hist.busy()).toBe(false);
 });
 test("raster override and nested capture callbacks remain inline in the shared realm", () => {
   const host = new FakeHost(),
@@ -523,7 +523,7 @@ test("raster override and nested capture callbacks remain inline in the shared r
     if (method === "render.snapshot") return "data:image/jpeg;base64,synthetic";
     // The base raster is lazy: reading its geometry paints it, inline.
     if (method === "render.renderFrameTo")
-      return { w: realm.PM.raster({ id: "frame-layer" }).w ?? "unpainted" };
+      return { w: realm.GS.raster({ id: "frame-layer" }).w ?? "unpainted" };
     throw new Error("Unavailable");
   };
   realm = new CompatRealm({
@@ -555,48 +555,48 @@ test("raster override and nested capture callbacks remain inline in the shared r
   expect(provider.api.services.get("raster")).toBe(base);
 });
 test("simultaneous raw selection and document writes survive each acknowledgement", () => {
-  const { realm, PM, host } = setup();
-  PM.proj.name = "document";
-  PM.sel.layers.push("layer");
+  const { realm, GS, host } = setup();
+  GS.proj.name = "document";
+  GS.sel.layers.push("layer");
   realm.flush();
   expect(host.state.document.name).toBe("document");
   expect(host.state.selection.layers).toEqual(["layer"]);
-  expect(PM.sel.layers).toEqual(["layer"]);
+  expect(GS.sel.layers).toEqual(["layer"]);
 });
 test("workspace callback retains its draft through a reentrant host publication", () => {
-  const { realm, PM, host } = setup();
+  const { realm, GS, host } = setup();
   realm.workspace.mutate((w) => {
     w.name = "draft";
-    PM.touch();
+    GS.touch();
     w.extra = true;
   });
   expect(host.state.workspace).toMatchObject({ name: "draft", extra: true });
 });
 test("invalid raw write plus thrown history callback preserves original error and closes entry", () => {
-  const { history, PM, host } = setup(),
+  const { history, GS, host } = setup(),
     original = {};
   let caught: unknown;
   try {
     history.do("bad JSON", () => {
-      PM.proj.bad = NaN;
+      GS.proj.bad = NaN;
       throw original;
     });
   } catch (error) {
     caught = error;
   }
   expect(caught).toBe(original);
-  expect(PM.hist.busy()).toBe(false);
+  expect(GS.hist.busy()).toBe(false);
   expect(host.errors).toHaveLength(1);
 });
 test("unsolicited native publication preserves pending raw selection writes", () => {
-  const { realm, PM, host } = setup();
-  PM.sel.layers.push("pending");
+  const { realm, GS, host } = setup();
+  GS.sel.layers.push("pending");
   host.state.document.name = "foreign";
   host.state.revision++;
   realm.receive(host.publication());
   realm.flush();
   expect(host.state.selection.layers).toEqual(["pending"]);
-  expect(PM.proj.name).toBe("foreign");
+  expect(GS.proj.name).toBe("foreign");
 });
 test("native namespace backends retain extra methods and accessors beside mirror adapters", () => {
   const host = new FakeHost(),
@@ -653,7 +653,7 @@ test("guarded contribution callbacks attribute synchronous and asynchronous erro
   expect(called).toBe(1);
   expect(host.errors).toHaveLength(3);
   extension.dispose();
-  realm.PM.bus.emit("event");
+  realm.GS.bus.emit("event");
   expect(called).toBe(1);
 });
 test("disposed extension history callbacks can still read the live services registry", () => {

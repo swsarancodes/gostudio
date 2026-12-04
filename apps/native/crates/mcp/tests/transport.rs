@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     Result,
     transport::{LoopbackServer, ToolConnection},
 };
@@ -28,7 +28,7 @@ impl ToolConnection for Connection {
 struct Profile(PathBuf);
 impl Profile {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-stale-test"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-stale-test"));
         fs::create_dir_all(root.join("mcp")).unwrap();
         // macOS temp roots can include system-owned symlinks.
         Self(root.canonicalize().unwrap())
@@ -148,7 +148,7 @@ fn headless_startup_cleans_dead_pid_or_refused_socket_before_selecting_proxy() {
             drop(listener);
         }
         profile.write(&original);
-        assert!(!pm_mcp::transport::has_running_host(&profile.0).unwrap());
+        assert!(!gs_mcp::transport::has_running_host(&profile.0).unwrap());
         assert!(!profile.descriptor().exists());
         assert_eq!(fs::read(&profile.archives()[0]).unwrap(), original);
         profile.start().unwrap().shutdown();
@@ -158,15 +158,15 @@ fn headless_startup_cleans_dead_pid_or_refused_socket_before_selecting_proxy() {
 #[test]
 fn headless_startup_preserves_a_live_host_and_accepts_a_fresh_profile() {
     let profile = Profile::new();
-    assert!(!pm_mcp::transport::has_running_host(&profile.0).unwrap());
+    assert!(!gs_mcp::transport::has_running_host(&profile.0).unwrap());
     let mut server = profile.start().unwrap();
     let original = fs::read(profile.descriptor()).unwrap();
-    assert!(pm_mcp::transport::has_running_host(&profile.0).unwrap());
+    assert!(gs_mcp::transport::has_running_host(&profile.0).unwrap());
     assert_eq!(fs::read(profile.descriptor()).unwrap(), original);
     assert!(profile.archives().is_empty());
     server.shutdown();
     fs::remove_dir_all(profile.0.join("mcp")).unwrap();
-    assert!(!pm_mcp::transport::has_running_host(&profile.0).unwrap());
+    assert!(!gs_mcp::transport::has_running_host(&profile.0).unwrap());
 }
 
 #[test]
@@ -288,15 +288,15 @@ fn running_stdio_proxy_reconnects_new_descriptor_without_replaying_or_inheriting
         fn invoke(&mut self, name: &str, _: Value) -> Result<Value> {
             if name == "start_session" {
                 self.active = true;
-                return Ok(pm_mcp::success(json!({"started":true})));
+                return Ok(gs_mcp::success(json!({"started":true})));
             }
             if !self.active {
-                return Ok(pm_mcp::failure(pm_mcp::Error::invalid(
-                    "Call start_session before using Powermove tools.",
+                return Ok(gs_mcp::failure(gs_mcp::Error::invalid(
+                    "Call start_session before using goStudio tools.",
                 )));
             }
             self.calls.fetch_add(1, Ordering::SeqCst);
-            Ok(pm_mcp::success(json!({"applied":true})))
+            Ok(gs_mcp::success(json!({"applied":true})))
         }
         fn disconnect(&mut self) -> Result<()> {
             self.active = false;
@@ -311,10 +311,10 @@ fn running_stdio_proxy_reconnects_new_descriptor_without_replaying_or_inheriting
         calls: counter.clone(),
     })
     .unwrap();
-    let mut process = Command::new(env!("CARGO_BIN_EXE_powermove-mcp"))
+    let mut process = Command::new(env!("CARGO_BIN_EXE_gostudio-mcp"))
         .arg("--profile")
         .arg(&profile.0)
-        .arg("--powermove-mcp")
+        .arg("--gostudio-mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -356,7 +356,7 @@ fn running_stdio_proxy_reconnects_new_descriptor_without_replaying_or_inheriting
     let fresh = call(5, "tools/call", "mutate");
     assert_eq!(
         fresh["result"]["content"][0]["text"],
-        "Call start_session before using Powermove tools."
+        "Call start_session before using goStudio tools."
     );
     assert_eq!(second.load(Ordering::SeqCst), 0);
     call(6, "tools/call", "start_session");
@@ -381,7 +381,7 @@ fn unix_bridge_serves_the_stock_proxy_and_removes_its_socket() {
             Ok(json!([{"name":"probe"}]))
         }
         fn invoke(&mut self, name: &str, _: Value) -> Result<Value> {
-            Ok(pm_mcp::success(json!({"called":name})))
+            Ok(gs_mcp::success(json!({"called":name})))
         }
         fn disconnect(&mut self) -> Result<()> {
             Ok(())
@@ -398,10 +398,10 @@ fn unix_bridge_serves_the_stock_proxy_and_removes_its_socket() {
         .join(published["socket"].as_str().unwrap());
     use std::os::unix::fs::FileTypeExt;
     assert!(fs::metadata(&socket).unwrap().file_type().is_socket());
-    let mut process = Command::new(env!("CARGO_BIN_EXE_powermove-mcp"))
+    let mut process = Command::new(env!("CARGO_BIN_EXE_gostudio-mcp"))
         .arg("--profile")
         .arg(&profile.0)
-        .arg("--powermove-mcp")
+        .arg("--gostudio-mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -447,10 +447,10 @@ fn the_eval_host_and_proxy_work_under_the_runners_long_run_path() {
     let base = std::env::temp_dir()
         .canonicalize()
         .unwrap()
-        .join(pm_kernel::new_id("aero-eval-runs"));
+        .join(gs_kernel::new_id("goagent-eval-runs"));
     let mut run = base
         .join("cut-drop-flubbed-take")
-        .join("aero-gpt-6.2-sol-high-r1");
+        .join("goagent-gpt-6.2-sol-high-r1");
     // At least the length Sol measured for the lane's own runs folder.
     let socket_len = |run: &PathBuf| run.join("profile/mcp/99999.sock").as_os_str().len();
     while socket_len(&run) < 127 {
@@ -473,7 +473,7 @@ fn the_eval_host_and_proxy_work_under_the_runners_long_run_path() {
         command
             .arg("-p")
             .arg(&seatbelt)
-            .arg(env!("CARGO_BIN_EXE_powermove-mcp"))
+            .arg(env!("CARGO_BIN_EXE_gostudio-mcp"))
             .args(args)
             .current_dir(&profile)
             .env("TMPDIR", &tmp)
@@ -511,7 +511,7 @@ fn the_eval_host_and_proxy_work_under_the_runners_long_run_path() {
         .join("mcp")
         .join(descriptor["socket"].as_str().unwrap());
     assert!(socket.as_os_str().len() >= 104, "{}", socket.display());
-    let mut proxy = confined(&["--profile", profile.to_str().unwrap(), "--powermove-mcp"])
+    let mut proxy = confined(&["--profile", profile.to_str().unwrap(), "--gostudio-mcp"])
         .spawn()
         .unwrap();
     let mut proxy_in = proxy.stdin.take().unwrap();
@@ -545,7 +545,7 @@ fn the_eval_host_and_proxy_work_under_the_runners_long_run_path() {
 
 #[test]
 fn headless_handoff_releases_descriptor_and_refuses_app_or_unauthenticated() {
-    use pm_mcp::transport::{HandoffHandler, HandoffOutcome, request_headless_handoff};
+    use gs_mcp::transport::{HandoffHandler, HandoffOutcome, request_headless_handoff};
     use std::{
         io::{BufRead, BufReader, Write},
         net::TcpStream,
@@ -647,13 +647,13 @@ fn headless_handoff_releases_descriptor_and_refuses_app_or_unauthenticated() {
 
 #[test]
 fn headless_handoff_refusal_keeps_server_alive() {
-    use pm_mcp::transport::{HandoffHandler, request_headless_handoff};
+    use gs_mcp::transport::{HandoffHandler, request_headless_handoff};
     use std::time::Duration;
 
     struct BusyHandoff;
     impl HandoffHandler for BusyHandoff {
         fn check(&self) -> Result<()> {
-            Err(pm_mcp::Error::invalid("busy exporting"))
+            Err(gs_mcp::Error::invalid("busy exporting"))
         }
         fn release(&self) -> Result<()> {
             panic!("release must not run when check refuses");
@@ -667,21 +667,21 @@ fn headless_handoff_refusal_keeps_server_alive() {
         .expect_err("busy handoff must be refused");
     assert!(err.message.contains("busy exporting"), "{err}");
     assert!(profile.descriptor().exists());
-    assert!(pm_mcp::transport::has_running_host(&profile.0).unwrap());
+    assert!(gs_mcp::transport::has_running_host(&profile.0).unwrap());
     headless.shutdown();
 }
 
 #[test]
 fn legacy_headless_descriptor_without_role_is_stopped_but_non_mcp_process_is_untouched() {
-    use pm_mcp::transport::{HandoffOutcome, request_headless_handoff};
+    use gs_mcp::transport::{HandoffOutcome, request_headless_handoff};
     use std::time::Duration;
 
-    // 1. Legacy descriptor (no `role` field) owned by a same-user `--powermove-mcp` process.
+    // 1. Legacy descriptor (no `role` field) owned by a same-user `--gostudio-mcp` process.
     let profile = Profile::new();
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut legacy_mcp = Command::new("python3")
-        .args(["-c", "import time; time.sleep(30)", "--powermove-mcp"])
+        .args(["-c", "import time; time.sleep(30)", "--gostudio-mcp"])
         .spawn()
         .unwrap();
     profile.write(&descriptor(legacy_mcp.id(), port));

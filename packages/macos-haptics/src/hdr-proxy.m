@@ -1,4 +1,4 @@
-// powermove-hdr-proxy <source> <output.mp4>
+// gostudio-hdr-proxy <source> <output.mp4>
 //
 // Tone maps HLG or PQ video to a Rec.709 HEVC playback proxy. The Metal kernel
 // reproduces the FFmpeg proxy filter chain in media-proxy.ts to within one
@@ -103,7 +103,7 @@ static void tagRec709(CVPixelBufferRef buffer) {
 
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
-    if (argc != 3) return fail(@"usage: powermove-hdr-proxy <source> <output.mp4>");
+    if (argc != 3) return fail(@"usage: gostudio-hdr-proxy <source> <output.mp4>");
     NSURL *sourceURL = [NSURL fileURLWithPath:@(argv[1])], *outputURL = [NSURL fileURLWithPath:@(argv[2])];
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:sourceURL options:@{ AVURLAssetPreferPreciseDurationAndTimingKey: @YES }];
 #pragma clang diagnostic push
@@ -212,7 +212,7 @@ int main(int argc, const char *argv[]) {
     __block NSString *problem = nil;
     dispatch_group_t group = dispatch_group_create();
     dispatch_group_enter(group);
-    dispatch_queue_t videoQueue = dispatch_queue_create("powermove.hdr.video", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_t videoQueue = dispatch_queue_create("gostudio.hdr.video", DISPATCH_QUEUE_SERIAL);
     [videoInput requestMediaDataWhenReadyOnQueue:videoQueue usingBlock:^{
       while (videoInput.isReadyForMoreMediaData) {
         CMSampleBufferRef sample = pending ?: [videoOutput copyNextSampleBuffer];
@@ -266,7 +266,7 @@ int main(int argc, const char *argv[]) {
     }];
     if (audioInput) {
       dispatch_group_enter(group);
-      dispatch_queue_t audioQueue = dispatch_queue_create("powermove.hdr.audio", DISPATCH_QUEUE_SERIAL);
+      dispatch_queue_t audioQueue = dispatch_queue_create("gostudio.hdr.audio", DISPATCH_QUEUE_SERIAL);
       [audioInput requestMediaDataWhenReadyOnQueue:audioQueue usingBlock:^{
         while (audioInput.isReadyForMoreMediaData) {
           CMSampleBufferRef sample = [audioOutput copyNextSampleBuffer];

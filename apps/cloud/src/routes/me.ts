@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { ApiError, Me, type MeDto } from '@powermove/registry/wire';
+import { ApiError, Me, type MeDto } from '@gostudio/registry/wire';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import { user } from '../db/auth-schema';
@@ -111,7 +111,7 @@ export const me = new Hono<Env>()
   )
   .delete('/', async (c) => {
     const s = requireSession(c);
-    // Aerolite ends with the account: a Stripe failure refuses the delete (503 billing_unavailable).
+    // goStudio Agent Lite ends with the account: a Stripe failure refuses the delete (503 billing_unavailable).
     await cancelSubscriptionsNow(c.var.data, c.env, s.userId);
     await c.var.data.tx(async (tx) => {
       await tx.update(publishers).set({ userId: null, tombstonedAt: new Date() }).where(

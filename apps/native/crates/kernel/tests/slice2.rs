@@ -1,6 +1,6 @@
 //! Slice 2: durable library writes, lock policy, state and shell workflows.
 mod common;
-use pm_kernel::{
+use gs_kernel::{
     library::{DYNAMIC_PREFIXES, LibraryStore, STATIC_KEYS},
     locks::*,
     persistence::{DiskFormat, LibraryWriter, encode_disk_value},
@@ -8,7 +8,7 @@ use pm_kernel::{
     state::*,
     *,
 };
-use pm_model::json::{Value, parse, to_canonical_string};
+use gs_model::json::{Value, parse, to_canonical_string};
 use std::{
     fs,
     path::Path,
@@ -138,9 +138,9 @@ fn gzip_threshold_and_plain_v12_are_explicit() {
         assert_eq!(parse(std::str::from_utf8(&plain).unwrap()).unwrap(), v);
         let encoded = encode_disk_value(&v, DiskFormat::V1_3).unwrap();
         let disk = parse(std::str::from_utf8(&encoded).unwrap()).unwrap();
-        assert_eq!(disk.get("__powermoveDiskValue").is_some(), n + 2 >= 32768);
+        assert_eq!(disk.get("__gostudioDiskValue").is_some(), n + 2 >= 32768);
         assert_eq!(
-            pm_kernel::library::decode_disk_value(disk, 1 << 20).unwrap(),
+            gs_kernel::library::decode_disk_value(disk, 1 << 20).unwrap(),
             v
         );
     }
@@ -295,12 +295,12 @@ fn duplicate_trash_restore_and_recents_keep_slots_and_history() {
     );
 }
 #[test]
-fn save_as_pmv_and_changed_file_fall_back_to_a_recovery_slot() {
+fn save_as_gsv_and_changed_file_fall_back_to_a_recovery_slot() {
     let dir = common::TempDir::new("file-save");
     let mut k = kernel(&dir.0);
     let h = open(&mut k, "P", SessionSource::New(value()));
     edit(&mut k, "P", 60.0);
-    let file = dir.path("export.pmv");
+    let file = dir.path("export.gsv");
     k.shell(ShellCall::SaveAs {
         session: h.clone(),
         path: file.clone(),
@@ -308,7 +308,7 @@ fn save_as_pmv_and_changed_file_fall_back_to_a_recovery_slot() {
     })
     .unwrap();
     assert!(
-        !dir.path("export.pmvlock").exists(),
+        !dir.path("export.gsvlock").exists(),
         "nothing is written beside the project"
     );
     assert!(
@@ -428,9 +428,9 @@ fn a_read_only_folder_is_a_copy_decision_and_a_syncing_folder_is_not() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("policy");
     for path in [
-        "Library/Mobile Documents/com~apple~CloudDocs/movie.pmv",
-        "Dropbox (Personal)/movie.pmv",
-        "OneDrive-Work/movie.pmv",
+        "Library/Mobile Documents/com~apple~CloudDocs/movie.gsv",
+        "Dropbox (Personal)/movie.gsv",
+        "OneDrive-Work/movie.gsv",
     ] {
         assert_eq!(open_decision(&dir.path(path), None), OpenDecision::Writable);
     }
@@ -438,7 +438,7 @@ fn a_read_only_folder_is_a_copy_decision_and_a_syncing_folder_is_not() {
     fs::create_dir(&ro).unwrap();
     fs::set_permissions(&ro, fs::Permissions::from_mode(0o555)).unwrap();
     assert_eq!(
-        open_decision(&ro.join("p.pmv"), None),
+        open_decision(&ro.join("p.gsv"), None),
         OpenDecision::AsCopy(CopyReason::ReadOnly)
     );
     fs::set_permissions(&ro, fs::Permissions::from_mode(0o755)).unwrap();
@@ -479,7 +479,7 @@ fn a_project_in_a_syncing_folder_opens_and_saves_in_place() {
             0
         );
     }
-    let file = folder.join("cut.pmv");
+    let file = folder.join("cut.gsv");
     fs::write(&file, PROJECT).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, decision) = open_file(&mut k, &file);
@@ -512,7 +512,7 @@ fn a_project_in_a_syncing_folder_opens_and_saves_in_place() {
         rows.iter().map(|r| &r.name).collect::<Vec<_>>()
     );
     // Save As into the syncing folder works too.
-    let beside = folder.join("cut 2.pmv");
+    let beside = folder.join("cut 2.gsv");
     k.shell(ShellCall::SaveAs {
         session: session.clone(),
         path: beside.clone(),
@@ -550,7 +550,7 @@ fn a_project_in_a_syncing_folder_opens_and_saves_in_place() {
 fn a_file_that_must_open_as_a_copy_reopens_the_same_copy() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("same-copy");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let bytes = fs::read(&file).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
@@ -614,7 +614,7 @@ fn copies_of(k: &mut Kernel, session: &SessionHandle) -> Vec<Value> {
 fn a_different_file_at_a_copied_files_name_gets_a_copy_of_its_own() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("copy-identity");
-    let file = dir.path("cut.pmv");
+    let file = dir.path("cut.gsv");
     let put = |bytes: &str| {
         let _ = fs::remove_file(&file);
         fs::write(&file, bytes).unwrap();
@@ -644,7 +644,7 @@ fn a_different_file_at_a_copied_files_name_gets_a_copy_of_its_own() {
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].get("id").and_then(Value::as_str), Some(&*first));
     assert_eq!(rows[0].get("different"), Some(&Value::from(true)));
-    assert_eq!(rows[0].get("file").and_then(Value::as_str), Some("cut.pmv"));
+    assert_eq!(rows[0].get("file").and_then(Value::as_str), Some("cut.gsv"));
     assert!(copies_of(&mut k, &session).is_empty(), "said once");
     edit(&mut k, "P", 70.0);
     k.shell(ShellCall::Close(session)).unwrap();
@@ -675,13 +675,13 @@ fn a_link_pointed_at_another_file_does_not_open_the_first_files_copy() {
     use std::os::unix::fs::{PermissionsExt, symlink};
     let dir = common::TempDir::new("copy-link");
     fs::create_dir_all(dir.path("store")).unwrap();
-    let (a, b) = (dir.path("store/a.pmv"), dir.path("store/b.pmv"));
+    let (a, b) = (dir.path("store/a.gsv"), dir.path("store/b.gsv"));
     fs::write(&a, PROJECT).unwrap();
     fs::write(&b, PROJECT.replace("Fixture", "Another")).unwrap();
     for file in [&a, &b] {
         fs::set_permissions(file, fs::Permissions::from_mode(0o444)).unwrap();
     }
-    let link = dir.path("cut.pmv");
+    let link = dir.path("cut.gsv");
     symlink(&a, &link).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, decision) = open_file(&mut k, &link);
@@ -723,7 +723,7 @@ fn a_copy_made_while_the_original_app_runs_is_reopened_not_copied_again() {
         electron.join("SingletonLock"),
     )
     .unwrap();
-    let file = dir.path("cut.pmv");
+    let file = dir.path("cut.gsv");
     fs::write(&file, PROJECT).unwrap();
     let mut k = kernel(&dir.path("native"));
     let open = |k: &mut Kernel| match k
@@ -764,7 +764,7 @@ fn a_copy_made_while_the_original_app_runs_is_reopened_not_copied_again() {
 fn a_file_opened_in_place_is_told_once_about_its_stranded_copies() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("stranded");
-    let file = dir.path("Dropbox/cut.pmv");
+    let file = dir.path("Dropbox/cut.gsv");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, PROJECT).unwrap();
     let native = dir.path("native");
@@ -839,7 +839,7 @@ fn a_file_opened_in_place_is_told_once_about_its_stranded_copies() {
     );
 }
 fn rename_comp(k: &mut Kernel, id: &str, name: &str) {
-    use pm_kernel::commands::comps::{CompCommand, CompPatch};
+    use gs_kernel::commands::comps::{CompCommand, CompPatch};
     k.handle(
         id,
         Request::new(
@@ -880,8 +880,8 @@ fn a_file_renamed_moved_or_deleted_while_open_can_still_be_saved() {
     let dir = common::TempDir::new("follow");
     fs::create_dir_all(dir.path("job")).unwrap();
     fs::create_dir_all(dir.path("archive")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, decision) = open_file(&mut k, &file);
     assert_eq!(decision, OpenDecision::Writable);
@@ -896,7 +896,7 @@ fn a_file_renamed_moved_or_deleted_while_open_can_still_be_saved() {
         other => panic!("{other:?}"),
     };
     // Renamed in place.
-    let renamed = dir.path("job/cut v2.pmv");
+    let renamed = dir.path("job/cut v2.gsv");
     fs::rename(&file, &renamed).unwrap();
     rename_comp(&mut k, "P", "One");
     save(&mut k).expect("a renamed file is still saved");
@@ -907,7 +907,7 @@ fn a_file_renamed_moved_or_deleted_while_open_can_still_be_saved() {
         renamed.canonicalize().unwrap()
     );
     // Moved to another folder.
-    let moved = dir.path("archive/cut v2.pmv");
+    let moved = dir.path("archive/cut v2.gsv");
     fs::rename(&renamed, &moved).unwrap();
     rename_comp(&mut k, "P", "Two");
     save(&mut k).expect("a moved file is still saved");
@@ -925,7 +925,7 @@ fn a_file_renamed_moved_or_deleted_while_open_can_still_be_saved() {
         save(&mut k).is_err(),
         "a file that is gone cannot be saved in place"
     );
-    let rescued = dir.path("rescued.pmv");
+    let rescued = dir.path("rescued.gsv");
     let plan = k
         .prepare_session_save(session.clone(), Some(rescued.clone()), false)
         .unwrap();
@@ -946,8 +946,8 @@ fn a_file_renamed_moved_or_deleted_while_open_can_still_be_saved() {
 /// rename), exFAT and a network share (neither that nor hard links), a
 /// volume with hard links only, and a FAT32 volume whose driver answers the
 /// exchange with success and only renames.
-fn disks_without_an_exchange() -> [(&'static str, pm_kernel::project_io::PublishHooks); 4] {
-    use pm_kernel::project_io::PublishHooks;
+fn disks_without_an_exchange() -> [(&'static str, gs_kernel::project_io::PublishHooks); 4] {
+    use gs_kernel::project_io::PublishHooks;
     [
         (
             "no exchange",
@@ -1095,12 +1095,12 @@ fn work_written_into_the_replaced_file_after_it_was_read_is_never_removed() {
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("retained");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             // Written through the file itself, as a program that had it
             // open would: the same file, new bytes.
             after_judged: Some(std::sync::Arc::new(|replaced| {
@@ -1188,12 +1188,12 @@ fn write_through(path: &Path, bytes: &[u8]) {
 /// is disposed of: work lands in it then. Returns what was written, in
 /// order.
 fn work_before_disposal() -> (
-    pm_kernel::project_io::PublishHook,
+    gs_kernel::project_io::PublishHook,
     std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
 ) {
     let written = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = written.clone();
-    let hook: pm_kernel::project_io::PublishHook = std::sync::Arc::new(move |path: &Path| {
+    let hook: gs_kernel::project_io::PublishHook = std::sync::Arc::new(move |path: &Path| {
         let mut log = log.lock().unwrap();
         let work = format!("work written at the last moment {}", log.len()).into_bytes();
         write_through(path, &work);
@@ -1203,12 +1203,12 @@ fn work_before_disposal() -> (
 }
 /// A Trash hook that counts its calls and moves nothing.
 fn counted_trash() -> (
-    pm_kernel::project_io::TrashHook,
+    gs_kernel::project_io::TrashHook,
     std::sync::Arc<std::sync::atomic::AtomicUsize>,
 ) {
     let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counted = calls.clone();
-    let hook = pm_kernel::project_io::TrashHook(std::sync::Arc::new(move |_: &Path| {
+    let hook = gs_kernel::project_io::TrashHook(std::sync::Arc::new(move |_: &Path| {
         counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Err(std::io::Error::other("not in this test"))
     }));
@@ -1239,8 +1239,8 @@ fn a_version_unchanged_when_it_goes_is_removed_and_nothing_reaches_the_trash() {
         for backups in [false, true] {
             let dir = common::TempDir::new("disposal-unchanged");
             fs::create_dir_all(dir.path("job")).unwrap();
-            let file = dir.path("job/cut.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+            let file = dir.path("job/cut.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
             let native = dir.path("native");
             let mut k = if backups {
                 kernel_with_backups(&native)
@@ -1250,7 +1250,7 @@ fn a_version_unchanged_when_it_goes_is_removed_and_nothing_reaches_the_trash() {
             let (trash, calls) = counted_trash();
             let disposed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let seen = disposed.clone();
-            k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+            k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
                 trash: Some(trash),
                 before_disposal: Some(std::sync::Arc::new(move |_: &Path| {
                     seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1289,8 +1289,8 @@ fn a_version_changed_before_it_goes_is_kept_beside_the_project_and_told() {
         for backups in [false, true] {
             let dir = common::TempDir::new("disposal-changed");
             fs::create_dir_all(dir.path("job")).unwrap();
-            let file = dir.path("job/cut.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+            let file = dir.path("job/cut.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
             let native = dir.path("native");
             let mut k = if backups {
                 kernel_with_backups(&native)
@@ -1299,7 +1299,7 @@ fn a_version_changed_before_it_goes_is_kept_beside_the_project_and_told() {
             };
             let (trash, calls) = counted_trash();
             let (hook, written) = work_before_disposal();
-            k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+            k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
                 trash: Some(trash),
                 before_disposal: Some(hook),
                 ..hooks.clone()
@@ -1341,8 +1341,8 @@ fn files_recovery_finds_changed_when_they_go_are_kept() {
     for case in ["partial copy", "staged duplicate"] {
         let dir = common::TempDir::new("recovery-disposal");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         if case == "partial copy" {
             assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
@@ -1356,7 +1356,7 @@ fn files_recovery_finds_changed_when_they_go_are_kept() {
         let mut k = kernel(&native);
         let (trash, calls) = counted_trash();
         let (hook, written) = work_before_disposal();
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             trash: Some(trash),
             before_disposal: Some(hook),
             ..child_disk("no-exclusive")
@@ -1391,14 +1391,14 @@ fn files_recovery_finds_changed_when_they_go_are_kept() {
 fn a_recovered_files_original_changed_after_it_was_copied_is_never_removed_unread() {
     let dir = common::TempDir::new("recovered-source");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "between", "save"));
     let staged = private_file(&file, ".tmp");
     let mut k = kernel(&native);
     let source = staged.clone();
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         // Half way through writing the copy that gets the "(recovered …)"
         // name: every byte of the staged file was read by then.
         mid_copy: Some(std::sync::Arc::new(move |to: &Path| {
@@ -1446,12 +1446,12 @@ fn a_file_that_lands_under_a_versions_name_as_it_goes_is_never_removed() {
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("disposal-landing");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (trash, calls) = counted_trash();
         let once = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             trash: Some(trash),
             before_unlink: Some(std::sync::Arc::new(move |name: &Path| {
                 if !once.swap(true, std::sync::atomic::Ordering::SeqCst) {
@@ -1491,8 +1491,8 @@ fn a_disposal_cut_short_is_finished_by_the_next_open() {
     for changed in [false, true] {
         let dir = common::TempDir::new("disposal-cut-short");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         assert!(killed(&native, &file, "no-exclusive", "installed", "save"));
         // Cut short before the staged file went: the path holds a copy.
@@ -1537,8 +1537,8 @@ fn a_changed_file_that_cannot_be_kept_beside_the_project_is_still_told() {
     for trash in [true, false] {
         let dir = common::TempDir::new("stray");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         assert!(killed(&native, &file, "no-exclusive", "installed", "save"));
         let record = private_file(&file, ".save");
@@ -1546,7 +1546,7 @@ fn a_changed_file_that_cannot_be_kept_beside_the_project_is_still_told() {
         let mut k = kernel(&native);
         let (hook, written) = work_before_disposal();
         let (no_trash, _) = counted_trash();
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             before_disposal: Some(hook),
             before_install: Some(std::sync::Arc::new(|to: &Path| {
                 if to.to_string_lossy().contains("(other version") {
@@ -1616,8 +1616,8 @@ fn private_files(file: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
 fn a_file_moved_to_the_trash_is_told_after_a_crash_right_after_the_move() {
     let dir = common::TempDir::new("stray-crash");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "installed", "save"));
     let record = private_file(&file, ".save");
@@ -1628,14 +1628,14 @@ fn a_file_moved_to_the_trash_is_told_after_a_crash_right_after_the_move() {
     let at_move = std::sync::Arc::new(std::sync::Mutex::new(None));
     let moved = at_move.clone();
     let (trash, project) = (common::trash(&native.join("Trash")), file.clone());
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_disposal: Some(hook),
         before_install: Some(std::sync::Arc::new(|to: &Path| {
             if to.to_string_lossy().contains("(other version") {
                 land(to, b"in the way");
             }
         })),
-        trash: Some(pm_kernel::project_io::TrashHook(std::sync::Arc::new(
+        trash: Some(gs_kernel::project_io::TrashHook(std::sync::Arc::new(
             move |path: &Path| {
                 let now = (trash.0)(path);
                 *moved.lock().unwrap() = Some(private_files(&project));
@@ -1676,15 +1676,15 @@ fn a_file_moved_to_the_trash_is_told_after_a_crash_right_after_the_move() {
 fn a_file_whose_fate_cannot_be_recorded_stays_where_the_record_finds_it() {
     let dir = common::TempDir::new("stray-unrecorded");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "installed", "save"));
     let record = private_file(&file, ".save");
     fs::copy(&file, record.with_extension("tmp")).unwrap();
     let mut k = kernel(&native);
     let (hook, written) = work_before_disposal();
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_disposal: Some(hook),
         before_install: Some(std::sync::Arc::new(|to: &Path| {
             if to.to_string_lossy().contains("(other version") {
@@ -1731,8 +1731,8 @@ fn a_file_whose_fate_cannot_be_recorded_stays_where_the_record_finds_it() {
 fn a_file_still_being_copied_here_is_refused_and_never_recovered_over() {
     let dir = common::TempDir::new("replica");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     // An earlier save here, cut short once its file was in place: its
     // record proves the version it replaced and the one it wrote.
@@ -1754,7 +1754,7 @@ fn a_file_still_being_copied_here_is_refused_and_never_recovered_over() {
     );
     // The start of another computer's later save: a different project's
     // bytes, its first ones still zeros.
-    let mut later = fs::read(common::ts_fixture("fresh.pmv")).unwrap();
+    let mut later = fs::read(common::ts_fixture("fresh.gsv")).unwrap();
     later.extend_from_slice(&vec![b' '; 4096]);
     later.truncate(later.len() / 2);
     later[..5].fill(0);
@@ -1767,7 +1767,7 @@ fn a_file_still_being_copied_here_is_refused_and_never_recovered_over() {
         })
         .expect_err("a file still being copied is not opened");
     assert!(
-        error.to_string().contains(pm_kernel::error::STILL_COPYING),
+        error.to_string().contains(gs_kernel::error::STILL_COPYING),
         "said plainly: {error}"
     );
     assert_eq!(fs::read(&file).unwrap(), later, "the file is not touched");
@@ -1798,8 +1798,8 @@ fn a_chosen_version_replaced_before_it_is_placed_is_never_installed_as_the_choic
     for route in ["exclusive rename", "links only"] {
         let dir = common::TempDir::new("chosen-replaced");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
         let mut stray = fs::read(&file).unwrap();
@@ -1828,10 +1828,10 @@ fn a_chosen_version_replaced_before_it_is_placed_is_never_installed_as_the_choic
             .unwrap_or_else(|| panic!("{route}: {rows:?}"));
         // Another complete project, landing under the chosen name once the
         // choice is recorded.
-        let other = fs::read(common::ts_fixture("save-as.pmv")).unwrap();
+        let other = fs::read(common::ts_fixture("save-as.gsv")).unwrap();
         assert_ne!(other, fs::read(&chosen).unwrap());
         let (target, arriving) = (chosen.clone(), other.clone());
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             links_only: route == "links only",
             step: Some(std::sync::Arc::new(move |step: &str, _: &Path| {
                 if step == "chosen" {
@@ -1853,7 +1853,7 @@ fn a_chosen_version_replaced_before_it_is_placed_is_never_installed_as_the_choic
         assert!(
             refused
                 .to_string()
-                .contains(pm_kernel::error::CHOICE_REPLACED),
+                .contains(gs_kernel::error::CHOICE_REPLACED),
             "{route}: {refused}"
         );
         let held = fs::read_dir(dir.path("job"))
@@ -1884,15 +1884,15 @@ fn a_chosen_version_replaced_before_it_is_placed_is_never_installed_as_the_choic
 fn a_file_being_copied_to_its_name_never_opens_as_the_previous_version() {
     let dir = common::TempDir::new("copy-prefix");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let previous = fs::read(&file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
     let replicas = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
     let seen = replicas.clone();
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         copy_stops_at: Some((
             previous.len() as u64,
             std::sync::Arc::new(move |name: &Path| {
@@ -1912,7 +1912,7 @@ fn a_file_being_copied_to_its_name_never_opens_as_the_previous_version() {
     let replicas = replicas.lock().unwrap().clone();
     assert_eq!(replicas.len(), 1, "the copy passed that length once");
     assert_eq!(replicas[0].len(), previous.len());
-    let replica = dir.path("replica.pmv");
+    let replica = dir.path("replica.gsv");
     fs::write(&replica, &replicas[0]).unwrap();
     assert!(
         open_project(&replica, OpenOptions::default()).is_err(),
@@ -1943,14 +1943,14 @@ fn the_replaced_version_is_looked_at_only_after_the_new_one_is_confirmed() {
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("order");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let order = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let (steps, judged, syncs) = (order.clone(), order.clone(), order.clone());
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             step: Some(std::sync::Arc::new(move |step, _| {
                 steps.lock().unwrap().push(step.to_owned())
             })),
@@ -1996,16 +1996,16 @@ fn a_version_that_lands_while_the_replaced_one_is_retained_is_never_taken_for_th
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("late-arrival");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
-        let other = fs::read(common::ts_fixture("save-as.pmv")).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
+        let other = fs::read(common::ts_fixture("save-as.gsv")).unwrap();
         let native = dir.path("native");
         let mut k = kernel(&native);
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let once = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (landing, project) = (other.clone(), file.clone());
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             after_judged: Some(std::sync::Arc::new(move |_| {
                 if !once.swap(true, std::sync::atomic::Ordering::SeqCst) {
                     land(&project, &landing);
@@ -2069,16 +2069,16 @@ fn work_written_into_the_installed_file_before_the_save_ends_is_never_taken_for_
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("written-into");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
-        let other = fs::read(common::ts_fixture("save-as.pmv")).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
+        let other = fs::read(common::ts_fixture("save-as.gsv")).unwrap();
         let native = dir.path("native");
         let mut k = kernel(&native);
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let once = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (written, project) = (other.clone(), file.clone());
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             after_judged: Some(std::sync::Arc::new(move |_| {
                 if !once.swap(true, std::sync::atomic::Ordering::SeqCst) {
                     write_through(&project, &written);
@@ -2143,15 +2143,15 @@ fn a_folder_sync_that_fails_fails_the_save_and_keeps_the_old_version_and_the_jou
         for (disk, hooks) in disks.clone() {
             let dir = common::TempDir::new("sync-fails");
             fs::create_dir_all(dir.path("job")).unwrap();
-            let file = dir.path("job/cut.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+            let file = dir.path("job/cut.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
             let original = fs::read(&file).unwrap();
             let native = dir.path("native");
             let mut k = kernel(&native);
             let (session, _) = open_file(&mut k, &file);
             rename_comp(&mut k, "P", "One");
             let calls = std::sync::atomic::AtomicUsize::new(0);
-            k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+            k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
                 folder_sync: Some(std::sync::Arc::new(move || {
                     answers(calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst))
                 })),
@@ -2197,11 +2197,11 @@ fn a_save_the_volume_cannot_prove_durable_keeps_a_local_copy_until_it_is_read_ba
     for lost in [false, true] {
         let dir = common::TempDir::new("unproven");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
         let native = dir.path("native");
-        let share = || pm_kernel::project_io::PublishHooks {
+        let share = || gs_kernel::project_io::PublishHooks {
             no_exchange: true,
             no_exclusive: true,
             folder_sync: Some(std::sync::Arc::new(|| (Some(45), None))),
@@ -2283,14 +2283,14 @@ fn a_save_whose_folder_failed_to_sync_once_does_not_block_the_next_save() {
     for (disk, hooks) in disks {
         let dir = common::TempDir::new("finalize-once");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         let mut k = kernel(&native);
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let calls = std::sync::atomic::AtomicUsize::new(0);
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             folder_sync: Some(std::sync::Arc::new(move || {
                 match calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
                     1 => (Some(5), None),
@@ -2335,15 +2335,15 @@ fn a_save_as_whose_folder_failed_to_sync_once_is_adopted_with_its_file_and_its_l
     for again in ["in place", "save as"] {
         let dir = common::TempDir::new("finalize-save-as");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
-        let target = dir.path("job/second.pmv");
+        let target = dir.path("job/second.gsv");
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let calls = std::sync::atomic::AtomicUsize::new(0);
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             folder_sync: Some(std::sync::Arc::new(move || {
                 match calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
                     1 => (Some(5), None),
@@ -2406,11 +2406,11 @@ fn a_save_as_whose_folder_failed_to_sync_once_is_adopted_with_its_file_and_its_l
 fn an_unproven_save_keeps_its_local_copy_until_a_later_save_takes_its_place() {
     let dir = common::TempDir::new("unproven-kept");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
-    let share = || pm_kernel::project_io::PublishHooks {
+    let share = || gs_kernel::project_io::PublishHooks {
         no_exchange: true,
         no_exclusive: true,
         folder_sync: Some(std::sync::Arc::new(|| (Some(45), None))),
@@ -2478,13 +2478,13 @@ fn an_unproven_save_keeps_its_local_copy_until_a_later_save_takes_its_place() {
 fn a_recovery_whose_folder_cannot_be_synced_does_not_open_as_if_it_could() {
     let dir = common::TempDir::new("recovery-sync");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     assert!(killed_between_renames(&native, &file, false));
     let mut k = kernel(&native);
     let calls = std::sync::atomic::AtomicUsize::new(0);
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         no_exchange: true,
         // The first sync (as recovery begins) works; the one after its
         // moves fails with an I/O error.
@@ -2519,11 +2519,11 @@ fn a_recovery_whose_folder_cannot_be_synced_does_not_open_as_if_it_could() {
 fn what_a_volume_does_is_proven_by_every_save_not_remembered_from_an_earlier_one() {
     let dir = common::TempDir::new("remounted");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let weak = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         weak_exchange: Some(weak.clone()),
         ..Default::default()
     });
@@ -2550,7 +2550,7 @@ fn what_a_volume_does_is_proven_by_every_save_not_remembered_from_an_earlier_one
         "the version it replaced was moved aside and retained, not renamed over"
     );
     // And a version that lands right before the file is taken is kept.
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         weak_exchange: Some(weak),
         before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
         ..Default::default()
@@ -2575,8 +2575,8 @@ fn what_a_volume_does_is_proven_by_every_save_not_remembered_from_an_earlier_one
 fn another_profile_on_this_mac_is_excluded_from_a_file_that_is_open() {
     let dir = common::TempDir::new("two-profiles");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut shipped = kernel(&dir.path("profile-a"));
     let mut development = kernel(&dir.path("profile-b"));
     assert_eq!(shipped.lock_root(), development.lock_root());
@@ -2595,17 +2595,17 @@ fn another_profile_on_this_mac_is_excluded_from_a_file_that_is_open() {
 fn a_save_in_progress_in_another_live_process_is_never_recovered() {
     let dir = common::TempDir::new("live-owner");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let go_on = dir.path("go-on");
     let mut saving = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", "save_child_process"])
-        .env("PM_KERNEL_TEST_SAVE_PROFILE", dir.path("profile-a"))
-        .env("PM_KERNEL_TEST_SAVE_LOCKS", dir.path("locks-a"))
-        .env("PM_KERNEL_TEST_SAVE_FILE", &file)
-        .env("PM_KERNEL_TEST_SAVE_DISK", "no-exchange")
-        .env("PM_KERNEL_TEST_SAVE_KILL", "between")
-        .env("PM_KERNEL_TEST_SAVE_PAUSE", &go_on)
+        .env("GS_KERNEL_TEST_SAVE_PROFILE", dir.path("profile-a"))
+        .env("GS_KERNEL_TEST_SAVE_LOCKS", dir.path("locks-a"))
+        .env("GS_KERNEL_TEST_SAVE_FILE", &file)
+        .env("GS_KERNEL_TEST_SAVE_DISK", "no-exchange")
+        .env("GS_KERNEL_TEST_SAVE_KILL", "between")
+        .env("GS_KERNEL_TEST_SAVE_PAUSE", &go_on)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -2668,16 +2668,16 @@ fn a_save_begun_on_another_computer_is_never_settled_unasked() {
     {
         let dir = common::TempDir::new("elsewhere");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
         let killed = Process::new(std::env::current_exe().unwrap())
             .args(["--exact", "save_child_process"])
-            .env("PM_KERNEL_TEST_SAVE_PROFILE", dir.path("their-profile"))
-            .env("PM_KERNEL_TEST_SAVE_FILE", &file)
-            .env("PM_KERNEL_TEST_SAVE_DISK", "no-exclusive")
-            .env("PM_KERNEL_TEST_SAVE_KILL", "between")
-            .env("PM_KERNEL_TEST_SAVE_HOST", "studio-mac-2")
+            .env("GS_KERNEL_TEST_SAVE_PROFILE", dir.path("their-profile"))
+            .env("GS_KERNEL_TEST_SAVE_FILE", &file)
+            .env("GS_KERNEL_TEST_SAVE_DISK", "no-exclusive")
+            .env("GS_KERNEL_TEST_SAVE_KILL", "between")
+            .env("GS_KERNEL_TEST_SAVE_HOST", "studio-mac-2")
             .stdout(Stdio::null())
             .output()
             .unwrap();
@@ -2740,7 +2740,7 @@ struct Coordinator {
 /// A coordinated write: of which file, and the name of the composition in
 /// it when the work began and when it ended (`None`: no file there).
 type Coordinated = (std::path::PathBuf, Option<String>, Option<String>);
-impl pm_kernel::project_io::WriteCoordinator for Coordinator {
+impl gs_kernel::project_io::WriteCoordinator for Coordinator {
     fn coordinate(&self, path: &Path, work: &mut dyn FnMut(bool)) {
         let holds = |path: &Path| path.exists().then(|| saved_name(path)).flatten();
         let before = holds(path);
@@ -2757,7 +2757,7 @@ fn coordinated_kernel(path: &Path, grants: bool) -> (Kernel, std::sync::Arc<Coor
     let mut k = Kernel::new(KernelConfig {
         journal_root: Some(path.join("journals")),
         trash: Some(common::trash(&path.join("Trash"))),
-        write_coordinator: Some(pm_kernel::project_io::SharedWriteCoordinator(
+        write_coordinator: Some(gs_kernel::project_io::SharedWriteCoordinator(
             coordinator.clone(),
         )),
         ..Default::default()
@@ -2778,7 +2778,7 @@ struct Stalled {
     waiting: std::sync::atomic::AtomicBool,
     release: std::sync::atomic::AtomicBool,
 }
-impl pm_kernel::project_io::WriteCoordinator for Stalled {
+impl gs_kernel::project_io::WriteCoordinator for Stalled {
     fn coordinate(&self, path: &Path, work: &mut dyn FnMut(bool)) {
         use std::sync::atomic::Ordering::SeqCst;
         if path == self.file && self.armed.load(SeqCst) {
@@ -2802,7 +2802,7 @@ fn stalling_actor(profile: &Path, file: &Path) -> (KernelActor, std::sync::Arc<S
     let actor = KernelActor::spawn(KernelConfig {
         journal_root: Some(profile.join("journals")),
         trash: Some(common::trash(&profile.join("Trash"))),
-        write_coordinator: Some(pm_kernel::project_io::SharedWriteCoordinator(
+        write_coordinator: Some(gs_kernel::project_io::SharedWriteCoordinator(
             stalled.clone(),
         )),
         ..Default::default()
@@ -2833,7 +2833,7 @@ fn open_on(k: &KernelHandle, id: &str, file: &Path) -> SessionHandle {
     }
 }
 fn rename_on(k: &KernelHandle, id: &str, name: &str) -> Pending<Result<Ack, KernelFailure>> {
-    use pm_kernel::commands::comps::{CompCommand, CompPatch};
+    use gs_kernel::commands::comps::{CompCommand, CompPatch};
     k.call(
         id,
         Request::new(
@@ -2877,9 +2877,9 @@ fn a_recovery_waiting_on_its_disk_does_not_hold_up_the_other_projects() {
     use std::sync::atomic::Ordering::SeqCst;
     let dir = common::TempDir::new("stalled-recovery");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let (file, other) = (dir.path("job/cut.pmv"), dir.path("job/other.pmv"));
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
-    fs::copy(common::ts_fixture("fresh.pmv"), &other).unwrap();
+    let (file, other) = (dir.path("job/cut.gsv"), dir.path("job/other.gsv"));
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
+    fs::copy(common::ts_fixture("fresh.gsv"), &other).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exchange", "between", "save"));
@@ -2927,9 +2927,9 @@ fn a_save_that_must_first_recover_does_not_hold_up_the_other_projects() {
     use std::sync::atomic::Ordering::SeqCst;
     let dir = common::TempDir::new("stalled-save");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let (file, other) = (dir.path("job/cut.pmv"), dir.path("job/other.pmv"));
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
-    fs::copy(common::ts_fixture("fresh.pmv"), &other).unwrap();
+    let (file, other) = (dir.path("job/cut.gsv"), dir.path("job/other.gsv"));
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
+    fs::copy(common::ts_fixture("fresh.gsv"), &other).unwrap();
     let native = dir.path("native");
     let (actor, stalled) = stalling_actor(&native, &file);
     let k = actor.handle();
@@ -2937,11 +2937,11 @@ fn a_save_that_must_first_recover_does_not_hold_up_the_other_projects() {
     open_on(&k, "Q", &other);
     let killed = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", "save_child_process"])
-        .env("PM_KERNEL_TEST_SAVE_PROFILE", dir.path("their-profile"))
-        .env("PM_KERNEL_TEST_SAVE_LOCKS", dir.path("their-locks"))
-        .env("PM_KERNEL_TEST_SAVE_FILE", &file)
-        .env("PM_KERNEL_TEST_SAVE_DISK", "no-exchange")
-        .env("PM_KERNEL_TEST_SAVE_KILL", "between")
+        .env("GS_KERNEL_TEST_SAVE_PROFILE", dir.path("their-profile"))
+        .env("GS_KERNEL_TEST_SAVE_LOCKS", dir.path("their-locks"))
+        .env("GS_KERNEL_TEST_SAVE_FILE", &file)
+        .env("GS_KERNEL_TEST_SAVE_DISK", "no-exchange")
+        .env("GS_KERNEL_TEST_SAVE_KILL", "between")
         .stdout(Stdio::null())
         .output()
         .unwrap();
@@ -2982,15 +2982,15 @@ fn a_save_that_must_first_recover_does_not_hold_up_the_other_projects() {
 fn read_on_the_kernel_thread(
     dir: &Path,
 ) -> (
-    pm_kernel::project_io::WholeReads,
+    gs_kernel::project_io::WholeReads,
     std::sync::Arc<std::sync::Mutex<Vec<std::path::PathBuf>>>,
 ) {
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
-    let guard = pm_kernel::project_io::watch_whole_reads(
+    let guard = gs_kernel::project_io::watch_whole_reads(
         dir,
         std::sync::Arc::new(move |path: &Path| {
-            if std::thread::current().name() == Some("pm-kernel") {
+            if std::thread::current().name() == Some("gs-kernel") {
                 log.lock().unwrap().push(path.to_owned());
             }
         }),
@@ -2998,7 +2998,7 @@ fn read_on_the_kernel_thread(
     (guard, seen)
 }
 /// A kernel on its own thread, as the app runs it, with `hooks`.
-fn actor_with_hooks(profile: &Path, hooks: pm_kernel::project_io::PublishHooks) -> KernelActor {
+fn actor_with_hooks(profile: &Path, hooks: gs_kernel::project_io::PublishHooks) -> KernelActor {
     let actor = KernelActor::spawn(KernelConfig {
         journal_root: Some(profile.join("journals")),
         trash: Some(common::trash(&profile.join("Trash"))),
@@ -3025,8 +3025,8 @@ fn a_project_opened_as_a_copy_is_read_off_the_kernel_thread() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("copy-open-off-actor");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     fs::set_permissions(dir.path("job"), fs::Permissions::from_mode(0o555)).unwrap();
     let actor = actor_with_hooks(&dir.path("native"), Default::default());
     let (_watch, read) = read_on_the_kernel_thread(&dir.path("job"));
@@ -3059,8 +3059,8 @@ fn a_project_opened_as_a_copy_is_read_off_the_kernel_thread() {
 fn versions_offered_after_a_failed_open_are_read_off_the_kernel_thread() {
     let dir = common::TempDir::new("leftovers-off-actor");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
     let mut stray = fs::read(&file).unwrap();
@@ -3106,13 +3106,13 @@ fn versions_offered_after_a_failed_open_are_read_off_the_kernel_thread() {
 fn a_version_put_back_by_a_failed_save_is_proven_off_the_kernel_thread() {
     let dir = common::TempDir::new("put-back-off-actor");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let armed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let actor = actor_with_hooks(
         &dir.path("native"),
-        pm_kernel::project_io::PublishHooks {
+        gs_kernel::project_io::PublishHooks {
             no_exchange: true,
             no_exclusive: true,
             copy_fails: Some(armed.clone()),
@@ -3151,14 +3151,14 @@ fn a_version_put_back_by_a_failed_save_is_proven_off_the_kernel_thread() {
 fn a_save_finished_after_its_folder_failed_to_sync_is_proven_off_the_kernel_thread() {
     let dir = common::TempDir::new("finalize-off-actor");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     // Once armed, the save's second folder sync (its last) fails.
     let syncs = std::sync::Arc::new(std::sync::atomic::AtomicIsize::new(-1));
     let counted = syncs.clone();
     let actor = actor_with_hooks(
         &dir.path("native"),
-        pm_kernel::project_io::PublishHooks {
+        gs_kernel::project_io::PublishHooks {
             folder_sync: Some(std::sync::Arc::new(move || {
                 use std::sync::atomic::Ordering::SeqCst;
                 let n = counted.load(SeqCst);
@@ -3231,18 +3231,18 @@ fn a_file_replaced_right_after_a_save_was_proven_is_never_adopted_as_that_save()
     use std::sync::atomic::Ordering::SeqCst;
     let dir = common::TempDir::new("finalize-replaced");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     // Once armed, the save's second folder sync (its last) fails.
     let syncs = std::sync::Arc::new(std::sync::atomic::AtomicIsize::new(-1));
     let counted = syncs.clone();
     let swap = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let swapping = swap.clone();
-    let other = fs::read(common::ts_fixture("save-as.pmv")).unwrap();
+    let other = fs::read(common::ts_fixture("save-as.gsv")).unwrap();
     let actor = actor_with_hooks(
         &native,
-        pm_kernel::project_io::PublishHooks {
+        gs_kernel::project_io::PublishHooks {
             folder_sync: Some(std::sync::Arc::new(move || {
                 let n = counted.load(SeqCst);
                 if n >= 0 {
@@ -3307,7 +3307,7 @@ fn a_first_save_as_retried_after_its_folder_failed_to_sync_is_proven_off_the_ker
     use std::sync::atomic::Ordering::SeqCst;
     let dir = common::TempDir::new("finalize-save-as-off-actor");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
+    let file = dir.path("job/cut.gsv");
     // Once armed, the save's second folder sync (its last) fails; every
     // sync on the kernel's own thread is noted.
     let syncs = std::sync::Arc::new(std::sync::atomic::AtomicIsize::new(-1));
@@ -3316,9 +3316,9 @@ fn a_first_save_as_retried_after_its_folder_failed_to_sync_is_proven_off_the_ker
     let noted = on_kernel.clone();
     let actor = actor_with_hooks(
         &dir.path("native"),
-        pm_kernel::project_io::PublishHooks {
+        gs_kernel::project_io::PublishHooks {
             folder_sync: Some(std::sync::Arc::new(move || {
-                if std::thread::current().name() == Some("pm-kernel") {
+                if std::thread::current().name() == Some("gs-kernel") {
                     noted.fetch_add(1, SeqCst);
                 }
                 let n = counted.load(SeqCst);
@@ -3407,8 +3407,8 @@ fn work_whose_worker_cannot_start_is_refused_and_reserves_nothing() {
     use std::sync::atomic::Ordering::SeqCst;
     let dir = common::TempDir::new("worker-refused");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     let refused = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let actor = KernelActor::spawn(KernelConfig {
@@ -3462,7 +3462,7 @@ fn work_whose_worker_cannot_start_is_refused_and_reserves_nothing() {
     let chosen = k
         .shell(ShellCall::UseLeftover {
             path: file.clone(),
-            leftover: dir.path("job/.cut.pmv.missing.aside"),
+            leftover: dir.path("job/.cut.gsv.missing.aside"),
             unproven: false,
         })
         .wait();
@@ -3484,8 +3484,8 @@ fn a_save_and_a_recovery_run_inside_a_coordinated_write_or_go_ahead_without() {
     for grants in [true, false] {
         let dir = common::TempDir::new("coordinated");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         let (mut k, coordinator) = coordinated_kernel(&native, grants);
         let (session, _) = open_file(&mut k, &file);
@@ -3506,8 +3506,8 @@ fn a_save_and_a_recovery_run_inside_a_coordinated_write_or_go_ahead_without() {
         );
         drop(k);
         // The moves of a recovery, too.
-        let crashed = dir.path("job/crashed.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &crashed).unwrap();
+        let crashed = dir.path("job/crashed.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &crashed).unwrap();
         let original = saved_name(&crashed);
         let crash_profile = dir.path("native-crash");
         assert!(killed_between_renames(&crash_profile, &crashed, false));
@@ -3527,8 +3527,8 @@ fn a_replaced_version_is_retained_until_the_next_save_has_read_it_again() {
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("retained-plain");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut previous = fs::read(&file).unwrap();
         let mut k = kernel(&dir.path("native"));
         k.set_publish_hooks(hooks);
@@ -3567,13 +3567,13 @@ fn a_replaced_version_is_retained_until_the_next_save_has_read_it_again() {
 fn the_replaced_file_becomes_the_backup_and_a_changed_one_is_never_pruned() {
     let dir = common::TempDir::new("retained-backups");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     let mut k = kernel_with_backups(&native);
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         after_judged: Some(std::sync::Arc::new(|replaced| {
             fs::write(replaced, b"unread work").unwrap()
         })),
@@ -3628,8 +3628,8 @@ fn a_save_replaces_the_file_on_a_disk_without_an_atomic_exchange() {
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("no-exchange");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         k.set_publish_hooks(hooks);
         let (session, decision) = open_file(&mut k, &file);
@@ -3700,10 +3700,10 @@ fn renumber(path: &Path) {
 fn a_save_stands_on_a_share_that_renumbers_a_file_when_it_is_renamed() {
     let dir = common::TempDir::new("renumbering-share");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         no_exchange: true,
         no_exclusive: true,
         between_renames: Some(std::sync::Arc::new(|path| {
@@ -3752,12 +3752,12 @@ fn a_version_that_lands_before_the_file_is_moved_aside_is_kept_beside_the_projec
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("aside-b");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
             ..hooks
         });
@@ -3795,12 +3795,12 @@ fn a_version_that_lands_between_the_two_renames_is_never_replaced() {
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("aside-c");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             between_renames: Some(std::sync::Arc::new(|path| {
                 assert!(!path.exists(), "the path is empty between the renames");
                 land(path, b"version C")
@@ -3826,14 +3826,14 @@ fn a_version_that_lands_between_the_two_renames_is_never_replaced() {
         );
         assert_eq!(saved_name(&kept[0]).as_deref(), Some("One"), "{disk}");
         assert_eq!(
-            pm_kernel::project_io::kept_beside(&failed.to_string()).as_deref(),
+            gs_kernel::project_io::kept_beside(&failed.to_string()).as_deref(),
             Some(kept[0].as_path()),
             "{disk}: the failure names where the save is: {failed}"
         );
         assert_eq!(private_leftovers(&file), [""; 0], "{disk}");
         // The work is still open and Save As writes it.
         k.set_publish_hooks(hooks);
-        let rescued = dir.path("job/mine.pmv");
+        let rescued = dir.path("job/mine.gsv");
         let plan = k
             .prepare_session_save(session.clone(), Some(rescued.clone()), false)
             .unwrap();
@@ -3847,16 +3847,16 @@ fn a_version_that_lands_between_the_two_renames_is_never_replaced() {
 /// a recovery takes at the name, before the call that takes it. Says whether
 /// it landed.
 fn lands_at_the_install(
-    hooks: pm_kernel::project_io::PublishHooks,
+    hooks: gs_kernel::project_io::PublishHooks,
     wanted: impl Fn(&Path) -> bool + Send + Sync + 'static,
     bytes: Vec<u8>,
 ) -> (
-    pm_kernel::project_io::PublishHooks,
+    gs_kernel::project_io::PublishHooks,
     std::sync::Arc<std::sync::Mutex<Option<std::path::PathBuf>>>,
 ) {
     let landed = std::sync::Arc::new(std::sync::Mutex::new(None));
     let seen = landed.clone();
-    let hooks = pm_kernel::project_io::PublishHooks {
+    let hooks = gs_kernel::project_io::PublishHooks {
         before_install: Some(std::sync::Arc::new(move |to: &Path| {
             let mut seen = seen.lock().unwrap();
             if seen.is_none() && wanted(to) {
@@ -3880,8 +3880,8 @@ fn a_version_that_lands_at_the_instant_of_the_install_is_never_replaced() {
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("aside-d");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
@@ -3905,7 +3905,7 @@ fn a_version_that_lands_at_the_instant_of_the_install_is_never_replaced() {
         assert_eq!(kept.len(), 1, "{disk}: {kept:?}");
         assert_eq!(saved_name(&kept[0]).as_deref(), Some("One"), "{disk}");
         assert_eq!(
-            pm_kernel::project_io::kept_beside(&failed.to_string()).as_deref(),
+            gs_kernel::project_io::kept_beside(&failed.to_string()).as_deref(),
             Some(kept[0].as_path()),
             "{disk}: the failure names where the save is: {failed}"
         );
@@ -3919,14 +3919,14 @@ fn a_version_that_lands_at_the_instant_of_the_install_is_never_replaced() {
 fn a_copy_that_fails_while_installing_leaves_the_last_saved_version_under_the_name() {
     let dir = common::TempDir::new("aside-g");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
     let armed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         no_exchange: true,
         no_exclusive: true,
         copy_fails: Some(armed.clone()),
@@ -3959,13 +3959,13 @@ fn a_file_that_lands_under_the_name_a_kept_version_is_given_is_never_replaced() 
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("aside-e");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
         let (hooks, landed) = lands_at_the_install(
-            pm_kernel::project_io::PublishHooks {
+            gs_kernel::project_io::PublishHooks {
                 before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
                 ..hooks
             },
@@ -4009,11 +4009,11 @@ fn a_version_that_lands_while_the_last_saved_version_is_put_back_is_never_replac
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("aside-f");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
         // Another version of the project, as another computer would save it.
-        let elsewhere = dir.path("elsewhere/cut.pmv");
+        let elsewhere = dir.path("elsewhere/cut.gsv");
         fs::create_dir_all(elsewhere.parent().unwrap()).unwrap();
         fs::copy(&file, &elsewhere).unwrap();
         {
@@ -4091,13 +4091,13 @@ fn seen(k: &mut Kernel, session: &SessionHandle, rows: &[(String, Option<std::pa
 fn a_kept_version_is_told_until_it_was_seen_whatever_happens_in_between() {
     let dir = common::TempDir::new("notices");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     let mut k = kernel(&native);
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
         ..Default::default()
     });
@@ -4136,9 +4136,9 @@ fn a_kept_version_is_told_until_it_was_seen_whatever_happens_in_between() {
     // Another project put under that name is told there is a kept file,
     // and that it is from an earlier save under the name.
     let mine = fs::read(&file).unwrap();
-    let elsewhere = dir.path("elsewhere/cut.pmv");
+    let elsewhere = dir.path("elsewhere/cut.gsv");
     fs::create_dir_all(elsewhere.parent().unwrap()).unwrap();
-    fs::copy(common::ts_fixture("fresh.pmv"), &elsewhere).unwrap();
+    fs::copy(common::ts_fixture("fresh.gsv"), &elsewhere).unwrap();
     {
         let mut other = kernel(&dir.path("other"));
         let (session, _) = open_file(&mut other, &elsewhere);
@@ -4186,13 +4186,13 @@ fn a_kept_version_is_told_until_it_was_seen_whatever_happens_in_between() {
 fn a_kept_version_is_still_told_after_another_program_changed_the_project() {
     let dir = common::TempDir::new("notice-edited");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let native = dir.path("native");
     let mut k = kernel(&native);
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
         ..Default::default()
     });
@@ -4210,7 +4210,7 @@ fn a_kept_version_is_still_told_after_another_program_changed_the_project() {
     k.shell(ShellCall::Close(session)).unwrap();
     drop(k);
     // Edited elsewhere before the notice was ever shown.
-    write_through(&file, &fs::read(common::ts_fixture("save-as.pmv")).unwrap());
+    write_through(&file, &fs::read(common::ts_fixture("save-as.gsv")).unwrap());
     let mut k = kernel(&native);
     let (session, _) = open_file(&mut k, &file);
     let told = kept_beside(&mut k, &session);
@@ -4235,16 +4235,16 @@ fn a_crash_right_after_a_version_was_kept_does_not_lose_the_notice() {
     for disk in ["real", "no-exchange", "no-exclusive"] {
         let dir = common::TempDir::new("notice-crash");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         let crashed = Process::new(std::env::current_exe().unwrap())
             .args(["--exact", "save_child_process"])
-            .env("PM_KERNEL_TEST_SAVE_PROFILE", &native)
-            .env("PM_KERNEL_TEST_SAVE_FILE", &file)
-            .env("PM_KERNEL_TEST_SAVE_DISK", disk)
-            .env("PM_KERNEL_TEST_SAVE_KILL", "closed")
-            .env("PM_KERNEL_TEST_SAVE_LAND", "1")
+            .env("GS_KERNEL_TEST_SAVE_PROFILE", &native)
+            .env("GS_KERNEL_TEST_SAVE_FILE", &file)
+            .env("GS_KERNEL_TEST_SAVE_DISK", disk)
+            .env("GS_KERNEL_TEST_SAVE_KILL", "closed")
+            .env("GS_KERNEL_TEST_SAVE_LAND", "1")
             .stdout(Stdio::null())
             .output()
             .unwrap();
@@ -4285,12 +4285,12 @@ fn every_file_a_failed_save_kept_is_told_not_only_the_one_its_error_names() {
     for (disk, hooks) in disks_without_an_exchange() {
         let dir = common::TempDir::new("notices-both");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version X"))),
             between_renames: Some(std::sync::Arc::new(|path| land(path, b"version Y"))),
             ..hooks
@@ -4301,7 +4301,7 @@ fn every_file_a_failed_save_kept_is_told_not_only_the_one_its_error_names() {
         let failed = k
             .finish_session_save(plan.run())
             .expect_err("Y took the name");
-        let ours = pm_kernel::project_io::kept_beside(&failed.to_string()).expect("named");
+        let ours = gs_kernel::project_io::kept_beside(&failed.to_string()).expect("named");
         assert_eq!(fs::read(&file).unwrap(), b"version Y", "{disk}");
         let told = kept_beside(&mut k, &session);
         assert_eq!(told.len(), 2, "{disk}: {told:?}");
@@ -4331,13 +4331,13 @@ fn a_version_kept_by_a_save_at_quit_or_close_is_told_at_the_next_open() {
     for at_quit in [true, false] {
         let dir = common::TempDir::new("kept-untold");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         let mut k = kernel(&native);
         let (session, _) = open_file(&mut k, &file);
         rename_comp(&mut k, "P", "One");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
             ..Default::default()
         });
@@ -4379,9 +4379,9 @@ fn a_version_kept_by_a_save_at_quit_or_close_is_told_at_the_next_open() {
         assert_eq!(kept_beside(&mut k, &session), []);
     }
 }
-/// The disk a child process pretends to save on (`PM_KERNEL_TEST_SAVE_DISK`).
-fn child_disk(disk: &str) -> pm_kernel::project_io::PublishHooks {
-    use pm_kernel::project_io::PublishHooks;
+/// The disk a child process pretends to save on (`GS_KERNEL_TEST_SAVE_DISK`).
+fn child_disk(disk: &str) -> gs_kernel::project_io::PublishHooks {
+    use gs_kernel::project_io::PublishHooks;
     match disk {
         // The volume decides the route.
         "real" => PublishHooks::default(),
@@ -4403,7 +4403,7 @@ fn child_disk(disk: &str) -> pm_kernel::project_io::PublishHooks {
     }
 }
 /// A child process that opens a project and saves it (or only opens it:
-/// `PM_KERNEL_TEST_SAVE_ACTION=open`) and is killed at a point of the save
+/// `GS_KERNEL_TEST_SAVE_ACTION=open`) and is killed at a point of the save
 /// or of the recovery at open: `between` (between the two renames),
 /// `mid-copy`, `unlink` (a version was captured and read, and is about to
 /// be unlinked), `withdrawn` (a file was moved off a public name and is not
@@ -4413,22 +4413,22 @@ fn child_disk(disk: &str) -> pm_kernel::project_io::PublishHooks {
 #[test]
 fn save_child_process() {
     let (Some(profile), Some(file)) = (
-        std::env::var_os("PM_KERNEL_TEST_SAVE_PROFILE"),
-        std::env::var_os("PM_KERNEL_TEST_SAVE_FILE"),
+        std::env::var_os("GS_KERNEL_TEST_SAVE_PROFILE"),
+        std::env::var_os("GS_KERNEL_TEST_SAVE_FILE"),
     ) else {
         return;
     };
     let var = |name: &str| std::env::var(name).ok();
-    let kill = var("PM_KERNEL_TEST_SAVE_KILL").unwrap_or_else(|| "between".into());
+    let kill = var("GS_KERNEL_TEST_SAVE_KILL").unwrap_or_else(|| "between".into());
     let (step, nth) = match kill.split_once('#') {
         Some((step, nth)) => (step.to_owned(), nth.parse::<usize>().unwrap()),
         None => (kill.clone(), 1),
     };
     let seen = std::sync::atomic::AtomicUsize::new(0);
-    let land_at = var("PM_KERNEL_TEST_SAVE_LAND_AT");
+    let land_at = var("GS_KERNEL_TEST_SAVE_LAND_AT");
     // Paused, not killed: says it got there, waits to be told to go on.
-    let die: pm_kernel::project_io::PublishHook =
-        match std::env::var_os("PM_KERNEL_TEST_SAVE_PAUSE").map(std::path::PathBuf::from) {
+    let die: gs_kernel::project_io::PublishHook =
+        match std::env::var_os("GS_KERNEL_TEST_SAVE_PAUSE").map(std::path::PathBuf::from) {
             Some(go_on) => std::sync::Arc::new(move |_| {
                 fs::write(go_on.with_extension("reached"), b"").unwrap();
                 while !go_on.exists() {
@@ -4437,7 +4437,7 @@ fn save_child_process() {
             }),
             None => std::sync::Arc::new(|_| unsafe { libc::_exit(0) }),
         };
-    let hooks = pm_kernel::project_io::PublishHooks {
+    let hooks = gs_kernel::project_io::PublishHooks {
         between_renames: (kill == "between").then(|| die.clone()),
         mid_copy: (kill == "mid-copy").then(|| die.clone()),
         before_unlink: (kill == "unlink").then(|| die.clone()),
@@ -4453,22 +4453,22 @@ fn save_child_process() {
                 unsafe { libc::_exit(0) }
             }
         })),
-        owner_host: var("PM_KERNEL_TEST_SAVE_HOST"),
-        before_exchange: var("PM_KERNEL_TEST_SAVE_LAND").map(
-            |_| -> pm_kernel::project_io::PublishHook {
+        owner_host: var("GS_KERNEL_TEST_SAVE_HOST"),
+        before_exchange: var("GS_KERNEL_TEST_SAVE_LAND").map(
+            |_| -> gs_kernel::project_io::PublishHook {
                 std::sync::Arc::new(|path| land(path, b"version B"))
             },
         ),
-        ..child_disk(&var("PM_KERNEL_TEST_SAVE_DISK").unwrap_or_else(|| "no-exchange".into()))
+        ..child_disk(&var("GS_KERNEL_TEST_SAVE_DISK").unwrap_or_else(|| "no-exchange".into()))
     };
     // A build that does not share the user's lock folder has its own. A
     // child that is killed never removes its lock file, so without one it
     // locks beside its own profile, never in the user's lock folder.
-    let locks = std::env::var_os("PM_KERNEL_TEST_SAVE_LOCKS")
+    let locks = std::env::var_os("GS_KERNEL_TEST_SAVE_LOCKS")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| Path::new(&profile).with_extension("child-locks"));
     let mut k = kernel_with_locks(Path::new(&profile), &locks);
-    if var("PM_KERNEL_TEST_SAVE_ACTION").as_deref() == Some("open") {
+    if var("GS_KERNEL_TEST_SAVE_ACTION").as_deref() == Some("open") {
         k.set_publish_hooks(hooks);
         let _ = k.shell(ShellCall::PrepareOpen {
             id: "P".into(),
@@ -4490,11 +4490,11 @@ fn killed(native: &Path, file: &Path, disk: &str, kill: &str, action: &str) -> b
     let mut child = Process::new(std::env::current_exe().unwrap());
     child
         .args(["--exact", "save_child_process"])
-        .env("PM_KERNEL_TEST_SAVE_PROFILE", native)
-        .env("PM_KERNEL_TEST_SAVE_FILE", file)
-        .env("PM_KERNEL_TEST_SAVE_DISK", disk)
-        .env("PM_KERNEL_TEST_SAVE_KILL", kill)
-        .env("PM_KERNEL_TEST_SAVE_ACTION", action)
+        .env("GS_KERNEL_TEST_SAVE_PROFILE", native)
+        .env("GS_KERNEL_TEST_SAVE_FILE", file)
+        .env("GS_KERNEL_TEST_SAVE_DISK", disk)
+        .env("GS_KERNEL_TEST_SAVE_KILL", kill)
+        .env("GS_KERNEL_TEST_SAVE_ACTION", action)
         .stdout(Stdio::null());
     let killed = child.output().unwrap();
     assert!(
@@ -4512,12 +4512,12 @@ fn killed_landing(native: &Path, file: &Path, disk: &str, land_at: &str) -> bool
     let mut child = Process::new(std::env::current_exe().unwrap());
     child
         .args(["--exact", "save_child_process"])
-        .env("PM_KERNEL_TEST_SAVE_PROFILE", native)
-        .env("PM_KERNEL_TEST_SAVE_FILE", file)
-        .env("PM_KERNEL_TEST_SAVE_DISK", disk)
-        .env("PM_KERNEL_TEST_SAVE_KILL", "withdrawn")
-        .env("PM_KERNEL_TEST_SAVE_LAND_AT", land_at)
-        .env("PM_KERNEL_TEST_SAVE_ACTION", "open")
+        .env("GS_KERNEL_TEST_SAVE_PROFILE", native)
+        .env("GS_KERNEL_TEST_SAVE_FILE", file)
+        .env("GS_KERNEL_TEST_SAVE_DISK", disk)
+        .env("GS_KERNEL_TEST_SAVE_KILL", "withdrawn")
+        .env("GS_KERNEL_TEST_SAVE_LAND_AT", land_at)
+        .env("GS_KERNEL_TEST_SAVE_ACTION", "open")
         .stdout(Stdio::null());
     let killed = child.output().unwrap();
     assert!(
@@ -4545,8 +4545,8 @@ fn a_save_killed_between_its_two_renames_leaves_the_last_saved_version_for_the_n
     for by_entry in [false, true] {
         let dir = common::TempDir::new("aside-killed");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
         let native = dir.path("native");
         assert!(killed_between_renames(&native, &file, false));
@@ -4613,7 +4613,7 @@ fn a_save_killed_between_its_two_renames_leaves_the_last_saved_version_for_the_n
         seen(&mut k, &session, &told);
         assert_eq!(kept_beside(&mut k, &session), []);
         // And it saves: the session is an ordinary one again.
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             no_exchange: true,
             ..Default::default()
         });
@@ -4647,8 +4647,8 @@ fn an_incomplete_file_at_the_name_never_traps_the_open_when_whole_versions_exist
     ] {
         let dir = common::TempDir::new("trapped-open");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = saved_name(&file);
         let native = dir.path("native");
         assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
@@ -4715,8 +4715,8 @@ fn an_incomplete_file_at_the_name_never_traps_the_open_when_whole_versions_exist
 fn a_file_that_is_not_what_its_record_says_is_never_offered_or_installed_as_a_version() {
     let dir = common::TempDir::new("unproven-offer");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
@@ -4787,8 +4787,8 @@ fn a_file_that_is_not_what_its_record_says_is_never_offered_or_installed_as_a_ve
 fn recovery_after_a_torn_record_line_is_not_lost_behind_it() {
     let dir = common::TempDir::new("torn-tail");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
     assert!(killed_between_renames(&native, &file, false));
@@ -4817,23 +4817,23 @@ fn recovery_after_a_torn_record_line_is_not_lost_behind_it() {
 fn a_record_that_names_a_file_outside_the_project_folder_is_never_acted_on() {
     let dir = common::TempDir::new("crafted-record");
     fs::create_dir_all(dir.path("outside")).unwrap();
-    let victim = dir.path("outside/victim.pmv");
+    let victim = dir.path("outside/victim.gsv");
     for to in [
-        "../outside/victim.pmv".to_owned(),
+        "../outside/victim.gsv".to_owned(),
         victim.display().to_string(),
     ] {
         let job = dir.path("job");
         let _ = fs::remove_dir_all(&job);
         fs::create_dir_all(&job).unwrap();
-        let file = job.join("cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = job.join("cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         let _ = fs::remove_dir_all(&native);
         assert!(killed(&native, &file, "no-exchange", "install", "save"));
         let staged = private_file(&file, ".tmp");
         let bytes = fs::read(&staged).unwrap();
         fs::write(&victim, &bytes[..bytes.len() / 2]).unwrap();
-        let mut step = pm_model::json::Map::new();
+        let mut step = gs_model::json::Map::new();
         step.insert("step", Value::from("keep"));
         step.insert(
             "from",
@@ -4842,7 +4842,7 @@ fn a_record_that_names_a_file_outside_the_project_folder_is_never_acted_on() {
         step.insert("to", Value::from(to.as_str()));
         step.insert("why", Value::from("other"));
         let text = to_canonical_string(&Value::Object(step));
-        let sum = &pm_model::hash::sha256_hex(text.as_bytes())[..16];
+        let sum = &gs_model::hash::sha256_hex(text.as_bytes())[..16];
         let record = private_file(&file, ".save");
         let mut log = fs::OpenOptions::new().append(true).open(&record).unwrap();
         std::io::Write::write_all(&mut log, format!("{sum} {text}\n").as_bytes()).unwrap();
@@ -4871,13 +4871,13 @@ fn a_record_that_names_a_file_outside_the_project_folder_is_never_acted_on() {
 fn a_file_no_record_names_is_never_made_the_project() {
     let dir = common::TempDir::new("foreign-aside");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
     assert!(killed_between_renames(&native, &file, false));
     // Newer than the file the save moved aside, and not a project.
-    let foreign = dir.path("job/.cut.pmv.0f8fad5b-d9cb-469f-a165-70867728950e.aside");
+    let foreign = dir.path("job/.cut.gsv.0f8fad5b-d9cb-469f-a165-70867728950e.aside");
     fs::write(&foreign, b"not this project").unwrap();
     let mut k = kernel(&native);
     let (ticket, _) = prepare(&mut k, "P", SessionSource::File(file.clone()));
@@ -4895,9 +4895,9 @@ fn a_file_no_record_names_is_never_made_the_project() {
     decide(&mut k, ticket, RecoveryDecision::Recover);
     drop(k);
     // With no record at all, a file of that name is nothing to recover from.
-    let alone = dir.path("alone/cut.pmv");
+    let alone = dir.path("alone/cut.gsv");
     fs::create_dir_all(alone.parent().unwrap()).unwrap();
-    let foreign = dir.path("alone/.cut.pmv.0f8fad5b-d9cb-469f-a165-70867728950e.aside");
+    let foreign = dir.path("alone/.cut.gsv.0f8fad5b-d9cb-469f-a165-70867728950e.aside");
     fs::write(&foreign, &original).unwrap();
     let mut k = kernel(&dir.path("native-alone"));
     k.shell(ShellCall::PrepareOpen {
@@ -4920,13 +4920,13 @@ fn files_that_do_not_match_their_record_are_left_for_the_person_to_choose() {
     for choice in ["previous", "saving"] {
         let dir = common::TempDir::new("undecided");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let native = dir.path("native");
         assert!(killed_between_renames(&native, &file, false));
         let aside = private_file(&file, ".aside");
         // Another version of the project, as another computer would save it.
-        let elsewhere = dir.path("elsewhere/cut.pmv");
+        let elsewhere = dir.path("elsewhere/cut.gsv");
         fs::create_dir_all(elsewhere.parent().unwrap()).unwrap();
         fs::copy(&aside, &elsewhere).unwrap();
         {
@@ -5005,16 +5005,16 @@ fn two_records_of_one_file_are_never_settled_unasked() {
     for job in ["job", "other-job"] {
         fs::create_dir_all(dir.path(job)).unwrap();
         fs::copy(
-            common::ts_fixture("fresh.pmv"),
-            dir.path(job).join("cut.pmv"),
+            common::ts_fixture("fresh.gsv"),
+            dir.path(job).join("cut.gsv"),
         )
         .unwrap();
     }
-    let file = dir.path("job/cut.pmv");
+    let file = dir.path("job/cut.gsv");
     assert!(killed_between_renames(&native, &file, false));
     // The second: a save of a file of that name cut short before it moved
     // anything, its record and staged file brought beside the first.
-    let second = dir.path("other-job/cut.pmv");
+    let second = dir.path("other-job/cut.gsv");
     assert!(killed(
         &dir.path("native-2"),
         &second,
@@ -5065,8 +5065,8 @@ fn a_save_killed_at_any_step_is_settled_at_the_next_open() {
         for kill in kills {
             let dir = common::TempDir::new("killed-step");
             fs::create_dir_all(dir.path("job")).unwrap();
-            let file = dir.path("job/cut.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+            let file = dir.path("job/cut.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
             let original = fs::read(&file).unwrap();
             let native = dir.path("native");
             assert!(killed(&native, &file, disk, kill, "save"), "{disk} {kill}");
@@ -5130,8 +5130,8 @@ fn a_second_crash_during_recovery_is_carried_on_by_the_next_open() {
             }
             let dir = common::TempDir::new("killed-recovery");
             fs::create_dir_all(dir.path("job")).unwrap();
-            let file = dir.path("job/cut.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+            let file = dir.path("job/cut.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
             let original = fs::read(&file).unwrap();
             let native = dir.path("native");
             assert!(killed(&native, &file, disk, "between", "save"), "{disk}");
@@ -5173,8 +5173,8 @@ fn a_second_crash_during_recovery_is_carried_on_by_the_next_open() {
 fn a_second_crash_while_an_incomplete_copy_is_taken_back_leaves_nothing_unrecorded() {
     let dir = common::TempDir::new("withdraw-crash");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let native = dir.path("native");
     assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
@@ -5197,8 +5197,8 @@ fn a_file_that_lands_as_an_incomplete_copy_is_taken_back_is_kept_and_told() {
     for crash in [false, true] {
         let dir = common::TempDir::new("withdraw-landing");
         fs::create_dir_all(dir.path("job")).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let original = fs::read(&file).unwrap();
         let native = dir.path("native");
         assert!(killed(&native, &file, "no-exclusive", "mid-copy", "save"));
@@ -5209,8 +5209,8 @@ fn a_file_that_lands_as_an_incomplete_copy_is_taken_back_is_kept_and_told() {
         }
         let mut k = kernel(&native);
         let project = file.clone();
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
-            step: (!crash).then(|| -> pm_kernel::project_io::StepHook {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
+            step: (!crash).then(|| -> gs_kernel::project_io::StepHook {
                 std::sync::Arc::new(move |step, _| {
                     if step == "withdraw" {
                         land(&project, b"version B");
@@ -5246,7 +5246,7 @@ fn visible_siblings(file: &Path) -> Vec<std::path::PathBuf> {
     let mut found: Vec<_> = fs::read_dir(file.parent().unwrap())
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| p != file && p.extension().is_some_and(|e| e == "pmv"))
+        .filter(|p| p != file && p.extension().is_some_and(|e| e == "gsv"))
         .filter(|p| !p.file_name().unwrap().to_string_lossy().starts_with('.'))
         .collect();
     found.sort();
@@ -5261,12 +5261,12 @@ fn visible_siblings(file: &Path) -> Vec<std::path::PathBuf> {
 fn a_version_that_arrives_during_a_save_is_kept_beside_the_project() {
     let dir = common::TempDir::new("exchange-b");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
         ..Default::default()
     });
@@ -5321,12 +5321,12 @@ fn a_version_that_arrives_during_a_save_is_kept_beside_the_project() {
 fn a_second_version_arriving_after_the_exchange_is_never_displaced() {
     let dir = common::TempDir::new("exchange-b-c");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
         after_exchange: Some(std::sync::Arc::new(|path| land(path, b"version C"))),
         ..Default::default()
@@ -5351,7 +5351,7 @@ fn a_second_version_arriving_after_the_exchange_is_never_displaced() {
     );
     // The work is still open and Save As writes it.
     k.set_publish_hooks(Default::default());
-    let rescued = dir.path("job/mine.pmv");
+    let rescued = dir.path("job/mine.gsv");
     let plan = k
         .prepare_session_save(session.clone(), Some(rescued.clone()), false)
         .unwrap();
@@ -5368,12 +5368,12 @@ fn a_displaced_file_that_cannot_be_read_is_kept_beside_the_project() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("exchange-unreadable");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
     rename_comp(&mut k, "P", "One");
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         before_exchange: Some(std::sync::Arc::new(|path| {
             let staged = path.with_extension("landing");
             fs::write(&staged, b"cannot be read").unwrap();
@@ -5415,11 +5415,11 @@ fn a_displaced_file_that_cannot_be_read_is_kept_beside_the_project() {
 fn a_new_file_is_created_on_a_disk_without_exclusive_rename_or_links() {
     let dir = common::TempDir::new("no-exclusive");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let original = fs::read(&file).unwrap();
     let mut k = kernel(&dir.path("native"));
-    k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+    k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
         no_exchange: true,
         no_exclusive: true,
         ..Default::default()
@@ -5429,7 +5429,7 @@ fn a_new_file_is_created_on_a_disk_without_exclusive_rename_or_links() {
     assert!(media > 0);
     rename_comp(&mut k, "P", "One");
     // A name that is taken is not written over unless the person said so.
-    let taken = dir.path("job/other.pmv");
+    let taken = dir.path("job/other.gsv");
     fs::write(&taken, &original).unwrap();
     let plan = k
         .prepare_session_save(session.clone(), Some(taken.clone()), false)
@@ -5437,7 +5437,7 @@ fn a_new_file_is_created_on_a_disk_without_exclusive_rename_or_links() {
     k.finish_session_save(plan.run())
         .expect_err("a file that is there is never written over unasked");
     assert_eq!(fs::read(&taken).unwrap(), original);
-    let created = dir.path("job/cut 2.pmv");
+    let created = dir.path("job/cut 2.gsv");
     let plan = k
         .prepare_session_save(session.clone(), Some(created.clone()), false)
         .unwrap();
@@ -5460,7 +5460,7 @@ fn a_new_file_is_created_on_a_disk_without_exclusive_rename_or_links() {
         .collect();
     assert!(left.is_empty(), "no staging file is left: {left:?}");
 }
-/// Saves on real volumes, by the app's save route: `PM_TEST_VOLUMES` names
+/// Saves on real volumes, by the app's save route: `GS_TEST_VOLUMES` names
 /// folders (one per volume, separated by `:`), for example the mount points
 /// of scratch disk images of each filesystem and of a network share. On
 /// each: Save writes the file in place twice over; Save As creates a new
@@ -5470,18 +5470,18 @@ fn a_new_file_is_created_on_a_disk_without_exclusive_rename_or_links() {
 /// recovery that is itself killed. One line per volume says what each case
 /// did there (`n/a`: that volume's route has no such moment).
 #[test]
-#[ignore = "needs PM_TEST_VOLUMES"]
+#[ignore = "needs GS_TEST_VOLUMES"]
 fn saves_on_real_volumes_replace_the_file_in_place() {
-    let volumes = std::env::var("PM_TEST_VOLUMES").expect("PM_TEST_VOLUMES");
+    let volumes = std::env::var("GS_TEST_VOLUMES").expect("GS_TEST_VOLUMES");
     for volume in volumes.split(':').filter(|v| !v.is_empty()) {
         let started = std::time::Instant::now();
         let dir = common::TempDir::new("volume");
-        let folder = Path::new(volume).join(format!("pm-save-test-{}", std::process::id()));
+        let folder = Path::new(volume).join(format!("gs-save-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         let mut cells: Vec<String> = Vec::new();
-        let file = folder.join("cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = folder.join("cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, decision) = open_file(&mut k, &file);
         assert_eq!(decision, OpenDecision::Writable, "{volume}");
@@ -5500,13 +5500,13 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
             assert_eq!(saved_name(&file).as_deref(), Some(name), "{volume}");
         }
         cells.push("save in place x2: ok".into());
-        let rescued = folder.join("cut 2.pmv");
+        let rescued = folder.join("cut 2.gsv");
         save(&mut k, Some(&rescued)).unwrap_or_else(|e| panic!("{volume}: Save As: {e}"));
         assert_eq!(saved_name(&rescued).as_deref(), Some("Two"), "{volume}");
         cells.push("save as: ok".into());
         // Save As moved the session: the landings are on the file it has now.
         rename_comp(&mut k, "P", "Three");
-        k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+        k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
             before_exchange: Some(std::sync::Arc::new(|path| land(path, b"version B"))),
             ..Default::default()
         });
@@ -5529,8 +5529,8 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
         ] {
             // The session carries on from whatever the name holds now.
             drop(k);
-            let fresh = folder.join(format!("landing {when}.pmv"));
-            fs::copy(common::ts_fixture("fresh.pmv"), &fresh).unwrap();
+            let fresh = folder.join(format!("landing {when}.gsv"));
+            fs::copy(common::ts_fixture("fresh.gsv"), &fresh).unwrap();
             k = kernel(&dir.path(&format!("native {when}")));
             let (landing, _) = open_file(&mut k, &fresh);
             rename_comp(&mut k, "P", "Four");
@@ -5539,7 +5539,7 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
                 let landed = std::sync::Arc::new(std::sync::Mutex::new(None));
                 let seen = landed.clone();
                 (
-                    pm_kernel::project_io::PublishHooks {
+                    gs_kernel::project_io::PublishHooks {
                         between_renames: Some(std::sync::Arc::new(move |path: &Path| {
                             land(path, bytes.as_bytes());
                             *seen.lock().unwrap() = Some(path.to_owned());
@@ -5569,7 +5569,7 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
                     bytes.as_bytes(),
                     "{volume} {when}"
                 );
-                let ours = pm_kernel::project_io::kept_beside(&e.to_string())
+                let ours = gs_kernel::project_io::kept_beside(&e.to_string())
                     .unwrap_or_else(|| panic!("{volume} {when}: {e}"));
                 assert_eq!(
                     saved_name(&ours).as_deref(),
@@ -5584,15 +5584,15 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
         // and retained, another valid version lands at the name: it is
         // never taken for this save, ours is kept beside it.
         {
-            let late = folder.join("late arrival.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &late).unwrap();
+            let late = folder.join("late arrival.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &late).unwrap();
             let mut k = kernel(&dir.path("native late"));
             let (session, _) = open_file(&mut k, &late);
             rename_comp(&mut k, "P", "Five");
-            let other = fs::read(common::ts_fixture("save-as.pmv")).unwrap();
+            let other = fs::read(common::ts_fixture("save-as.gsv")).unwrap();
             let once = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let (landing, project) = (other.clone(), late.clone());
-            k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+            k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
                 after_judged: Some(std::sync::Arc::new(move |_| {
                     if !once.swap(true, std::sync::atomic::Ordering::SeqCst) {
                         land(&project, &landing);
@@ -5605,7 +5605,7 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
                 .finish_session_save(plan.run())
                 .expect_err("another version holds the name");
             assert_eq!(fs::read(&late).unwrap(), other, "{volume}");
-            let ours = pm_kernel::project_io::kept_beside(&e.to_string())
+            let ours = gs_kernel::project_io::kept_beside(&e.to_string())
                 .unwrap_or_else(|| panic!("{volume}: {e}"));
             assert_eq!(saved_name(&ours).as_deref(), Some("Five"), "{volume}");
             cells.push(
@@ -5615,13 +5615,13 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
         // The folder fails to sync once right after the install: the next
         // Save in place goes through.
         {
-            let once = folder.join("sync once.pmv");
-            fs::copy(common::ts_fixture("fresh.pmv"), &once).unwrap();
+            let once = folder.join("sync once.gsv");
+            fs::copy(common::ts_fixture("fresh.gsv"), &once).unwrap();
             let mut k = kernel(&dir.path("native sync once"));
             let (session, _) = open_file(&mut k, &once);
             rename_comp(&mut k, "P", "Six");
             let calls = std::sync::atomic::AtomicUsize::new(0);
-            k.set_publish_hooks(pm_kernel::project_io::PublishHooks {
+            k.set_publish_hooks(gs_kernel::project_io::PublishHooks {
                 folder_sync: Some(std::sync::Arc::new(move || {
                     match calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) {
                         1 => (Some(5), None),
@@ -5653,8 +5653,8 @@ fn saves_on_real_volumes_replace_the_file_in_place() {
             }
         };
         let case = |name: String| {
-            let crashed = folder.join(format!("{name}.pmv"));
-            fs::copy(common::ts_fixture("fresh.pmv"), &crashed).unwrap();
+            let crashed = folder.join(format!("{name}.gsv"));
+            fs::copy(common::ts_fixture("fresh.gsv"), &crashed).unwrap();
             let original = fs::read(&crashed).unwrap();
             (crashed, dir.path(&format!("native-{name}")), original)
         };
@@ -5825,12 +5825,12 @@ fn a_file_moved_into_a_bundle_or_hidden_folder_is_not_saved_into_silently() {
         let dir = common::TempDir::new("follow-boundary");
         fs::create_dir_all(dir.path("job")).unwrap();
         fs::create_dir_all(dir.path(place)).unwrap();
-        let file = dir.path("job/cut.pmv");
-        fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+        let file = dir.path("job/cut.gsv");
+        fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
         let mut k = kernel(&dir.path("native"));
         let (session, _) = open_file(&mut k, &file);
         let media = k.project("P").unwrap().store().media().len();
-        let moved = dir.path(place).join("cut.pmv");
+        let moved = dir.path(place).join("cut.gsv");
         fs::rename(&file, &moved).unwrap();
         let bytes = fs::read(&moved).unwrap();
         rename_comp(&mut k, "P", "One");
@@ -5839,7 +5839,7 @@ fn a_file_moved_into_a_bundle_or_hidden_folder_is_not_saved_into_silently() {
             .and_then(|plan| k.finish_session_save(plan.run()));
         assert!(saved.is_err(), "{place}: not followed there");
         assert_eq!(fs::read(&moved).unwrap(), bytes, "{place}: left as it was");
-        let chosen = dir.path("job/cut 2.pmv");
+        let chosen = dir.path("job/cut 2.gsv");
         let plan = k
             .prepare_session_save(session.clone(), Some(chosen.clone()), false)
             .unwrap();
@@ -5859,11 +5859,11 @@ fn a_file_moved_into_a_bundle_or_hidden_folder_is_not_saved_into_silently() {
     let dir = common::TempDir::new("follow-dotted");
     fs::create_dir_all(dir.path("job")).unwrap();
     fs::create_dir_all(dir.path("2026.11 final v1.2")).unwrap();
-    let file = dir.path("job/cut.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("job/cut.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &file);
-    let moved = dir.path("2026.11 final v1.2/cut.pmv");
+    let moved = dir.path("2026.11 final v1.2/cut.gsv");
     fs::rename(&file, &moved).unwrap();
     rename_comp(&mut k, "P", "One");
     let plan = k
@@ -5884,24 +5884,24 @@ fn a_file_moved_into_a_bundle_or_hidden_folder_is_not_saved_into_silently() {
 fn a_file_renamed_again_before_its_save_runs_can_still_be_saved() {
     let dir = common::TempDir::new("renamed-twice");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let first = dir.path("job/a.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &first).unwrap();
+    let first = dir.path("job/a.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &first).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &first);
     let media = k.project("P").unwrap().store().media().len();
     assert!(media > 0);
-    let second = dir.path("job/b.pmv");
+    let second = dir.path("job/b.gsv");
     fs::rename(&first, &second).unwrap();
     rename_comp(&mut k, "P", "One");
     let plan = k
         .prepare_session_save(session.clone(), None, false)
         .unwrap();
-    let third = dir.path("job/c.pmv");
+    let third = dir.path("job/c.gsv");
     fs::rename(&second, &third).unwrap();
     k.finish_session_save(plan.run())
         .expect_err("the name the save was prepared for is gone");
     // Save As writes every embedded item from the held file.
-    let rescued = dir.path("job/rescued.pmv");
+    let rescued = dir.path("job/rescued.gsv");
     let plan = k
         .prepare_session_save(session.clone(), Some(rescued.clone()), false)
         .unwrap();
@@ -5923,18 +5923,18 @@ fn a_file_renamed_again_before_its_save_runs_can_still_be_saved() {
 fn a_save_follows_a_file_renamed_again_before_the_save_ran() {
     let dir = common::TempDir::new("renamed-twice-follow");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let first = dir.path("job/a.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &first).unwrap();
+    let first = dir.path("job/a.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &first).unwrap();
     let mut k = kernel(&dir.path("native"));
     let (session, _) = open_file(&mut k, &first);
     let media = k.project("P").unwrap().store().media().len();
-    let second = dir.path("job/b.pmv");
+    let second = dir.path("job/b.gsv");
     fs::rename(&first, &second).unwrap();
     rename_comp(&mut k, "P", "One");
     let plan = k
         .prepare_session_save(session.clone(), None, false)
         .unwrap();
-    let third = dir.path("job/c.pmv");
+    let third = dir.path("job/c.gsv");
     fs::rename(&second, &third).unwrap();
     k.finish_session_save(plan.run())
         .expect_err("the name the save was prepared for is gone");
@@ -5960,7 +5960,7 @@ fn a_save_follows_a_file_renamed_again_before_the_save_ran() {
 #[test]
 fn a_renamed_file_is_offered_its_unsaved_work() {
     let dir = common::TempDir::new("recover-renamed");
-    let file = dir.path("cut.pmv");
+    let file = dir.path("cut.gsv");
     fs::write(&file, PROJECT).unwrap();
     let native = dir.path("native");
     let mut k = kernel(&native);
@@ -5970,7 +5970,7 @@ fn a_renamed_file_is_offered_its_unsaved_work() {
     edit(&mut k, "P", 10.0);
     // The app ends with the edit only in the journal.
     drop(k);
-    let renamed = dir.path("cut final.pmv");
+    let renamed = dir.path("cut final.gsv");
     fs::rename(&file, &renamed).unwrap();
     let mut k = kernel(&native);
     let ShellReply::Opened { recovery, .. } = k
@@ -6042,7 +6042,7 @@ fn legacy_open(k: &mut Kernel, id: &str, file: &Path) -> (SessionHandle, Recover
 fn unsaved_work_is_never_handed_to_an_identical_duplicate_unasked() {
     let dir = common::TempDir::new("journal-identity");
     let native = dir.path("native");
-    let (a, b, c) = (dir.path("a.pmv"), dir.path("b.pmv"), dir.path("c.pmv"));
+    let (a, b, c) = (dir.path("a.gsv"), dir.path("b.gsv"), dir.path("c.gsv"));
     saved_file(&native, &a);
     fs::copy(&a, &b).unwrap();
     fs::copy(&a, &c).unwrap();
@@ -6084,7 +6084,7 @@ fn unsaved_work_is_never_handed_to_an_identical_duplicate_unasked() {
     assert_eq!(
         offer,
         RecoveryResult::FromOtherFile {
-            name: "a.pmv".into(),
+            name: "a.gsv".into(),
             truncated: false
         }
     );
@@ -6113,12 +6113,12 @@ fn unsaved_work_is_never_handed_to_an_identical_duplicate_unasked() {
 fn a_file_restored_from_a_backup_is_offered_its_unsaved_work() {
     let dir = common::TempDir::new("journal-restore");
     let native = dir.path("native");
-    let file = dir.path("cut.pmv");
+    let file = dir.path("cut.gsv");
     saved_file(&native, &file);
     let backup = fs::read(&file).unwrap();
     crash_with_edit(&native, "A", &file, 20.0);
     fs::remove_file(&file).unwrap();
-    let restored = dir.path("cut restored.pmv");
+    let restored = dir.path("cut restored.gsv");
     fs::write(&restored, &backup).unwrap();
     let journal = native.join("journals/A");
     let left = tree(&journal);
@@ -6127,7 +6127,7 @@ fn a_file_restored_from_a_backup_is_offered_its_unsaved_work() {
     assert_eq!(
         offer,
         RecoveryResult::FromOtherFile {
-            name: "cut.pmv".into(),
+            name: "cut.gsv".into(),
             truncated: false
         }
     );
@@ -6170,7 +6170,7 @@ fn a_leftover_journal_that_cannot_be_folded_never_fails_a_quit() {
     drop(h);
     drop(k);
     let journal = native.join("journals/P");
-    let before = pm_kernel::journal::sessions(&journal);
+    let before = gs_kernel::journal::sessions(&journal);
     assert!(!before.is_empty());
     // Its slot can no longer be read.
     let slot = find(&native, "project.P.").expect("the project's slot");
@@ -6182,7 +6182,7 @@ fn a_leftover_journal_that_cannot_be_folded_never_fails_a_quit() {
     assert!(matches!(reply, ShellReply::Compacted { .. }));
     k.shell(ShellCall::ReleaseLibrary).unwrap();
     assert_eq!(
-        pm_kernel::journal::sessions(&journal),
+        gs_kernel::journal::sessions(&journal),
         before,
         "the journal is kept for the next open"
     );
@@ -6204,17 +6204,17 @@ fn a_quit_leaves_a_journal_it_cannot_recover_exactly_as_it_is() {
     // The app ends without closing it: its journal holds the edit.
     drop(k);
     let journal = native.join("journals/P");
-    let session = pm_kernel::journal::sessions(&journal).pop().unwrap();
+    let session = gs_kernel::journal::sessions(&journal).pop().unwrap();
     let segment = session.join("journal-00000000.log");
     let text = fs::read_to_string(&segment).unwrap();
     let (first, rest) = text.split_once('\n').unwrap();
     let mut head = parse(first.split_once(' ').unwrap().1).unwrap();
     head.as_object_mut().unwrap().insert(
         "version",
-        Value::Number(f64::from(pm_kernel::journal::FORMAT + 1)),
+        Value::Number(f64::from(gs_kernel::journal::FORMAT + 1)),
     );
     let head = to_canonical_string(&head);
-    let sum = &pm_model::hash::sha256_hex(head.as_bytes())[..16];
+    let sum = &gs_model::hash::sha256_hex(head.as_bytes())[..16];
     fs::write(&segment, format!("{sum} {head}\n{rest}")).unwrap();
     let slot = native.join("store/project.P.json");
     let stored = fs::read(&slot).expect("the project's slot");
@@ -6252,7 +6252,7 @@ fn a_quit_leaves_a_journal_it_cannot_recover_exactly_as_it_is() {
 #[test]
 fn a_crashed_owner_is_taken_over_at_once_and_a_live_one_never() {
     let dir = common::TempDir::new("stale");
-    let path = dir.path("p.pmvlock");
+    let path = dir.path("p.gsvlock");
     let dead = 2_000_000_000u32;
     assert!(!pid_alive(dead));
     // A live pid with a fresh heartbeat owns the lock (an unflocked writer).
@@ -6301,7 +6301,7 @@ fn a_crashed_owner_is_taken_over_at_once_and_a_live_one_never() {
 fn an_empty_or_torn_lock_record_on_a_local_volume_does_not_refuse_the_open() {
     for torn in [&b""[..], b"{\"pid\":4"] {
         let dir = common::TempDir::new("torn-lock");
-        let file = dir.path("cut.pmv");
+        let file = dir.path("cut.gsv");
         fs::write(&file, PROJECT).unwrap();
         fs::write(project_lock_path(&file), torn).unwrap();
         let native = dir.path("native");
@@ -6373,12 +6373,12 @@ fn a_fresh_atomic_owner_is_protected_from_a_same_millisecond_legacy_release() {
 }
 #[test]
 fn lock_child_process() {
-    let Some(path) = std::env::var_os("PM_KERNEL_TEST_LOCK") else {
+    let Some(path) = std::env::var_os("GS_KERNEL_TEST_LOCK") else {
         return;
     };
-    let expected = std::env::var("PM_KERNEL_TEST_LOCK_EXPECT").unwrap();
+    let expected = std::env::var("GS_KERNEL_TEST_LOCK_EXPECT").unwrap();
     // A project file's lock when its lock folder is given, else a record lock.
-    let result = match std::env::var_os("PM_KERNEL_TEST_LOCK_ROOT") {
+    let result = match std::env::var_os("GS_KERNEL_TEST_LOCK_ROOT") {
         Some(root) => lock_project(Path::new(&root), Path::new(&path)),
         None => FileLock::acquire(Path::new(&path)),
     };
@@ -6387,9 +6387,9 @@ fn lock_child_process() {
 fn child_project_lock(root: &Path, file: &Path, expected: &str) {
     let result = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", "lock_child_process"])
-        .env("PM_KERNEL_TEST_LOCK", file)
-        .env("PM_KERNEL_TEST_LOCK_ROOT", root)
-        .env("PM_KERNEL_TEST_LOCK_EXPECT", expected)
+        .env("GS_KERNEL_TEST_LOCK", file)
+        .env("GS_KERNEL_TEST_LOCK_ROOT", root)
+        .env("GS_KERNEL_TEST_LOCK_EXPECT", expected)
         .stdout(Stdio::null())
         .output()
         .unwrap();
@@ -6410,7 +6410,7 @@ fn child_project_lock(root: &Path, file: &Path, expected: &str) {
 fn a_project_lock_is_in_a_lock_folder_and_cannot_be_replaced_underneath() {
     let dir = common::TempDir::new("local-lock");
     fs::create_dir_all(dir.path("job")).unwrap();
-    let file = dir.path("job/cut.pmv");
+    let file = dir.path("job/cut.gsv");
     fs::write(&file, PROJECT).unwrap();
     let mut k = kernel_with_locks(&dir.path("native"), &dir.path("locks"));
     let root = k.lock_root();
@@ -6426,7 +6426,7 @@ fn a_project_lock_is_in_a_lock_folder_and_cannot_be_replaced_underneath() {
     };
     assert_eq!(
         beside(&dir),
-        ["cut.pmv"],
+        ["cut.gsv"],
         "only the project is in its folder"
     );
     child_project_lock(&root, &file, "blocked");
@@ -6456,8 +6456,8 @@ fn a_project_lock_is_in_a_lock_folder_and_cannot_be_replaced_underneath() {
 fn child_lock(path: &Path, expected: &str) {
     let result = Process::new(std::env::current_exe().unwrap())
         .args(["--exact", "lock_child_process"])
-        .env("PM_KERNEL_TEST_LOCK", path)
-        .env("PM_KERNEL_TEST_LOCK_EXPECT", expected)
+        .env("GS_KERNEL_TEST_LOCK", path)
+        .env("GS_KERNEL_TEST_LOCK_EXPECT", expected)
         .stdout(Stdio::null())
         .output()
         .unwrap();
@@ -6475,7 +6475,7 @@ fn two_processes_contend_for_library_and_project_locks() {
     child_lock(&library_lock, "blocked");
     drop(w);
     child_lock(&library_lock, "acquired");
-    let project_lock = dir.path("movie.pmvlock");
+    let project_lock = dir.path("movie.gsvlock");
     let lock = FileLock::acquire(&project_lock).unwrap();
     child_lock(&project_lock, "blocked");
     drop(lock);
@@ -6497,7 +6497,7 @@ fn older_electron_singleton_is_detected_without_writing_its_profile() {
     .unwrap();
     assert!(older_electron_running(&dir.0));
     assert_eq!(
-        open_decision(&dir.path("p.pmv"), Some(&dir.0)),
+        open_decision(&dir.path("p.gsv"), Some(&dir.0)),
         OpenDecision::AsCopy(CopyReason::OlderElectron)
     );
     fs::remove_file(dir.path("SingletonLock")).unwrap();
@@ -6507,7 +6507,7 @@ fn older_electron_singleton_is_detected_without_writing_its_profile() {
 #[test]
 fn a_locked_file_opens_as_a_named_copy_and_never_saves_over_the_source() {
     let dir = common::TempDir::new("locked-copy");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let bytes = fs::read(&file).unwrap();
     let _lock = lock_project(&user_lock_root(), &file).unwrap();
@@ -6534,7 +6534,7 @@ fn a_locked_file_opens_as_a_named_copy_and_never_saves_over_the_source() {
 #[test]
 fn an_external_file_opens_in_place_and_its_library_entry_keeps_its_name() {
     let dir = common::TempDir::new("in-place");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let mut k = kernel(&dir.path("native"));
     let ShellReply::Opened {
@@ -6567,7 +6567,7 @@ fn an_external_file_opens_in_place_and_its_library_entry_keeps_its_name() {
 #[test]
 fn a_clean_close_leaves_no_journal_for_quit_or_the_next_open() {
     let dir = common::TempDir::new("clean-close");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let mut k = kernel(&dir.path("native"));
     let open = |k: &mut Kernel| {
@@ -6605,11 +6605,11 @@ fn a_clean_close_leaves_no_journal_for_quit_or_the_next_open() {
 #[test]
 fn a_project_from_before_compositions_opens_with_one_stable_composition() {
     let dir = common::TempDir::new("legacy-comp");
-    let file = dir.path("legacy.pmv");
+    let file = dir.path("legacy.gsv");
     // No compId or compName, as files saved before compositions have.
     fs::write(&file, r##"{"v":"1.0.0","proj":{"id":"Plegacy1","name":"Legacy","w":200,"h":100,"fps":30,"dur":2,"bg":"#000000","assets":{},"layers":[{"id":"L1","type":"shape","name":"Layer","from":0,"dur":2,"on":true,"p":{}}]}}"##).unwrap();
     let open = || {
-        let o = pm_kernel::project_io::open_project(&file, Default::default()).unwrap();
+        let o = gs_kernel::project_io::open_project(&file, Default::default()).unwrap();
         let comp = o.open_comp.clone().expect("an open composition");
         let root = o.document.to_value().unwrap();
         let stored = root
@@ -6791,7 +6791,7 @@ fn a_background_journal_failure_names_its_project_at_once() {
     let hold = Arc::new((Mutex::new(false), Condvar::new()));
     let actor = KernelActor::spawn(KernelConfig {
         journal_root: Some(journals.clone()),
-        journal: pm_kernel::journal::JournalConfig {
+        journal: gs_kernel::journal::JournalConfig {
             checkpoint_revisions: 1,
             hold_checkpoints: Some(hold.clone()),
             ..Default::default()
@@ -6829,7 +6829,7 @@ fn a_background_journal_failure_names_its_project_at_once() {
     assert!(matches!(ack.reply, Reply::Applied { changed: true, .. }));
     assert!(ack.notice.is_none(), "the edit itself was accepted");
     // Its session folder stops taking new files, then the checkpoint runs.
-    let session = pm_kernel::journal::sessions(&journals.join("P"))
+    let session = gs_kernel::journal::sessions(&journals.join("P"))
         .pop()
         .unwrap();
     fs::set_permissions(&session, fs::Permissions::from_mode(0o555)).unwrap();
@@ -6975,9 +6975,9 @@ fn v12_keys_and_writer_code_paths_and_v13_codec_accept_our_writes() {
     }
     // Probe the capability we need, not a version string. A missing runtime
     // is a setup failure, never a successful parity check.
-    let runtime = [std::env::var_os("PM_TEST_JS_RUNTIME"), Some("node".into()), Some("bun".into())]
+    let runtime = [std::env::var_os("GS_TEST_JS_RUNTIME"), Some("node".into()), Some("bun".into())]
         .into_iter().flatten().find(|program| Process::new(program).args(["--input-type=module", "-e", "import * as m from 'node:module'; if (!m.stripTypeScriptTypes && !globalThis.Bun) process.exit(1)"]).output().is_ok_and(|o| o.status.success()))
-        .expect("Tagged parity needs Node with stripTypeScriptTypes or Bun; set PM_TEST_JS_RUNTIME to its executable");
+        .expect("Tagged parity needs Node with stripTypeScriptTypes or Bun; set GS_TEST_JS_RUNTIME to its executable");
     let dir = common::TempDir::new("tag-parity");
     let v = Value::from("repeat".repeat(12000));
     fs::write(
@@ -7020,7 +7020,7 @@ fn v12_keys_and_writer_code_paths_and_v13_codec_accept_our_writes() {
     );
     assert_eq!(
         to_canonical_string(
-            &pm_kernel::library::decode_disk_value(
+            &gs_kernel::library::decode_disk_value(
                 parse(&fs::read_to_string(dir.path("compressed.json")).unwrap()).unwrap(),
                 1 << 20
             )
@@ -7032,7 +7032,7 @@ fn v12_keys_and_writer_code_paths_and_v13_codec_accept_our_writes() {
 #[test]
 fn copy_journals_follow_the_copy_slot_after_a_crash() {
     let dir = common::TempDir::new("copy-crash");
-    let file = dir.path("external.pmv");
+    let file = dir.path("external.gsv");
     fs::write(&file, PROJECT).unwrap();
     let _lock = lock_project(&user_lock_root(), &file).unwrap();
     let profile = dir.path("native");
@@ -7061,8 +7061,8 @@ fn copy_journals_follow_the_copy_slot_after_a_crash() {
 #[test]
 fn embedded_media_in_a_copy_survives_removal_of_the_original_file() {
     let dir = common::TempDir::new("copy-media");
-    let file = dir.path("external.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("external.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let _lock = lock_project(&user_lock_root(), &file).unwrap();
     let profile = dir.path("native");
     let mut k = kernel(&profile);
@@ -7085,7 +7085,7 @@ fn embedded_media_in_a_copy_survives_removal_of_the_original_file() {
         },
     );
     assert_eq!(k.project(&slot).unwrap().store().media().len(), count);
-    let exported = dir.path("independent.pmv");
+    let exported = dir.path("independent.gsv");
     k.shell(ShellCall::SaveAs {
         session: h,
         path: exported.clone(),
@@ -7108,8 +7108,8 @@ fn embedded_media_in_a_copy_survives_removal_of_the_original_file() {
 #[test]
 fn an_unavailable_backing_file_stays_named_and_its_media_connect_again() {
     let dir = common::TempDir::new("offline-media");
-    let file = dir.path("external.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &file).unwrap();
+    let file = dir.path("external.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &file).unwrap();
     let _lock = lock_project(&user_lock_root(), &file).unwrap();
     let profile = dir.path("native");
     let mut k = kernel(&profile);
@@ -7129,7 +7129,7 @@ fn an_unavailable_backing_file_stays_named_and_its_media_connect_again() {
     };
     let backing = backing_of().expect("the copy names its backing file");
     assert!(backing.is_file());
-    let away = dir.path("away.pmv");
+    let away = dir.path("away.gsv");
     fs::rename(&backing, &away).unwrap();
     let library = |slot: &str| SessionSource::Library {
         profile: profile.clone(),
@@ -7293,7 +7293,7 @@ fn compact_all_leaves_unopened_library_journals_for_the_recover_question() {
 #[test]
 fn compact_all_leaves_an_unopened_files_journal_for_the_recover_question() {
     let dir = common::TempDir::new("compact-file");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     {
@@ -7342,7 +7342,7 @@ fn sealed_system_volume_is_detected_as_read_only_without_a_probe_write() {
 fn live_lock_refreshes_heartbeat_and_keeps_its_inode() {
     use std::os::unix::fs::MetadataExt;
     let dir = common::TempDir::new("heartbeat");
-    let path = dir.path("p.pmvlock");
+    let path = dir.path("p.gsvlock");
     let _lock = FileLock::acquire(&path).unwrap();
     let before = parse(&fs::read_to_string(&path).unwrap()).unwrap();
     let inode = fs::metadata(&path).unwrap().ino();
@@ -7360,7 +7360,7 @@ fn live_lock_refreshes_heartbeat_and_keeps_its_inode() {
 #[test]
 fn an_offline_external_projects_work_waits_for_the_recover_question() {
     let dir = common::TempDir::new("offline");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     {
@@ -7399,14 +7399,14 @@ fn an_offline_external_projects_work_waits_for_the_recover_question() {
             .get("file")
             .and_then(|f| f.get("path"))
             .and_then(|p| p.as_str())
-            .is_some_and(|p| p.ends_with("source.pmv"))
+            .is_some_and(|p| p.ends_with("source.gsv"))
     );
 }
 #[test]
 fn duplicated_embedded_media_has_an_independent_file() {
     let dir = common::TempDir::new("duplicate-media");
-    let source = dir.path("source.pmv");
-    fs::copy(common::ts_fixture("fresh.pmv"), &source).unwrap();
+    let source = dir.path("source.gsv");
+    fs::copy(common::ts_fixture("fresh.gsv"), &source).unwrap();
     let profile = dir.path("native");
     let mut k = kernel(&profile);
     let h = open(&mut k, "P", SessionSource::File(source.clone()));
@@ -7432,7 +7432,7 @@ fn duplicated_embedded_media_has_an_independent_file() {
     assert_eq!(k.project("copy").unwrap().store().media().len(), count);
     k.shell(ShellCall::SaveAs {
         session: h,
-        path: dir.path("independent.pmv"),
+        path: dir.path("independent.gsv"),
         replace: false,
     })
     .unwrap();
@@ -7440,7 +7440,7 @@ fn duplicated_embedded_media_has_an_independent_file() {
 #[test]
 fn reopening_file_from_library_recents_retains_in_place_save() {
     let dir = common::TempDir::new("recent-file");
-    let source = dir.path("source.pmv");
+    let source = dir.path("source.gsv");
     fs::write(&source, PROJECT).unwrap();
     let profile = dir.path("native");
     {
@@ -7510,12 +7510,12 @@ fn decide(k: &mut Kernel, ticket: String, decision: RecoveryDecision) -> Session
     }
 }
 fn live_sessions(profile: &Path, id: &str) -> usize {
-    pm_kernel::journal::sessions(&profile.join("journals").join(id)).len()
+    gs_kernel::journal::sessions(&profile.join("journals").join(id)).len()
 }
 #[test]
 fn recovering_a_file_from_recents_recovers_it_in_place() {
     let dir = common::TempDir::new("recents-recover");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let profile = dir.path("native");
     crash_with_edit(&profile, "F", &file, 45.0);
@@ -7551,7 +7551,7 @@ fn recovering_a_file_from_recents_recovers_it_in_place() {
 #[test]
 fn recovering_as_a_copy_retires_the_crashed_session_and_quit_leaves_the_file_alone() {
     let dir = common::TempDir::new("copy-retires");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let profile = dir.path("native");
     crash_with_edit(&profile, "F", &file, 45.0);
@@ -7583,7 +7583,7 @@ fn recovering_as_a_copy_retires_the_crashed_session_and_quit_leaves_the_file_alo
 #[test]
 fn quit_never_writes_an_unopened_file_and_its_next_open_asks() {
     let dir = common::TempDir::new("quit-no-file-write");
-    let file = dir.path("original.pmv");
+    let file = dir.path("original.gsv");
     fs::write(&file, PROJECT).unwrap();
     let profile = dir.path("native");
     crash_with_edit(&profile, "F", &file, 45.0);
@@ -7601,7 +7601,7 @@ fn quit_never_writes_an_unopened_file_and_its_next_open_asks() {
 #[test]
 fn dont_save_after_recovering_a_file_from_before_compositions_leaves_it_alone() {
     let dir = common::TempDir::new("legacy-dont-save");
-    let file = dir.path("legacy.pmv");
+    let file = dir.path("legacy.gsv");
     fs::write(&file, r##"{"v":"1.0.0","proj":{"id":"Plegacy1","name":"Legacy","w":200,"h":100,"fps":30,"dur":2,"bg":"#000000","assets":{},"layers":[{"id":"layer0","type":"shape","name":"Layer","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[],"expr":null}}}]}}"##).unwrap();
     let profile = dir.path("native");
     crash_with_edit(&profile, "F", &file, 45.0);
@@ -7617,7 +7617,7 @@ fn dont_save_after_recovering_a_file_from_before_compositions_leaves_it_alone() 
 fn saving_in_place_keeps_the_file_mode() {
     use std::os::unix::fs::PermissionsExt;
     let dir = common::TempDir::new("keep-mode");
-    let file = dir.path("shared.pmv");
+    let file = dir.path("shared.gsv");
     fs::write(&file, PROJECT).unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
     let mut k = kernel(&dir.path("native"));
@@ -7632,7 +7632,7 @@ fn saving_in_place_keeps_the_file_mode() {
 #[test]
 fn a_session_killed_unchanged_or_after_saving_reopens_without_asking() {
     let dir = common::TempDir::new("saved-then-killed");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     let prepare = |k: &mut Kernel| {
@@ -7699,7 +7699,7 @@ fn a_session_killed_unchanged_or_after_saving_reopens_without_asking() {
 #[test]
 fn a_session_killed_after_only_layout_changes_reopens_without_asking() {
     let dir = common::TempDir::new("layout-then-killed");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     let prepare = |k: &mut Kernel| {
@@ -7763,7 +7763,7 @@ fn a_session_killed_after_only_layout_changes_reopens_without_asking() {
 #[test]
 fn opening_the_entry_of_a_deleted_file_asks_then_recovers_its_unsaved_work() {
     let dir = common::TempDir::new("deleted-file-open");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     {
@@ -7795,7 +7795,7 @@ fn opening_the_entry_of_a_deleted_file_asks_then_recovers_its_unsaved_work() {
 #[test]
 fn duplicating_the_entry_of_a_deleted_file_copies_its_newest_work() {
     let dir = common::TempDir::new("deleted-file-duplicate");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     {
@@ -7824,7 +7824,7 @@ fn duplicating_the_entry_of_a_deleted_file_copies_its_newest_work() {
 #[test]
 fn an_unchanged_file_reopens_with_the_workspace_it_was_closed_with() {
     let dir = common::TempDir::new("file-workspace");
-    let path = dir.path("source.pmv");
+    let path = dir.path("source.gsv");
     fs::write(&path, PROJECT).unwrap();
     let profile = dir.path("native");
     let ws = parse(r#"{"id":"w1","name":"Mine","layout":{"docks":[{"id":"center","panels":[{"id":"viewer","flex":true}]}]}}"#).unwrap();
@@ -7866,14 +7866,14 @@ fn two_projects_on_one_workspace_keep_each_others_changes() {
     let profile = dir.path("native");
     let mut k = kernel(&profile);
     for id in ["P", "Q"] {
-        let path = dir.path(&format!("{id}.pmv"));
+        let path = dir.path(&format!("{id}.gsv"));
         fs::write(&path, PROJECT).unwrap();
         open(&mut k, id, SessionSource::File(path));
     }
     let ws =
         parse(r#"{"id":"w1","name":"Mine","layout":{"left":{"size":200},"right":{"size":300}}}"#)
             .unwrap();
-    let replace = |k: &mut Kernel, id: &str, next: &pm_model::Value| {
+    let replace = |k: &mut Kernel, id: &str, next: &gs_model::Value| {
         let expected = k.project(id).unwrap().workspace().clone();
         k.handle(
             id,
@@ -7905,7 +7905,7 @@ fn two_projects_on_one_workspace_keep_each_others_changes() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|w| w.get("id").and_then(pm_model::Value::as_str) == Some("w1"))
+        .find(|w| w.get("id").and_then(gs_model::Value::as_str) == Some("w1"))
         .cloned()
         .unwrap();
     assert_eq!(

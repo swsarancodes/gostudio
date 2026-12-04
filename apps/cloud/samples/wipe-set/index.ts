@@ -1,6 +1,6 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.transitions.register({
     id: `${api.id}.left`, label: 'Wipe left', params: [],
     frag: `o = mix(texture(u_from, v_st), texture(u_to, v_st), step(v_st.x, u_prog));`,

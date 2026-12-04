@@ -187,17 +187,17 @@ declare const __linkModules: (graph: string) => [Promise<unknown>, any];
 const RUNTIME: Record<string, any> = {
   preact,
   "preact/hooks": preactHooks,
-  "powermove/ui": ui,
-  "powermove/hooks": hooks,
-  "powermove/jsx-runtime": jsxRuntime,
-  "powermove/jsx-dev-runtime": jsxRuntime,
-  "powermove/runtime": runtimeModule,
-  "powermove/protocol": protocol,
-  "powermove/host-api": hostApi,
-  "powermove/components": components,
-  "powermove/memo": memo,
-  "powermove/renderer": renderer,
-  "powermove/builtin": {},
+  "gostudio/ui": ui,
+  "gostudio/hooks": hooks,
+  "gostudio/jsx-runtime": jsxRuntime,
+  "gostudio/jsx-dev-runtime": jsxRuntime,
+  "gostudio/runtime": runtimeModule,
+  "gostudio/protocol": protocol,
+  "gostudio/host-api": hostApi,
+  "gostudio/components": components,
+  "gostudio/memo": memo,
+  "gostudio/renderer": renderer,
+  "gostudio/builtin": {},
 };
 
 const hot = {
@@ -906,12 +906,12 @@ async function mountExtension(
     media: mediaApi,
     shell: shellApi,
   };
-  (globalThis as any).__powermove_runtime = RUNTIME;
+  (globalThis as any).__gostudio_runtime = RUNTIME;
   const graph = JSON.parse(text);
   const url = (name: string) =>
     name.startsWith("runtime:")
-      ? `pmruntime://${name.slice(8)}`
-      : `pmext://${id}/${name}`;
+      ? `gsruntime://${name.slice(8)}`
+      : `gsext://${id}/${name}`;
   const sources: Record<string, string> = {};
   const edges: Record<string, Record<string, string>> = {};
   for (const [name, source] of Object.entries(graph.sources))
@@ -927,7 +927,7 @@ async function mountExtension(
         if (!(module in RUNTIME))
           throw new Error(`Unsupported import: ${module}`);
         sources[url(target)] = [
-          `const m = globalThis.__powermove_runtime[${JSON.stringify(module)}];`,
+          `const m = globalThis.__gostudio_runtime[${JSON.stringify(module)}];`,
           ...Object.keys(RUNTIME[module])
             .filter((key) => key !== "default")
             .map((key) => `export const ${key} = m.${key};`),
@@ -937,7 +937,7 @@ async function mountExtension(
     }
   }
   const [done, namespace] = __linkModules(
-    JSON.stringify({ sources, edges, entry: url("powermove:bundle") }),
+    JSON.stringify({ sources, edges, entry: url("gostudio:bundle") }),
   );
   await done;
   if (typeof namespace.mount === "function") {
@@ -990,7 +990,7 @@ async function mountExtension(
   return true;
 }
 
-(globalThis as any).__pmBuiltin = {
+(globalThis as any).__gsBuiltin = {
   mount,
   async mountExtension(...args: Parameters<typeof mountExtension>) {
     try {

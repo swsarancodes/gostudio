@@ -1,4 +1,4 @@
-"""Writes out/manifest.json for Powermove's FFmpeg build (called by build.sh).
+"""Writes out/manifest.json for goStudio's FFmpeg build (called by build.sh).
 
 The manifest records what was built and from what: pinned source versions and
 checksums, the exact FFmpeg configure flags, the toolchain, and a checksum,
@@ -116,7 +116,7 @@ def main():
 
     manifest = {
         "schema": 1,
-        "target": "x86_64-apple-darwin" if os.environ.get("PM_FFMPEG_ARCH") == "x86_64" else "aarch64-apple-darwin",
+        "target": "x86_64-apple-darwin" if os.environ.get("GS_FFMPEG_ARCH") == "x86_64" else "aarch64-apple-darwin",
         "ffmpeg": {
             "version": args.ffmpeg_version,
             "license": license_statement,

@@ -6,5 +6,5 @@
   "description": "Provides the property inspector for compositions and layers.",
   "entry": "index.ts",
   "contributes": ["panels"],
-  "author": "powermove"
+  "author": "gostudio"
 }

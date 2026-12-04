@@ -2,7 +2,7 @@
 //! transformed on its own; V8 then links the graph with real ES module semantics,
 //! so nothing here reimplements scope hoisting. Source text never executes here.
 use crate::manifest;
-use pm_runtime_v8::{
+use gs_runtime_v8::{
     RuntimePool, SvelteCompiler, SvelteUnit, module_imports, strip_typescript, wait_until,
 };
 use serde_json::{Value, json};
@@ -14,8 +14,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub const BUNDLE: &str = "powermove:bundle";
-pub const STYLES: &str = "powermove:styles";
+pub const BUNDLE: &str = "gostudio:bundle";
+pub const STYLES: &str = "gostudio:styles";
 const STYLE_MODULE: &str = "export const styles = [];
 const listeners = new Set();
 export function add(css) { styles.push(css); for (const listener of listeners) listener(css); }
@@ -43,14 +43,14 @@ fn runtime_import(specifier: &str, surface: bool) -> bool {
     if surface {
         return specifier == "preact"
             || specifier.starts_with("preact/")
-            || specifier.starts_with("powermove/");
+            || specifier.starts_with("gostudio/");
     }
     RUNTIME_MODULES.lines().any(|module| module == specifier)
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModuleGraph {
-    /// Module id (extension-relative path or a `powermove:` module) to ES source.
+    /// Module id (extension-relative path or a `gostudio:` module) to ES source.
     pub sources: BTreeMap<String, String>,
     /// Module id to `specifier -> module id`. Runtime targets are `runtime:<name>`.
     pub edges: BTreeMap<String, BTreeMap<String, String>>,
@@ -161,7 +161,7 @@ impl Drop for LazySvelte<'_> {
 }
 
 struct Sources<'a> {
-    /// A v4 surface extension: JSX, and the published `powermove/*` modules.
+    /// A v4 surface extension: JSX, and the published `gostudio/*` modules.
     surface: bool,
     root: PathBuf,
     svelte: &'a LazySvelte<'a>,
@@ -247,7 +247,7 @@ impl Sources<'_> {
         if name.ends_with(".ts") || name.ends_with(".tsx") {
             // Diagnostics name the file as the author wrote it.
             return strip_typescript(source, &self.module_id(file)).map_err(|e| match e {
-                pm_runtime_v8::Error::JavaScript(message) => message,
+                gs_runtime_v8::Error::JavaScript(message) => message,
                 other => other.to_string(),
             });
         }
@@ -351,7 +351,7 @@ pub fn fingerprint(root: &Path) -> Result<Vec<(PathBuf, u64, std::time::SystemTi
 fn digest_tree(root: &Path, surface: bool) -> Result<String, String> {
     let mut hash = Sha256::new();
     hash.update(COMPILER);
-    hash.update(pm_runtime_v8::SVELTE_VERSION);
+    hash.update(gs_runtime_v8::SVELTE_VERSION);
     hash.update(RUNTIME_MODULES);
     hash.update([u8::from(surface)]);
     for file in tree(root)? {
@@ -410,7 +410,7 @@ pub fn compile(
         format!("export * from {entry_path};")
     } else {
         format!(
-            "export {{ default }} from {entry_path}; export * from {entry_path}; export {{ styles as __powermoveStyles, acquire as __powermoveAcquireStyles }} from '{STYLES}';"
+            "export {{ default }} from {entry_path}; export * from {entry_path}; export {{ styles as __gostudioStyles, acquire as __gostudioAcquireStyles }} from '{STYLES}';"
         )
     };
     sources

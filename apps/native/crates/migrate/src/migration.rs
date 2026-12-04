@@ -747,10 +747,10 @@ fn publish_key(root: &Path, key: &KeyRecord, conflicts: &mut BTreeSet<String>) -
         "legacy key is outside host store schema; checkpoint retained"
     );
     ensure!(
-        // This is the native library mapping, not a PMV4 media index. Main's
+        // This is the native library mapping, not a GSV4 media index. Main's
         // disk uploader accepts revisions up to 256 UTF-16 units and its
         // stored-record reader preserves arbitrary strings. Keep them exact;
-        // the separate PMV4 writer still enforces that format's 200-unit bound.
+        // the separate GSV4 writer still enforces that format's 200-unit bound.
         !key.revision.is_empty() && key.at.is_finite() && key.size < (1u64 << 53),
         "media metadata is outside host store schema"
     );
@@ -876,7 +876,7 @@ fn identity_matches(path: &Path, r: &Reference) -> Result<bool> {
     Ok(false)
 }
 /// Exact shipped `v2` rule: deduplicated 64 KiB start/middle/end samples,
-/// prefixed with `powermove-media-v2\n<size>\n`. Full BLAKE3 is separate.
+/// prefixed with `gostudio-media-v2\n<size>\n`. Full BLAKE3 is separate.
 pub fn sampled_fingerprint(path: &Path) -> Result<String> {
     let mut file = open_regular(path)?;
     let size = file.metadata()?.len();
@@ -884,7 +884,7 @@ pub fn sampled_fingerprint(path: &Path) -> Result<String> {
     let offsets = [0, (size - sample) / 2, size - sample];
     let mut seen = BTreeSet::new();
     let mut hash = Sha256::new();
-    hash.update(format!("powermove-media-v2\n{size}\n").as_bytes());
+    hash.update(format!("gostudio-media-v2\n{size}\n").as_bytes());
     let mut buffer = vec![0; sample as usize];
     for offset in offsets {
         if seen.insert(offset) {
@@ -903,7 +903,7 @@ pub fn sampled_fingerprint(path: &Path) -> Result<String> {
 /// Finds complete asset-shaped objects in JSON project/history dictionaries,
 /// including nested patch `value`s and take snapshots. It is a discovery aid,
 /// NOT an assertion of closure: references represented only by packed paths,
-/// embedded PMV media or agent artifact files must also be supplied by the host.
+/// embedded GSV media or agent artifact files must also be supplied by the host.
 /// Unknown fields remain in the original input; this function never rewrites it.
 pub fn discover_assets(value: &Value) -> Vec<Value> {
     fn walk(v: &Value, out: &mut Vec<Value>) {

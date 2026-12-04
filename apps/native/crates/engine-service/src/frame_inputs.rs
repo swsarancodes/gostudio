@@ -28,8 +28,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use pm_model::{Node, NodeKind};
-use pm_time::Rate;
+use gs_model::{Node, NodeKind};
+use gs_time::Rate;
 
 /// Root and composition fields that never change a frame: the edit log and
 /// its counter, notes, the agent's memory, export defaults and the work area.
@@ -49,15 +49,15 @@ const STRUCTURAL: [&str; 3] = ["layers", "comps", "assets"];
 
 /// One digest per frame `0..count` of `comp` (`None`: no such composition).
 pub(crate) fn frame_digests(
-    doc: &pm_model::Document,
+    doc: &gs_model::Document,
     comp: &str,
     rate: Rate,
     count: i64,
     whole: bool,
 ) -> Option<Vec<[u8; 32]>> {
-    let resolved = pm_eval::Comp::resolve(doc, comp).ok()?;
+    let resolved = gs_eval::Comp::resolve(doc, comp).ok()?;
     let (root, node) = (resolved.root(), resolved.node());
-    let mut base = blake3::Hasher::new_derive_key("powermove frame inputs v1");
+    let mut base = blake3::Hasher::new_derive_key("gostudio frame inputs v1");
     base.update(comp.as_bytes());
     let skip: Vec<&str> = BOOKKEEPING.iter().chain(&STRUCTURAL).copied().collect();
     base.update(&fields_digest(node, &skip));
@@ -67,13 +67,13 @@ pub(crate) fn frame_digests(
     let layers = resolved.layers();
     let seconds = |n: i64| {
         rate.frame_start(n).map_or(0., |t| {
-            t as f64 / pm_protocol::common::TICKS_PER_SECOND as f64
+            t as f64 / gs_protocol::common::TICKS_PER_SECOND as f64
         })
     };
     let frame = seconds(1) - seconds(0);
     // Motion-blur samples reach half the shutter each side; one frame more
     // for rounding.
-    let margin = (pm_render::motion::shutter_frames(node) / 2. + 1.) * frame;
+    let margin = (gs_render::motion::shutter_frames(node) / 2. + 1.) * frame;
     let mut reads = Reads::default();
     if whole || matches!(inputs(layers, root, &mut reads), Inputs::Whole) {
         // Every frame reads every layer, composition and asset.
@@ -89,7 +89,7 @@ pub(crate) fn frame_digests(
     let mut named = Named::new(root);
     let digests: Vec<[u8; 32]> = layers
         .iter()
-        .map(pm_model::hash::canonical_digest)
+        .map(gs_model::hash::canonical_digest)
         .collect();
     // `idx` is the layer's position among all the composition's layers:
     // a layer added, removed or moved before it changes what it draws.
@@ -165,11 +165,11 @@ struct Reach {
 }
 
 /// Expression sources compiled once each, as the renderer compiles them
-/// (`pm_render::expr::PmExprEngine`): what a frame reads is what the
+/// (`gs_render::expr::GsExprEngine`): what a frame reads is what the
 /// program's code can reach, never a guess from its text.
 #[derive(Default)]
 struct Reads {
-    sources: HashMap<pm_model::JsString, Reach>,
+    sources: HashMap<gs_model::JsString, Reach>,
 }
 impl Reads {
     /// Every `expr` in `node`'s subtree. A string that does not compile, or
@@ -197,13 +197,13 @@ impl Reads {
         }
     }
     fn expression(&mut self, value: &Node) -> Reach {
-        use pm_eval::ExpressionEngine as _;
+        use gs_eval::ExpressionEngine as _;
         const UNKNOWN: Reach = Reach {
             others: true,
             index: true,
         };
         let NodeKind::String(source) = value.kind() else {
-            return if pm_eval::node::truthy(Some(value)) {
+            return if gs_eval::node::truthy(Some(value)) {
                 UNKNOWN
             } else {
                 Reach::default()
@@ -215,7 +215,7 @@ impl Reads {
         let reach = if source.as_bytes().is_empty() {
             Reach::default()
         } else {
-            pm_render::expr::PmExprEngine
+            gs_render::expr::GsExprEngine
                 .compile(source)
                 .map_or(UNKNOWN, |compiled| {
                     let deps = compiled.dependencies();
@@ -244,16 +244,16 @@ fn fields_digest(node: &Node, skip: &[&str]) -> [u8; 32] {
         members.sort_by(|a, b| a.0.cmp(&b.0));
         for (key, value) in members {
             hash.update(key.as_bytes());
-            hash.update(&pm_model::hash::canonical_digest(value));
+            hash.update(&gs_model::hash::canonical_digest(value));
         }
     } else {
-        hash.update(&pm_model::hash::canonical_digest(node));
+        hash.update(&gs_model::hash::canonical_digest(node));
     }
     *hash.finalize().as_bytes()
 }
 
 /// Every string in `node`'s subtree.
-fn strings<'a>(node: &'a Node, out: &mut Vec<&'a pm_model::JsString>) {
+fn strings<'a>(node: &'a Node, out: &mut Vec<&'a gs_model::JsString>) {
     match node.kind() {
         NodeKind::String(s) => out.push(s),
         NodeKind::Array(items) => items.iter().for_each(|n| strings(n, out)),
@@ -440,7 +440,7 @@ impl<'a> Named<'a> {
     fn asset(&mut self, id: &str) -> Option<[u8; 32]> {
         let root = self.root;
         *self.assets.entry(id.to_owned()).or_insert_with(|| {
-            Some(pm_model::hash::canonical_digest(
+            Some(gs_model::hash::canonical_digest(
                 root.get("assets")?.get(id)?,
             ))
         })
@@ -449,15 +449,15 @@ impl<'a> Named<'a> {
 
 /// Whether `comp`, or a composition it nests (a precomp layer's, transitively),
 /// has a layer the path-traced 3D renderer draws: a 3D object, or a layer in
-/// 3D with its extrusion on (what `pm_render`'s plan sends to it). Such a
+/// 3D with its extrusion on (what `gs_render`'s plan sends to it). Such a
 /// composition keeps no frames on disk (`crate::render_cache`): a path-traced
 /// frame also depends on its render quality, its model and environment files
 /// and a material source's own clock, none of which a frame's key carries.
 /// A look at each layer's own fields, nothing more: it runs for every edit.
-pub fn draws_studio(doc: &pm_model::Document, comp: &str) -> bool {
-    use pm_eval::node::{is_str, member, truthy};
-    use pm_eval::parenting::Role3d;
-    let Ok(resolved) = pm_eval::Comp::resolve(doc, comp) else {
+pub fn draws_studio(doc: &gs_model::Document, comp: &str) -> bool {
+    use gs_eval::node::{is_str, member, truthy};
+    use gs_eval::parenting::Role3d;
+    let Ok(resolved) = gs_eval::Comp::resolve(doc, comp) else {
         return false;
     };
     let comps = resolved.root().get("comps");
@@ -494,22 +494,22 @@ pub fn draws_studio(doc: &pm_model::Document, comp: &str) -> bool {
 /// paired cuts are left to the render plan.
 #[derive(Default)]
 pub(crate) struct StudioActivity {
-    rate: Option<pm_model::ingest::IngestRate>,
+    rate: Option<gs_model::ingest::IngestRate>,
     spans: Vec<(f64, f64)>,
     dynamic: bool,
 }
 
 impl StudioActivity {
-    pub(crate) fn new(doc: &pm_model::Document, composition: &str) -> Self {
-        use pm_eval::node::{is_str, member, number, truthy};
-        use pm_eval::parenting::Role3d;
-        let Ok(comp) = pm_eval::Comp::resolve(doc, composition) else {
+    pub(crate) fn new(doc: &gs_model::Document, composition: &str) -> Self {
+        use gs_eval::node::{is_str, member, number, truthy};
+        use gs_eval::parenting::Role3d;
+        let Ok(comp) = gs_eval::Comp::resolve(doc, composition) else {
             return Self::default();
         };
         let layers = comp.layers();
         let matte_ids: BTreeSet<_> = layers
             .iter()
-            .filter_map(|layer| pm_eval::node::string(layer.get("matteSource")))
+            .filter_map(|layer| gs_eval::node::string(layer.get("matteSource")))
             .collect();
         let mut activity = Self {
             rate: comp.rate(),
@@ -519,7 +519,7 @@ impl StudioActivity {
         for layer in layers {
             let d = member(Some(layer), "d");
             let on = layer.get("on");
-            let matte = pm_eval::node::string(layer.get("id"))
+            let matte = gs_eval::node::string(layer.get("id"))
                 .is_some_and(|id| matte_ids.contains(&id));
             if !truthy(on) && !matte {
                 continue;
@@ -546,8 +546,8 @@ impl StudioActivity {
             };
             if dur > 0. {
                 let shutter = if matte || truthy(layer.get("mblur")) {
-                    pm_render::motion::shutter_frames(comp.node()).abs()
-                        / (2. * pm_render::motion::level_fps(&comp))
+                    gs_render::motion::shutter_frames(comp.node()).abs()
+                        / (2. * gs_render::motion::level_fps(&comp))
                 } else {
                     0.
                 };
@@ -563,7 +563,7 @@ impl StudioActivity {
             return true;
         }
         let time = self.rate.map_or_else(
-            || pm_time::seconds_from_ticks(ticks),
+            || gs_time::seconds_from_ticks(ticks),
             |rate| rate.seconds_of(ticks),
         );
         self.spans.iter().any(|&(from, to)| from <= time && time <= to)
@@ -577,7 +577,7 @@ fn string(node: &Node) -> Option<String> {
     }
 }
 
-/// Layer types `pm_render`'s plan never draws from a still, video or
+/// Layer types `gs_render`'s plan never draws from a still, video or
 /// image-sequence file: their draws are vectors, text, solids, shaders, 3D
 /// objects or nothing. (`precomp` is followed into its composition.)
 const NO_FILE_MEDIA: [&str; 10] = [
@@ -595,7 +595,7 @@ const NO_FILE_MEDIA: [&str; 10] = [
 
 /// Whether `comp`, or a composition it nests (a precomp layer's, transitively),
 /// has a layer drawn from a still, a video or an image sequence: the only
-/// sources `pm_render::Renderer::prepare_media` warms ahead of the playhead
+/// sources `gs_render::Renderer::prepare_media` warms ahead of the playhead
 /// (its plan's `Source::Image` and `Source::Video` draws, which only `image`
 /// and `video` layers make). Without one, that look-ahead builds a whole
 /// plan to find nothing.
@@ -604,9 +604,9 @@ const NO_FILE_MEDIA: [&str; 10] = [
 /// or visibility, the project's media table is not (an asset no layer draws
 /// is never prepared), and a layer of any type not known to draw no file, or
 /// a composition that does not resolve, counts as media.
-pub fn draws_visual_media(doc: &pm_model::Document, comp: &str) -> bool {
-    use pm_eval::node::{array, member};
-    let Ok(resolved) = pm_eval::Comp::resolve(doc, comp) else {
+pub fn draws_visual_media(doc: &gs_model::Document, comp: &str) -> bool {
+    use gs_eval::node::{array, member};
+    let Ok(resolved) = gs_eval::Comp::resolve(doc, comp) else {
         return true;
     };
     let comps = resolved.root().get("comps");
@@ -616,7 +616,7 @@ pub fn draws_visual_media(doc: &pm_model::Document, comp: &str) -> bool {
         comps
             .and_then(|comps| comps.get(id))
             .and_then(|nested| array(member(Some(nested), "layers")))
-            .or_else(|| pm_eval::Comp::resolve(doc, id).ok().map(|c| c.layers()))
+            .or_else(|| gs_eval::Comp::resolve(doc, id).ok().map(|c| c.layers()))
     };
     let first = resolved.layers();
     // Layer arrays already queued: a precomp cycle is walked once.
@@ -655,7 +655,7 @@ pub(crate) struct VisualMediaCache {
     /// document can take its address while this is kept), its revision, the
     /// scene's content identity, the composition, and the answer.
     known: Option<(
-        std::sync::Weak<pm_model::Document>,
+        std::sync::Weak<gs_model::Document>,
         u64,
         u64,
         String,
@@ -669,7 +669,7 @@ pub(crate) struct VisualMediaCache {
 impl VisualMediaCache {
     pub(crate) fn get(
         &mut self,
-        doc: &std::sync::Arc<pm_model::Document>,
+        doc: &std::sync::Arc<gs_model::Document>,
         content: u64,
         comp: &str,
     ) -> bool {
@@ -717,8 +717,8 @@ mod tests {
             "p": {"opacity": {"v": 100}}})
     }
     fn studio(project: &serde_json::Value) -> bool {
-        let parsed = pm_model::json::parse(&project.to_string()).unwrap();
-        draws_studio(&pm_model::Document::new(Some(parsed), 1), ROOT)
+        let parsed = gs_model::json::parse(&project.to_string()).unwrap();
+        draws_studio(&gs_model::Document::new(Some(parsed), 1), ROOT)
     }
     #[test]
     fn a_composition_the_path_tracer_draws_is_found_through_nesting() {
@@ -726,10 +726,10 @@ mod tests {
         assert!(!studio(&flat));
         // A light or a camera alone draws nothing; an object does.
         let mut lit = flat.clone();
-        lit["layers"][0]["d"] = serde_json::json!({"definition": "powermove.3d.light"});
+        lit["layers"][0]["d"] = serde_json::json!({"definition": "gostudio.3d.light"});
         assert!(!studio(&lit));
         let mut object = flat.clone();
-        object["layers"][0]["d"] = serde_json::json!({"definition": "powermove.3d.object"});
+        object["layers"][0]["d"] = serde_json::json!({"definition": "gostudio.3d.object"});
         assert!(studio(&object));
         // Extruded text or a shape, only while it is a 3D layer.
         let mut extruded = flat.clone();
@@ -743,17 +743,17 @@ mod tests {
         ]));
         assert!(!studio(&nested));
         nested["comps"]["Cpre"]["layers"][0]["d"] =
-            serde_json::json!({"definition": "powermove.3d.object"});
+            serde_json::json!({"definition": "gostudio.3d.object"});
         assert!(studio(&nested));
         // A composition nothing names does not.
         let mut apart = flat;
         apart["comps"]["Cpre"]["layers"][0]["d"] =
-            serde_json::json!({"definition": "powermove.3d.object"});
+            serde_json::json!({"definition": "gostudio.3d.object"});
         assert!(!studio(&apart));
     }
     fn digests(project: &serde_json::Value, whole: bool) -> Vec<[u8; 32]> {
-        let parsed = pm_model::json::parse(&project.to_string()).unwrap();
-        let doc = pm_model::Document::new(Some(parsed), 1);
+        let parsed = gs_model::json::parse(&project.to_string()).unwrap();
+        let doc = gs_model::Document::new(Some(parsed), 1);
         frame_digests(&doc, ROOT, Rate::FPS_30, 120, whole).unwrap()
     }
     /// Frames whose digest differs between two documents.
@@ -968,7 +968,7 @@ mod visual_media_tests {
     fn comp(id: &str, layers: Value) -> Value {
         json!({"id": id, "name": id, "w": 100, "h": 100, "fps": 30, "dur": 4, "layers": layers})
     }
-    /// Every layer type that draws no file, as `launch.pmv`'s `Main` has them.
+    /// Every layer type that draws no file, as `launch.gsv`'s `Main` has them.
     fn no_media_layers() -> Value {
         let mut group = layer("Lgroup", "group");
         group["d"] = json!({});
@@ -1019,9 +1019,9 @@ mod visual_media_tests {
             "layers": layers,
         })
     }
-    fn doc(project: &Value, revision: u64) -> pm_model::Document {
-        let parsed = pm_model::json::parse(&project.to_string()).unwrap();
-        pm_model::Document::new(Some(parsed), revision)
+    fn doc(project: &Value, revision: u64) -> gs_model::Document {
+        let parsed = gs_model::json::parse(&project.to_string()).unwrap();
+        gs_model::Document::new(Some(parsed), revision)
     }
     fn visual(project: &Value, comp: &str) -> bool {
         draws_visual_media(&doc(project, 1), comp)
@@ -1033,7 +1033,7 @@ mod visual_media_tests {
         // The media table holds a still and a video, and other compositions
         // draw them; this one does not.
         assert!(!visual(&p, ROOT));
-        // `launch.pmv`: Main is not the open composition and has no file
+        // `launch.gsv`: Main is not the open composition and has no file
         // media layer, while the open one does.
         let main = comp("Cmain", no_media_layers());
         let p = project(json!([media("Limg", "image", "Aimg")]), &[("Cmain", main)]);

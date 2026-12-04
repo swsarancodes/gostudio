@@ -137,7 +137,7 @@ test("page lifecycle fences generations, retires pending reads, and keeps backgr
     ).toThrow("already connected");
     const input = h.shim.document.createElement("input");
     input.addEventListener("input", () => {
-      realm.PM.proj.name = input.value;
+      realm.GS.proj.name = input.value;
     });
     h.shim.document.body.append(input);
     await h.settle();
@@ -176,7 +176,7 @@ test("page lifecycle fences generations, retires pending reads, and keeps backgr
       }),
     ).toBe(false);
     realm.history.do("logic survives the page", () => {
-      realm.PM.proj.name = "kept";
+      realm.GS.proj.name = "kept";
     });
     expect(host.state.document.name).toBe("kept");
     h.shim.dispose();

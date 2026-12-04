@@ -3,7 +3,7 @@
 Rows S005 S017 S018 S019. Grammar: [README](README.md) §1–4. Ports
 `R/legacy/ui/projects.ts`, `R/legacy/core/projects.ts`,
 `R/legacy/ui/project-settings.ts` `createNewProjectForm`. Model:
-the app's `project_library` over the `pm-kernel` library store; vocabulary from
+the app's `project_library` over the `gs-kernel` library store; vocabulary from
 reviews/na-cloud-services.md (Move to
 Trash, Put Back, Recently Deleted).
 
@@ -91,7 +91,7 @@ alert (README §4) on the same window, sheet stays open.
 |---|---|---|
 | Move to Trash | Alert (shipped confirmation kept — v1.2.0 wins on behaviour) | message `Move “{name}” to the Trash?` · informative `You can put it back from Recently Deleted.` · buttons `Move to Trash` (default) · `Cancel`. Afterwards Edit ▸ Undo Move to Trash (⌘Z) in the Library window also puts it back. |
 | Put Back | No confirmation | returns to its previous place. |
-| Delete Immediately… | Alert, **critical** | message `Delete “{name}” immediately?` informative `The project is archived in Powermove’s storage and can’t be opened from the Library again.` buttons `Cancel` (default) · `Delete` (destructive). |
+| Delete Immediately… | Alert, **critical** | message `Delete “{name}” immediately?` informative `The project is archived in goStudio’s storage and can’t be opened from the Library again.` buttons `Cancel` (default) · `Delete` (destructive). |
 | Open project moved to Trash elsewhere | Subtitle + alert | its window stays open; subtitle `In Trash`; first save asks via alert `“{name}” is in the Trash.` buttons `Put Back and Save` (default) · `Save As…` · `Cancel`. |
 
 N4: `Delete Immediately` archives (`ArchiveReason`), never removes bytes; the

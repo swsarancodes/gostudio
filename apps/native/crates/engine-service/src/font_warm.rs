@@ -3,10 +3,10 @@
 //!
 //! A text layer whose faces the registry has not answered yet costs the
 //! first frame that lays it out a round trip to the main thread's font
-//! service (`pm_text::host`), and the service's first answer for a family
+//! service (`gs_text::host`), and the service's first answer for a family
 //! can be long: a variable source (`fontAxis.*`) is found by scanning the
-//! installed fonts, and its file is read and registered. In `launch.pmv`
-//! that is `Geist Width` (`Text edit · Powermove → Text`), about 0.55 s,
+//! installed fonts, and its file is read and registered. In `launch.gsv`
+//! that is `Geist Width` (`Text edit · goStudio → Text`), about 0.55 s,
 //! first met at 13.733 s while playing. The registry keeps every answer it
 //! gives (`CoreTextRegistry`: families, variable sources, files, fallback
 //! manifests), so the same questions asked earlier leave that frame a
@@ -19,7 +19,7 @@
 //! show (each font property's static value and keyframe values, and the
 //! range styles over them) with the renderer's own level 1 layout
 //! (`CompatMeasure` over a [`BrokerResolver`] on the renderer's broker,
-//! as `pm_render::text::host::EngineFonts`). The layout asks exactly the
+//! as `gs_render::text::host::EngineFonts`). The layout asks exactly the
 //! questions a frame's layout asks; the answers are the registry's either
 //! way, so pictures and exports do not change.
 //!
@@ -33,11 +33,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use pm_eval::node::{array, member};
-use pm_eval::text_measure::CompatMeasure;
-use pm_model::{Node, NodeKind};
-use pm_text::compat::TextContent;
-use pm_text::host::{BrokerResolver, FontBroker, FontHealth};
+use gs_eval::node::{array, member};
+use gs_eval::text_measure::CompatMeasure;
+use gs_model::{Node, NodeKind};
+use gs_text::compat::TextContent;
+use gs_text::host::{BrokerResolver, FontBroker, FontHealth};
 
 /// Most distinct text contents warmed for one composition tree.
 const MAX_CONTENTS: usize = 4096;
@@ -63,7 +63,7 @@ fn font_key(key: &str) -> bool {
 }
 
 /// One text content to lay out ahead: what a text layer's resolved content
-/// reads as (`pm_eval::text_geom::text_content`), font keys only.
+/// reads as (`gs_eval::text_geom::text_content`), font keys only.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WarmText {
     pub(crate) content: TextContent,
@@ -74,8 +74,8 @@ pub(crate) struct WarmText {
 }
 
 /// The distinct text contents of `comp`'s tree, earliest first.
-pub(crate) fn text_contents(doc: &pm_model::Document, comp: &str) -> Vec<WarmText> {
-    let Ok(resolved) = pm_eval::Comp::resolve(doc, comp) else {
+pub(crate) fn text_contents(doc: &gs_model::Document, comp: &str) -> Vec<WarmText> {
+    let Ok(resolved) = gs_eval::Comp::resolve(doc, comp) else {
         return Vec::new();
     };
     let comps = resolved.root().get("comps");
@@ -85,7 +85,7 @@ pub(crate) fn text_contents(doc: &pm_model::Document, comp: &str) -> Vec<WarmTex
         comps
             .and_then(|comps| comps.get(id))
             .and_then(|nested| array(member(Some(nested), "layers")))
-            .or_else(|| pm_eval::Comp::resolve(doc, id).ok().map(|c| c.layers()))
+            .or_else(|| gs_eval::Comp::resolve(doc, id).ok().map(|c| c.layers()))
     };
     let first = resolved.layers();
     // Layer arrays already queued: a precomp cycle is walked once.
@@ -96,10 +96,10 @@ pub(crate) fn text_contents(doc: &pm_model::Document, comp: &str) -> Vec<WarmTex
     let mut variants = Vec::new();
     'walk: while let Some((layers, offset)) = stack.pop() {
         for layer in layers {
-            let from = pm_eval::node::to_number(member(Some(layer), "from"));
+            let from = gs_eval::node::to_number(member(Some(layer), "from"));
             let start = offset + if from.is_finite() { from } else { 0.0 };
             let ty =
-                pm_eval::node::string(member(Some(layer), "type")).map(|t| t.to_string_lossy());
+                gs_eval::node::string(member(Some(layer), "type")).map(|t| t.to_string_lossy());
             match ty.as_deref() {
                 Some("text") => {
                     variants.clear();
@@ -122,7 +122,7 @@ pub(crate) fn text_contents(doc: &pm_model::Document, comp: &str) -> Vec<WarmTex
                 }
                 Some("precomp") => {
                     if let Some(nested) = member(member(Some(layer), "d"), "comp")
-                        .and_then(|id| pm_eval::node::string(Some(id)))
+                        .and_then(|id| gs_eval::node::string(Some(id)))
                         .and_then(|id| layers_of(id.to_string_lossy().as_str()))
                         && !seen.contains(&nested.as_ptr())
                     {
@@ -276,7 +276,7 @@ fn content(object: serde_json::Map<String, serde_json::Value>) -> TextContent {
     content
 }
 
-/// A node as JSON (as `pm_render::text`'s).
+/// A node as JSON (as `gs_render::text`'s).
 fn node_json(node: &Node) -> serde_json::Value {
     match node.kind() {
         NodeKind::Null => serde_json::Value::Null,
@@ -299,7 +299,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// A scene to warm.
 struct Job {
-    doc: Arc<pm_model::Document>,
+    doc: Arc<gs_model::Document>,
     comp: String,
     broker: FontBroker,
     generation: u64,
@@ -492,9 +492,9 @@ impl FontWarmer {
     /// when it was handed over.
     pub(crate) fn request(
         &mut self,
-        doc: &Arc<pm_model::Document>,
+        doc: &Arc<gs_model::Document>,
         comp: &str,
-        fonts: &pm_render::text::host::RenderFonts,
+        fonts: &gs_render::text::host::RenderFonts,
         edition: u64,
     ) -> bool {
         let generation = fonts.generation();
@@ -512,7 +512,7 @@ impl FontWarmer {
             let shared = self.shared.clone();
             let timeout = self.timeout;
             let spawned = std::thread::Builder::new()
-                .name("pm-font-warm".into())
+                .name("gs-font-warm".into())
                 .spawn(move || run(shared, timeout));
             if spawned.is_err() {
                 // No thread, no warming: frames ask as before.
@@ -567,9 +567,9 @@ impl Drop for FontWarmer {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use pm_text::answers::{Answers, Query, answer_batch};
-    use pm_text::font::{FaceFacts, FaceId, FaceInfo, FontBytes, FontDesc, FontResolver};
-    use pm_text::host::FontSource;
+    use gs_text::answers::{Answers, Query, answer_batch};
+    use gs_text::font::{FaceFacts, FaceId, FaceInfo, FontBytes, FontDesc, FontResolver};
+    use gs_text::host::FontSource;
     use serde_json::{Value, json};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Instant;
@@ -604,11 +604,11 @@ pub(crate) mod tests {
             "assets": {}, "comps": comps, "layers": layers,
         })
     }
-    fn doc(project: &Value) -> Arc<pm_model::Document> {
-        let parsed = pm_model::json::parse(&project.to_string()).unwrap();
-        Arc::new(pm_model::Document::new(Some(parsed), 1))
+    fn doc(project: &Value) -> Arc<gs_model::Document> {
+        let parsed = gs_model::json::parse(&project.to_string()).unwrap();
+        Arc::new(gs_model::Document::new(Some(parsed), 1))
     }
-    /// `launch.pmv`'s `Word` layer: `Geist Width` on its `wdth` axis, the
+    /// `launch.gsv`'s `Word` layer: `Geist Width` on its `wdth` axis, the
     /// text typed in by hold keyframes, its box animated.
     fn word(from: f64) -> Value {
         text(
@@ -619,7 +619,7 @@ pub(crate) mod tests {
                 "boxHeight": keyed(json!(0), &[]), "boxWidth": keyed(json!(0), &[]),
                 "font": "Geist Width", "fontAxis.wdth": 89, "italic": false,
                 "leading": 1.2208, "size": 147, "tracking": 0, "weight": 420,
-                "text": keyed(json!("Powermove"), &[json!(""), json!("T"), json!("Te"), json!("Text")]),
+                "text": keyed(json!("goStudio"), &[json!(""), json!("T"), json!("Te"), json!("Text")]),
             }),
         )
     }
@@ -705,7 +705,7 @@ pub(crate) mod tests {
             (s("Nested"), Some(300.), "N".to_owned(), 2.5),
             (s("Nested"), Some(700.), "N".to_owned(), 2.5),
         ];
-        for t in ["Powermove", "", "T", "Te", "Text"] {
+        for t in ["goStudio", "", "T", "Te", "Text"] {
             expected.push((s("Geist Width"), Some(420.), t.to_owned(), 100.));
         }
         expected.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
@@ -799,7 +799,7 @@ pub(crate) mod tests {
     fn registry() -> Arc<Mutex<Registry>> {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../../engine/crates/pm-text/tests/fixtures/Geist-Variable.ttf"
+            "/../../../../engine/crates/gs-text/tests/fixtures/Geist-Variable.ttf"
         );
         let bytes = FontBytes::new(std::fs::read(path).expect("the Geist fixture"));
         let facts = FaceFacts::of(bytes.as_slice(), 0);
@@ -839,7 +839,7 @@ pub(crate) mod tests {
                 while !stop.load(Ordering::Acquire) {
                     let asks = broker.take_asks();
                     if !asks.is_empty() {
-                        pm_text::host::serve(&mut *lock(&registry), asks);
+                        gs_text::host::serve(&mut *lock(&registry), asks);
                     }
                     std::thread::sleep(Duration::from_millis(1));
                 }
@@ -849,7 +849,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn with_test_fonts<T>(
-        test: impl FnOnce(pm_render::text::host::RenderFonts) -> T,
+        test: impl FnOnce(gs_render::text::host::RenderFonts) -> T,
     ) -> T {
         struct Pump(Arc<AtomicBool>, Option<std::thread::JoinHandle<()>>);
         impl Drop for Pump {
@@ -859,7 +859,7 @@ pub(crate) mod tests {
             }
         }
 
-        use pm_render::text::host::RenderFonts;
+        use gs_render::text::host::RenderFonts;
         let broker = FontBroker::new();
         let (stop, thread) = serve(&broker, &registry());
         let _pump = Pump(stop, Some(thread));
@@ -884,7 +884,7 @@ pub(crate) mod tests {
             "align": "center", "animators": [], "color": "#000000",
             "boxHeight": 0, "boxWidth": 0, "font": "Geist Width", "fontAxis.wdth": 89,
             "italic": false, "leading": 1.2208, "size": 147, "tracking": 0,
-            "weight": 420, "text": "Powermove",
+            "weight": 420, "text": "goStudio",
         }))
     }
 
@@ -893,7 +893,7 @@ pub(crate) mod tests {
         let registry = registry();
         let broker = FontBroker::new();
         let (stop, pump) = serve(&broker, &registry);
-        let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+        let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
         let mut warmer = FontWarmer::default();
         // The word starts far after the frame drawn first.
         let first = doc(&project(json!([word(13.733)]), &[]));
@@ -901,7 +901,7 @@ pub(crate) mod tests {
         wait_for(&warmer, 1);
         {
             let registry = lock(&registry);
-            let desc = pm_text::compat::canvas::canvas_font(&resolved_word(), None).desc;
+            let desc = gs_text::compat::canvas::canvas_font(&resolved_word(), None).desc;
             for q in [
                 Query::variable("Geist Width"),
                 Query::family("Geist Width", &desc),
@@ -951,7 +951,7 @@ pub(crate) mod tests {
         let registry = registry();
         let broker = FontBroker::new();
         let (stop, pump) = serve(&broker, &registry);
-        let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+        let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
         let mut warmer = FontWarmer::default();
         let first = doc(&project(json!([word(0.0)]), &[]));
         assert!(warmer.request(&first, ROOT, &fonts, first.edition()));
@@ -970,7 +970,7 @@ pub(crate) mod tests {
         let second = doc(&project(json!([word(0.0), bold]), &[]));
         assert!(warmer.request(&second, ROOT, &fonts, second.edition()));
         wait_for(&warmer, 2);
-        let desc = pm_text::compat::canvas::canvas_font(
+        let desc = gs_text::compat::canvas::canvas_font(
             &TextContent::from_json(&json!({"font": "Geist", "weight": 700, "size": 40})),
             None,
         )
@@ -1012,7 +1012,7 @@ pub(crate) mod tests {
         let broker = FontBroker::new();
         // Asks are queued and never taken up.
         broker.set_wake(Arc::new(|| {}));
-        let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+        let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
         let mut warmer = FontWarmer::with_timeout(Duration::from_millis(100));
         let first = doc(&project(json!([word(0.0)]), &[]));
         assert!(warmer.request(&first, ROOT, &fonts, first.edition()));

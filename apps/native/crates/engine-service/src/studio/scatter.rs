@@ -1,6 +1,6 @@
 //! Seeded world-surface placements reuse resident prototype meshes and palettes.
 use super::*;
-use pm_studio3d_engine::{
+use gs_studio3d_engine::{
     nature::select_lod,
     scatter::{Instance, Scatter},
     scene::Object,
@@ -8,11 +8,11 @@ use pm_studio3d_engine::{
 
 pub(super) fn apply(
     source: &DocumentSource,
-    r: &pm_scene3d::service::ResolvedScene,
+    r: &gs_scene3d::service::ResolvedScene,
     scene: &Scene,
     instances: &mut Vec<MeshInstance>,
     composition: &str,
-    failures: &mut Vec<pm_render::LayerFailure>,
+    failures: &mut Vec<gs_render::LayerFailure>,
 ) -> Result<(), String> {
     let objects = r.scene["objects"]
         .as_array()
@@ -171,7 +171,7 @@ pub(super) fn apply(
                         basis[i] -= root[i];
                     }
                     instance.world = Transform(
-                        pm_scene3d::render::gltf::math::multiply(&world, &basis).map(|v| v as f32),
+                        gs_scene3d::render::gltf::math::multiply(&world, &basis).map(|v| v as f32),
                     );
                     scattered.push(instance);
                 }
@@ -183,7 +183,7 @@ pub(super) fn apply(
         })();
         if let Err(message) = result {
             scattered.truncate(checkpoint);
-            failures.push(pm_render::LayerFailure {
+            failures.push(gs_render::LayerFailure {
                 composition: composition.into(),
                 layer: id.into(),
                 message,

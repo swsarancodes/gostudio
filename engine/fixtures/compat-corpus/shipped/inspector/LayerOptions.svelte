@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { MATTE_MODES, validMatteSource } from 'powermove';
+  import { MATTE_MODES, validMatteSource } from 'gostudio';
   import AnimatedRow from './AnimatedRow.svelte';
-  import { isProperty } from 'powermove';
+  import { isProperty } from 'gostudio';
   import { inspectorContext, type EditBinding, type SelectOption } from './context';
 
   const { api, doc, transport, sel, mixed } = inspectorContext();

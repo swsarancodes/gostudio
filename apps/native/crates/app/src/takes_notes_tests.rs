@@ -1,12 +1,12 @@
 //! Takes and Notes against a real kernel actor with a library attached: the
 //! same worker functions the panels run.
 use crate::{notes_panel, takes_panel};
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, HistoryCall, KernelActor, KernelConfig, OpenSource, Request,
     persistence::DiskFormat,
     session::{ShellCall, ShellReply},
 };
-use pm_services::surface_backing::{
+use gs_services::surface_backing::{
     Session,
     projects::{NoteWrite, NotesHost},
 };
@@ -22,7 +22,7 @@ fn actor(profile: &std::path::Path) -> KernelActor {
         })
         .wait();
     assert!(matches!(attached, Some(Ok(ShellReply::Library(_)))));
-    let project = pm_model::json::parse(
+    let project = gs_model::json::parse(
         r##"{"id":"doc-1","name":"Synthetic","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
     )
     .unwrap();
@@ -37,7 +37,7 @@ fn actor(profile: &std::path::Path) -> KernelActor {
 fn notes(actor: &KernelActor) -> String {
     notes_panel::published_notes(&actor.handle().published("synthetic").unwrap())
 }
-fn write_notes(actor: &KernelActor, expected: &str, text: &str) -> pm_services::Result<()> {
+fn write_notes(actor: &KernelActor, expected: &str, text: &str) -> gs_services::Result<()> {
     let p = actor.handle().published("synthetic").unwrap();
     notes_panel::Kernel(&actor.handle()).persist(&NoteWrite {
         ticket: test_ticket(),
@@ -49,9 +49,9 @@ fn write_notes(actor: &KernelActor, expected: &str, text: &str) -> pm_services::
         text: text.into(),
     })
 }
-fn test_ticket() -> pm_services::surface_backing::Ticket {
+fn test_ticket() -> gs_services::surface_backing::Ticket {
     // A ticket only names a write; any fresh one does.
-    let mut notes = pm_services::surface_backing::projects::Notes::default();
+    let mut notes = gs_services::surface_backing::projects::Notes::default();
     let session = Session {
         project: "t".into(),
         incarnation: 1,
@@ -149,12 +149,12 @@ fn parity_save_take_command_saves_without_loading_panel() {
     let kernel = actor.handle();
     let p = kernel.published("synthetic").unwrap();
     assert!(
-        pm_shell::keyboard::shipped()
+        gs_shell::keyboard::shipped()
             .iter()
             .any(|b| b.command == "native.saveTake" && b.chord.is_empty())
     );
     assert!(
-        pm_shell::menu::palette_rows()
+        gs_shell::menu::palette_rows()
             .iter()
             .any(|(_, command, label)| command == "native.saveTake" && label == "Save Take")
     );

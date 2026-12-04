@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     Automation, McpSession, Result,
     export_jobs::{ExportJobs, Progress},
     services::{ExportChild, VideoExportRequest},
@@ -44,7 +44,7 @@ impl Child {
     }
 }
 impl ExportChild for Child {
-    fn video(&self, r: &VideoExportRequest) -> Result<pm_mcp::services::VideoDelivered> {
+    fn video(&self, r: &VideoExportRequest) -> Result<gs_mcp::services::VideoDelivered> {
         self.calls.lock().unwrap().push(r.clone());
         self.gate.wait();
         fs::create_dir_all(&r.directory)?;
@@ -76,7 +76,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new(progress: bool) -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-export-job"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-export-job"));
         fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let mut host = Automation::new(root.join("profile"), root.join("exports")).unwrap();
@@ -252,7 +252,7 @@ fn deadline_error_keeps_pending_worker_visible_to_drain_without_claiming_cancell
         s.dispatch("export_video", &json!({}))
             .unwrap_err()
             .message
-            .starts_with("Powermove timed out while running __mcp_export_video.")
+            .starts_with("goStudio timed out while running __mcp_export_video.")
     );
     let jobs = f.host.lock().unwrap().export_jobs.clone();
     assert!(jobs.drain(Duration::ZERO).is_err());
@@ -264,7 +264,7 @@ fn deadline_error_keeps_pending_worker_visible_to_drain_without_claiming_cancell
 /// composition's size.
 #[test]
 fn an_output_size_takes_scale_custom_with_both_dimensions() {
-    use pm_mcp::services::VideoOptions;
+    use gs_mcp::services::VideoOptions;
     for args in [
         json!({"width": 1280, "height": 720}),
         json!({"width": 1280}),

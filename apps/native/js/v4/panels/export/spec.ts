@@ -9,7 +9,7 @@ export const kinds = [
 export const descriptions: Record<Kind, string> = {
   video: "MP4, WebM or ProRes for delivery and editing.",
   images: "A single frame, or every frame as a PNG sequence.",
-  project: "An editable .pmv with every layer and its media.",
+  project: "An editable .gsv with every layer and its media.",
 };
 export const formats: { v: Format; label: string }[] = [
   { v: "prores", label: "QuickTime · ProRes" },
@@ -17,7 +17,7 @@ export const formats: { v: Format; label: string }[] = [
   { v: "webm", label: "WebM · VP9" },
   { v: "png", label: "PNG sequence" },
   { v: "still", label: "Still frame (PNG)" },
-  { v: "json", label: "Project file (.pmv)" },
+  { v: "json", label: "Project file (.gsv)" },
 ];
 export const kindOf = (format: Format): Kind =>
   format === "json"
@@ -130,7 +130,7 @@ export const extensions: Record<Format, string> = {
   webm: "webm",
   png: "png",
   still: "png",
-  json: "pmv",
+  json: "gsv",
 };
 export const rates = [
   { v: 24000 / 1001, label: "23.976 fps" },

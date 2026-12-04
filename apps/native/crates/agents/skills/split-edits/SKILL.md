@@ -5,7 +5,7 @@ description: J and L cuts: the next voice leads into its shot, or a line carries
 
 # Split edits (J and L cuts)
 
-Not built yet in Powermove: there is no call that offsets a join's sound from its picture (`pm.timeline.ljCut` is a placeholder). Tell the person so, and don't fake one by duplicating clips. What follows is the taste for when it lands.
+Not built yet in goStudio: there is no call that offsets a join's sound from its picture (`gs.timeline.ljCut` is a placeholder). Tell the person so, and don't fake one by duplicating clips. What follows is the taste for when it lands.
 
 ## Where it helps
 - Between two people talking, or two angles of an interview: the next speaker's voice leads into their shot (J), or a line finishes over the listener's face (L).
@@ -25,4 +25,4 @@ Not built yet in Powermove: there is no call that offsets a join's sound from it
 - Use them where they help: a whole edit of split joins blurs every change of shot.
 
 ## Until it is built
-- Audio on its own layer (`pm.timeline.separateAudio(clip)`) can be trimmed with `pm.timeline.trim` to lead or trail the picture by hand; check with `pm.review()` that no word is cut.
+- Audio on its own layer (`gs.timeline.separateAudio(clip)`) can be trimmed with `gs.timeline.trim` to lead or trail the picture by hand; check with `gs.review()` that no word is cut.

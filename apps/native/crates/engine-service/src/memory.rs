@@ -22,7 +22,7 @@ pub struct CacheUsage {
     pub binding_bytes: u64,
     /// Metal-device allocation, including work in flight; overlaps caches.
     pub gpu_allocated_bytes: u64,
-    /// PM_SCRUB_EXTRA_MIB: the scrub allowance currently borrowed on top of
+    /// GS_SCRUB_EXTRA_MIB: the scrub allowance currently borrowed on top of
     /// the grant (0 outside drags).
     pub scrub_extra_bytes: u64,
     /// Times a closed document's caches, programs and override answers were
@@ -67,7 +67,7 @@ pub fn phys_footprint() -> Option<u64> {
     None
 }
 
-pub use pm_memory::{
+pub use gs_memory::{
     Pressure, Registration, budget, bytes, pressure, pressure_relief, set_allocator_relief,
     simulate_pressure, usage,
 };

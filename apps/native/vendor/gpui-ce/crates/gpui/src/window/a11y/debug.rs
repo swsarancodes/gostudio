@@ -66,7 +66,7 @@ pub(crate) struct A11yDebug {
 }
 
 impl A11yDebug {
-    /// Keeps the frame's whole tree. Powermove P-A11Y-CACHE: it is also the
+    /// Keeps the frame's whole tree. goStudio P-A11Y-CACHE: it is also the
     /// tree the next frame's reused views replay their nodes from.
     pub(crate) fn capture(
         &mut self,

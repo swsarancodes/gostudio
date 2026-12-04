@@ -1,7 +1,7 @@
 //! Shared, strict media timing for the pro commands. No runtime/media IO.
 use super::{Cx, channels, values};
 use crate::CommandError;
-use pm_model::Value;
+use gs_model::Value;
 
 pub(super) const EPS: f64 = 1e-8;
 pub(super) fn invalid(message: &str) -> CommandError {

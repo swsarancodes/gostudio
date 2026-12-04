@@ -1,6 +1,6 @@
 //! Synthetic native portion of EXT-RASTER-1. Release builds only for timing.
 //! No V8 is linked: JS and whole production path stay explicitly unmeasured.
-use pm_recorder::*;
+use gs_recorder::*;
 use std::{hint::black_box, time::Instant};
 fn p95(v: &mut [f64]) -> f64 {
     v.sort_by(f64::total_cmp);

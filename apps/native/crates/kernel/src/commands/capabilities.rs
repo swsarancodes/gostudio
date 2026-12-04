@@ -3,7 +3,7 @@
 //! real layer and property changes as one Undo step.
 use std::collections::HashMap;
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::content::ContentCommand;
 use super::layers::{LAYER_TYPES, LayerCommand, LayerPatch, ParentChange};
@@ -186,7 +186,7 @@ fn sanitize(raw: &Value) -> Option<Transform> {
             if text.len() > MAX_SOURCE {
                 return None;
             }
-            parsed = pm_model::json::parse(text).ok()?;
+            parsed = gs_model::json::parse(text).ok()?;
             &parsed
         }
         None => raw,
@@ -230,7 +230,7 @@ fn sanitize(raw: &Value) -> Option<Transform> {
         scope,
         types,
         order: sanitize_order(source.get("order")),
-        seed: clean_text(source.get("seed"), "powermove", 80),
+        seed: clean_text(source.get("seed"), "gostudio", 80),
         edits,
     })
 }
@@ -241,7 +241,7 @@ fn number(value: &Value) -> f64 {
         Value::Null => 0.,
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Number(n) => *n,
-        Value::String(s) => pm_model::json::string_to_number(&s.to_string_lossy()),
+        Value::String(s) => gs_model::json::string_to_number(&s.to_string_lossy()),
         _ => f64::NAN,
     }
 }

@@ -1,4 +1,4 @@
-use pm_studio3d_engine::{gpu::Renderer, math::v3, scene::Material, swatch};
+use gs_studio3d_engine::{gpu::Renderer, math::v3, scene::Material, swatch};
 #[test]
 fn swatches_render_material_content_and_refuse_unresolved_screens() {
     let mut renderer = Renderer::new(swatch::SIZE, swatch::SIZE).expect("Metal or Vulkan required");

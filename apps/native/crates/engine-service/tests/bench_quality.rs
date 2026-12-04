@@ -3,7 +3,7 @@
 #[test]
 fn a_half_quality_bench_settles_at_half() {
     let report = tempfile::NamedTempFile::new().unwrap();
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_pm-engine-service"))
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_gs-engine-service"))
         .args([
             "--bench",
             "--seconds=1",

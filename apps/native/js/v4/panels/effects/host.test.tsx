@@ -138,7 +138,7 @@ test("surface model edits/reveal/persistence route to HostClient without invente
   });
   expect(
     f.requests.find((r) => r.operation.type === "settings.set")?.operation,
-  ).toEqual({ type: "settings.set", key: "pm.fx.recent", value: ["blur"] });
+  ).toEqual({ type: "settings.set", key: "gs.fx.recent", value: ["blur"] });
   await f.model.contextAction("blur", "reveal");
   expect(f.requests.at(-1)?.operation).toEqual({
     type: "command",
@@ -168,7 +168,7 @@ test("native service routes panel requests and rejected edits through actual Rus
     expect(model.recent).toEqual([]);
     expect(await model.apply("blur")).toBe(true);
     await model.settingsSettled();
-    expect((await native.client.getSetting("pm.fx.recent")).value).toEqual([
+    expect((await native.client.getSetting("gs.fx.recent")).value).toEqual([
       "blur",
     ]);
     native.fixture("selection", []);
@@ -184,7 +184,7 @@ test("settings hydration round-trips the legacy recent key without rewriting unk
   const f = setup(async (r) =>
     ack(
       r,
-      r.operation.type === "settings.get" && r.operation.key === "pm.fx.recent"
+      r.operation.type === "settings.get" && r.operation.key === "gs.fx.recent"
         ? '["unloaded","glow"]'
         : [],
     ),

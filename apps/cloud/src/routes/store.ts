@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
-import { ApiError, Category, Store } from '@powermove/registry/wire';
-import { decodeLoose, hashObject } from '@powermove/registry/git';
-import { diffTrees } from '@powermove/registry/diff';
-import { normalizePath, SnapshotError } from '@powermove/registry/snapshot';
-import { REGISTRY_LIMITS } from '@powermove/registry/limits';
+import { ApiError, Category, Store } from '@gostudio/registry/wire';
+import { decodeLoose, hashObject } from '@gostudio/registry/git';
+import { diffTrees } from '@gostudio/registry/diff';
+import { normalizePath, SnapshotError } from '@gostudio/registry/snapshot';
+import { REGISTRY_LIMITS } from '@gostudio/registry/limits';
 import type { Context } from 'hono';
 import type { Env } from '../env';
 import type { Db } from '../db/client';

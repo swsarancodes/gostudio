@@ -28,7 +28,7 @@ test("X carry rows, compiler and synthetic project factory match the two pinned 
   assert.equal(Object.values(evidence.rows).flat().length, 8);
 });
 test("native driver refuses a legacy compiler under a current-main request before activation", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pm-extcheck-reference-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "gs-extcheck-reference-"));
   try {
     const checkout = path.join(root, "checkout"),
       output = path.join(root, "output");

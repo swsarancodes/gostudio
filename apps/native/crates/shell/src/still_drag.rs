@@ -6,7 +6,7 @@ use crate::{
 };
 use gpui::prelude::*;
 use gpui::{App, Div, FontWeight, PathBuilder, SharedString, Window, canvas, div, point, px, rgb};
-use pm_design::{Elevation, Scheme, Tokens};
+use gs_design::{Elevation, Scheme, Tokens};
 
 const INSET: f32 = 2.;
 const STROKE: f32 = 1.5;
@@ -171,7 +171,7 @@ impl Editor {
                         .when(tab, |d| d.rounded(px(LINE_WIDTH / 2.)).bg(rgb(c.accent)))
                         .when(!tab, |d| {
                             let fill = if t.scheme == Scheme::Dark {
-                                tint(pm_design::color::mix(c.floating, c.accent, 0.10), 0.28)
+                                tint(gs_design::color::mix(c.floating, c.accent, 0.10), 0.28)
                             } else {
                                 tint(c.accent, 0.08)
                             };
@@ -207,7 +207,7 @@ impl Editor {
                 .rounded(px(m.control_radius))
                 .bg(rgb(c.floating))
                 .elevated(t, Elevation::Menu)
-                .font_family(pm_design::TEXT_FONT)
+                .font_family(gs_design::TEXT_FONT)
                 .text_color(rgb(if rejected { c.muted } else { c.text }))
                 .text_size(px(t.typography.title))
                 .font_weight(FontWeight(t.typography.semibold_weight))

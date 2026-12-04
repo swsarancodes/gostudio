@@ -1,8 +1,8 @@
-use pm_kernel::{
+use gs_kernel::{
     ContentCommand, DocumentStore, LayerCommand, Origin,
     commands::{layers::AddLayer, shader},
 };
-use pm_model::{Map, Value, json::parse};
+use gs_model::{Map, Value, json::parse};
 fn add() -> AddLayer {
     AddLayer {
         id: "S".into(),

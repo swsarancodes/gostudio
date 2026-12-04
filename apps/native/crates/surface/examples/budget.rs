@@ -1,5 +1,5 @@
 //! CPU-only diagnostic: 1,000 native nodes (500 buttons + 500 text leaves).
-use pm_surface::Surface;
+use gs_surface::Surface;
 use serde_json::json;
 use std::time::Instant;
 fn main() {

@@ -1,10 +1,10 @@
 //! PM-475: undoing New Composition while that composition is open works: the
 //! editor goes back to the composition open before it, then the new one is
 //! removed, in the one undo step; and no refusal names a composition by id.
-use pm_kernel::commands::comps::NewComp;
-use pm_kernel::tx::{Call, Caller, HistoryCall, Reply, Request};
-use pm_kernel::{Command, CompCommand, Kernel, OpenSource, WriteBody};
-use pm_model::json::parse;
+use gs_kernel::commands::comps::NewComp;
+use gs_kernel::tx::{Call, Caller, HistoryCall, Reply, Request};
+use gs_kernel::{Command, CompCommand, Kernel, OpenSource, WriteBody};
+use gs_model::json::parse;
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",
@@ -46,7 +46,7 @@ fn open_comp(k: &mut Kernel, comp: &str) {
     assert!(!matches!(reply, Reply::Throw(_)), "open {comp}: {reply:?}");
 }
 fn open_now(k: &Kernel) -> Option<String> {
-    pm_kernel::model::open_comp_id(k.project("P").unwrap().store().root().unwrap())
+    gs_kernel::model::open_comp_id(k.project("P").unwrap().store().root().unwrap())
 }
 fn has_comp(k: &Kernel, comp: &str) -> bool {
     k.project("P").unwrap().store().root().unwrap().get("comps").and_then(|c| c.get(comp)).is_some()
@@ -107,6 +107,6 @@ fn the_previous_composition_is_the_one_open_before_not_the_main_one() {
 /// A refusal names no composition by its id.
 #[test]
 fn a_missing_open_composition_is_not_named_by_id() {
-    let message = pm_kernel::document::OPEN_COMP_MISSING;
+    let message = gs_kernel::document::OPEN_COMP_MISSING;
     assert!(!message.contains("C9") && !message.contains('{'), "{message}");
 }

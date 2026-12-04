@@ -2,7 +2,7 @@
 // Run only while run.sh owns the S3 GUI lock. Coordinates derive from its window.
 import AppKit
 import CoreGraphics
-let lock = try String(contentsOfFile: "/tmp/pm-shots/gui.lock", encoding: .utf8)
+let lock = try String(contentsOfFile: "/tmp/gs-shots/gui.lock", encoding: .utf8)
 precondition(["s3", "engsvc2"].contains(lock.trimmingCharacters(in: .whitespacesAndNewlines)))
 let pid = pid_t(CommandLine.arguments[1])!
 let wid = CGWindowID(CommandLine.arguments[2])!

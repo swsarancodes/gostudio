@@ -2,13 +2,13 @@
 """macOS regression: painted seeks with Properties open bound font data and release it on idle.
 
 Pass --binary and a fresh --out directory outside Git. Copied development binaries
-need their matching pm-glsl-compiler sibling and --library-dir for FFmpeg.
+need their matching gs-glsl-compiler sibling and --library-dir for FFmpeg.
 Generates a tiny synthetic
 project with three animated text faces inside two levels of precompositions.
 Uses only an isolated temporary profile, background QoS and PID measurements;
 never activates a window, sends OS input, or reads a user's profile/authentication.
 No build lock is needed to measure an already built binary. Hold the shared
-GUI lock for the full session: lockf -k -t 10800 /tmp/pm-gui.lock python3 <script> …
+GUI lock for the full session: lockf -k -t 10800 /tmp/gs-gui.lock python3 <script> …
 """
 import argparse
 import copy
@@ -79,7 +79,7 @@ class Viewer:
         self.seq = 0
         self.viewer, self.frames = self.start(
             [str(project)], 'viewer', dict(MallocLargeCache='0', MallocStackLogging='1',
-                                         PM_PERF_GATE='1', PM_NATIVE_NO_ORIGINAL='1'), 'PM_PERF ')
+                                         GS_PERF_GATE='1', GS_NATIVE_NO_ORIGINAL='1'), 'GS_PERF ')
 
     def start(self, arguments, name, extra, prefix=''):
         log = (self.out / f'{name}-stderr.log').open('w')
@@ -129,8 +129,8 @@ class Viewer:
         return self.rpc('tools/call', dict(name=name, arguments=arguments))
 
     def agent(self):
-        self.relay, self.replies = self.start(['--powermove-mcp'], 'relay',
-                                             dict(PM_NATIVE_PROFILE=str(self.profile)))
+        self.relay, self.replies = self.start(['--gostudio-mcp'], 'relay',
+                                             dict(GS_NATIVE_PROFILE=str(self.profile)))
         self.rpc('initialize', dict(protocolVersion='2024-11-05', capabilities={},
                  clientInfo=dict(name='painted-selection-memory', version='1')))
         self.tool('start_session', access='project', prompt='Measure generated font fixture only')
@@ -206,15 +206,15 @@ def main():
     if out.is_relative_to(repo):
         parser.error('Private measurements must stay outside Git')
     out.mkdir(parents=True, exist_ok=False)
-    lock = Path('/tmp/pm-screen.lock.d')
+    lock = Path('/tmp/gs-screen.lock.d')
     lock.mkdir()
     (lock / 'owner').write_text(f'painted-selection-memory {os.getpid()}')
-    profile = Path(tempfile.mkdtemp(prefix='pm-font-memory-'))
+    profile = Path(tempfile.mkdtemp(prefix='gs-font-memory-'))
     viewer = None
     try:
-        project = profile / 'synthetic.pmv'
+        project = profile / 'synthetic.gsv'
         project.write_text(json.dumps(fixture()))
-        (out / 'fixture.pmv').write_bytes(project.read_bytes())
+        (out / 'fixture.gsv').write_bytes(project.read_bytes())
         (out / 'fixture-sha256.txt').write_text(hashlib.sha256(project.read_bytes()).hexdigest() + '\n')
         viewer = Viewer(args.binary.resolve(), profile, project, out, args.library_dir)
         ready = viewer.frames.get(timeout=120)

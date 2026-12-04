@@ -16,7 +16,7 @@
     type FillValue
   } from './control-utils';
   import './controls.css';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
   let {
     api,
@@ -25,7 +25,7 @@
     label = 'Fill',
     fallback = '#000000'
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     label?: string;

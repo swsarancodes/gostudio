@@ -1,12 +1,12 @@
-# Powermove native engine: plan and design
+# goStudio native engine: plan and design
 
 > This is the design plan the Rust engine in `engine/` was built from, written
-> while Powermove 1 (Electron) was still shipping. The native app's architecture
+> while goStudio 1 (Electron) was still shipping. The native app's architecture
 > in [native/](native/) (GPUI shell, in-process engine, V8 extension runtime)
 > supersedes its Electron-host assumptions; sections on Electron hosts, the
 > frame bridge and phase gates are historical.
 
-This document covers the whole rewrite of the Powermove engine (evaluation,
+This document covers the whole rewrite of the goStudio engine (evaluation,
 decode, compositing, 3D, color, text, audio, playback, caching, proxies, and
 export) from TypeScript, WebGL2, and three.js into Rust. The Svelte UI, the
 kernel, extensions, the 3D viewport editor, and the agent harness stay on the web
@@ -15,7 +15,7 @@ ends at a gate with objective exit criteria; a phase is done when its gate passe
 not when its code lands.
 
 "The engine" means the new native engine. The existing Node host in
-`apps/desktop/src/engine/` is "the headless document host"; `powermove mcp`
+`apps/desktop/src/engine/` is "the headless document host"; `gostudio mcp`
 (`apps/desktop/src/server/mcp.ts`) is "the hidden MCP host".
 
 ## Summary
@@ -27,7 +27,7 @@ not when its code lands.
    cannot be reproduced exactly gets a compatibility path, never a removal.
 2. **The kernel and extension system stays intact.** Extensions at apiVersion 1
    to 3 keep loading and behaving the same; agents keep writing extensions in
-   TypeScript and Svelte against the `powermove` API, with GLSL for effects,
+   TypeScript and Svelte against the `gostudio` API, with GLSL for effects,
    transitions, and shader layers.
 3. **The old TypeScript engine leaves the editor at cutover.** What remains
    anywhere else is listed in section 22 and decision 8.
@@ -82,13 +82,13 @@ Contents
 4. Architecture overview
 5. Time
 6. The document: ownership, writes, mirrors, engine facts
-7. Evaluation (`pm-eval`, `pm-geom3d`)
-8. GPU and the render graph (`pm-render`)
+7. Evaluation (`gs-eval`, `gs-geom3d`)
+8. GPU and the render graph (`gs-render`)
 9. Color pipeline
 10. Layer types
 11. Effects, transitions, and the shader contract
 12. Text
-13. Media I/O (`pm-media`)
+13. Media I/O (`gs-media`)
 14. Proxies, optimized media, and caches
 15. Playback
 16. Audio
@@ -115,12 +115,12 @@ Contents
 
 ## 1. Why
 
-Powermove is used by more professional editors and motion designers every
+goStudio is used by more professional editors and motion designers every
 release. Their footage, codecs, and color expectations exceed what the browser
 engine can deliver. The limits are structural:
 
 - **Codecs.** Chromium cannot decode ProRes, DNxHR, MXF, camera RAW, or most
-  intermediate codecs. Powermove transcodes them on import to VP9 `yuva420p` (CRF
+  intermediate codecs. goStudio transcodes them on import to VP9 `yuva420p` (CRF
   18) with Opus audio (`main/media-proxy.ts:39-51`), and that transcode is what
   gets stored, saved, and exported. The original is never kept
   (`legacy/gl/raster.ts:887-902`).
@@ -146,7 +146,7 @@ engine can deliver. The limits are structural:
 - **Export.** Frames are rendered in the renderer, read back, and copied over IPC
   in 4 MiB chunks to FFmpeg. H.264 export of a trivial 4K project measures about
   11 fps (`apps/desktop/docs/native-export-performance.md`).
-- **Headless.** `powermove mcp` drives a Playwright Chromium on SwiftShader
+- **Headless.** `gostudio mcp` drives a Playwright Chromium on SwiftShader
   (software WebGL) with one project and one export per host. Agent frame captures
   pause the user's playback and fail while another capture or an export runs
   (`exporter.ts:856-870`), and agents now capture several frames on every turn.
@@ -182,7 +182,7 @@ engine can deliver. The limits are structural:
 ### The quality bar
 
 Each line is an automated test (section 25). CV means code value. Measurements
-that need lossless output use test-only uncompressed sinks in `pm-cli` (raw
+that need lossless output use test-only uncompressed sinks in `gs-cli` (raw
 `y416`, `x422`, `x420` buffers, 16-bit TIFF, 16-bit PNG) and the VideoToolbox
 encoder-input buffer. Dither is off for every bar unless stated.
 
@@ -241,7 +241,7 @@ three.js.
 - The edit pipeline (`legacy/core/editing.ts`), history and Undo, the 25-command
   vocabulary, validation, composition management (`legacy/core/compositions.ts`),
   and SVG parsing into editable paths (`legacy/core/svg-import.ts`), with geometry
-  calls redirected to `pm-wasm`. These move out of the `legacy/` folder at
+  calls redirected to `gs-wasm`. These move out of the `legacy/` folder at
   cutover.
 - The 3D viewport editor (`core/scene3d/{controller,modal,overlay,gizmo,navigation,viewport,operators,chrome,targets,editmode,editmesh,walk,editor-state,commands,theme}.ts`,
   `extensions/viewer/viewport3d/*`, the `extensions/layers-3d` UI), the 3D document
@@ -253,9 +253,9 @@ three.js.
   supervised through host services (section 19).
 - The agent stack: harness, orchestrator, tool bridge, public MCP
   (`server/mcp.ts`, `main/agent-tools/external-*`, `mcp-stdio.mjs`,
-  `mcp-client.mjs`, `--powermove-mcp`), Claude Desktop registration, agent export
+  `mcp-client.mjs`, `--gostudio-mcp`), Claude Desktop registration, agent export
   delivery, main-process media tools.
-- The `.pmv` container and its durability, including read-only file saves.
+- The `.gsv` container and its durability, including read-only file saves.
 
 ### Constraints inherited from earlier decisions
 
@@ -284,7 +284,7 @@ From `apps/desktop/docs/*` (including `SCENE3D.md`, `MCP.md`, `EXTENSIONS.md`):
 - Runtime rendering for agents uses the production renderer, never a parallel
   implementation of the document model (`server/mcp.ts:26-27`). The engine is the
   production renderer and the document model stays TypeScript.
-- MCP agents never choose output paths (`main/agent-export.ts`). `powermove render`
+- MCP agents never choose output paths (`main/agent-export.ts`). `gostudio render`
   on the CLI accepts any path.
 - Agents get full freedom: no network or read restrictions on agents; only Store
   extensions are contained.
@@ -297,7 +297,7 @@ From `apps/desktop/docs/*` (including `SCENE3D.md`, `MCP.md`, `EXTENSIONS.md`):
 ┌──────────────────────────── Electron app ──────────────────────────────┐
 │  Renderer, per window (sandboxed, context-isolated)                     │
 │  ├─ UI, kernel, extensions, edit pipeline, history (TS, seconds)        │
-│  ├─ pm-wasm: canonical mirror, evaluator, 3D geometry, text layout,     │
+│  ├─ gs-wasm: canonical mirror, evaluator, 3D geometry, text layout,     │
 │  │           edit kernels                                               │
 │  ├─ Viewer: WebGPU canvas drawing engine frames + DOM/2D overlays       │
 │  └─ 3D viewport chrome (three.js, no output pixels; uses engine depth)  │
@@ -306,22 +306,22 @@ From `apps/desktop/docs/*` (including `SCENE3D.md`, `MCP.md`, `EXTENSIONS.md`):
 │  Main process (host services)                │                          │
 │  ├─ windows, files, save, media store, budget and GPU arbiter,          │
 │  │  capability handles, output destinations, agent bridge, external MCP │
-│  └─ pm-bridge (napi): Mach rendezvous, surface import ─┘                │
+│  └─ gs-bridge (napi): Mach rendezvous, surface import ─┘                │
 │        ▲ surface rights once; per-frame descriptors                     │
-│  Interactive engine (utilityProcess, pm-engine via napi-rs)             │
+│  Interactive engine (utilityProcess, gs-engine via napi-rs)             │
 │  Job engine (second utilityProcess): exports, agent snapshots and       │
 │  exports, generated media, background renders                           │
 │  Blender worker (optional, user-installed, supervised by main)          │
 └─────────────────────────────────────────────────────────────────────────┘
-Other hosts: pm-cli (headless renders, parity); the hidden MCP host after
-Phase 3c (per-project headless document hosts on pm-wasm + a pm-node engine
-child process + host services in the CLI); pm-wasm in serve's document host.
+Other hosts: gs-cli (headless renders, parity); the hidden MCP host after
+Phase 3c (per-project headless document hosts on gs-wasm + a gs-node engine
+child process + host services in the CLI); gs-wasm in serve's document host.
 ```
 
 1. **No engine work on a UI thread.**
 2. **Synchronous answers stay synchronous.** About 150 built-in call sites and about
    23 in the 3D viewport editor ask for evaluated values, geometry, picks, bounds, or
-   text layout synchronously. `pm-wasm` answers from a mirror after flushing pending
+   text layout synchronously. `gs-wasm` answers from a mirror after flushing pending
    writes (section 6). Frozen synchronous render APIs keep working through a
    compatibility path (section 20).
 3. **Frames stay on the GPU.** A pool of shared surfaces imported once into main; one
@@ -342,32 +342,32 @@ A Cargo workspace at `engine/`.
 
 | Crate | Responsibility | Targets |
 |---|---|---|
-| `pm-time` | Ticks, rationals, frame math (i128, Euclidean), timecode | native, wasm |
-| `pm-model` | Canonical model, `v1_ingest`, id-keyed reconciliation, object-identity registry, schemas | native, wasm |
-| `pm-eval` | Keyframes, ease, expressions, parenting, groups, 2.5D, retiming, text animator state, paths and masks, 3D content and namespaces, aims, recipes, pick and bounds | native, wasm |
-| `pm-geom3d` | Primitive, lathe, extrude, recipe-preview, indexed meshes identical to today's; glTF 2.0 decode and animation; BVH; bounds; depth sets and ordering | native, wasm |
-| `pm-edit` | Geometry-dependent edit kernels returning patches | native, wasm |
-| `pm-text` | Font registry, subsetting, shaping, layout, outlines, caret geometry | native; wasm (layout) |
-| `pm-vector` | Paths, trim, repeat, strokes, booleans, squircles, coverage | native; wasm (geometry) |
-| `pm-color` | Transfer functions (extended), tone mapping, chroma, gamut, OCIO bridge (after cutover) | native |
-| `pm-gpu` | wgpu device, pools, shader compilation, GLSL compatibility, interop trait, GPU time slicing | native |
-| `pm-render` | Render graph, 2D layers, 3D scene pass, effects, compositing, motion blur | native |
-| (no `pm-blender`) | Removed with Blender (main 2b1fa379a): `render3d` is inert and 3D layers draw natively in every mode. Contract 11's messages remain in `pm-protocol` until a protocol bump | — |
-| `pm-media` | Probe, demux, decode, index, image readers, color and chroma metadata | native |
-| (no `pm-cache`) | Frame, render, and disk caches and leases live with their owners: `pm-engine`, `pm-media`, `pm-render`, `pm-node` | native |
-| (no `pm-proxy`) | Representation policy, jobs, and the generated-media store live in `pm-media`, `pm-export`, and `pm-node` | native |
-| `pm-audio` | Device and clock, mixer, automation, stretch, waveforms, meters | native |
-| `pm-export` | Encoders, muxers, render queue, verification | native |
-| `pm-engine` | Sessions, scheduler, priority classes, playback, crash attribution | native |
-| `pm-protocol` | Messages, MessagePack codec, TypeScript types via `ts-rs`, contract types | native, wasm |
-| `pm-host` | Host services interface and the CLI implementation | native |
-| `pm-node` | napi-rs host for engine processes | native |
-| `pm-node-addon` | The engine processes' addon (`pm_node.node`): a cdylib over `pm-node`, so release LTO applies (docs/engine/release-build.md) | native |
-| `pm-bridge` | napi-rs addon in main: rendezvous, surface import, font registry before Phase 2 | native |
-| `pm-bridge-addon` | Main's addon (`pm_bridge.node`): a cdylib over `pm-bridge` | native |
-| `pm-wasm` | wasm-bindgen exports | wasm |
-| `pm-wasm-module` | The module (`pm_wasm.wasm`): a cdylib over `pm-wasm` | wasm |
-| `pm-cli` | Headless binary, parity runner, test sinks | native |
+| `gs-time` | Ticks, rationals, frame math (i128, Euclidean), timecode | native, wasm |
+| `gs-model` | Canonical model, `v1_ingest`, id-keyed reconciliation, object-identity registry, schemas | native, wasm |
+| `gs-eval` | Keyframes, ease, expressions, parenting, groups, 2.5D, retiming, text animator state, paths and masks, 3D content and namespaces, aims, recipes, pick and bounds | native, wasm |
+| `gs-geom3d` | Primitive, lathe, extrude, recipe-preview, indexed meshes identical to today's; glTF 2.0 decode and animation; BVH; bounds; depth sets and ordering | native, wasm |
+| `gs-edit` | Geometry-dependent edit kernels returning patches | native, wasm |
+| `gs-text` | Font registry, subsetting, shaping, layout, outlines, caret geometry | native; wasm (layout) |
+| `gs-vector` | Paths, trim, repeat, strokes, booleans, squircles, coverage | native; wasm (geometry) |
+| `gs-color` | Transfer functions (extended), tone mapping, chroma, gamut, OCIO bridge (after cutover) | native |
+| `gs-gpu` | wgpu device, pools, shader compilation, GLSL compatibility, interop trait, GPU time slicing | native |
+| `gs-render` | Render graph, 2D layers, 3D scene pass, effects, compositing, motion blur | native |
+| (no `gs-blender`) | Removed with Blender (main 2b1fa379a): `render3d` is inert and 3D layers draw natively in every mode. Contract 11's messages remain in `gs-protocol` until a protocol bump | — |
+| `gs-media` | Probe, demux, decode, index, image readers, color and chroma metadata | native |
+| (no `gs-cache`) | Frame, render, and disk caches and leases live with their owners: `gs-engine`, `gs-media`, `gs-render`, `gs-node` | native |
+| (no `gs-proxy`) | Representation policy, jobs, and the generated-media store live in `gs-media`, `gs-export`, and `gs-node` | native |
+| `gs-audio` | Device and clock, mixer, automation, stretch, waveforms, meters | native |
+| `gs-export` | Encoders, muxers, render queue, verification | native |
+| `gs-engine` | Sessions, scheduler, priority classes, playback, crash attribution | native |
+| `gs-protocol` | Messages, MessagePack codec, TypeScript types via `ts-rs`, contract types | native, wasm |
+| `gs-host` | Host services interface and the CLI implementation | native |
+| `gs-node` | napi-rs host for engine processes | native |
+| `gs-node-addon` | The engine processes' addon (`gs_node.node`): a cdylib over `gs-node`, so release LTO applies (docs/engine/release-build.md) | native |
+| `gs-bridge` | napi-rs addon in main: rendezvous, surface import, font registry before Phase 2 | native |
+| `gs-bridge-addon` | Main's addon (`gs_bridge.node`): a cdylib over `gs-bridge` | native |
+| `gs-wasm` | wasm-bindgen exports | wasm |
+| `gs-wasm-module` | The module (`gs_wasm.wasm`): a cdylib over `gs-wasm` | wasm |
+| `gs-cli` | Headless binary, parity runner, test sinks | native |
 
 ## 5. Time
 
@@ -391,7 +391,7 @@ A Cargo workspace at `engine/`.
 
 ### At the document boundary
 
-The document and public API keep float seconds (section 6). `pm-model::v1_ingest`
+The document and public API keep float seconds (section 6). `gs-model::v1_ingest`
 converts in one place:
 
 1. Compute `n = round(t × fps_f64)` using the f64 `fps` the document stores. If
@@ -404,7 +404,7 @@ converts in one place:
    240} maps to k × 1000/1001; otherwise a float within 0.02% of an integer
    supported rate maps to it; anything else becomes the smallest rational within
    1e-9.
-4. Writing back: `pm-edit` echoes the original f64 for every time it did not change.
+4. Writing back: `gs-edit` echoes the original f64 for every time it did not change.
    Times it creates are `ticks / TICKS`.
 
 Dual-answer comparison (section 6) feeds the legacy evaluator the same snapped
@@ -477,46 +477,46 @@ availability. They live in the engine's media index and generated-media store.
 ### The patch stream
 
 1. The renderer produces leaf patches (`src/shared/patch.ts`) in canonical form
-   (`PM.Comps.canonicalize` for every patch).
-2. `pm-wasm` ingests them through `v1_ingest` and applies them with **id-keyed
+   (`GS.Comps.canonicalize` for every patch).
+2. `gs-wasm` ingests them through `v1_ingest` and applies them with **id-keyed
    reconciliation**.
-3. `pm-wasm` emits canonical binary patches to engine sessions. The job engine
+3. `gs-wasm` emits canonical binary patches to engine sessions. The job engine
    subscribes to the same stream, so agent snapshots read their own writes.
 
 ### Making every write visible
 
 The writer inventory is generated by a checked-in script
 (`scripts/engine-writers.mjs`) whose output CI diffs; new writers fail CI until
-classified. At `d5d5b731` it covers direct `PM.hist.do` sites, `api.history.do`
-calls, `Edit.mutate` sites, `PM.touch` and `api.anim.touch` sites, asset metadata
+classified. At `d5d5b731` it covers direct `GS.hist.do` sites, `api.history.do`
+calls, `Edit.mutate` sites, `GS.touch` and `api.anim.touch` sites, asset metadata
 writes in `raster.ts`, `shaderHooks.syncShaderUniforms`, extension-layer refresh,
 the render queue's project swap, Home's composition matching, Blender source assets
 (`scene3d/modeling.ts:367,501`), agent media folders, shared-material fan-out
 (`editing.ts:199-209`), aim-preserving rewrites (`parenting.ts:21-29`), revision
-counters, and `api.host.pm`.
+counters, and `api.host.gs`.
 
 1. **Write barrier.** Every write records its dirty path. Development and test
-   builds wrap `PM.proj` in a Proxy that records paths and throws on writes outside
+   builds wrap `GS.proj` in a Proxy that records paths and throws on writes outside
    a known writer; production writers call `doc.write` or `doc.touched`. A `touch()`
    without a path triggers a structural diff of the open composition.
-2. **Flush before query.** Every `pm-wasm` query drains dirty paths first.
+2. **Flush before query.** Every `gs-wasm` query drains dirty paths first.
 3. **Object-identity registry.** Live objects passed to queries (channels, layers,
    keys) map to canonical paths. Detached objects (for example
    `api.model.mkLayer(type)` passed to `allProps`) are evaluated ad hoc from their
    JSON. Results return live document objects (`pick` returns the live `Layer`);
    `expressionErrors` is filled on the live channel objects.
-4. **Edit kernels** in `pm-edit`: pose and aim preservation, model-group bounds,
+4. **Edit kernels** in `gs-edit`: pose and aim preservation, model-group bounds,
    align and distribute, anchor moves with font anchors, split text, composition
    bounds, material peer synchronization.
 5. **Shadow-replay auditor** (test builds): the patch stream applied to a JS shadow
-   must equal `PM.Comps.canonicalize(PM.proj)` under sorted-key serialization at
+   must equal `GS.Comps.canonicalize(GS.proj)` under sorted-key serialization at
    frame boundaries.
 6. **Dual-answer mode** (Phase 1 tests): every synchronous query answered by the
-   legacy code and by `pm-wasm`, compared with the section 25 tolerances.
+   legacy code and by `gs-wasm`, compared with the section 25 tolerances.
 7. **Production consistency check.** Before a save the user asks for and before
    every export or agent export (and, in the test modes, on idle and before every
-   autosave), the renderer compares a canonical hash of `PM.proj` with
-   `pm-wasm`'s hash for that revision. A mismatch forces a canonical resync before
+   autosave), the renderer compares a canonical hash of `GS.proj` with
+   `gs-wasm`'s hash for that revision. A mismatch forces a canonical resync before
    the save or export proceeds and records a telemetry event.
 
 ### Engine-originated facts
@@ -530,11 +530,11 @@ counters, and `api.host.pm`.
 | Blender generation or import result | Undoable edit; dropped if the revision changed meanwhile (as today) |
 | Blender availability, font substitution, crash-attributed failures | Not committed |
 
-## 7. Evaluation (`pm-eval`, `pm-geom3d`)
+## 7. Evaluation (`gs-eval`, `gs-geom3d`)
 
 A pure function of (document, composition, time, optional view) to evaluated state.
 
-- **Pure and incremental:** no global composition, time, or `PM.scope`; caches keyed
+- **Pure and incremental:** no global composition, time, or `GS.scope`; caches keyed
   by node id, input revision, and tick; expression dependencies recorded.
 - **Temporal model** ported exactly, including springs, legacy easing presets, and
   `offset_property`.
@@ -543,17 +543,17 @@ A pure function of (document, composition, time, optional view) to evaluated sta
   `wiggle`, float32 spring table, hex color interpolation; each tested against V8.
 - **Editor helpers.** Every `EDITOR_HELPER_EXPORTS` member (`kernel/editor-helpers.ts`,
   re-exported to extension bundles) keeps its signature as a thin shim over
-  `pm-wasm`: `evaluatedValue`, `pathValues`, `groupMatrix`, `tracePath`,
+  `gs-wasm`: `evaluatedValue`, `pathValues`, `groupMatrix`, `tracePath`,
   `temporalKeys`, `enableTimeRemap`, `validMatteSource`, the space-3d math, the
   text-animation helpers (`countTextUnits` with `Intl.Segmenter`-identical
-  graphemes), and `expressionDiagnostic` (using `pm-eval`'s parser, so the editor
+  graphemes), and `expressionDiagnostic` (using `gs-eval`'s parser, so the editor
   and engine accept the same expressions).
 - **3D content:** channel namespaces `m.`, `light.`, `camera.`, `environment.`,
   `shader.`, `slots.<id>.`, `model.`, legacy `o.<id>.`; aims in parent space; shared
   materials; topmost active camera and environment; studio defaults (with no light
   layer, a sun at (−3, 5, 4) aimed at the origin, intensity 3, casting shadows; with
   no camera, a camera at (3, 2, 6) with a 45° field of view).
-- **3D geometry (`pm-geom3d`):** meshes identical to today's generators; glTF decode
+- **3D geometry (`gs-geom3d`):** meshes identical to today's generators; glTF decode
   with skinning, morphs, and animation; BVH refit when time changes.
   - **Picks** hit deformed geometry, respect single-sided materials, skip meshes
     with material opacity 0 and locked layers, and are restricted to the layer's
@@ -567,13 +567,13 @@ A pure function of (document, composition, time, optional view) to evaluated sta
   target.
 - **JS fast path:** numeric ids per property; results in a shared `Float64Array`.
 
-## 8. GPU and the render graph (`pm-render`)
+## 8. GPU and the render graph (`gs-render`)
 
 ### Device
 
 - wgpu (30.x today), Metal on macOS, DX12 on Windows, Vulkan for Linux CLI. Pinned;
   upgrades are lanes.
-- One `pm-gpu` interop trait owns decoder import, surface export, encoder input, and
+- One `gs-gpu` interop trait owns decoder import, surface export, encoder input, and
   Blender surface import.
 - Adapter matched with Chromium's GPU process (Metal `registryID`, LUID).
 - **Metal math mode** for color-critical shaders (precise) and `rgba32float`
@@ -846,11 +846,11 @@ ProRes Y′CbCr is limited range with full-range alpha. MOV and MP4 write `colr`
 |---|---|---|
 | `solid` | Uniform quad; `d.radius` ignored | Same; `radius` honored on `compat` level 2 |
 | `shape` (rect, ellipse, polygon, star with 0.46 inner ratio, line, editable paths) | Canvas2D raster at quantized scale | Level 1 matches today; level 2 at output resolution |
-| `text` | Canvas2D `fillText` | `pm-text` (section 12) |
-| `captions` | Canvas2D (`captions/render.ts`) | `pm-text`, `pm-vector`; word states in `pm-eval` |
+| `text` | Canvas2D `fillText` | `gs-text` (section 12) |
+| `captions` | Canvas2D (`captions/render.ts`) | `gs-text`, `gs-vector`; word states in `gs-eval` |
 | `image` | `ImageBitmap`, RGBA8 | Native-depth readers |
-| `image` (SVG) | `<img>` per size bucket | usvg (text feature off) to vectors; SVG text through `pm-text`; filters through resvg |
-| `video` | `<video>` or VP9 copy | `pm-media` decode of the chosen representation |
+| `image` (SVG) | `<img>` per size bucket | usvg (text feature off) to vectors; SVG text through `gs-text`; filters through resvg |
+| `video` | `<video>` or VP9 copy | `gs-media` decode of the chosen representation |
 | `shader` | User GLSL, FBO capped at 4,096 px | GLSL pipeline (section 11); level 1 keeps the cap |
 | `extension` fragment (including Studio Cube) | Kernel-assembled GLSL | Same pipeline |
 | `extension` mesh (legacy OBJ, or a third-party mesh definition with `assetField`) | Fixed WebGL shading; legacy OBJ picks by rectangle | Same look and picking |
@@ -859,7 +859,7 @@ ProRes Y′CbCr is limited range with full-range alpha. MOV and MP4 write `colr`
 | `precomp` | Recursive render at its own size | Level 1 same; level 2 at effective scale |
 | `adjustment` | Effects on the accumulator | Same |
 | `group` | Transform space or compositing boundary | Same |
-| `group` with `d.modeling` | 3D model group | `pm-eval` and `pm-geom3d` |
+| `group` with `d.modeling` | 3D model group | `gs-eval` and `gs-geom3d` |
 | `null`, `audio` | Not visual | Not visual |
 
 ## 11. Effects, transitions, and the shader contract
@@ -909,7 +909,7 @@ explicitly clamps them.
    and disabling derivative-uniformity checks. Production GLSL MSL writing uses the
    isolated compiler pool and the renderer's existing Metal math options.
 
-`pm-glsl` runs translation, cached `Prepared::finish()` and production naga-to-MSL
+`gs-glsl` runs translation, cached `Prepared::finish()` and production naga-to-MSL
 writing in **two killable compiler process slots**, with no waiting queue. Each
 request has a 20-second deadline; expired or over-budget workers are killed and
 reaped. Busy, process, resource and deadline failures are named and transient
@@ -939,9 +939,9 @@ A WGSL contract for apiVersion 4 is planned and unshipped. GLSL remains supporte
 - **Stack:** Parley (layout), HarfRust (shaping), Skrifa (outlines and metrics); glyph
   rendering chosen in S4.
 - **Font registry:** one native authority for system fonts, project fonts, and
-  fallback. Before Phase 2 it runs in main through `pm-bridge`; from Phase 2 in the
-  engine, which also produces subsets. Main serves subsets to `pm-wasm` in both cases.
-- **Fonts in `pm-wasm`:** metrics-and-shaping subsets per font (`cmap`, `hmtx`,
+  fallback. Before Phase 2 it runs in main through `gs-bridge`; from Phase 2 in the
+  engine, which also produces subsets. Main serves subsets to `gs-wasm` in both cases.
+- **Fonts in `gs-wasm`:** metrics-and-shaping subsets per font (`cmap`, `hmtx`,
   `hhea`, `OS/2`, `head`, `name`, `GSUB`, `GPOS`, `GDEF`, `kern`, `morx`, `kerx`,
   `trak`, `fvar`, `avar`, `HVAR`, `MVAR`, synthesized `HVAR` where missing). On project
   open, the document's fonts are prefetched before the mirror reports ready; a query
@@ -951,13 +951,13 @@ A WGSL contract for apiVersion 4 is planned and unshipped. GLSL remains supporte
   `size × 0.82`, line height `size × leading` (1.15), measured-width kerning, CoreText
   `trak` and optical sizing, hidden system fonts. Gate: identical line breaks and
   advances within 0.25 px. Level 2 uses grapheme-aware breaking and font metrics.
-- **Animators, editing, split text** through `pm-wasm`; native and WASM layout
+- **Animators, editing, split text** through `gs-wasm`; native and WASM layout
   identical.
 - **Rendering:** coverage gamma or stem darkening tuned to match CoreText.
 - **3D Text** from Blender's font, as today.
 - **Gates:** CoreText side-by-side corpus reviewed by the owner; SSIM ≥ 0.98; typing latency.
 
-## 13. Media I/O (`pm-media`)
+## 13. Media I/O (`gs-media`)
 
 ### Principles
 
@@ -1167,8 +1167,8 @@ evaluate → [Blender stage] → render (float) → output transform
 - Runs in the job engine from a snapshot with definition snapshots; users keep
   editing; edits never invalidate an export's prepared surfaces.
 - Pipelined stages with bounded queues.
-- **Blender stage.** The job engine builds Blender snapshots from `pm-eval` and
-  `pm-geom3d` (verified equal to today's snapshots, section 25) and requests surfaces
+- **Blender stage.** The job engine builds Blender snapshots from `gs-eval` and
+  `gs-geom3d` (verified equal to today's snapshots, section 25) and requests surfaces
   per frame, shutter sample, and nested composition, ahead of compositing. A frame's
   layer renders may be batched in one worker invocation only when S7 shows equal
   surfaces; several workers only within the memory lease. Worker settings are pinned:
@@ -1251,7 +1251,7 @@ audio-only, HDR, ACES, interlaced output, non-square pixels, FCPXML and OTIO.
 
 Proven by spike S1 before viewer work.
 
-1. **Rendezvous.** `pm-bridge` registers a Mach receive right under a per-launch random
+1. **Rendezvous.** `gs-bridge` registers a Mach receive right under a per-launch random
    bootstrap name passed to the engine in its environment. Main verifies the full audit
    token (PID and pidversion) and the sender's code signature against our Team ID,
    accepts exactly one check-in per engine launch, deregisters the name, and continues
@@ -1273,7 +1273,7 @@ Proven by spike S1 before viewer work.
 6. **Overlays:** the DOM and Canvas2D overlay stays; `overlayGeometry` carries world
    matrices, bounds, paths, and the caret at the frame's revision, so handles never lead
    the pixels during gestures. The 3D viewport chrome draws with three.js against the
-   engine's depth and ID surface (section 8). Hit-testing uses `pm-wasm`.
+   engine's depth and ID surface (section 8). Hit-testing uses `gs-wasm`.
 7. **`gl.init(canvas)`** from a forked viewer binds engine presentation to the passed
    canvas. `frame:rendered.viewport` stays identity-comparable with
    `render.gl.previewViewport`.
@@ -1318,14 +1318,14 @@ If S1 misses its gate after the pipeline is tuned:
 
 | Process | Runs |
 |---|---|
-| Main (host services) | Windows, files, save, agent bridge, external MCP server, media store, capability handles, output destinations, memory and GPU arbiter, queue persistence, Blender supervision, definition snapshots, `pm-bridge` |
-| Renderer, per window | UI, kernel, extensions, edit pipeline, `pm-wasm`, 3D viewport chrome |
+| Main (host services) | Windows, files, save, agent bridge, external MCP server, media store, capability handles, output destinations, memory and GPU arbiter, queue persistence, Blender supervision, definition snapshots, `gs-bridge` |
+| Renderer, per window | UI, kernel, extensions, edit pipeline, `gs-wasm`, 3D viewport chrome |
 | Interactive engine (utilityProcess) | GPU device, decoders, audio device, caches, sessions |
 | Job engine (utilityProcess) | Exports, agent snapshots and exports, generated media, background renders |
 | Blender worker (optional) | Generation, `.blend` import, renders; spawned by main |
 | External MCP server | In main on the desktop; in the CLI process on the hidden host |
-| MCP stdio relays | `Powermove --powermove-mcp`, `powermove mcp --connect`; unchanged |
-| Hidden MCP host (`powermove mcp`) | Today: serve host plus Playwright Chromium. After Phase 3c on macOS: host services in the CLI process, one headless document host worker per open project, a `pm-node` engine child process, Chromium on demand (section 22). Linux keeps today's host until after cutover |
+| MCP stdio relays | `goStudio --gostudio-mcp`, `gostudio mcp --connect`; unchanged |
+| Hidden MCP host (`gostudio mcp`) | Today: serve host plus Playwright Chromium. After Phase 3c on macOS: host services in the CLI process, one headless document host worker per open project, a `gs-node` engine child process, Chromium on demand (section 22). Linux keeps today's host until after cutover |
 | Extension sandboxes, transcription, agent CLIs | Unchanged |
 
 Main creates a `MessageChannelMain` per window and engine; engine ports are never given
@@ -1337,7 +1337,7 @@ Main grants each engine leases from one global budget, shrinking the job engine'
 lease during playback, and relays deadline signals for GPU time slicing (contract 13).
 Each engine enforces its lease across frame cache, render cache, Blender surfaces, 3D
 geometry, surface pool, and decoders. The job engine's duplicated decoders, glTF data,
-and pipelines count against the 8 GB gate. `pm-wasm` has a per-window budget including
+and pipelines count against the 8 GB gate. `gs-wasm` has a per-window budget including
 3D meshes and BVHs. Blender's memory is outside leases; workers are bounded by measured
 RSS.
 
@@ -1345,12 +1345,12 @@ RSS.
 
 Exponential-backoff restarts; renderers re-send snapshots; "Reconnecting…"; crash
 attribution marks an asset or effect failed after two crashes; user queue, generation,
-and Blender jobs persist and resume. `pm-bridge` runs in main, so its code is kept small
+and Blender jobs persist and resume. `gs-bridge` runs in main, so its code is kept small
 and fuzzed (section 28).
 
 ### Protocol
 
-`pm-protocol` messages, MessagePack, `ts-rs` types checked in CI, version negotiation;
+`gs-protocol` messages, MessagePack, `ts-rs` types checked in CI, version negotiation;
 bulk data through shared surfaces or cache files.
 
 ### Security
@@ -1366,7 +1366,7 @@ bulk data through shared surfaces or cache files.
 - **Output handles** come from the host's automatic destination for MCP tools.
 - **Blender:** a scrubbed environment (it inherits main's full environment today),
   scratch `BLENDER_USER_*` directories, `--offline-mode`, `--factory-startup`,
-  `--disable-autoexec` (the Powermove worker still runs through `--python`), external
+  `--disable-autoexec` (the goStudio worker still runs through `--python`), external
   texture paths packed or reported at import, and a network-denying sandbox profile
   evaluated in Phase 0 (`sandbox-exec` is deprecated, a feasibility risk).
 - **Untrusted input:** Store GLSL, `.blend`, glTF, demuxers, readers, the protocol
@@ -1381,16 +1381,16 @@ bulk data through shared surfaces or cache files.
   corpus never leaves them; each PR carries the gate report. If self-hosted runners are
   added later, they run only on trusted events, as ephemeral VMs, or from a private
   mirror.
-- `pm-node` and `pm-bridge` are napi-rs addons in `asarUnpack`, signed with the Team
+- `gs-node` and `gs-bridge` are napi-rs addons in `asarUnpack`, signed with the Team
   ID and hardened runtime; `apps/desktop/scripts/release-mac.mjs` verification is
   generalized.
-- **`packages/cli`:** `pm-node` prebuilds for darwin-arm64 and darwin-x64 from Phase 3c;
+- **`packages/cli`:** `gs-node` prebuilds for darwin-arm64 and darwin-x64 from Phase 3c;
   Linux after cutover. Playwright stays as an optional dependency for panel tools;
-  Chromium is installed with `powermove mcp-install-browser`.
+  Chromium is installed with `gostudio mcp-install-browser`.
 - **FFmpeg** (section 24) ships as dylibs for the engine and as an `ffmpeg` executable
   from the same configuration for transcription, agent media tools, and the agent CLI
   environment.
-- `pm-wasm` via the wasm-bindgen CLI; the editor CSP gains `'wasm-unsafe-eval'`
+- `gs-wasm` via the wasm-bindgen CLI; the editor CSP gains `'wasm-unsafe-eval'`
   (`main/security-policy.ts:9`, also served by `server/index.ts:159`).
 - Minimum macOS follows Electron 44's.
 - **Crash and session reporting:** opt-in (decision 10).
@@ -1416,24 +1416,24 @@ APIs so the UI never blocks.
 | API | After cutover |
 |---|---|
 | `project.*` | Unchanged (seconds); `snapshot` from the engine |
-| `anim.ev`, `evP`, `active`, `worldMatrix`, `localMatrix`, `resolveContent`, `findProp`, `allProps`, `hasKeyAt`, `wouldCycle`, `transformParentMatrix`, `setKey`, `setKeyOn`, `removeKey`, `applyEaseTo`, `mul`, `version`, `touch`, `expressionErrors` | `pm-wasm`, synchronous, same signatures and live-object semantics (section 6) |
-| `model.*`, `groups.bounds`, `space3d.*`, `util.*` | Unchanged signatures; geometry from `pm-wasm` |
+| `anim.ev`, `evP`, `active`, `worldMatrix`, `localMatrix`, `resolveContent`, `findProp`, `allProps`, `hasKeyAt`, `wouldCycle`, `transformParentMatrix`, `setKey`, `setKeyOn`, `removeKey`, `applyEaseTo`, `mul`, `version`, `touch`, `expressionErrors` | `gs-wasm`, synchronous, same signatures and live-object semantics (section 6) |
+| `model.*`, `groups.bounds`, `space3d.*`, `util.*` | Unchanged signatures; geometry from `gs-wasm` |
 | `transport.*` | Engine transport and stats |
 | `media.importFiles`, `registerImportDefaults`, `commandForAsset`, `timing.*`, `fonts`, `audio.drawWaveform` | Kept; engine data |
-| `assets.pick`, `import`, `importUrl` (decode check by the engine probe), `get`, `readText`, `kind` | Kept. `get` live fields: `url` and `el` point at a browser-playable rendition (the original when Chromium can play it, otherwise a generated web rendition); `audioBlob`, `peaks`, `audioDecodeError` from engine data; `object3d` built in the renderer with three.js from `pm-wasm` geometry |
-| `render.gl.bounds`, `pick`, `previewViewport` | `pm-wasm`; 3D layers use mesh raycasts with the editor camera and Local View |
+| `assets.pick`, `import`, `importUrl` (decode check by the engine probe), `get`, `readText`, `kind` | Kept. `get` live fields: `url` and `el` point at a browser-playable rendition (the original when Chromium can play it, otherwise a generated web rendition); `audioBlob`, `peaks`, `audioDecodeError` from engine data; `object3d` built in the renderer with three.js from `gs-wasm` geometry |
+| `render.gl.bounds`, `pick`, `previewViewport` | `gs-wasm`; 3D layers use mesh raycasts with the editor camera and Local View |
 | `render.gl.init`, `resize` | Bind engine presentation to the passed canvas |
 | `render.gl.compileError` | Engine compiler, mirrored |
 | `render.gl.context` | The compositor's context no longer exists. Phase 0 audits the Store and known local extensions. Extensions that use it get a **compatibility context**: a WebGL2 context on an offscreen canvas whose result is composited as a layer. The two built-in call sites are rewritten |
-| `render.raster()` | Metrics (`fontOffset`, bounds, `selection`) from `pm-wasm`; pixels through the sync path |
+| `render.raster()` | Metrics (`fontOffset`, bounds, `selection`) from `gs-wasm`; pixels through the sync path |
 | `render.renderFrameTo()`, `render.snapshot()` | Sync path above; async siblings at apiVersion 4 |
-| `render.textLayout` | `pm-wasm` |
-| `services` `raster` override | Fully working: the base raster service returns engine-rendered layer pixels, wrappers modify them, the result is uploaded to the engine for preview and export. Headless: the hidden host runs such projects through its on-demand Chromium; `pm-cli` fails with a named reason |
+| `render.textLayout` | `gs-wasm` |
+| `services` `raster` override | Fully working: the base raster service returns engine-rendered layer pixels, wrappers modify them, the result is uploaded to the engine for preview and export. Headless: the hidden host runs such projects through its on-demand Chromium; `gs-cli` fails with a named reason |
 | `services` `viewer`, `shaderHooks`, `compositions`, `captions` | Kept |
 | `uiState.getShaderMeta` | From engine render events |
-| `scene3d.*` (every member, including `edit`, `describe`, `model`, `modelRecipes`, `modelFields`, materials and presets, `renderFrame`, preview and rendering control, `blenderStatus`, `chooseBlender`, auto-key, `viewport.*` and controller methods, `prepareImport`) | Same signatures; evaluation and geometry through `pm-wasm`; Blender jobs through host services; `prepareImport` through the engine |
+| `scene3d.*` (every member, including `edit`, `describe`, `model`, `modelRecipes`, `modelFields`, materials and presets, `renderFrame`, preview and rendering control, `blenderStatus`, `chooseBlender`, auto-key, `viewport.*` and controller methods, `prepareImport`) | Same signatures; evaluation and geometry through `gs-wasm`; Blender jobs through host services; `prepareImport` through the engine |
 | `effects`, `transitions`, `layers.register` | GLSL contract unchanged (section 11); definition snapshots |
-| `EDITOR_HELPER_EXPORTS` | Shims over `pm-wasm` (section 7) |
+| `EDITOR_HELPER_EXPORTS` | Shims over `gs-wasm` (section 7) |
 | `controls.*`, panels, docks, keybindings | UI only |
 | `events` (all 16) | Same names; frame events on presentation; `frame:rendered.viewport` identity kept |
 | `PanelDefinition.library.render` | Engine snapshot for the viewer card |
@@ -1444,7 +1444,7 @@ apiVersion 4 documents it. `publish_extensions` warns on deprecated APIs.
 
 ### How agents write extensions
 
-Unchanged: TypeScript and Svelte against the `powermove` API, GLSL for effects,
+Unchanged: TypeScript and Svelte against the `gostudio` API, GLSL for effects,
 transitions, and shader layers, the same tools, Store, and sandbox. `validate_effect`
 gains a real compile through the engine's pipeline. WGSL is optional at apiVersion 4.
 
@@ -1463,12 +1463,12 @@ the queued result).
 - **Export and save:** section 17; `get_render_status` returns `{jobId, state, progress,
   path?, error?}` and is in the inspection subset.
 - **Document and 3D:** `apply_commands`, `edit_video`, `edit_3d`, `get_project_state`,
-  `get_3d_scene` through `pm-wasm`; model operations through host services.
+  `get_3d_scene` through `gs-wasm`; model operations through host services.
 - **Media:** imports through the host's media store, always copied unless
   `storage: "link"` (section 21); probes and peaks from the engine; deduplicated on the
   content hash.
 - **Analysis:** `probe_media` gains color, HDR, and VFR facts; the other media tools keep
-  using originals through the `ffmpeg` executable; retiming math moves to `pm-wasm`.
+  using originals through the `ffmpeg` executable; retiming math moves to `gs-wasm`.
 - **Panels** need a real DOM; on the hidden host they route only to a Chromium tab on the
   session's pinned project.
 - **Orchestration:** 8 active subagents per root, depth 4, 32 tasks per run; engine
@@ -1485,7 +1485,7 @@ the queued result).
 
 - **Media store** owned by the host (main on the desktop), replacing IndexedDB as the
   source of bytes; the engine reads through capability handles.
-- **Two storage modes:** Copied into project (embedded in the `.pmv`, as today) and
+- **Two storage modes:** Copied into project (embedded in the `.gsv`, as today) and
   Linked (the file stays put).
 - **When importing** (from Phase 2): Copy into project (default, decision 2) or Link to
   files.
@@ -1507,12 +1507,12 @@ playing with proxies.
 
 ### File format
 
-- Desktop Save writes PMV4; Export › Project and the browser fallback write PMV3.
+- Desktop Save writes GSV4; Export › Project and the browser fallback write GSV3.
   Linked assets add records without bytes.
 - Saves keep the user's file mode, including read-only files.
 - Generated media is never stored in the project file.
 - **`minReaderVersion` guard**, shipped in Phase 0: a newer project opens read-only with
-  "This project needs a newer version of Powermove".
+  "This project needs a newer version of goStudio".
 
 ### Switching engines safely
 
@@ -1556,33 +1556,33 @@ scrubs arbitrary times), serve, and a copy vendored into onboarding.
 - **Phase 5c gate:** a boundary lint proves the editor imports nothing from
   `packages/player` or legacy engine modules, except the code-export bundle string.
 
-### `powermove serve`
+### `gostudio serve`
 
 Paused. Serve tabs use web player v1 (decision 9); serve previews may differ from the
 desktop until a streaming or WASM path exists.
 
 ### The hidden MCP host
 
-`powermove mcp` ships today (`apps/desktop/docs/MCP.md`): the production editor in
+`gostudio mcp` ships today (`apps/desktop/docs/MCP.md`): the production editor in
 Playwright Chromium on SwiftShader, with no headless document host
 (`server/mcp.ts:43-53`), behind a per-profile lock.
 
 - **Phase 2:** agent `export_video` through the job engine on the desktop app, tested with
-  `test-mcp.mjs --desktop` through `--powermove-mcp`.
+  `test-mcp.mjs --desktop` through `--gostudio-mcp`.
 - **Phase 3c (macOS):**
   - Host services in the CLI process (contract 14).
-  - One headless document host worker per open project (`pm-wasm`, kernel, history,
+  - One headless document host worker per open project (`gs-wasm`, kernel, history,
     harness, extension registry), persisted to the profile store (contract 15). Local and
     agent-published extensions register in that kernel; Store extensions in their
     contained sandbox; each registration pushes definition snapshots before the tool
     call returns.
   - Media import into the host's media store.
-  - A `pm-node` engine child process with the same restart, attribution, and backoff as
+  - A `gs-node` engine child process with the same restart, attribution, and backoff as
     the desktop.
   - Chromium starts on demand only for DOM tools (`capture_panel`, `computer_use_panel`,
     `interact_panel`, `get_panel_state`, `open_panel`, layout tools) and `raster`-override
     projects, joining the session's pinned project as a tab whose viewer uses CPU frames
-    from `pm-node`.
+    from `gs-node`.
   - The document model stays TypeScript (`server/mcp.ts:26-27`).
   - Gate: agent-tool contract tests produce byte-identical documents on the desktop and
     hidden hosts; `test-mcp.mjs` passes with a video import, a `publish_extensions` plus
@@ -1594,17 +1594,17 @@ Playwright Chromium on SwiftShader, with no headless document host
 ### The headless document host
 
 `apps/desktop/src/engine/main.ts` runs `legacy/core` under happy-dom for serve. In Phase 1
-it switches to `pm-wasm`. Its fixes: captions tools routed there without
-`captions/install`; `editing.ts:927` calling `PM.raster` unguarded; history cleared on
+it switches to `gs-wasm`. Its fixes: captions tools routed there without
+`captions/install`; `editing.ts:927` calling `GS.raster` unguarded; history cleared on
 every project switch (`engine/main.ts:106-115`); agent export and save routed to it with
 no exporter (`server/runs.ts:20-23,194`); in Phase 3c export goes to the job engine and
 save to the host-services packer.
 
 ### The CLI
 
-`pm-cli` renders a `.pmv` from definition snapshots with presets, ranges, and parameter
+`gs-cli` renders a `.gsv` from definition snapshots with presets, ranges, and parameter
 overrides; Blender compositions need a local Blender or fail naming it; it hosts the
-parity runner and test sinks. Users reach it through `powermove render`, which accepts any
+parity runner and test sinks. Users reach it through `gostudio render`, which accepts any
 output path.
 
 ## 23. Cross-platform
@@ -1613,7 +1613,7 @@ output path.
 - **Windows (after cutover):** DX12, D3D11/D3D12 decode through FFmpeg, WASAPI,
   DirectWrite, NT-handle surfaces with LUID matching, Blender device selection for
   OptiX, HIP, oneAPI; the Electron shell needs a Windows build and conventions review.
-- **Linux (after cutover):** `pm-cli` and the hidden host with Vulkan or a bundled software
+- **Linux (after cutover):** `gs-cli` and the hidden host with Vulkan or a bundled software
   Vulkan driver (lavapipe or SwiftShader ICD), tested in a GPU-less container.
 - Platform code behind traits with software fallbacks for tests.
 
@@ -1638,7 +1638,7 @@ Settled with counsel before the dependent work ships.
    software encoder.
 4. **AGPL and proprietary SDKs:** camera RAW needs a GPLv3 section 7 additional
    permission.
-5. **Blender:** user-installed, separate process, Powermove `bpy` worker script
+5. **Blender:** user-installed, separate process, goStudio `bpy` worker script
    (GPL-covered when it runs); AGPL-3.0-or-later is GPLv3-compatible; counsel confirms.
 6. **three.js** shader ports keep the MIT notice; **Playwright** is optional and downloads
    Chromium on request.
@@ -1661,7 +1661,7 @@ Settled with counsel before the dependent work ships.
   soloed and hidden layers, nested 3D precomps, legacy OBJ, Studio Cube, legacy scene
   layers, studio defaults, missing models, orthographic cameras); Blender surfaces
   captured once with a pinned Blender as fixed inputs; variable-rate MP4 with a matched
-  composition; coarse-timebase sources; read-only `.pmv` save.
+  composition; coarse-timebase sources; read-only `.gsv` save.
 - **Chromium measurement (Phase 0):** today's conversion for 1-1-1, 6-6-6, untagged SD and
   HD, full-range, and HLG and HDR10 sources; each deviation from E pass-through becomes an
   appendix A item with its own case.
@@ -1688,7 +1688,7 @@ Settled with counsel before the dependent work ships.
   | Alpha | Within 1 CV of an f64 reference |
   | 3D shading | Section 2 3D bar |
   | Blender surfaces | Engine composite of the stored surfaces, exact |
-  | Blender snapshots | For every 3D corpus frame (preview and final, every shutter sample, nested compositions), the `pm-blender` snapshot equals today's `renderSnapshot` output: geometry within 1e-6; materials, maps, blocks, background list, camera, and lights identical; texture bytes equal or listed in appendix A |
+  | Blender snapshots | For every 3D corpus frame (preview and final, every shutter sample, nested compositions), the `gs-blender` snapshot equals today's `renderSnapshot` output: geometry within 1e-6; materials, maps, blocks, background list, camera, and lights identical; texture bytes equal or listed in appendix A |
   | Appendix A fixes | Listed per case |
 
   Each real-world project has at most 20% of its pixels in these classes at any sampled
@@ -1702,7 +1702,7 @@ corpus); export conformance including sampled pixel values; determinism; fuzzing
 
 ### Infrastructure
 
-- Rust unit and property tests; `pm-cli parity` (evaluation from Phase 1, renders from
+- Rust unit and property tests; `gs-cli parity` (evaluation from Phase 1, renders from
   Phase 2) owned by the Parity and QA lane; test-only sinks.
 - Playwright e2e through the same UI; specs that read WebGL pixels (including
   `scene3d.spec.ts`, `viewport3d.spec.ts`) rewritten against engine frames.
@@ -1743,7 +1743,7 @@ M-series Air with a ProRes engine ("base"), an M-series Pro ("Pro"). Calibrated 
 | Concurrency | 8 subagents, a second thread, and 2 external connections calling `render_frames` during an export: no failures, no playback pause; `render_frames` 5 × 720 px p95 ≤ 10 s during 4K playback | 3c |
 | 4K long-GOP HEVC 10-bit and H.264 4:2:2 10-bit, Automatic | Real time on all three machines | 4a |
 | Paused upgrade to original | ≤ 150 ms (4K ProRes, base); ≤ 300 ms (4K long-GOP HEVC, base) | 4a |
-| Memory | Within leases; no growth over a 1-hour playback loop; `pm-wasm` budget with the 3D corpus | 3a and 4a |
+| Memory | Within leases; no growth over a 1-hour playback loop; `gs-wasm` budget with the 3D corpus | 3a and 4a |
 
 ## 26. Phases
 
@@ -1777,7 +1777,7 @@ Work:
 - The Store and local-extension audit for deprecated surfaces and third-party 3D
   renderers.
 - The writer-inventory script.
-- **Contracts** drafted as Rust types in `pm-protocol` with a short RFC each; after the
+- **Contracts** drafted as Rust types in `gs-protocol` with a short RFC each; after the
   freeze, a change needs an RFC and a version bump.
 - Spikes:
 
@@ -1788,8 +1788,8 @@ Work:
 | S3 shaders | GPU and render | Every repository, Store, docs, and generated agent shader compiles and matches WebGL; naga vs SPIRV-Cross chosen | Shader pipeline | Fallback runner (decision 19) for the residue; pipeline fixes |
 | S4 text and vectors | Text and vectors | Layout: identical line breaks and advances within 0.25 px against today on the font corpus. Rendering: Vello coverage with float paint, `vello_gpu`, and Skia Graphite compared with CoreText; a choice made | Text and vector renderers | Level 1 text keeps legacy shims longer; CPU fallback renderer |
 | S5 WASM evaluator | Model and evaluation | `evP` < 1 µs cached; patch apply < 0.2 ms property and < 2 ms structural (884 layers); per-window memory budget | Phase 1 | Narrow the mirror; more queries via cached results |
-| S6 decode | Media | Corpus decode into wgpu without copies; exact random access including coarse timebases | `pm-media` | FFmpeg software path for failing formats |
-| S7 3D | 3D | three.js r180 shading, shadows, area lights, MSAA, skinning, morphs, transmission, and imported-glTF extensions in wgpu within the 3D bar, using three.js's generated shader code through S3 as the default and comparing hand-written WGSL; `pm-geom3d` 1M-vertex skinned pick targets; 16-bit Blender surfaces with straight alpha after AgX into the job engine; Blender batching equality; orthographic framing and glTF texture orientation checked against appendix A | Decision 14, contract 11 | Narrow parity scope with the owner; keep a three.js pixel source for affected features (not headless) |
+| S6 decode | Media | Corpus decode into wgpu without copies; exact random access including coarse timebases | `gs-media` | FFmpeg software path for failing formats |
+| S7 3D | 3D | three.js r180 shading, shadows, area lights, MSAA, skinning, morphs, transmission, and imported-glTF extensions in wgpu within the 3D bar, using three.js's generated shader code through S3 as the default and comparing hand-written WGSL; `gs-geom3d` 1M-vertex skinned pick targets; 16-bit Blender surfaces with straight alpha after AgX into the job engine; Blender batching equality; orthographic framing and glTF texture orientation checked against appendix A | Decision 14, contract 11 | Narrow parity scope with the owner; keep a three.js pixel source for affected features (not headless) |
 | S8 GPU contention | Engine and platform | Section 25 S8 row | Contract 13 | Stronger slicing; pause jobs during playback |
 
 Gates, per consumer:
@@ -1812,22 +1812,22 @@ disagree, this subsection wins; the earlier text is kept for history.
 |---|---|
 | FFmpeg | Pass. LGPL 2.1+ build (FFmpeg 9.0.2), self-contained dylibs plus `ffmpeg`/`ffprobe`, 146 required components present, no gpl, nonfree, or version3. Today's libx264 and `prores_ks` call sites are listed in `engine/third_party/ffmpeg/README.md` |
 | Legacy fixes, writer inventory | Pass. README, duplicates, varyings, timecode, `minReaderVersion` guard (session edits are not yet blocked; main does not refuse a save on its own), `scripts/engine-writers.mjs` with a snapshot test |
-| pm-time, pm-model | Pass. Frame math exhaustive to ±10⁸ at all 16 rates; lossless schema round trip on every fixture; PMV3/PMV4 readers; patch semantics on 1,548 vectors from `patch.ts`; canonical hash matched by `shared/canonical-json.ts` |
-| Contracts | Drafted (15 RFCs, `pm-protocol` with MessagePack and `ts-rs`) |
+| gs-time, gs-model | Pass. Frame math exhaustive to ±10⁸ at all 16 rates; lossless schema round trip on every fixture; GSV3/GSV4 readers; patch semantics on 1,548 vectors from `patch.ts`; canonical hash matched by `shared/canonical-json.ts` |
+| Contracts | Drafted (15 RFCs, `gs-protocol` with MessagePack and `ts-rs`) |
 | S1 frame bridge | Bridge works and adds no measurable error; quality lines pass. Jitter, drops under main load, and pointer-to-pixel fail, and fail equally in control runs without the bridge (Chromium's compositor and main-thread stalls) |
 | S2 precision | Transparency passes. Codec generation passes for ProRes via `v216`/`y416` inputs; fails as written for ProRes 422 via `x422`, ProRes 4444 alpha edges, and H.264 |
 | S3 shaders | naga path adopted; 260 of 270 drawn coverage probes and 324 of 326 corpus variants match; remaining failures are non-`sampler2D` samplers and one WebGL-unstable shader |
 | S4 text | Layout passes (5,110 cases, identical breaks, max error 0.001 px) with a Rust port of Blink's `measureText` over HarfRust; Parley rejected for level 1. Rendering: Vello with stem-darkening profiles |
 | S5 WASM evaluator | Pass (`evP` about 19 ns; property edits 0.025 ms; structural edits 0.1 to 0.2 ms with id-keyed order patches) |
 | S6 decode | Pass on 36 files: random access equals sequential on 5,806 frames, zero-copy into wgpu, VideoToolbox and FFmpeg bit-identical |
-| S7 3D | Pass: all 80 outputs within the 3D bar with Metal safe math (79 of 80 with fast math); pm-geom3d picks pass; Blender 16-bit surfaces byte-stable |
+| S7 3D | Pass: all 80 outputs within the 3D bar with Metal safe math (79 of 80 with fast math); gs-geom3d picks pass; Blender 16-bit surfaces byte-stable |
 | S8 GPU contention | Pass with a 1 ms prediction target (0 drops in the gate scenario); a 90% fill of 2 ms overshoots |
-| Corpus v0 | Captured (131 synthetic projects, 12 pixel-hash scenarios, the Powermove ad project) |
+| Corpus v0 | Captured (131 synthetic projects, 12 pixel-hash scenarios, the goStudio ad project) |
 | E2E ledger | 547 tests: 466 pass, 57 fail, 24 skipped, 1 flaky; every failure predates the rewrite |
 
 **Amendments (orchestrator decisions under the delegation in section 29)**
 
-1. **Time (section 5).** Rule 1's tolerance becomes `1e-9 × max(1, |n|)`. The legacy float error is about 1e-15 × n, so this still captures every frame-aligned time, and off-grid times beyond 500,000 frames keep their offset. Rule 4: times `pm-edit` creates on a frame boundary are written as `n / fps_f64` (`IngestRate::seconds_of`), which round-trips at every n; off-grid times use `ticks / TICKS`.
+1. **Time (section 5).** Rule 1's tolerance becomes `1e-9 × max(1, |n|)`. The legacy float error is about 1e-15 × n, so this still captures every frame-aligned time, and off-grid times beyond 500,000 frames keep their offset. Rule 4: times `gs-edit` creates on a frame boundary are written as `n / fps_f64` (`IngestRate::seconds_of`), which round-trips at every n; off-grid times use `ticks / TICKS`.
 2. **Nominal rate (section 13 item 5).** If several supported rates qualify, the one closest to the mean frame duration over the same window wins.
 3. **Patch stream (section 6).** Structural edits reach the mirrors as id-keyed order, insert, and delete patches (or the history's UTF-8 bytes), never as a stringified whole array (S5: 2.4 to 3.0 ms). RFC 05 defines the canonical binary patch format before Phase 1 work depends on it.
 4. **Frame bridge (section 18).** Each surface is imported once and sent once per receiver; per-frame descriptors go from the engine to the viewer over its `MessageChannelMain` port, not through main per frame (forwarding through main cost up to 153 ms under load). Slots are released after `VideoFrame.close()` on `queue.onSubmittedWorkDone()`, never on `subtle.release(cb)`. Formats: `rgbaf16` on EDR displays, `bgra` with blue-noise dither elsewhere.
@@ -1840,15 +1840,15 @@ disagree, this subsection wins; the earlier text is kept for history.
 11. **3D (sections 8 and 11, contract 11).** The native port vendors three.js r180's GLSL chunks (MIT) and ports `WebGLProgram`'s prefix and define assembly to Rust, verified byte for byte against the recorded programs, compiled through the naga pipeline with a disk program cache. 3D fragment shaders write an all-ones sample mask, link varyings by name, and compile with Metal's safe math mode (carried as a pinned wgpu-hal patch until upstream has the option). Blender surfaces decode as code/65535, ignore PNG color chunks, and premultiply in E at f32; batching a frame's layers in one invocation is allowed.
 12. **GPU time slicing (contract 13).** Keep a 2 ms maximum command buffer and predict to a 1 ms target. The S8 gate becomes: zero drops at the 2-frame deadline; at the 1-frame deadline, zero late frames overlapping job-engine GPU work and no more drops than the interactive engine's paired control.
 13. **FFmpeg ProRes decoder (decision 22).** FFmpeg's software ProRes decoder stays in our build because agent media tools and VideoToolbox hardware decoding through FFmpeg attach to it; the engine itself decodes ProRes only through VideoToolbox. Revisit with counsel before Linux or Windows work.
-14. **Legacy fixes added to Phase 0** (before the corpus v1 capture): the restart-restore bug (the app reopens a new Untitled project instead of the last one), a supported test seam for the 21 specs that read `window.powermove`, Blender discovery of versioned bundles, and a look at `ae-audit-implementation.spec.ts:42`, `font-anchor.spec.ts:6`, and `memory-history-persistence.spec.ts:5`. Then corpus v1 is captured. Appendix A gains the corpus findings: `renderSnapshot` reads `emissive` from `MeshBasicMaterial` (Blender fails for unlit glTF with source materials), and shader layers with `vec3` color `@param`s are sometimes bound with `uniform1f`.
-15. **Phase overlap.** Phase 1 starts now. Phase 2 infrastructure that does not depend on `pm-eval` (engine processes and host services, the production bridge, `pm-media`, VideoToolbox export, FFmpeg wiring) starts in parallel; the Phase 2 gate still requires the Phase 1 gate.
+14. **Legacy fixes added to Phase 0** (before the corpus v1 capture): the restart-restore bug (the app reopens a new Untitled project instead of the last one), a supported test seam for the 21 specs that read `window.gostudio`, Blender discovery of versioned bundles, and a look at `ae-audit-implementation.spec.ts:42`, `font-anchor.spec.ts:6`, and `memory-history-persistence.spec.ts:5`. Then corpus v1 is captured. Appendix A gains the corpus findings: `renderSnapshot` reads `emissive` from `MeshBasicMaterial` (Blender fails for unlit glTF with source materials), and shader layers with `vec3` color `@param`s are sometimes bound with `uniform1f`.
+15. **Phase overlap.** Phase 1 starts now. Phase 2 infrastructure that does not depend on `gs-eval` (engine processes and host services, the production bridge, `gs-media`, VideoToolbox export, FFmpeg wiring) starts in parallel; the Phase 2 gate still requires the Phase 1 gate.
 
 **Amendments from the Phase 1 and Phase 2 infrastructure reviews (2026-10-13)**
 
 16. **Variable speed (section 5 rule 5).** Integration uses two midpoint samples per frame of the owning composition, at no less than 60 Hz. A root composition then matches today exactly. A nested composition uses its own rate rather than the open composition's (today's answer depends on which composition is open; appendix A). Dual-answer mode lists this nested case as an allowed difference and nothing else.
 17. **Contract 2.** The bridge lane's changes are accepted (`FrameDescriptor.view_seq` and `duration`, `ViewerState.edr` and `view_seq`, descriptor validation; `PROTOCOL_BUILD` protocol-16c8e6e125019103). Lanes regenerate against it.
 18. **S1 gate path.** The bridge merges behind "Use New Engine". Before the Phase 2 gate, the gate's "today" is the real WebGL viewer, not the harness stand-in. The gap is closed in this order, measuring after each step: engine-path gestures read `pointerrawupdate`; a vsync-phase hint in `ViewerState` so engine GPU work lands just after composition; the C′ prototype for playback. If the real viewer comparison still fails after all three, the Phase 2 gate reports it as measured and the owner decides.
-19. **Text measurement.** Level 1 measures at Blink's effective font size, `floorf(size × 100) / 100` in f32, applied once in `pm_text::compat`. The corpus comparison pins its "not compared" counts per font and fails if they grow.
+19. **Text measurement.** Level 1 measures at Blink's effective font size, `floorf(size × 100) / 100` in f32, applied once in `gs_text::compat`. The corpus comparison pins its "not compared" counts per font and fails if they grow.
 20. **Evaluation parity classes.** A rotation that differs by exactly 360° at the `atan2` branch cut (180° against −180°) is an allowed difference. Bounds and pick cases classed as fragile (the TypeScript answer changes under a 1e-12 s, 1e-7 px, or edge perturbation) may differ in at most 5% of fragile cases.
 
 **Amendments from the owner (2026-10-18)**
@@ -1859,7 +1859,7 @@ allowed-difference and capability-routing text in sections 21, 25, and 30.
 21. **The setting decides.** With "Use New Engine" on, every project opens in the new
     engine, including existing ones. The engine never silently hands a project or frame
     to the legacy engine.
-    - Capability routing (`pm_render::unsupported`, the `routed` session, job, and
+    - Capability routing (`gs_render::unsupported`, the `routed` session, job, and
       export results, and their TypeScript consumers) is development scaffolding only.
     - The Phase 3c and 5a gates require the unsupported set to be empty for every
       corpus, performance, and local-extension project, with fonts, definitions, and
@@ -1919,13 +1919,13 @@ allowed-difference and capability-routing text in sections 21, 25, and 30.
 
 ### Phase 1: Evaluation and the write path
 
-`pm-time`, `pm-model` (`v1_ingest`, reconciliation, identity registry), `pm-eval`,
-`pm-edit`, `pm-vector` geometry, `pm-text` layout, the font registry in main,
-`pm-protocol`, `pm-wasm`; write barrier, flush, identity registry, auditor, dual-answer
+`gs-time`, `gs-model` (`v1_ingest`, reconciliation, identity registry), `gs-eval`,
+`gs-edit`, `gs-vector` geometry, `gs-text` layout, the font registry in main,
+`gs-protocol`, `gs-wasm`; write barrier, flush, identity registry, auditor, dual-answer
 mode, production consistency check; the single frame-rate validator; editor-helper shims;
-`pm-cli parity` for evaluation. 2D synchronous queries and geometry-dependent edits switch
-to `pm-wasm` behind a flag. 3D geometry queries keep their three.js answers through shims
-until 3c. The headless document host switches to `pm-wasm`.
+`gs-cli parity` for evaluation. 2D synchronous queries and geometry-dependent edits switch
+to `gs-wasm` behind a flag. 3D geometry queries keep their three.js answers through shims
+until 3c. The headless document host switches to `gs-wasm`.
 
 Gate: 2D evaluation parity on the corpus; zero dual-answer mismatches beyond tolerance and
 zero auditor failures across the e2e suite per the ledger; text sub-gate (line breaks and
@@ -1939,18 +1939,18 @@ Behind "Use New Engine", with capability routing:
   time slicing, crash handling.
 - The frame bridge with jitter buffer, overlay geometry, view override, depth and ID
   surface.
-- `pm-media`: probe, indexes, content hashes, VideoToolbox decode of ProRes, H.264, HEVC;
+- `gs-media`: probe, indexes, content hashes, VideoToolbox decode of ProRes, H.264, HEVC;
   image readers; chroma handling and pass-through.
-- Minimal `pm-render`: solid, image, video, transform, opacity, normal blend, precomp,
+- Minimal `gs-render`: solid, image, video, transform, opacity, normal blend, precomp,
   groups, and one `layer3d` primitive lit by a sun light without shadows; Standard color
   with the invariants.
-- `pm-audio`: device clock, streaming decode, mixing; playback; scrubbing.
-- `pm-export`: ProRes and H.264 through VideoToolbox in the job engine; atomic output;
+- `gs-audio`: device clock, streaming decode, mixing; playback; scrubbing.
+- `gs-export`: ProRes and H.264 through VideoToolbox in the job engine; atomic output;
   verification; agent `export_video` and agent snapshots through the job engine.
 - Media store, linked media, content-hash relink, originals kept on import, stamping, the
   "When importing" setting.
 - Font registry and subsetting move into the engine.
-- `pm-cli parity` for renders.
+- `gs-cli parity` for renders.
 
 Gate: Phase 2 performance rows; Standard color invariants, pipeline transparency, codec
 generation, time, and cadence bars; the 3D primitive within the 3D class; crash and
@@ -1988,9 +1988,9 @@ performance rows.
 
 The kernel API mapping and the synchronous render compatibility path, the compatibility
 WebGL context, the `raster` override path, `api.scene3d`, the 3D viewport editor and
-chrome on `pm-wasm` geometry and the depth and ID surface, agent and MCP changes, batched
-concurrent agent snapshots, the hidden MCP host on macOS, `pm-node` CLI prebuilds for
-macOS, every consumer in appendix C, posters, thumbnails, filmstrips, `pm-cli` exports,
+chrome on `gs-wasm` geometry and the depth and ID surface, agent and MCP changes, batched
+concurrent agent snapshots, the hidden MCP host on macOS, `gs-node` CLI prebuilds for
+macOS, every consumer in appendix C, posters, thumbnails, filmstrips, `gs-cli` exports,
 code export web renditions, serve's switch to web player v1.
 
 Gate: every appendix C row done and tested; e2e suite green per the ledger; hidden-host
@@ -2037,8 +2037,8 @@ updated.
 9. Camera RAW.
 10. Audio effects and loudness tools.
 11. OpenFX hosting out of process.
-12. `pm-doc`: edit pipeline and history in Rust, ticks on disk.
-13. PSD and multi-part EXR layers; FBX; FCPXML and OTIO; 3D Text from `pm-text`.
+12. `gs-doc`: edit pipeline and history in Rust, ticks on disk.
+13. PSD and multi-part EXR layers; FBX; FCPXML and OTIO; 3D Text from `gs-text`.
 14. Shell review: Electron or Tauri (WKWebView differences, the per-process extension
     sandbox, the Node main process, agent panel capture, versus a smaller app and direct
     engine hosting).
@@ -2052,7 +2052,7 @@ Drafted in Phase 0 as Rust types and RFCs; frozen when their consumer phase star
 1. `EvaluatedScene` (2D, 3D worlds, depth sets and ordering as separate computations).
 2. `FrameRequest` and `FrameDescriptor` (region, scale, color, precision, revision, PTS,
    overlay geometry, view override, draft 3D, depth and ID surface).
-3. The `pm-gpu` interop trait.
+3. The `gs-gpu` interop trait.
 4. The color contract (E, extended curves, encodings, chroma, premultiplication, 3D tone
    mapping, cache-key components).
 5. Patches, paths, canonicalization, `v1_ingest`, the field table, engine-originated facts.
@@ -2073,18 +2073,18 @@ Drafted in Phase 0 as Rust types and RFCs; frozen when their consumer phase star
 
 | Lane | Owns | Phases |
 |---|---|---|
-| Model and evaluation | `pm-time`, `pm-model`, `pm-eval`, `pm-edit`, `pm-wasm`, editor-helper shims | 0, 1 |
+| Model and evaluation | `gs-time`, `gs-model`, `gs-eval`, `gs-edit`, `gs-wasm`, editor-helper shims | 0, 1 |
 | Renderer write path | Write barrier, flush, identity registry, auditor, dual-answer mode, consistency check, writer-inventory script, frame-rate validator, `minReaderVersion` and `requiresEngine`, headless document host and its per-project instances | 0, 1, 2, 3c |
-| Text and vectors | `pm-text`, font registry, `pm-vector` | 0, 1, 2, 3a |
-| 3D | `pm-geom3d`, 3D scene pass, depth and ID surface, 3D viewport integration | 0, 1, 2, 3a, 3b, 3c |
-| Media | `pm-media`, decoders, readers, index, chroma, content hashing | 0, 2, 3b |
-| GPU and render | `pm-gpu`, `pm-render` 2D, GLSL pipeline, definition snapshots, fallback runner | 0, 2, 3a |
-| Color | `pm-color`, invariants, interpretation, tone mapping | 0, 2, 3a, 3b |
-| Engine and platform | `pm-engine`, `pm-node`, `pm-bridge`, `pm-protocol`, leases, priority and slicing, host services in main | 0, 2 |
+| Text and vectors | `gs-text`, font registry, `gs-vector` | 0, 1, 2, 3a |
+| 3D | `gs-geom3d`, 3D scene pass, depth and ID surface, 3D viewport integration | 0, 1, 2, 3a, 3b, 3c |
+| Media | `gs-media`, decoders, readers, index, chroma, content hashing | 0, 2, 3b |
+| GPU and render | `gs-gpu`, `gs-render` 2D, GLSL pipeline, definition snapshots, fallback runner | 0, 2, 3a |
+| Color | `gs-color`, invariants, interpretation, tone mapping | 0, 2, 3a, 3b |
+| Engine and platform | `gs-engine`, `gs-node`, `gs-bridge`, `gs-protocol`, leases, priority and slicing, host services in main | 0, 2 |
 | Platform, CI, and compliance | Toolchain, hosted CI, local gate tooling, packaging, signing, FFmpeg build, crash reporting | 0 onward |
-| Audio | `pm-audio`, mixer, clock contract | 0, 2, 3b |
-| Export and agents | `pm-export`, `pm-cli`, render queue, agent export, save, and snapshots, `pm-host` CLI implementation, the hidden MCP host, CLI prebuilds | 2, 3b, 3c |
-| Proxies and storage | `pm-media`, `pm-node`, media store, media management | 2, 4a, 4b |
+| Audio | `gs-audio`, mixer, clock contract | 0, 2, 3b |
+| Export and agents | `gs-export`, `gs-cli`, render queue, agent export, save, and snapshots, `gs-host` CLI implementation, the hidden MCP host, CLI prebuilds | 2, 3b, 3c |
+| Proxies and storage | `gs-media`, `gs-node`, media store, media management | 2, 4a, 4b |
 | Viewer and settings UI | Viewer, overlays, settings, appendices C and D, API mapping, sync compatibility path, extension docs | 2, 3c, 4a, 5 |
 | Parity and QA | Ledger, corpus, parity runner, conformance, performance gates, appendix A Phase 0 fixes | 0 onward |
 
@@ -2119,7 +2119,7 @@ and reports failures as they are.
 | Switching engines loses data | Broken projects | Field table, stamping, copied media, round-trip gate from Phase 2 |
 | Weak media identity | Wrong footage | Full content hash; re-verification |
 | Private corpus exposure | Leak of user projects | No self-hosted runners; the corpus stays on the reference machines |
-| `pm-bridge` crash in main | App crash | Small, fuzzed addon; S1 hardening |
+| `gs-bridge` crash in main | App crash | Small, fuzzed addon; S1 hardening |
 | Long freeze before cutover | Product stalls | Phase 4 split; sizes; freeze ends at 5b |
 | Engine-side features landing in legacy | Moving target | Decision 18 |
 | Toolchain churn | Upgrade cost | Pinned versions; upgrades as lanes |
@@ -2136,7 +2136,7 @@ The owner delegated these decisions on 2026-10-11, except the ones marked **Open
 |---|---|---|
 | 1 | Default for new projects | Standard color, "Blend in linear light" off |
 | 2 | When importing | Copy into project; revisit after Collect Project ships in 4b |
-| 3 | Generated media location | The Powermove cache |
+| 3 | Generated media location | The goStudio cache |
 | 4 | Optimized media | Only when I ask (4b) |
 | 5 | Disk guard and storage limit | Pause below the larger of 20 GB or 10% free; limit 25% of the cache volume |
 | 6 | Order after cutover | As written in section 26 |
@@ -2146,7 +2146,7 @@ The owner delegated these decisions on 2026-10-11, except the ones marked **Open
 | 10 | Crash and session reporting | Beta cohort submitting local crash and session logs; no new backend. Cutover gates use the cohort: crash-free sessions ≥ 99.5% over at least 500 sessions from at least 20 users. The owner recruits the cohort at 5a |
 | 11 | Reference machines | The reference M4 Max MacBook Pro (128 GB, XDR) is the only reference machine for now. Base-machine gates (M1 Air, base Air) are deferred and marked unverified in gate reports |
 | 12 | Licensing | No counsel needed for the pre-cutover macOS scope: an LGPL-only FFmpeg build (no x264, x265, or nonfree components), ProRes only through VideoToolbox, Blender as today. Counsel before Linux or Windows ProRes, software H.264 encode, or camera RAW |
-| 13 | Real-world corpus projects | Synthetic projects, e2e fixtures, and the owner's "Powermove ad" project (kept outside the repository) |
+| 13 | Real-world corpus projects | Synthetic projects, e2e fixtures, and the owner's "goStudio ad" project (kept outside the repository) |
 | 14 | 3D rendering | Native port of the three.js r180 subset |
 | 15 | Blender surfaces at cutover | 16-bit PNG through AgX |
 | 16 | Linux | Today's Chromium hidden host stays on Linux until after cutover; Linux and Windows ProRes and H.264 encode decided with counsel then |
@@ -2195,7 +2195,7 @@ Line references are at `d5d5b731`.
 17. **Docs disagree** on effect varyings (`EXTENSIONS.md:441` vs `api.ts:201-212`).
     (Phase 0)
 18. **51 tracked Finder duplicates** (`* 2.*`). (Phase 0: delete.)
-19. **`PM.previewFps`** read but never assigned (`engine.ts:47`), also in the preview cache
+19. **`GS.previewFps`** read but never assigned (`engine.ts:47`), also in the preview cache
     key (`compositor.ts:211`).
 20. **No version check on load.** (Phase 0: the guard.)
 21. **Unbounded caches:** IndexedDB media store, editing copies, live asset map, solver
@@ -2333,21 +2333,21 @@ lane).
 
 | Consumer | Today | Replacement |
 |---|---|---|
-| Composition thumbnails (`panels/comp-thumbnails.svelte.ts`, `draft3d`) | `PM.GL.renderToPixels` | Async engine thumbnails, draft 3D |
+| Composition thumbnails (`panels/comp-thumbnails.svelte.ts`, `draft3d`) | `GS.GL.renderToPixels` | Async engine thumbnails, draft 3D |
 | Project thumbnail on save (`legacy/app.ts:578-587`) | Viewer canvas | Engine snapshot |
-| Library thumbnails and viewer card (`library.ts:87`, `LibraryScreen.svelte:377-386`) | `PM.Export.snapshot`, live canvases | Engine snapshots |
+| Library thumbnails and viewer card (`library.ts:87`, `LibraryScreen.svelte:377-386`) | `GS.Export.snapshot`, live canvases | Engine snapshots |
 | Assets panel posters, inline video, audio thumbnails | IndexedDB posters, blob-URL `<video>`, WebAudio peaks | Engine posters, filmstrips, browser-playable renditions, peaks |
 | Source preview monitor | `<video>`, `<audio>` | Engine frames and audio |
 | Timeline waveforms; mixer meters, solo, retune | WebAudio | Engine |
-| Caption rendering | Canvas2D | `pm-text`, `pm-vector` |
-| Text editor caret and font offset; text animators; stagger; split text; editor helpers | `textLayout`, `raster().fontOffset`, `Intl.Segmenter` | `pm-wasm` |
-| Align, group, comp bounds; model-group bounds | `PM.GL.bounds`, three.js `Box3` | `pm-wasm`, `pm-edit` |
-| 3D picks, bounds, ordering (`compositor.ts:1896-1946`, `service.ts`) | three.js runtime | `pm-wasm` |
+| Caption rendering | Canvas2D | `gs-text`, `gs-vector` |
+| Text editor caret and font offset; text animators; stagger; split text; editor helpers | `textLayout`, `raster().fontOffset`, `Intl.Segmenter` | `gs-wasm` |
+| Align, group, comp bounds; model-group bounds | `GS.GL.bounds`, three.js `Box3` | `gs-wasm`, `gs-edit` |
+| 3D picks, bounds, ordering (`compositor.ts:1896-1946`, `service.ts`) | three.js runtime | `gs-wasm` |
 | 3D viewport chrome (`overlay.ts`, `gizmo.ts`) | three.js redraws the scene for depth and masks | three.js chrome with the engine's depth and ID surface |
-| Edit Mode, modal transforms, 3D cursor, navigation | three.js geometry and raycasts | `pm-wasm` |
+| Edit Mode, modal transforms, 3D cursor, navigation | three.js geometry and raycasts | `gs-wasm` |
 | Blender preview, state, capture, cancel | ImageBitmap surfaces in the renderer | Engine Blender jobs through host services |
-| Recipe preview, model import and disposal, `prepareImport` | TypeScript and three.js loaders | `pm-geom3d`, engine import |
-| `get_3d_scene`, `edit_3d` model jobs | `evP` per channel, renderer Blender calls | `pm-wasm`, host services |
+| Recipe preview, model import and disposal, `prepareImport` | TypeScript and three.js loaders | `gs-geom3d`, engine import |
+| `get_3d_scene`, `edit_3d` model jobs | `evP` per channel, renderer Blender calls | `gs-wasm`, host services |
 | Shader compile status, `getShaderMeta` | `compileError`, `dropProgram`, compositor writes | Engine events |
 | Status bar, performance panel, frame bus | `GL.stats`, GPU timing, `overlay` after render | Engine stats; on presentation |
 | Export progress preview; RAM preview | Live frames; `ImageBitmap`s | Streamed frames; engine memory cache |
@@ -2355,7 +2355,7 @@ lane).
 | Fonts | `document.fonts`, `queryLocalFonts` | Font registry and subsets |
 | Panel popout | Same-realm windows | Frames to the hosting window |
 | Agent frames (`harness.ts:177-202`, `spatial.ts`) | `snapshotAsync`, pauses playback | Batched engine requests |
-| Agent export and save | `PM.Export.run`, one per window | Job engine; host services packer |
+| Agent export and save | `GS.Export.run`, one per window | Job engine; host services packer |
 | Agent media import and replace (`media-management.ts`, `mcp.ts:73-115`), media source resolution, `list_media`, `check_project` statuses | Renderer, IndexedDB, Playwright `setInputFiles` | Host media store, engine probes |
 | `generate_captions`, `publish_extensions` snapshot refresh | Renderer | Engine and definition snapshots |
 | Composition contact sheet | `render_frames` loop | Engine batch |
@@ -2363,7 +2363,7 @@ lane).
 | Code export | Embeds stored media bytes | Web renditions through the job engine |
 | Web player, www, serve | TypeScript engine | Web player v1 (decision 8) |
 | Onboarding | Vendored `player.js` in the app | Engine-rendered clip or live engine |
-| Headless document host | `legacy/core` under happy-dom | `pm-wasm`, per-project instances |
+| Headless document host | `legacy/core` under happy-dom | `gs-wasm`, per-project instances |
 
 ## 33. Appendix D: media and proxy interface
 
@@ -2388,7 +2388,7 @@ Motion blur samples per output kind; audio sample rate.
 
 ### Settings › General › Media (this Mac)
 
-Generated media location (Powermove cache, Next to the project, Choose Folder…), 4a;
+Generated media location (goStudio cache, Next to the project, Choose Folder…), 4a;
 Background rendering (When plugged in, Always, Never), 4b; Storage (space used per cache,
 Clear… and a limit), 4b.
 
@@ -2458,10 +2458,10 @@ Rendered Frames; Keep Rendered on precomps. Render Work Area exists from 4a.
 - **Depth and ID surface:** a per-frame engine output used by the 3D viewport chrome.
 - **Blender surface:** a per-layer image rendered by Blender and composited by the engine.
 - **Canonical patch:** a document patch without the open-composition root rotation.
-- **Mirror:** a patch-fed copy of the document (`pm-wasm`, engine sessions).
+- **Mirror:** a patch-fed copy of the document (`gs-wasm`, engine sessions).
 - **Write barrier, identity registry, consistency check:** the mechanisms that keep mirrors
   equal to the document.
-- **Edit kernel:** a geometry-dependent edit computed in `pm-edit`.
+- **Edit kernel:** a geometry-dependent edit computed in `gs-edit`.
 - **Definition snapshot:** a registered definition's renderer, GLSL, and parameters.
 - **Sync compatibility path:** synchronous render APIs served through main for apiVersion 1
   to 3.
@@ -2474,6 +2474,6 @@ Rendered Frames; Keep Rendered on precomps. Render Work Area exists from 4a.
 - **Lease:** a memory allowance from the host to an engine process.
 - **Frame bridge:** the shared-surface path from engine to viewer.
 - **Interactive engine, job engine:** the two engine processes.
-- **Hidden MCP host:** `powermove mcp`.
+- **Hidden MCP host:** `gostudio mcp`.
 - **Pointer-to-pixel:** input timestamp to presentation of the first frame including it.
 - **Parity corpus, E2E ledger:** captured expected outputs; quarantined specs with owners.

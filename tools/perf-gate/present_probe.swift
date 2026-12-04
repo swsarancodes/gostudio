@@ -1,11 +1,11 @@
-// Windowed CAMetalLayer presentation-latency probe. No Powermove code, document
+// Windowed CAMetalLayer presentation-latency probe. No goStudio code, document
 // or profile is involved: it isolates the WindowServer/compositor floor for a
 // below-slot style layer (layer-hosting root + RGBA16F EDR CAMetalLayer) so app
 // latency can be compared against it. Run on screen while holding the GUI lock.
 //
-//   swiftc -O tools/perf-gate/present_probe.swift -o /tmp/pm-present-probe
-//   /tmp/pm-present-probe mode=ondemand samples=40 count=3 sync=1 txn=0 link=0
-//   /tmp/pm-present-probe mode=continuous seconds=10 count=3 sync=1 at=1
+//   swiftc -O tools/perf-gate/present_probe.swift -o /tmp/gs-present-probe
+//   /tmp/gs-present-probe mode=ondemand samples=40 count=3 sync=1 txn=0 link=0
+//   /tmp/gs-present-probe mode=continuous seconds=10 count=3 sync=1 at=1
 //
 // Keys: mode=ondemand|continuous, count=2|3 (maximumDrawableCount), sync=0|1
 // (displaySyncEnabled), txn=0|1 (presentsWithTransaction, present on main in an
@@ -43,7 +43,7 @@ final class Probe: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         let frame = NSRect(x: 200, y: 200, width: 960, height: 600)
         window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = "pm-present-probe"
+        window.title = "gs-present-probe"
         let content = NSView(frame: NSRect(origin: .zero, size: frame.size))
         let root = CALayer()
         content.layer = root

@@ -1,5 +1,5 @@
 //! Concrete worker-side data service. KernelData is the application adapter to
-//! pm-kernel's immutable publications/QueryMirror and nonblocking actor mailbox.
+//! gs-kernel's immutable publications/QueryMirror and nonblocking actor mailbox.
 //! No document store, command executor or success-shaped backend lives here.
 use crate::host_api::{
     HOST_API_VERSION, HostAck, HostOperation, HostPublication, HostRequest, Identity, KernelQueue,

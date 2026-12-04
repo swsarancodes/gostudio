@@ -1,5 +1,5 @@
-use pm_kernel::{Snapshot, model};
-use pm_model::{JsString, Node, NodeKind, Value};
+use gs_kernel::{Snapshot, model};
+use gs_model::{JsString, Node, NodeKind, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -754,7 +754,7 @@ impl TimelineIndex {
                     let label = format!(
                         "{} · {}",
                         animator_name(&kind),
-                        pm_surface::humanize(&field)
+                        gs_surface::humanize(&field)
                     );
                     collect_vector_channel(value, format!("{prefix}.{field}"), label, &mut channels);
                 }
@@ -773,7 +773,7 @@ impl TimelineIndex {
                                 continue;
                             };
                             if let Some((fx_id, param)) =
-                                pm_eval::text_anim::parse_effect_channel(key)
+                                gs_eval::text_anim::parse_effect_channel(key)
                             {
                                 let fx_name = array(layer.get("fx"))
                                     .iter()
@@ -786,8 +786,8 @@ impl TimelineIndex {
                                     .unwrap_or_else(|| fx_id.to_owned());
                                 channel.vertex_label = Some(format!(
                                     "{} · {}",
-                                    pm_surface::humanize(&fx_name),
-                                    pm_surface::humanize(param)
+                                    gs_surface::humanize(&fx_name),
+                                    gs_surface::humanize(param)
                                 ));
                             } else if let Some(tag) = key.strip_prefix("fontAxis.") {
                                 let label = match tag {
@@ -806,7 +806,7 @@ impl TimelineIndex {
             }
         }
         // Extrusion (`d.extrusion`) and 3D modeling (`d.modeling`) channels
-        // match `pm_eval::address::layer3d_properties`.
+        // match `gs_eval::address::layer3d_properties`.
         if let Some(extrusion) = content.and_then(|d| d.get("extrusion")) {
             collect_direct(extrusion.get("p"), "geo", &mut channels);
             if let Some(surfaces) = extrusion.get("surfaces") {
@@ -845,10 +845,10 @@ impl TimelineIndex {
                 &mut channels,
             );
         }
-        // Standalone 3D layers (`powermove.3d.camera`, `powermove.3d.light`,
-        // `powermove.3d.object`) store animated channels directly under `d.data`
-        // (matching `pm_eval::address::layer3d_properties` and
-        // `pm_kernel::commands::scene3d::path`).
+        // Standalone 3D layers (`gostudio.3d.camera`, `gostudio.3d.light`,
+        // `gostudio.3d.object`) store animated channels directly under `d.data`
+        // (matching `gs_eval::address::layer3d_properties` and
+        // `gs_kernel::commands::scene3d::path`).
         if scene.is_none()
             && let Some(data) = data
         {
@@ -1106,7 +1106,7 @@ impl TimelineIndex {
     }
     /// The selected keys, each on the layer it was picked on; a key selected
     /// by id alone is selected on every layer holding it.
-    pub fn selected_keys(&self, selection: &pm_kernel::Selection) -> Vec<(&Layer, &Channel, &Key)> {
+    pub fn selected_keys(&self, selection: &gs_kernel::Selection) -> Vec<(&Layer, &Channel, &Key)> {
         let mut owners: HashMap<&str, Vec<&str>> = HashMap::new();
         for (layer, key) in selection.key_layers() {
             owners.entry(key).or_default().push(layer);
@@ -1432,7 +1432,7 @@ fn collect_path(
                     continue;
                 }
                 if value.get("kf").is_some() {
-                    collect_vector_channel(value, format!("{prefix}.{field}"), pm_surface::humanize(&field), out);
+                    collect_vector_channel(value, format!("{prefix}.{field}"), gs_surface::humanize(&field), out);
                 }
             }
         }
@@ -1448,7 +1448,7 @@ fn collect_path(
             collect_direct(vertex.get("p"), &vertex_prefix, out);
             for channel in &mut out[first_vertex_channel..] {
                 let key = &channel.path[vertex_prefix.len() + 1..];
-                channel.vertex_label = Some(pm_eval::address::vertex_label(index + 1, key));
+                channel.vertex_label = Some(gs_eval::address::vertex_label(index + 1, key));
             }
         }
     }
@@ -1473,7 +1473,7 @@ fn collect_vector_style(owner: Option<&Node>, prefix: &str, out: &mut Vec<Channe
         for key in keys {
             if let Some(value) = style.get(key) {
                 collect_vector_channel(value, format!("{prefix}.{field}.{key}"),
-                    format!("{label} {}", pm_surface::humanize(key)), out);
+                    format!("{label} {}", gs_surface::humanize(key)), out);
             }
         }
     }
@@ -1518,7 +1518,7 @@ fn animator_name(kind: &str) -> String {
         "offset" => "Offset Path".into(),
         "wiggle" => "Wiggle Path".into(),
         "puckerBloat" => "Pucker & Bloat".into(),
-        _ => pm_surface::humanize(kind),
+        _ => gs_surface::humanize(kind),
     }
 }
 
@@ -1532,19 +1532,19 @@ fn part_channel_label(field: &str) -> String {
         "rz" => "Rotation Z".into(),
         "scale" => "Scale".into(),
         "visible" => "Visible".into(),
-        other => pm_surface::humanize(other),
+        other => gs_surface::humanize(other),
     }
 }
 
 #[cfg(test)]
 mod part_keyframe_tests {
     use crate::{RowId, TimelineIndex, TimelineModel};
-    use pm_kernel::Snapshot;
+    use gs_kernel::Snapshot;
     use std::sync::Arc;
 
     #[test]
     fn model_part_and_3d_object_keyframes_appear_in_timeline_rows_and_summary() {
-        let root = pm_model::Node::parse_bytes(
+        let root = gs_model::Node::parse_bytes(
             br#"{
             "id": "p",
             "w": 1920,
@@ -1561,7 +1561,7 @@ mod part_keyframe_tests {
                 "collapsed": false,
                 "p": {},
                 "d": {
-                    "definition": "powermove.3d.object",
+                    "definition": "gostudio.3d.object",
                     "data": {
                         "object": {
                             "parts": {
@@ -1590,7 +1590,7 @@ mod part_keyframe_tests {
         let snapshot = Snapshot {
             doc_id: 1,
             revision: 1,
-            document: Arc::new(pm_model::Document::from_root(Some(root), 1)),
+            document: Arc::new(gs_model::Document::from_root(Some(root), 1)),
         };
         let mut model = TimelineModel::default();
         model.index = Arc::new(TimelineIndex::from_snapshot(&snapshot));

@@ -7,8 +7,8 @@
 //! markers is read, and the embedded schema is data (bounded interpreter, no
 //! code). Decompression and decoding are bounded the way today's are.
 use base64::Engine;
-use pm_kernel::commands::layers::{AddLayer, BlockLayer};
-use pm_model::{Map, Value};
+use gs_kernel::commands::layers::{AddLayer, BlockLayer};
+use gs_model::{Map, Value};
 use std::{collections::HashMap, io::Read};
 
 pub const MAX_CLIPBOARD_CHARS: usize = 32 * 1024 * 1024;
@@ -908,7 +908,7 @@ impl Planner<'_> {
             properties.insert("anchor.x", n(-w / 2.));
             properties.insert("anchor.y", n(-h / 2.));
         }
-        let id = pm_kernel::new_id("L");
+        let id = gs_kernel::new_id("L");
         self.layers.push(BlockLayer {
             add: AddLayer {
                 id: id.clone(),
@@ -1113,7 +1113,7 @@ impl Planner<'_> {
             ordered.sort_by(|&a, &b| {
                 position(self.entries[a].node).cmp(position(self.entries[b].node))
             });
-            // Figma siblings paint bottom to top; Powermove's stack is top to bottom.
+            // Figma siblings paint bottom to top; goStudio's stack is top to bottom.
             for &child in ordered.iter().rev() {
                 self.build(child, Some(&id), depth + 1)?;
             }
@@ -1375,7 +1375,7 @@ impl Planner<'_> {
                 .ok_or(())?;
             let contours = geometry(blob).map_err(|_| ())?;
             self.vertices += contours.iter().map(|c| c.0.len()).sum::<usize>();
-            // Powermove fills each editable path separately: compound contours
+            // goStudio fills each editable path separately: compound contours
             // could hold holes, so never fill those in silently.
             if self.vertices > 50_000
                 || (!fills.is_empty() && (contours.len() > 1 || contours.iter().any(|c| !c.1)))
@@ -1421,13 +1421,13 @@ impl Planner<'_> {
                             vp.insert(*k, property(n(*value)));
                         }
                         Value::Object(map(vec![
-                            ("id", s(&pm_kernel::new_id("v"))),
+                            ("id", s(&gs_kernel::new_id("v"))),
                             ("p", Value::Object(vp)),
                         ]))
                     })
                     .collect();
                 paths.push(Value::Object(map(vec![
-                    ("id", s(&pm_kernel::new_id("path"))),
+                    ("id", s(&gs_kernel::new_id("path"))),
                     ("name", s(name)),
                     ("parent", Value::Null),
                     ("vertices", Value::Array(vertices)),

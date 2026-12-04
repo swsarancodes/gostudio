@@ -1,7 +1,7 @@
 [
   {
     "name": "export_project",
-    "description": "Export a portable .pmv copy of the active project with its original media and render-required extensions. Returns the exported path and extension requirements.",
+    "description": "Export a portable .gsv copy of the active project with its original media and render-required extensions. Returns the exported path and extension requirements.",
     "inputSchema": {"type": "object", "additionalProperties": false, "properties": {}}
   },
   {

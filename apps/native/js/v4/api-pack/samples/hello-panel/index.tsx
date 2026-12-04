@@ -1,4 +1,4 @@
-import { useState } from "powermove/hooks";
+import { useState } from "gostudio/hooks";
 
 type Hot = { data: Record<string, any>; dispose(save: (data: Record<string, any>) => void): void };
 let hot: Hot;

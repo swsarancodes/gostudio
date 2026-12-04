@@ -1,7 +1,7 @@
 //! `command_invoked`: every command a person starts, by its fixed registry
 //! id and how they started it. Commands outside the shipped tables (an
 //! extension's own) are counted as "other", never by their name.
-use pm_telemetry::{CommandInvoked, Event, Via};
+use gs_telemetry::{CommandInvoked, Event, Via};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -39,10 +39,10 @@ fn registry_id(name: &str) -> Option<&'static str> {
 /// A command a person started (call where it is sent; free when telemetry
 /// is off).
 pub fn command(name: &str, via: Via) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
-    pm_telemetry::capture(Event::CommandInvoked(CommandInvoked {
+    gs_telemetry::capture(Event::CommandInvoked(CommandInvoked {
         command_id: registry_id(name).unwrap_or("other"),
         via,
         count: 1,
@@ -55,7 +55,7 @@ pub fn command(name: &str, via: Via) {
 static REQUESTED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 pub fn panel_requested(id: &str) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     if let Ok(mut requested) = REQUESTED.lock() {

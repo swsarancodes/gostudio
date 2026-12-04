@@ -1,6 +1,6 @@
 //! Run against the real, windowless native MCP host:
-//! PM_MCP_BENCH_BIN=/absolute/path/to/powermove-native \
-//!   cargo test -p pm-mcp --test mcp_speed -- --ignored --nocapture
+//! GS_MCP_BENCH_BIN=/absolute/path/to/gostudio-native \
+//!   cargo test -p gs-mcp --test mcp_speed -- --ignored --nocapture
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -22,10 +22,10 @@ impl Server {
     fn new() -> Self {
         let root = fs::canonicalize(std::env::temp_dir())
             .unwrap()
-            .join(pm_kernel::new_id("mcp-speed"));
+            .join(gs_kernel::new_id("mcp-speed"));
         fs::create_dir(&root).unwrap();
-        let mut child = Command::new(std::env::var_os("PM_MCP_BENCH_BIN").unwrap())
-            .arg("--powermove-mcp")
+        let mut child = Command::new(std::env::var_os("GS_MCP_BENCH_BIN").unwrap())
+            .arg("--gostudio-mcp")
             .arg("--profile")
             .arg(&root)
             .stdin(Stdio::piped())
@@ -116,7 +116,7 @@ fn standard_jobs() {
     let title = server.job("title_animation", 10, |server| {
         server.edit(vec![
             json!({"type":"add_layer","id":"title","layerType":"text","duration":10,
-                   "content":{"text":"Powermove","size":96}}),
+                   "content":{"text":"goStudio","size":96}}),
             keys("title", "opacity", "opacity", 2., 20, 100),
             keys("title", "position.x", "position", 2., 700, 960),
             keys("title", "scale.x", "scale", 2., 80, 100),
@@ -157,7 +157,7 @@ fn standard_jobs() {
                    "content":{"shape":"rect","w":600,"h":140,"color":"#14304c"}}),
         ]);
         let start = Instant::now();
-        let background = std::env::var_os("PM_MCP_BENCH_BACKGROUND").is_some();
+        let background = std::env::var_os("GS_MCP_BENCH_BACKGROUND").is_some();
         let mut args = json!({"format":"mp4","codec":"h264","range":"all","audio":false});
         if background {
             args["background"] = json!(true);

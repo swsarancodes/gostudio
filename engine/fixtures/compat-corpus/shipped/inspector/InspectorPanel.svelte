@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { inspectorSelection } from './multi-edit';
-  import type { PanelProps, PowermoveAPI } from 'powermove';
+  import type { PanelProps, GoStudioAPI } from 'gostudio';
   import { provideInspectorContext } from './context';
   import CompositionSection from './CompositionSection.svelte';
   import ContentSection from './ContentSection.svelte';
@@ -19,7 +19,7 @@
   import InspectorSurface from './InspectorSurface.svelte';
   import { inspectorRefresh } from './refresh.svelte.js';
 
-  let { panelId, api }: PanelProps & { api: PowermoveAPI } = $props();
+  let { panelId, api }: PanelProps & { api: GoStudioAPI } = $props();
   const { doc, sel } = provideInspectorContext(untrack(() => api));
   let fontsVersion = $state(0);
 

@@ -28,7 +28,7 @@ Pin button in the popover header → docks (undoable layout change). The
 toolbar Agent item while docked toggles the docked panel's visibility.
 Closing the docked panel (header `xmark` or dock menu `Close Panel`) returns
 to popover mode. Dragging the popover's header out of the popover docks it
-where dropped (dock previews from `pm-shell`). ⌘⇧K toggles the agent in its
+where dropped (dock previews from `gs-shell`). ⌘⇧K toggles the agent in its
 current mode.
 
 Toolbar Agent item states (launcher status, `launcher-status.ts`): idle
@@ -155,7 +155,7 @@ never fire while the composer is focused (W010).
 | Panel/popover | group | `Agent conversation` |
 | Conversation | list (`AXRowCount`) | items: `You said: {text}`; `Agent: {text}`; `4 steps, 3.2 seconds, collapsed`; `Question from the agent: {title}` |
 | Live updates | streaming text is **not** read per token; when a turn completes, announce `Agent replied` (polite); questions announce `The agent has a question` (assertive) |
-| Composer | text area | `Message Powermove agent`; hint `Return to send, Shift-Return for a new line` |
+| Composer | text area | `Message goStudio agent`; hint `Return to send, Shift-Return for a new line` |
 | Send / Stop | button | `Send` / `Stop current run` |
 | Access | pop-up | `Agent access, Composition only` |
 | Model | pop-up | `Model, {model}` |
@@ -192,7 +192,7 @@ never fire while the composer is focused (W010).
 | Activity | `{n} steps · {elapsed}`, `Thinking…`, `Thought for {n} s`, `Thought`, `Loading earlier messages…`, `Working · {m:ss}`, `Stopping…`, `Stop`, `Stopped`, `Failed`, `Waiting`, `Continued`, `Couldn’t stop this task.` |
 | Question | `Answer`, `Skip`, `Choose any that apply`, `Type an answer`, `Or type an answer`, `Answered: {choice}`, `Skipped`, `Not answered` |
 | Approval | `Allow`, `Allow for This Thread`, `Deny` |
-| Results | `Reversible agent change`, `Rendered result`, `Keep Change`, `Undo Change`, `Add to Timeline`, `Already added to the timeline`, `Show in Finder`, `The editable Powermove result is ready to review.`, `The rendered change is ready.` |
+| Results | `Reversible agent change`, `Rendered result`, `Keep Change`, `Undo Change`, `Add to Timeline`, `Already added to the timeline`, `Show in Finder`, `The editable goStudio result is ready to review.`, `The rendered change is ready.` |
 | Visual reply | `Loading visualization…`, `Replay`, `Expand`, `Zoom In`, `Zoom Out`, `Reset Zoom`, `Close`, `The visualization couldn’t load.` |
 | Threads | `Search threads…`, `New Thread`, `Delete Thread: {title}` |
 | Access | `How should agent actions be approved?`, `Composition only`, `Supervised`, `Auto`, `Full access` + the four subtitles in §3 |

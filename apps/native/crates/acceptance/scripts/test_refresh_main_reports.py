@@ -15,7 +15,7 @@ def fixture():
         case_id=f"MAIN.E2E.synthetic-{i}"
         specs[i%314]["main_declaration_ids"].append(case_id)
         cases.append(dict(id=case_id,workflow="W001",kind="main-e2e-declaration",status="blocked-by",blocked_by="native-open",needs_macos=True,reason="Exact source declaration"))
-    return dict(format="powermove.acceptance.main",reference=module.REFERENCE,scope="full-inventory",compatibility={"reference":"07ed5fa17ee640659cb075f9cad1af2095011d60","cases":[]},specs=specs,cases=cases,
+    return dict(format="gostudio.acceptance.main",reference=module.REFERENCE,scope="full-inventory",compatibility={"reference":"07ed5fa17ee640659cb075f9cad1af2095011d60","cases":[]},specs=specs,cases=cases,
                 blocker_groups=[dict(backing="native-open",case_ids=[c["id"] for c in cases],workflows=["W001"],needs_macos=True)],
                 workflows=[dict(id=f"W{i:03}",status="blocked-by",passed=0,failed=0,blocked=1) for i in range(1,84)])
 

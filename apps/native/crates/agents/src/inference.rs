@@ -1,27 +1,27 @@
-//! Aero on Powermove inference, and nothing else: the Powermove account's
+//! goStudio Agent on goStudio inference, and nothing else: the goStudio account's
 //! session pays for every request, on the account's own API origin
-//! (`docs/native/aero-inference.md` is the contract). Three calls on the
+//! (`docs/native/goagent-inference.md` is the contract). Three calls on the
 //! account's origin: `GET /v2/billing` (the plan, its credits this period
-//! and what can be bought), `GET /v2/aero/models` (the curated catalogue)
-//! and `POST /v2/aero/chat/completions` (OpenAI Chat Completions, streamed;
+//! and what can be bought), `GET /v2/goagent/models` (the curated catalogue)
+//! and `POST /v2/goagent/chat/completions` (OpenAI Chat Completions, streamed;
 //! the backend runs the providers through the AI SDK with its own keys). The
 //! session stays here and in the app's Keychain; the core gets a provider
-//! description without it, and the fetch edge adds it for the Aero origin
+//! description without it, and the fetch edge adds it for the goStudio Agent origin
 //! only.
 //!
-//! Development builds with the development switch on may point Aero at a
-//! local stand-in (`PM_AERO_ENDPOINT=http://127.0.0.1:<port>/<path>`, the
+//! Development builds with the development switch on may point goStudio Agent at a
+//! local stand-in (`GS_GOAGENT_ENDPOINT=http://127.0.0.1:<port>/<path>`, the
 //! test fakes), which gets a development credential, never the person's
-//! session. An account on a local development origin (`PM_CLOUD_ORIGIN`,
+//! session. An account on a local development origin (`GS_CLOUD_ORIGIN`,
 //! debug builds and the `dev-cloud-origin` feature only) runs on that origin
-//! with its own session. Release builds never read either, and Aero never
+//! with its own session. Release builds never read either, and goStudio Agent never
 //! goes through the development fakes that reroute other providers.
 //!
-//! Aero's model ids are namespaced (`pm/<gateway id>`): a thread saved
-//! before Aero ran only on Powermove names no such id, so it never runs
+//! goStudio Agent's model ids are namespaced (`gs/<gateway id>`): a thread saved
+//! before goStudio Agent ran only on goStudio names no such id, so it never runs
 //! until the person picks a model from the catalogue.
 use crate::account::Model;
-use crate::aero::Live;
+use crate::goagent::Live;
 use crate::edge::{Idle, Loopback, Net, NetRequest, STREAM_IDLE, fetch};
 use crate::launch::Environment;
 use serde_json::{Value, json};
@@ -29,29 +29,29 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Where Aero's calls live on the account's API origin.
-pub const PATH: &str = "/v2/aero";
+/// Where goStudio Agent's calls live on the account's API origin.
+pub const PATH: &str = "/v2/goagent";
 /// The account's billing state on its API origin.
 pub const BILLING: &str = "/v2/billing";
-/// The development switch's stand-in for Aero's API (debug builds only).
-pub const TEST_ENDPOINT: &str = "PM_AERO_ENDPOINT";
-/// The development switch's demo model (`PM_AERO_FAKE_MODEL=1` lists it in a
+/// The development switch's stand-in for goStudio Agent's API (debug builds only).
+pub const TEST_ENDPOINT: &str = "GS_GOAGENT_ENDPOINT";
+/// The development switch's demo model (`GS_GOAGENT_FAKE_MODEL=1` lists it in a
 /// debug build; a release build never lists or runs it).
 pub const FAKE_MODEL: &str = "fake/model";
-/// The prefix of every Aero model id: the catalogue's, never a saved one
-/// from before Aero ran only on Powermove inference.
-pub const CATALOGUE: &str = "pm/";
+/// The prefix of every goStudio Agent model id: the catalogue's, never a saved one
+/// from before goStudio Agent ran only on goStudio inference.
+pub const CATALOGUE: &str = "gs/";
 /// What the test endpoint is sent instead of the person's session.
-pub const DEVELOPMENT_CREDENTIAL: &str = "pm-aero-development";
+pub const DEVELOPMENT_CREDENTIAL: &str = "gs-goagent-development";
 /// How long a billing or catalogue read may stay silent.
 const READ_IDLE: Duration = Duration::from_secs(15);
-pub const SIGN_IN: &str = "Sign in to Powermove to use Aero.";
-const SIGN_IN_AGAIN: &str = "Your Powermove session ended. Sign in to Powermove again to use Aero.";
+pub const SIGN_IN: &str = "Sign in to goStudio to use goStudio Agent.";
+const SIGN_IN_AGAIN: &str = "Your goStudio session ended. Sign in to goStudio again to use goStudio Agent.";
 
-/// The signed-in Powermove account (the app's Cloud session).
+/// The signed-in goStudio account (the app's Cloud session).
 #[derive(Clone, PartialEq, Eq)]
 pub struct Session {
-    /// The API origin the session belongs to (`https://cloud.trypowermove.com`).
+    /// The API origin the session belongs to (`https://cloud.gostudio.goml.io`).
     pub origin: String,
     pub token: String,
 }
@@ -62,11 +62,11 @@ impl std::fmt::Debug for Session {
             .finish_non_exhaustive()
     }
 }
-/// The app's Powermove account, as Aero reads it: the session, read each
+/// The app's goStudio account, as goStudio Agent reads it: the session, read each
 /// time it is asked for (a sign-out or another account is seen at once).
-pub trait PowermoveAccount: Send + Sync + std::fmt::Debug {
+pub trait GoStudioAccount: Send + Sync + std::fmt::Debug {
     fn session(&self) -> Option<Session>;
-    /// Powermove refused this session (401): the app forgets it, as Sign
+    /// goStudio refused this session (401): the app forgets it, as Sign
     /// Out does, and shows signed out everywhere.
     fn ended(&self) {}
 }
@@ -89,7 +89,7 @@ pub struct PlanOffer {
     pub credits: u64,
 }
 /// Extra usage: credits that never expire, kept across periods and spent
-/// after the plan's. Aero spends them only while the plan is active and paid
+/// after the plan's. goStudio Agent spends them only while the plan is active and paid
 /// and they aren't paused (`usable`); without that they wait on the account.
 /// `paused`: a payment of them was refunded or disputed and support hasn't
 /// resolved it yet.
@@ -144,23 +144,23 @@ pub enum BillingAnswer {
     Missing,
     Billing(Billing),
 }
-/// Where Aero stands for this person, as the picker shows it.
+/// Where goStudio Agent stands for this person, as the picker shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Standing {
     #[default]
     Checking,
     SignedOut,
-    /// Signed in on Free (or a cancelled plan): Aero needs Aerolite or Aero.
+    /// Signed in on Free (or a cancelled plan): goStudio Agent needs goStudio Agent Lite or goStudio Agent.
     Free(Billing),
     Ready {
         billing: Billing,
         models: Vec<Model>,
     },
-    /// Powermove couldn't be reached or answered something unreadable.
+    /// goStudio couldn't be reached or answered something unreadable.
     Unreachable(String),
 }
 /// What the picker and the panel say on Free.
-pub const NEEDS_PLAN: &str = "Subscribe to Aerolite.";
+pub const NEEDS_PLAN: &str = "Subscribe to goStudio Agent Lite.";
 
 /// The test endpoint, when `development` (a debug build with the switch on)
 /// and it names plain HTTP on 127.0.0.1 with a port, nothing else.
@@ -178,26 +178,26 @@ pub fn test_endpoint(vars: &BTreeMap<String, String>, development: bool) -> Opti
 }
 
 /// The fake model is listed: a debug build whose development switch names
-/// it (`PM_AERO_FAKE_MODEL=1`). `development` is `cfg!(debug_assertions)`.
+/// it (`GS_GOAGENT_FAKE_MODEL=1`). `development` is `cfg!(debug_assertions)`.
 pub fn fake_model_listed(vars: &BTreeMap<String, String>, development: bool) -> bool {
-    development && vars.get("PM_AERO_FAKE_MODEL").is_some_and(|v| v == "1")
+    development && vars.get("GS_GOAGENT_FAKE_MODEL").is_some_and(|v| v == "1")
 }
 /// `model` runs on the fake: a debug build only.
 pub fn runs_fake(model: &str) -> bool {
     cfg!(debug_assertions) && model == FAKE_MODEL
 }
-/// The catalogue's id for gateway model `id` (`pm/<id>`).
+/// The catalogue's id for gateway model `id` (`gs/<id>`).
 pub fn catalogue_id(id: &str) -> String {
     format!("{CATALOGUE}{id}")
 }
-/// The gateway id an Aero model id names, when it is a catalogue id.
+/// The gateway id an goStudio Agent model id names, when it is a catalogue id.
 pub fn gateway_id(model: &str) -> Option<&str> {
     model
         .strip_prefix(CATALOGUE)
         .filter(|id| crate::launch::is_valid_model_id(id))
 }
 
-/// Where Aero's calls go for `session`: the API origin (`/v2/...` follows
+/// Where goStudio Agent's calls go for `session`: the API origin (`/v2/...` follows
 /// it), the network that reaches it and the bearer it is sent (the session,
 /// or the development credential for the test endpoint).
 struct Route {
@@ -242,15 +242,15 @@ fn route(env: &Environment, session: &Session, idle: Duration) -> Result<Route, 
         return Ok(local(origin.to_owned(), session.token.clone()));
     }
     if !origin.starts_with("https://") {
-        return Err("This development account has no Aero endpoint.".into());
+        return Err("This development account has no goStudio Agent endpoint.".into());
     }
     let net = env
         .net
         .clone()
-        .ok_or("Powermove's network client is unavailable.")?;
+        .ok_or("goStudio's network client is unavailable.")?;
     // The person's session never goes to a development fake.
     if net.rerouted(&format!("{origin}{PATH}")) || net.rerouted(&format!("{origin}{BILLING}")) {
-        return Err("Aero never goes through the development fakes. Use PM_AERO_ENDPOINT.".into());
+        return Err("goStudio Agent never goes through the development fakes. Use GS_GOAGENT_ENDPOINT.".into());
     }
     Ok(Route {
         origin: origin.to_owned(),
@@ -263,15 +263,15 @@ fn route(env: &Environment, session: &Session, idle: Duration) -> Result<Route, 
 }
 fn client(env: &Environment) -> (String, String) {
     (
-        "x-powermove-client".into(),
+        "x-gostudio-client".into(),
         format!("desktop/{}", env.app_version),
     )
 }
 
-/// Reads `GET /v2/billing`, then (on a plan) `GET /v2/aero/models`.
+/// Reads `GET /v2/billing`, then (on a plan) `GET /v2/goagent/models`.
 /// Blocks: call it on a worker.
 pub fn standing(env: &Environment) -> Standing {
-    let Some(session) = env.powermove.as_ref().and_then(|a| a.session()) else {
+    let Some(session) = env.gostudio.as_ref().and_then(|a| a.session()) else {
         return Standing::SignedOut;
     };
     let Route {
@@ -298,12 +298,12 @@ pub fn standing(env: &Environment) -> Standing {
             },
         )
     };
-    let unreachable = || Standing::Unreachable("Aero couldn’t reach Powermove. Try again.".into());
+    let unreachable = || Standing::Unreachable("goStudio Agent couldn’t reach goStudio. Try again.".into());
     let Ok((status, body)) = get(BILLING) else {
         return unreachable();
     };
     let ended = || {
-        if let Some(account) = env.powermove.as_ref() {
+        if let Some(account) = env.gostudio.as_ref() {
             account.ended();
         }
         Standing::SignedOut
@@ -311,21 +311,21 @@ pub fn standing(env: &Environment) -> Standing {
     match parse_billing(status, &body) {
         Ok(BillingAnswer::SignedOut) => ended(),
         Ok(BillingAnswer::Missing) => {
-            Standing::Unreachable("Aero isn’t available on Powermove yet.".into())
+            Standing::Unreachable("goStudio Agent isn’t available on goStudio yet.".into())
         }
         Ok(BillingAnswer::Billing(billing)) if !billing.subscribed() => Standing::Free(billing),
         Ok(BillingAnswer::Billing(billing)) => match get(&format!("{PATH}/models")) {
             Ok((200, body)) => match parse_models(&body) {
                 Ok(models) => Standing::Ready { billing, models },
                 Err(_) => {
-                    Standing::Unreachable("Aero couldn’t read its models from Powermove.".into())
+                    Standing::Unreachable("goStudio Agent couldn’t read its models from goStudio.".into())
                 }
             },
             Ok((401, _)) => ended(),
             Ok((403, _)) => Standing::SignedOut,
             _ => unreachable(),
         },
-        Err(_) => Standing::Unreachable("Aero couldn’t read your plan from Powermove.".into()),
+        Err(_) => Standing::Unreachable("goStudio Agent couldn’t read your plan from goStudio.".into()),
     }
 }
 
@@ -487,8 +487,8 @@ fn calendar_day(iso: &str) -> Option<Day> {
 }
 
 /// `GET /models`'s answer: an OpenAI-shaped list (`data[].id`), each entry
-/// optionally with Powermove's `name`, `efforts`, `defaultEffort` and
-/// `context`. Ids come back in the catalogue's namespace (`pm/<id>`).
+/// optionally with goStudio's `name`, `efforts`, `defaultEffort` and
+/// `context`. Ids come back in the catalogue's namespace (`gs/<id>`).
 pub fn parse_models(body: &[u8]) -> Result<Vec<Model>, String> {
     let value: Value = serde_json::from_slice(body).map_err(|_| "models is not JSON")?;
     let level = |v: &Value| {
@@ -567,12 +567,12 @@ pub struct LowCredits {
     pub level: CreditWarningLevel,
 }
 impl Billing {
-    /// On a plan that runs Aero: bought and not cancelled (a plan whose
+    /// On a plan that runs goStudio Agent: bought and not cancelled (a plan whose
     /// payment failed still runs on the credits it has).
     pub fn subscribed(&self) -> bool {
         self.plan.is_some() && self.status != Some(Status::Canceled)
     }
-    /// Extra usage Aero can spend now: its credits while the plan is active.
+    /// Extra usage goStudio Agent can spend now: its credits while the plan is active.
     pub fn extra_left(&self) -> u64 {
         self.extra.filter(|e| e.usable).map_or(0, |e| e.remaining)
     }
@@ -635,7 +635,7 @@ impl Billing {
         }
         facts
     }
-    /// A bigger plan to move to (Aerolite → Aero), when there is one.
+    /// A bigger plan to move to (goStudio Agent Lite → goStudio Agent), when there is one.
     pub fn upgrade(&self) -> Option<&PlanOffer> {
         let included = self.included;
         self.plans
@@ -658,13 +658,13 @@ pub fn grouped(n: u64) -> String {
 }
 
 /// The model edge for catalogue model `model` at `effort`, paid by the
-/// Powermove account signed in now, or why it can't run.
+/// goStudio account signed in now, or why it can't run.
 pub fn live(env: &Environment, model: &str, effort: &str) -> Result<Live, String> {
     live_in(env, model, effort, None)
 }
-/// [`live`] for Aero session `thread`: every request names it
-/// (`X-Powermove-Thread`, the backend's stable prompt-cache key) and carries
-/// its own id (`X-Powermove-Request-Id`, so a repeat is never billed twice).
+/// [`live`] for goStudio Agent session `thread`: every request names it
+/// (`X-goStudio-Thread`, the backend's stable prompt-cache key) and carries
+/// its own id (`X-goStudio-Request-Id`, so a repeat is never billed twice).
 pub fn live_in(
     env: &Environment,
     model: &str,
@@ -673,9 +673,9 @@ pub fn live_in(
 ) -> Result<Live, String> {
     let thread = thread
         .filter(|t| request_header_value(t))
-        .map(|t| ("x-powermove-thread".to_owned(), t.to_owned()));
+        .map(|t| ("x-gostudio-thread".to_owned(), t.to_owned()));
     let model = gateway_id(model).ok_or(CHOOSE)?;
-    let account = env.powermove.clone().ok_or(SIGN_IN)?;
+    let account = env.gostudio.clone().ok_or(SIGN_IN)?;
     let session = account.session().ok_or(SIGN_IN)?;
     let Route {
         origin: api,
@@ -683,13 +683,13 @@ pub fn live_in(
         bearer,
     } = route(env, &session, STREAM_IDLE)?;
     let base = format!("{api}{PATH}");
-    let origin = pm_aero_core::origin_of(&base).ok_or("Aero's address is invalid.")?;
+    let origin = gs_goagent_core::origin_of(&base).ok_or("goStudio Agent's address is invalid.")?;
     let started = token_id(&session.token);
     let client = client(env);
     let watched = account.clone();
     let fence = started.clone();
     Ok(Live {
-        provider: "aero".into(),
+        provider: "goagent".into(),
         configured: configured(&base, model, effort),
         model: model.into(),
         net,
@@ -717,7 +717,7 @@ pub fn live_in(
             let mut headers = vec![
                 ("authorization".into(), format!("Bearer {bearer}")),
                 client.clone(),
-                ("x-powermove-request-id".into(), request_id()),
+                ("x-gostudio-request-id".into(), request_id()),
             ];
             headers.extend(thread.clone());
             Ok((origin.clone(), headers))
@@ -725,10 +725,10 @@ pub fn live_in(
     })
 }
 /// Why a thread's model can't run: it names none of the catalogue's.
-pub const CHOOSE: &str = "Choose a model for Aero from Powermove’s catalogue.";
-pub const CHANGED: &str = "The Powermove account changed during this turn. Send it again.";
+pub const CHOOSE: &str = "Choose a model for goStudio Agent from goStudio’s catalogue.";
+pub const CHANGED: &str = "The goStudio account changed during this turn. Send it again.";
 
-/// The core's connection to Aero's Chat Completions: the picked level as
+/// The core's connection to goStudio Agent's Chat Completions: the picked level as
 /// `reasoning_effort` (none sent for no level). Tool choice is left to the
 /// model: the catalogue's Claude models refuse a forced one.
 fn configured(base: &str, model: &str, effort: &str) -> String {
@@ -736,7 +736,7 @@ fn configured(base: &str, model: &str, effort: &str) -> String {
     if !effort.is_empty() {
         entry["reasoning_efforts"] = json!({effort: {"reasoning_effort": effort}});
     }
-    json!({"aero": {"protocol":"openai-chat-completions","base_url":base,"auth":{"type":"none"},
+    json!({"goagent": {"protocol":"openai-chat-completions","base_url":base,"auth":{"type":"none"},
         "tool_choice_mode":"omit","model_metadata":{model: entry}}})
     .to_string()
 }
@@ -748,7 +748,7 @@ fn request_header_value(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
 }
-/// A fresh id for one request (`aero-` and 32 random hex digits).
+/// A fresh id for one request (`goagent-` and 32 random hex digits).
 fn request_id() -> String {
     use std::io::Read;
     let mut bytes = [0u8; 16];
@@ -764,7 +764,7 @@ fn request_id() -> String {
         bytes[8..].copy_from_slice(&n.to_le_bytes());
     }
     let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    format!("aero-{hex}")
+    format!("goagent-{hex}")
 }
 
 /// A session's identity for comparing, never the token itself.
@@ -781,13 +781,13 @@ mod tests {
         BTreeMap::from([(TEST_ENDPOINT.to_owned(), endpoint.to_owned())])
     }
 
-    const AEROLITE: &str = r#"{"plan":{"id":"aerolite","name":"Aerolite","priceCents":999,"interval":"month"},
+    const GOAGENTLITE: &str = r#"{"plan":{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"interval":"month"},
         "status":"active","cancelAtPeriodEnd":false,
         "credits":{"included":1000,"used":188,"remaining":812},
         "period":{"start":"2026-11-25T00:00:00Z","end":"2026-12-25T00:00:00Z"},
         "daily":[{"date":"2026-11-25","credits":40},{"date":"2026-11-26","credits":0},{"date":"2026-11-27","credits":148}],
-        "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000},
-                 {"id":"aero","name":"Aero","priceCents":1999,"credits":2500}]}"#;
+        "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000},
+                 {"id":"goagent","name":"goStudio Agent","priceCents":1999,"credits":2500}]}"#;
     fn billing(body: &str) -> Billing {
         match parse_billing(200, body.as_bytes()) {
             Ok(BillingAnswer::Billing(b)) => b,
@@ -797,8 +797,8 @@ mod tests {
 
     #[test]
     fn the_billing_contract_reads_a_plan_its_credits_days_and_reset() {
-        let b = billing(AEROLITE);
-        assert_eq!(b.plan.as_ref().unwrap().name, "Aerolite");
+        let b = billing(GOAGENTLITE);
+        assert_eq!(b.plan.as_ref().unwrap().name, "goStudio Agent Lite");
         assert_eq!(b.plan.as_ref().unwrap().price_cents, 999);
         assert_eq!(b.status, Some(Status::Active));
         assert!(b.subscribed());
@@ -807,12 +807,12 @@ mod tests {
         assert_eq!(b.daily.len(), 3);
         assert_eq!(b.daily[2], ((2026, 11, 27), 148));
         assert_eq!(b.plans[1].credits, 2500);
-        assert_eq!(b.upgrade().map(|p| p.id.as_str()), Some("aero"));
+        assert_eq!(b.upgrade().map(|p| p.id.as_str()), Some("goagent"));
         assert_eq!(
             b.facts(),
             [
                 ("Credits".to_owned(), "812 of 1,000 left".to_owned()),
-                ("Plan".to_owned(), "Aerolite".to_owned()),
+                ("Plan".to_owned(), "goStudio Agent Lite".to_owned()),
                 ("Resets".to_owned(), "Dec 25".to_owned()),
             ]
         );
@@ -823,7 +823,7 @@ mod tests {
         let free = billing(
             r#"{"plan":null,"status":null,"cancelAtPeriodEnd":false,
             "credits":{"included":0,"used":0,"remaining":0},"period":null,"daily":[],
-            "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]}"#,
+            "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]}"#,
         );
         assert!(!free.subscribed());
         assert_eq!(free.resets(), None);
@@ -833,23 +833,23 @@ mod tests {
             [("Credits".to_owned(), "0 of 0 left".to_owned())]
         );
         let cancelled =
-            billing(&AEROLITE.replace(r#""status":"active""#, r#""status":"canceled""#));
+            billing(&GOAGENTLITE.replace(r#""status":"active""#, r#""status":"canceled""#));
         assert!(!cancelled.subscribed());
-        let past_due = billing(&AEROLITE.replace(r#""status":"active""#, r#""status":"past_due""#));
+        let past_due = billing(&GOAGENTLITE.replace(r#""status":"active""#, r#""status":"past_due""#));
         assert_eq!(past_due.status, Some(Status::PastDue));
         assert!(
             past_due.subscribed(),
             "a failed payment still runs on its credits"
         );
-        let aero = billing(
-            &AEROLITE
+        let goagent = billing(
+            &GOAGENTLITE
                 .replace(
-                    r#""id":"aerolite","name":"Aerolite","priceCents":999,"interval""#,
-                    r#""id":"aero","name":"Aero","priceCents":1999,"interval""#,
+                    r#""id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"interval""#,
+                    r#""id":"goagent","name":"goStudio Agent","priceCents":1999,"interval""#,
                 )
                 .replace(r#""included":1000"#, r#""included":2500"#),
         );
-        assert_eq!(aero.upgrade(), None, "Aero is the biggest plan");
+        assert_eq!(goagent.upgrade(), None, "goStudio Agent is the biggest plan");
     }
 
     #[test]
@@ -857,7 +857,7 @@ mod tests {
         for (from, to, missing) in [
             (r#""remaining":812"#, r#""left":812"#, "credits.remaining"),
             (
-                r#""name":"Aerolite","priceCents":999,"interval""#,
+                r#""name":"goStudio Agent Lite","priceCents":999,"interval""#,
                 r#""priceCents":999,"interval""#,
                 "plan.name",
             ),
@@ -884,13 +884,13 @@ mod tests {
                 "plans.credits",
             ),
             (
-                r#""name":"Aero","#,
-                "\"name\":\"Aero\u{202e}\",",
+                r#""name":"goStudio Agent","#,
+                "\"name\":\"goStudio Agent\u{202e}\",",
                 "plans.name",
             ),
         ] {
-            let body = AEROLITE.replace(from, to);
-            assert_ne!(body, AEROLITE, "{from}");
+            let body = GOAGENTLITE.replace(from, to);
+            assert_ne!(body, GOAGENTLITE, "{from}");
             let error = parse_billing(200, body.as_bytes()).unwrap_err();
             assert!(error.contains(missing), "{from}: {error}");
         }
@@ -919,7 +919,7 @@ mod tests {
             "http://evil.example:8787",
             "http://user@127.0.0.1:8787",
             "http://127.0.0.1:8787/?x=1",
-            "https://cloud.trypowermove.com",
+            "https://cloud.gostudio.goml.io",
         ] {
             assert!(!local_origin(elsewhere), "{elsewhere}");
         }
@@ -928,7 +928,7 @@ mod tests {
     /// P1 (Sol, PM-750): a release build never lists or runs the fake model.
     #[test]
     fn a_release_build_never_lists_the_fake_model() {
-        let named = BTreeMap::from([("PM_AERO_FAKE_MODEL".to_owned(), "1".to_owned())]);
+        let named = BTreeMap::from([("GS_GOAGENT_FAKE_MODEL".to_owned(), "1".to_owned())]);
         assert!(!fake_model_listed(&named, false), "release config");
         assert!(fake_model_listed(&named, true));
         assert_eq!(runs_fake(FAKE_MODEL), cfg!(debug_assertions));
@@ -942,23 +942,23 @@ mod tests {
         assert_eq!(live(&env, FAKE_MODEL, "").err().as_deref(), Some(CHOOSE));
     }
 
-    /// P1 (Sol, PM-750): a model id saved before Aero ran only on Powermove
+    /// P1 (Sol, PM-750): a model id saved before goStudio Agent ran only on goStudio
     /// (an old OpenAI, Anthropic, ChatGPT or Custom route) never runs; only
     /// the catalogue's namespaced ids do.
     #[test]
-    fn a_saved_byo_model_id_never_runs_on_aero() {
+    fn a_saved_byo_model_id_never_runs_on_goagent() {
         #[derive(Debug)]
         struct Signed;
-        impl PowermoveAccount for Signed {
+        impl GoStudioAccount for Signed {
             fn session(&self) -> Option<Session> {
                 Some(Session {
-                    origin: "https://cloud.trypowermove.com".into(),
+                    origin: "https://cloud.gostudio.goml.io".into(),
                     token: "t".into(),
                 })
             }
         }
         let env = Environment {
-            powermove: Some(Arc::new(Signed)),
+            gostudio: Some(Arc::new(Signed)),
             net: Some(Arc::new(crate::edge::Loopback)),
             ..Environment::default()
         };
@@ -967,7 +967,7 @@ mod tests {
             "chatgpt/gpt-6-sol",
             "anthropic/claude-opus-5-5",
             "custom/llama-4",
-            "pm/",
+            "gs/",
         ] {
             assert_eq!(
                 live(&env, saved, "high").err().as_deref(),
@@ -975,31 +975,31 @@ mod tests {
                 "{saved}"
             );
         }
-        let live = live(&env, "pm/openai/gpt-6-sol", "high").unwrap();
+        let live = live(&env, "gs/openai/gpt-6-sol", "high").unwrap();
         assert_eq!(live.model, "openai/gpt-6-sol");
     }
 
-    /// Every request names its Aero thread (the backend's prompt-cache key)
+    /// Every request names its goStudio Agent thread (the backend's prompt-cache key)
     /// and carries an id of its own, never the same twice.
     #[test]
     fn each_request_names_its_thread_and_carries_a_fresh_request_id() {
         #[derive(Debug)]
         struct Signed;
-        impl PowermoveAccount for Signed {
+        impl GoStudioAccount for Signed {
             fn session(&self) -> Option<Session> {
                 Some(Session {
-                    origin: "https://cloud.trypowermove.com".into(),
+                    origin: "https://cloud.gostudio.goml.io".into(),
                     token: "t".into(),
                 })
             }
         }
         let env = Environment {
-            powermove: Some(Arc::new(Signed)),
+            gostudio: Some(Arc::new(Signed)),
             net: Some(Arc::new(crate::edge::Loopback)),
             ..Environment::default()
         };
         let thread = "4f2a9c0d1e3b5a7c";
-        let live = live_in(&env, "pm/openai/gpt-6.2-sol", "", Some(thread)).unwrap();
+        let live = live_in(&env, "gs/openai/gpt-6.2-sol", "", Some(thread)).unwrap();
         let header = |headers: &[(String, String)], name: &str| {
             headers
                 .iter()
@@ -1009,50 +1009,50 @@ mod tests {
         let (_, first) = (live.credentials)(None).unwrap();
         let (_, second) = (live.credentials)(None).unwrap();
         assert_eq!(
-            header(&first, "x-powermove-thread").as_deref(),
+            header(&first, "x-gostudio-thread").as_deref(),
             Some(thread)
         );
         let (a, b) = (
-            header(&first, "x-powermove-request-id").unwrap(),
-            header(&second, "x-powermove-request-id").unwrap(),
+            header(&first, "x-gostudio-request-id").unwrap(),
+            header(&second, "x-gostudio-request-id").unwrap(),
         );
         assert_ne!(a, b);
         assert!(request_header_value(&a), "{a}");
         // No thread, or one the contract would refuse: none is named.
-        let bare = live_in(&env, "pm/openai/gpt-6.2-sol", "", Some("bad id!")).unwrap();
+        let bare = live_in(&env, "gs/openai/gpt-6.2-sol", "", Some("bad id!")).unwrap();
         let (_, headers) = (bare.credentials)(None).unwrap();
-        assert_eq!(header(&headers, "x-powermove-thread"), None);
+        assert_eq!(header(&headers, "x-gostudio-thread"), None);
     }
 
-    /// P1 (Sol, PM-750): Aero's traffic never goes through the development
+    /// P1 (Sol, PM-750): goStudio Agent's traffic never goes through the development
     /// fakes that reroute other providers' origins (they keep the headers).
     /// Debug builds only: a release build has no fakes.
     #[cfg(debug_assertions)]
     #[test]
-    fn aero_never_goes_through_the_development_fakes() {
+    fn goagent_never_goes_through_the_development_fakes() {
         #[derive(Debug)]
         struct Signed;
-        impl PowermoveAccount for Signed {
+        impl GoStudioAccount for Signed {
             fn session(&self) -> Option<Session> {
                 Some(Session {
-                    origin: "https://cloud.trypowermove.com".into(),
+                    origin: "https://cloud.gostudio.goml.io".into(),
                     token: "real-session".into(),
                 })
             }
         }
         let vars = BTreeMap::from([(
-            "PM_AGENT_FAKES".to_owned(),
-            "https://cloud.trypowermove.com=http://127.0.0.1:9".to_owned(),
+            "GS_AGENT_FAKES".to_owned(),
+            "https://cloud.gostudio.goml.io=http://127.0.0.1:9".to_owned(),
         )]);
         let env = Environment {
-            powermove: Some(Arc::new(Signed)),
+            gostudio: Some(Arc::new(Signed)),
             net: Some(crate::edge::Reroute::from_env(
                 &vars,
                 Arc::new(crate::edge::Loopback),
             )),
             ..Environment::default()
         };
-        assert!(live(&env, "pm/openai/gpt-6-sol", "").is_err());
+        assert!(live(&env, "gs/openai/gpt-6-sol", "").is_err());
         assert!(matches!(standing(&env), Standing::Unreachable(_)));
     }
 
@@ -1068,9 +1068,9 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "pm/anthropic/claude-opus-5.5",
-                "pm/openai/gpt-6-sol",
-                "pm/google/gemini-3-pro"
+                "gs/anthropic/claude-opus-5.5",
+                "gs/openai/gpt-6-sol",
+                "gs/google/gemini-3-pro"
             ]
         );
         assert!(models[0].default);
@@ -1087,11 +1087,11 @@ mod tests {
     /// The test endpoint is a development build's only, loopback only.
     #[test]
     fn a_release_build_has_no_test_endpoint() {
-        let local = vars("http://127.0.0.1:4014/aero");
+        let local = vars("http://127.0.0.1:4014/goagent");
         assert_eq!(test_endpoint(&local, false), None, "release config");
         assert_eq!(
             test_endpoint(&local, true).as_deref(),
-            Some("http://127.0.0.1:4014/aero")
+            Some("http://127.0.0.1:4014/goagent")
         );
         for elsewhere in [
             "https://127.0.0.1:4014/v1",
@@ -1105,10 +1105,10 @@ mod tests {
     }
 
     /// Run in a release test build (`cargo test --release`): with the switch on
-    /// and the endpoint set, Aero still goes only to the account's origin.
+    /// and the endpoint set, goStudio Agent still goes only to the account's origin.
     #[cfg(not(debug_assertions))]
     #[test]
-    fn this_release_build_sends_aero_only_to_the_account_origin() {
+    fn this_release_build_sends_goagent_only_to_the_account_origin() {
         #[derive(Debug)]
         struct Never;
         impl Net for Never {
@@ -1122,19 +1122,19 @@ mod tests {
             }
         }
         let env = Environment {
-            vars: vars("http://127.0.0.1:4014/aero"),
+            vars: vars("http://127.0.0.1:4014/goagent"),
             net: Some(Arc::new(Never)),
-            aero: Some(crate::aero::Launcher(Arc::new(|_, _, _| {
+            goagent: Some(crate::goagent::Launcher(Arc::new(|_, _, _| {
                 Err("unused".into())
             }))),
             ..Environment::default()
         };
         let session = Session {
-            origin: "https://cloud.trypowermove.com".into(),
+            origin: "https://cloud.gostudio.goml.io".into(),
             token: "t".into(),
         };
         let found = route(&env, &session, READ_IDLE).unwrap();
-        assert_eq!(found.origin, "https://cloud.trypowermove.com");
+        assert_eq!(found.origin, "https://cloud.gostudio.goml.io");
         assert_eq!(found.bearer, "t");
         // A session on a local stack never runs in a shipped build.
         let local = Session {
@@ -1150,20 +1150,20 @@ mod tests {
     #[test]
     fn each_picker_level_is_sent_as_reasoning_effort_and_none_sends_none() {
         let with: Value = serde_json::from_str(&configured(
-            "https://a.example/v2/aero",
+            "https://a.example/v2/goagent",
             "openai/gpt-6-sol",
             "xhigh",
         ))
         .unwrap();
         assert_eq!(
-            with["aero"]["model_metadata"]["openai/gpt-6-sol"]["reasoning_efforts"]["xhigh"],
+            with["goagent"]["model_metadata"]["openai/gpt-6-sol"]["reasoning_efforts"]["xhigh"],
             json!({"reasoning_effort":"xhigh"})
         );
-        assert_eq!(with["aero"]["protocol"], "openai-chat-completions");
+        assert_eq!(with["goagent"]["protocol"], "openai-chat-completions");
         let without: Value =
-            serde_json::from_str(&configured("https://a.example/v2/aero", "m", "")).unwrap();
+            serde_json::from_str(&configured("https://a.example/v2/goagent", "m", "")).unwrap();
         assert!(
-            without["aero"]["model_metadata"]["m"]
+            without["goagent"]["model_metadata"]["m"]
                 .get("reasoning_efforts")
                 .is_none()
         );
@@ -1173,8 +1173,8 @@ mod tests {
     fn low_credits_triggers_at_80_and_95_percent_and_yields_to_zero() {
         let billing = |included, remaining| Billing {
             plan: Some(Plan {
-                id: "aerolite".into(),
-                name: "Aerolite".into(),
+                id: "goagentlite".into(),
+                name: "goStudio Agent Lite".into(),
                 price_cents: 999,
             }),
             status: Some(Status::Active),
@@ -1234,10 +1234,10 @@ mod tests {
     #[test]
     fn extra_usage_is_read_when_sent_and_counts_only_with_an_active_plan() {
         // A backend before extra usage: none, and nothing else changes.
-        let before = billing(AEROLITE);
+        let before = billing(GOAGENTLITE);
         assert_eq!((before.extra, before.extra_pack), (None, None));
         let with = |extra: &str| {
-            billing(&AEROLITE.replace(
+            billing(&GOAGENTLITE.replace(
                 r#""plans":["#,
                 &format!(r#"{extra},"extraUsagePack":{{"credits":1000,"priceCents":500,"maxQuantity":20}},"plans":["#),
             ))
@@ -1264,7 +1264,7 @@ mod tests {
             &("Extra Usage".to_owned(), "1,250 credits".to_owned())
         );
         // Plan credits gone but extra usage left: not out, and no low-credit
-        // warning (Aero carries on).
+        // warning (goStudio Agent carries on).
         let mut spent = b.clone();
         spent.remaining = 0;
         assert!(!spent.out_of_credits());
@@ -1293,7 +1293,7 @@ mod tests {
             (r#""extra":{"remaining":5}"#, "extra.usable"),
             (r#""extra":{"remaining":5,"usable":true}"#, "extra.paused"),
         ] {
-            let body = AEROLITE.replace(r#""plans":["#, &format!(r#"{bad},"plans":["#));
+            let body = GOAGENTLITE.replace(r#""plans":["#, &format!(r#"{bad},"plans":["#));
             assert_eq!(
                 parse_billing(200, body.as_bytes()),
                 Err(format!("billing is missing {missing}"))
@@ -1302,13 +1302,13 @@ mod tests {
     }
 
     #[test]
-    fn missing_network_client_fails_with_unavailable_and_attached_client_reaches_aerolite() {
+    fn missing_network_client_fails_with_unavailable_and_attached_client_reaches_goagentlite() {
         #[derive(Debug)]
         struct Signed;
-        impl PowermoveAccount for Signed {
+        impl GoStudioAccount for Signed {
             fn session(&self) -> Option<Session> {
                 Some(Session {
-                    origin: "https://cloud.trypowermove.com".into(),
+                    origin: "https://cloud.gostudio.goml.io".into(),
                     token: "session-token".into(),
                 })
             }
@@ -1332,15 +1332,15 @@ mod tests {
                     request
                         .headers
                         .iter()
-                        .any(|(k, v)| k == "x-powermove-client" && v.starts_with("desktop/"))
+                        .any(|(k, v)| k == "x-gostudio-client" && v.starts_with("desktop/"))
                 );
                 self.0
                     .lock()
                     .unwrap()
                     .push((request.method.into(), request.url.into()));
                 let body = match request.url {
-                    "https://cloud.trypowermove.com/v2/billing" => AEROLITE.as_bytes(),
-                    "https://cloud.trypowermove.com/v2/aero/models" => {
+                    "https://cloud.gostudio.goml.io/v2/billing" => GOAGENTLITE.as_bytes(),
+                    "https://cloud.gostudio.goml.io/v2/goagent/models" => {
                         br#"{"data":[{"id":"openai/gpt-6.2-sol","name":"GPT-6.2 Sol","efforts":["low","medium","high"],"defaultEffort":"medium","default":true,"context":1050000}]}"#
                     }
                     other => return Err(format!("unexpected url {other}")),
@@ -1352,35 +1352,35 @@ mod tests {
         // Without a network client (the v2.0.6 / unmerged-main regression),
         // both standing and live_in report the exact unavailable error.
         let without_net = Environment {
-            powermove: Some(Arc::new(Signed)),
+            gostudio: Some(Arc::new(Signed)),
             net: None,
             ..Environment::default()
         };
         assert_eq!(
             standing(&without_net),
-            Standing::Unreachable("Powermove's network client is unavailable.".into())
+            Standing::Unreachable("goStudio's network client is unavailable.".into())
         );
         assert_eq!(
-            live_in(&without_net, "pm/openai/gpt-6.2-sol", "medium", Some("thread-12345678"))
+            live_in(&without_net, "gs/openai/gpt-6.2-sol", "medium", Some("thread-12345678"))
                 .err()
                 .as_deref(),
-            Some("Powermove's network client is unavailable.")
+            Some("goStudio's network client is unavailable.")
         );
 
         // With the network client attached, standing reads billing + models
-        // and live_in produces a ready Powermove inference edge.
+        // and live_in produces a ready goStudio inference edge.
         let cloud = Arc::new(MockCloud(Default::default()));
         let with_net = Environment {
-            powermove: Some(Arc::new(Signed)),
+            gostudio: Some(Arc::new(Signed)),
             net: Some(cloud.clone()),
             ..Environment::default()
         };
         match standing(&with_net) {
             Standing::Ready { billing, models } => {
                 assert!(billing.subscribed());
-                assert_eq!(billing.plan.as_ref().unwrap().id, "aerolite");
+                assert_eq!(billing.plan.as_ref().unwrap().id, "goagentlite");
                 assert_eq!(models.len(), 1);
-                assert_eq!(models[0].id, "pm/openai/gpt-6.2-sol");
+                assert_eq!(models[0].id, "gs/openai/gpt-6.2-sol");
             }
             other => panic!("expected Standing::Ready, got {other:?}"),
         }
@@ -1388,16 +1388,16 @@ mod tests {
         assert_eq!(
             seen,
             vec![
-                ("GET".into(), "https://cloud.trypowermove.com/v2/billing".into()),
-                ("GET".into(), "https://cloud.trypowermove.com/v2/aero/models".into()),
+                ("GET".into(), "https://cloud.gostudio.goml.io/v2/billing".into()),
+                ("GET".into(), "https://cloud.gostudio.goml.io/v2/goagent/models".into()),
             ]
         );
         let live =
-            live_in(&with_net, "pm/openai/gpt-6.2-sol", "medium", Some("thread-12345678")).unwrap();
-        assert_eq!(live.provider, "aero");
+            live_in(&with_net, "gs/openai/gpt-6.2-sol", "medium", Some("thread-12345678")).unwrap();
+        assert_eq!(live.provider, "goagent");
         assert_eq!(live.model, "openai/gpt-6.2-sol");
         let (origin, headers) = (live.credentials)(None).unwrap();
-        assert_eq!(origin, "https://cloud.trypowermove.com");
+        assert_eq!(origin, "https://cloud.gostudio.goml.io");
         assert!(
             headers
                 .iter()
@@ -1406,7 +1406,7 @@ mod tests {
         assert!(
             headers
                 .iter()
-                .any(|(k, v)| k == "x-powermove-thread" && v == "thread-12345678")
+                .any(|(k, v)| k == "x-gostudio-thread" && v == "thread-12345678")
         );
     }
 }

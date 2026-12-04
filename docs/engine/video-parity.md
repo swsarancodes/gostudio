@@ -9,7 +9,7 @@ departs from the standard, the standard wins. Cleanups against today are rows in
 
 ## The path
 
-1. **Decode.** One backend policy (`pm_media::decode::backends`):
+1. **Decode.** One backend policy (`gs_media::decode::backends`):
    VideoToolbox first for H.264, HEVC, ProRes and hardware AV1, in the
    stream's own range; FFmpeg or dav1d only when VideoToolbox refuses the
    stream or cannot produce its format. Display and export frames come from
@@ -17,9 +17,9 @@ departs from the standard, the standard wins. Cleanups against today are rows in
    10-bit `x422` for display (amendment 6), which differ by nothing a
    10-bit source holds.
 2. **Import.** Planes reach the GPU as they are (CoreVideo IOSurfaces, or
-   the decoder's own pool memory) and pm-gpu normalizes them to f32 Y′CbCr
-   with the format's range constants (`pm_protocol::color::normalization`).
-3. **Reading.** `pm_media::probe::color::video_reading` is the one table
+   the decoder's own pool memory) and gs-gpu normalizes them to f32 Y′CbCr
+   with the format's range constants (`gs_protocol::color::normalization`).
+3. **Reading.** `gs_media::probe::color::video_reading` is the one table
    for untagged and partly tagged video, shared with the source monitor:
    tags win field by field; matrix BT.601 for at most 576 lines and under
    1280 wide, else BT.709; transfer the sRGB curve; primaries at those SD
@@ -29,7 +29,7 @@ departs from the standard, the standard wins. Cleanups against today are rows in
    override, replace it. Image-sequence renditions keep their authored
    BT.601 matrix and Rec.709 primaries (`frame_reading`).
 4. **Convert.** The source pass (`shaders/source.wgsl`) reconstructs chroma
-   at its siting (`pm_color::chroma`: Catmull-Rom across, the closest of
+   at its siting (`gs_color::chroma`: Catmull-Rom across, the closest of
    the candidates to 4:4:4 truth, `tests/chroma_truth.rs`; linear down for
    4:2:0, which keeps the 4:2:0 export round trip exact), applies the
    matrix, and in float converts primaries (BT.601, BT.2020, Display P3) to
@@ -41,7 +41,7 @@ departs from the standard, the standard wins. Cleanups against today are rows in
    component). PQ and HLG are decoded per BT.2100 (HLG through the OOTF for
    a 1000 cd/m² display, BT.2408's route to PQ light) and tone mapped from
    the content peak (mastering display, else 1000 cd/m²) to SDR white at
-   203 cd/m² by `pm_color::perceptual`: luminance shoulder with chromaticity
+   203 cd/m² by `gs_color::perceptual`: luminance shoulder with chromaticity
    kept, then hue-preserving gamut compression into Rec.709. Unsupported HDR readings
    report a named capability failure; the native-engine setting never
    silently routes a frame to the legacy renderer.
@@ -65,7 +65,7 @@ departs from the standard, the standard wins. Cleanups against today are rows in
   two carry the same codes, and preview = export holds.
 - Opening a project never reads a whole video: the probe/index cache keys a
   file by its stamp (device, inode, size, modification and change time)
-  and its sampled fingerprint (`pm_media::probe::cache`).
+  and its sampled fingerprint (`gs_media::probe::cache`).
 
 ## Proof
 
@@ -75,9 +75,9 @@ gamut SDR, PQ/HLG, ProRes) at 8, 16 and 32 bits, and compares it with an
 f64 conversion of the decoded Y′CbCr and with today's paused and playing
 captures. The engine must be within its stated bound at each depth and
 at least as close as both captures, on average and on flat-chroma pixels.
-The reference shares no colour code with the engine (`pm-reference`,
+The reference shares no colour code with the engine (`gs-reference`,
 docs/engine/gate-policy.md): readings are written by hand in `cases.json`,
-and `pm-reference/tests/engine_formulas.rs` ties pm-color's matrices, EETF
+and `gs-reference/tests/engine_formulas.rs` ties gs-color's matrices, EETF
 and range constants to it. `tests/video_compositing.rs` proves video
 reaches effects, blend modes and masks exactly as a still does.
 The shift from today's paused composition is reported for the ledger.

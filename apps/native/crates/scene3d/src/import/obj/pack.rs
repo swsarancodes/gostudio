@@ -1,4 +1,4 @@
-//! Reused from pm-geom3d on integration 78294c4c9; retained locally so
+//! Reused from gs-geom3d on integration 78294c4c9; retained locally so
 //! Studio can use its 512 MiB import budget without changing engine-owned code.
 //! `prepareModelImport`: a user-selected OBJ with its MTL and image files
 //! becomes one portable GLB. No sibling file is read implicitly and no URL
@@ -14,8 +14,8 @@
 use super::super::texture;
 use super::js;
 use super::loader::{self, Kind, Phong, TextureParams};
-use pm_geom3d::model_import::glb::GlbWriter;
-use pm_geom3d::model_import::{Error, Result};
+use gs_geom3d::model_import::glb::GlbWriter;
+use gs_geom3d::model_import::{Error, Result};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -559,7 +559,7 @@ pub fn prepare_import(files: &[ImportFile]) -> Result<Prepared> {
         nodes[0]["children"] = json!((1..nodes.len()).collect::<Vec<_>>());
     }
     let mut doc = Map::new();
-    doc.insert("asset".into(), json!({ "version": "2.0", "generator": "Powermove pm-geom3d (three.js r180 GLTFExporter layout)" }));
+    doc.insert("asset".into(), json!({ "version": "2.0", "generator": "goStudio gs-geom3d (three.js r180 GLTFExporter layout)" }));
     if ex.transform_used {
         doc.insert("extensionsUsed".into(), json!(["KHR_texture_transform"]));
     }
@@ -622,7 +622,7 @@ fn resolve(url: &str, files: &[ImportFile], by_name: &HashMap<String, usize>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_geom3d::model_import as gltf;
+    use gs_geom3d::model_import as gltf;
 
     fn file(name: &str, bytes: &[u8]) -> ImportFile {
         ImportFile {

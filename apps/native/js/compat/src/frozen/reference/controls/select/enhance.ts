@@ -8,7 +8,7 @@ import { closeSelectMenu, openSelectMenu, type MenuHandle } from './menu';
 
 const ENHANCED = new WeakMap<HTMLSelectElement, () => void>();
 
-const CHEVRON = '<svg class="pm-select-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON = '<svg class="gs-select-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function enhanceSelect(select: HTMLSelectElement): () => void {
   const existing = ENHANCED.get(select);
@@ -21,14 +21,14 @@ export function enhanceSelect(select: HTMLSelectElement): () => void {
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   const label = document.createElement('span');
-  label.className = 'pm-select-label';
+  label.className = 'gs-select-label';
   trigger.append(label);
   trigger.insertAdjacentHTML('beforeend', CHEVRON);
 
   let menu: MenuHandle | null = null;
 
   function sync(): void {
-    trigger.className = `pm-select ${Array.from(select.classList).filter(name => name !== 'pm-select-native').join(' ')}`.trim();
+    trigger.className = `gs-select ${Array.from(select.classList).filter(name => name !== 'gs-select-native').join(' ')}`.trim();
     // Legacy controls position and size the select inline. The visible trigger
     // must inherit that layout too, including later updates from its owner.
     trigger.style.cssText = select.style.cssText;
@@ -99,7 +99,7 @@ export function enhanceSelect(select: HTMLSelectElement): () => void {
   observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true });
   select.addEventListener('change', sync);
 
-  select.classList.add('pm-select-native');
+  select.classList.add('gs-select-native');
   select.tabIndex = -1;
   select.setAttribute('aria-hidden', 'true');
   select.before(trigger);
@@ -110,7 +110,7 @@ export function enhanceSelect(select: HTMLSelectElement): () => void {
     observer.disconnect();
     select.removeEventListener('change', sync);
     for (const key of ['value', 'selectedIndex'] as const) delete (select as any)[key];
-    select.classList.remove('pm-select-native');
+    select.classList.remove('gs-select-native');
     select.removeAttribute('aria-hidden');
     select.tabIndex = 0;
     trigger.remove();

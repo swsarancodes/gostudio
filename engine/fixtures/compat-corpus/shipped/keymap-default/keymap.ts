@@ -1,4 +1,4 @@
-import { propertyShortcuts, type KeybindingDefinition } from 'powermove';
+import { propertyShortcuts, type KeybindingDefinition } from 'gostudio';
 
 /**
  * The built-in editor keymap: legacy AE-style controls plus strict
@@ -105,7 +105,7 @@ bind('alt+shift+left', 'nudgeKeyframes', false, [-10]);
 bind('alt+shift+right', 'nudgeKeyframes', false, [10]);
 
 /* Composition transport follows AE: Page Up/Down steps frames; Home/End move
-   to the composition boundaries. Space remains Powermove's global preview. */
+   to the composition boundaries. Space remains goStudio's global preview. */
 const TRANSPORT_CHORDS: Array<[string, string]> = [
   ['space', 'play'],
   ['home', 'gotoStart'], ['end', 'gotoEnd'],

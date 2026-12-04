@@ -1,5 +1,5 @@
 use gpui::Window;
-use pm_design::{
+use gs_design::{
     Tokens,
     motion::{Animated, Clock, Spring},
 };

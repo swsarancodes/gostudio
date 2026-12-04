@@ -3,7 +3,7 @@
 // Rust allocations use the system allocator. The bundle launches with
 // `MallocLargeCache=0` (Info.plist LSEnvironment, `packaging/package.py`), so
 // freed large blocks go back to macOS at once; small blocks return per 16 KiB
-// page (`pm_memory::pressure_relief`). mimalloc kept whole 64 KiB pages of
+// page (`gs_memory::pressure_relief`). mimalloc kept whole 64 KiB pages of
 // the project load's long-lived nodes, about 140 MB more with Paper open
 // (installed app: idle 563 → 416 MB, stopped 700 → 522 MB). Memory reviews:
 // the Rust heap is "Malloc Small/Large" (not mimalloc's tag-100
@@ -56,7 +56,7 @@ mod star_nudge;
 mod fork_auto_rebase;
 mod sign_in;
 mod first_run_stage;
-// Development builds only (it draws with `pm_shell::capture_app`); the
+// Development builds only (it draws with `gs_shell::capture_app`); the
 // stage tests run in them.
 #[cfg(debug_assertions)]
 mod stage_capture;
@@ -189,8 +189,8 @@ mod waveforms;
 mod workspaces;
 use anyhow::{Context, Result};
 use gpui::AppContext;
-use pm_render::text::host::RenderFonts;
-use pm_text::host::{FontBroker, FontService};
+use gs_render::text::host::RenderFonts;
+use gs_text::host::{FontBroker, FontService};
 use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
@@ -198,17 +198,17 @@ use std::{
     sync::Arc,
 };
 
-/// MCP's host export folder is ~/Powermove for the default native profile.
+/// MCP's host export folder is ~/goStudio for the default native profile.
 /// An explicit test or lane profile keeps its exports to itself.
 fn export_folder(profile: &std::path::Path, home: Option<std::ffi::OsString>) -> PathBuf {
     let home = home.filter(|home| !home.is_empty()).map(PathBuf::from);
     match home {
         Some(home)
-            if pm_first_launch::default_paths(&home.join("Library/Application Support"))
+            if gs_first_launch::default_paths(&home.join("Library/Application Support"))
                 .native_profile
                 == profile =>
         {
-            home.join("Powermove")
+            home.join("goStudio")
         }
         _ => profile.join("exports"),
     }
@@ -216,9 +216,9 @@ fn export_folder(profile: &std::path::Path, home: Option<std::ffi::OsString>) ->
 
 /// Why this start is refused, if it is: a build that is not the released
 /// product (a debug build always; a bundle the dev bundler marked with
-/// `PMRequireProfile`, or `PM_NATIVE_REQUIRE_PROFILE=1`, or a lane's older
+/// `PMRequireProfile`, or `GS_NATIVE_REQUIRE_PROFILE=1`, or a lane's older
 /// `PMLaneProfile`) runs only on a profile it was given (`--profile`, or
-/// `PM_NATIVE_PROFILE`), and never on the product's own profiles (the
+/// `GS_NATIVE_PROFILE`), and never on the product's own profiles (the
 /// native one and v1's) under `home`. Started bare (macOS reopening it, an
 /// activation by bundle id) it would open the person's real library.
 /// Children the app starts itself (`--engine-job`, the 3D estimate probe)
@@ -295,11 +295,11 @@ fn profile_refusal(
     let home = home.filter(|h| !h.is_empty()).map(PathBuf::from)?;
     let support = home.join("Library/Application Support");
     let mine = resolved(&given);
-    // Both apps' native profiles (Powermove and Powermove Preview) and v1's.
+    // Both apps' native profiles (goStudio and goStudio Preview) and v1's.
     [
-        pm_first_launch::beta_profile(&support),
-        support.join(pm_first_launch::preview::PREVIEW.profile_folder),
-        support.join(pm_first_launch::ELECTRON_FOLDER),
+        gs_first_launch::beta_profile(&support),
+        support.join(gs_first_launch::preview::PREVIEW.profile_folder),
+        support.join(gs_first_launch::ELECTRON_FOLDER),
     ]
     .iter()
     .any(|p| resolved(p) == mine)
@@ -319,7 +319,7 @@ mod profile_guard_tests {
     }
     const MARKED: &str = "<dict><key>PMRequireProfile</key><true/></dict>";
     const PLAIN: &str =
-        "<dict><key>CFBundleIdentifier</key><string>com.powermove.native</string></dict>";
+        "<dict><key>CFBundleIdentifier</key><string>io.goml.gostudio.native</string></dict>";
     /// A marked bundle or a debug build started bare refuses; with its own
     /// profile it runs; on the product's profiles it refuses; the released
     /// product (unmarked, release) always runs; the app's own children pass.
@@ -331,7 +331,7 @@ mod profile_guard_tests {
             super::profile_refusal(&args(a), plist, None, None, h, debug).is_some()
         };
         assert!(refuse(&[], Some(MARKED), false));
-        assert!(refuse(&["project.pmv"], Some(MARKED), false));
+        assert!(refuse(&["project.gsv"], Some(MARKED), false));
         assert!(refuse(&[], None, true));
         assert!(refuse(&["--profile"], None, true));
         assert!(!refuse(
@@ -340,7 +340,7 @@ mod profile_guard_tests {
             false
         ));
         assert!(!refuse(
-            &["--powermove-mcp", "--profile", "/lane/profile"],
+            &["--gostudio-mcp", "--profile", "/lane/profile"],
             None,
             true
         ));
@@ -360,14 +360,14 @@ mod profile_guard_tests {
             )
             .is_none()
         );
-        // The product's native (Powermove and Preview) and v1 profiles,
+        // The product's native (goStudio and Preview) and v1 profiles,
         // spelled any way, refuse.
         let support = home.path().join("Library/Application Support");
-        std::fs::create_dir_all(support.join("com.zellzoi.powermove.native-beta")).unwrap();
-        let native = support.join("com.zellzoi.powermove.native-beta");
-        let roundabout = support.join("Powermove/../com.zellzoi.powermove.native-beta");
-        let v1 = support.join("Powermove");
-        let preview = support.join("com.powermove.native.preview");
+        std::fs::create_dir_all(support.join("io.goml.gostudio.native-beta")).unwrap();
+        let native = support.join("io.goml.gostudio.native-beta");
+        let roundabout = support.join("goStudio/../io.goml.gostudio.native-beta");
+        let v1 = support.join("goStudio");
+        let preview = support.join("io.goml.gostudio.native.preview");
         for p in [&native, &roundabout, &v1, &preview] {
             let a = vec![OsString::from("--profile"), p.clone().into_os_string()];
             assert!(
@@ -394,14 +394,14 @@ fn main() -> Result<()> {
         .ok()
         .and_then(|exe| Some(exe.parent()?.parent()?.join("Info.plist")))
         .and_then(|plist| std::fs::read_to_string(plist).ok());
-    // Which app this is (Powermove or Powermove Preview), before any path.
+    // Which app this is (goStudio or goStudio Preview), before any path.
     preview::identify(info_plist.as_deref());
     {
         if let Some(refusal) = profile_refusal(
             &args,
             info_plist.as_deref(),
-            std::env::var_os("PM_NATIVE_REQUIRE_PROFILE").as_deref(),
-            std::env::var_os("PM_NATIVE_PROFILE").as_deref(),
+            std::env::var_os("GS_NATIVE_REQUIRE_PROFILE").as_deref(),
+            std::env::var_os("GS_NATIVE_PROFILE").as_deref(),
             std::env::var_os("HOME").as_deref(),
             cfg!(debug_assertions),
         ) {
@@ -429,7 +429,7 @@ fn main() -> Result<()> {
     #[cfg(debug_assertions)]
     if args.first().is_some_and(|a| a == "--stage-capture") {
         let out = args.get(1).context(
-            "Usage: powermove-native --stage-capture <folder> [stills|reduced|pacing|window|offer]",
+            "Usage: gostudio-native --stage-capture <folder> [stills|reduced|pacing|window|offer]",
         )?;
         return match args.get(2).and_then(|a| a.to_str()) {
             Some("pacing") => stage_capture::pacing(std::path::Path::new(out)),
@@ -448,7 +448,7 @@ fn main() -> Result<()> {
     let headless = args
         .first()
         .is_some_and(|a| a == "--engine-job" || a == "--smoke" || a == "--gate-p1-smoke")
-        || args.iter().any(|a| a == "--powermove-mcp" || a == "--listen")
+        || args.iter().any(|a| a == "--gostudio-mcp" || a == "--listen")
         || args.first().is_some_and(|a| a == "--studio3d-estimate-probe");
     if !headless {
         platform::route_sigterm();
@@ -457,27 +457,27 @@ fn main() -> Result<()> {
         return studio_estimate_probe::run(&args[1..]);
     }
     if args.first().is_some_and(|a| a == "--engine-job") {
-        return pm_engine_service::jobs::run_child();
+        return gs_engine_service::jobs::run_child();
     }
     if args.first().is_some_and(|a| a == "--smoke") {
-        return pm_shell::smoke();
+        return gs_shell::smoke();
     }
     if args.first().is_some_and(|a| a == "--gate-p1-smoke") {
         let manifest = args
             .get(1)
-            .context("Usage: powermove-native --gate-p1-smoke <manifest.json>")?;
+            .context("Usage: gostudio-native --gate-p1-smoke <manifest.json>")?;
         return smoke::run(PathBuf::from(manifest));
     }
-    let mcp_mode = args.iter().any(|a| a == "--powermove-mcp");
+    let mcp_mode = args.iter().any(|a| a == "--gostudio-mcp");
     let eval_host = args.iter().any(|a| a == "--listen");
     let mut eval_exports = None;
     let mut launch = None;
     let mut agent_run = None;
-    let mut profile = std::env::var_os("PM_NATIVE_PROFILE").map(PathBuf::from);
+    let mut profile = std::env::var_os("GS_NATIVE_PROFILE").map(PathBuf::from);
     let mut lane_flags: Vec<&'static str> = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--powermove-mcp" || args[i] == "--listen" {
+        if args[i] == "--gostudio-mcp" || args[i] == "--listen" {
             // Same app executable and newline-delimited stdio contract.
         } else if args[i] == "--exports" && eval_host {
             i += 1;
@@ -510,13 +510,13 @@ fn main() -> Result<()> {
         }
         i += 1;
     }
-    // Powermove Preview: the guard against writing to the main app, and the
+    // goStudio Preview: the guard against writing to the main app, and the
     // copy from it when one is due, before anything opens the profile.
     preview::start(
         profile.as_deref(),
         cfg!(debug_assertions)
             || profile.is_some()
-            || std::env::var_os("PM_NATIVE_NO_ORIGINAL").is_some(),
+            || std::env::var_os("GS_NATIVE_NO_ORIGINAL").is_some(),
     )?;
     if eval_host {
         anyhow::ensure!(!mcp_mode, "Choose one MCP host mode");
@@ -525,15 +525,15 @@ fn main() -> Result<()> {
         anyhow::ensure!(profile.is_absolute() && exports.is_absolute(), "Use absolute eval paths");
         let checked = first_run::Plan::resolve(Some(profile.clone()), None, std::env::var_os("HOME"))
             .context("Use an isolated native eval profile")?;
-        anyhow::ensure!(checked.launch != pm_first_launch::Launch::Migrate, "Eval never migrates a profile");
+        anyhow::ensure!(checked.launch != gs_first_launch::Launch::Migrate, "Eval never migrates a profile");
         // Headless hosts transcribe with the profile's speech models, as the app does.
         transcription::install(&profile);
-        pm_agents::skills::install(&profile);
+        gs_agents::skills::install(&profile);
         return mcp_services::headless(profile, exports, launch, None, true);
     }
     // A person's app is never started with a profile or a lane flag.
     let development = args.iter().any(|a| a == "--profile")
-        || std::env::var_os("PM_NATIVE_PROFILE").is_some()
+        || std::env::var_os("GS_NATIVE_PROFILE").is_some()
         || !lane_flags.is_empty();
     // The lane launcher's development flag (never the environment): sheets
     // wait while the app is inactive, and with `--open` stand for captures.
@@ -546,14 +546,14 @@ fn main() -> Result<()> {
     diag::trace_unhide();
     let plan = first_run::Plan::resolve(
         profile,
-        std::env::var_os("PM_NATIVE_ELECTRON_PROFILE").map(PathBuf::from),
+        std::env::var_os("GS_NATIVE_ELECTRON_PROFILE").map(PathBuf::from),
         std::env::var_os("HOME"),
     )
     .context("HOME is required when no native profile override is provided")?;
     let profile = plan.profile.clone();
     // The editing skills every agent reads: the shipped ones, then the
     // person's own in this profile.
-    pm_agents::skills::install(&profile);
+    gs_agents::skills::install(&profile);
     // Development builds: a profile holding `cage-report.json` gets the cage
     // account written there each second, for memory reviews of many windows.
     if cfg!(debug_assertions) && profile.join("cage-report.json").exists() {
@@ -565,20 +565,20 @@ fn main() -> Result<()> {
     );
     let exports = export_folder(&profile, std::env::var_os("HOME"));
     if mcp_mode {
-        if pm_mcp::transport::has_running_host(&profile)? {
+        if gs_mcp::transport::has_running_host(&profile)? {
             anyhow::ensure!(
                 launch.is_none(),
                 "Open projects in the running app before attaching MCP"
             );
-            return std::thread::spawn(move || pm_mcp::transport::proxy_stdio(&profile, agent_run))
+            return std::thread::spawn(move || gs_mcp::transport::proxy_stdio(&profile, agent_run))
                 .join()
                 .map_err(|_| anyhow::anyhow!("MCP proxy panicked"))?
                 .map_err(Into::into);
         }
         // A library made here would stop the first launch copy from ever running.
         anyhow::ensure!(
-            plan.launch != pm_first_launch::Launch::Migrate,
-            "Open Powermove once to finish copying your library"
+            plan.launch != gs_first_launch::Launch::Migrate,
+            "Open goStudio once to finish copying your library"
         );
         transcription::install(&profile);
         return mcp_services::headless(profile, exports, launch, agent_run, false);
@@ -587,7 +587,7 @@ fn main() -> Result<()> {
     transcription::install(&profile);
     // Set before any worker exists. This also disables shell NSUserDefaults restoration.
     unsafe {
-        std::env::set_var("PM_NATIVE_SHELL_STATE", profile.join("shell-layouts.json"));
+        std::env::set_var("GS_NATIVE_SHELL_STATE", profile.join("shell-layouts.json"));
     }
     let broker = FontBroker::new();
     let (wake_tx, wake_rx) = async_channel::bounded(1);
@@ -603,26 +603,26 @@ fn main() -> Result<()> {
     let agent_overrides = job_overrides.clone();
     let jobs_broker = broker.clone();
     let (actor, engine, mcp_host, tools) = std::thread::spawn(move || -> Result<_> {
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig {
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig {
             journal_root: Some(worker_profile.join("journals")),
             text: Some(text_host::text_host(&text_fonts)),
             backup_root: Some(worker_profile.join("backups")),
             defer_backup_retention: true,
             write_coordinator: Some(file_coordination::system()),
             trash: Some(file_coordination::trash()),
-            idle_memory_relief: Some(pm_engine_service::memory::pressure_relief),
+            idle_memory_relief: Some(gs_engine_service::memory::pressure_relief),
             ..Default::default()
         });
         let mcp_host = mcp::Host::new(actor.handle(), worker_profile.clone());
         // Export files an earlier session ended by force left (only those
         // its ledger names), before any export runs (PM-478).
         let removed =
-            pm_engine_service::jobs::adopt_export_ledger(worker_profile.join("exports-in-progress"));
+            gs_engine_service::jobs::adopt_export_ledger(worker_profile.join("exports-in-progress"));
         if !removed.is_empty() {
-            eprintln!("Powermove removed {} unfinished export file(s) a forced quit left.", removed.len());
+            eprintln!("goStudio removed {} unfinished export file(s) a forced quit left.", removed.len());
         }
-        let gpu = pm_gpu::Gpu::new("powermove-native")?;
-        let engine = Arc::new(pm_engine_service::EngineService::start_with_fonts(
+        let gpu = gs_gpu::Gpu::new("gostudio-native")?;
+        let engine = Arc::new(gs_engine_service::EngineService::start_with_fonts(
             gpu,
             fonts,
             Some(worker_profile.join("shader-cache")),
@@ -639,10 +639,10 @@ fn main() -> Result<()> {
             let mut automation = tools.automation.lock().unwrap();
             automation.surfaces = Some(Arc::new(bridge));
             // Only tokens this process issued to its provider runs resolve.
-            automation.agent_workspace = Some(Arc::new(pm_agents::launch::grants::workspace));
+            automation.agent_workspace = Some(Arc::new(gs_agents::launch::grants::workspace));
             automation.agent_grants = Some(Arc::new(|token: &str| {
-                pm_agents::launch::grants::resolve(token).map(|(run, access)| {
-                    let access = if access == pm_agents::Access::Editor {
+                gs_agents::launch::grants::resolve(token).map(|(run, access)| {
+                    let access = if access == gs_agents::Access::Editor {
                         "editor"
                     } else {
                         "project"
@@ -650,7 +650,7 @@ fn main() -> Result<()> {
                     (run, access.to_owned())
                 })
             }));
-            automation.agent_projects = Some(Arc::new(pm_agents::launch::grants::project));
+            automation.agent_projects = Some(Arc::new(gs_agents::launch::grants::project));
         }
         // The server itself starts once the library is attached (first_run).
         Ok((actor, engine, mcp_host, tools))
@@ -682,11 +682,11 @@ fn main() -> Result<()> {
     let gate = first_run::gate(plan, handle.clone(), tools, server.clone());
     // Projects open as tabs or in windows of their own, by the setting,
     // before any window is restored.
-    pm_shell::set_tabs_mode(tabs::setting(&handle));
+    gs_shell::set_tabs_mode(tabs::setting(&handle));
     // The command-line project opens in the first window only.
     let launch = Cell::new(launch);
     let drop_directory = profile.join("media/received");
-    let result = pm_shell::run_gated(
+    let result = gs_shell::run_gated(
         device,
         Rc::new({
             let engine = engine.clone();
@@ -697,7 +697,7 @@ fn main() -> Result<()> {
                     // Development builds: the first-run intro again, over the
                     // app (`--replay-onboarding 1`), as Help › Replay Intro.
                     #[cfg(debug_assertions)]
-                    if std::env::var_os("PM_NATIVE_REPLAY_ONBOARDING").is_some() {
+                    if std::env::var_os("GS_NATIVE_REPLAY_ONBOARDING").is_some() {
                         cx.defer(first_run_stage::replay);
                     }
                     diag::install_probe(cx);
@@ -707,8 +707,8 @@ fn main() -> Result<()> {
                     notifications::install(cx);
                     // Background work (the background render) waits while the
                     // person works: every press in an editor and every key.
-                    pm_shell::input::on_input(pm_engine_service::jobs::note_input);
-                    cx.observe_keystrokes(|_, _, _| pm_engine_service::jobs::note_input())
+                    gs_shell::input::on_input(gs_engine_service::jobs::note_input);
+                    cx.observe_keystrokes(|_, _, _| gs_engine_service::jobs::note_input())
                         .detach();
                     panel_bridge::serve(bridge_calls.clone(), bridge_windows.clone(), cx);
                     let rx = wake_rx.clone();
@@ -716,7 +716,7 @@ fn main() -> Result<()> {
                     let service = service.clone();
                     cx.spawn(async move |_| {
                         while rx.recv().await.is_ok() {
-                            pm_text::host::serve(&mut *service.borrow_mut(), broker.take_asks());
+                            gs_text::host::serve(&mut *service.borrow_mut(), broker.take_asks());
                         }
                     })
                     .detach();
@@ -815,15 +815,15 @@ fn main() -> Result<()> {
     result
 }
 
-fn node_number(node: &pm_model::Node) -> Option<f64> {
+fn node_number(node: &gs_model::Node) -> Option<f64> {
     match node.kind() {
-        pm_model::NodeKind::Number(n) => Some(*n),
+        gs_model::NodeKind::Number(n) => Some(*n),
         _ => None,
     }
 }
-fn node_string(node: &pm_model::Node) -> Option<&str> {
+fn node_string(node: &gs_model::Node) -> Option<&str> {
     match node.kind() {
-        pm_model::NodeKind::String(s) => s.as_str(),
+        gs_model::NodeKind::String(s) => s.as_str(),
         _ => None,
     }
 }
@@ -837,26 +837,26 @@ fn review_override(arg: &std::ffi::OsStr, dev: bool) -> Option<&'static str> {
         return None;
     }
     match arg.to_str()? {
-        "--appearance" => Some("PM_NATIVE_APPEARANCE"),
-        "--accessibility" => Some("PM_NATIVE_ACCESSIBILITY"),
-        "--open" => Some("PM_NATIVE_REVIEW_OPEN"),
-        "--draw-occluded" => Some("PM_NATIVE_DRAW_OCCLUDED"),
-        "--save-dir" => Some("PM_NATIVE_REVIEW_SAVE_DIR"),
+        "--appearance" => Some("GS_NATIVE_APPEARANCE"),
+        "--accessibility" => Some("GS_NATIVE_ACCESSIBILITY"),
+        "--open" => Some("GS_NATIVE_REVIEW_OPEN"),
+        "--draw-occluded" => Some("GS_NATIVE_DRAW_OCCLUDED"),
+        "--save-dir" => Some("GS_NATIVE_REVIEW_SAVE_DIR"),
         // A fixture Store on this Mac and its test signing key (store_install).
-        "--dev-store-origin" => Some("PM_DEV_STORE_ORIGIN"),
-        "--dev-store-key" => Some("PM_DEV_STORE_KEY"),
+        "--dev-store-origin" => Some("GS_DEV_STORE_ORIGIN"),
+        "--dev-store-key" => Some("GS_DEV_STORE_KEY"),
         // A scratch home whose agent apps a review registers (agent_clients).
-        "--dev-agent-home" => Some("PM_DEV_AGENT_HOME"),
+        "--dev-agent-home" => Some("GS_DEV_AGENT_HOME"),
         // A stand-in cloud for files on demand (cloud_media::Fixture).
-        "--cloud-fixture" => Some("PM_CLOUD_FIXTURE"),
+        "--cloud-fixture" => Some("GS_CLOUD_FIXTURE"),
         // The v1 profile a review migrates from: a clone, never the live one.
-        "--electron-profile" => Some("PM_NATIVE_ELECTRON_PROFILE"),
+        "--electron-profile" => Some("GS_NATIVE_ELECTRON_PROFILE"),
         // Onboarding on an isolated profile (it runs only on the default one).
-        "--review-onboarding" => Some("PM_NATIVE_REVIEW_ONBOARDING"),
+        "--review-onboarding" => Some("GS_NATIVE_REVIEW_ONBOARDING"),
         // The first-run intro again, over the app (Help).
-        "--replay-onboarding" => Some("PM_NATIVE_REPLAY_ONBOARDING"),
+        "--replay-onboarding" => Some("GS_NATIVE_REPLAY_ONBOARDING"),
         // Presses the extension step's buttons by id (extension_transfer::review).
-        "--review-welcome" => Some("PM_NATIVE_REVIEW_WELCOME"),
+        "--review-welcome" => Some("GS_NATIVE_REVIEW_WELCOME"),
         _ => None,
     }
 }
@@ -868,14 +868,14 @@ fn review_override(arg: &std::ffi::OsStr, dev: bool) -> Option<&'static str> {
 #[cfg(any(debug_assertions, test))]
 fn sheet_hold(flags: &[&str]) -> Option<bool> {
     flags
-        .contains(&"PM_NATIVE_DRAW_OCCLUDED")
-        .then(|| flags.contains(&"PM_NATIVE_REVIEW_OPEN"))
+        .contains(&"GS_NATIVE_DRAW_OCCLUDED")
+        .then(|| flags.contains(&"GS_NATIVE_REVIEW_OPEN"))
 }
 
-/// The isolate cage account (`pm_runtime_v8::Admission::cage`), once a second.
+/// The isolate cage account (`gs_runtime_v8::Admission::cage`), once a second.
 fn cage_report(path: PathBuf) {
     std::thread::spawn(move || {
-        let cage = pm_runtime_v8::Admission::cage();
+        let cage = gs_runtime_v8::Admission::cage();
         loop {
             let _ = std::fs::write(
                 &path,
@@ -920,10 +920,10 @@ mod review_override_tests {
         // Flags this process was launched with, never the environment:
         // `--open` alone (or an inherited variable) holds nothing.
         assert_eq!(super::sheet_hold(&[]), None);
-        assert_eq!(super::sheet_hold(&["PM_NATIVE_REVIEW_OPEN"]), None);
-        assert_eq!(super::sheet_hold(&["PM_NATIVE_DRAW_OCCLUDED"]), Some(false));
+        assert_eq!(super::sheet_hold(&["GS_NATIVE_REVIEW_OPEN"]), None);
+        assert_eq!(super::sheet_hold(&["GS_NATIVE_DRAW_OCCLUDED"]), Some(false));
         assert_eq!(
-            super::sheet_hold(&["PM_NATIVE_REVIEW_OPEN", "PM_NATIVE_DRAW_OCCLUDED"]),
+            super::sheet_hold(&["GS_NATIVE_REVIEW_OPEN", "GS_NATIVE_DRAW_OCCLUDED"]),
             Some(true)
         );
     }

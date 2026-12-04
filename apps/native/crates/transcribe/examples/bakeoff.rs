@@ -3,12 +3,12 @@
 //! the wall time and peak resident memory. Used by the speech-model
 //! comparison; not part of the app.
 //!
-//!   cargo run -p pm-transcribe --release --example bakeoff -- \
+//!   cargo run -p gs-transcribe --release --example bakeoff -- \
 //!     <runtime dir> <model.gguf> <audio.wav> <word|segment|none> [onset,inner,end]
 //!
-//! With `PM_ALIGNER=<model.safetensors>` each window's words are re-timed by the aligner.
-use pm_transcribe::pipeline::{self, Audio, Recognizer, Timing};
-use pm_transcribe::runtime::{Model, RunResult, Runtime};
+//! With `GS_ALIGNER=<model.safetensors>` each window's words are re-timed by the aligner.
+use gs_transcribe::pipeline::{self, Audio, Recognizer, Timing};
+use gs_transcribe::runtime::{Model, RunResult, Runtime};
 use std::{path::PathBuf, sync::atomic::AtomicBool, time::Instant};
 
 struct Wav {
@@ -25,7 +25,7 @@ impl Audio for Wav {
 }
 struct Engine<'a, 'r>(&'a mut Model<'r>, AtomicBool);
 impl Recognizer for Engine<'_, '_> {
-    fn run(&mut self, samples: &[f32]) -> Result<RunResult, pm_transcribe::runtime::Error> {
+    fn run(&mut self, samples: &[f32]) -> Result<RunResult, gs_transcribe::runtime::Error> {
         self.0.run(samples, Some("en"), &self.1)
     }
 }
@@ -56,8 +56,8 @@ fn main() {
         let v: Vec<f64> = s.split(',').map(|x| x.parse().unwrap()).collect();
         [v[0], v[1], v[2]]
     });
-    let aligner = std::env::var_os("PM_ALIGNER")
-        .map(|p| pm_transcribe::align::Aligner::load(p.as_ref()).expect("aligner"));
+    let aligner = std::env::var_os("GS_ALIGNER")
+        .map(|p| gs_transcribe::align::Aligner::load(p.as_ref()).expect("aligner"));
     let mut engine = Engine(&mut model, AtomicBool::new(false));
     let mut audio = Wav { samples, at: 0 };
     let started = Instant::now();

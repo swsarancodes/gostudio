@@ -1,4 +1,4 @@
-use pm_promedia::{cache::*, storage::*};
+use gs_promedia::{cache::*, storage::*};
 use std::{collections::BTreeMap, fs};
 fn key() -> RenderKey {
     RenderKey {
@@ -454,7 +454,7 @@ fn failed_archive_publication_leaves_original_intact() {
 
 #[test]
 fn render_bar_frames_uses_exact_composition_rate_and_exclusive_end() {
-    use pm_time::Rate;
+    use gs_time::Rate;
     for rate in [Rate::FPS_24, Rate::FPS_29_97, Rate::new(17, 3).unwrap()] {
         let segments = render_bar(&[
             (0, rate.frame_start(12).unwrap(), BarState::Rendered),
@@ -474,7 +474,7 @@ fn render_bar_frames_uses_exact_composition_rate_and_exclusive_end() {
 
 #[test]
 fn render_bar_frames_assigns_each_frame_start_once_even_between_boundaries() {
-    let rate = pm_time::Rate::FPS_30;
+    let rate = gs_time::Rate::FPS_30;
     let segments = render_bar(&[
         (1, 2, BarState::Missing),
         (2, rate.frame_start(3).unwrap() + 1, BarState::Rendering),
@@ -504,7 +504,7 @@ fn render_bar_frames_assigns_each_frame_start_once_even_between_boundaries() {
     assert_eq!(
         render_bar_frames(
             &max,
-            pm_time::Rate::new(pm_time::TICKS_PER_SECOND, 1).unwrap()
+            gs_time::Rate::new(gs_time::TICKS_PER_SECOND, 1).unwrap()
         )
         .unwrap(),
         vec![(i64::MAX - 1, i64::MAX, BarState::Missing)]

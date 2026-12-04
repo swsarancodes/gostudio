@@ -5,9 +5,9 @@
   import { visualDrag } from './visual-drag';
   import { doc } from '../state/document.svelte';
   import { controlTime } from '../state/transport.svelte';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
   let { api, get, edit, xEdit, yEdit, label = 'Position', xLabel = 'X', yLabel = 'Y', minX = -100, maxX = 100, minY = -100, maxY = 100, step, stepX, stepY, unit = '', xAction, yAction, xField, yField }:
-    { api: PowermoveAPI; get: () => [number, number]; edit: EditBinding; xEdit: EditBinding; yEdit: EditBinding; label?: string; xLabel?: string; yLabel?: string; minX?: number; maxX?: number; minY?: number; maxY?: number; step?: number; stepX?: number; stepY?: number; unit?: string; xAction?: Snippet; yAction?: Snippet; xField?: Snippet<[number]>; yField?: Snippet<[number]> } = $props();
+    { api: GoStudioAPI; get: () => [number, number]; edit: EditBinding; xEdit: EditBinding; yEdit: EditBinding; label?: string; xLabel?: string; yLabel?: string; minX?: number; maxX?: number; minY?: number; maxY?: number; step?: number; stepX?: number; stepY?: number; unit?: string; xAction?: Snippet; yAction?: Snippet; xField?: Snippet<[number]>; yField?: Snippet<[number]> } = $props();
   const value = $derived((doc.tick.values, doc.proj, controlTime(), get()));
   const interval = (authored:number|undefined,min:number,max:number) => authored != null && Number.isFinite(authored) && authored > 0 ? authored : (max-min)/100 || 1;
   const xStep = $derived(interval(stepX ?? step,minX,maxX));

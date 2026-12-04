@@ -10,7 +10,7 @@ import sys
 from rotation import generate, UnsupportedFFmpeg
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/pm-target/debug/examples/pm-corpus')
+p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/gs-target/debug/examples/gs-corpus')
 p.add_argument('--compiler',type=Path,help='Explicit compiler for a relocated/frozen worker.')
 p.add_argument('--worker-only', action='store_true', help='Use an independent fixture root while a real driver is active.')
 p.add_argument('--legacy', action='store_true')
@@ -24,7 +24,7 @@ if args.effect:
     args.text = True
 if args.rotated or args.offline or args.effect:
     args.worker_only = True
-with tempfile.TemporaryDirectory(prefix='pm-corpus-synthetic-') as directory:
+with tempfile.TemporaryDirectory(prefix='gs-corpus-synthetic-') as directory:
     profile = Path(directory).resolve()
     (profile / 'store').mkdir()
     project = {
@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='pm-corpus-synthetic-') as directory:
                     if not args.expect_refusal:
                         spec = profile/'rotation-proof.json'
                         spec.write_text(json.dumps(witness))
-                        env = {**os.environ, **({'POWERMOVE_GLSL_COMPILER':str(args.compiler)} if args.compiler else {})}
+                        env = {**os.environ, **({'GOSTUDIO_GLSL_COMPILER':str(args.compiler)} if args.compiler else {})}
                         subprocess.run([str(args.binary),'rotation-proof',str(spec)],env=env,check=True)
                 source = Path(witness['rotated'])
             except UnsupportedFFmpeg as error:
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='pm-corpus-synthetic-') as directory:
         work=root/'batch'
         work.mkdir()
         (work/'spec.json').write_text(json.dumps({'id':'0000000000000001','library':'synthetic','synthetic_pixel_proof':bool(args.effect)}))
-        env=None if args.compiler is None else {**os.environ,'POWERMOVE_GLSL_COMPILER':str(args.compiler)}
+        env=None if args.compiler is None else {**os.environ,'GOSTUDIO_GLSL_COMPILER':str(args.compiler)}
         subprocess.run([str(args.binary),'project',str(root),str(work/'spec.json'),str(work)],check=True,env=env)
         result=json.loads((work/'result.json').read_text())
         if not (args.offline or args.expect_refusal) and not all(result.get(stage)=='pass' for stage in ('open','render','play','scrub','audio','edit','save','mp4','prores')):
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix='pm-corpus-synthetic-') as directory:
             details='\n'.join(p.read_text() for p in work.glob('*.private.log'))
             raise SystemExit('Synthetic worker regression failed: '+str(result)+'\n'+details)
     else:
-        report = Path('/tmp/pm-corpus-synthetic-summary.json')
+        report = Path('/tmp/gs-corpus-synthetic-summary.json')
         command=[sys.executable, str(Path(__file__).with_name('run.py')), '--binary', str(args.binary), '--profile', directory, '--projects', directory, '--report', str(report)]
         if args.compiler:command+=['--compiler',str(args.compiler)]
         subprocess.run(command, check=True)

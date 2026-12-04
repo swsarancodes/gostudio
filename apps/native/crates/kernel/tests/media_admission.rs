@@ -1,12 +1,12 @@
 mod common;
 use common::TempDir;
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, HistoryCall, Kernel, KernelConfig, MediaAdmission, MediaBinding, OpenSource,
     Reply, Request,
     media_archive::{Archive, Original},
     project_io::{MediaEntry, MediaSource},
 };
-use pm_model::{Value, json::parse};
+use gs_model::{Value, json::parse};
 use std::sync::{Arc, atomic::AtomicBool};
 const SOURCE: &str = r#"{"id":"P","name":"Synthetic","w":320,"h":180,"fps":30,"dur":2,"layers":[],"comps":{},"assets":{"asset":{"id":"asset","name":"Old","kind":"image","mimeType":"application/octet-stream","folder":"kept","future":"\ud800"}}}"#;
 struct Fixture {
@@ -21,9 +21,9 @@ fn kernel(dir: &TempDir) -> Kernel {
         ..Default::default()
     });
     kernel
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: dir.path("profile"),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .unwrap();
@@ -193,7 +193,7 @@ fn stale_and_open_gesture_completions_refuse_without_losing_retained_bytes() {
     let path = original.path();
     let request = f.request(original);
     let Reply::Gesture(id) = f
-        .call(pm_kernel::GestureCall::Begin {
+        .call(gs_kernel::GestureCall::Begin {
             label: "Drag".into(),
         })
         .reply
@@ -204,7 +204,7 @@ fn stale_and_open_gesture_completions_refuse_without_losing_retained_bytes() {
     assert!(matches!(ack.reply, Reply::Throw(_)), "{ack:?}");
     assert_eq!(f.document(), before);
     assert_eq!(std::fs::read(path).unwrap(), b"gesture original");
-    f.call(pm_kernel::GestureCall::Cancel { gesture: id });
+    f.call(gs_kernel::GestureCall::Cancel { gesture: id });
     assert_eq!(f.bytes(), b"winner");
 }
 #[test]
@@ -217,7 +217,7 @@ fn crash_recovery_before_save_restores_both_original_versions() {
         .kernel
         .recover("P", Some(&base), Some(&parse(SOURCE).unwrap()))
     {
-        pm_kernel::journal::Recovery::Recovered(r) => r,
+        gs_kernel::journal::Recovery::Recovered(r) => r,
         other => panic!("{other:?}"),
     };
     drop(f.kernel);
@@ -242,7 +242,7 @@ fn crash_recovery_before_save_restores_both_original_versions() {
 fn portable_export_reopens_without_profile_archive_and_keeps_exact_history_bytes() {
     let mut f = Fixture::new();
     f.replace(b"portable original");
-    let path = f.dir.path("portable.pmv");
+    let path = f.dir.path("portable.gsv");
     f.kernel
         .project("P")
         .unwrap()
@@ -251,19 +251,19 @@ fn portable_export_reopens_without_profile_archive_and_keeps_exact_history_bytes
         .unwrap()
         .run()
         .unwrap();
-    let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
+    let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
     assert_eq!(
         opened.file.media.len(),
         2,
         "active and old originals each written once"
     );
-    let mut standalone = pm_kernel::DocumentStore::open(opened);
+    let mut standalone = gs_kernel::DocumentStore::open(opened);
     std::fs::rename(
         f.dir.path("profile/media/retained"),
         f.dir.path("originals-away"),
     )
     .unwrap();
-    let copy = |store: &pm_kernel::DocumentStore, name: &str| {
+    let copy = |store: &gs_kernel::DocumentStore, name: &str| {
         let destination = f.dir.path(name);
         store
             .media()
@@ -304,9 +304,9 @@ fn note_metadata_written_during_retention_survives_admission_and_composition_res
     let mut f = Fixture::new();
     let original = f.original(b"next original");
     let request = f.request(original);
-    let ack = f.call(pm_kernel::MemoryCall::Mutate {
+    let ack = f.call(gs_kernel::MemoryCall::Mutate {
         expected: None,
-        operation: pm_model::memory::Operation::Add {
+        operation: gs_model::memory::Operation::Add {
             kind: "decision".into(),
             text: "Keep this note".into(),
             why: None,
@@ -387,14 +387,14 @@ fn ordinary_save_during_retention_does_not_stale_identical_bytes_and_legacy_undo
     let mut f = Fixture::new();
     let original = f.original(b"replacement after save");
     let request = f.request(original);
-    let working = f.dir.path("working.pmv");
+    let working = f.dir.path("working.gsv");
     let plan = f
         .kernel
         .project_mut("P")
         .unwrap()
         .store_mut()
         .prepare_save(
-            pm_kernel::SaveTarget::SaveAs {
+            gs_kernel::SaveTarget::SaveAs {
                 path: working,
                 replace: false,
             },
@@ -416,7 +416,7 @@ fn ordinary_save_during_retention_does_not_stale_identical_bytes_and_legacy_undo
     assert_eq!(f.bytes(), b"replacement after save");
     f.call(HistoryCall::Undo);
     assert_eq!(f.bytes(), b"old original");
-    let path = f.dir.path("legacy-state-portable.pmv");
+    let path = f.dir.path("legacy-state-portable.gsv");
     f.kernel
         .project("P")
         .unwrap()
@@ -425,13 +425,13 @@ fn ordinary_save_during_retention_does_not_stale_identical_bytes_and_legacy_undo
         .unwrap()
         .run()
         .unwrap();
-    let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
+    let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
     assert_eq!(
         opened.file.media.len(),
         2,
         "each actual original is included once, even when the current legacy descriptor predates originalVersion"
     );
-    let container = pm_model::container::read_container(
+    let container = gs_model::container::read_container(
         &std::fs::File::open(&path).unwrap(),
         Default::default(),
     )
@@ -443,13 +443,13 @@ fn ordinary_save_during_retention_does_not_stale_identical_bytes_and_legacy_undo
             .and_then(Value::as_str),
         Some("native")
     );
-    let mut reopened = pm_kernel::DocumentStore::open(opened);
+    let mut reopened = gs_kernel::DocumentStore::open(opened);
     std::fs::rename(
         f.dir.path("profile/media/retained"),
         f.dir.path("archive-away-after-save"),
     )
     .unwrap();
-    let read = |store: &pm_kernel::DocumentStore, name: &str| {
+    let read = |store: &gs_kernel::DocumentStore, name: &str| {
         let path = f.dir.path(name);
         store.media().get("asset").unwrap().copy_to(&path).unwrap();
         std::fs::read(path).unwrap()

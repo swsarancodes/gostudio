@@ -1,5 +1,5 @@
 [package]
-name = "pm-services"
+name = "gs-services"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ publish = false
 
 [features]
 # The Sandbox against a local cloud stack: the account registry may be plain
-# HTTP on this Mac (see pm-native-app). Never in a shipped release.
+# HTTP on this Mac (see gs-native-app). Never in a shipped release.
 dev-cloud-origin = []
 
 [dependencies]
@@ -21,11 +21,11 @@ flate2 = "1"
 regex = "1"
 url = "2.5"
 semver = "1"
-pm-captions = { path = "../../../../engine/crates/pm-captions" }
+gs-captions = { path = "../../../../engine/crates/gs-captions" }
 toml_edit = "0.25"
-pm-native-migrate = { path = "../migrate" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
-pm-promedia = { path = "../promedia" }
+gs-native-migrate = { path = "../migrate" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
+gs-promedia = { path = "../promedia" }
 
 [dev-dependencies]
 tempfile = "3"

@@ -1,6 +1,6 @@
 # Panel specs — shared rules
 
-Status: **build specs** for the Powermove Native panels. Owner: design lead.
+Status: **build specs** for the goStudio Native panels. Owner: design lead.
 Governing documents: [language.md](../language.md) (look),
 [tokens.md](../tokens.md) (values), review-checklist.md
 (gate), [w1-keymap.md](../../w1-keymap.md) and
@@ -12,7 +12,7 @@ a spec is silent or contradicts the code, the lane stops and writes
 `DESIGN-TODO(opus): <question>` in its PR. It does not invent a value, a
 string or a behaviour.
 
-| Spec | Panel id (`pm-shell` `PANELS`) | Title |
+| Spec | Panel id (`gs-shell` `PANELS`) | Title |
 |---|---|---|
 | [timeline.md](timeline.md) | `timeline` | Timeline |
 | [inspector.md](inspector.md) | `inspector` | Properties |
@@ -25,7 +25,7 @@ string or a behaviour.
 | [export-sheet.md](export-sheet.md) | Export sheet | Export |
 
 Precedence when sources disagree: **v1.2.0 wins on behaviour and shortcuts;
-HIG wins on placement and look; language.md wins over both on Powermove's own
+HIG wins on placement and look; language.md wins over both on goStudio's own
 look** (accent, density, neutral grey). Every spec cites the v1.2.0 file it
 ports.
 
@@ -33,7 +33,7 @@ ports.
 
 ## 1. How to read a spec
 
-- **Token names** are `pm_design::Tokens` paths without the `Tokens.` prefix:
+- **Token names** are `gs_design::Tokens` paths without the `Tokens.` prefix:
   `colors.panel`, `metrics.row`, `typography.body`, `motion.interaction`.
   Short forms in tables: `c.` = `colors.`, `m.` = `metrics.`, `t.` =
   `typography.`, `mo.` = `motion.`.
@@ -83,7 +83,7 @@ buttons its spec lists.
 ### Panel context menu
 
 Right-click on a header (title or tab) shows the **dock menu** owned by
-`pm-shell` (Close Panel, Move to Left Dock / Right Dock / Bottom Dock with a
+`gs-shell` (Close Panel, Move to Left Dock / Right Dock / Bottom Dock with a
 checkmark on the current one, Group With ▸, Dock Above ▸, Dock Below ▸, Maximize
 Panel, Pop Out). Panels do not add to it. Tab stacks, drop zones and maximize:
 [main-delta-ui.md §2](../surfaces/main-delta-ui.md#2-docking-bottom-dock-tab-stacks-drop-zones-maximize-p01-u01).
@@ -194,7 +194,7 @@ decided; the kit lane implements them.
 
 ## 6. Token additions and changes requested
 
-The pm-design lane adds these with role sentences (tokens.md §How to change
+The gs-design lane adds these with role sentences (tokens.md §How to change
 a token). Specs reference them by name; until they land, a lane may not
 substitute literals — it blocks on the token.
 

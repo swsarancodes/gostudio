@@ -2,13 +2,13 @@
 //! whole call an agent waits on (planning, the kernel transaction, the
 //! selection it leaves), timed per typical command.
 //!
-//! cargo bench -p pm-mcp --features synthetic --bench apply_scale [-- 5000]
+//! cargo bench -p gs-mcp --features synthetic --bench apply_scale [-- 5000]
 //!
 //! Target: a typical call under one 60 Hz frame (16.7 ms).
 use std::time::{Duration, Instant};
 
-use pm_kernel::project_io::{SaveOptions, SaveTarget};
-use pm_mcp::{Automation, McpSession};
+use gs_kernel::project_io::{SaveOptions, SaveTarget};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 
 const FRAME: Duration = Duration::from_micros(16_667);
@@ -50,10 +50,10 @@ fn median(mut v: Vec<Duration>) -> Duration {
 }
 
 fn run(layers: usize) -> bool {
-    let dir = std::env::temp_dir().join(format!("pm-apply-scale-{}-{layers}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("gs-apply-scale-{}-{layers}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("scale.pmv");
-    let mut store = pm_kernel::DocumentStore::new_untitled(pm_kernel::synthetic::project(layers));
+    let path = dir.join("scale.gsv");
+    let mut store = gs_kernel::DocumentStore::new_untitled(gs_kernel::synthetic::project(layers));
     let plan = store
         .prepare_save(
             SaveTarget::SaveAs {
@@ -71,7 +71,7 @@ fn run(layers: usize) -> bool {
     let mut session = McpSession::new(std::sync::Arc::new(std::sync::Mutex::new(host)));
     let started = session.call("start_session", json!({"prompt":"Scale bench"}));
     assert_eq!(started["isError"], false, "{started}");
-    let ids = pm_kernel::synthetic::main_layer_ids(layers);
+    let ids = gs_kernel::synthetic::main_layer_ids(layers);
     let target = ids[ids.len() / 2].clone();
     let mut ok = true;
     println!("{layers} layers");
@@ -88,9 +88,9 @@ fn run(layers: usize) -> bool {
         "group",
     ]
     .into_iter()
-    // `PM_BENCH_ONLY=reorder,group` times those alone (profiling).
+    // `GS_BENCH_ONLY=reorder,group` times those alone (profiling).
     .filter(|kind| {
-        std::env::var("PM_BENCH_ONLY").map_or(true, |only| only.split(',').any(|o| o == *kind))
+        std::env::var("GS_BENCH_ONLY").map_or(true, |only| only.split(',').any(|o| o == *kind))
     }) {
         let mut times = vec![];
         for n in 0..RUNS {

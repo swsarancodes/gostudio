@@ -4,7 +4,7 @@
 use super::panel_library::{Origin, PanelCard, panel_size};
 use crate::v4_view::{Natives, SurfaceView};
 use gpui::{prelude::*, *};
-use pm_builtins::{Builtins, Publication};
+use gs_builtins::{Builtins, Publication};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -32,11 +32,11 @@ fn cover_text_system() -> Arc<gpui_parley::ParleyTextSystem> {
 }
 
 pub(super) fn capture(
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     project: Option<String>,
     cards: Vec<PanelCard>,
     live: HashMap<String, Publication>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     dir: PathBuf,
     cancel: Arc<std::sync::atomic::AtomicBool>,
 ) -> HashMap<String, Vec<u8>> {
@@ -61,11 +61,11 @@ pub(super) fn capture(
 /// sharing one `Builtins` runtime and one `HeadlessAppContext`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn capture_streaming(
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     project: Option<String>,
     cards: Vec<PanelCard>,
     live: HashMap<String, Publication>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     dir: PathBuf,
     cancel: Arc<std::sync::atomic::AtomicBool>,
     on_image: impl FnMut(String, Vec<u8>) + Send + 'static,
@@ -82,11 +82,11 @@ pub(super) fn capture_streaming(
 
 #[allow(clippy::too_many_arguments)]
 fn capture_covers(
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     project: Option<String>,
     cards: Vec<PanelCard>,
     mut live: HashMap<String, Publication>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     dir: PathBuf,
     cancel: Arc<std::sync::atomic::AtomicBool>,
     mut on_image: impl FnMut(String, Vec<u8>),
@@ -277,7 +277,7 @@ impl Render for Frame {
         div()
             .size_full()
             .bg(rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.view.clone())
     }
 }
@@ -398,7 +398,7 @@ pub(super) fn crop_drawn(
     width: u32,
     height: u32,
     scale: f32,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
 ) -> Option<Vec<u8>> {
     let x = (rect.x.max(0.) * scale) as u32;
     let y = (rect.y.max(0.) * scale) as u32;

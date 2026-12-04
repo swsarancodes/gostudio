@@ -1,9 +1,9 @@
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Reply, Request,
     SelectionCall,
 };
-use pm_model::{Value, json::parse};
-use pm_panel_inspector::{
+use gs_model::{Value, json::parse};
+use gs_panel_inspector::{
     Binding, EffectClipboard, Inspector, InspectorError, PropertyId, v4_properties::*,
 };
 
@@ -189,7 +189,7 @@ fn v4_actor_request_preserves_real_agent_caller_and_finite_validation() {
     let mut f = Fixture::new();
     f.select(&["a"]);
     let handle = f.handle("a", "opacity");
-    let caller = Caller::realm(9, 2, pm_kernel::Origin::Mcp);
+    let caller = Caller::realm(9, 2, gs_kernel::Origin::Mcp);
     let request = f
         .adapter
         .set(&mut f.model, caller, &handle, &[80.into()], 1.)

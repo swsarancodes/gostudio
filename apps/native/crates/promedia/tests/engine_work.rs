@@ -1,4 +1,4 @@
-use pm_promedia::{media::*, proxy::*, tasks::*, worker::*};
+use gs_promedia::{media::*, proxy::*, tasks::*, worker::*};
 use std::{
     fs,
     io::{self, Write},
@@ -526,8 +526,8 @@ fn control_during_probe_settles_without_failure_or_output() {
 
 #[test]
 fn real_source_frames_flow_through_lut_cache_and_scope_pipeline_at_exact_pts() {
-    use pm_color::scopes::*;
-    use pm_promedia::{cache::RenderCache, cache_frame::*, render::*, source_frames::*};
+    use gs_color::scopes::*;
+    use gs_promedia::{cache::RenderCache, cache_frame::*, render::*, source_frames::*};
     let dir = TempDir::new().unwrap();
     let path = fixture(dir.path(), false, true);
     let backend = SoftwareEncoder::default();
@@ -576,7 +576,7 @@ fn real_source_frames_flow_through_lut_cache_and_scope_pipeline_at_exact_pts() {
     assert_eq!(result.frame, again.frame);
     assert_eq!(result.scopes, again.scopes);
     // The real decoder drives Render tasks too, with a cache hit and a fill.
-    use pm_promedia::render_job::RenderFillWork;
+    use gs_promedia::render_job::RenderFillWork;
     let mut next_request = request.clone();
     next_request.ticks += 40 * 705600;
     let next_lut = LutTransform::parse(
@@ -624,7 +624,7 @@ fn real_source_frames_flow_through_lut_cache_and_scope_pipeline_at_exact_pts() {
 }
 #[test]
 fn software_readback_identity_tracks_source_interpretation_and_decoder_version() {
-    use pm_promedia::{cache_frame::*, source_frames::*};
+    use gs_promedia::{cache_frame::*, source_frames::*};
     let dir = TempDir::new().unwrap();
     let path = fixture(dir.path(), false, false);
     let backend = SoftwareEncoder::default();
@@ -658,7 +658,7 @@ fn software_readback_identity_tracks_source_interpretation_and_decoder_version()
 
 #[test]
 fn generic_yuv_scope_readback_refuses_an_implicit_colour_conversion() {
-    use pm_promedia::{cache_frame::*, source_frames::*};
+    use gs_promedia::{cache_frame::*, source_frames::*};
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("yuv.mkv");
     assert!(

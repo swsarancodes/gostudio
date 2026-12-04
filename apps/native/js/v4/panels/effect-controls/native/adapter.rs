@@ -1,9 +1,9 @@
-use pm_kernel::{
+use gs_kernel::{
     Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Reply, Request,
     SelectionCall,
 };
-use pm_model::{Map, Value, json::parse};
-use pm_panel_inspector::{
+use gs_model::{Map, Value, json::parse};
+use gs_panel_inspector::{
     EffectClipboard, EffectDefinition, Inspector, ParamDefinition,
     v4_effects::{EffectsPanel, Presentation},
 };
@@ -248,11 +248,11 @@ fn caller_identity_and_exact_undo_label_are_retained() {
     let mut f = Fixture::new(project(), 0..32);
     f.select("a");
     let args = f.args(r#"{"type":"toggle","id":"f1"}"#);
-    let caller = Caller::realm(42, 7, pm_kernel::Origin::Agent);
+    let caller = Caller::realm(42, 7, gs_kernel::Origin::Agent);
     let plan = f.panel.plan(&mut f.model, caller, &args, 0.0).unwrap();
     let request = plan.request.unwrap();
     assert_eq!(request.caller, caller);
-    if let pm_kernel::Call::Transact {
+    if let gs_kernel::Call::Transact {
         label,
         expected_revision,
         ..

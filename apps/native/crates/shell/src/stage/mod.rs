@@ -1,7 +1,7 @@
 //! The first-run stage: one clear, borderless window over the whole display.
 //! The person's own desktop and windows dim under a black veil that fades in
 //! (Dia's measured opacity and curve), a quiet credit shows on the dim, the
-//! Powermove mark rises from below the bottom edge into the centre as a lit
+//! goStudio mark rises from below the bottom edge into the centre as a lit
 //! object, and the distortion wave draws the Welcome window out of the mark's
 //! light, once, on the window's own rectangle. Nothing paints a ground: the
 //! stage is the veil, the mark and its light (`light`'s one pass,
@@ -23,11 +23,11 @@ use crate::welcome_view::WelcomeView;
 use cue::smooth;
 pub use cue::{CueSheet, Phase};
 use gpui::{prelude::*, *};
-use pm_design::{
+use gs_design::{
     Elevation, Tokens,
     motion::{Animated, Spring, UNIT_PRECISION},
 };
-use pm_wave::bezier_ease;
+use gs_wave::bezier_ease;
 use std::{rc::Rc, time::Instant};
 
 /// A sound cue (`cue::Sound::id`) reached.
@@ -496,9 +496,9 @@ impl Stage {
             )
             .into_any_element()
     }
-    /// Transition from the Powermove wordmark into the Welcome window using
+    /// Transition from the goStudio wordmark into the Welcome window using
     /// the app's exact built-in panel generation effect (`Filter::DotAurora` +
-    /// `Filter::DotMatrix` driven by `pm_design::dots`).
+    /// `Filter::DotMatrix` driven by `gs_design::dots`).
     fn wave_scene(
         &mut self,
         t: f64,
@@ -543,11 +543,11 @@ impl Stage {
             let sh = smooth(((u - 0.10) / 0.45).clamp(0., 1.)) as f32;
             let opening = ((u / 0.34).clamp(0., 1.)) as f32;
             let detail_age = ((u - 0.06).max(0.) / 0.58).clamp(0., 1.) as f32
-                * pm_design::dots::REFINE_SECONDS;
+                * gs_design::dots::REFINE_SECONDS;
             let resolve_age = ((u - 0.54).max(0.) / 0.42).clamp(0., 1.) as f32
-                * pm_design::dots::RESOLVE_SECONDS;
-            let detail = pm_design::dots::detail(detail_age);
-            let resolve = pm_design::dots::resolve(resolve_age);
+                * gs_design::dots::RESOLVE_SECONDS;
+            let detail = gs_design::dots::detail(detail_age);
+            let resolve = gs_design::dots::resolve(resolve_age);
             let a_fade = (enter * (1. - resolve)).clamp(0., 1.);
             (enter, sh, opening, a_fade, detail, resolve)
         } else {
@@ -560,7 +560,7 @@ impl Stage {
             .size_full()
             .overflow_hidden();
 
-        // Crisp Powermove wordmark fading cleanly out before the dot-matrix window resolves.
+        // Crisp goStudio wordmark fading cleanly out before the dot-matrix window resolves.
         if word_alpha > 0.005 {
             stage = stage.child(
                 div()
@@ -585,7 +585,7 @@ impl Stage {
             );
         }
 
-        // Welcome window materializing through Powermove's exact panel-generation filters:
+        // Welcome window materializing through goStudio's exact panel-generation filters:
         // dark obsidian panel ground + drifting `DotAurora` + `DotMatrix` on the
         // foreground UI contents (so the dark background stays pure obsidian and the
         // typography, button, and editor preview form out of progressive dots!).
@@ -626,7 +626,7 @@ impl Stage {
                             age: elapsed,
                             opening: aurora_opening,
                             fade: aurora_fade,
-                            palette: pm_design::dots::aurora_palette(c.accent, c.text, c.muted),
+                            palette: gs_design::dots::aurora_palette(c.accent, c.text, c.muted),
                         }]),
                 );
             }
@@ -826,10 +826,10 @@ impl Render for Stage {
             .debug_selector(|| "stage".into())
             .role(Role::Group)
             .accessibility_id("shell.stage")
-            .aria_label("Welcome to Powermove")
+            .aria_label("Welcome to goStudio")
             .relative()
             .size_full()
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .child(

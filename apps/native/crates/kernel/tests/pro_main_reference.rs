@@ -1,5 +1,5 @@
 mod pro_fixture;
-use pm_kernel::commands::pro_edit::{Edge, ProEditCommand};
+use gs_kernel::commands::pro_edit::{Edge, ProEditCommand};
 use pro_fixture::*;
 #[test]
 fn current_main_media_timing_body_matches_native_authored_timing_at_three_rates() {
@@ -56,7 +56,7 @@ fn current_main_media_timing_body_matches_native_authored_timing_at_three_rates(
         };
         run(&mut s, command);
         let actual = layer(&s, "clip");
-        let expected = pm_model::json::parse(&case["after"].to_string()).unwrap();
+        let expected = gs_model::json::parse(&case["after"].to_string()).unwrap();
         for path in [
             &["from"][..],
             &["dur"],

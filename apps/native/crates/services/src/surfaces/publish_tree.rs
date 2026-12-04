@@ -13,7 +13,7 @@ pub const MAX_TREE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_PATH_BYTES: usize = 200;
 /// Commit identities use the handle at this domain (v1 `HANDLE_MAIL_DOMAIN`).
-pub const HANDLE_MAIL_DOMAIN: &str = "users.trypowermove.com";
+pub const HANDLE_MAIL_DOMAIN: &str = "users.gostudio.goml.io";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -263,7 +263,7 @@ pub struct Finding {
     pub path: String,
     pub line: u32,
     pub kind: &'static str,
-    /// A `// powermove-secret-ok: <reason>` beside it.
+    /// A `// gostudio-secret-ok: <reason>` beside it.
     pub waived: Option<String>,
 }
 static TEXT_FILE: LazyLock<Regex> = LazyLock::new(|| {
@@ -321,7 +321,7 @@ fn entropy(s: &str) -> f64 {
 }
 fn waiver(lines: &[&str], index: usize) -> Option<String> {
     static WAIVER: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"powermove-secret-ok:\s*(.{3,200})").unwrap());
+        LazyLock::new(|| Regex::new(r"gostudio-secret-ok:\s*(.{3,200})").unwrap());
     [Some(lines[index]), index.checked_sub(1).map(|i| lines[i])]
         .into_iter()
         .flatten()
@@ -522,7 +522,7 @@ mod tests {
         ))
         .unwrap();
         assert!(commit.starts_with(&format!(
-            "tree {}\nauthor maker <maker@users.trypowermove.com> 1 +0000\n",
+            "tree {}\nauthor maker <maker@users.gostudio.goml.io> 1 +0000\n",
             snap.tree_sha
         )));
     }
@@ -537,7 +537,7 @@ mod tests {
             (found[0].kind, found[0].waived.is_none()),
             ("high_entropy", true)
         );
-        let waived = format!("{random} // powermove-secret-ok: test fixture id");
+        let waived = format!("{random} // gostudio-secret-ok: test fixture id");
         assert_eq!(
             scan_secrets("index.ts", &waived)[0].waived.as_deref(),
             Some("test fixture id")

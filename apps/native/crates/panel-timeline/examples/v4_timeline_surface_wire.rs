@@ -1,7 +1,7 @@
 //! Timeline-only test validator: the real surface, kit recipes and AccessKit tree.
 //! No renderer or macOS screenshot acceptance is claimed.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel},
 };
@@ -44,7 +44,7 @@ fn main() {
                     "{}",
                     json!({"accepted":true,"revision":panel.revision,"diagnostics":panel.diagnostics,
                     "wireDiagnostics":wire,"accessibilityNodes":accessibility.len(),"accessibility":accessibility,
-                    "focusOrder":pm_surface::kit::focus_order(&surface),"nodes":surface.nodes()})
+                    "focusOrder":gs_surface::kit::focus_order(&surface),"nodes":surface.nodes()})
                 );
             }
             Err(error) => println!(

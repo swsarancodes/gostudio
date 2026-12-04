@@ -22,8 +22,8 @@ impl Client {
         project: Option<&std::path::Path>,
         env: &[(&str, &std::path::Path)],
     ) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_powermove-native"));
-        command.args(["--powermove-mcp", "--profile"]).arg(profile);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_gostudio-native"));
+        command.args(["--gostudio-mcp", "--profile"]).arg(profile);
         command.envs(env.iter().copied());
         if let Some(project) = project {
             command.arg(project);
@@ -187,7 +187,7 @@ fn app_headless_clean_reopen_handles_stale_connection_and_torn_lock() {
 fn app_headless_geometry_and_highlights_work_without_an_editor_view() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("triangle.glb");
-    std::fs::write(&path, pm_scene3d::import::triangle_glb(&[[0.,0.,0.],[0.2,0.,0.],[0.,0.4,0.]], &[0,1,2])).unwrap();
+    std::fs::write(&path, gs_scene3d::import::triangle_glb(&[[0.,0.,0.],[0.2,0.,0.],[0.,0.4,0.]], &[0,1,2])).unwrap();
     let mut client = Client::new(&root.path().join("profile"), None);
     client.rpc("initialize", json!({}));
     client.tool("create_project", json!({"name":"Synthetic headless geometry"}));
@@ -353,9 +353,9 @@ fn app_stdio_conformance_on_a_corpus_copy_commit_and_rollback() {
         };
         let mut client = Client::new(&profile, if proxy { None } else { Some(&path) });
         let init=client.rpc("initialize",json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}));
-        assert_eq!(init["serverInfo"]["name"], "powermove");
+        assert_eq!(init["serverInfo"]["name"], "gostudio");
         let tools = client.rpc("tools/list", json!({}));
-        assert_eq!(tools["tools"], json!(pm_mcp::catalog::served_tools()));
+        assert_eq!(tools["tools"], json!(gs_mcp::catalog::served_tools()));
         client.tool(
             "start_session",
             json!({"prompt":"Synthetic corpus transport test"}),
@@ -416,7 +416,7 @@ fn glsl_compiler() -> std::path::PathBuf {
     COMPILER.get_or_init(build_glsl_compiler).clone()
 }
 fn build_glsl_compiler() -> std::path::PathBuf {
-    if let Some(path) = std::env::var_os("POWERMOVE_GLSL_COMPILER") {
+    if let Some(path) = std::env::var_os("GOSTUDIO_GLSL_COMPILER") {
         return path.into();
     }
     let output = Command::new(env!("CARGO"))
@@ -425,9 +425,9 @@ fn build_glsl_compiler() -> std::path::PathBuf {
             "build",
             "--locked",
             "-p",
-            "pm-glsl",
+            "gs-glsl",
             "--bin",
-            "pm-glsl-compiler",
+            "gs-glsl-compiler",
         ])
         .args(["--message-format=json"])
         .stderr(Stdio::inherit())
@@ -438,7 +438,7 @@ fn build_glsl_compiler() -> std::path::PathBuf {
         .unwrap()
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .find(|v| v["reason"] == "compiler-artifact" && v["target"]["name"] == "pm-glsl-compiler")
+        .find(|v| v["reason"] == "compiler-artifact" && v["target"]["name"] == "gs-glsl-compiler")
         .and_then(|v| v["executable"].as_str().map(Into::into))
         .expect("cargo did not report the GLSL compiler")
 }
@@ -449,7 +449,7 @@ fn export_video_and_render_frames_reach_the_production_engine_job() {
     let profile = root.path().join("profile");
     std::fs::create_dir_all(&profile).unwrap();
     let compiler = glsl_compiler();
-    let mut client = Client::with_env(&profile, None, &[("POWERMOVE_GLSL_COMPILER", &compiler)]);
+    let mut client = Client::with_env(&profile, None, &[("GOSTUDIO_GLSL_COMPILER", &compiler)]);
     client.rpc(
         "initialize",
         json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}),
@@ -546,7 +546,7 @@ fn a_raster_wrapper_draws_in_stills_and_exports_of_a_project_without_a_window() 
     )
     .unwrap();
     let compiler = glsl_compiler();
-    let mut client = Client::with_env(&profile, None, &[("POWERMOVE_GLSL_COMPILER", &compiler)]);
+    let mut client = Client::with_env(&profile, None, &[("GOSTUDIO_GLSL_COMPILER", &compiler)]);
     client.rpc(
         "initialize",
         json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}),
@@ -573,11 +573,11 @@ fn a_raster_wrapper_draws_in_stills_and_exports_of_a_project_without_a_window() 
 
     let exported = client.tool("export_video", json!({"audio":false}));
     let video = std::path::Path::new(exported["path"].as_str().unwrap());
-    let ffmpeg = std::env::var_os("PM_FFMPEG_DIR")
+    let ffmpeg = std::env::var_os("GS_FFMPEG_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             std::path::PathBuf::from(std::env::var("HOME").unwrap())
-                .join("Library/Caches/powermove-engine/ffmpeg/out")
+                .join("Library/Caches/gostudio-engine/ffmpeg/out")
         })
         .join("bin/ffmpeg");
     let frame = root.path().join("frame.png");
@@ -689,7 +689,7 @@ fn headless_raster_wrappers_have_base_text_and_real_dom_layout() {
     let mut client = Client::with_env(
         &profile,
         Some(&project),
-        &[("POWERMOVE_GLSL_COMPILER", &compiler)],
+        &[("GOSTUDIO_GLSL_COMPILER", &compiler)],
     );
     client.rpc("initialize", json!({}));
     client.tool("start_session", json!({"prompt":"Synthetic raster check"}));
@@ -919,11 +919,11 @@ fn import_media_takes_dpx_tga_and_photoshop_documents() {
     let codes = [1000u16, 500, 100].map(|c| c << 6 | c >> 4);
     std::fs::write(&raw, codes.map(u16::to_le_bytes).concat().repeat(pixels)).unwrap();
     let scan = root.path().join("scan.dpx");
-    let ffmpeg = std::env::var_os("PM_FFMPEG_DIR")
+    let ffmpeg = std::env::var_os("GS_FFMPEG_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             std::path::PathBuf::from(std::env::var("HOME").unwrap())
-                .join("Library/Caches/powermove-engine/ffmpeg/out")
+                .join("Library/Caches/gostudio-engine/ffmpeg/out")
         })
         .join("bin/ffmpeg");
     let status = Command::new(ffmpeg)
@@ -957,7 +957,7 @@ fn import_media_takes_dpx_tga_and_photoshop_documents() {
     let plate = root.path().join("plate.psd");
     std::fs::write(&plate, psd).unwrap();
     let compiler = glsl_compiler();
-    let mut client = Client::with_env(&profile, None, &[("POWERMOVE_GLSL_COMPILER", &compiler)]);
+    let mut client = Client::with_env(&profile, None, &[("GOSTUDIO_GLSL_COMPILER", &compiler)]);
     client.rpc(
         "initialize",
         json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}),
@@ -1074,7 +1074,7 @@ fn every_catalog_tool_has_a_body_or_a_documented_refusal() {
     client.tool("create_project", json!({"name":"Synthetic catalog"}));
     client.tool("start_session", json!({"prompt":"Synthetic catalog"}));
     let mut refused = std::collections::BTreeSet::new();
-    for tool in pm_mcp::catalog::names() {
+    for tool in gs_mcp::catalog::names() {
         if matches!(
             tool.as_str(),
             "start_session"
@@ -1106,17 +1106,17 @@ fn every_catalog_tool_has_a_body_or_a_documented_refusal() {
 struct MockGuiTool {
     tag: &'static str,
 }
-impl pm_mcp::transport::ToolConnection for MockGuiTool {
-    fn list(&mut self) -> pm_mcp::Result<Value> {
-        Ok(json!(pm_mcp::catalog::served_tools()))
+impl gs_mcp::transport::ToolConnection for MockGuiTool {
+    fn list(&mut self) -> gs_mcp::Result<Value> {
+        Ok(json!(gs_mcp::catalog::served_tools()))
     }
-    fn invoke(&mut self, name: &str, _args: Value) -> pm_mcp::Result<Value> {
-        Ok(pm_mcp::success(json!({
+    fn invoke(&mut self, name: &str, _args: Value) -> gs_mcp::Result<Value> {
+        Ok(gs_mcp::success(json!({
             "source": self.tag,
             "tool": name,
         })))
     }
-    fn disconnect(&mut self) -> pm_mcp::Result<()> {
+    fn disconnect(&mut self) -> gs_mcp::Result<()> {
         Ok(())
     }
 }
@@ -1133,7 +1133,7 @@ fn idle_mcp_does_not_lock_library_and_proxies_when_app_starts() {
         json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}),
     );
     let tools = client.rpc("tools/list", json!({}));
-    assert_eq!(tools["tools"], json!(pm_mcp::catalog::served_tools()));
+    assert_eq!(tools["tools"], json!(gs_mcp::catalog::served_tools()));
 
     // Idle MCP must hold neither store/library.lock nor mcp/connection.json.
     assert!(
@@ -1146,26 +1146,26 @@ fn idle_mcp_does_not_lock_library_and_proxies_when_app_starts() {
     );
 
     // GUI app launches later: attaches library.lock cleanly and starts its app-role bridge.
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let attach = actor
         .handle()
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: profile.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait();
     assert!(
         matches!(
             attach,
-            Some(Ok(pm_kernel::session::ShellReply::Library(
-                pm_kernel::locks::OpenDecision::Writable
+            Some(Ok(gs_kernel::session::ShellReply::Library(
+                gs_kernel::locks::OpenDecision::Writable
             )))
         ),
         "GUI app failed to attach library while MCP was idle: {attach:?}"
     );
     let mut app_server =
-        pm_mcp::transport::LoopbackServer::start_with(&profile, || MockGuiTool { tag: "gui-app" })
+        gs_mcp::transport::LoopbackServer::start_with(&profile, || MockGuiTool { tag: "gui-app" })
             .unwrap();
 
     // First tool call on the already-running MCP process transparently proxies to the GUI app.
@@ -1178,7 +1178,7 @@ fn idle_mcp_does_not_lock_library_and_proxies_when_app_starts() {
     app_server.shutdown();
     let _ = actor
         .handle()
-        .shell(pm_kernel::session::ShellCall::ReleaseLibrary)
+        .shell(gs_kernel::session::ShellCall::ReleaseLibrary)
         .wait();
     actor.shutdown();
 }
@@ -1205,20 +1205,20 @@ fn active_headless_mcp_hands_off_library_lock_to_app_and_continues_as_proxy() {
     assert_eq!(descriptor["role"], "mcp-headless", "{descriptor}");
 
     // A raw attach without handoff sees the library as locked.
-    let probe = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let probe = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let locked = probe
         .handle()
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: profile.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait();
     assert!(
         matches!(
             locked,
-            Some(Ok(pm_kernel::session::ShellReply::Library(
-                pm_kernel::locks::OpenDecision::AsCopy(pm_kernel::locks::CopyReason::Locked)
+            Some(Ok(gs_kernel::session::ShellReply::Library(
+                gs_kernel::locks::OpenDecision::AsCopy(gs_kernel::locks::CopyReason::Locked)
             )))
         ),
         "expected Locked before handoff: {locked:?}"
@@ -1226,8 +1226,8 @@ fn active_headless_mcp_hands_off_library_lock_to_app_and_continues_as_proxy() {
 
     // GUI app requests handoff, attaches library.lock cleanly, and binds its app-role bridge.
     let outcome =
-        pm_mcp::transport::request_headless_handoff(&profile, Duration::from_secs(5)).unwrap();
-    assert_eq!(outcome, pm_mcp::transport::HandoffOutcome::HandedOff);
+        gs_mcp::transport::request_headless_handoff(&profile, Duration::from_secs(5)).unwrap();
+    assert_eq!(outcome, gs_mcp::transport::HandoffOutcome::HandedOff);
     assert!(
         !profile.join("mcp/connection.json").exists(),
         "headless descriptor should be removed on handoff"
@@ -1235,23 +1235,23 @@ fn active_headless_mcp_hands_off_library_lock_to_app_and_continues_as_proxy() {
 
     let attached = probe
         .handle()
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: profile.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait();
     assert!(
         matches!(
             attached,
-            Some(Ok(pm_kernel::session::ShellReply::Library(
-                pm_kernel::locks::OpenDecision::Writable
+            Some(Ok(gs_kernel::session::ShellReply::Library(
+                gs_kernel::locks::OpenDecision::Writable
             )))
         ),
         "GUI app failed to attach after handoff: {attached:?}"
     );
 
-    let mut app_server = pm_mcp::transport::LoopbackServer::start_with(&profile, || MockGuiTool {
+    let mut app_server = gs_mcp::transport::LoopbackServer::start_with(&profile, || MockGuiTool {
         tag: "gui-after-handoff",
     })
     .unwrap();
@@ -1267,7 +1267,7 @@ fn active_headless_mcp_hands_off_library_lock_to_app_and_continues_as_proxy() {
     app_server.shutdown();
     let _ = probe
         .handle()
-        .shell(pm_kernel::session::ShellCall::ReleaseLibrary)
+        .shell(gs_kernel::session::ShellCall::ReleaseLibrary)
         .wait();
     probe.shutdown();
 }

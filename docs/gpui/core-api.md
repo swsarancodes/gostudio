@@ -1,7 +1,7 @@
-# The document layer of `pm-kernel`: the API panels code against
+# The document layer of `gs-kernel`: the API panels code against
 
-Crate: `apps/native/crates/kernel` (package `pm-kernel`, grown from
-`pm-mac-core`).
+Crate: `apps/native/crates/kernel` (package `gs-kernel`, grown from
+`gs-mac-core`).
 Pure Rust, no GPUI. This page covers the **document layer** (`DocumentStore`,
 commands, files). In the app, the store lives inside the kernel actor and is
 reached through `KernelHandle` calls, `Published` snapshots and the
@@ -14,7 +14,7 @@ page is the short version.
 ## Lifecycle
 
 ```rust
-use pm_kernel::{DocumentStore, Command, Origin, SaveTarget, SaveOptions, open_project, OpenOptions};
+use gs_kernel::{DocumentStore, Command, Origin, SaveTarget, SaveOptions, open_project, OpenOptions};
 
 // Open: blocking I/O, run on a background executor.
 let opened = open_project(&path, OpenOptions::default())?;   // worker thread
@@ -47,7 +47,7 @@ threads. `SavePlan::run` and `open_project` are the only blocking calls.
 | World/local matrix, world opacity | `world_matrix`, `local_matrix`, `world_opacity` |
 | Bounds | `bounds` / `group_bounds` → `Bounds` in the layer's **own plane** (map with `world_matrix`) |
 | Hit test | `pick(None, x, y, t, &PickOptions)` → `PickHit { layer_id, revision }` (already bound to a stable id) |
-| Anything else in pm-wasm | `queries().query(&json_request)` (raw `{op, comp, layer, t, ...}`) |
+| Anything else in gs-wasm | `queries().query(&json_request)` (raw `{op, comp, layer, t, ...}`) |
 | Catch up after lagging | `store.changes_since(rev)` → `Some(Vec<Arc<Change>>)` or `None` (take a snapshot) |
 
 Queries can answer `NeedsFonts`, `NeedsInk`, `NeedsModels(ids)`, `NeedsHost`
@@ -66,7 +66,7 @@ label, and the old function it ports.
 Conventions: times are composition seconds unless a field says otherwise
 (key times are layer-local); commands that depend on the playhead take it
 as `time` (the core has no playhead); ids of things a command creates are
-passed in, made with `pm_kernel::new_id(prefix)` (`L` layers, `k` keys,
+passed in, made with `gs_kernel::new_id(prefix)` (`L` layers, `k` keys,
 `f` effects, `K` masks, `C` comps, `marker`), so the caller can select what
 it made; channels are the old keys (`opacity`, `position.x`, `c.size`,
 `<fxId>.<param>`, `<fxId>.$enabled`, `m.<maskId>.<param>`, `l.blend`, ...).
@@ -84,24 +84,24 @@ headless kernel refuses it (`Text layout needs fonts that are not loaded`).
 | `SetStaticOpacity`, `SetLayerName`, `SetLayerVisible`, `SetLayerLocked` | `set_property` static, `set_layer` | done |
 | **Layers** `LayerCommand` | | |
 | `Set { layer_id, patch: LayerPatch }` | `set_layer` (all `LAYER_FIELDS`; reparent keeps the world pose) | done |
-| `Add(AddLayer)` | `add_layer`, `PM.mkLayer` (not captions/extension/shader layers) | done |
-| `Delete { layer_ids }` | `delete_layers` (lock skipping), `PM.removeLayers` | done |
+| `Add(AddLayer)` | `add_layer`, `GS.mkLayer` (not captions/extension/shader layers) | done |
+| `Delete { layer_ids }` | `delete_layers` (lock skipping), `GS.removeLayers` | done |
 | `Duplicate { layer_ids, new_ids }` | Cmd+D (`pasteLayers` in place) | done |
 | `Paste { comp, layers, new_ids, index, time }` | Cmd+V layers (`pasteLayers`) | done |
 | `Reorder { layer_id, index, time }` | `reorder_layer` | done |
 | `Restack { layer_ids, to }` | Cmd+[ ] and Shift (`orderLayers`) | done |
-| `TransformLayers` | `transform_layers` (`PM.Capabilities.compile`) | done |
+| `TransformLayers` | `transform_layers` (`GS.Capabilities.compile`) | done |
 | **Properties** `PropertyCommand` | | |
 | `Set(SetProperty)` | `set_property` (keys at `time` when animated) | done |
 | `SetExpression` | `set_expression` | done |
-| `ToggleStopwatch` | stopwatch (`PM.toggleStopwatch`) | done |
+| `ToggleStopwatch` | stopwatch (`GS.toggleStopwatch`) | done |
 | `Reset` | channel-row Reset | done |
 | **Keyframes** `KeyframeCommand` | | |
 | `Replace(ReplaceKeyframes)` | `replace_keyframes` | done |
 | `SetEasing { key_ids, curve }` | `set_easing`, easing panel apply | done |
 | `Simplify { scope }` | `simplify_keyframes` (evaluator-verified) | done |
 | `Add`, `Toggle` | Add Keyframe Here, the diamond | done |
-| `Delete { key_ids }` | Delete on keys (`PM.removeKey`) | done |
+| `Delete { key_ids }` | Delete on keys (`GS.removeKey`) | done |
 | `ClearAll` | Clear All Keyframes / Remove Animation | done |
 | `Move { key_ids, delta }` | key drag, Option+←/→ (`planKeyframeMove`) | done |
 | `Edit { key_id, time, value }` | keyframe value dialog | done |
@@ -133,7 +133,7 @@ headless kernel refuses it (`Text layout needs fonts that are not loaded`).
 | `Duplicate` | effect stack | done |
 | `SetTransition` | `set_transition` | done |
 | **Masks and pen** `MaskCommand` | | |
-| `Add`, `Remove`, `Set`, `Reorder` | mask rows, `PM.mkMask` | done |
+| `Add`, `Remove`, `Set`, `Reorder` | mask rows, `GS.mkMask` | done |
 | `AddPath`, `AddVertex`, `DeleteVertex`, `ClosePath` | pen tool (vertex drags are `PropertyCommand::Set` on `g.<path>.v.<vertex>.x`) | done |
 | **Text** `TextCommand` | | |
 | `SetText`, `SetBox` | in-place editor commit, paragraph resize | done |
@@ -153,7 +153,7 @@ headless kernel refuses it (`Text layout needs fonts that are not loaded`).
 | `CreateSection`, `UpdateSection` | `create_section`, `update_section` | done |
 | **Transform** `TransformCommand` | | |
 | `Nudge` | arrow keys (parent space) | done |
-| `Align`, `Distribute` | alignment strip (`pm_edit::align`; text layers measure through the `KernelConfig.text` host) | done |
+| `Align`, `Distribute` | alignment strip (`gs_edit::align`; text layers measure through the `KernelConfig.text` host) | done |
 | `CenterAnchor` | Cmd+Option+Home | done |
 
 Copy is not an edit (the clipboard lane serializes `snapshot()` layers);
@@ -201,15 +201,15 @@ A listener cannot call back into the store; GPUI wrappers just `cx.notify()`.
 ids, the stored `i`), `set_selected_channel(chan)`, `clear_selection()`,
 `selection()`. Ids not in the open composition are ignored; after every
 change, deleted layers and keys are pruned. `primary()` is the first
-selected layer (`PM.firstSel()`). Selection is never saved and never undone.
+selected layer (`GS.firstSel()`). Selection is never saved and never undone.
 
 ## Files
 
-* Open: JSON, PMV3, PMV4. The whole file is hashed and every PMV4 media
+* Open: JSON, GSV3, GSV4. The whole file is hashed and every GSV4 media
   checksum verified in one pass; the envelope (`history`, `ws`, unknown
   members), all media ranges and the saved undo history are kept.
-* Save always writes PMV4 in the old writer's layout: an in-place save of a
-  PMV4 file clones it and appends the new document (unchanged media costs no
+* Save always writes GSV4 in the old writer's layout: an in-place save of a
+  GSV4 file clones it and appends the new document (unchanged media costs no
   I/O); a first save, Save As, or too much dead data writes a compact file.
   Golden files from the old TypeScript writer are reproduced byte for byte
   (`tests/ts_writer_parity.rs`).
@@ -229,7 +229,7 @@ selected layer (`PM.firstSel()`). Selection is never saved and never undone.
 * **History**: selection is not an undo step; takes and
   `preserveHandEdits`/`markIntent` per-command flags are not ported.
   `external` (closure) entries and nested `begin`/`commit` live in the
-  kernel's transaction layer (`pm_kernel::tx`, docs/native/kernel.md).
+  kernel's transaction layer (`gs_kernel::tx`, docs/native/kernel.md).
   Imported and saved history uses the old format (`{ version: 1, paths:
   "composition", index, entries }`, and the packed dictionary), so files move
   between apps with their undo stack.
@@ -243,7 +243,7 @@ selected layer (`PM.firstSel()`). Selection is never saved and never undone.
     store's revisions and history replace it).
   * A command's ids for what it creates are the caller's (Cmd+D, Paste,
     Split, groups, effects, markers); keys and inner split tails get
-    `PM.uid`-shaped ids.
+    `GS.uid`-shaped ids.
   * `set_property` with a named ease shapes the key against its
     neighbours at the end of that command, not at the end of a batch of
     `set_property` commands (the old `finishPresets`).
@@ -254,7 +254,7 @@ selected layer (`PM.firstSel()`). Selection is never saved and never undone.
     can (the old `generated-*` origins).
   * The Graph Editor's speed-graph drag (speeds follow the pointer) is the
     timeline's: send `SetHandle` per key.
-  * Expressions are checked by the engine's parser (`pm-expr`), not the old
+  * Expressions are checked by the engine's parser (`gs-expr`), not the old
     name/function allowlist.
   * Not ported yet: 3D scene validation in `set_content`/`set_property`,
     extension/captions/shader content, `effectSpace: source` per-effect
@@ -273,7 +273,7 @@ selected layer (`PM.firstSel()`). Selection is never saved and never undone.
   `ev_id`/`ev_batch` fast path for drags are TODO (use `query()` meanwhile).
 * **Outside the document command layer**: media catalog/asset resolution for
   render and audio, composition switching and keymap dispatch. Kernel-owned
-  settings/UI facts/registries live in `pm_kernel::state`; locked library
+  settings/UI facts/registries live in `gs_kernel::state`; locked library
   writes in `persistence`; asynchronous shell lifecycle, copy decisions,
   recovery and rollback compaction in `session` through `KernelHandle::shell`.
   See [kernel slice 2](../native/kernel.md#slice-2-library-writes-state-and-shell-sessions).

@@ -437,7 +437,7 @@ pub(crate) enum PaintOperation {
     Primitive(Primitive),
     StartLayer(Bounds<ScaledPixels>),
     EndLayer,
-    /// Powermove P-SCROLL-LAYER: a scroll layer's content follows, up to the
+    /// goStudio P-SCROLL-LAYER: a scroll layer's content follows, up to the
     /// matching end; a replay draws it again from the layer's recording at
     /// the offset it has now (`crate::scroll_layer`).
     ScrollLayerStart(crate::scroll_layer::ScrollLayerKey),

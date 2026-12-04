@@ -1,8 +1,8 @@
 use super::*;
 use gpui::{HeadlessAppContext, ParentElement, Styled};
-use pm_compat_runner::host::{ExtensionHost, HostConfig};
-use pm_kernel::{KernelActor, KernelConfig, OpenSource, Snapshot};
-use pm_mcp::project_extensions::{Usage, library_roots, references};
+use gs_compat_runner::host::{ExtensionHost, HostConfig};
+use gs_kernel::{KernelActor, KernelConfig, OpenSource, Snapshot};
+use gs_mcp::project_extensions::{Usage, library_roots, references};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -63,7 +63,7 @@ fn render(snapshot: &Snapshot, host: &ExtensionHost, apply_tint: bool) -> Vec<f3
     let (_, value) = host
         .wait_contributions(Duration::from_secs(30), &|| false)
         .unwrap();
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     renderer.set_isolate_layers(true);
     let definitions = crate::extensions::definitions(&value);
     assert_eq!(
@@ -79,12 +79,12 @@ fn render(snapshot: &Snapshot, host: &ExtensionHost, apply_tint: bool) -> Vec<f3
         .render(
             &snapshot.document,
             &snapshot.render_comp(),
-            pm_protocol::common::Ticks::ZERO,
-            &pm_render::RenderRequest::sized(
-                pm_protocol::common::Size::new(32, 32),
-                pm_protocol::color::Precision::Float16,
+            gs_protocol::common::Ticks::ZERO,
+            &gs_render::RenderRequest::sized(
+                gs_protocol::common::Size::new(32, 32),
+                gs_protocol::color::Precision::Float16,
             ),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -99,7 +99,7 @@ fn project_extensions_keep_the_bundle_version_private_and_render_the_original_pi
     write_extension(&source, "1.0.0", 0.40);
     write_extension(&recipient, "2.0.0", 0.75);
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(SYNTHETIC).unwrap();
+    let project = gs_model::json::parse(SYNTHETIC).unwrap();
     let kernel = actor.handle();
     kernel
         .open("writer", OpenSource::Untitled(project.clone()))
@@ -121,8 +121,8 @@ fn project_extensions_keep_the_bundle_version_private_and_render_the_original_pi
         &BTreeSet::new(),
         true,
     );
-    let path = dir.path().join("Synthetic.pmv");
-    pm_builtins::delivery::portable_with_extensions(
+    let path = dir.path().join("Synthetic.gsv");
+    gs_builtins::delivery::portable_with_extensions(
         snapshot,
         &BTreeMap::new(),
         &path,
@@ -132,7 +132,7 @@ fn project_extensions_keep_the_bundle_version_private_and_render_the_original_pi
     )
     .unwrap();
 
-    let opened = pm_kernel::project_io::open_project(&path, Default::default()).unwrap();
+    let opened = gs_kernel::project_io::open_project(&path, Default::default()).unwrap();
     let extra = opened.file.envelope.extra.clone();
     kernel
         .open("received", OpenSource::File(opened))
@@ -222,7 +222,7 @@ fn sample_entry(id: &str, name: &str, version: &str, bytes: usize) -> Entry {
 
 #[test]
 fn project_extensions_leave_builtin_3d_out_of_portable_exports() {
-    let items = pm_protocol::definitions::BUILTIN_3D_IDS
+    let items = gs_protocol::definitions::BUILTIN_3D_IDS
         .into_iter()
         .map(|definition| Usage {
             composition: "root".into(),
@@ -245,13 +245,13 @@ fn project_extensions_leave_builtin_3d_out_of_portable_exports() {
 #[test]
 fn project_extensions_open_old_builtin_3d_bundles_without_warning() {
     let profile = tempfile::tempdir().unwrap();
-    let mut builtin = sample_entry("powermove", "Powermove", "", 0);
+    let mut builtin = sample_entry("gostudio", "goStudio", "", 0);
     builtin.status = Status::Unavailable;
     builtin.items[0].kind = "layer".into();
-    builtin.items[0].definition = "powermove.3d.object".into();
+    builtin.items[0].definition = "gostudio.3d.object".into();
     let prepare = |entry: &Entry| {
         let extra = json!({"extensions/manifest": {"version": 1, "entries": [entry]}});
-        let extra = pm_model::json::parse(&extra.to_string()).unwrap();
+        let extra = gs_model::json::parse(&extra.to_string()).unwrap();
         Open::prepare(extra.as_object().unwrap(), profile.path())
     };
     assert!(prepare(&builtin).frame().is_none());
@@ -273,7 +273,7 @@ fn project_extensions_each_choice_dismisses_the_sheet(cx: &mut gpui::TestAppCont
     }
     .frame()
     .unwrap();
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
 
     for (button, choice) in [
         ("welcome-without", Choice::Without),
@@ -290,7 +290,7 @@ fn project_extensions_each_choice_dismisses_the_sheet(cx: &mut gpui::TestAppCont
     }
 }
 
-fn finish(ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>) {
+fn finish(ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>) {
     crate::ticket::answer(ticket, Instant::now() + Duration::from_secs(30))
         .unwrap()
         .unwrap();
@@ -299,7 +299,7 @@ fn finish(ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>) {
 #[test]
 #[ignore = "writes six synthetic review captures"]
 fn capture_project_extensions_sheets() {
-    let out = PathBuf::from(std::env::var_os("PM_PROJECT_EXTENSION_CAPTURE").unwrap());
+    let out = PathBuf::from(std::env::var_os("GS_PROJECT_EXTENSION_CAPTURE").unwrap());
     fs::create_dir_all(&out).unwrap();
     let entries = vec![
         sample_entry("corner-pin-snap", "Corner Pin Snap", "1.0", 6144),
@@ -314,10 +314,10 @@ fn capture_project_extensions_sheets() {
     .frame()
     .unwrap();
     for (name, scheme) in [
-        ("light", pm_design::Scheme::Light),
-        ("dark", pm_design::Scheme::Dark),
+        ("light", gs_design::Scheme::Light),
+        ("dark", gs_design::Scheme::Dark),
     ] {
-        let tokens = pm_design::Tokens::new(scheme, pm_design::Accessibility::default());
+        let tokens = gs_design::Tokens::new(scheme, gs_design::Accessibility::default());
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(
                 gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load)
@@ -337,7 +337,7 @@ fn capture_project_extensions_sheets() {
                 let open = open.clone();
                 move |_, cx| {
                     cx.new(|cx| {
-                        pm_shell::welcome_view::WelcomeView::new(
+                        gs_shell::welcome_view::WelcomeView::new(
                             tokens,
                             open,
                             Rc::new(|_, _| {}),
@@ -406,7 +406,7 @@ fn capture_project_extensions_sheets() {
                     revision,
                     button_id,
                     "click",
-                    pm_surface::events::EventDetail::default(),
+                    gs_surface::events::EventDetail::default(),
                 )
                 .unwrap(),
         );
@@ -437,7 +437,7 @@ impl gpui::Render for ExportCapture {
         gpui::div()
             .size_full()
             .bg(gpui::rgb(self.panel_color))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.view.clone())
     }
 }

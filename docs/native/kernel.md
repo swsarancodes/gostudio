@@ -1,6 +1,6 @@
-# pm-kernel: the kernel actor (P1 package 5, slices 1–3)
+# gs-kernel: the kernel actor (P1 package 5, slices 1–3)
 
-Crate: `apps/native/crates/kernel` (package `pm-kernel`). Pure Rust, no GPUI.
+Crate: `apps/native/crates/kernel` (package `gs-kernel`). Pure Rust, no GPUI.
 Baseline: plan v6 §3.2 (kernel actor, transactions, history), §6 (library,
 journals keyed to base), §8 (behaviour oracle). "Today" means tag `v1.2.0`.
 Status 2026-11-01: slices 1–3 implemented: actor, transactions,
@@ -17,10 +17,10 @@ KernelHandle (Clone, Send + Sync)          UI thread
   open / close / recover / sync      │       subscribe() -> KernelEvent
   register_realm(writer) -> mailbox  │
                                      ▼
-pm-kernel thread ── Kernel ── slots: { project id → Slot }
+gs-kernel thread ── Kernel ── slots: { project id → Slot }
                                Slot = Project (DocumentStore + open entry + acks + workspace)
                                     + Journal (session dir, segment file)
-              Durability: pm-kernel-fsync (F_FULLFSYNC loop), pm-kernel-checkpoint (writer)
+              Durability: gs-kernel-fsync (F_FULLFSYNC loop), gs-kernel-checkpoint (writer)
 ```
 
 * **One writer.** `KernelActor::spawn` starts the thread that owns the
@@ -37,7 +37,7 @@ pm-kernel thread ── Kernel ── slots: { project id → Slot }
   summaries, open-entry indicator, workspace, dirty) → the caller gets its
   `Ack` → `KernelEvent`s go out. Any revision an event names is already
   readable.
-* **Synchronous query mirror.** `QueryMirror` is a `QueryContext` (pm-wasm)
+* **Synchronous query mirror.** `QueryMirror` is a `QueryContext` (gs-wasm)
   owned by the UI thread; `sync(&published)` fast-forwards it through the
   published change ops (or adopts the snapshot when they no longer reach
   back). Evaluated values, bounds and picks never cross threads.
@@ -49,9 +49,9 @@ pm-kernel thread ── Kernel ── slots: { project id → Slot }
 
 | Module | What |
 |---|---|
-| `document`, `commands`, `history`, `queries`, `selection`, `model`, `project_io` | The document layer grown from pm-mac-core: typed command catalog, atomic staging, PMV4 writer (golden tests unchanged), undo records, the query mirror. New: kernel primitives (apply now / record later), external records, a durable-change tap for the journal |
+| `document`, `commands`, `history`, `queries`, `selection`, `model`, `project_io` | The document layer grown from gs-mac-core: typed command catalog, atomic staging, GSV4 writer (golden tests unchanged), undo records, the query mirror. New: kernel primitives (apply now / record later), external records, a durable-change tap for the journal |
 | `tx` | Transactions: the `Call`/`Reply` API, the open entry, leases, folding, selective cancel, sealing, txids |
-| `kernel` | `Kernel`: open projects (untitled, `.pmv`, library, recovered), run calls, drive the journal |
+| `kernel` | `Kernel`: open projects (untitled, `.gsv`, library, recovered), run calls, drive the journal |
 | `actor` | The thread, `KernelHandle`, `Pending`, `Published`, `QueryMirror`, events, realm mailboxes |
 | `journal` | Sessions, segments, checkpoints, durability threads, recovery |
 | `library` | Read-only v1.2.0/v1.3 profile store reader |
@@ -71,7 +71,7 @@ pm-kernel thread ── Kernel ── slots: { project id → Slot }
 | `history.external(label, undo, redo, {cleanup})` | `HistoryCall::External { handle, bytes, cleanup }` | `Entry(Some(id))`; the facade returns `null` for non-function closures |
 | `history.selection(before, after)` | `HistoryCall::Selection` | `Entry(Some(id))`, or `Entry(None)` for equality, pending history or redo navigation |
 | `history.undo/redo()` | `HistoryCall::Undo/Redo` | `Bool`; for an external entry `Continuation` (same realm: run inline, then `ExternalDone`) or a deferred reply (another realm's mailbox) |
-| `PM.hist.clear()`, `undoIfTop` | `HistoryCall::Clear`, `UndoIfTop` | `Unit`, `Bool` |
+| `GS.hist.clear()`, `undoIfTop` | `HistoryCall::Clear`, `UndoIfTop` | `Unit`, `Bool` |
 | `edit.begin(label)` | `EditCall::Begin` | `Unit`, or `Throw("A source edit is already active")` |
 | `edit.dispatch/apply` | `EditCall::Dispatch/Apply` | `EditResult` (`No source edits supplied`, `Project changed: expected revision …`, `Source updated`) |
 | `edit.mutate(label, fn)` | `EditCall::Mutate { ops }` (the action's result) | `EditResult`; refuses **before the action** during a live edit (`Finish the active source edit before changing structure`), non-tree changes, no-op = `No source changes` |
@@ -80,7 +80,7 @@ pm-kernel thread ── Kernel ── slots: { project id → Slot }
 | `EditGestureAPI` command mode, native drags | `GestureCall::Begin/Step{replace}/Commit/Cancel` | `Gesture(id)`, `Applied`, `Bool`; set/local modes are history calls/direct writes in the adapter |
 | `workspace.mutate(fn)` | `WorkspaceCall::Mutate { next, threw }` | `Workspace(value)`, or `Throw` with partial writes kept |
 | MCP / UI / agent edits | `Call::Transact { body, expected_revision }` | `Applied`, or `Throw(Stale)` |
-| `PM.proj` raw writes, touches | `Call::DirectWrite { ops }` (write-barrier flush) | `Applied`, or `Throw(DirectWrite { resync })` |
+| `GS.proj` raw writes, touches | `Call::DirectWrite { ops }` (write-barrier flush) | `Applied`, or `Throw(DirectWrite { resync })` |
 | lost ack | `Call::QueryTx { txid }` | `Ack(Some(stored))` |
 | realm crash/hang/dispose | `Call::RealmFailed` | `Unit` (+ `Sealed` notice) |
 
@@ -136,9 +136,9 @@ Every `Ack` carries `revision`, `folded: Option<entry>`, `notice`, and the
   first); entries with a cleanup that retire (trim, discarded redo, clear)
   send `Cleanup` to their realm.
 * **Persisted history.** `History::import` reads `projectHistory.<id>` /
-  `.pmv` history: `{version:1, paths, index, entries:[{label, forward,
+  `.gsv` history: `{version:1, paths, index, entries:[{label, forward,
   backward}]}` (root-relative histories canonicalized) and the packed
-  `powermove-history-dictionary`; refusals carry a generic reason. Export:
+  `gostudio-history-dictionary`; refusals carry a generic reason. Export:
   `to_saved()` (document entries only, index counting them) and
   `to_saved_packed()` (`packHistory`). Round trips are byte-identical on the
   fixtures; undo after migration is tested.
@@ -186,7 +186,7 @@ from `projectHistory` or `projectState.history`, `projectMeta` over
 kernel.
 
 **Finding (D-STATE gap).** Since v1.3.0, `main/storage-codec.ts` stores values
-≥ 32 KiB as `{__powermoveDiskValue:1, encoding:"gzip", bytes, data}` under
+≥ 32 KiB as `{__gostudioDiskValue:1, encoding:"gzip", bytes, data}` under
 the same file name. The reader decodes it with the same validation and
 per-key limits. Without it, 8 of 45 histories in a real profile would not
 open.
@@ -198,7 +198,7 @@ only): 466 files (29 static keys; 47 `project`, 51 `projectHistory`, 10
 rows + trash 2, 0 orphan or missing slots, 0 quarantined. All **47 project
 slots load and open in the kernel; 45 histories import, 0 rejected; 10
 legacy journal entries applied; 0 failures.** Run it with
-`PM_KERNEL_STORE_COPY=<copy> cargo test -p pm-kernel --test library -- --ignored --nocapture`.
+`GS_KERNEL_STORE_COPY=<copy> cargo test -p gs-kernel --test library -- --ignored --nocapture`.
 
 ## Behaviour oracle: golden trace replay
 
@@ -216,13 +216,13 @@ index, entry count, project name, layer count).
 | edit-admission | 11/12 + 1 approved difference |
 | external-history | 10/10 (cleanup count included) |
 | gesture-modes | 15/15 (set, command, local modes) |
-| workspace-direct | 3/3 (`PM.touch` n/a) |
+| workspace-direct | 3/3 (`GS.touch` n/a) |
 | history-async | 2/2 |
 | keymap-fields, keymap-order, menu-equivalents | skipped: the shell's resolver (§3.2.3) |
 
 **58/59 match; 0 unapproved mismatches.** Approved difference: `edit.apply`'s
 stale message names the kernel's revision counter (starts at 1) where the tag
-named `PM.proj.revision` (0); same refusal and form. The goldens are
+named `GS.proj.revision` (0); same refusal and form. The goldens are
 single-writer, so the deliberate §3.2.1 improvements (selective cancel,
 foreign split, sealing) are covered by the S5 scenario tests instead.
 
@@ -230,7 +230,7 @@ foreign split, sealing) are covered by the S5 scenario tests instead.
 
 | # | Decision | Rule |
 |---|---|---|
-| K1 | pm-mac-core's code moved into pm-kernel; the re-export crate is deleted | N5 prune as you go |
+| K1 | gs-mac-core's code moved into gs-kernel; the re-export crate is deleted | N5 prune as you go |
 | K2 | The actor is one OS thread with an mpsc mailbox and a std-only oneshot future; no async runtime | §3.2 "kernel waits are asynchronous in every host"; N8 no overhead |
 | K3 | A short transaction is one actor turn; folding, never queueing; D10 not implemented | §3.2.1 "no writer ever waits"; D10 decided "no" |
 | K4 | Depth is a holder list, not a counter | Same returns as today (traces match) while letting a failed realm release its nesting (§3.2.1 sealing) |
@@ -242,7 +242,7 @@ foreign split, sealing) are covered by the S5 scenario tests instead.
 | K10 | External entries are not persisted (journal and checkpoints skip them) | The tag's `export()` excluded closure entries; after a crash the realms are gone |
 | K11 | Journal: write before ack, `F_FULLFSYNC` every 200 ms on a background thread | N1/§0 never lose work + "≤ 1 s"; the actor never waits on the disk |
 | K12 | Checkpoint every 50 revisions or 4 MiB | Today's `CHECKPOINT_REVISIONS`/`MAX_JOURNAL_BYTES` |
-| K13 | Base hash = canonical SHA-256 (`pm_model::hash::canonical_hash`), mismatch → `Copy` | §6 "journals carry their base revision hash … offers a copy"; same identity pm-node's checkpoints use |
+| K13 | Base hash = canonical SHA-256 (`gs_model::hash::canonical_hash`), mismatch → `Copy` | §6 "journals carry their base revision hash … offers a copy"; same identity gs-node's checkpoints use |
 | K14 | Sessions are superseded only after the new session's checkpoint is durable; recovery never deletes; closing keeps the journal | N4 / D-STATE "never overwrite, never delete" |
 | K15 | The reader decodes the v1.3.0 gzip envelope | N4: real profiles contain it |
 | K16 | An unimportable history opens with empty undo and a reason | D-STATE: "never silently open with incomplete undo" |
@@ -250,8 +250,8 @@ foreign split, sealing) are covered by the S5 scenario tests instead.
 
 ## Tests
 
-Slice 1 contributes 140 passing + 1 ignored smoke test (`cargo test -p pm-kernel`): 98 carried
-over from pm-mac-core (commands, document store, project I/O, the TS writer
+Slice 1 contributes 140 passing + 1 ignored smoke test (`cargo test -p gs-kernel`): 98 carried
+over from gs-mac-core (commands, document store, project I/O, the TS writer
 golden parity) and 42 new: 23 transactions (the S5 stub's eight scenarios on
 the real document, history nesting, edit return forms, selective cancel and
 hazards, gestures, external entries, workspace, stale revisions), 4 actor, 6
@@ -263,7 +263,7 @@ sometimes one more, and undo works), 8 library, 1 trace replay.
 
 * Cancels never remove acknowledged foreign writes (K5, K6).
 * `edit.commit` with no changes lowers the depth by one; the tag's
-  `PM.hist.cancel()` there also dropped an enclosing pending entry.
+  `GS.hist.cancel()` there also dropped an enclosing pending entry.
 * Revisions are the kernel's monotonic counter (undo is a new revision).
 * The 1,000-entry count cap is shared across open projects, as requested;
   v1.2 shared the byte budget but capped entry count per stack. Each project
@@ -276,7 +276,7 @@ sometimes one more, and undo works), 8 library, 1 trace replay.
 
 ## Engine needs (not changed here)
 
-* Content equality for `pm_model::Node` ignoring revisions (the kernel has
+* Content equality for `gs_model::Node` ignoring revisions (the kernel has
   `same_node`; the engine is the natural home).
 * The base hash is computed on the actor at open; for very large projects
   use `canonical_digest_parallel` or the file/slot hash computed while
@@ -344,9 +344,9 @@ no additional tag cancellation behavior is copied.
 
 ### Cloud verification
 
-`cargo test --locked -p pm-kernel -p pm-mcp -p pm-first-launch` passes:
-**217 pm-kernel tests + 1 existing ignored profile smoke test, 25 pm-mcp,
-16 pm-first-launch** (258 passing total). Ten new tests cover the shared
+`cargo test --locked -p gs-kernel -p gs-mcp -p gs-first-launch` passes:
+**217 gs-kernel tests + 1 existing ignored profile smoke test, 25 gs-mcp,
+16 gs-first-launch** (258 passing total). Ten new tests cover the shared
 count/byte budgets, parked publication/cleanup, clean-state selection history,
 activation success/failure/staleness/ownership/epoch races, immutable export
 bindings, nested numeric-string indices, inverse insertion anchors, retained
@@ -354,12 +354,12 @@ foreign history and ambiguous-list fallback. The former index-hazard test now
 asserts the intended successful selective revert plus undo/redo preservation.
 
 The tagged writer parity test verifies/fetches v1.2.0 and v1.3.0, probes Node
-or Bun (with `PM_TEST_JS_RUNTIME` override), and fails on missing runtimes.
+or Bun (with `GS_TEST_JS_RUNTIME` override), and fails on missing runtimes.
 An unavailable tag after a failed fetch emits an uncaptured, visible `SKIP`
 message; a fetch that claims success but fails verification is an error.
 The actual tagged scripts ran and passed here; no tag check was skipped.
 
-Pinned-toolchain Clippy (`--locked -p pm-kernel --all-targets --no-deps`)
+Pinned-toolchain Clippy (`--locked -p gs-kernel --all-targets --no-deps`)
 adds **zero warnings**, compared with a separate checkout of the starting
 `origin/feat/native-engine` commit `5412ab207`: the same 15 library warnings
 and one existing test warning remain. Formatting and `git diff --check` pass.
@@ -406,7 +406,7 @@ cannot affect a later reopen. An already-owned source cannot open twice.
   restore roll forward on writer reopen. Slots remain ordinary Electron data.
 * `DiskFormat::V1_2` (default) writes plain JSON at every size. Explicit
   `V1_3` applies the shipped 32 KiB threshold **and** 90% size test, writing
-  `{__powermoveDiskValue:1,encoding:"gzip",bytes,data}`. Both read paths work.
+  `{__gostudioDiskValue:1,encoding:"gzip",bytes,data}`. Both read paths work.
 * A project file on a volume only this Mac writes (a folder a sync client
   keeps is one) is locked in the profile: `locks/<key>.lock`, an `flock` and
   nothing else, keyed by the project's place (its folder's device and inode
@@ -416,7 +416,7 @@ cannot affect a later reopen. An already-owned source cannot open twice.
   to the file it locked). It excludes the instances that share the profile.
   Two Macs editing one synced file are guarded by the save's stale-write
   check only: a sync client carries files, not locks.
-* `store/library.lock`, and `Movie.pmvlock` beside `Movie.pmv` on a volume
+* `store/library.lock`, and `Movie.gsvlock` beside `Movie.gsv` on a volume
   other machines write, carry PID and millisecond heartbeat, refreshed every
   five seconds. Local `flock` gives exclusion during acquisition/reclaim. A
   dead PID **and** age ≥30 s are both required. An empty, torn or malformed
@@ -457,7 +457,7 @@ cannot affect a later reopen. An already-owned source cannot open twice.
   materializes a named recovery slot and returns `OfferCopy`; current source
   data remains separate. File-save failure falls back to a recovery slot and
   reports its id. Embedded media in copies/duplicates is saved into independently
-  verified PMV4 companions under the native profile's `recovery-files`, with
+  verified GSV4 companions under the native profile's `recovery-files`, with
   the legacy `file.path/savedHash/baselineHash` association in metadata.
 * File sessions also have library snapshots/recents. Duplicate uses live edits
   when open; trash retains slots/history; restore restores index membership.
@@ -485,8 +485,8 @@ cannot affect a later reopen. An already-owned source cannot open twice.
 
 ### Verification
 
-**180 passing pm-kernel tests + 1 ignored profile smoke test** (140 existing,
-40 slice-2 tests), plus the `pm-mac-core` re-export crate check. All test profiles
+**180 passing gs-kernel tests + 1 ignored profile smoke test** (140 existing,
+40 slice-2 tests), plus the `gs-mac-core` re-export crate check. All test profiles
 are temporary. Formatting and `git diff --check` pass. Clippy is not installed
 in the pinned toolchain; no toolchain changes were made.
 
@@ -497,7 +497,7 @@ dynamic keys; executes v1.2's `persist` body with instrumented filesystem calls
 unpacking and composition-path realization; and undoes a native edit back to
 its original value. It also executes v1.3 `decodeStorageJSON` against native
 compressed bytes. Rust tests independently reload those values and saved undo.
-Existing byte-for-byte PMV writer golden tests remain green.
+Existing byte-for-byte GSV writer golden tests remain green.
 
 Additional tests cover two real processes contending for **both** lock types,
 live heartbeat/inode stability, dead/live/recent lock rules, file-provider xattrs,
@@ -586,7 +586,7 @@ are returned to the caller. It performs no compaction or project save.
 
 ### Save handoff and shell metadata
 
-`prepare_save(session, optional_save_as_path)` freezes a PMV save and acquires
+`prepare_save(session, optional_save_as_path)` freezes a GSV save and acquires
 its destination lock on the actor. `SessionSave::run` runs on a worker, then
 `finish_save(completion)` adopts the receipt on the actor and coordinates the
 library association and journal. The session/ticket pair prevents stale adoption.
@@ -601,7 +601,7 @@ file and journal base differ. This preserves acknowledged work conservatively.
 
 `Published` includes session handle/destination/metadata, path, saving state and
 copy-on-write `MediaTable` read capabilities. The app streams those capabilities to
-its private media cache instead of reopening the PMV and rediscovering metadata.
+its private media cache instead of reopening the GSV and rediscovering metadata.
 `MediaEntry::copy_to` uses exclusive destination creation, bounded streaming,
 length/digest checks and external-file version checks, removing failed outputs.
 
@@ -624,11 +624,11 @@ length/digest checks and external-file version checks, removing failed outputs.
   roots. Reads prefer overlay files, falling back to shared files. Writes
   create/replace only overlay files. Absolute/traversing paths and linked roots
   or ancestors are refused; the kernel never changes shared permissions.
-* `ExternalMedia` reads a PMV's media capabilities without creating a source-side
+* `ExternalMedia` reads a GSV's media capabilities without creating a source-side
   lock. Migration retains external associations as `embeddedMedia`, separate
   from in-place save destinations. Opening such a library copy checks its
   source hash when present and saves independent media into the native profile's
-  existing PMV companions. A later save never targets the external source.
+  existing GSV companions. A later save never targets the external source.
 
 ### Caller changes
 
@@ -651,9 +651,9 @@ length/digest checks and external-file version checks, removing failed outputs.
 | K26 | Pre-adoption, single-use recovery choices; archive explicit Discard | N4: no silent discard, no changed-base replay, no save of rejected recovery |
 | K27 | Immutable per-caller actor handles and opaque history marks | §3.2 single writer; §3.2.1 foreign acknowledged edits retain their provenance/history |
 | K28 | Refuse grouping/restores across foreign mutations, stale identities or open entries | N4: an agent run cannot remove or relabel another writer's work |
-| K29 | Worker PMV save plans, actor completion and explicit close/durability barriers | §3.2 asynchronous hosts; N4 crash-safe work and lock ownership |
+| K29 | Worker GSV save plans, actor completion and explicit close/durability barriers | §3.2 asynchronous hosts; N4 crash-safe work and lock ownership |
 | K30 | Native-profile sidecars under the existing library lock; locators only | §6 beta isolation/secret handoff; N8 no second runtime or profile writer |
-| K31 | Overlay-only extension writes and read capabilities for external PMV media | §6 shared roots read-only, named copies and rollback-safe media; N4 |
+| K31 | Overlay-only extension writes and read capabilities for external GSV media | §6 shared roots read-only, named copies and rollback-safe media; N4 |
 
 ### Verification
 
@@ -664,10 +664,10 @@ concurrent edits, failure/abort/close/quit, exact localStorage, secret locator
 versions, overlay traversal/symlink refusal, external media integrity and copy
 independence. No real profile, project or Keychain item is used.
 
-Verified with pinned Rust 1.96.1: **200 pm-kernel tests pass** (180 existing +
+Verified with pinned Rust 1.96.1: **200 gs-kernel tests pass** (180 existing +
 20 slice-3 tests; 1 optional profile smoke ignored), **25 MCP tests**, **16
 first-launch tests**, and **1 app session workflow test** pass. The app and
-pm-mac-core re-export check pass. Strict Clippy for MCP/first-launch (`--all-targets
+gs-mac-core re-export check pass. Strict Clippy for MCP/first-launch (`--all-targets
 --no-deps -- -D warnings`), formatting for kernel/MCP/first-launch, and diff
 whitespace checks pass. Kernel Clippy reports 14 existing slice-2 warnings;
 this slice introduces no new kernel lint warnings. The host dependency `block`
@@ -700,7 +700,7 @@ commit. The unchanged `W071.fractional-rate` supporting probe reports pass.
 
 | Gate P1 row | Evidence now covered | Remaining verification |
 |---|---|---|
-| Journal process-kill recovery | `tests/kill_soak.rs` runs the reusable `pm-journal-soak` child-process binary: 18 phase/timing combinations. Seeded kill targets cover multi-field transactions, owner/foreign folding, fold commit, library save/rebase (the headless autosave publication path), and DiscardClose while checkpoint rotation runs. Full recovered documents must match the last delivered ack at before/after boundaries; during a call, only that document or the complete next document is permitted. | Physical power loss, APFS/F_FULLFSYNC, macOS disk pressure, and shell autosave timer wiring. An in-flight write can reach the journal before its reply reaches the client; treating that complete write as a torn write would lose work. |
+| Journal process-kill recovery | `tests/kill_soak.rs` runs the reusable `gs-journal-soak` child-process binary: 18 phase/timing combinations. Seeded kill targets cover multi-field transactions, owner/foreign folding, fold commit, library save/rebase (the headless autosave publication path), and DiscardClose while checkpoint rotation runs. Full recovered documents must match the last delivered ack at before/after boundaries; during a call, only that document or the complete next document is permitted. | Physical power loss, APFS/F_FULLFSYNC, macOS disk pressure, and shell autosave timer wiring. An in-flight write can reach the journal before its reply reaches the client; treating that complete write as a torn write would lose work. |
 | Journal flush ≤200 ms | Background-worker test observes four actual fsync completions within 200 ms without a barrier, even with a requested 60-second interval. The effective cadence is clamped to 1–100 ms; fsync time is subtracted from the next sleep. Existing failure/retry and in-flight-barrier tests remain green. | A scheduler stall or unbounded device fsync cannot be given a hard wall-clock guarantee by a worker loop. Measure the ≤200 ms budget on supported Macs under load and physical failure conditions. |
 | Library → native edit → old reader | `tests/library_roundtrip.rs` executes v1.2.0 and v1.3.0 project/session/history readers obtained with `git show`, plus the v1.3 gzip decoder. It checks full projects, fractional rate, exact timing/geometry/text/unknown fields, undo, redo, redo cursor, and project/history byte stability over reopen/save. v1.2 plain output also opens in v1.3. | Representative full-profile/library corpus and GUI open/save on macOS. v1.3 gzip output is opt-in and is not advertised as v1.2-readable. Node/Bun is used only by development oracles. |
 | v1.3 journal import | Both plain/stringified envelopes and the gzip round trip preserve `recoverySequence`; stale sequence records are skipped, newer records survive a rewound document revision, and v1.2 retains its revision fallback. | Full legacy corpus; migration/host consumers already use this same kernel reader. |
@@ -720,15 +720,15 @@ Reproduce from the repository (source the lane environment first):
 
 ```sh
 cd apps/native
-cargo test --locked -p pm-kernel -p pm-native-migrate -p pm-first-launch
-cargo run --locked -p pm-kernel --bin pm-journal-soak -- --rounds 1000 --seed 71
-cargo clippy --locked -p pm-kernel -p pm-native-migrate -p pm-first-launch --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-kernel -p pm-native-migrate -p pm-first-launch --check
-cargo run --locked -p pm-acceptance -- --case W071.fractional-rate
+cargo test --locked -p gs-kernel -p gs-native-migrate -p gs-first-launch
+cargo run --locked -p gs-kernel --bin gs-journal-soak -- --rounds 1000 --seed 71
+cargo clippy --locked -p gs-kernel -p gs-native-migrate -p gs-first-launch --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-kernel -p gs-native-migrate -p gs-first-launch --check
+cargo run --locked -p gs-acceptance -- --case W071.fractional-rate
 ```
 
 The tagged tests require local `v1.2.0` and `v1.3.0` tags, plus Node with
-`stripTypeScriptTypes` or Bun (`PM_TEST_JS_RUNTIME` may select it). Missing
+`stripTypeScriptTypes` or Bun (`GS_TEST_JS_RUNTIME` may select it). Missing
 prerequisites fail the new round-trip test rather than passing silently.
 No Node/Chromium is linked into the app (N8).
 

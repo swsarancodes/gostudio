@@ -4,7 +4,7 @@ use crate::{
     operations::{Action, Plan},
     schema,
 };
-pub use pm_geom3d::extrusion::{Bevel, Extrusion, Options, Outline, build};
+pub use gs_geom3d::extrusion::{Bevel, Extrusion, Options, Outline, build};
 use serde_json::{Value, json};
 pub const SURFACES: &[&str] = &["front", "bevel", "side", "back"];
 pub const SLOTS: &[&str] = &[

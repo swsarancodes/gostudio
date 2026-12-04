@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { Menu } from "powermove-v4/ui";
+import { Menu } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   const calls: string[] = [];

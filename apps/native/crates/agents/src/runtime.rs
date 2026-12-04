@@ -630,12 +630,12 @@ pub struct NpmRegistry {
     mirror: Option<String>,
 }
 impl NpmRegistry {
-    /// npm itself; a development build given `PM_AGENT_FAKE_REGISTRY`
+    /// npm itself; a development build given `GS_AGENT_FAKE_REGISTRY`
     /// (`http://127.0.0.1:<port>`) asks that local server instead, so a lane
     /// shows a real download without the network. Release builds never do.
     pub fn for_vars(vars: &std::collections::BTreeMap<String, String>) -> Self {
         let mirror = vars
-            .get("PM_AGENT_FAKE_REGISTRY")
+            .get("GS_AGENT_FAKE_REGISTRY")
             .filter(|base| cfg!(debug_assertions) && base.starts_with("http://127.0.0.1:"))
             .map(|base| base.trim_end_matches('/').to_owned());
         Self { mirror }

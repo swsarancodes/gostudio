@@ -11,12 +11,12 @@ From the repository root, after the session's tool activation:
 
 ```sh
 cargo test --locked --manifest-path apps/native/Cargo.toml \
-  -p pm-runtime-v8 -p pm-recorder
+  -p gs-runtime-v8 -p gs-recorder
 cargo clippy --locked --manifest-path apps/native/Cargo.toml \
-  -p pm-runtime-v8 -p pm-recorder \
+  -p gs-runtime-v8 -p gs-recorder \
   --all-targets --no-deps -- -D warnings
 cargo fmt --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --check
-cargo fmt --manifest-path apps/native/Cargo.toml -p pm-recorder --check
+cargo fmt --manifest-path apps/native/Cargo.toml -p gs-recorder --check
 bash -n apps/native/crates/runtime-v8/scripts/verify-macos.sh
 ```
 
@@ -53,12 +53,12 @@ export RUSTY_V8_SRC_BINDING_PATH=/ABSOLUTE/S1/src_binding.rs
 unset V8_FROM_SOURCE
 # Optional: an already authorized local signing identity for private copies.
 # Omission uses ad-hoc signing and is diagnostic evidence only.
-# export PM_RUNTIME_SIGN_IDENTITY='Developer ID Application: ...'
-flock /tmp/pm-build.lock \
+# export GS_RUNTIME_SIGN_IDENTITY='Developer ID Application: ...'
+flock /tmp/gs-build.lock \
   bash apps/native/crates/runtime-v8/scripts/verify-macos.sh
 
 # Also replay every runtime/snapshot regression against the Mac sandbox build.
-flock /tmp/pm-build.lock cargo +1.96.1 test --locked \
+flock /tmp/gs-build.lock cargo +1.96.1 test --locked \
   --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml \
   --features macos-sandbox
 ```
@@ -68,7 +68,7 @@ An Intel run needs its independently verified matching archive/binding pair;
 the ARM64 artifact is never silently substituted. Artifact source builds,
 checksum changes, or extra signing entitlements are not accepted by this probe.
 
-It builds with `--locked`, locates the production `pm-store-helper` and helper
+It builds with `--locked`, locates the production `gs-store-helper` and helper
 integration test executables through Cargo JSON, and copies/signs only those
 fresh private copies. It verifies hardened runtime and exactly **allow-jit**
 (no unsigned-executable-memory or library-validation bypass), then runs all
@@ -125,7 +125,7 @@ workspace replays each pass **199 / 0 / 0** (pass/fail/ignored). Release command
 
 ```sh
 cargo test --locked --release --manifest-path apps/native/Cargo.toml \
-  -p pm-runtime-v8 -p pm-recorder
+  -p gs-runtime-v8 -p gs-recorder
 ```
 
 The debug command, three-package strict all-target Clippy and package formatting
@@ -141,7 +141,7 @@ listed above; passing these Linux suites is not a phase sign-off.
 macOS **27.3**, ARM64, Rust **1.96.1**, `macos-sandbox` enabled. Recovered the
 binding from the documented existing S1 CI artifact (run 41286550390); the surviving
 archive and recovered binding both match the pins above. The verified pair is
-stored durably at `$HOME/Developer/pm-v8-s1/`, with `V8_FROM_SOURCE` unset. No V8
+stored durably at `$HOME/Developer/gs-v8-s1/`, with `V8_FROM_SOURCE` unset. No V8
 source rebuild, workflow dispatch, owner data, installed app, Keychain access or
 UI/timing gate was used.
 
@@ -168,24 +168,24 @@ absent. Snapshot reuse, inherited-pipe IPC, cancellation/capacity and fatal help
 OOM isolation passed; the expected fatal-OOM subprocess is not a parent failure.
 
 Environment: source `engine/env.sh`, shared target, four build jobs,
-`PM_MEDIA_NATIVE_PYTHON=/opt/homebrew/bin/python3.14`, canonical
-`TMPDIR=/private/tmp/pm-native-tests/`, and
+`GS_MEDIA_NATIVE_PYTHON=/opt/homebrew/bin/python3.14`, canonical
+`TMPDIR=/private/tmp/gs-native-tests/`, and
 `CARGO_PROFILE_TEST_DEBUG=line-tables-only` matching development output. All
-commands below used `nice -n 20 flock /tmp/pm-build.lock`; admission honored
+commands below used `nice -n 20 flock /tmp/gs-build.lock`; admission honored
 `PAUSE_LOCAL` and the disk reserve. Tests ran serially to limit peak resource use;
 no assertion, case or deadline changed.
 
 ```sh
-export RUSTY_V8_ARCHIVE="$HOME/Developer/pm-v8-s1/librusty_v8.a"
-export RUSTY_V8_SRC_BINDING_PATH="$HOME/Developer/pm-v8-s1/src_binding.rs"
+export RUSTY_V8_ARCHIVE="$HOME/Developer/gs-v8-s1/librusty_v8.a"
+export RUSTY_V8_SRC_BINDING_PATH="$HOME/Developer/gs-v8-s1/src_binding.rs"
 unset V8_FROM_SOURCE
-nice -n 20 flock /tmp/pm-build.lock bash apps/native/crates/runtime-v8/scripts/verify-macos.sh
-nice -n 20 flock /tmp/pm-build.lock cargo +1.96.1 test --locked --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --features macos-sandbox -- --test-threads=1 --nocapture
-nice -n 20 flock /tmp/pm-build.lock cargo +1.96.1 test --locked --no-fail-fast --manifest-path apps/native/Cargo.toml -p pm-runtime-v8 -p pm-recorder --features pm-runtime-v8/macos-sandbox -- --test-threads=1
-nice -n 20 flock /tmp/pm-build.lock cargo +1.96.1 clippy --locked --manifest-path apps/native/Cargo.toml -p pm-runtime-v8 -p pm-recorder --features pm-runtime-v8/macos-sandbox --all-targets --no-deps -- -D warnings
-nice -n 20 flock /tmp/pm-build.lock cargo +1.96.1 fmt --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --check
-nice -n 20 flock /tmp/pm-build.lock cargo +1.96.1 fmt --manifest-path apps/native/Cargo.toml -p pm-recorder --check
-nice -n 20 flock /tmp/pm-build.lock bash -n apps/native/crates/runtime-v8/scripts/verify-macos.sh
+nice -n 20 flock /tmp/gs-build.lock bash apps/native/crates/runtime-v8/scripts/verify-macos.sh
+nice -n 20 flock /tmp/gs-build.lock cargo +1.96.1 test --locked --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --features macos-sandbox -- --test-threads=1 --nocapture
+nice -n 20 flock /tmp/gs-build.lock cargo +1.96.1 test --locked --no-fail-fast --manifest-path apps/native/Cargo.toml -p gs-runtime-v8 -p gs-recorder --features gs-runtime-v8/macos-sandbox -- --test-threads=1
+nice -n 20 flock /tmp/gs-build.lock cargo +1.96.1 clippy --locked --manifest-path apps/native/Cargo.toml -p gs-runtime-v8 -p gs-recorder --features gs-runtime-v8/macos-sandbox --all-targets --no-deps -- -D warnings
+nice -n 20 flock /tmp/gs-build.lock cargo +1.96.1 fmt --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --check
+nice -n 20 flock /tmp/gs-build.lock cargo +1.96.1 fmt --manifest-path apps/native/Cargo.toml -p gs-recorder --check
+nice -n 20 flock /tmp/gs-build.lock bash -n apps/native/crates/runtime-v8/scripts/verify-macos.sh
 ```
 
 This closes only this lane's headless Mac verification. **Item 5 remains open**

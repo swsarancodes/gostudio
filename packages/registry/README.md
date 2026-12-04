@@ -1,6 +1,6 @@
-# @powermove/registry
+# @gostudio/registry
 
-The contract between the desktop app and Powermove Cloud for the extension
+The contract between the desktop app and goStudio Cloud for the extension
 Store. Runtime-neutral: every module under `src/` except `src/node/` runs in
 Node, Bun, Electron main and Cloudflare Workers, using only Web Crypto,
 `CompressionStream` and `TextEncoder`.

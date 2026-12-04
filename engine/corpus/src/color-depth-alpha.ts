@@ -1,5 +1,5 @@
 /** Capture today's actual transparent PNG export. Run the built app under
- * pm-electron-lock. Artifacts stay in the supplied external directory and
+ * gs-electron-lock. Artifacts stay in the supplied external directory and
  * launchLegacyApp removes its isolated profile in finally. */
 import path from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -27,10 +27,10 @@ try {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
     }, reference);
     const sample = await app.evaluate(async ({ doc, depth }) => {
-      const PM = (window as any).PM;
-      PM.replaceProject({ ...doc, colorDepth: depth }); PM.pause(); PM.setTime(.5, { raw: true, force: true });
-      await PM.projectAssetsReady; await PM.prepareFrame(.5);
-      const gl = PM.GL.gl;
+      const GS = (window as any).GS;
+      GS.replaceProject({ ...doc, colorDepth: depth }); GS.pause(); GS.setTime(.5, { raw: true, force: true });
+      await GS.projectAssetsReady; await GS.prepareFrame(.5);
+      const gl = GS.GL.gl;
       let raw: Float32Array | undefined;
       const read = gl.readPixels.bind(gl);
       gl.readPixels = (...args: any[]) => {
@@ -39,11 +39,11 @@ try {
         return result;
       };
       let pixels: Uint8Array;
-      try { pixels = PM.GL.renderToPixels(.5, 320, 180, { transparent: true, mblur: false, exporting: true }); }
+      try { pixels = GS.GL.renderToPixels(.5, 320, 180, { transparent: true, mblur: false, exporting: true }); }
       finally { gl.readPixels = read; }
       if (pixels.length !== 320 * 180 * 4) throw new Error(`Depth ${depth} returned ${pixels.length} RGBA bytes`);
-      if (PM.proj.colorDepth !== depth || PM.GL.colorDepth !== depth) {
-        throw new Error(`Legacy requested depth ${depth}, project ${PM.proj.colorDepth}, render ${PM.GL.colorDepth}`);
+      if (GS.proj.colorDepth !== depth || GS.GL.colorDepth !== depth) {
+        throw new Error(`Legacy requested depth ${depth}, project ${GS.proj.colorDepth}, render ${GS.GL.colorDepth}`);
       }
       if (depth !== 8 && !raw) throw new Error(`Depth ${depth} did not expose its float readback`);
       const alphaCodes = new Set<number>();
@@ -56,9 +56,9 @@ try {
         const from = (179 - y) * 1280 + x;
         topDown[y * 1280 + x] = raw ? raw[from]! : pixels[from]! / 255;
       }
-      const result = await PM.Export.run({ format: 'still', alpha: true, scale: 1, mblur: false, audio: false, reportPath: true });
+      const result = await GS.Export.run({ format: 'still', alpha: true, scale: 1, mblur: false, audio: false, reportPath: true });
       if (result?.error || result?.cancelled) throw new Error(JSON.stringify(result));
-      return { doc: JSON.parse(JSON.stringify(PM.proj)), pixels: Array.from(topDown), alphaCodes: alphaCodes.size };
+      return { doc: JSON.parse(JSON.stringify(GS.proj)), pixels: Array.from(topDown), alphaCodes: alphaCodes.size };
     }, { doc: b.root, depth });
     const png = decodePng(readFileSync(reference));
     if (png.width !== 320 || png.height !== 180 || png.channels !== 4) throw new Error(`Depth ${depth} did not export a 320×180 RGBA PNG`);

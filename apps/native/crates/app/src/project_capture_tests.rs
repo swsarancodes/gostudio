@@ -1,13 +1,13 @@
 //! Headless pictures of the Project panel on a synthetic project with real
 //! media (review captures; never committed). The media folder is made by
-//! the reviewer (generated test patterns), named by `PM_PROJECT_MEDIA`:
-//! `PM_PROJECT_MEDIA=… PM_PANEL_CAPTURE=… cargo test -p pm-native-app --bin powermove-native capture_project_panel -- --ignored`
+//! the reviewer (generated test patterns), named by `GS_PROJECT_MEDIA`:
+//! `GS_PROJECT_MEDIA=… GS_PANEL_CAPTURE=… cargo test -p gs-native-app --bin gostudio-native capture_project_panel -- --ignored`
 use crate::v4_view::{Natives, SurfaceView};
 use crate::v4_view_tests::{publication, rig_project};
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use pm_builtins::Builtins;
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_panel_media::{Availability, RuntimeState};
+use gs_builtins::Builtins;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_panel_media::{Availability, RuntimeState};
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 /// (id, name, kind, relative file, w, h, duration, bytes, folder)
@@ -143,7 +143,7 @@ fn project(media: &Path) -> String {
     let footage = media.join("Footage");
     let broll = footage.join("B-roll");
     let link = |p: &Path| format!(r#","link":{{"path":{:?},"ino":0}}"#, p.to_string_lossy());
-    let linked = std::env::var("PM_PROJECT_LINKED").is_ok();
+    let linked = std::env::var("GS_PROJECT_LINKED").is_ok();
     let folders = format!(
         r#""fFootage":{{"id":"fFootage","name":"Footage","parent":null{}}},"fBroll":{{"id":"fBroll","name":"B-roll","parent":"fFootage"{}}},"fRefs":{{"id":"fRefs","name":"References","parent":null}}"#,
         if linked {
@@ -159,24 +159,24 @@ fn project(media: &Path) -> String {
 }
 
 #[test]
-#[ignore = "writes PNGs; set PM_PROJECT_MEDIA and PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_PROJECT_MEDIA and GS_PANEL_CAPTURE"]
 fn capture_project_panel() {
     let media =
-        std::path::PathBuf::from(std::env::var("PM_PROJECT_MEDIA").expect("PM_PROJECT_MEDIA"));
-    let dir = std::env::var("PM_PANEL_CAPTURE").expect("PM_PANEL_CAPTURE");
-    let tag = std::env::var("PM_CAPTURE_TAG").unwrap_or_else(|_| "capture".into());
+        std::path::PathBuf::from(std::env::var("GS_PROJECT_MEDIA").expect("GS_PROJECT_MEDIA"));
+    let dir = std::env::var("GS_PANEL_CAPTURE").expect("GS_PANEL_CAPTURE");
+    let tag = std::env::var("GS_CAPTURE_TAG").unwrap_or_else(|_| "capture".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let source = std::env::var("PM_PROJECT_CAPTURE_JSON").ok()
+    let source = std::env::var("GS_PROJECT_CAPTURE_JSON").ok()
         .map(|p| std::fs::read_to_string(p).unwrap()).unwrap_or_else(|| project(&media));
     let data: serde_json::Value = serde_json::from_str(&source).unwrap();
     let assets: Vec<(String, String, std::path::PathBuf, f64)> = data["assets"].as_object().unwrap()
         .iter().map(|(id, a)| (id.clone(), a["kind"].as_str().unwrap().to_owned(),
             a["sourcePath"].as_str().unwrap().into(), a["dur"].as_f64().unwrap_or(0.))).collect();
-    let loading = std::env::var_os("PM_CAPTURE_LOADING").is_some();
+    let loading = std::env::var_os("GS_CAPTURE_LOADING").is_some();
     // Thumbnails as the app makes them, registered for the view to draw.
     let mut thumbs = crate::media_thumbs::Thumbs::default();
     let cache = Path::new(&dir).join(".thumbs");
-    let ffmpeg = std::env::var_os("PM_FFMPEG").map(std::path::PathBuf::from);
+    let ffmpeg = std::env::var_os("GS_FFMPEG").map(std::path::PathBuf::from);
     let mut posters = BTreeMap::new();
     for (id, kind, path, dur) in &assets {
         let path = path.clone();
@@ -201,12 +201,12 @@ fn capture_project_panel() {
     }
     for (view, w, h) in [("grid", 300., 640.), ("list", 300., 640.)] {
         for (name, scheme) in [("dark", Scheme::Dark), ("light", Scheme::Light)] {
-            if std::env::var("PM_CAPTURE_ONLY").ok().is_some_and(|v| v != format!("{view}-{name}")) { continue; }
+            if std::env::var("GS_CAPTURE_ONLY").ok().is_some_and(|v| v != format!("{view}-{name}")) { continue; }
             objc2::rc::autoreleasepool(|_| {
                 let tokens = Tokens::new(scheme, Accessibility::default());
                 let r = rig_project("assets", &source);
                 let published = r.kernel.published(crate::v4_view_tests::PROJECT).unwrap();
-                let stamp = pm_panel_media::Catalog::published(&published)
+                let stamp = gs_panel_media::Catalog::published(&published)
                     .unwrap()
                     .stamp;
                 let states = |ready: bool| -> BTreeMap<String, RuntimeState> {
@@ -222,12 +222,12 @@ fn capture_project_panel() {
                     }).collect()
                 };
                 r.runtime.update_media(Default::default(),
-                    pm_panel_media::readiness::ObservedRuntime::new(stamp.clone(), states(!loading)));
-                if std::env::var("PM_PROJECT_LINKED").is_ok() {
-                    let state = match std::env::var("PM_PROJECT_SYNC").as_deref() {
-                        Ok("missing") => pm_panel_media::FolderSync::NotFound,
-                        Ok("syncing") => pm_panel_media::FolderSync::Syncing,
-                        _ => pm_panel_media::FolderSync::Synced,
+                    gs_panel_media::readiness::ObservedRuntime::new(stamp.clone(), states(!loading)));
+                if std::env::var("GS_PROJECT_LINKED").is_ok() {
+                    let state = match std::env::var("GS_PROJECT_SYNC").as_deref() {
+                        Ok("missing") => gs_panel_media::FolderSync::NotFound,
+                        Ok("syncing") => gs_panel_media::FolderSync::Syncing,
+                        _ => gs_panel_media::FolderSync::Synced,
                     };
                     r.runtime.update_folder_sync(std::collections::BTreeMap::from([("fFootage".into(), state.clone()), ("fBroll".into(), state)]));
                 }
@@ -258,13 +258,13 @@ fn capture_project_panel() {
                         cx.new(|_| Frame { view, fill })
                     })
                     .unwrap();
-                if let Ok(scale) = std::env::var("PM_CAPTURE_SCALE") {
-                    cx.simulate_scale_change(window.into(), scale.parse().expect("PM_CAPTURE_SCALE"));
+                if let Ok(scale) = std::env::var("GS_CAPTURE_SCALE") {
+                    cx.simulate_scale_change(window.into(), scale.parse().expect("GS_CAPTURE_SCALE"));
                 }
                 let surface = surface.borrow().clone().unwrap();
                 for i in 0..240 {
                     if i == 80 {
-                        if let Ok(delta) = std::env::var("PM_CAPTURE_WHEEL") {
+                        if let Ok(delta) = std::env::var("GS_CAPTURE_WHEEL") {
                             let position = gpui::point(px(100.), px(100.));
                             cx.simulate_event(window.into(), gpui::MouseMoveEvent { position, ..Default::default() });
                             cx.simulate_event(window.into(), gpui::ScrollWheelEvent { position,
@@ -274,21 +274,21 @@ fn capture_project_panel() {
                     }
                     if i == 144 && loading {
                         r.runtime.update_media(Default::default(),
-                            pm_panel_media::readiness::ObservedRuntime::new(stamp.clone(), states(true)));
+                            gs_panel_media::readiness::ObservedRuntime::new(stamp.clone(), states(true)));
                         publish_runtime(&r.runtime);
                     }
                     // Synthetic pointer delivery in the headless renderer only.
                     // No operating-system window, focus or cursor is involved.
                     if i == 120 {
-                        if let Ok(target) = std::env::var("PM_PROJECT_CAPTURE_SELECT") {
+                        if let Ok(target) = std::env::var("GS_PROJECT_CAPTURE_SELECT") {
                             cx.update(|cx| surface.update(cx, |v, cx| v.review_send(&target, "pointerdown", cx)));
                         }
                     }
                     if i == 160 {
-                        if let Ok(target) = std::env::var("PM_CAPTURE_HOVER") {
+                        if let Ok(target) = std::env::var("GS_CAPTURE_HOVER") {
                             cx.update(|cx| surface.update(cx, |v, cx| v.review_send(&target, "pointermove", cx)));
                         }
-                        if let Ok(name) = std::env::var("PM_CAPTURE_RENAME_NAME") {
+                        if let Ok(name) = std::env::var("GS_CAPTURE_RENAME_NAME") {
                             cx.update(|cx| surface.update(cx, |v, cx| {
                                 let id = v.id_of_text(&name).expect("rename capture name is visible");
                                 v.send(id, "doubleclick", Default::default(), cx);
@@ -296,17 +296,17 @@ fn capture_project_panel() {
                         }
                     }
                     if i == 200 {
-                        if let Ok(target) = std::env::var("PM_CAPTURE_RENAME_COMMIT") {
+                        if let Ok(target) = std::env::var("GS_CAPTURE_RENAME_COMMIT") {
                             cx.update(|cx| surface.update(cx, |v, cx| v.review_send(&target, "change", cx)));
                         }
                     }
-                    if i == 210 && std::env::var_os("PM_CAPTURE_RENAME_COMMIT").is_some() {
+                    if i == 210 && std::env::var_os("GS_CAPTURE_RENAME_COMMIT").is_some() {
                         // A rename advances the document revision. Match the app's
                         // next observation publication so its posters remain ready.
                         let next = r.kernel.published(crate::v4_view_tests::PROJECT).unwrap();
-                        let stamp = pm_panel_media::Catalog::published(&next).unwrap().stamp;
+                        let stamp = gs_panel_media::Catalog::published(&next).unwrap().stamp;
                         r.runtime.update_media(Default::default(),
-                            pm_panel_media::readiness::ObservedRuntime::new(stamp, states(true)));
+                            gs_panel_media::readiness::ObservedRuntime::new(stamp, states(true)));
                         publish_runtime(&r.runtime);
                     }
                     // The panel asks for its saved list/grid choice.
@@ -327,14 +327,14 @@ fn capture_project_panel() {
                     // (the grid's columns) and visible rows.
                     if i % 8 == 7 {
                         let frame = cx.capture_screenshot(window.into()).unwrap();
-                        if std::env::var_os("PM_CAPTURE_FRAMES").is_some() {
+                        if std::env::var_os("GS_CAPTURE_FRAMES").is_some() {
                             frame.save(format!("{dir}/{tag}-{view}-{name}-frame-{i:03}.png")).unwrap();
                         }
                     }
-                    if std::env::var_os("PM_CAPTURE_RENAME_NAME").is_some() {
+                    if std::env::var_os("GS_CAPTURE_RENAME_NAME").is_some() {
                         let stage = match i { 151 => Some("before"), 191 => Some("during"), 239 => Some("after"), _ => None };
                         if let Some(stage) = stage {
-                            if let Ok(commit) = std::env::var("PM_CAPTURE_RENAME_COMMIT") {
+                            if let Ok(commit) = std::env::var("GS_CAPTURE_RENAME_COMMIT") {
                                 let (field, value) = commit.split_once('=').expect("rename field=value");
                                 if stage == "during" {
                                     assert!(cx.update(|cx| surface.read(cx).semantic_ids().iter().any(|id| id == field)),
@@ -359,20 +359,20 @@ fn capture_project_panel() {
                 image
                     .save(format!("{dir}/{tag}-{view}-{name}.png"))
                     .unwrap();
-                if std::env::var_os("PM_CAPTURE_VERIFY_GRID").is_some() {
+                if std::env::var_os("GS_CAPTURE_VERIFY_GRID").is_some() {
                     assert_eq!(view, "grid");
                     let published = r.kernel.published(crate::v4_view_tests::PROJECT).unwrap();
-                    let catalog = pm_panel_media::Catalog::published(&published).unwrap();
-                    let observed = pm_panel_media::readiness::ObservedRuntime::new(catalog.stamp.clone(), states(true));
-                    let mut model = pm_panel_media::MediaPanel::default();
+                    let catalog = gs_panel_media::Catalog::published(&published).unwrap();
+                    let observed = gs_panel_media::readiness::ObservedRuntime::new(catalog.stamp.clone(), states(true));
+                    let mut model = gs_panel_media::MediaPanel::default();
                     model.refresh(&catalog, &observed);
                     let page = model.page(&catalog, &observed, 0, 4096).unwrap();
                     assert_eq!(page.rows.len(), page.total, "audit needs the complete synthetic model");
                     let order: Vec<_> = page.rows.iter().enumerate().map(|(index, row)| {
                         let name = match &row.data {
-                            pm_panel_media::RowData::Asset(a, _) => &a.name,
-                            pm_panel_media::RowData::Composition(c) => &c.name,
-                            pm_panel_media::RowData::Folder(f) => &f.name,
+                            gs_panel_media::RowData::Asset(a, _) => &a.name,
+                            gs_panel_media::RowData::Composition(c) => &c.name,
+                            gs_panel_media::RowData::Folder(f) => &f.name,
                         };
                         (serde_json::to_string(&row.id).unwrap(), name.to_string(), index)
                     }).collect();
@@ -503,7 +503,7 @@ impl gpui::Render for Frame {
         gpui::div()
             .size_full()
             .bg(gpui::rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.view.clone())
     }
 }

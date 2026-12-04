@@ -2,7 +2,7 @@
 //! edits, paste, easing, interpolation and Bézier handles.
 //!
 //! Ports `replaceKeyframes` and `setEasing` of `legacy/core/editing.ts`,
-//! `PM.setKeyOn`/`setKeysOn`/`removeKey`/`applyEaseTo` of
+//! `GS.setKeyOn`/`setKeysOn`/`removeKey`/`applyEaseTo` of
 //! `legacy/core/anim.ts`, the interpolation commands of
 //! `core/anim/temporal-ease.ts` (`easyEase`, `setInterpolation`, `setHold`,
 //! `applyUnitCurve`, `applyContinuity`), the timeline's key drags and
@@ -17,8 +17,8 @@
 
 use std::collections::HashSet;
 
-use pm_eval::temporal::{Interp, Side};
-use pm_model::{Map, Value};
+use gs_eval::temporal::{Interp, Side};
+use gs_model::{Map, Value};
 
 use super::channels::{self, Step};
 use super::{Cx, new_id, properties, track, values};
@@ -29,12 +29,12 @@ use crate::error::CommandError;
 /// `None` where a hold, the track's ends or a non-numeric key hides one.
 pub fn handle_points(keys: &[Value]) -> Vec<[Option<(f64, f64)>; 2]> {
     let mut eased: Vec<_> = keys.iter().map(track::ease_key).collect();
-    pm_eval::temporal::refresh_auto_bezier(&mut eased);
+    gs_eval::temporal::refresh_auto_bezier(&mut eased);
     (0..eased.len())
         .map(|i| {
             [Side::In, Side::Out].map(|side| {
                 eased[i].v?;
-                pm_eval::temporal::handle_control_point(&eased, i, side)
+                gs_eval::temporal::handle_control_point(&eased, i, side)
                     .filter(|p| p.t.is_finite() && p.v.is_finite())
                     .map(|p| (p.t, p.v))
             })
@@ -42,7 +42,7 @@ pub fn handle_points(keys: &[Value]) -> Vec<[Option<(f64, f64)>; 2]> {
         .collect()
 }
 
-/// An easing preset name (`PM.Ease.PRESETS`: `linear`, `ease`, `easeIn`,
+/// An easing preset name (`GS.Ease.PRESETS`: `linear`, `ease`, `easeIn`,
 /// `easeOut`, `easeInOut`, `quadIn` … `glide`) or a unit-square cubic
 /// `[x1, y1, x2, y2]` (x clamped to 0–1, y to −4–4).
 #[derive(Clone, Debug, PartialEq)]
@@ -212,7 +212,7 @@ pub enum KeyframeCommand {
         key_id: String,
         value: Option<Value>,
     },
-    /// Delete selected keys (`PM.removeKey`); a channel losing its last key
+    /// Delete selected keys (`GS.removeKey`); a channel losing its last key
     /// keeps that key's value as its static value. Missing ids are ignored.
     /// Label "Delete Keyframes".
     Delete { key_ids: Vec<String> },
@@ -472,12 +472,12 @@ pub(crate) fn value_at(prop: &Value, t: f64, channel: &str) -> Value {
     if keys.is_empty() {
         return prop.get("v").cloned().unwrap_or(Value::Null);
     }
-    let node = pm_model::Node::from_value(Value::Array(keys.to_vec()), 0);
-    let mut springs = pm_eval::easing::SpringTables::new();
-    let color = pm_eval::keyframes::interpolates_color(channel.as_bytes());
-    pm_eval::keyframes::evaluate(Some(&node), t, color, &mut springs)
+    let node = gs_model::Node::from_value(Value::Array(keys.to_vec()), 0);
+    let mut springs = gs_eval::easing::SpringTables::new();
+    let color = gs_eval::keyframes::interpolates_color(channel.as_bytes());
+    gs_eval::keyframes::evaluate(Some(&node), t, color, &mut springs)
         .ok()
-        .and_then(|v| pm_edit::channel::to_value(&v))
+        .and_then(|v| gs_edit::channel::to_value(&v))
         .unwrap_or(Value::Null)
 }
 
@@ -575,7 +575,7 @@ fn per_key(
 /// `easingCurve(value)`: a preset or four handles, clamped.
 fn easing_curve(curve: &EaseSpec) -> Result<[f64; 4], CommandError> {
     let mut c = match curve {
-        EaseSpec::Preset(name) => pm_eval::easing::PRESETS
+        EaseSpec::Preset(name) => gs_eval::easing::PRESETS
             .iter()
             .find(|(n, _)| *n == name.as_str())
             .map(|(_, p)| *p)
@@ -621,14 +621,14 @@ fn set_unit_handles_sides(
         return;
     }
     let mut e = track::ease_key(&keys[index]);
-    let other = |offset: isize| -> Option<pm_eval::temporal::EaseKeyframe> {
+    let other = |offset: isize| -> Option<gs_eval::temporal::EaseKeyframe> {
         let i = index as isize + offset;
         (i >= 0)
             .then(|| keys.get(i as usize))
             .flatten()
             .map(track::ease_key)
     };
-    let span = |o: Option<pm_eval::temporal::EaseKeyframe>| match o {
+    let span = |o: Option<gs_eval::temporal::EaseKeyframe>| match o {
         Some(o) => (
             (o.t - e.t).abs(),
             (o.v.unwrap_or(f64::NAN) - e.v.unwrap_or(f64::NAN)) * (o.t - e.t).signum(),
@@ -644,12 +644,12 @@ fn set_unit_handles_sides(
     if apply_out {
         let (dt, dv) = span(other(1).or_else(|| other(-1)));
         e.out_interp = Interp::Bezier;
-        e.out_ease = pm_eval::temporal::ease_from_unit_handle(eo, dt, dv, Side::Out);
+        e.out_ease = gs_eval::temporal::ease_from_unit_handle(eo, dt, dv, Side::Out);
     }
     if apply_in {
         let (dt, dv) = span(other(-1).or_else(|| other(1)));
         e.in_interp = Interp::Bezier;
-        e.in_ease = pm_eval::temporal::ease_from_unit_handle(ei, dt, dv, Side::In);
+        e.in_ease = gs_eval::temporal::ease_from_unit_handle(ei, dt, dv, Side::In);
     }
     track::write_ease(&mut keys[index], &e);
 }
@@ -674,7 +674,7 @@ pub fn ease_preset(keys: &[Value], index: usize) -> Option<&'static str> {
                 .and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?]))
                 .unwrap_or(default)
         };
-        return named(pm_eval::easing::name_of(
+        return named(gs_eval::easing::name_of(
             handle("eo", [0., 0.]),
             handle("ei", [1., 1.]),
         ));
@@ -684,14 +684,14 @@ pub fn ease_preset(keys: &[Value], index: usize) -> Option<&'static str> {
         return None;
     }
     // The spans `set_unit_handles` measured the handles against.
-    let other = |offset: isize| -> Option<pm_eval::temporal::EaseKeyframe> {
+    let other = |offset: isize| -> Option<gs_eval::temporal::EaseKeyframe> {
         let i = index as isize + offset;
         (i >= 0)
             .then(|| keys.get(i as usize))
             .flatten()
             .map(track::ease_key)
     };
-    let span = |o: Option<pm_eval::temporal::EaseKeyframe>| match o {
+    let span = |o: Option<gs_eval::temporal::EaseKeyframe>| match o {
         Some(o) => (
             (o.t - e.t).abs(),
             (o.v.unwrap_or(f64::NAN) - e.v.unwrap_or(f64::NAN)) * (o.t - e.t).signum(),
@@ -702,12 +702,12 @@ pub fn ease_preset(keys: &[Value], index: usize) -> Option<&'static str> {
         if interp == Interp::Linear {
             Some(linear)
         } else {
-            pm_eval::temporal::unit_handle_from_ease(ease, dt, dv, side)
+            gs_eval::temporal::unit_handle_from_ease(ease, dt, dv, side)
         }
     };
     let eo = handle(e.out_interp, e.out_ease, span(other(1).or_else(|| other(-1))), Side::Out, [0., 0.])?;
     let ei = handle(e.in_interp, e.in_ease, span(other(-1).or_else(|| other(1))), Side::In, [1., 1.])?;
-    named(pm_eval::easing::name_of(eo, ei))
+    named(gs_eval::easing::name_of(eo, ei))
 }
 
 fn pair(v: [f64; 2]) -> Value {
@@ -817,7 +817,7 @@ fn insert_preserving_segment(
     explicit_value: Option<&Value>,
     key_id: &str,
 ) -> Option<()> {
-    use pm_eval::temporal::{
+    use gs_eval::temporal::{
         EPSILON, EaseKeyframe, LINEAR_INFLUENCE, TimeValue, clamp_influence, is_held_segment,
         make_ease, refresh_auto_bezier, segment_control_points, segment_param_at_time,
         value_at_time,
@@ -941,8 +941,8 @@ fn insert_preserving_segment(
         make_ease(speed, influence)
     };
 
-    let a_out_fallback = pm_eval::temporal::resolved_out_ease(&a, &b).speed;
-    let b_in_fallback = pm_eval::temporal::resolved_in_ease(&a, &b).speed;
+    let a_out_fallback = gs_eval::temporal::resolved_out_ease(&a, &b).speed;
+    let b_in_fallback = gs_eval::temporal::resolved_in_ease(&a, &b).speed;
     let a_out_ease = handle_to_ease(curve.p0, q0, dt_left, Side::Out, a_out_fallback);
     let m_in_ease = handle_to_ease(s, r0, dt_left, Side::In, a_out_fallback);
     let m_out_ease = handle_to_ease(s, r1, dt_right, Side::Out, m_in_ease.speed);
@@ -1381,8 +1381,8 @@ fn replace_keyframes(cx: &mut Cx<'_>, c: &ReplaceKeyframes) -> Result<(), Comman
                 let (eo, ei) = match (key.handles, &key.ease) {
                     (Some(h), _) => ([h[0], h[1]], [h[2], h[3]]),
                     (None, Some(EaseSpec::Curve(c))) => ([c[0], c[1]], [c[2], c[3]]),
-                    (None, Some(EaseSpec::Preset(p))) => pm_eval::easing::handles(p),
-                    (None, None) => pm_eval::easing::handles("linear"),
+                    (None, Some(EaseSpec::Preset(p))) => gs_eval::easing::handles(p),
+                    (None, None) => gs_eval::easing::handles("linear"),
                 };
                 m.insert("eo", pair(eo));
                 m.insert("ei", pair(ei));
@@ -1466,7 +1466,7 @@ fn replace_keyframes(cx: &mut Cx<'_>, c: &ReplaceKeyframes) -> Result<(), Comman
     cx.put_layer(&loc, layer)
 }
 
-/// `PM.normalizeKeyframes(raw, fallbackValue)`: valid keys only, sorted by
+/// `GS.normalizeKeyframes(raw, fallbackValue)`: valid keys only, sorted by
 /// time (stable), duplicate ids renewed, keys within 1e-6 s collapsed (the
 /// later wins).
 pub(crate) fn normalize_keyframes(raw: Vec<Value>, fallback: &Value) -> Vec<Value> {
@@ -1819,11 +1819,11 @@ const KNOWN_KEY_FIELDS: [&str; 13] = [
 ];
 
 /// `flat(a, b)` of `simplify-keyframes.ts`.
-fn flat(a: &pm_eval::temporal::EaseKeyframe, b: &pm_eval::temporal::EaseKeyframe) -> bool {
+fn flat(a: &gs_eval::temporal::EaseKeyframe, b: &gs_eval::temporal::EaseKeyframe) -> bool {
     if a.v != b.v {
         return false;
     }
-    if pm_eval::temporal::is_held_segment(a, b)
+    if gs_eval::temporal::is_held_segment(a, b)
         || (a.out_interp == Interp::Linear && b.in_interp == Interp::Linear)
     {
         return true;
@@ -1846,23 +1846,23 @@ struct SimplifyOptions {
 
 /// `evalKfs(keys, t)` over a prepared track.
 struct Evaluator {
-    node: pm_model::Node,
-    track: pm_eval::keyframes::PreparedTrack,
-    springs: pm_eval::easing::SpringTables,
+    node: gs_model::Node,
+    track: gs_eval::keyframes::PreparedTrack,
+    springs: gs_eval::easing::SpringTables,
 }
 
 impl Evaluator {
     fn new(keys: &[Value]) -> Evaluator {
-        let node = pm_model::Node::from_value(Value::Array(keys.to_vec()), 0);
-        let track = pm_eval::keyframes::PreparedTrack::prepare(Some(&node));
+        let node = gs_model::Node::from_value(Value::Array(keys.to_vec()), 0);
+        let track = gs_eval::keyframes::PreparedTrack::prepare(Some(&node));
         Evaluator {
             node,
             track,
-            springs: pm_eval::easing::SpringTables::new(),
+            springs: gs_eval::easing::SpringTables::new(),
         }
     }
 
-    fn at(&mut self, t: f64) -> Option<pm_eval::JsValue> {
+    fn at(&mut self, t: f64) -> Option<gs_eval::JsValue> {
         self.track
             .value(Some(&self.node), t, false, &mut self.springs)
             .ok()
@@ -1870,9 +1870,9 @@ impl Evaluator {
 }
 
 /// `a === b` for evaluator results.
-fn strictly_equal(a: &Option<pm_eval::JsValue>, b: &Option<pm_eval::JsValue>) -> bool {
+fn strictly_equal(a: &Option<gs_eval::JsValue>, b: &Option<gs_eval::JsValue>) -> bool {
     match (a, b) {
-        (Some(a), Some(b)) => pm_eval::js_sem::strict_eq(a, b),
+        (Some(a), Some(b)) => gs_eval::js_sem::strict_eq(a, b),
         _ => false,
     }
 }
@@ -2000,7 +2000,7 @@ fn simplify_track(source: &[Value], o: &SimplifyOptions) -> Option<Vec<Value>> {
     Some(after)
 }
 
-/// `simplifyProperties(PM, simplificationRefs(command))`. The project-wide
+/// `simplifyProperties(GS, simplificationRefs(command))`. The project-wide
 /// rules (an expression anywhere, nested or time-mapped layers, rigs) read
 /// the tree; only the layers in scope are converted.
 fn simplify(cx: &mut Cx<'_>, scope: &SimplifyScope) -> Result<(), CommandError> {
@@ -2059,7 +2059,7 @@ fn simplify(cx: &mut Cx<'_>, scope: &SimplifyScope) -> Result<(), CommandError> 
     refs.dedup();
     // Any expression in the project stops it. Only layers whose tree holds
     // a truthy `expr` are converted to check their properties exactly.
-    let maybe = pm_model::parallel::map(nodes.len(), |i| crate::model::holds_expression(nodes[i]));
+    let maybe = gs_model::parallel::map(nodes.len(), |i| crate::model::holds_expression(nodes[i]));
     let expression_consumer = (0..nodes.len()).filter(|&i| maybe[i]).any(|i| {
         let l = nodes[i].to_value();
         channels::all(&l).iter().any(|(_, p)| {
@@ -2071,8 +2071,8 @@ fn simplify(cx: &mut Cx<'_>, scope: &SimplifyScope) -> Result<(), CommandError> 
     if expression_consumer {
         return Ok(());
     }
-    let comp_count = match cx.root().get("comps").map(pm_model::Node::kind) {
-        Some(pm_model::NodeKind::Object(m)) => m.len(),
+    let comp_count = match cx.root().get("comps").map(gs_model::Node::kind) {
+        Some(gs_model::NodeKind::Object(m)) => m.len(),
         _ => 1,
     };
     let nested_or_mapped = comp_count > 1
@@ -2083,9 +2083,9 @@ fn simplify(cx: &mut Cx<'_>, scope: &SimplifyScope) -> Result<(), CommandError> 
                     .is_some_and(truthy)
                 || l.get("d")
                     .and_then(|d| d.get("stretch"))
-                    .is_some_and(|v| !matches!(v.kind(), pm_model::NodeKind::Null))
+                    .is_some_and(|v| !matches!(v.kind(), gs_model::NodeKind::Null))
                 || l.get("timeStretch")
-                    .is_some_and(|v| !matches!(v.kind(), pm_model::NodeKind::Null))
+                    .is_some_and(|v| !matches!(v.kind(), gs_model::NodeKind::Null))
         });
     // A layer others parent to, group under or matte from (its composition).
     let rigged = |at: usize, id: &str| {

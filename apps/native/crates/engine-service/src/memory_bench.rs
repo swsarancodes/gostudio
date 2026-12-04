@@ -1,9 +1,9 @@
-//! `--memory-bench --project=COPY.pmv --output=/private/result.json`
+//! `--memory-bench --project=COPY.gsv --output=/private/result.json`
 //! or `--fixture=generated/shapes`. Compare with `--baseline=previous.json`.
 //! JSON contains numbers only: it is safe to compare without recording content.
 use crate::bench::{Scratch, arg, scene};
-use pm_engine_service::{FrameSpec, Headless, Moment, Output, Scene, memory};
-use pm_protocol::common::Ticks;
+use gs_engine_service::{FrameSpec, Headless, Moment, Output, Scene, memory};
+use gs_protocol::common::Ticks;
 use serde::{Deserialize, Serialize};
 use std::{
     sync::{
@@ -23,7 +23,7 @@ struct Sample {
     audio_bytes: Option<u64>,
     v8_heap_bytes: Option<u64>,
     #[serde(default)]
-    audio: Option<pm_audio::source::CacheStats>,
+    audio: Option<gs_audio::source::CacheStats>,
     #[serde(default)]
     audio_preparation: Option<serde_json::Value>,
     #[serde(default)]
@@ -101,17 +101,17 @@ fn cpu_time_ms() -> u64 {
 }
 
 struct AudioProbe {
-    playback: pm_audio::playback::Playback,
-    cache: Arc<pm_audio::SourceCache>,
+    playback: gs_audio::playback::Playback,
+    cache: Arc<gs_audio::SourceCache>,
     stop: Arc<AtomicBool>,
     callback: Option<std::thread::JoinHandle<()>>,
 }
 impl AudioProbe {
     fn new(scene: &Scene) -> anyhow::Result<Self> {
-        let rate = pm_audio::mixer::project_sample_rate(&scene.doc);
-        let cache = pm_audio::SourceCache::new(24 << 20, 2);
-        let (playback, mut side) = pm_audio::playback::Playback::start_headless(
-            pm_audio::MixFormat::stereo(rate),
+        let rate = gs_audio::mixer::project_sample_rate(&scene.doc);
+        let cache = gs_audio::SourceCache::new(24 << 20, 2);
+        let (playback, mut side) = gs_audio::playback::Playback::start_headless(
+            gs_audio::MixFormat::stereo(rate),
             cache.clone(),
             Default::default(),
             48_000,
@@ -119,7 +119,7 @@ impl AudioProbe {
             0,
         )?;
         playback.set_standard_evaluator(|| {
-            pm_eval::Evaluator::new().with_expressions(Arc::new(pm_render::expr::PmExprEngine))
+            gs_eval::Evaluator::new().with_expressions(Arc::new(gs_render::expr::GsExprEngine))
         });
         anyhow::ensure!(
             playback
@@ -130,13 +130,13 @@ impl AudioProbe {
         let stop = Arc::new(AtomicBool::new(false));
         let ended = stop.clone();
         let callback = std::thread::Builder::new()
-            .name("pm-memory-bench-callback".into())
+            .name("gs-memory-bench-callback".into())
             .spawn(move || {
                 let mut out = vec![0.; 512 * 2];
                 let start = Instant::now();
                 let mut frames = 0u64;
                 while !ended.load(Ordering::Acquire) {
-                    side.callback(&mut out, 2, pm_audio::clock::host_now_us());
+                    side.callback(&mut out, 2, gs_audio::clock::host_now_us());
                     frames += 512;
                     if let Some(wait) = Duration::from_secs_f64(frames as f64 / 48_000.)
                         .checked_sub(start.elapsed())
@@ -172,7 +172,7 @@ pub fn run() -> anyhow::Result<()> {
         "memory-bench duration_seconds={duration} media_count={}",
         catalog.originals.len()
     );
-    let mut paths = pm_export::render::MediaPaths::default();
+    let mut paths = gs_export::render::MediaPaths::default();
     for (id, path) in catalog.originals {
         paths.insert(id, path);
     }
@@ -193,15 +193,15 @@ pub fn run() -> anyhow::Result<()> {
     };
     let seconds: u32 = arg("seconds", "20").parse()?;
     anyhow::ensure!((1..=300).contains(&seconds), "seconds must be 1..300");
-    let mut font_service = objc2::rc::autoreleasepool(|_| pm_text::host::FontService::new())
+    let mut font_service = objc2::rc::autoreleasepool(|_| gs_text::host::FontService::new())
         .map_err(anyhow::Error::msg)?;
-    let fonts = pm_text::host::FontBroker::new();
+    let fonts = gs_text::host::FontBroker::new();
     fonts.set_wake(Arc::new(|| {}));
     fonts.set_generation(font_service.generation());
-    let mut h = Headless::with_fonts(pm_render::text::host::RenderFonts::new(fonts.clone()))?;
+    let mut h = Headless::with_fonts(gs_render::text::host::RenderFonts::new(fonts.clone()))?;
     let mut pump = || {
         objc2::rc::autoreleasepool(|_| {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
         })
     };
     let samples = h.run_with_pump(
@@ -224,8 +224,8 @@ pub fn run() -> anyhow::Result<()> {
             if let Some(audio) = &audio {
                 audio
                     .playback
-                    .command(pm_protocol::clock::TransportCommand::Play {
-                        rate: pm_protocol::common::PlaybackRate::NORMAL,
+                    .command(gs_protocol::clock::TransportCommand::Play {
+                        rate: gs_protocol::common::PlaybackRate::NORMAL,
                     })?;
             }
             let playback = Instant::now();
@@ -235,8 +235,8 @@ pub fn run() -> anyhow::Result<()> {
                 // Drop late preview frames, like the viewer. Rendering a fixed 600
                 // frames on a slow debug build let audio run minutes ahead of video.
                 let n = (playback.elapsed().as_secs_f64() * 30.).floor() as i64;
-                let t = n * pm_time::TICKS_PER_SECOND / 30
-                    % (duration * pm_time::TICKS_PER_SECOND as f64).max(1.) as i64;
+                let t = n * gs_time::TICKS_PER_SECOND / 30
+                    % (duration * gs_time::TICKS_PER_SECOND as f64).max(1.) as i64;
                 last_frame = t;
                 h.preview(&scene, spec(t, Moment::Playing))?;
                 let second = playback.elapsed().as_secs().min(u64::from(seconds));
@@ -253,7 +253,7 @@ pub fn run() -> anyhow::Result<()> {
             if let Some(audio) = &audio {
                 audio
                     .playback
-                    .command(pm_protocol::clock::TransportCommand::Pause)?;
+                    .command(gs_protocol::clock::TransportCommand::Pause)?;
             }
             h.preview(&scene, spec(last_frame, Moment::Paused))?;
             samples.push(sample("stop0", h, audio.as_ref(), start));
@@ -270,7 +270,7 @@ pub fn run() -> anyhow::Result<()> {
                 rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
                 let t = ((rng >> 32) as f64 / u32::MAX as f64
                     * duration
-                    * pm_time::TICKS_PER_SECOND as f64) as i64;
+                    * gs_time::TICKS_PER_SECOND as f64) as i64;
                 h.preview(&scene, spec(t, Moment::Paused))?;
             }
             samples.push(sample("seeks50", h, audio.as_ref(), start));

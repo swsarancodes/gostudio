@@ -13,22 +13,22 @@ export function connectControlState(
   // The playhead moving (every played frame) changes only the time: the
   // controls follow it without a copy of the whole project.
   const syncTime = () => {
-    const time = Number(realm.PM.time ?? 0);
-    const playing = !!realm.PM.playing;
+    const time = Number(realm.GS.time ?? 0);
+    const playing = !!realm.GS.playing;
     stores.transport.time = time;
     stores.transport.playing = playing;
     stores.updateControlTime(time, playing, performance.now(), true);
   };
   const sync = () => {
-    stores.doc.replace(realm.PM.proj);
+    stores.doc.replace(realm.GS.proj);
     stores.setSelection(realm.selectionSnapshot());
     syncTime();
   };
   const releases = [
     ...["project:changed", "selection", "sel"].map((name) =>
-      realm.PM.bus.on(name, sync),
+      realm.GS.bus.on(name, sync),
     ),
-    ...["time", "playing"].map((name) => realm.PM.bus.on(name, syncTime)),
+    ...["time", "playing"].map((name) => realm.GS.bus.on(name, syncTime)),
   ];
   const nodes = styles.map((css) => {
     const style = document.createElement("style");

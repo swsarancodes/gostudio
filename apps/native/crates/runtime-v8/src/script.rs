@@ -83,8 +83,8 @@ impl std::fmt::Display for ScriptFailure {
     }
 }
 
-/// What a script's `pm` is: `library` is JavaScript run after the prelude
-/// and before the script that defines `globalThis.pm` over `__call(tool,
+/// What a script's `gs` is: `library` is JavaScript run after the prelude
+/// and before the script that defines `globalThis.gs` over `__call(tool,
 /// json)` (and may read `__registry`); `tools` are the only names `__call`
 /// answers.
 #[derive(Debug, Clone, Default)]
@@ -463,7 +463,7 @@ fn too_deep(source: &str) -> Option<usize> {
 }
 
 /// Runs `source` (TypeScript; top-level `await` and `return` allowed) with
-/// `pm.<tool>(args)` for each of `tools`, answered by `call` on the calling
+/// `gs.<tool>(args)` for each of `tools`, answered by `call` on the calling
 /// thread. `stop` is polled by the watchdog: true ends the script.
 pub fn run_script(
     source: &str,
@@ -503,7 +503,7 @@ pub fn run_script(
     let (done, finished) = mpsc::channel::<(u64, std::result::Result<Value, String>)>();
     std::thread::scope(|scope| {
         let worker = std::thread::Builder::new()
-            .name("pm-agent-script".into())
+            .name("gs-agent-script".into())
             .stack_size(SCRIPT_STACK)
             .spawn_scoped(scope, move || {
                 execute(source, api, limits, ask, finished, stop)
@@ -576,7 +576,7 @@ fn workers(
     for _ in 0..parallel_reads() {
         let (jobs, done) = (jobs.clone(), done.clone());
         let _ = std::thread::Builder::new()
-            .name("pm-agent-script-read".into())
+            .name("gs-agent-script-read".into())
             .spawn(move || {
                 loop {
                     let next = jobs.lock().unwrap().recv();
@@ -788,7 +788,7 @@ fn evaluate(
     let key = v8::String::new(s, "__external").unwrap();
     let value = v8::Number::new(s, external);
     global.set(s, key.into(), value.into());
-    // The library defines `pm` over `__call`, which it removes from view.
+    // The library defines `gs` over `__call`, which it removes from view.
     let program = format!("{PRELUDE}\n{library}\n{code}\n__main();");
     let prelude_lines =
         PRELUDE.matches('\n').count() as u32 + library.matches('\n').count() as u32 + 2;
@@ -897,7 +897,7 @@ fn evaluate(
             .and_then(|f| v8::Local::<v8::Function>::try_from(f).ok());
         let Some(settle) = settle else {
             return Err(Thrown::Error(
-                "The script's pm library is missing __settle.".into(),
+                "The script's gs library is missing __settle.".into(),
                 None,
             ));
         };
@@ -1213,7 +1213,7 @@ mod tests {
     fn go(source: &str, limits: &ScriptLimits) -> (ScriptRun, Vec<String>) {
         let mut seen = vec![];
         let api = ScriptApi {
-            library: "globalThis.pm = Object.freeze(Object.fromEntries([\"echo\", \"fail\"].map((n) => [n, (a) => JSON.parse(__call(n, JSON.stringify(a ?? {})))])));".into(),
+            library: "globalThis.gs = Object.freeze(Object.fromEntries([\"echo\", \"fail\"].map((n) => [n, (a) => JSON.parse(__call(n, JSON.stringify(a ?? {})))])));".into(),
             tools: vec!["echo".to_owned(), "fail".to_owned()],
         };
         let mut call = |name: &str, args: Value| {
@@ -1230,7 +1230,7 @@ mod tests {
     #[test]
     fn a_script_calls_tools_computes_and_returns_a_summary() {
         let (run, seen) = go(
-            "const xs: number[] = [];\nfor (let i = 0; i < 3; i++) xs.push((await pm.echo({i})).got.i);\ntext('sum', xs.reduce((a, b) => a + b, 0));\nreturn {count: xs.length};",
+            "const xs: number[] = [];\nfor (let i = 0; i < 3; i++) xs.push((await gs.echo({i})).got.i);\ntext('sum', xs.reduce((a, b) => a + b, 0));\nreturn {count: xs.length};",
             &ScriptLimits::default(),
         );
         assert_eq!(run.failure, None);
@@ -1242,7 +1242,7 @@ mod tests {
     #[test]
     fn a_throw_keeps_what_completed_and_names_the_authors_line() {
         let (run, _) = go(
-            "type T = { a: number };\nconst t: T = { a: 1 };\nawait pm.echo(t);\ntext('before');\nawait pm.fail({});\ntext('after');",
+            "type T = { a: number };\nconst t: T = { a: 1 };\nawait gs.echo(t);\ntext('before');\nawait gs.fail({});\ntext('after');",
             &ScriptLimits::default(),
         );
         assert_eq!(
@@ -1396,14 +1396,14 @@ mod tests {
             ..Default::default()
         };
         let (run, seen) = go(
-            "await pm.echo({}); await pm.echo({}); await pm.echo({});",
+            "await gs.echo({}); await gs.echo({}); await gs.echo({});",
             &limits,
         );
         assert_eq!(seen.len(), 2);
         assert!(
             matches!(run.failure, Some(ScriptFailure::Threw { ref message, .. }) if message.contains("at most 2"))
         );
-        let (run, _) = go("return typeof pm.secret", &ScriptLimits::default());
+        let (run, _) = go("return typeof gs.secret", &ScriptLimits::default());
         assert_eq!(run.value.as_deref(), Some(r#""undefined""#));
     }
 

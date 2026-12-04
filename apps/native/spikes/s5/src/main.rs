@@ -252,7 +252,7 @@ fn run() {
     unsafe {
         window.setReleasedWhenClosed(false);
     }
-    window.setTitle(&NSString::from_str("Powermove S5 synthetic spike"));
+    window.setTitle(&NSString::from_str("goStudio S5 synthetic spike"));
     window.setContentView(Some(&web));
     app.finishLaunching();
     // A visible accessory window alone is not a foreground comparator.

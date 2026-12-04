@@ -24,7 +24,7 @@ ffmpeg -f lavfi -i 'color=c=red@0.5:s=64x64:r=30:d=1,format=yuva420p' -an -c:v l
 
 ## Animation contract
 
-`animated.gif`, `animated-apng.png` (APNG) and `animated.webp` are the same animation in three containers: 160×90, three 100 ms frames of solid red, green, then blue, each with an opaque left half and a fully transparent right half. Importing one produces a 0.3 s clip, so frame *n* is on screen at `t = n / 10`. Chromium decodes all three through `ImageDecoder`, which is how Powermove reads them; FFmpeg cannot demux animated WebP at all.
+`animated.gif`, `animated-apng.png` (APNG) and `animated.webp` are the same animation in three containers: 160×90, three 100 ms frames of solid red, green, then blue, each with an opaque left half and a fully transparent right half. Importing one produces a 0.3 s clip, so frame *n* is on screen at `t = n / 10`. Chromium decodes all three through `ImageDecoder`, which is how goStudio reads them; FFmpeg cannot demux animated WebP at all.
 
 ## Audio size exception
 
@@ -36,7 +36,7 @@ A 2.0 s, 48 kHz, stereo, 16-bit PCM WAV is 384,000 bytes before its header and c
 
 ## HAP
 
-`hap/hap1.mov`, `hap/hap5.mov` and `hap/hapy.mov` are HAP, HAP Alpha and HAP Q: 64×32, two frames of uncompressed texture sections with a different colour (and, for HAP Alpha, alpha) in every 4×4 block column, written by AVAssetWriter in pass-through. No FFmpeg build encodes HAP without Snappy, so `gen.sh` does not make them; `hap/make.swift` does (`swiftc -O make.swift -o /tmp/make-hap && /tmp/make-hap hap1 hap1.mov`). `pm-media`'s `tests/hap.rs` compares their decode with FFmpeg's.
+`hap/hap1.mov`, `hap/hap5.mov` and `hap/hapy.mov` are HAP, HAP Alpha and HAP Q: 64×32, two frames of uncompressed texture sections with a different colour (and, for HAP Alpha, alpha) in every 4×4 block column, written by AVAssetWriter in pass-through. No FFmpeg build encodes HAP without Snappy, so `gen.sh` does not make them; `hap/make.swift` does (`swiftc -O make.swift -o /tmp/make-hap && /tmp/make-hap hap1 hap1.mov`). `gs-media`'s `tests/hap.rs` compares their decode with FFmpeg's.
 
 ## Regeneration
 
@@ -68,7 +68,7 @@ chroma conversion and the premultiplied wide-gamut ICC upload boundary.
 `still-red-*-12bpc.avif` are Chromium's synthetic 3×3 decoder test images from
 [Chromium 152.0.7977.54](https://chromium.googlesource.com/chromium/src/+/152.0.7977.54/third_party/blink/web_tests/images/resources/avif/):
 limited-range 420/422/444, alpha, and embedded ICC. Their license follows.
-`pm-render/tests/stills.rs` compares each decoded compatibility bitmap's
+`gs-render/tests/stills.rs` compares each decoded compatibility bitmap's
 SHA-256 against a Chromium ImageBitmap upload captured through the app;
 the 12-bit RGB source reader retains its original precision. ImageIO rejects
 some deep ICC/alpha containers; their level-1 bitmap decodes independently.

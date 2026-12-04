@@ -8,7 +8,7 @@ import { billingReversals, creditLedger, subscriptions } from '../src/db/schema'
 import { seedSession } from './helpers';
 import type { Data } from '../src/db/client';
 
-const chat = (s: Stack) => s.request('/v2/aero/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
+const chat = (s: Stack) => s.request('/v2/goagent/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
 const grants = (data: Data, userId: string) => data.db.select().from(creditLedger).where(eq(creditLedger.userId, userId)).then(rows => rows.filter(row => row.kind === 'grant'));
 const firstInvoice = (s: Stack, subscriptionId: string) => [...s.stripe.state.invoices.values()].find(invoice => invoice.parent.subscription_details.subscription === subscriptionId)!;
 
@@ -18,7 +18,7 @@ for (const [name, act] of [
   ['an invoice marked uncollectible', (s: Stack, invoiceId: string) => s.stripe.markUncollectible(invoiceId)],
   ['a voided invoice', (s: Stack, invoiceId: string) => s.stripe.voidInvoice(invoiceId)],
 ] as const) {
-  test(`1. ${name} zeroes the period's remaining credits, once, and Aero refuses to spend`, async () =>
+  test(`1. ${name} zeroes the period's remaining credits, once, and goStudio Agent refuses to spend`, async () =>
     withData(async (data) => {
       const s = await stack(data);
       try {
@@ -65,7 +65,7 @@ function invoiceOf(s: Stack, sub: Record<string, any>, lines: Array<{ price: str
   };
 }
 
-test('2. invoice.paid grants only for a paid invoice that took money, from its exact Aerolite line on this subscription, with that line’s period', async () =>
+test('2. invoice.paid grants only for a paid invoice that took money, from its exact goStudio Agent Lite line on this subscription, with that line’s period', async () =>
   withData(async (data) => {
     const s = await stack(data);
     try {
@@ -75,15 +75,15 @@ test('2. invoice.paid grants only for a paid invoice that took money, from its e
       const start = sub.items.data[0].current_period_end, end = start + 30 * 86_400;
       Object.assign(sub.items.data[0], { current_period_start: start, current_period_end: end });
       const period = { start, end };
-      const aerolite = priceId(s.stripe, 'powermove_aerolite_monthly');
-      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: aerolite, period }], { amount_paid: 0 }));
-      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: aerolite, period }], { status: 'open' }));
+      const goagentlite = priceId(s.stripe, 'gostudio_goagentlite_monthly');
+      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: goagentlite, period }], { amount_paid: 0 }));
+      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: goagentlite, period }], { status: 'open' }));
       await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: 'price_somethingelse', period }]));
-      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: aerolite, period, subscription: 'sub_another' }]));
+      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: goagentlite, period, subscription: 'sub_another' }]));
       expect(await grants(data, s.user.id)).toHaveLength(1);
       // The right one: credits for the line's own period, unrelated lines ignored.
       const linePeriod = { start: start + 3600, end: end - 3600 };
-      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: 'price_unrelated', amount: 5000 }, { price: aerolite, period: linePeriod }]));
+      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: 'price_unrelated', amount: 5000 }, { price: goagentlite, period: linePeriod }]));
       const rows = await grants(data, s.user.id);
       expect(rows).toHaveLength(2);
       expect(rows[1]).toMatchObject({ credits: 1000 });
@@ -98,25 +98,25 @@ test('7. ownership comes only from the Worker’s customer mapping; client_refer
     try {
       const victim = await seedSession(data, s.env, 'victim@example.com');
       // An attacker's own Stripe customer (not created by the Worker for anyone) claims the victim in every field.
-      const aerolite = s.stripe.state.prices.get(priceId(s.stripe, 'powermove_aerolite_monthly'))!;
+      const goagentlite = s.stripe.state.prices.get(priceId(s.stripe, 'gostudio_goagentlite_monthly'))!;
       const now = Math.floor(Date.now() / 1000);
-      const sub = { id: 'sub_attacker0001', object: 'subscription', customer: 'cus_attacker0001', status: 'active', cancel_at_period_end: false, cancel_at: null, metadata: { userId: victim.id, plan: 'aerolite' },
-        items: { object: 'list', data: [{ id: 'si_attacker', object: 'subscription_item', price: aerolite, quantity: 1, current_period_start: now, current_period_end: now + 2_592_000 }] } };
+      const sub = { id: 'sub_attacker0001', object: 'subscription', customer: 'cus_attacker0001', status: 'active', cancel_at_period_end: false, cancel_at: null, metadata: { userId: victim.id, plan: 'goagentlite' },
+        items: { object: 'list', data: [{ id: 'si_attacker', object: 'subscription_item', price: goagentlite, quantity: 1, current_period_start: now, current_period_end: now + 2_592_000 }] } };
       s.stripe.state.subscriptions.set(sub.id, sub);
       await s.stripe.emit('customer.subscription.created', sub);
       await s.stripe.emit('checkout.session.completed', { id: 'cs_attacker0001', object: 'checkout.session', mode: 'subscription', customer: sub.customer, subscription: sub.id, client_reference_id: victim.id, metadata: { userId: victim.id } });
-      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: aerolite.id }], { billing_reason: 'subscription_create' }));
+      await s.stripe.emit('invoice.paid', invoiceOf(s, sub, [{ price: goagentlite.id }], { billing_reason: 'subscription_create' }));
       expect(await data.db.select().from(subscriptions)).toHaveLength(0);
       expect(await grants(data, victim.id)).toHaveLength(0);
-      // A price that merely carries Aerolite's lookup key and metadata is not Aerolite.
+      // A price that merely carries goStudio Agent Lite's lookup key and metadata is not goStudio Agent Lite.
       const { subscriptionId } = await subscribe(s);
       const real = s.stripe.state.subscriptions.get(subscriptionId)!;
-      const fake = { ...aerolite, id: 'price_lookalike', lookup_key: 'powermove_aerolite_monthly', metadata: { plan: 'aerolite' } };
+      const fake = { ...goagentlite, id: 'price_lookalike', lookup_key: 'gostudio_goagentlite_monthly', metadata: { plan: 'goagentlite' } };
       await s.stripe.emit('customer.subscription.updated', { ...real, items: { object: 'list', data: [{ ...real.items.data[0], price: fake }] } });
-      expect((await data.db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId)))[0]!.stripePriceId).toBe(aerolite.id);
+      expect((await data.db.select().from(subscriptions).where(eq(subscriptions.id, subscriptionId)))[0]!.stripePriceId).toBe(goagentlite.id);
       // An invoice whose customer isn't its subscription's: ignored.
       const before = (await grants(data, s.user.id)).length;
-      await s.stripe.emit('invoice.paid', invoiceOf(s, real, [{ price: aerolite.id, period: { start: now + 9_000_000, end: now + 9_100_000 } }], { customer: 'cus_someoneelse' }));
+      await s.stripe.emit('invoice.paid', invoiceOf(s, real, [{ price: goagentlite.id, period: { start: now + 9_000_000, end: now + 9_100_000 } }], { customer: 'cus_someoneelse' }));
       expect(await grants(data, s.user.id)).toHaveLength(before);
     } finally { await s.stop(); }
   }));
@@ -125,7 +125,7 @@ test('10. one pending Checkout per account, reused until it expires; a second su
   withData(async (data) => {
     const s = await stack(data);
     try {
-      const urls = await Promise.all([1, 2, 3].map(async () => (await (await s.request('/v2/billing/checkout', { json: { plan: 'aerolite' } })).json() as { url: string }).url));
+      const urls = await Promise.all([1, 2, 3].map(async () => (await (await s.request('/v2/billing/checkout', { json: { plan: 'goagentlite' } })).json() as { url: string }).url));
       expect(new Set(urls).size).toBe(1);
       expect([...s.stripe.state.sessions.values()].filter(session => session.object === 'checkout.session')).toHaveLength(1);
       // Two Checkouts completed anyway (a session opened elsewhere for the same customer): the newer subscription
@@ -133,7 +133,7 @@ test('10. one pending Checkout per account, reused until it expires; a second su
       const first = urls[0]!.split('/').at(-1)!;
       const customer = s.stripe.state.sessions.get(first)!.customer;
       const second = await (await fetch(`${s.stripe.url}/v1/checkout/sessions`, { method: 'POST', headers: { authorization: `Bearer ${s.env.STRIPE_SECRET_KEY}`, 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ mode: 'subscription', customer, 'line_items[0][price]': priceId(s.stripe, 'powermove_aerolite_monthly'), 'line_items[0][quantity]': '1', success_url: 'https://x/s', cancel_url: 'https://x/c' }) })).json() as { id: string };
+        body: new URLSearchParams({ mode: 'subscription', customer, 'line_items[0][price]': priceId(s.stripe, 'gostudio_goagentlite_monthly'), 'line_items[0][quantity]': '1', success_url: 'https://x/s', cancel_url: 'https://x/c' }) })).json() as { id: string };
       await s.stripe.pay(first);
       await new Promise(resolve => setTimeout(resolve, 1100));
       await s.stripe.pay(second.id);
@@ -159,8 +159,8 @@ test('2b. a $0 invoice grants only when our own comp coupon zeroed it', async ()
       const sub = s.stripe.state.subscriptions.get(subscriptionId)!;
       const start = sub.items.data[0].current_period_end, end = start + 30 * 86_400;
       Object.assign(sub.items.data[0], { current_period_start: start, current_period_end: end });
-      const aerolite = priceId(s.stripe, 'powermove_aerolite_monthly');
-      const zero = (coupon: string) => invoiceOf(s, sub, [{ price: aerolite, period: { start, end }, amount: 0 }], { amount_paid: 0, amount_due: 0, discounts: [{ id: 'di_x', object: 'discount', source: { type: 'coupon', coupon } }] });
+      const goagentlite = priceId(s.stripe, 'gostudio_goagentlite_monthly');
+      const zero = (coupon: string) => invoiceOf(s, sub, [{ price: goagentlite, period: { start, end }, amount: 0 }], { amount_paid: 0, amount_due: 0, discounts: [{ id: 'di_x', object: 'discount', source: { type: 'coupon', coupon } }] });
       await s.stripe.emit('invoice.paid', zero('someone-elses-coupon'));
       expect(await grants(data, s.user.id)).toHaveLength(1);
       await s.stripe.emit('invoice.paid', zero('comp-forever'));

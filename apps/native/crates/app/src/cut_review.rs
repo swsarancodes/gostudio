@@ -2,13 +2,13 @@
 //! Transcript panel): open a cut (the playhead jumps to its join), hear it
 //! Before (the passage as it was) or After (the join), a second either side,
 //! Keep cuts, or Restore one as its own Undo step. Keep and Restore are
-//! `edit_video` plans (pm-mcp `cut_review`) written through the kernel;
+//! `edit_video` plans (gs-mcp `cut_review`) written through the kernel;
 //! Before plays the restore inside a gesture that is cancelled when the
 //! passage ends, so it never reaches history or the saved project.
 use crate::session::Controller;
 use gpui::{AppContext, Context};
-use pm_kernel::{Call, Caller, GestureCall, KernelHandle, Published, Reply, Request, WriteBody};
-use pm_protocol::clock::TransportCommand;
+use gs_kernel::{Call, Caller, GestureCall, KernelHandle, Published, Reply, Request, WriteBody};
+use gs_protocol::clock::TransportCommand;
 use serde_json::{Value, json};
 
 /// How much is heard either side of a join.
@@ -28,21 +28,21 @@ pub struct Preview {
 /// The open composition as MCP plans edits on it.
 pub fn realized(p: &Published) -> Option<Value> {
     let value = p.snapshot.document.to_value()?;
-    serde_json::from_str(&pm_model::json::to_canonical_string(
-        &pm_model::canonical::realize_project(value),
+    serde_json::from_str(&gs_model::json::to_canonical_string(
+        &gs_model::canonical::realize_project(value),
     ))
     .ok()
 }
 /// The cut `id` as listed: its join time and length.
 pub fn find(p: &Value, id: &str) -> Option<Value> {
-    pm_mcp::cut_review::list(p)
+    gs_mcp::cut_review::list(p)
         .into_iter()
         .find(|c| c["id"] == id)
 }
 /// The write for an `edit_video` cut operation (`restore_cut`, `keep_cuts`).
 pub fn plan(p: &Published, project: &str, args: &Value) -> Result<WriteBody, String> {
     let doc = realized(p).ok_or("No project is open.")?;
-    pm_mcp::video::plan(&doc, project, args, None)
+    gs_mcp::video::plan(&doc, project, args, None)
         .map(|plan| plan.body)
         .map_err(|e| e.to_string())
 }

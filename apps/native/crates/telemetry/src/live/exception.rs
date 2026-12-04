@@ -6,7 +6,7 @@
 //!   address and, when our binary names it, the function. Every other frame
 //!   is an anonymous placeholder (no address, no name, no binary);
 //! - one debug image, ours, by its validated Mach-O UUID, labelled
-//!   "powermove". No paths, file names, thread names or other binaries.
+//!   "gostudio". No paths, file names, thread names or other binaries.
 use serde_json::{Map, Value, json};
 
 /// One frame, innermost first as captured.
@@ -50,7 +50,7 @@ fn is_in_app_symbol(name: &str) -> bool {
         "alloc::",
         "backtrace::",
         "__rust",
-        "pm_telemetry::",
+        "gs_telemetry::",
     ]
     .iter()
     .any(|p| name.starts_with(p))
@@ -58,7 +58,7 @@ fn is_in_app_symbol(name: &str) -> bool {
 
 /// Summarizes a sampled main-thread stack (innermost first) for a `hang` event
 /// under the same privacy rules as `$exception`: only frames in our own
-/// executable carry a sanitized symbol (or `powermove+0x<offset>` in stripped
+/// executable carry a sanitized symbol (or `gostudio+0x<offset>` in stripped
 /// builds); every other binary collapses to `[system or other binary]`.
 ///
 /// Returns `(location, stack, debug_id)`.
@@ -81,7 +81,7 @@ pub fn hang_trace(
                 let function = f.function.as_deref().and_then(symbol);
                 let in_app = function.as_deref().is_none_or(is_in_app_symbol);
                 let label = function
-                    .unwrap_or_else(|| format!("powermove+{:#x}", f.addr - image.base));
+                    .unwrap_or_else(|| format!("gostudio+{:#x}", f.addr - image.base));
                 if any_app_location.is_none() {
                     any_app_location = Some(label.clone());
                 }
@@ -173,7 +173,7 @@ pub fn properties(kind: Kind<'_>, frames: &[Frame], main: Option<&Image>) -> Map
                 "debug_id": image.uuid,
                 "image_addr": format!("{:#x}", image.base),
                 "image_size": image.size,
-                "code_file": "powermove",
+                "code_file": "gostudio",
                 "arch": "arm64",
             }]),
         );
@@ -358,7 +358,7 @@ mod tests {
             },
             Frame {
                 addr: 0x1_0000_0100,
-                function: Some("pm_app::open::h0123456789abcdef".into()),
+                function: Some("gs_app::open::h0123456789abcdef".into()),
             },
             Frame {
                 addr: 0x1_0000_0200,
@@ -382,7 +382,7 @@ mod tests {
             .as_array()
             .unwrap();
         assert_eq!(wire.len(), 3);
-        assert_eq!(wire[1]["function"], "pm_app::open");
+        assert_eq!(wire[1]["function"], "gs_app::open");
         assert_eq!(wire[1]["image_addr"], "0x100000000");
         // A name that isn't a symbol is not sent.
         assert!(wire[0].get("function").is_none());
@@ -390,7 +390,7 @@ mod tests {
         assert!(wire[2].get("instruction_addr").is_none());
         let images = props["$debug_images"].as_array().unwrap();
         assert_eq!(images.len(), 1);
-        assert_eq!(images[0]["code_file"], "powermove");
+        assert_eq!(images[0]["code_file"], "gostudio");
     }
 
     #[test]
@@ -400,8 +400,8 @@ mod tests {
             Some("crates/app/src/telemetry.rs")
         );
         assert_eq!(
-            panic_file("../../engine/crates/pm-render/src/a.rs").as_deref(),
-            Some("engine/crates/pm-render/src/a.rs")
+            panic_file("../../engine/crates/gs-render/src/a.rs").as_deref(),
+            Some("engine/crates/gs-render/src/a.rs")
         );
         assert_eq!(
             panic_file("/Users/jane/.cargo/registry/src/index.crates.io-1/gpui-0.1/src/a.rs")
@@ -448,7 +448,7 @@ mod tests {
             },
             Frame {
                 addr: 0x1_0000_0100,
-                function: Some("pm_app::extensions::mount_surfaces::h0123456789abcdef".into()),
+                function: Some("gs_app::extensions::mount_surfaces::h0123456789abcdef".into()),
             },
             Frame {
                 addr: 0x1_0000_0200,
@@ -456,15 +456,15 @@ mod tests {
             },
         ];
         let (location, stack, debug_id) = hang_trace(&frames, Some(&img));
-        assert_eq!(location.as_deref(), Some("pm_app::extensions::mount_surfaces"));
+        assert_eq!(location.as_deref(), Some("gs_app::extensions::mount_surfaces"));
         assert_eq!(
             stack.as_deref(),
             Some(
                 &[
                     OTHER.to_owned(),
                     "std::sync::mutex::Mutex::lock".to_owned(),
-                    "pm_app::extensions::mount_surfaces".to_owned(),
-                    "powermove+0x200".to_owned(),
+                    "gs_app::extensions::mount_surfaces".to_owned(),
+                    "gostudio+0x200".to_owned(),
                 ][..]
             )
         );
@@ -482,10 +482,10 @@ mod tests {
             },
         ];
         let (loc, st, did) = hang_trace(&stripped, Some(&img));
-        assert_eq!(loc.as_deref(), Some("powermove+0x1a40"));
+        assert_eq!(loc.as_deref(), Some("gostudio+0x1a40"));
         assert_eq!(
             st.as_deref(),
-            Some(&[OTHER.to_owned(), "powermove+0x1a40".to_owned()][..])
+            Some(&[OTHER.to_owned(), "gostudio+0x1a40".to_owned()][..])
         );
         assert_eq!(did.as_deref(), Some(img.uuid.as_str()));
 

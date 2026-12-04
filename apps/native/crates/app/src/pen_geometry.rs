@@ -99,8 +99,8 @@ pub(super) enum Mirroring {
 }
 
 impl Mirroring {
-    pub(super) fn from_value(value: &pm_model::Value) -> Self {
-        match value.get("mirroring").and_then(pm_model::Value::as_str) {
+    pub(super) fn from_value(value: &gs_model::Value) -> Self {
+        match value.get("mirroring").and_then(gs_model::Value::as_str) {
             Some("angle") => Self::Angle,
             Some("angleAndLength") => Self::AngleAndLength,
             _ => Self::None,
@@ -305,8 +305,8 @@ pub(super) fn point_hit(
 }
 
 impl Target {
-    pub(super) fn bounds(&self) -> Option<pm_vector::kurbo::Rect> {
-        use pm_vector::kurbo::{CubicBez, ParamCurveExtrema, Rect};
+    pub(super) fn bounds(&self) -> Option<gs_vector::kurbo::Rect> {
+        use gs_vector::kurbo::{CubicBez, ParamCurveExtrema, Rect};
         let first = self.vertices.first()?;
         let mut rect = Rect::from_points((first.x, first.y), (first.x, first.y));
         for i in 0..self.segments() {
@@ -317,7 +317,7 @@ impl Target {
     }
 
     pub(super) fn area(&self) -> f64 {
-        use pm_vector::kurbo::{CubicBez, ParamCurveArea};
+        use gs_vector::kurbo::{CubicBez, ParamCurveArea};
         if !self.closed {
             return 0.;
         }

@@ -1,5 +1,5 @@
 // The agent-script type checker: TypeScript's own checker, run in V8 over
-// the es2022 lib, the run's `pm` declarations and one script. Source files
+// the es2022 lib, the run's `gs` declarations and one script. Source files
 // are parsed once and reused while their text is unchanged; each check builds
 // a program that reuses the previous one.
 "use strict";
@@ -16,7 +16,7 @@
     types: [],
   };
   const LIB = "lib.es2022.d.ts";
-  const DECLS = "pm.d.ts";
+  const DECLS = "gs.d.ts";
   const SCRIPT = "script.ts";
   const files = new Map(); // name -> { text, file }
   let previous;
@@ -157,7 +157,7 @@
     const file = files.get(DECLS).file;
     return JSON.stringify([...program.getSyntacticDiagnostics(file), ...program.getSemanticDiagnostics(file)].map((d) => {
       const at = file.getLineAndCharacterOfPosition(d.start ?? 0);
-      return `pm.d.ts:${at.line + 1}:${at.character + 1} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`;
+      return `gs.d.ts:${at.line + 1}:${at.character + 1} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`;
     }));
   };
 })();

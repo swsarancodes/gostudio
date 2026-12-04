@@ -36,10 +36,10 @@ Rewrite a row when its numbers change. Keep no round history here.
 ## SDR output gamut
 
 - **Reference:** CSS Color 4 OKLCh chroma reduction with deltaEOK JND 0.02,
-  independently evaluated in f64 by `pm-reference`. Mapping operates on straight
+  independently evaluated in f64 by `gs-reference`. Mapping operates on straight
   encoded sRGB before output alpha and quantization. BT.709 output tags retain
   their declared transfer; float and Display P3 outputs keep extended RGB.
-- **Gate:** `pm-render/tests/color_depth.rs` retains an extended shader value
+- **Gate:** `gs-render/tests/color_depth.rs` retains an extended shader value
   through a depth-8 project's float frame, then verifies ordinary and snapshot
   byte targets against the independent mapped result. CPU output, viewer alpha,
   and exact GPU encoder half-byte rounding have separate boundary tests.
@@ -133,7 +133,7 @@ Other interiors that miss the interior rule:
 - **Reference:** decoded level-1 source texels, independent f64 affine Lanczos-3
   with the declared anti-ringing clamp and exact outline coverage; parametric
   mask distance, feather and compositing formulas evaluated in f64.
-- **Gate:** `pm-render/tests/corpus.rs`, still and parametric-mask cases. Pixel
+- **Gate:** `gs-render/tests/corpus.rs`, still and parametric-mask cases. Pixel
   classes and precision bounds follow [gate-policy.md](gate-policy.md). Original
   working pixels also have to equal the same-size paused preview/export. Geometry
   is measured separately at Float32 to avoid treating half-float alpha rounding
@@ -200,7 +200,7 @@ authored placement, not ink, so it keeps measuring Canvas's box.
 
 | Correction (rule) | Today: case 519 selection | Engine: case 519 selection | Proof |
 |---|---|---|---|
-| Color-glyph ink is the drawn area: nonzero strike texels through the painter's placement plus its reconstruction reach (bilinear enlargement: `scale/2 - 1/2` px), COLR painted/clip bounds | y0 -24, y1 201, x1 713 px: Skia's round-out plus 1 px outset of CoreText's metric rectangle, its ink edges 1 px above, 3 px below and 8 px right of the drawn pixels; the previous engine measured the `glyf` box (y0 -47, y1 175) | y0 -22.125, y1 197.625, x1 704.875 px; rounded out, exactly the nonzero-alpha box [15, -12, 694, 187] the engine drew | G-T5 case 519 (installed app, exact, RGBA8); `pm-text` painted-pixel test at 12–200 px and four sub-pixel phases, skin-tone included; `pm-eval` `color_ink` |
+| Color-glyph ink is the drawn area: nonzero strike texels through the painter's placement plus its reconstruction reach (bilinear enlargement: `scale/2 - 1/2` px), COLR painted/clip bounds | y0 -24, y1 201, x1 713 px: Skia's round-out plus 1 px outset of CoreText's metric rectangle, its ink edges 1 px above, 3 px below and 8 px right of the drawn pixels; the previous engine measured the `glyf` box (y0 -47, y1 175) | y0 -22.125, y1 197.625, x1 704.875 px; rounded out, exactly the nonzero-alpha box [15, -12, 694, 187] the engine drew | G-T5 case 519 (installed app, exact, RGBA8); `gs-text` painted-pixel test at 12–200 px and four sub-pixel phases, skin-tone included; `gs-eval` `color_ink` |
 
 Typography anchoring maps a layer's recorded bounds (`fontAnchorBounds`,
 today's selection) onto the current ones. It measures both as Canvas does:
@@ -209,7 +209,7 @@ from CoreText's rectangle (registry query `SbixMetric`), rounded out and
 outset 1 px, through the synthetic-italic skew, on the 64 px canonical
 strike past 256 px. A project saved today therefore renders exactly where
 today's app renders it, and engine-recorded anchors mean the same in both
-engines. `pm-eval` `color_ink` holds that box to today's `measureText` at
+engines. `gs-eval` `color_ink` holds that box to today's `measureText` at
 12–300 px, italic included, and the resized placement to today's
 arithmetic; G-T5 holds case 519's saved anchor to today's placement.
 
@@ -220,16 +220,16 @@ layer effects with effects. They are rechecked after those owners integrate.
 
 ## Video
 
-- **Reference:** each clip's decoded codes in f64 from `pm-reference` (H.273 ranges and
+- **Reference:** each clip's decoded codes in f64 from `gs-reference` (H.273 ranges and
   Kr/Kb, primaries from the published chromaticities through RP 177, sRGB, ST 2084,
   BT.2100 HLG, the BT.2390 EETF, and Lanczos-3 chroma at the tagged H.273 location), with
   each clip's reading written by hand from its tags and the shared table
-  (`pm-render/tests/fixtures/video/cases.json`). Chroma filtering is judged against a
+  (`gs-render/tests/fixtures/video/cases.json`). Chroma filtering is judged against a
   4:4:4 original instead.
-- **Gate:** `pm-render/tests/video_reading.rs` (engine within 0.59 / 0.063 / 0.004 CV of
+- **Gate:** `gs-render/tests/video_reading.rs` (engine within 0.59 / 0.063 / 0.004 CV of
   the reference at 8 / 16 / 32-bit on pixels whose chroma is flat over the
   reconstruction footprint, and at least as close as today everywhere), and
-  `pm-render/tests/chroma_truth.rs` for the filter. `video_reading.rs` proves
+  `gs-render/tests/chroma_truth.rs` for the filter. `video_reading.rs` proves
   the same video reading in paused preview and export. The G-C4 presentation
   gate separately checks exact equal-size viewer/export pixels and snapped
   device geometry; it no longer reproduces the legacy viewer's canvas scaling.
@@ -265,7 +265,7 @@ the unclipped reference over the same band centers.
 
 - **Reference:** source frame timestamps and final-frame hold, independent of
   composition rate. Each synthetic clip has 20 numbered grey frames.
-- **Gate:** `pm-render/tests/video_end.rs`, direct and nested compositions at
+- **Gate:** `gs-render/tests/video_end.rs`, direct and nested compositions at
   matching and mixed rates. Native frame identities are read from GPU output;
   the legacy column evaluates the former 40 ms seek-padding rule, rather than
   measuring a running browser. Units are source frames, sampled at all 20
@@ -281,7 +281,7 @@ the unclipped reference over the same band centers.
 ## Transparent PNG export
 
 - **Reference:** the premultiplied working value divided by alpha in f64, rounded once.
-- **Gate:** `pm-export` `convert::tests::transparent_png_unpremultiplies_the_working_floats`.
+- **Gate:** `gs-export` `convert::tests::transparent_png_unpremultiplies_the_working_floats`.
 - **Units:** CV, over visible alpha.
 
 | Correction (standard) | Today vs reference: max, p99.9, mean | Engine vs reference: max, p99.9, mean | Cases |
@@ -291,10 +291,10 @@ the unclipped reference over the same band centers.
 ## Vector coverage
 
 - **Reference:** authored fills and f64 stroke regions with their caps, joins, miter
-  limits and dashes, covered at 16 × 16 cells per pixel (`pm-reference`); folded
+  limits and dashes, covered at 16 × 16 cells per pixel (`gs-reference`); folded
   stroke regions use 64 × 64 cells. Strokes expand in local space before the world
   transform, as Canvas2D specifies.
-- **Gate:** `pm-render/tests/vector_gate.rs` (G-V1), all 474 captured canvases.
+- **Gate:** `gs-render/tests/vector_gate.rs` (G-V1), all 474 captured canvases.
   Geometry is checked separately at 1e-3. The corpus also checks paused
   preview/export identity; out-of-scope reference gaps use the measured owned
   pending ratchet in the gate policy.
@@ -309,7 +309,7 @@ the unclipped reference over the same band centers.
 
 - **Reference:** authored rounded-rectangle geometry, independently covered in
   f64 at 16 × 16 cells per output pixel and composited over the authored background.
-- **Gate:** `pm-render/tests/corpus.rs` and `vector.rs::solid_radius_is_honored`.
+- **Gate:** `gs-render/tests/corpus.rs` and `vector.rs::solid_radius_is_honored`.
   Actual legacy captures stay in the comparison; corrected interiors additionally
   prove authored paint directly, as described in the gate policy.
 - **Units:** CV, worst per-frame max, p99.9 and mean over edge pixels.
@@ -317,14 +317,14 @@ the unclipped reference over the same band centers.
 | Correction (standard) | Today vs reference: max, p99.9, mean | Engine vs reference: max, p99.9, mean | Cases |
 |---|---|---|---|
 | Honor the authored solid radius (SOLID-RADIUS-1); today ignores it | 224, 224, 50.888 | 0.62, 0.57, 0.121 | Three captured solid placements; interior engine error is at most 0.50 CV |
-| Exact area coverage of solid edges replaces pixel-centre rasterization (the box-filtered area coverage of the vector rows) | 81.6, 81.6, 81.6 | 0.60, 0.60, 0.500 | `pm-node/tests/compose.rs` crop far from the origin: a solid's two fractional edge columns (0.6 and 0.4 covered, 400 pixels) at 500% on a 2x display, through f16 compositing and the 8-bit display |
+| Exact area coverage of solid edges replaces pixel-centre rasterization (the box-filtered area coverage of the vector rows) | 81.6, 81.6, 81.6 | 0.60, 0.60, 0.500 | `gs-node/tests/compose.rs` crop far from the origin: a solid's two fractional edge columns (0.6 and 0.4 covered, 400 pixels) at 500% on a 2x display, through f16 compositing and the 8-bit display |
 
 ## Path mask coverage and feather
 
 - **Reference:** f64 area coverage and the normalized separable Gaussian with
   transparent canvas edges, at `σ = max(0, feather) × |world x| / 2`, followed by
   authored add/subtract formulas.
-- **Gate:** `pm-render/tests/path_masks.rs` (G-V2), with the captured legacy mask
+- **Gate:** `gs-render/tests/path_masks.rs` (G-V2), with the captured legacy mask
   witness. All cases pass the per-pixel reference-closeness bar; sharp masks
   also preserve area and centroid at 1e-3. The corpus checks preview/export identity.
 - **Units:** CV, worst per-case max, p99.9 and mean over edge pixels.
@@ -338,7 +338,7 @@ the unclipped reference over the same band centers.
 - **Reference:** independent f64 SVG geometry, gradients, Porter-Duff paint and
   luminance masks, integrated with exact subcell coverage on a shared grid.
   Text uses raw shaped glyph outlines before the engine's contour resolution.
-- **Gate:** `pm-render/tests/svg.rs` (G-V3), against 43 actual legacy-app frames
+- **Gate:** `gs-render/tests/svg.rs` (G-V3), against 43 actual legacy-app frames
   and 374 required Chromium semantic probe rasters. Geometry stays within 1e-3;
   every placement checks preview/export identity.
 - **Units:** CV, worst per-case max, p99.9 and mean over resampled pixels.
@@ -351,7 +351,7 @@ the unclipped reference over the same band centers.
 
 - **Reference:** f64 coverage of the authored shapes and image crop under the
   frame's exact transform, 64 × 64 subpixels per output pixel.
-- **Gate:** `pm-render` unit test
+- **Gate:** `gs-render` unit test
   `svg_sample::tests::playback_frames_are_closer_to_f64_than_todays_bilinear_draw`.
   Today is the same source raster stored as RGBA8 and sampled bilinearly at pixel
   centers (the legacy textured quad). Area and centroid stay within 1e-3 and 2e-3 px.
@@ -366,12 +366,12 @@ coverage and paint row above).
 
 ## SVG filters
 
-- **Reference:** Filter Effects Level 1 primitives in f64 (`pm_reference::filter`):
+- **Reference:** Filter Effects Level 1 primitives in f64 (`gs_reference::filter`):
   exact source coverage, the box-reconstruction Gaussian, each primitive in its
   `color-interpolation-filters` space, regions by pixel area; SVG 1.1 filterRes.
   Paint, filter, clip and mask share a grid within an image; each image resolves
   before layer compositing.
-- **Gate:** `pm-render/tests/svg_filters.rs` (four SHA-verified legacy-app witnesses,
+- **Gate:** `gs-render/tests/svg_filters.rs` (four SHA-verified legacy-app witnesses,
   transformed covariance, filter grids) and `tests/svg_filter_graphs.rs` (nine public
   synthetic design-tool exports at 1× and 2×, Gaussians of 8 to 400 px, fractional
   regions); `e2e/engine-svg.spec.ts` checks live placements, exact window/native byte
@@ -393,7 +393,7 @@ not draw use the declared native resvg RGBA8 fallback, counted and named per lay
 ## Half-float stores
 
 - **Reference:** the nearest-even IEEE binary16 of each computed value.
-- **Gate:** `pm-render/tests/vector_half.rs` and `tests/text_gpu.rs` read back
+- **Gate:** `gs-render/tests/vector_half.rs` and `tests/text_gpu.rs` read back
   values that a truncating store keeps an ulp low.
 - **Units:** binary16 ulps.
 
@@ -460,7 +460,7 @@ rounding accuracy, not equality with Chromium's Canvas2D colour bug.
 
 Frame identity at open-GOP boundaries. Reference: FFmpeg's sequential decode
 in presentation order; the shown frame is the one whose interval holds the
-time. Gate: `pm-media/tests/random_access.rs` (`s6_corpus`: every frame of
+time. Gate: `gs-media/tests/random_access.rs` (`s6_corpus`: every frame of
 open-GOP H.264 and HEVC by random access equals the sequential decode). Units
 are source frames.
 
@@ -473,7 +473,7 @@ are source frames.
 - **Reference:** independent f64, normalized Lanczos-3 over binary source
   texels with clamp-to-edge support. The previous source draw's unmipped
   bilinear result is exact at these pixel centres. This follows the declared
-  composition sampling kernel (`pm-render::sampling`), with no monitor filter.
+  composition sampling kernel (`gs-render::sampling`), with no monitor filter.
   Fractional fit edges use the exact area of each output pixel inside the
   centred source rectangle, independently calculated in f64.
 - **Gate:** `source_snapshot::monitor_4k_checker_is_closer_to_f64_than_unmipped_bilinear`,
@@ -494,7 +494,7 @@ closer than the previous draw. No colour or geometry tolerance is widened.
 
 ## Effects, shaders and export (L6)
 
-- **Reference:** the built-in effects in f64 from their GLSL (`pm_reference::effects`:
+- **Reference:** the built-in effects in f64 from their GLSL (`gs_reference::effects`:
   GL's bilinear clamp-to-edge `texture()`, the ping-pong passes); for user programs,
   WebGL with unrounded RGBA32F intermediates (`webgl.ts --perturb-storage`); for export,
   the engine's lossless 16-bit PNG render of the same frames.
@@ -524,12 +524,12 @@ They now decode their logarithmic curve, convert primaries in linear light,
 and encode to the project's working domain. Zero reconstructs black; values
 above reference white stay extended until output. No filename inference.
 
-Evidence: `pm-color::transfer::log_tests::h273_log_transfers_match_analytic_values_and_round_trip`
+Evidence: `gs-color::transfer::log_tests::h273_log_transfers_match_analytic_values_and_round_trip`
 checks 4096 values per curve against an independent natural-exponential
-expression, monotonicity and inverse behavior. `pm-color::cicp::reading_code_points`
-checks tags. `pm-glsl::source_shader::source_shader_validates_for_every_working_storage_format`
+expression, monotonicity and inverse behavior. `gs-color::cicp::reading_code_points`
+checks tags. `gs-glsl::source_shader::source_shader_validates_for_every_working_storage_format`
 validates the production WGSL at all three working formats on Linux.
-`pm-render::stills::h273_log_png_tags_decode_in_float_at_every_sample`
+`gs-render::stills::h273_log_png_tags_decode_in_float_at_every_sample`
 provides the probe-to-GPU regression, **unrun here: requires Apple media/Metal**.
 This is not qualification of proprietary camera log curves or HDR output.
 
@@ -541,11 +541,11 @@ pending corpus fingerprint was relaxed.
 
 ## HDR, camera log, LUTs and video readings
 
-**Reference:** `pm_reference::color` (ST 2084, BT.2100, H.273) and
-`pm_reference::camera_log` in f64, written from the vendors' documents; `pm_color::lut`
-and `pm_color::scopes` in f64 for tables and scopes. **Gate:**
-`pm-render` `media::source_storage_tests`, `footage`, `advanced_effects` (run serially:
-`RUST_TEST_THREADS=1`) and `scopes`; `pm-export` `hdr_delivery`; `pm-reference`
+**Reference:** `gs_reference::color` (ST 2084, BT.2100, H.273) and
+`gs_reference::camera_log` in f64, written from the vendors' documents; `gs_color::lut`
+and `gs_color::scopes` in f64 for tables and scopes. **Gate:**
+`gs-render` `media::source_storage_tests`, `footage`, `advanced_effects` (run serially:
+`RUST_TEST_THREADS=1`) and `scopes`; `gs-export` `hdr_delivery`; `gs-reference`
 `engine_formulas`; native `engine-service` `colour`. **Units:** as each row states.
 
 | Correction (standard) | Today vs reference | Engine vs reference | Cases |

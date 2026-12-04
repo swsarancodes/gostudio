@@ -1,4 +1,4 @@
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Effects, Event, RunResult, approvals::Authority, claude, codex,
 };
 use serde_json::{Value, json};
@@ -26,7 +26,7 @@ fn replay(name: &str) {
         .join(format!("{name}.json"));
     let fixture: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     let mut codex = codex::Client::default();
-    let mut exec = pm_agents::codex_exec::Client::new(
+    let mut exec = gs_agents::codex_exec::Client::new(
         "oracle-run".into(),
         Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
         0,

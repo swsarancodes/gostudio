@@ -3,7 +3,7 @@ use crate::{
     policy::{Output, Policy, Stamp, percentile},
     render::{Engine, Presentation, Scene},
 };
-use pm_protocol::common::{Size, Ticks};
+use gs_protocol::common::{Size, Ticks};
 use serde_json::json;
 use std::{
     sync::{Arc, Mutex, atomic::Ordering},
@@ -47,7 +47,7 @@ pub struct Options {
 }
 impl Host {
     pub fn start(
-        gpu: pm_gpu::Gpu,
+        gpu: gs_gpu::Gpu,
         layer: metal::MetalLayer,
         output: Output,
         clock: crate::mailbox::Clock,
@@ -116,7 +116,7 @@ impl Drop for Host {
     }
 }
 fn ticks(t: f64) -> Ticks {
-    Ticks::new((t * pm_time::TICKS_PER_SECOND as f64).round() as i64).unwrap()
+    Ticks::new((t * gs_time::TICKS_PER_SECOND as f64).round() as i64).unwrap()
 }
 fn now() -> f64 {
     objc2_quartz_core::CACurrentMediaTime()
@@ -171,7 +171,7 @@ struct Counters<'a> {
 }
 
 fn run(
-    gpu: pm_gpu::Gpu,
+    gpu: gs_gpu::Gpu,
     layer: Option<metal::MetalLayer>,
     clock: crate::mailbox::Clock,
     c: &Arc<Mutex<Control>>,
@@ -520,7 +520,7 @@ fn set_interactive() {
 }
 
 /// No AppKit/WindowServer/display link at all; the clock is explicitly synthetic.
-pub fn offscreen(gpu: pm_gpu::Gpu, options: Options) -> anyhow::Result<()> {
+pub fn offscreen(gpu: gs_gpu::Gpu, options: Options) -> anyhow::Result<()> {
     let clock = crate::mailbox::Clock::default();
     let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let thread = timer(clock.clone(), options.hz, done.clone());

@@ -1,5 +1,5 @@
 /** Explicit owner-approved reference correction for only COMPCLOSE-1's two samples.
- * Run under pm-electron-lock: bun engine/corpus/src/compclose1.ts <motion capture>.
+ * Run under gs-electron-lock: bun engine/corpus/src/compclose1.ts <motion capture>.
  * Original PNGs stay intact. No native renderer output is read by this tool.
  */
 import { execFileSync } from 'node:child_process';
@@ -15,8 +15,8 @@ const reason = 'Owner decision 2026-10-19: retain correct center-time video fram
 
 /** Runs wholly in today's legacy renderer; only cached texture state is invalidated. */
 async function correctedFrame(time: number) {
-  const PM = (window as any).PM, gl = PM.GL.gl;
-  const quality = PM.quality, busy = PM.Export.busy;
+  const GS = (window as any).GS, gl = GS.GL.gl;
+  const quality = GS.quality, busy = GS.Export.busy;
   const upload = gl.texImage2D;
   const uploads: any[] = [], centers: any[] = [], pendingGlErrors: number[] = [];
   const elements = new Map<HTMLVideoElement, string>();
@@ -25,11 +25,11 @@ async function correctedFrame(time: number) {
     let s = ''; for (let i = 0; i < data.length; i += 0x8000) s += String.fromCharCode(...data.subarray(i, i + 0x8000));
     return btoa(s);
   };
-  PM.pause(); PM.Export.busy = true; PM.quality = 1;
+  GS.pause(); GS.Export.busy = true; GS.quality = 1;
   try {
-    await PM.prepareFrame(time);
-    for (const layer of PM.proj.layers) {
-      const asset = PM.assets.get(layer.d?.asset);
+    await GS.prepareFrame(time);
+    for (const layer of GS.proj.layers) {
+      const asset = GS.assets.get(layer.d?.asset);
       if (layer.type !== 'video' || !asset?.el) continue;
       elements.set(asset.el, asset.id);
       const frame = new VideoFrame(asset.el);
@@ -43,7 +43,7 @@ async function correctedFrame(time: number) {
     }
     // Use the compositor's own invalidation and texFor upload. Its sample
     // transforms, shader, blend, shutter, count and source type are unchanged.
-    PM.GL.dropTextures();
+    GS.GL.dropTextures();
     for (let i = 0, error = gl.getError(); error && i < 32; i++, error = gl.getError()) pendingGlErrors.push(error);
     gl.texImage2D = function (...args: any[]) {
       const source = args.at(-1);
@@ -57,21 +57,21 @@ async function correctedFrame(time: number) {
     // Upload while each element is still at the prepared center. Seeking a
     // shutter sample can reduce readyState, so invalidation alone would skip
     // an uncached source. This sharp pass only primes texFor's source cache.
-    const prepared = PM.preparedVideoFrames;
+    const prepared = GS.preparedVideoFrames;
     const primingOptions = { mblur: false, opaque: true, topDownOpaque: true };
-    PM.preparedVideoFrames = null;
-    try { PM.GL.renderToPixels(time, 480, 270, primingOptions); }
-    finally { PM.preparedVideoFrames = prepared; }
+    GS.preparedVideoFrames = null;
+    try { GS.GL.renderToPixels(time, 480, 270, primingOptions); }
+    finally { GS.preparedVideoFrames = prepared; }
     phase = 'blur';
-    const options = { mblur: true, mbSamples: 16, shutter: PM.proj.shutter || .5, opaque: true, topDownOpaque: true };
-    const rgba = PM.GL.renderToPixels(time, 480, 270, options);
+    const options = { mblur: true, mbSamples: 16, shutter: GS.proj.shutter || .5, opaque: true, topDownOpaque: true };
+    const rgba = GS.GL.renderToPixels(time, 480, 270, options);
     const error = gl.getError();
     if (error) throw new Error(`GL error ${error}`);
     const expected = new Map(centers.filter(c => c.layer.includes('blur,')).map(c => [c.asset, c.timestamp]));
     if (new Set(uploads.map(c => c.asset)).size !== 2 || uploads.some(c => expected.get(c.asset) !== c.timestamp)) throw new Error(`Source uploads do not match both prepared center frames: ${JSON.stringify(uploads)}`);
     return { rgba: pixels(rgba), centers, uploads, primingOptions, options, pendingGlErrors };
   } finally {
-    gl.texImage2D = upload; PM.preparedVideoFrames = null; PM.Export.busy = busy; PM.quality = quality;
+    gl.texImage2D = upload; GS.preparedVideoFrames = null; GS.Export.busy = busy; GS.quality = quality;
   }
 }
 
@@ -107,7 +107,7 @@ async function main() {
       return [m.id, imported[m.name].id];
     }));
     const replaced = structuredClone(loaded);
-    const importedAssets: any = await app.evaluate(() => JSON.parse(JSON.stringify((window as any).PM.proj.assets)));
+    const importedAssets: any = await app.evaluate(() => JSON.parse(JSON.stringify((window as any).GS.proj.assets)));
     replaced.assets = Object.fromEntries(Object.values(ids).map(id => [id, importedAssets[id]]));
     for (const layer of replaced.layers) if (ids[layer.d?.asset]) layer.d.asset = ids[layer.d.asset];
     await app.evaluate(doc => (window as any).__corpus.open(doc), replaced);
@@ -122,7 +122,7 @@ async function main() {
       const b = await app.evaluate(correctedFrame, sample.time);
       if (a.rgba !== b.rgba) throw new Error(`Corrected capture is unstable at ${sample.time}`);
       const rel = `projects/${PROJECT}/references/${ID}/${timeLabel(sample.time)}`;
-      const corrected = writePng(root, rel + '.png', 480, 270, new Uint8Array(Buffer.from(a.rgba, 'base64')), { Software: 'Powermove legacy renderer', Source: `${ID}: correct center upload, unchanged legacy 16-sample blur`, Decision: 'Owner 2026-10-19' });
+      const corrected = writePng(root, rel + '.png', 480, 270, new Uint8Array(Buffer.from(a.rgba, 'base64')), { Software: 'goStudio legacy renderer', Source: `${ID}: correct center upload, unchanged legacy 16-sample blur`, Decision: 'Owner 2026-10-19' });
       const evidence = writeFile(root, rel + '.evidence.json', JSON.stringify({ id: ID, ownerDecision: '2026-10-19', reason, project: PROJECT, time: sample.time, original: sample.png, corrected, sourceDocumentSha256: sha256(loadedBytes), media, versions, appBuild, git: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim(), method: 'prepareFrame(t); GL.dropTextures(); sharp center-time render primes original texFor uploads; unchanged 16-sample GL.renderToPixels blur; texImage2D timestamp observer', ...a, rgba: undefined, repeatIdentical: true }, null, 2) + '\n');
       sample.referenceSubstitution = { id: ID, ownerDecision: '2026-10-19', reason, original: sample.png, corrected, evidence: [path.join(root, evidence.file)] };
       console.log(`${ID} ${PROJECT} t=${sample.time}: corrected legacy reference ${corrected.file}; upload PTS ${a.uploads.map(u => u.timestamp).join(',')}; repeat exact`);

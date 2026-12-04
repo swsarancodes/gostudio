@@ -6,7 +6,7 @@
 //!
 //! The painter fills one smooth shape
 //! standing on the strip's floor, in a pale tint of the strip's own hue:
-//! light caught inside the glass (pm-design `Strip::wave`).
+//! light caught inside the glass (gs-design `Strip::wave`).
 use std::sync::Arc;
 
 /// Drawn columns per point.
@@ -55,7 +55,7 @@ pub struct Levels {
     pub sides: Option<[Pyramid; 2]>,
 }
 impl Levels {
-    /// From per-bucket (peak, RMS) of two channel slots (pm-audio's
+    /// From per-bucket (peak, RMS) of two channel slots (gs-audio's
     /// `ClipLevels`).
     pub fn new(rate: f64, channels: usize, peak: &[[f32; 2]], rms: &[[f32; 2]]) -> Self {
         let pick = |v: &[[f32; 2]], k: usize| v.iter().map(|b| b[k]).collect::<Vec<_>>();

@@ -10,7 +10,7 @@ import {
 import path from "node:path";
 import { prepareReferenceExtension } from "./reference-profile.mjs";
 
-const root = await mkdtemp("/tmp/pm-extcheck/reference-profile-test-");
+const root = await mkdtemp("/tmp/gs-extcheck/reference-profile-test-");
 try {
   const input = path.join(root, "input");
   await mkdir(input);
@@ -27,7 +27,7 @@ try {
   );
   assert.deepEqual(
     JSON.parse(
-      await readFile(path.join(directory, ".powermove-store.json"), "utf8"),
+      await readFile(path.join(directory, ".gostudio-store.json"), "utf8"),
     ),
     store,
   );

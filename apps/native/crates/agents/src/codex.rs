@@ -39,7 +39,7 @@ pub struct Project {
     /// Supervised: sandbox escapes ask the user. Auto: the reviewer settles them.
     pub supervised: bool,
 }
-const PROJECT_PERMISSIONS: &str = "powermove";
+const PROJECT_PERMISSIONS: &str = "gostudio";
 impl Project {
     fn computer(&self) -> bool {
         self.access == Access::Computer
@@ -258,7 +258,7 @@ impl Client {
     }
     fn start_thread(&mut self, id: &str, now: u64, e: &mut Effects) {
         let run = &self.turns[id].run;
-        let mut p = json!({"cwd":run.cwd,"approvalPolicy":"never","sandbox":"read-only","ephemeral":true,"config":run.config,"serviceName":"powermove"});
+        let mut p = json!({"cwd":run.cwd,"approvalPolicy":"never","sandbox":"read-only","ephemeral":true,"config":run.config,"serviceName":"gostudio"});
         if let Some(project) = &run.project {
             p["approvalPolicy"] = json!(project.approval_policy());
             p["approvalsReviewer"] = json!(project.reviewer());
@@ -622,7 +622,7 @@ impl Client {
             e.outgoing
                 .push(json!({"id":rpc,"result":{"action":"decline","content":null,"_meta":null}}));
         } else {
-            e.outgoing.push(json!({"id":rpc,"error":{"code":-32601,"message":format!("Powermove does not handle {m}.")}}));
+            e.outgoing.push(json!({"id":rpc,"error":{"code":-32601,"message":format!("goStudio does not handle {m}.")}}));
         }
     }
     /// Sandbox escapes ask the user (project runs only); everything else is denied.
@@ -1080,8 +1080,8 @@ fn approval_response(a: &Approval, allowed: bool) -> Value {
 #[cfg(test)]
 #[test]
 fn reply_stream_hides_the_envelope_and_decodes_escapes_at_every_chunk_boundary() {
-    let encoded = r#" { "reply" : "Hello\n\n\"PM\"\u2014\uD83D\uDE80\\\/\b\f\r\t日本" }"#;
-    let expected = "Hello\n\n\"PM\"—🚀\\/\u{8}\u{c}\r\t日本";
+    let encoded = r#" { "reply" : "Hello\n\n\"GS\"\u2014\uD83D\uDE80\\\/\b\f\r\t日本" }"#;
+    let expected = "Hello\n\n\"GS\"—🚀\\/\u{8}\u{c}\r\t日本";
     let mut stream = ReplyStream::default();
     let output: String = encoded.chars().map(|ch| stream.push(ch.encode_utf8(&mut [0; 4]))).collect();
     assert_eq!(output, expected);
@@ -1101,7 +1101,7 @@ fn reply_stream_passes_plain_text_without_losing_a_partial_prefix() {
     assert_eq!(stream.push("\nPlain text"), "\nPlain text");
 }
 
-/// A failed MCP call keeps the tool's own words (Powermove's speech tools
+/// A failed MCP call keeps the tool's own words (goStudio's speech tools
 /// start theirs with `{"status":"model-required"`, which the panel reads).
 #[cfg(test)]
 #[test]

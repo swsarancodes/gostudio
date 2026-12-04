@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@powermove/engine-corpus",
+      "name": "@gostudio/engine-corpus",
       "devDependencies": {
         "@types/bun": "1.4.2",
         "typescript": "5.9.3",

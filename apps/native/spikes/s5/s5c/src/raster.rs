@@ -1,4 +1,4 @@
-//! Bounded CoreGraphics/CoreText stand-in. NOT pm-vector analytic/float paint.
+//! Bounded CoreGraphics/CoreText stand-in. NOT gs-vector analytic/float paint.
 //! Owns native bytes. Only the V8 sandbox allocator creates JS-visible buffers.
 use serde_json::Value;
 use std::{

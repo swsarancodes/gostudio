@@ -1,5 +1,5 @@
 /**
- * Render parity cases for pm-render's Phase 2 renderer (docs/engine/pm-render.md):
+ * Render parity cases for gs-render's Phase 2 renderer (docs/engine/gs-render.md):
  * every feature the minimal renderer supports, alone and combined, with the
  * edge cases today's compositor has (shared quad edges, hard UV edges under
  * rotation, minified images without mipmaps, precomp target rounding, group
@@ -214,7 +214,7 @@ function scaled3d(): CorpusProject {
   return project(b, { group: 'Render', title: '3D at another output size', covers: ['3D output scale', 'metallic material'], samples: [0], size: [533, 300] });
 }
 
-/** The tested still classes (docs/engine/pm-render.md, "Image classes"):
+/** The tested still classes (docs/engine/gs-render.md, "Image classes"):
  *  each generated still drawn 1:1 on texel centers (decoding and color
  *  conversion compared directly) and again minified and rotated (sampling). */
 const STILLS: Array<[string, number, number, boolean]> = [

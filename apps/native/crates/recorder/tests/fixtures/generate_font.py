@@ -1,7 +1,7 @@
 """Generate our own geometric test font. Requires fontTools; no system/user font input.
 Units/em 1000; .notdef and A are 500x700 boxes; space has advance 300.
 B is a triangle. Glyphs advance 600, hhea ascent 800, descent -200.
-This synthetic fixture and generator are AGPL-3.0-or-later like pm-recorder.
+This synthetic fixture and generator are AGPL-3.0-or-later like gs-recorder.
 """
 from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
@@ -26,7 +26,7 @@ fb.setupHorizontalMetrics({g: (300 if g == 'space' else 600, 0) for g in order})
 fb.setupHorizontalHeader(ascent=800, descent=-200)
 fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
 fb.setupNameTable({'familyName': 'Recorder Test', 'styleName': 'Regular',
-                  'uniqueFontIdentifier': 'pm-recorder-test-1',
+                  'uniqueFontIdentifier': 'gs-recorder-test-1',
                   'fullName': 'Recorder Test', 'psName': 'RecorderTest'})
 fb.setupPost()
 fb.setupMaxp()

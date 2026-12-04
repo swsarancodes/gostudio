@@ -32,7 +32,7 @@ export function nativeValidators() {
       "--target-dir",
       target,
       "-p",
-      "pm-panel-timeline",
+      "gs-panel-timeline",
       "--examples",
     ],
     { stderr: "pipe", stdout: "pipe" },

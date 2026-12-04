@@ -1,5 +1,5 @@
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel},
 };
@@ -41,7 +41,7 @@ fn main() {
                 println!(
                     "{}",
                     json!({"accepted":true,"nodes":surface.nodes(),"diagnostics":panel.diagnostics,
-                    "wireDiagnostics":diagnostics,"ax":ax,"focusOrder":pm_surface::kit::focus_order(&surface)})
+                    "wireDiagnostics":diagnostics,"ax":ax,"focusOrder":gs_surface::kit::focus_order(&surface)})
                 );
             }
             Err(error) => println!("{}", json!({"accepted":false,"error":error})),

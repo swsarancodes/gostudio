@@ -1,5 +1,5 @@
 //! How a project reaches a window from outside an editor: Finder, a drop on
-//! the Dock icon, `open`, `powermove://` links (pm-services `entrypoints`) and
+//! the Dock icon, `open`, `gostudio://` links (gs-services `entrypoints`) and
 //! Project Library ▸ Open in New Window.
 //!
 //! A project that is already open brings its window forward. Otherwise the
@@ -8,8 +8,8 @@
 //! Finder never replaces the one a person is working in.
 use crate::session::Controller;
 use gpui::*;
-use pm_kernel::session::ShellReply;
-use pm_services::entrypoints::{AuthLink, EntryHook, EntryQueue};
+use gs_kernel::session::ShellReply;
+use gs_services::entrypoints::{AuthLink, EntryHook, EntryQueue};
 use std::{collections::VecDeque, path::PathBuf};
 
 /// What a new editor window opens instead of restoring its last project.
@@ -21,7 +21,7 @@ pub enum Pending {
     Library(String),
     /// A project an agent opened while its window showed another: already
     /// open in the kernel, this window shows it.
-    Session(pm_kernel::session::SessionHandle),
+    Session(gs_kernel::session::SessionHandle),
     /// A project the Project Library's worker already opened.
     Adopt {
         reply: Box<ShellReply>,
@@ -45,14 +45,14 @@ impl Global for Entries {}
 pub fn receive(urls: Vec<String>, cx: &mut App) {
     for raw in urls {
         #[cfg(debug_assertions)]
-        if let Some(state) = raw.strip_prefix("powermove://review/billing/") {
+        if let Some(state) = raw.strip_prefix("gostudio://review/billing/") {
             crate::cloud::review_billing(state, cx);
             continue;
         }
         // Back from Stripe Checkout or the Portal (the billing return page).
         if let Some(status) = crate::cloud::billing_return(&raw) {
             if status == "success" {
-                prefer_aero(cx);
+                prefer_goagent(cx);
             }
             crate::cloud::billing_returned(status, cx);
             continue;
@@ -60,7 +60,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // Back from Google: taken at once, even before the first editor window
         // exists. Onboarding's account step waits for it with only the Welcome
         // window open, and the queue below drains only once an editor is up.
-        if raw.starts_with("powermove://auth")
+        if raw.starts_with("gostudio://auth")
             && let Ok(link) = AuthLink::parse(&raw)
         {
             if !crate::cloud::receive_link(link.state(), link.token(), cx) {
@@ -74,8 +74,8 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // pressing a menu item (which could bring the app forward);
         // `review/command/<name>/<arg>/…` passes string arguments.
         #[cfg(debug_assertions)]
-        if let Some(command) = raw.strip_prefix("powermove://review/command/") {
-            pm_shell::send_menu_command(command);
+        if let Some(command) = raw.strip_prefix("gostudio://review/command/") {
+            gs_shell::send_menu_command(command);
             continue;
         }
         // `review/filedrop/<x,y;x,y;…>/<paths>`: files dragged in from
@@ -86,7 +86,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // point, moves along the path, a release at the last (an in-app
         // drag). Window points; one frame between steps.
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/filedrop/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/filedrop/") {
             if let Some((points, paths)) = rest.split_once('/') {
                 let paths: Vec<PathBuf> =
                     url::form_urlencoded::parse(format!("x={paths}").as_bytes())
@@ -100,14 +100,14 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // `review/key/<keystroke>`: one key pressed and let go in the
         // editor window (`space`, `escape`, `right`), where it has focus.
         #[cfg(debug_assertions)]
-        if let Some(key) = raw.strip_prefix("powermove://review/key/") {
+        if let Some(key) = raw.strip_prefix("gostudio://review/key/") {
             review_key(key, cx);
             continue;
         }
         // `review/toolmenu/<segment>`: a toolbar tool segment's variants
         // menu (0 Select, 2 Shape), as a press on its chevron opens it.
         #[cfg(debug_assertions)]
-        if let Some(segment) = raw.strip_prefix("powermove://review/toolmenu/") {
+        if let Some(segment) = raw.strip_prefix("gostudio://review/toolmenu/") {
             if let Ok(segment) = segment.parse::<isize>() {
                 for controller in editors(cx) {
                     controller.read(cx).host.borrow().review_tool_menu(segment);
@@ -116,7 +116,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
             continue;
         }
         #[cfg(debug_assertions)]
-        if let Some(points) = raw.strip_prefix("powermove://review/pointer/") {
+        if let Some(points) = raw.strip_prefix("gostudio://review/pointer/") {
             review_input(review_points(points), None, cx);
             continue;
         }
@@ -124,7 +124,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // its window, scrolled down by that much (a window in the background
         // gets no wheel events, so reviews reach its lower rows here).
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/scroll/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/scroll/") {
             if let Some((panel, by)) = rest.split_once('/')
                 && let Ok(by) = by.parse::<f32>()
             {
@@ -140,7 +140,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // on its bar, `review/row/none` takes it off: a background review
         // cannot hover the window.
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/row/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/row/") {
             let mut parts = rest.split('/');
             let row = parts.next().and_then(|r| r.parse::<usize>().ok());
             let seconds = parts.next().and_then(|t| t.parse::<f64>().ok());
@@ -152,7 +152,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
             continue;
         }
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/skim/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/skim/") {
             let editors = cx.default_global::<Entries>().editors.clone();
             if let Some((editor, _)) = editors.first() {
                 crate::skimming::review_sweep(editor.clone(), rest, cx);
@@ -164,7 +164,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // two Continue steps (`cloud::send_code`, `cloud::verify_code`), for
         // a background review that can't type into the sheet.
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/cloud-code/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/cloud-code/") {
             let decode = |s: &str| {
                 url::form_urlencoded::parse(format!("x={s}").as_bytes())
                     .next()
@@ -186,7 +186,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // `review/account-menu/<label>`: Home's account menu item, as its
         // NSMenu callback runs it (no menu item is pressed).
         #[cfg(debug_assertions)]
-        if let Some(label) = raw.strip_prefix("powermove://review/account-menu/") {
+        if let Some(label) = raw.strip_prefix("gostudio://review/account-menu/") {
             let label = url::form_urlencoded::parse(format!("x={label}").as_bytes())
                 .next()
                 .map(|(_, v)| v.into_owned())
@@ -203,13 +203,13 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
             continue;
         }
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/library-row/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/library-row/") {
             review_library_row(rest, cx);
             continue;
         }
         // `review/viewer/<View menu title>`: the viewer's render actions.
         #[cfg(debug_assertions)]
-        if let Some(title) = raw.strip_prefix("powermove://review/viewer/") {
+        if let Some(title) = raw.strip_prefix("gostudio://review/viewer/") {
             let title = url::form_urlencoded::parse(format!("x={title}").as_bytes())
                 .next()
                 .map(|(_, v)| v.into_owned())
@@ -225,7 +225,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // `review/hit/<x,y>/<file>`: the view AppKit finds at a window point
         // (top-left origin, points) and its registered drag ancestors.
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/hit/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/hit/") {
             if let Some((at, file)) = rest.split_once('/') {
                 let file = url::form_urlencoded::parse(format!("x={file}").as_bytes())
                     .next()
@@ -237,7 +237,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         }
         // `review/thumbs/<file>`: the Project grid's thumbnail state.
         #[cfg(debug_assertions)]
-        if let Some(file) = raw.strip_prefix("powermove://review/thumbs/") {
+        if let Some(file) = raw.strip_prefix("gostudio://review/thumbs/") {
             let file = url::form_urlencoded::parse(format!("x={file}").as_bytes())
                 .next()
                 .map(|(_, v)| v.into_owned())
@@ -259,7 +259,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
         // registered for drags (AppKit's candidates for a drop), written
         // to `file`: its class, frame in the window, whether hidden, types.
         #[cfg(debug_assertions)]
-        if let Some(file) = raw.strip_prefix("powermove://review/dragtypes/") {
+        if let Some(file) = raw.strip_prefix("gostudio://review/dragtypes/") {
             let file = url::form_urlencoded::parse(format!("x={file}").as_bytes())
                 .next()
                 .map(|(_, v)| v.into_owned())
@@ -268,7 +268,7 @@ pub fn receive(urls: Vec<String>, cx: &mut App) {
             continue;
         }
         #[cfg(debug_assertions)]
-        if let Some(rest) = raw.strip_prefix("powermove://review/files/") {
+        if let Some(rest) = raw.strip_prefix("gostudio://review/files/") {
             review_files(rest, cx);
             continue;
         }
@@ -432,14 +432,14 @@ fn admit(queue: &mut EntryQueue, raw: &str) -> Option<&'static str> {
             Ok(path) => queue
                 .push_file(path)
                 .err()
-                .map(|_| "Powermove opens Powermove projects (.pmv files)."),
+                .map(|_| "goStudio opens goStudio projects (.gsv files)."),
             Err(()) => Some("That file couldn’t be opened."),
         },
         // Never log the link itself: a sign-in link carries a token.
         _ => queue
             .push_link(raw)
             .err()
-            .map(|_| "Ignored a powermove:// link that is not a sign-in."),
+            .map(|_| "Ignored a gostudio:// link that is not a sign-in."),
     }
 }
 
@@ -499,7 +499,7 @@ pub fn open_in_new_window(pending: Pending, cx: &mut App) {
         .next_window
         .push_back(pending);
     // Not inside the caller's entity update: the factory updates new entities.
-    cx.defer(pm_shell::open_editor);
+    cx.defer(gs_shell::open_editor);
 }
 
 /// Tabs mode: a project opened as a tab of `leader`'s window, in a window of
@@ -508,7 +508,7 @@ pub fn open_in_new_tab(pending: Pending, leader: u64, cx: &mut App) {
     cx.default_global::<Entries>()
         .next_window
         .push_back(pending);
-    cx.defer(move |cx| pm_shell::open_editor_tab(cx, leader));
+    cx.defer(move |cx| gs_shell::open_editor_tab(cx, leader));
 }
 
 fn drain(cx: &mut App) {
@@ -526,9 +526,9 @@ struct Hook<'a> {
     cx: &'a mut App,
 }
 impl EntryHook for Hook<'_> {
-    /// The Powermove Cloud sign-in waiting in its browser step takes it; a
+    /// The goStudio Cloud sign-in waiting in its browser step takes it; a
     /// link nothing waits for is ignored, as v1.2.0 does, with a log line.
-    fn auth(&mut self, link: &AuthLink) -> pm_services::Result<()> {
+    fn auth(&mut self, link: &AuthLink) -> gs_services::Result<()> {
         if !crate::cloud::receive_link(link.state(), link.token(), self.cx) {
             crate::error_log::shared(self.cx)
                 .borrow_mut()
@@ -536,7 +536,7 @@ impl EntryHook for Hook<'_> {
         }
         Ok(())
     }
-    fn open_project(&mut self, path: &std::path::Path) -> pm_services::Result<()> {
+    fn open_project(&mut self, path: &std::path::Path) -> gs_services::Result<()> {
         let cx = &mut *self.cx;
         let id = crate::session::stable_id(path);
         let editors = cx.global::<Entries>().editors.clone();
@@ -578,9 +578,9 @@ impl EntryHook for Hook<'_> {
         }
         Ok(())
     }
-    /// Only the shipped bundle claims `powermove://`, as v1.2.0's packaged app
+    /// Only the shipped bundle claims `gostudio://`, as v1.2.0's packaged app
     /// does. Development and beta bundles never touch LaunchServices defaults.
-    fn register_associations(&mut self, _extension: &str, scheme: &str) -> pm_services::Result<()> {
+    fn register_associations(&mut self, _extension: &str, scheme: &str) -> gs_services::Result<()> {
         self.cx.register_url_scheme(scheme).detach();
         Ok(())
     }
@@ -712,32 +712,32 @@ mod tests {
     #[test]
     fn finder_files_and_links_are_admitted_and_others_explained() {
         let mut queue = EntryQueue::default();
-        assert_eq!(admit(&mut queue, "file:///tmp/Launch%20Film.pmv"), None);
-        assert_eq!(admit(&mut queue, "file:///tmp/Launch%20Film.PMV"), None);
-        assert_eq!(admit(&mut queue, "powermove://auth?state=s&token=t"), None);
+        assert_eq!(admit(&mut queue, "file:///tmp/Launch%20Film.gsv"), None);
+        assert_eq!(admit(&mut queue, "file:///tmp/Launch%20Film.GSV"), None);
+        assert_eq!(admit(&mut queue, "gostudio://auth?state=s&token=t"), None);
         assert_eq!(queue.pending(), (1, 2));
         assert_eq!(
             admit(&mut queue, "file:///tmp/notes.txt"),
-            Some("Powermove opens Powermove projects (.pmv files).")
+            Some("goStudio opens goStudio projects (.gsv files).")
         );
         for link in [
-            "powermove://store/x",
-            "powermove://auth?state=s",
+            "gostudio://store/x",
+            "gostudio://auth?state=s",
             "nonsense",
         ] {
             assert_eq!(
                 admit(&mut queue, link),
-                Some("Ignored a powermove:// link that is not a sign-in.")
+                Some("Ignored a gostudio:// link that is not a sign-in.")
             );
         }
         assert_eq!(queue.pending(), (1, 2));
     }
 }
 
-/// A plan was just bought: Aerolite's credits run only Aero, so new agent
-/// threads start on Aero from now on (the person can still pick another).
+/// A plan was just bought: goStudio Agent Lite's credits run only goStudio Agent, so new agent
+/// threads start on goStudio Agent from now on (the person can still pick another).
 /// Without it a buyer signed in to Codex or Claude Code stayed there.
-fn prefer_aero(cx: &mut App) {
+fn prefer_goagent(cx: &mut App) {
     let editors = cx.default_global::<Entries>().editors.clone();
     let Some(kernel) = editors
         .iter()
@@ -746,29 +746,29 @@ fn prefer_aero(cx: &mut App) {
     else {
         return;
     };
-    drop(kernel.state_transaction(aero_setting()));
+    drop(kernel.state_transaction(goagent_setting()));
 }
-fn aero_setting() -> pm_kernel::state::StateTransaction {
-    pm_kernel::state::StateTransaction {
+fn goagent_setting() -> gs_kernel::state::StateTransaction {
+    gs_kernel::state::StateTransaction {
         expected_revision: None,
-        ops: vec![pm_kernel::state::StateOp::Setting {
+        ops: vec![gs_kernel::state::StateOp::Setting {
             key: "agentProvider".into(),
-            value: Some("aero".into()),
+            value: Some("goagent".into()),
         }],
     }
 }
 
 #[cfg(test)]
-mod prefer_aero_tests {
+mod prefer_goagent_tests {
     /// The setting a purchase writes is the one onboarding writes (a chosen
-    /// `aero` wins over a Codex or Claude Code sign-in: `default_provider`).
+    /// `goagent` wins over a Codex or Claude Code sign-in: `default_provider`).
     #[test]
-    fn a_purchase_points_new_threads_at_aero() {
-        let t = super::aero_setting();
-        let [pm_kernel::state::StateOp::Setting { key, value }] = t.ops.as_slice() else {
+    fn a_purchase_points_new_threads_at_goagent() {
+        let t = super::goagent_setting();
+        let [gs_kernel::state::StateOp::Setting { key, value }] = t.ops.as_slice() else {
             panic!("one setting");
         };
         assert_eq!(key, "agentProvider");
-        assert_eq!(value.as_ref().and_then(|v| v.as_str()), Some("aero"));
+        assert_eq!(value.as_ref().and_then(|v| v.as_str()), Some("goagent"));
     }
 }

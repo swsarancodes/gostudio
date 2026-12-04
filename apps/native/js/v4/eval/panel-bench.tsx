@@ -1,4 +1,4 @@
-import { createRoot, type ComponentChild } from "powermove-v4";
+import { createRoot, type ComponentChild } from "gostudio-v4";
 import { TimelineRows, type LayerRow } from "../examples/panels/timeline";
 import { InspectorGroup } from "../examples/panels/inspector";
 import { EffectsBrowser } from "../examples/panels/effects";

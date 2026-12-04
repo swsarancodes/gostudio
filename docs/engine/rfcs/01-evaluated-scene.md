@@ -1,9 +1,9 @@
 # RFC 01: `EvaluatedScene`
 
-Status: draft, version 0. Module: `pm_protocol::scene`. Gates Phase 1;
-freezes when Phase 1 starts. Producer: `pm-eval` and `pm-geom3d` (Model and
-evaluation lane, 3D lane for worlds). Consumers: `pm-render`, `pm-blender`,
-`pm-cli parity`, agent `get_3d_scene`.
+Status: draft, version 0. Module: `gs_protocol::scene`. Gates Phase 1;
+freezes when Phase 1 starts. Producer: `gs-eval` and `gs-geom3d` (Model and
+evaluation lane, 3D lane for worlds). Consumers: `gs-render`, `gs-blender`,
+`gs-cli parity`, agent `get_3d_scene`.
 
 ## Purpose
 
@@ -14,7 +14,7 @@ the scene is a value: two evaluations of the same inputs are equal, natively
 and in WASM (the determinism bar, section 2).
 
 Inside an engine the scene is passed by reference. It crosses a process
-boundary only for parity runs, `pm-cli`, and agent inspection, through
+boundary only for parity runs, `gs-cli`, and agent inspection, through
 `Request::Evaluate` → `Response::Scene`.
 
 ## Types
@@ -38,7 +38,7 @@ boundary only for parity runs, `pm-cli`, and agent inspection, through
 Geometry-heavy payloads (vector paths, text runs, glyph outlines, meshes,
 BVHs) are not in the scene. Layers carry a `content_key` (vector content,
 path masks) or a `geometry_key` (generated meshes) that hashes the evaluated
-geometry; `pm-render` fetches the geometry from `pm-eval` and `pm-geom3d`
+geometry; `gs-render` fetches the geometry from `gs-eval` and `gs-geom3d`
 caches in the same process. This keeps the scene small enough to compare,
 hash, and send, and makes content keys the render cache's geometry input
 (section 8, content keys).
@@ -59,7 +59,7 @@ Checked by `EvaluatedScene::validate`:
 7. Per world: at most 512 models, 16 lights, and 4 shadow-casting lights,
    not counting embedded glTF punctual lights (section 3, "may be raised,
    never lowered"). `casts_shadow` means the light casts in this render:
-   `pm-eval` resolves "the first 4 shadow lights in layer order" before the
+   `gs-eval` resolves "the first 4 shadow lights in layer order" before the
    scene is built. A composition over a limit does not produce an invalid
    scene; evaluation reports the failure and the 3D render fails, as today.
 8. **Depth sets and ordering are separate computations** (section 27,
@@ -74,7 +74,7 @@ Checked by `EvaluatedScene::validate`:
    rule of RFC 09). Inside an engine the scene is passed by reference and
    this rule does not apply.
 
-Not checkable from the scene alone, and owned by `pm-eval`'s tests and the
+Not checkable from the scene alone, and owned by `gs-eval`'s tests and the
 parity corpus: depth-set membership rules (inactive, hidden, lights,
 cameras, and plain group headers do not end a set; opacity ≤ 0.001 and solo
 exclusion), ordering by camera depth of the object origin with lights and
@@ -93,7 +93,7 @@ today's centered offsets exactly (tested against `compositor.ts`).
 Version 0 until Phase 1 starts, then 1. The scene is the largest message on
 the wire (the sample is 3.6 KB); new layer kinds, sources, or 3D features
 are new enum variants, which old readers cannot read, so each is a version
-bump after the freeze. `pm-cli parity` pins the scene version it compares.
+bump after the freeze. `gs-cli parity` pins the scene version it compares.
 
 ## What Phase 0 must confirm
 
@@ -115,22 +115,22 @@ bump after the freeze. `pm-cli parity` pins the scene version it compares.
 ## Open questions
 
 1. Whether `LayerSource::Vector` should carry evaluated geometry inline for
-   cross-process consumers (`pm-cli parity` could then diff geometry without
-   a second request). Current answer: no; parity asks `pm-eval` directly.
+   cross-process consumers (`gs-cli parity` could then diff geometry without
+   a second request). Current answer: no; parity asks `gs-eval` directly.
 2. The exact 2.5D representation: a 4×4 matrix per layer plus the group id,
    or the group's camera and each layer's plane. S5 and the 2.5D port decide.
 3. Whether extension-layer and shader-layer uniforms should be resolved to
    GLSL binding values here (including today's quirk that `vec2`, `vec4`,
-   and `int` uniforms stay 0, section 11) or in `pm-render`. Current answer:
-   `pm-render`, from the definition snapshot (contract 10).
+   and `int` uniforms stay 0, section 11) or in `gs-render`. Current answer:
+   `gs-render`, from the definition snapshot (contract 10).
 4. Scene diffs: whether the interactive engine wants a per-layer change set
    between consecutive scenes instead of whole scenes. Not needed for the
-   contract; an implementation detail of `pm-render` caching.
+   contract; an implementation detail of `gs-render` caching.
 5. Non-finite evaluated values. Expressions and some legacy math can yield
    NaN or infinity today, and the compositor's uniform upload
    (`legacy/gl/compositor.ts:391`) has no finiteness check. The wire rejects
-   them (invariant 9), so a scene sent to `pm-cli`, parity runs, or
-   `get_3d_scene` must map them first. Whether `pm-eval` maps them where
+   them (invariant 9), so a scene sent to `gs-cli`, parity runs, or
+   `get_3d_scene` must map them first. Whether `gs-eval` maps them where
    they arise, matching legacy's observable result per field (measured, not
    assumed), or reports them as per-layer failures, is decided with the
    dual-answer harness in Phase 1.

@@ -2,18 +2,18 @@
 //! kernel's own thread, so a command never waits on the main thread's turn.
 //! Viewer tools ask their text questions through [`query`], which keeps one
 //! mirror per project and feeds its engine the fonts a question lacks.
-use pm_kernel::text_host::{SharedTextHost, TextHost};
-use pm_kernel::{Published, QueryContext, QueryError, QueryMirror};
-use pm_render::text::host::RenderFonts;
-use pm_text::host::BrokerResolver;
+use gs_kernel::text_host::{SharedTextHost, TextHost};
+use gs_kernel::{Published, QueryContext, QueryError, QueryMirror};
+use gs_render::text::host::RenderFonts;
+use gs_text::host::BrokerResolver;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 struct RegistryText(RenderFonts);
 impl TextHost for RegistryText {
-    fn measure(&self) -> Box<dyn pm_eval::text_geom::TextMeasure> {
-        Box::new(pm_eval::text_measure::CompatMeasure::new(
+    fn measure(&self) -> Box<dyn gs_eval::text_geom::TextMeasure> {
+        Box::new(gs_eval::text_measure::CompatMeasure::new(
             BrokerResolver::new(self.0.broker.clone(), self.0.health.clone()),
         ))
     }
@@ -106,8 +106,8 @@ fn fill(q: &mut QueryContext) -> bool {
 /// extension measuring in it measures what it always measured (a
 /// typewriter caret placed from such a measurement lands where it always
 /// landed). Off main only: it waits on the registry.
-pub fn page_faces(wanted: &[(String, u16, bool)]) -> Vec<pm_compat_host::PageFace> {
-    use pm_text::font::{FontDesc, FontResolver};
+pub fn page_faces(wanted: &[(String, u16, bool)]) -> Vec<gs_compat_host::PageFace> {
+    use gs_text::font::{FontDesc, FontResolver};
     let Some(fonts) = FONTS.get() else {
         return vec![];
     };
@@ -123,8 +123,8 @@ pub fn page_faces(wanted: &[(String, u16, bool)]) -> Vec<pm_compat_host::PageFac
             let id = resolver.family(family, &desc)?;
             let face = resolver.face(id);
 
-            let bytes = pm_text::subset::whole_face(face.data.as_slice(), face.index).ok()?;
-            Some(pm_compat_host::PageFace {
+            let bytes = gs_text::subset::whole_face(face.data.as_slice(), face.index).ok()?;
+            Some(gs_compat_host::PageFace {
                 family: family.clone(),
                 weight: *weight,
                 italic: *italic,

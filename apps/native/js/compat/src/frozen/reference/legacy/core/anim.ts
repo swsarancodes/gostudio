@@ -9,24 +9,24 @@ import { compileExpression } from './expression';
 import { temporalKeys, temporalValue, temporalEvaluate } from './temporal-bridge';
 import { applyUnitCurve } from '../../core/anim/temporal-ease';
 
-export function install(PM: PMRegistry): void {
-const Ease = PM.Ease, clamp = PM.clamp;
+export function install(GS: PMRegistry): void {
+const Ease = GS.Ease, clamp = GS.clamp;
 let defaultHandles: any = { eo: [.33, 0], ei: [.67, 1] };
 try { defaultHandles = Ease.handles('power') || defaultHandles; } catch (e) { }
 
 let version = 0;
 let parentIndexes = new WeakMap<object, any>();
 let staticTransforms = new WeakMap<object, { values: any[]; matrix: number[] }>();
-PM.touch = () => {
-  PM._scene3dRevision=(PM._scene3dRevision || 0)+1;
+GS.touch = () => {
+  GS._scene3dRevision=(GS._scene3dRevision || 0)+1;
   version++;
-  PM.ProjectIndex?.invalidateKeyframes?.();
+  GS.ProjectIndex?.invalidateKeyframes?.();
   /* hierarchy memos must never outlive an edit */
   woMemo.clear(); wmMemo.clear(); lmMemo.clear(); groupSpaceMemo.clear(); memoT = null;
   parentIndexes = new WeakMap();
   staticTransforms = new WeakMap();
 };
-PM.animVersion = () => version;
+GS.animVersion = () => version;
 let memoT: any = null;
 const woMemo = new Map(), wmMemo = new Map(), lmMemo = new Map(), groupSpaceMemo = new Map();
 
@@ -77,11 +77,11 @@ function evalKfs(kf: any, t: any, interpolateColor = false) {
   } catch (e) { /* a broken easing implementation must not poison evaluation */ }
   return mix(u);
 }
-PM.evalKfs = evalKfs;
-PM.resolveContent = (layer: any, time = PM.time) => resolveContent(PM, layer, time);
+GS.evalKfs = evalKfs;
+GS.resolveContent = (layer: any, time = GS.time) => resolveContent(GS, layer, time);
 
 /** Normalize persisted keyframes without discarding extension-owned fields. */
-PM.normalizeKeyframes = (raw: any, fallbackValue: any, _fps?: any, minTime = 0) => {
+GS.normalizeKeyframes = (raw: any, fallbackValue: any, _fps?: any, minTime = 0) => {
   const expected = typeof fallbackValue;
   const validValue = (value: any) => {
     if (expected === 'number') return typeof value === 'number' && Number.isFinite(value);
@@ -99,7 +99,7 @@ PM.normalizeKeyframes = (raw: any, fallbackValue: any, _fps?: any, minTime = 0) 
     .map(({ key, index, time }: any) => ({
       ...key,
       t: time === 0 ? 0 : time,
-      i: (typeof key.i === 'string' && key.i) || PM.uid('k'),
+      i: (typeof key.i === 'string' && key.i) || GS.uid('k'),
       eo: pair(key.eo, pair(defaultHandles.eo, [.33, 0])),
       ei: pair(key.ei, pair(defaultHandles.ei, [.67, 1])),
       hold: key.hold === true,
@@ -112,7 +112,7 @@ PM.normalizeKeyframes = (raw: any, fallbackValue: any, _fps?: any, minTime = 0) 
     const previous = collapsed[collapsed.length - 1];
     const clean = { ...key };
     delete clean.__order;
-    if (ids.has(clean.i)) clean.i = PM.uid('k');
+    if (ids.has(clean.i)) clean.i = GS.uid('k');
     ids.add(clean.i);
     if (previous && Math.abs(previous.t - clean.t) <= 1e-6) {
       ids.delete(previous.i);
@@ -124,8 +124,8 @@ PM.normalizeKeyframes = (raw: any, fallbackValue: any, _fps?: any, minTime = 0) 
 };
 
 /* ── expressions ───────────────────────────────────────── */
-PM.exprCache = new Map();
-PM.expressionErrors = new WeakMap();
+GS.exprCache = new Map();
+GS.expressionErrors = new WeakMap();
 const EXPR_CACHE_MAX = 256;
 // Layer identity and source revision invalidate this non-serializable timing
 // cache on edits, undo, and project reload; playback reuses it across axes.
@@ -152,7 +152,7 @@ function motionPathValue(comp: any, layerId: string, channel: string, progress: 
 }
 
 function compile(src: any) {
-  let c = PM.exprCache.get(src);
+  let c = GS.exprCache.get(src);
   if (c !== undefined) return c;
   const parsed = compileExpression(src);
   c = parsed ? {
@@ -164,17 +164,17 @@ function compile(src: any) {
         sample: (layerId, channel, localTime) => {
           if (!Number.isFinite(localTime)) throw new Error('Sample time must be finite');
           const sourceLayer = (comp.layers as any[])?.find(item => item.id === layerId);
-          const source = sourceLayer && PM.findProp(sourceLayer, channel);
+          const source = sourceLayer && GS.findProp(sourceLayer, channel);
           if (!source) throw new Error('Sampled channel is unavailable');
           return source.kf?.length ? evalKfs(source.kf, localTime) : source.v;
         },
       }),
   } : null;
-  if (PM.exprCache.size >= EXPR_CACHE_MAX) PM.exprCache.delete(PM.exprCache.keys().next().value);
-  PM.exprCache.set(src, c);
+  if (GS.exprCache.size >= EXPR_CACHE_MAX) GS.exprCache.delete(GS.exprCache.keys().next().value);
+  GS.exprCache.set(src, c);
   return c;
 }
-PM.compileExpr = compile;
+GS.compileExpr = compile;
 
 /* ── channel evaluation ────────────────────────────────── */
 function evalProp(prop: any, tLocal: any, ctx: any) {
@@ -187,50 +187,50 @@ function evalProp(prop: any, tLocal: any, ctx: any) {
       try {
         const r = c.f(tLocal, ctx.T, ctx.fps, v, ctx.layer, ctx.comp, ctx.param, ctx.key,
           c.needsIdx ? indexOfLayer(ctx.comp, ctx.layer) : 0);
-        if ((typeof r === 'number' && isFinite(r)) || typeof r === 'string' || typeof r === 'boolean') { v = r; PM.expressionErrors.delete(prop); }
-        else PM.expressionErrors.set(prop,'Expression did not return a finite value.');
-      } catch (e) { PM.expressionErrors.set(prop, e instanceof Error ? e.message : 'Expression failed.'); }
-    } else PM.expressionErrors.set(prop,'Expression syntax is invalid.');
+        if ((typeof r === 'number' && isFinite(r)) || typeof r === 'string' || typeof r === 'boolean') { v = r; GS.expressionErrors.delete(prop); }
+        else GS.expressionErrors.set(prop,'Expression did not return a finite value.');
+      } catch (e) { GS.expressionErrors.set(prop, e instanceof Error ? e.message : 'Expression failed.'); }
+    } else GS.expressionErrors.set(prop,'Expression syntax is invalid.');
   } else {
-    PM.expressionErrors.delete(prop);
+    GS.expressionErrors.delete(prop);
   }
   return v;
 }
 
 const paramGet = (name: any) => {
-  const comp = PM.curComp();
+  const comp = GS.curComp();
   const p = comp.params && comp.params[name];
   return p ? p.value : 0;
 };
 
 /** Evaluate one channel of a layer at global time T (seconds). */
-PM.ev = (L: any, key: any, T: any) => {
+GS.ev = (L: any, key: any, T: any) => {
   const prop = L.p[key];
   if (!prop) return 0;
   const tl = T - L.from;
   if (!prop.expr) {
-    PM.expressionErrors.delete(prop);
+    GS.expressionErrors.delete(prop);
     return prop.kf?.length ? evalKfs(prop.kf, tl, key === 'c.color' || key === 'c.strokeColor') : prop.v;
   }
-  const comp = PM.curComp();
+  const comp = GS.curComp();
   return evalProp(prop, tl, {
-    T, fps: comp.fps || PM.proj.fps, layer: L, comp, param: paramGet, key,
+    T, fps: comp.fps || GS.proj.fps, layer: L, comp, param: paramGet, key,
   });
 };
 /** Evaluate an effect / uniform param (also layer-local). */
-PM.evP = (L: any, prop: any, T: any, key: any) => {
+GS.evP = (L: any, prop: any, T: any, key: any) => {
   if (!prop || typeof prop !== 'object') return null;
   if (!prop.expr) {
-    PM.expressionErrors.delete(prop);
+    GS.expressionErrors.delete(prop);
     return prop.kf?.length ? evalKfs(prop.kf, T - L.from, key === 'c.color' || key === 'c.strokeColor') : prop.v;
   }
-  const comp = PM.curComp();
+  const comp = GS.curComp();
   return evalProp(prop, T - L.from, {
-    T, fps: comp.fps || PM.proj.fps, layer: L, comp, param: paramGet, key,
+    T, fps: comp.fps || GS.proj.fps, layer: L, comp, param: paramGet, key,
   });
 };
 
-PM.active = (L: any, T: any) => {
+GS.active = (L: any, T: any) => {
   const start = Number(L?.from), duration = Number(L?.dur), time = Number(T);
   if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(time)) return false;
   // Most layers in a long edit are outside the visible frame. Reject them
@@ -240,12 +240,12 @@ PM.active = (L: any, T: any) => {
     if (time < start - 1e-6) return false;
     const end = start + duration;
     if (time >= end - 1e-6) {
-      const compEnd = Number(PM.curComp()?.dur);
+      const compEnd = Number(GS.curComp()?.dur);
       if (!(Number.isFinite(compEnd) && Math.abs(time - compEnd) <= 1e-6 && Math.abs(end - compEnd) <= 1e-6)) return false;
     }
   }
-  if (!(isProperty(L.on) ? PM.evP(L, L.on, T, 'l.on') : L.on)) return false;
-  if (L.group && PM.groupAncestors?.(L).some((group: any) => !(isProperty(group.on) ? PM.evP(group, group.on, T, 'l.on') : group.on))) return false;
+  if (!(isProperty(L.on) ? GS.evP(L, L.on, T, 'l.on') : L.on)) return false;
+  if (L.group && GS.groupAncestors?.(L).some((group: any) => !(isProperty(group.on) ? GS.evP(group, group.on, T, 'l.on') : group.on))) return false;
   return true;
 };
 
@@ -257,10 +257,10 @@ function mul(m: any, n: any) {
     m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
   ];
 }
-PM.mul = mul;
+GS.mul = mul;
 
 const transformChannels = ['position.x', 'position.y', 'anchor.x', 'anchor.y', 'scale.x', 'scale.y', 'rotation', 'skew'];
-PM.localMatrix = (L: any, T: any) => {
+GS.localMatrix = (L: any, T: any) => {
   if (Object.is(memoT, T)) { const cached = lmMemo.get(L); if (cached) return cached; }
   const previous = staticTransforms.get(L);
   let isStatic = true, unchanged = !!previous;
@@ -276,11 +276,11 @@ PM.localMatrix = (L: any, T: any) => {
     if (Object.is(memoT, T)) lmMemo.set(L, previous!.matrix);
     return previous!.matrix;
   }
-  const px = PM.ev(L, 'position.x', T), py = PM.ev(L, 'position.y', T);
-  const ax = PM.ev(L, 'anchor.x', T), ay = PM.ev(L, 'anchor.y', T);
-  const sx = PM.ev(L, 'scale.x', T) / 100, sy = PM.ev(L, 'scale.y', T) / 100;
-  const r = PM.ev(L, 'rotation', T) * Math.PI / 180;
-  const sk = Math.tan(PM.ev(L, 'skew', T) * Math.PI / 180);
+  const px = GS.ev(L, 'position.x', T), py = GS.ev(L, 'position.y', T);
+  const ax = GS.ev(L, 'anchor.x', T), ay = GS.ev(L, 'anchor.y', T);
+  const sx = GS.ev(L, 'scale.x', T) / 100, sy = GS.ev(L, 'scale.y', T) / 100;
+  const r = GS.ev(L, 'rotation', T) * Math.PI / 180;
+  const sk = Math.tan(GS.ev(L, 'skew', T) * Math.PI / 180);
   const c = Math.cos(r), s = Math.sin(r);
   // Compose the affine transform directly, without three intermediate matrices per layer.
   const a=c*sx,b=s*sx,cc=(c*sk-s)*sy,d=(s*sk+c)*sy;
@@ -294,11 +294,11 @@ PM.localMatrix = (L: any, T: any) => {
 /* Cycle-safe parenting with per-timestamp memoization. Each query climbs the
    parent chain, stopping at any cached ancestor, then caches the cumulative
    result for EVERY node on the way back down — so a hierarchy costs one walk
-   per frame total, not one walk per layer per frame. PM.touch() invalidates. */
+   per frame total, not one walk per layer per frame. GS.touch() invalidates. */
 const parentOf = (L: any) => {
   if (!L?.parent) return null;
-  const comp = PM.curComp();
-  if (!comp || typeof comp !== 'object') return PM.L(L.parent);
+  const comp = GS.curComp();
+  if (!comp || typeof comp !== 'object') return GS.L(L.parent);
   const layers = Array.isArray(comp.layers) ? comp.layers : [];
   let cached = parentIndexes.get(comp);
   if (!cached || cached.layers !== layers || cached.length !== layers.length) {
@@ -330,14 +330,14 @@ const indexOfLayer = (comp: any, layer: any) => {
 };
 
 /** Start a fresh evaluation window (called by the compositor per frame). */
-PM.beginEval = (T: any) => {
+GS.beginEval = (T: any) => {
   if (!Object.is(memoT, T)) { woMemo.clear(); wmMemo.clear(); lmMemo.clear(); groupSpaceMemo.clear(); }
   memoT = T;
 };
 
 /** Compose group transforms once, even when several members share a parent rig.
  * Group membership changes the surrounding coordinate space, never the parent link. */
-PM.transformParentMatrix = (L: any, T: any, parent = parentOf(L)) => {
+GS.transformParentMatrix = (L: any, T: any, parent = parentOf(L)) => {
   const groups = new Set<string>();
   let matrix = [1,0,0,1,0,0];
   const appendParents = (layer: any, firstParent = parentOf(layer)) => {
@@ -345,14 +345,14 @@ PM.transformParentMatrix = (L: any, T: any, parent = parentOf(L)) => {
     for (let cur = firstParent; cur && !seen.has(cur) && chain.length < 256; cur = parentOf(cur)) {
       seen.add(cur); chain.push(cur); appendGroups(cur);
     }
-    for (let i = chain.length - 1; i >= 0; i--) matrix = mul(matrix, PM.localMatrix(chain[i], T));
+    for (let i = chain.length - 1; i >= 0; i--) matrix = mul(matrix, GS.localMatrix(chain[i], T));
   };
   const appendGroups = (layer: any) => {
-    for (const group of (PM.groupAncestors?.(layer) || []).slice().reverse()) {
+    for (const group of (GS.groupAncestors?.(layer) || []).slice().reverse()) {
       if (groups.has(group.id)) continue;
       groups.add(group.id);
       appendParents(group);
-      matrix = mul(matrix, PM.localMatrix(group, T));
+      matrix = mul(matrix, GS.localMatrix(group, T));
     }
   };
   appendGroups(L);
@@ -360,15 +360,15 @@ PM.transformParentMatrix = (L: any, T: any, parent = parentOf(L)) => {
   return matrix;
 };
 
-PM.worldMatrix = (L: any, T: any) => {
+GS.worldMatrix = (L: any, T: any) => {
   if (Object.is(memoT, T)) { const c = wmMemo.get(L); if (c) return c; }
   if (!L.parent && !L.group) {
-    const matrix = PM.localMatrix(L, T);
+    const matrix = GS.localMatrix(L, T);
     if (Object.is(memoT, T)) wmMemo.set(L, matrix);
     return matrix;
   }
   if (!L.parent && L.group && Object.is(memoT, T)) {
-    const groups = PM.groupAncestors?.(L) || [];
+    const groups = GS.groupAncestors?.(L) || [];
     // Ordinary nested groups share one surrounding space across all siblings.
     // Parent rigs and incomplete/cyclic memberships retain the general path.
     if (groups.length && !groups[groups.length - 1].group && groups.every((group: any) => !group.parent)) {
@@ -379,10 +379,10 @@ PM.worldMatrix = (L: any, T: any) => {
       }
       space ||= [1,0,0,1,0,0];
       for (let i = start; i >= 0; i--) {
-        space = mul(space, PM.localMatrix(groups[i], T));
+        space = mul(space, GS.localMatrix(groups[i], T));
         groupSpaceMemo.set(groups[i], space);
       }
-      const matrix = mul(space, PM.localMatrix(L, T));
+      const matrix = mul(space, GS.localMatrix(L, T));
       wmMemo.set(L, matrix);
       return matrix;
     }
@@ -396,34 +396,34 @@ PM.worldMatrix = (L: any, T: any) => {
     cur = parentOf(cur);
   }
   if (chain.some(layer => layer.group)) {
-    const matrix = mul(PM.transformParentMatrix(L, T), PM.localMatrix(L, T));
+    const matrix = mul(GS.transformParentMatrix(L, T), GS.localMatrix(L, T));
     if (Object.is(memoT, T)) wmMemo.set(L, matrix);
     return matrix;
   }
   /* fold from the topmost ancestor down to L */
   let m, i0;
   if (hit !== false) { m = hit; i0 = chain.length - 2; }
-  else { m = PM.localMatrix(chain[chain.length - 1], T); i0 = chain.length - 2; }
+  else { m = GS.localMatrix(chain[chain.length - 1], T); i0 = chain.length - 2; }
   for (let i = i0; i >= 0; i--) {
-    m = mul(m, PM.localMatrix(chain[i], T));
+    m = mul(m, GS.localMatrix(chain[i], T));
     if (Object.is(memoT, T) && i > 0) wmMemo.set(chain[i], m);
   }
   if (Object.is(memoT, T)) wmMemo.set(L, m);
   return m;
 };
 
-PM.worldOpacity = (L: any, T: any) => (PM.groupAncestors?.(L) || []).reduce((opacity: number, group: any) => opacity * clamp(PM.ev(group, 'opacity', T) / 100, 0, 1), clamp(PM.ev(L, 'opacity', T) / 100, 0, 1));
+GS.worldOpacity = (L: any, T: any) => (GS.groupAncestors?.(L) || []).reduce((opacity: number, group: any) => opacity * clamp(GS.ev(group, 'opacity', T) / 100, 0, 1), clamp(GS.ev(L, 'opacity', T) / 100, 0, 1));
 
 /* True when assigning parentId to L would create a parenting or group-space cycle. */
-PM.wouldCycle = (L: any, parentId: any) => {
+GS.wouldCycle = (L: any, parentId: any) => {
   if (!parentId) return false;
   if (parentId === L.id) return true;
-  if ((PM.groupAncestors?.(L) || []).some((group: any) => group.id === parentId)) return true;
-  let cur = PM.L(parentId), guard = 0;
+  if ((GS.groupAncestors?.(L) || []).some((group: any) => group.id === parentId)) return true;
+  let cur = GS.L(parentId), guard = 0;
   while (cur && guard++ < 256) {
     if (cur.id === L.id) return true;
-    if (L.type === 'group' && (PM.groupAncestors?.(cur) || []).some((group: any) => group.id === L.id)) return true;
-    cur = cur.parent ? PM.L(cur.parent) : null;
+    if (L.type === 'group' && (GS.groupAncestors?.(cur) || []).some((group: any) => group.id === L.id)) return true;
+    cur = cur.parent ? GS.L(cur.parent) : null;
   }
   return false;
 };
@@ -431,26 +431,26 @@ PM.wouldCycle = (L: any, parentId: any) => {
 /* ── keyframe operations ───────────────────────────────── */
 const sortKf = (p: any) => p.kf.sort((a: any, b: any) => a.t - b.t);
 
-PM.setKey = (L: any, key: any, T: any, value: any, ease: any) => {
+GS.setKey = (L: any, key: any, T: any, value: any, ease: any) => {
   const p = L.p[key] || (L.fxProp && L.fxProp[key]);
   if (!p) return null;
-  return PM.setKeyOn(p, T - L.from, value, ease, PM.proj.fps);
+  return GS.setKeyOn(p, T - L.from, value, ease, GS.proj.fps);
 };
 const setKeyOn = (p: any, tLocal: any, value: any, ease: any = 'linear', fps: any = 30, prepare = true) => {
   if (!p || typeof p !== 'object') return null;
   p.kf = Array.isArray(p.kf) ? p.kf : [];
   const safeFps = Number.isFinite(Number(fps)) && Number(fps) > 0 ? Number(fps) : 30;
-  const t = Math.max(0, PM.snapF(Number.isFinite(Number(tLocal)) ? Number(tLocal) : 0, safeFps));
+  const t = Math.max(0, GS.snapF(Number.isFinite(Number(tLocal)) ? Number(tLocal) : 0, safeFps));
   let k = p.kf.find((k: any) => Math.abs(k.t - t) < .5 / safeFps);
   if (k) { k.v = value; }
-  else { k = PM.KF(t, value, ease); p.kf.push(k); sortKf(p); }
+  else { k = GS.KF(t, value, ease); p.kf.push(k); sortKf(p); }
   if (prepare) temporalKeys(p.kf);
-  PM.touch();
+  GS.touch();
   return k;
 };
-PM.setKeyOn = setKeyOn;
+GS.setKeyOn = setKeyOn;
 /** Convert presets only after every key has its final segment duration/value. */
-PM.setKeysOn = (p: any, points: any[], fps: any = 30) => {
+GS.setKeysOn = (p: any, points: any[], fps: any = 30) => {
   const edits = new Map<any, any>();
   for (const point of points) {
     const key = setKeyOn(p, point.t, point.v, point.ease || 'linear', fps, false);
@@ -465,9 +465,9 @@ PM.setKeysOn = (p: any, points: any[], fps: any = 30) => {
     if (typeof key.v === 'number') applyUnitCurve(p.kf, index, [eo[0], eo[1], ei[0], ei[1]]);
     else { key.eo = [...eo]; key.ei = [...ei]; }
   });
-  PM.touch();
+  GS.touch();
 };
-PM.removeKey = (p: any, k: any) => {
+GS.removeKey = (p: any, k: any) => {
   if (!k) return;
   const remaining = p.kf.filter((x: any) => x !== k && x.i !== k.i);
   // A single remaining key evaluates to its value everywhere. Keep that value
@@ -477,51 +477,51 @@ PM.removeKey = (p: any, k: any) => {
   // Legacy ease accessors resolve neighbours from the array they were built
   // for; rebind them so the surviving keys see their new neighbours.
   temporalKeys(p.kf);
-  PM.touch();
+  GS.touch();
 };
-PM.hasKeyAt = (L: any, p: any, T: any) => p.kf.find((k: any) => Math.abs(k.t - (T - L.from)) < .5 / PM.proj.fps) || null;
+GS.hasKeyAt = (L: any, p: any, T: any) => p.kf.find((k: any) => Math.abs(k.t - (T - L.from)) < .5 / GS.proj.fps) || null;
 
-PM.toggleStopwatch = (L: any, key: any, T: any) => {
+GS.toggleStopwatch = (L: any, key: any, T: any) => {
   const p = L.p[key]; if (!p) return;
-  if (p.kf.length) { p.v = PM.ev(L, key, T); p.kf = []; }
-  else PM.setKeyOn(p, T - L.from, p.v, 'linear', PM.proj.fps);
-  PM.touch(); PM.invalidate();
+  if (p.kf.length) { p.v = GS.ev(L, key, T); p.kf = []; }
+  else GS.setKeyOn(p, T - L.from, p.v, 'linear', GS.proj.fps);
+  GS.touch(); GS.invalidate();
 };
 
-PM.applyEaseTo = (keys: any, name: any) => {
+GS.applyEaseTo = (keys: any, name: any) => {
   const selected=new Set(keys);
-  for(const layer of PM.ProjectIndex?.allLayers?.() || PM.proj?.layers || [])for(const {prop} of PM.allProps(layer))if(prop.kf.some((key:any)=>selected.has(key)))temporalKeys(prop.kf);
+  for(const layer of GS.ProjectIndex?.allLayers?.() || GS.proj?.layers || [])for(const {prop} of GS.allProps(layer))if(prop.kf.some((key:any)=>selected.has(key)))temporalKeys(prop.kf);
   const { eo, ei } = Ease.handles(name);
   keys.forEach((k: any) => { k.eo = [...eo]; k.ei = [...ei]; k.hold = name === 'hold'; });
-  PM.touch();
+  GS.touch();
 };
 
 /** Build an animation from a spec: [{t, v, ease}] in layer-local seconds. */
-PM.animate = (L: any, key: any, points: any, opt: any = {}) => {
+GS.animate = (L: any, key: any, points: any, opt: any = {}) => {
   const p = L.p[key] || (opt.prop || null);
   if (!p) return false;
   if (!opt.keep) p.kf = [];
-  PM.setKeysOn(p, points.map((pt: any) => ({ ...pt, ease: pt.ease || opt.ease || 'linear' })), PM.proj.fps);
-  PM.touch();
+  GS.setKeysOn(p, points.map((pt: any) => ({ ...pt, ease: pt.ease || opt.ease || 'linear' })), GS.proj.fps);
+  GS.touch();
   return true;
 };
 
 /* Collect every animatable prop of a layer (transform + effects + masks + shader uniforms). */
-PM.allProps = (L: any) => {
+GS.allProps = (L: any) => {
   const out = [];
-  for (const k in L.p || {}) out.push({ key: k, prop: L.p[k], label: PM.CH[k] ? PM.CH[k].label : k, group: 'Transform' });
+  for (const k in L.p || {}) out.push({ key: k, prop: L.p[k], label: GS.CH[k] ? GS.CH[k].label : k, group: 'Transform' });
   for (const [key, prop] of Object.entries(L.d || {})) {
     if (canAnimateContent(L, key) && isProperty(prop)) out.push({ key: 'c.' + key, prop, label: contentLabel(key), group: 'Content' });
   }
   for (const key of ['blend', 'mblur', 'matteMode']) if (isProperty(L[key])) out.push({ key: 'l.' + key, prop: L[key], label: key === 'blend' ? 'Blend mode' : 'Motion blur', group: 'Layer' });
-  (L.fx || []).forEach((fx: any) => { const group = fx.name || PM.effectDef?.(fx)?.label || PM.FX?.[fx.type]?.label || PM.Kernel?.effects?.get?.(fx.type)?.label || fx.type; if (isProperty(fx.on)) out.push({ key: fx.id + '.$enabled', prop: fx.on, label: 'Enabled', group }); for (const k in fx.p || {}) out.push({ key: fx.id + '.' + k, prop: fx.p[k], label: k, group }); });
+  (L.fx || []).forEach((fx: any) => { const group = fx.name || GS.effectDef?.(fx)?.label || GS.FX?.[fx.type]?.label || GS.Kernel?.effects?.get?.(fx.type)?.label || fx.type; if (isProperty(fx.on)) out.push({ key: fx.id + '.$enabled', prop: fx.on, label: 'Enabled', group }); for (const k in fx.p || {}) out.push({ key: fx.id + '.' + k, prop: fx.p[k], label: k, group }); });
   (L.masks || []).forEach((m: any, i: any) => {
     for (const key of ['shape', 'mode', 'on']) if (isProperty(m[key])) out.push({ key: `m.${m.id}.${key}`, prop: m[key], label: key, group: 'Mask ' + (i + 1) });
     for (const k in m.p) out.push({ key: 'm.' + m.id + '.' + k, prop: m.p[k], label: k, group: 'Mask ' + (i + 1) });
   });
   if (L.type === 'shader') for (const k in L.d?.uniforms || {}) out.push({ key: 'u.' + k, prop: L.d.uniforms[k], label: k, group: 'Shader' });
   if (L.type === 'extension') {
-    const definition = PM.layerDefinition?.(L.d?.definition);
+    const definition = GS.layerDefinition?.(L.d?.definition);
     const labels = new Map((definition?.params || []).map((item: any) => [item.k, item.label]));
     for (const k in L.d?.params || {}) out.push({ key: 'x.' + k, prop: L.d.params[k], label: labels.get(k) || k, group: definition?.label || 'Extension' });
   }
@@ -533,7 +533,7 @@ PM.allProps = (L: any) => {
   out.push(...sceneProperties(L));
   return out;
 };
-PM.findProp = (L: any, key: any) => {
+GS.findProp = (L: any, key: any) => {
   if (/^(?:m\.[^.]+$|(?:o|light|camera|environment)\.)/.test(key)) return sceneProperties(L).find(p=>p.key===key)?.prop ?? null;
   if (/^(g|mp|ta|ts)\./.test(key)) return structuredProperties(L).find(p=>p.key===key)?.prop ?? null;
   if (L.p?.[key]) return L.p[key];

@@ -153,11 +153,11 @@ pub(crate) struct A11y {
     /// At the end of the frame, we re-call [`Self::sync_active_flag`] to
     /// determine whether we should actually send the finished [`TreeUpdate`].
     active_this_frame: bool,
-    /// Powermove P-A11Y-CACHE: whether the last drawn frame built a tree. Its
+    /// goStudio P-A11Y-CACHE: whether the last drawn frame built a tree. Its
     /// nodes are what a reused cached view replays; without them (the first
     /// frame after activation) every cached view renders.
     built_last_draw: bool,
-    /// Powermove P-A11Y-CACHE: whether the adapter holds the last tree built,
+    /// goStudio P-A11Y-CACHE: whether the adapter holds the last tree built,
     /// so the next update can carry only changed nodes. Cleared when assistive
     /// technology (re)activates, since the adapter then starts from its
     /// initial tree.
@@ -257,7 +257,7 @@ impl A11y {
     }
 
     /// Whether this frame's tree can't come from the last frame's nodes, so
-    /// cached views must render rather than replay (Powermove P-A11Y-CACHE).
+    /// cached views must render rather than replay (goStudio P-A11Y-CACHE).
     pub(crate) fn rebuilding(&self) -> bool {
         self.active_this_frame && !self.built_last_draw
     }
@@ -268,7 +268,7 @@ impl A11y {
         self.nodes.all_nodes.len()
     }
 
-    /// Powermove P-A11Y-CACHE: a cached view (or deferred draw) whose prepaint
+    /// goStudio P-A11Y-CACHE: a cached view (or deferred draw) whose prepaint
     /// is reused replays the nodes it built last frame, unchanged, under the
     /// current parent, with their bounds, focus registrations and action
     /// listeners, instead of rendering again to rebuild them.
@@ -492,7 +492,7 @@ impl A11y {
 pub struct A11ySubtreeBuilder<'a> {
     parent_id: NodeId,
     nodes: &'a mut A11yNodeBuilder,
-    // Powermove P-A11Y-SYNTHETIC: window bounds of synthetic children, so the
+    // goStudio P-A11Y-SYNTHETIC: window bounds of synthetic children, so the
     // built-in Click lands on them as it does on elements.
     node_bounds: &'a mut FxHashMap<NodeId, Bounds<Pixels>>,
     scale: f32,
@@ -596,7 +596,7 @@ pub(crate) struct A11yNodeBuilder {
     /// This is the exact type required by accesskit, so we can't just make it a
     /// `HashMap<NodeId, Node>` to remove the need for `seen_ids`
     all_nodes: Vec<(NodeId, accesskit::Node)>,
-    /// Per `all_nodes` entry (Powermove P-A11Y-CACHE): its depth and whether
+    /// Per `all_nodes` entry (goStudio P-A11Y-CACHE): its depth and whether
     /// this frame built it. A replayed range's shallowest entries are the
     /// children of the node it sits under.
     meta: Vec<EntryMeta>,

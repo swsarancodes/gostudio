@@ -1,16 +1,16 @@
 use crate::view::{array, text};
 use crate::{Inspector, InspectorError, PropertyId};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     comps::{CompCommand, CompPatch},
     keyframes::{EaseSpec, ReplaceKeyframes},
     layers::{LayerCommand, LayerPatch},
     properties::{KeyMode, SetProperty},
 };
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, ContentCommand, EditCall, KeyframeCommand, PropertyCommand, Request,
     WriteBody,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
 /// Fields are semantic addresses, shared by native inputs and agent adapters.
@@ -110,7 +110,7 @@ pub enum PropertyAction {
 pub struct EditSession {
     pub(crate) time: f64,
     document: u64,
-    owner: Option<pm_kernel::Writer>,
+    owner: Option<gs_kernel::Writer>,
     pub(crate) bindings: Vec<Binding>,
     pub(crate) initial: HashMap<Binding, Value>,
     pub(crate) targets: HashMap<Binding, Vec<Binding>>,
@@ -126,7 +126,7 @@ impl Inspector {
         let source = self.layer(primary)?;
         let dest = self.layer(target)?;
         if let Some(k) = path.strip_prefix("c.") {
-            return Ok(pm_eval::address::can_animate_content(
+            return Ok(gs_eval::address::can_animate_content(
                 self.layer_node(target)?,
                 k.as_bytes(),
             )
@@ -207,10 +207,10 @@ impl Inspector {
                     let src = self.layer_node(primary)?;
                     let dst = self.layer_node(target)?;
                     if crate::view::node_text(src, "type") == crate::view::node_text(dst, "type")
-                        || (pm_eval::address::can_animate_content(
+                        || (gs_eval::address::can_animate_content(
                             self.layer_node(primary)?,
                             field.as_bytes(),
-                        ) && pm_eval::address::can_animate_content(
+                        ) && gs_eval::address::can_animate_content(
                             self.layer_node(target)?,
                             field.as_bytes(),
                         ))
@@ -240,7 +240,7 @@ impl Inspector {
                 let value = self
                     .layer_node(layer)?
                     .get(storage_field(field))
-                    .map(pm_model::Node::to_value)
+                    .map(gs_model::Node::to_value)
                     .unwrap_or(if field == "continuousRaster" {
                         Value::Bool(false)
                     } else {
@@ -368,14 +368,14 @@ impl Inspector {
             {
                 let layer = self.layer_node(&id.layer)?;
                 if !matches!(
-                    layer.get("scaleLinked").map(pm_model::Node::kind),
-                    Some(pm_model::NodeKind::Bool(true))
+                    layer.get("scaleLinked").map(gs_model::Node::kind),
+                    Some(gs_model::NodeKind::Bool(true))
                 ) {
                     continue;
                 }
                 let three_d = matches!(
-                    layer.get("threeD").map(pm_model::Node::kind),
-                    Some(pm_model::NodeKind::Bool(true))
+                    layer.get("threeD").map(gs_model::Node::kind),
+                    Some(gs_model::NodeKind::Bool(true))
                 );
                 let own = self
                     .read_binding(binding, time)?
@@ -532,7 +532,7 @@ impl Inspector {
                     "name" => patch.name = Some(string(&value)?),
                     "blend" => patch.blend = Some(string(&value)?),
                     "parent" => {
-                        patch.parent = Some(pm_kernel::commands::layers::ParentChange {
+                        patch.parent = Some(gs_kernel::commands::layers::ParentChange {
                             parent: nullable_string(&value)?,
                             time,
                         })
@@ -667,7 +667,7 @@ impl Inspector {
                                 layer_id: id.layer.clone(),
                                 channel: id.path.clone(),
                                 time,
-                                key_id: pm_kernel::new_id("k"),
+                                key_id: gs_kernel::new_id("k"),
                                 value: Some(self.evaluate(&id, time)?),
                             }
                             .into(),

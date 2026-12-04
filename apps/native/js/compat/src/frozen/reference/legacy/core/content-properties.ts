@@ -20,19 +20,19 @@ export function canAnimateContent(layer: any, key: string): boolean {
   return !!contentFields[layer.type]?.includes(key) || (layer.type === 'text' && /^fontAxis\.[\x20-\x7e]{4}$/.test(key));
 }
 
-export function resolveContent(PM: any, layer: any, time: number): any {
+export function resolveContent(GS: any, layer: any, time: number): any {
   const content = { ...layer.d };
   // Most content includes unanimated geometry, text styling or media metadata.
   // Visit the small declared channel set without allocating entry pairs for
   // every field on every layer and every motion-blur sample.
   for (const key of contentFields[layer.type] || []) {
     const value = content[key];
-    if (isProperty(value)) content[key] = PM.evP ? PM.evP(layer, value, time, `c.${key}`) : value.v;
+    if (isProperty(value)) content[key] = GS.evP ? GS.evP(layer, value, time, `c.${key}`) : value.v;
   }
   if (layer.type === 'text') for (const key in content) {
     if (!/^fontAxis\.[\x20-\x7e]{4}$/.test(key)) continue;
     const value = content[key];
-    if (isProperty(value)) content[key] = PM.evP ? PM.evP(layer, value, time, `c.${key}`) : value.v;
+    if (isProperty(value)) content[key] = GS.evP ? GS.evP(layer, value, time, `c.${key}`) : value.v;
   }
   return content;
 }
@@ -42,6 +42,6 @@ export function contentLabel(key: string): string {
   return names[key] ?? key;
 }
 
-export function evaluatedValue(PM: any, layer: any, value: any, time: number, path: string): any {
-  return isProperty(value) ? PM.evP(layer, value, time, path) : value;
+export function evaluatedValue(GS: any, layer: any, value: any, time: number, path: string): any {
+  return isProperty(value) ? GS.evP(layer, value, time, path) : value;
 }

@@ -37,9 +37,9 @@ strip = false
 # The engine's work counters (texture, buffer, pipeline and bind-group
 # creations, passes, draws, uploads, readbacks) reach a traced viewer's rows
 # through the same wgpu front crate the engine workspace builds with:
-# engine/third_party/wgpu/POWERMOVE.md.
+# engine/third_party/wgpu/GOSTUDIO.md.
 [patch.crates-io]
 wgpu = { path = "../../engine/third_party/wgpu" }
 # GPUI's layout engine with taffy 0.14's measure cache: 0.13's measured every
-# level of nested flex columns again (vendor/taffy/POWERMOVE.md).
+# level of nested flex columns again (vendor/taffy/GOSTUDIO.md).
 taffy = { path = "vendor/taffy" }

@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { useState } from "powermove-v4/hooks";
+import { useState } from "gostudio-v4/hooks";
 
 export async function evaluate(e: Evaluation) {
   function Counter({ id }: { id: string }) {

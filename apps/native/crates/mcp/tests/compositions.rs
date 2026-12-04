@@ -1,6 +1,6 @@
 //! Several videos in one project: apply_commands adds or duplicates a
 //! composition, and compositionId edits it without opening it.
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 

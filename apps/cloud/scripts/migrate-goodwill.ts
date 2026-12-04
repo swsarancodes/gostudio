@@ -3,15 +3,15 @@
    (migrateGoodwill in src/billing/ledger.ts). Run against DATABASE_URL after the 0011 migration is applied, and
    again while it lists accounts it skipped (a request was still running).
 
-   DATABASE_URL=… AERO_PRICING='…' bun scripts/migrate-goodwill.ts */
+   DATABASE_URL=… GOAGENT_PRICING='…' bun scripts/migrate-goodwill.ts */
 import { localData } from '../src/db/client';
 import { migrateGoodwill } from '../src/billing/ledger';
-import { parsePricing } from '../src/aero/pricing';
+import { parsePricing } from '../src/goagent/pricing';
 
 const databaseUrl = process.env.DATABASE_URL;
-const pricing = parsePricing(process.env.AERO_PRICING);
+const pricing = parsePricing(process.env.GOAGENT_PRICING);
 if (!databaseUrl || !pricing) {
-  console.error('Usage: DATABASE_URL=… AERO_PRICING=… bun scripts/migrate-goodwill.ts');
+  console.error('Usage: DATABASE_URL=… GOAGENT_PRICING=… bun scripts/migrate-goodwill.ts');
   process.exit(2);
 }
 const data = localData(databaseUrl);

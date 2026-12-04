@@ -1,9 +1,9 @@
 {
-  "name": "@powermove/www",
+  "name": "@gostudio/www",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Powermove marketing website (SvelteKit, prerendered static output).",
+  "description": "goStudio marketing website (SvelteKit, prerendered static output).",
   "type": "module",
   "scripts": {
     "predev": "bun run --cwd ../../packages/player build",
@@ -18,8 +18,8 @@
   "dependencies": {
     "@lucide/svelte": "1.45.0",
     "@mediansh/widget": "0.12.0",
-    "@powermove/player": "workspace:*",
-    "@powermove/tokens": "workspace:*"
+    "@gostudio/player": "workspace:*",
+    "@gostudio/tokens": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "3.0.10",

@@ -96,7 +96,7 @@ mod tests {
             mastering_peak: 1000.,
         };
         let tone = |source_peak, target_peak| {
-            Some(pm_render::OutputTone {
+            Some(gs_render::OutputTone {
                 source_peak,
                 target_peak,
             })
@@ -222,16 +222,16 @@ impl HdrView {
     /// The project's peaks, or `None` for an SDR project. Probes are per file
     /// stamp, so this reads the disk once per media change.
     pub fn of(
-        document: &pm_model::Document,
+        document: &gs_model::Document,
         composition: &str,
-        media: &pm_export::render::MediaPaths,
+        media: &gs_export::render::MediaPaths,
     ) -> Option<HdrView> {
-        let color = pm_render::composite::project_color(document.root()?).ok()?;
-        (color.mode == pm_protocol::color::ColorMode::Hdr).then(|| {
+        let color = gs_render::composite::project_color(document.root()?).ok()?;
+        (color.mode == gs_protocol::color::ColorMode::Hdr).then(|| {
             let mastering_peak = f32::from(color.mastering_peak);
             HdrView {
                 source_peak: mastering_peak.max(
-                    pm_render::media::hdr_content(document, composition, media).peak_nits as f32,
+                    gs_render::media::hdr_content(document, composition, media).peak_nits as f32,
                 ),
                 mastering_peak,
             }
@@ -242,7 +242,7 @@ impl HdrView {
     /// curve and peaks an HDR delivery's tone takes (`OutputTone::for_target`,
     /// which always holds at the master).
     pub fn mastering(self, mastering: Mastering) -> Mastering {
-        match pm_render::OutputTone::for_target(self.source_peak, self.mastering_peak, true) {
+        match gs_render::OutputTone::for_target(self.source_peak, self.mastering_peak, true) {
             Some(t) => mastering.with_peaks(t.source_peak, t.target_peak),
             None => mastering,
         }
@@ -250,12 +250,12 @@ impl HdrView {
 
     /// The final pass's tone, as for a delivery: SDR for the SDR view, and the
     /// project's peak for EDR. PQ and HLG roll off in the viewer's own shader.
-    pub fn tone(self, mastering: Mastering) -> Option<pm_render::OutputTone> {
+    pub fn tone(self, mastering: Mastering) -> Option<gs_render::OutputTone> {
         let hdr = match mastering {
             Mastering::LinearP3 => false,
             Mastering::Edr => true,
             Mastering::Pq { .. } | Mastering::Hlg { .. } => return None,
         };
-        pm_render::OutputTone::for_target(self.source_peak, self.mastering_peak, hdr)
+        gs_render::OutputTone::for_target(self.source_peak, self.mastering_peak, hdr)
     }
 }

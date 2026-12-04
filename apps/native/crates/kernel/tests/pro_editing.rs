@@ -1,14 +1,14 @@
 #[path = "pro_fixture.rs"]
 mod fixture;
 use fixture::*;
-use pm_kernel::commands::pro_edit::{Edge, ProEditCommand as Edit, SplitTail, TrackTarget};
-use pm_kernel::commands::pro_links::{ProLinkCommand as Link, linked_selection, sync_badges};
-use pm_kernel::{Command, Origin};
+use gs_kernel::commands::pro_edit::{Edge, ProEditCommand as Edit, SplitTail, TrackTarget};
+use gs_kernel::commands::pro_links::{ProLinkCommand as Link, linked_selection, sync_badges};
+use gs_kernel::{Command, Origin};
 use serde_json::json;
 fn tracks() -> Vec<TrackTarget> {
     vec![TrackTarget::new(0)]
 }
-fn link(s: &mut pm_kernel::DocumentStore) {
+fn link(s: &mut gs_kernel::DocumentStore) {
     run(
         s,
         Link::Link {
@@ -18,7 +18,7 @@ fn link(s: &mut pm_kernel::DocumentStore) {
         },
     );
 }
-fn paired() -> pm_kernel::DocumentStore {
+fn paired() -> gs_kernel::DocumentStore {
     let mut s = store(vec![
         clip("a", 0., 4., 0),
         clip("b", 4., 4., 0),
@@ -82,7 +82,7 @@ fn ripple_delete_closes_gap_on_explicit_tracks() {
         },
     );
     assert_eq!(n(&layer(&s, "c"), &["from"]), 4.);
-    assert!(pm_kernel::model::find_layer(s.root().unwrap(), "b").is_none());
+    assert!(gs_kernel::model::find_layer(s.root().unwrap(), "b").is_none());
 }
 #[test]
 fn ripple_delete_multiple_adjacent_ranges_and_parallel_pairs() {
@@ -361,7 +361,7 @@ fn linked_delete_and_bypass_delete_never_leave_dangling_pair() {
                 linked,
             },
         );
-        assert!(pm_kernel::model::find_layer(s.root().unwrap(), "b").is_none());
+        assert!(gs_kernel::model::find_layer(s.root().unwrap(), "b").is_none());
         if !linked {
             assert!(layer(&s, "sound").get("editLink").is_none());
         }
@@ -509,7 +509,7 @@ fn nested_composition_and_track_group_ids_are_resolved_per_command() {
     b["group"] = json!("inner-g");
     let p = json!({"id":"P","name":"nested","compId":"C1","assets":{"src":{"kind":"video","dur":100}},"comps":{"C1":{"id":"C1","fps":30,"dur":40,"w":100,"h":100,"layers":[clip("outer",0.,4.,0)]},"C2":{"id":"C2","fps":24,"dur":40,"w":100,"h":100,"layers":[json!({"id":"inner-g","type":"group","from":0,"dur":40}),a,b]}}});
     let mut s =
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&p.to_string()).unwrap());
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&p.to_string()).unwrap());
     let outer = layer(&s, "outer");
     roundtrip(
         &mut s,

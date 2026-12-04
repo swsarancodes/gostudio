@@ -1,4 +1,4 @@
-//! The PMV4 writer: a port of the old `ProjectSave` and `ProjectFiles.commit`.
+//! The GSV4 writer: a port of the old `ProjectSave` and `ProjectFiles.commit`.
 //!
 //! Sources: `main:apps/desktop/src/main/project-save.ts`, `project-files.ts`,
 //! `durable-file.ts`, `src/shared/project-incremental.ts`.
@@ -6,21 +6,21 @@
 //! # File layout (what the old writer produced; the reader accepts any order)
 //!
 //! ```text
-//! "PMV4\n"
+//! "GSV4\n"
 //! [reused media records copied from the previous file]   (compaction only)
 //! document record   {"v":..,"proj":..,"history":..,"ws":..}
 //! new media records, in media-table order
 //! index   {"version":4,"document":{offset,length,sha256},
 //!          "media":[{id,revision,type,length,offset,sha256}, ...]}
-//! 64-byte footer: "PMV4END\n", f64 LE index offset @8,
+//! 64-byte footer: "GSV4END\n", f64 LE index offset @8,
 //!                 u32 LE index length @16, zeros, SHA-256 of the index @32
 //! ```
 //!
-//! An in-place save of a PMV4 file whose dead bytes are small does what the
+//! An in-place save of a GSV4 file whose dead bytes are small does what the
 //! old app did: it *clones* the file (APFS `clonefile` via `fs::copy`),
 //! checks the clone hashes to the version we last saw, and appends only the
 //! new document, new media, index and footer. Unchanged media keeps its
-//! offsets and costs no I/O. Otherwise (first save, Save As, a JSON/PMV3
+//! offsets and costs no I/O. Otherwise (first save, Save As, a JSON/GSV3
 //! source, or dead bytes over `max(16 MiB, live / 2)`) it *compacts*: a new
 //! file with reused records first. `tests/ts_writer_parity.rs` checks both
 //! layouts byte for byte against files written by the TypeScript writer.
@@ -69,12 +69,12 @@ use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pm_model::container::{
-    ContainerFormat, MAX_INDEX_BYTES, MAX_MEDIA_RECORDS, PMV4_END_MAGIC, PMV4_FOOTER_BYTES,
-    PMV4_MAGIC, ReadOptions, read_container,
+use gs_model::container::{
+    ContainerFormat, MAX_INDEX_BYTES, MAX_MEDIA_RECORDS, GSV4_END_MAGIC, GSV4_FOOTER_BYTES,
+    GSV4_MAGIC, ReadOptions, read_container,
 };
-use pm_model::json::write::{Sink, push_quoted};
-use pm_model::{Document, JsString, Map, Value};
+use gs_model::json::write::{Sink, push_quoted};
+use gs_model::{Document, JsString, Map, Value};
 use sha2::{Digest, Sha256};
 
 use super::durable::{self, BackupPolicy, FileVersion, Publish, TempFile, hex, lstat_file};
@@ -138,7 +138,7 @@ pub struct SaveOptions {
     pub portable: bool,
     pub verify: VerifyLevel,
     /// Keep the replaced version in a backup directory first (the old
-    /// app's `Backups/<projectId>/<timestamp>.pmv` with retention).
+    /// app's `Backups/<projectId>/<timestamp>.gsv` with retention).
     pub backups: Option<BackupPolicy>,
     /// Override of the 16 MiB compaction floor (tests).
     #[doc(hidden)]
@@ -388,17 +388,17 @@ fn read_at(file: &File, offset: u64, buf: &mut [u8]) -> io::Result<()> {
 /// records only.
 fn read_index(file: &File, size: u64) -> Result<Vec<Record>, ProjectIoError> {
     let invalid = |m: &'static str| {
-        ProjectIoError::Container(pm_model::container::ContainerError::Invalid(m))
+        ProjectIoError::Container(gs_model::container::ContainerError::Invalid(m))
     };
-    if size < 5 + PMV4_FOOTER_BYTES {
+    if size < 5 + GSV4_FOOTER_BYTES {
         return Err(invalid("The project commit is truncated."));
     }
-    let mut footer = [0u8; PMV4_FOOTER_BYTES as usize];
-    read_at(file, size - PMV4_FOOTER_BYTES, &mut footer).map_err(|e| ProjectIoError::Io {
+    let mut footer = [0u8; GSV4_FOOTER_BYTES as usize];
+    read_at(file, size - GSV4_FOOTER_BYTES, &mut footer).map_err(|e| ProjectIoError::Io {
         path: "previous project".into(),
         source: e,
     })?;
-    if footer[..8] != PMV4_END_MAGIC[..] {
+    if footer[..8] != GSV4_END_MAGIC[..] {
         return Err(invalid("The project commit is truncated or invalid."));
     }
     let offset = f64::from_le_bytes(footer[8..16].try_into().expect("8 bytes"));
@@ -406,7 +406,7 @@ fn read_index(file: &File, size: u64) -> Result<Vec<Record>, ProjectIoError> {
     let integral = offset.fract() == 0.0 && (5.0..9_007_199_254_740_992.0).contains(&offset);
     if !integral
         || !(2..=MAX_INDEX_BYTES).contains(&length)
-        || offset as u64 + length != size - PMV4_FOOTER_BYTES
+        || offset as u64 + length != size - GSV4_FOOTER_BYTES
     {
         return Err(invalid("The project index is invalid."));
     }
@@ -419,7 +419,7 @@ fn read_index(file: &File, size: u64) -> Result<Vec<Record>, ProjectIoError> {
     if Sha256::digest(&bytes)[..] != footer[32..64] {
         return Err(invalid("The project index checksum does not match."));
     }
-    let index = pm_model::json::parse_bytes(&bytes)
+    let index = gs_model::json::parse_bytes(&bytes)
         .map_err(|_| invalid("The project index is invalid."))?;
     if index.get("version").and_then(Value::as_f64) != Some(4.0) {
         return Err(invalid("The project index is invalid."));
@@ -513,7 +513,7 @@ fn retain_index_metadata(text: String, original: Option<&Value>) -> String {
     let Some(original) = original else {
         return text;
     };
-    let mut next = pm_model::json::parse(&text).expect("generated index");
+    let mut next = gs_model::json::parse(&text).expect("generated index");
     let mut changed = extras(
         &mut next,
         original,
@@ -544,7 +544,7 @@ fn retain_index_metadata(text: String, original: Option<&Value>) -> String {
         }
     }
     if changed {
-        pm_model::json::to_canonical_string(&next)
+        gs_model::json::to_canonical_string(&next)
     } else {
         text
     }
@@ -563,13 +563,13 @@ fn index_with_archives(
     if archived.is_empty() {
         return text;
     }
-    let mut next = pm_model::json::parse(&text).expect("generated index");
-    let archived = pm_model::json::parse(&index_text(doc, &archived)).expect("generated index");
+    let mut next = gs_model::json::parse(&text).expect("generated index");
+    let archived = gs_model::json::parse(&index_text(doc, &archived)).expect("generated index");
     next.as_object_mut().unwrap().insert(
         "nativeArchivedMedia",
         archived.get("media").unwrap().clone(),
     );
-    pm_model::json::to_canonical_string(&next)
+    gs_model::json::to_canonical_string(&next)
 }
 
 fn sha_of_range(file: &File, offset: u64, length: u64, buf: &mut [u8]) -> io::Result<String> {
@@ -586,7 +586,7 @@ fn sha_of_range(file: &File, offset: u64, length: u64, buf: &mut [u8]) -> io::Re
 
 impl SavePlan {
     /// Inert records in the exported envelope. Regular saves preserve their
-    /// existing extra fields through the same PMV4 document checksum.
+    /// existing extra fields through the same GSV4 document checksum.
     pub fn set_export_extension_bundle(&mut self, manifest: Option<Value>, files: Option<Value>) {
         for (key, value) in [
             ("extensions/manifest", manifest),
@@ -600,7 +600,7 @@ impl SavePlan {
         }
     }
 
-    pub fn root(&self) -> Option<&pm_model::Node> {
+    pub fn root(&self) -> Option<&gs_model::Node> {
         self.document.root()
     }
 
@@ -628,10 +628,10 @@ impl SavePlan {
         // `finish()`'s check, on the form that will be written.
         let root = self.document.root().ok_or(ProjectIoError::NotAProject)?;
         let comp = envelope::stored_comp_fields(root);
-        let finite = |k: &str| matches!(comp.get(k).map(pm_model::Node::kind), Some(pm_model::NodeKind::Number(n)) if n.is_finite());
+        let finite = |k: &str| matches!(comp.get(k).map(gs_model::Node::kind), Some(gs_model::NodeKind::Number(n)) if n.is_finite());
         let layers = matches!(
-            comp.get("layers").map(pm_model::Node::kind),
-            Some(pm_model::NodeKind::Array(_))
+            comp.get("layers").map(gs_model::Node::kind),
+            Some(gs_model::NodeKind::Array(_))
         );
         if !(layers && finite("w") && finite("h")) {
             return Err(ProjectIoError::NotAProject);
@@ -675,7 +675,7 @@ impl SavePlan {
             .root()
             .and_then(|root| root.get("assets"))
             .map(|assets| match assets.kind() {
-                pm_model::NodeKind::Object(map) => map
+                gs_model::NodeKind::Object(map) => map
                     .keys()
                     .cloned()
                     .collect::<std::collections::HashSet<_>>(),
@@ -699,12 +699,12 @@ impl SavePlan {
         let version = self.unchanged.as_ref()?;
         let now = lstat_file(&self.destination).ok().flatten()?;
         if !now.same_file(&version.stat) || version.path != self.destination {
-            if std::env::var_os("PM_SAVE_TRACE").is_some() {
-                eprintln!("PM_SAVE writes: the file changed since it was read or written");
+            if std::env::var_os("GS_SAVE_TRACE").is_some() {
+                eprintln!("GS_SAVE writes: the file changed since it was read or written");
             }
             return None;
         }
-        let trace = std::env::var_os("PM_SAVE_TRACE").is_some();
+        let trace = std::env::var_os("GS_SAVE_TRACE").is_some();
         // A stat that cannot prove the bytes (coarse timestamps, or sampled
         // within the tick): the file is read and its hash must be this
         // version's, every time; nothing is kept for the next save.
@@ -714,7 +714,7 @@ impl SavePlan {
             let read = FileVersion::read(&self.destination).ok().flatten()?;
             let same = read.stat.same_file(&version.stat) && read.hash == version.hash;
             if trace {
-                eprintln!("PM_SAVE the stat proves nothing here: bytes read, same: {same}");
+                eprintln!("GS_SAVE the stat proves nothing here: bytes read, same: {same}");
             }
             if !same {
                 return None;
@@ -728,7 +728,7 @@ impl SavePlan {
         };
         if !self.media.iter().all(in_file) {
             if trace {
-                eprintln!("PM_SAVE writes: media held outside the file");
+                eprintln!("GS_SAVE writes: media held outside the file");
             }
             return None;
         }
@@ -815,7 +815,7 @@ impl SavePlan {
                 return Err(ProjectIoError::ChangedOnDisk);
             }
             let mut magic = [0u8; 5];
-            if prev.stat.size >= 5 && read_at(&file, 0, &mut magic).is_ok() && magic == *PMV4_MAGIC
+            if prev.stat.size >= 5 && read_at(&file, 0, &mut magic).is_ok() && magic == *GSV4_MAGIC
             {
                 index = Some(read_index(&file, prev.stat.size)?);
             }
@@ -923,7 +923,7 @@ impl SavePlan {
         // Records whose bytes this save wrote (verified when `Written`).
         let mut written_records: Vec<usize> = Vec::new();
         if layout == SaveLayout::Compacted {
-            out.write_all(PMV4_MAGIC).map_err(tmp_err)?;
+            out.write_all(GSV4_MAGIC).map_err(tmp_err)?;
             if let Some(src) = &source {
                 for (i, record) in reused.iter_mut().enumerate() {
                     let new_offset = out.offset;
@@ -1072,8 +1072,8 @@ impl SavePlan {
         }
         let index_offset = out.offset;
         out.write_all(index_bytes).map_err(tmp_err)?;
-        let mut footer = [0u8; PMV4_FOOTER_BYTES as usize];
-        footer[..8].copy_from_slice(PMV4_END_MAGIC);
+        let mut footer = [0u8; GSV4_FOOTER_BYTES as usize];
+        footer[..8].copy_from_slice(GSV4_END_MAGIC);
         footer[8..16].copy_from_slice(&(index_offset as f64).to_le_bytes());
         footer[16..20].copy_from_slice(&(index_bytes.len() as u32).to_le_bytes());
         footer[32..64].copy_from_slice(&Sha256::digest(index_bytes));
@@ -1137,7 +1137,7 @@ impl SavePlan {
                 } else {
                     // An uncertain publication may still need its old version.
                     let mut recovery = path.clone().into_os_string();
-                    recovery.push(".recovery.pmv");
+                    recovery.push(".recovery.gsv");
                     let _ = fs::rename(path, recovery);
                 }
             }
@@ -1234,7 +1234,7 @@ impl SavePlan {
                 verify_media: false,
             },
         )?;
-        if container.format != ContainerFormat::Pmv4
+        if container.format != ContainerFormat::Gsv4
             || container.media.len() + container.archived_media.len() != records.len()
         {
             return Err(bad("record count"));
@@ -1255,7 +1255,7 @@ impl SavePlan {
                 return Err(bad("media index"));
             }
         }
-        super::validate_stored_project(pm_model::canonical::project_of(&container.document))
+        super::validate_stored_project(gs_model::canonical::project_of(&container.document))
             .map_err(|_| bad("project"))?;
         let _ = document_sha256;
         for (i, r) in records.iter().enumerate() {
@@ -1316,16 +1316,16 @@ pub enum ReferenceWriter {
     PackedRegardless,
 }
 
-/// Phase times of one save attempt on stderr (`PM_SAVE_TRACE=1`).
+/// Phase times of one save attempt on stderr (`GS_SAVE_TRACE=1`).
 struct Lap(Option<std::time::Instant>);
 impl Lap {
     fn new() -> Self {
-        Self(std::env::var_os("PM_SAVE_TRACE").map(|_| std::time::Instant::now()))
+        Self(std::env::var_os("GS_SAVE_TRACE").map(|_| std::time::Instant::now()))
     }
     fn mark(&mut self, phase: &str) {
         if let Some(at) = self.0.replace(std::time::Instant::now()) {
             eprintln!(
-                "PM_SAVE {phase}: {:.0} ms",
+                "GS_SAVE {phase}: {:.0} ms",
                 at.elapsed().as_secs_f64() * 1000.
             );
         }
@@ -1396,7 +1396,7 @@ fn write_media(
             source_hooks::hit(&source_hooks::BEFORE_OPEN);
             let src = File::open(&version.path).map_err(|e| io_err(&version.path, e))?;
             // The handle copied from must be the file as verified, and stay it
-            // until the copy ends: an item without a checksum (PMV3) has
+            // until the copy ends: an item without a checksum (GSV3) has
             // nothing else to prove its bytes.
             let held = |src: &File| -> Result<bool, ProjectIoError> {
                 let meta = src.metadata().map_err(|e| io_err(&version.path, e))?;
@@ -1498,7 +1498,7 @@ mod embedded_source_tests {
     impl Dir {
         fn new(name: &str) -> Dir {
             let dir =
-                std::env::temp_dir().join(format!("pm-save-source-{}-{name}", std::process::id()));
+                std::env::temp_dir().join(format!("gs-save-source-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Dir(dir)
@@ -1513,13 +1513,13 @@ mod embedded_source_tests {
         }
     }
 
-    /// A PMV3 file (items have no checksum) whose one item is `data`.
-    fn pmv3(path: &Path, data: &[u8]) {
+    /// A GSV3 file (items have no checksum) whose one item is `data`.
+    fn gsv3(path: &Path, data: &[u8]) {
         let header = format!(
             r#"{{"document":{{"proj":{{"id":"p","name":"P","w":10,"h":10,"fps":30,"dur":1,"layers":[],"assets":{{"a":{{"id":"a","kind":"image"}}}}}}}},"media":[{{"id":"a","type":"application/octet-stream","offset":0,"length":{}}}]}}"#,
             data.len()
         );
-        let mut bytes = b"PMV3\n".to_vec();
+        let mut bytes = b"GSV3\n".to_vec();
         bytes.extend((header.len() as u32).to_le_bytes());
         bytes.extend(header.as_bytes());
         bytes.extend(data);
@@ -1569,8 +1569,8 @@ mod embedded_source_tests {
     #[test]
     fn an_unchanged_source_copies_its_item() {
         let dir = Dir::new("unchanged");
-        let path = dir.path().join("v1.pmv");
-        pmv3(&path, b"original bytes");
+        let path = dir.path().join("v1.gsv");
+        gsv3(&path, b"original bytes");
         assert_eq!(copy(&path, None).unwrap(), b"original bytes");
     }
 
@@ -1578,10 +1578,10 @@ mod embedded_source_tests {
     #[test]
     fn a_source_replaced_before_it_opens_is_not_copied() {
         let dir = Dir::new("replaced");
-        let path = dir.path().join("v1.pmv");
-        pmv3(&path, b"original bytes");
-        let other = dir.path().join("other.pmv");
-        pmv3(&other, b"replaced bytes");
+        let path = dir.path().join("v1.gsv");
+        gsv3(&path, b"original bytes");
+        let other = dir.path().join("other.gsv");
+        gsv3(&other, b"replaced bytes");
         let (from, to) = (other.clone(), path.clone());
         let result = copy(
             &path,
@@ -1600,8 +1600,8 @@ mod embedded_source_tests {
     #[test]
     fn a_source_changed_during_the_copy_is_not_kept() {
         let dir = Dir::new("changed");
-        let path = dir.path().join("v1.pmv");
-        pmv3(&path, b"original bytes");
+        let path = dir.path().join("v1.gsv");
+        gsv3(&path, b"original bytes");
         let target = path.clone();
         let result = copy(
             &path,

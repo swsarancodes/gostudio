@@ -1,4 +1,4 @@
-//! Powermove notice: new file, not in upstream fx (patch P-EVENTS). A typed
+//! goStudio notice: new file, not in upstream fx (patch P-EVENTS). A typed
 //! sink the embedder installs in `acp_runner.Config`, so the session updates
 //! a turn streams (reply and reasoning text, tool cards, context usage, a
 //! joined steer) reach the host as values at the point the ACP server would

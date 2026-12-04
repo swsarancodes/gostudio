@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 import * as nodeModule from 'node:module';
 const stripTypeScriptTypes = nodeModule.stripTypeScriptTypes ?? (source => new Bun.Transpiler({loader:'ts', target:'node'}).transformSync(source));
 const dir=process.argv[2];
-const tag=(rev,p)=>execFileSync('git',['show',`${rev}:apps/desktop/src/${p}`],{encoding:'utf8'});
+// The tagged sources are Powermove's (goStudio's upstream). goStudio renamed the
+// product's identifiers, so read them under the same names before comparing.
+const rebrand=s=>s.replace(/POWERMOVE/g,'GOSTUDIO').replace(/powermove/g,'gostudio').replace(/Powermove/g,'GoStudio')
+  .replace(/(?<![A-Za-z0-9_$-])PM(?![A-Za-z0-9_$-])/g,'GS').replace(/(?<![A-Za-z0-9])pm([-_])(?=[a-z0-9])/g,'gs$1');
+const tag=(rev,p)=>rebrand(execFileSync('git',['show',`${rev}:apps/desktop/src/${p}`],{encoding:'utf8'}));
 const registry=tag('v1.2.0','shared/store-keys.ts');
 const expected=JSON.parse(await fs.readFile(path.join(dir,'keys.json'),'utf8'));
 for(const [index,name] of ['STATIC_KEYS','DYNAMIC_PREFIXES'].entries()){
@@ -35,9 +39,9 @@ assert.equal(module.decodeStorageJSON(compressed,1<<20).value,JSON.parse(plain))
 assert.equal(module.decodeStorageJSON(compressed,1<<20).compressed,true);
 assert.equal(JSON.parse(plain),module.decodeStorageJSON(plain,1<<20).value);
 // The v1.2 reader cannot decode gzip: explicit format selection is required.
-assert.equal(JSON.parse(compressed).__powermoveDiskValue,1);
+assert.equal(JSON.parse(compressed).__gostudioDiskValue,1);
 const projects=tag('v1.2.0','renderer/src/legacy/core/projects.ts');
-assert.match(projects,/PM\.store\.set\(R\.SLOT \+ proj\.id, \{ v: PM\.version \|\| '1\.0\.0', proj \}\)/);
+assert.match(projects,/GS\.store\.set\(R\.SLOT \+ proj\.id, \{ v: GS\.version \|\| '1\.0\.0', proj \}\)/);
 assert.match(projects,/projectHistory\.\$\{id\}/);assert.match(projects,/projectMeta\.\$\{id\}/);
 // Run the tag's real slot/session readers and history dictionary decoder.
 const historySource=stripTypeScriptTypes(tag('v1.2.0','shared/history-memory.ts'));
@@ -51,11 +55,11 @@ ${slice('R.unwrap =', '/** Upsert registry')}
 ${slice('R.getAsync =', '\nR.getStateAsync =')}
 ${slice('R.getStateAsync =', '\nR.getState =')}
 return R;`;
-const pm={store:{getAsync:async(key,fallback)=>{
+const gs={store:{getAsync:async(key,fallback)=>{
  try {const text=await fs.readFile(path.join(dir,'store',`${key}.json`),'utf8');return history.unpackStoredHistory(key,JSON.parse(text));}
  catch(e){if(e.code==='ENOENT')return fallback;throw e;}
 }}};
-const reader=new Function('PM','parseAsync','yieldTask',`return (${stripTypeScriptTypes(`function build(){${readerBody}}`)} )();`)(pm,JSON.parse,async()=>{});
+const reader=new Function('GS','parseAsync','yieldTask',`return (${stripTypeScriptTypes(`function build(){${readerBody}}`)} )();`)(gs,JSON.parse,async()=>{});
 const project=await reader.getAsync('P');
 assert.equal(project.id,'P');assert.equal(project.name,'Fixture');assert.equal(project.layers[0].p.opacity.v,45);assert.equal(project.future.kept,true);
 const session=await reader.getStateAsync('P');

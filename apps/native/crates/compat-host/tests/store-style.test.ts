@@ -38,7 +38,7 @@ test("sandbox contribution roots carry their manifest style mode on the DOM wire
     context.__storeCheck.create({ manifest: { nativeStyle: mode } });
     context.__storeCheck.openPanel("synthetic-panel", "synthetic-panel");
     const ops = batches.flatMap((b) => b.ops);
-    const styles = ops.filter((op) => op.name === "data-pm-style");
+    const styles = ops.filter((op) => op.name === "data-gs-style");
     if (mode === "full") expect(styles).toHaveLength(0);
     else expect(styles.some((op) => op.value === mode)).toBe(true);
     context.__storeCheck.dom.dispose();

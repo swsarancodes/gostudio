@@ -2,10 +2,10 @@
 # Fetches the pinned public inputs a release bundles into a new folder and prints
 # them as NAME=value lines (append to $GITHUB_ENV in CI, or `export` locally):
 #   SPARKLE_DIR             Sparkle 2.10.1 (sparkle-pin.json), digest-checked, unpacked
-#   PM_TRANSCRIBE_RUNTIME   transcribe.cpp contract.json + dylibs (release-inputs.json)
-#   Optional (only when PM_BUNDLE_AGENT_RUNTIMES=1; normally downloaded on demand):
-#   PM_CODEX_VENDOR         Codex native vendor tree (runtime-pins.json)
-#   PM_CLAUDE_RUNTIME       Claude Code native binary (runtime-pins.json)
+#   GS_TRANSCRIBE_RUNTIME   transcribe.cpp contract.json + dylibs (release-inputs.json)
+#   Optional (only when GS_BUNDLE_AGENT_RUNTIMES=1; normally downloaded on demand):
+#   GS_CODEX_VENDOR         Codex native vendor tree (runtime-pins.json)
+#   GS_CLAUDE_RUNTIME       Claude Code native binary (runtime-pins.json)
 # Downloads only public archives; never signs, installs or runs what it fetches.
 #   apps/native/packaging/release-inputs.sh <new-folder> [sparkle]   (sparkle: only SPARKLE_DIR)
 set -euo pipefail
@@ -47,18 +47,18 @@ contract=$(find "$out/transcribe/package" -name contract.json -print -quit)
 [ -n "$contract" ] || { echo "release-inputs: transcribe runtime has no contract.json" >&2; exit 1; }
 
 sparkle
-echo "PM_TRANSCRIBE_RUNTIME=$(dirname "$contract")"
+echo "GS_TRANSCRIBE_RUNTIME=$(dirname "$contract")"
 
-# Agent runtimes download on demand on first sign-in (`pm-agents::account`).
-# Set PM_BUNDLE_AGENT_RUNTIMES=1 only for offline/custom bundles that explicitly
-# want the ~590 MB Codex + Claude runtimes embedded inside Powermove.app.
-if [ "${PM_BUNDLE_AGENT_RUNTIMES:-0}" = "1" ]; then
+# Agent runtimes download on demand on first sign-in (`gs-agents::account`).
+# Set GS_BUNDLE_AGENT_RUNTIMES=1 only for offline/custom bundles that explicitly
+# want the ~590 MB Codex + Claude runtimes embedded inside goStudio.app.
+if [ "${GS_BUNDLE_AGENT_RUNTIMES:-0}" = "1" ]; then
   pins="$native/crates/agents/fixtures/runtime-pins.json"
   codex=$(pin "$pins" codex)
   claude=$(pin "$pins" claude)
   npm_input codex "@openai/codex@$codex-darwin-arm64" "$(pin "$pins" pins.@openai/codex-darwin-arm64.integrity)"
   npm_input claude "@anthropic-ai/claude-code-darwin-arm64@$claude" \
     "$(pin "$pins" pins.@anthropic-ai/claude-code-darwin-arm64.integrity)"
-  echo "PM_CODEX_VENDOR=$out/codex/package/vendor/aarch64-apple-darwin"
-  echo "PM_CLAUDE_RUNTIME=$out/claude/package/claude"
+  echo "GS_CODEX_VENDOR=$out/codex/package/vendor/aarch64-apple-darwin"
+  echo "GS_CLAUDE_RUNTIME=$out/claude/package/claude"
 fi

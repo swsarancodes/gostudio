@@ -12,26 +12,26 @@ From the implementation checkout:
 
 ```sh
 df -h /
-git worktree add --detach /tmp/pm-ref-v1.2.0 v1.2.0
-cd /tmp/pm-ref-v1.2.0
+git worktree add --detach /tmp/gs-ref-v1.2.0 v1.2.0
+cd /tmp/gs-ref-v1.2.0
 bun install --frozen-lockfile
 cd -
-bun tools/trace-recorder/apply.ts /tmp/pm-ref-v1.2.0
+bun tools/trace-recorder/apply.ts /tmp/gs-ref-v1.2.0
 node tools/trace-recorder/run.ts --check
 bun test tools/trace-recorder/tests
-node tools/trace-recorder/verify-off.ts /tmp/pm-ref-v1.2.0
+node tools/trace-recorder/verify-off.ts /tmp/gs-ref-v1.2.0
 ```
 
 Stop if free disk falls below 3 GB. Do not use an installed application profile or a user project. The runner creates synthetic projects and disposable DOM only. Build output, profiles, diagnostic logs and ordinary captures stay outside the implementation checkout. Dependencies and Electron require substantial disk space.
 
-`run.ts` sets **`POWERMOVE_TRACE_RECORDER=1` at build time** and normally rebuilds. Both Vite adapters return no transformation when this flag is absent or `0`; the resulting application has no trace-controller global. `verify-off.ts` builds both modes, launches both hidden, compares history/edit/workspace behaviour with recording active in the enabled build and checks that the disabled build has no controller. It leaves a disabled build. Rebuild before recording again.
+`run.ts` sets **`GOSTUDIO_TRACE_RECORDER=1` at build time** and normally rebuilds. Both Vite adapters return no transformation when this flag is absent or `0`; the resulting application has no trace-controller global. `verify-off.ts` builds both modes, launches both hidden, compares history/edit/workspace behaviour with recording active in the enabled build and checks that the disabled build has no controller. It leaves a disabled build. Rebuild before recording again.
 
 The overlay modifies only the reference checkout's Vite config, copies the adapter/runtime there and creates `e2e/helpers/app.trace.mjs`. It never commits in that checkout. Renderer instrumentation is applied during the enabled build, leaving original renderer source files untouched. It inserts method-body probes, not proxy objects or replacements for public API functions, callback closures, project objects or returned values. It adds no Promise handlers to application results, and rethrows the same error object. Instrumentation has observation overhead and changes reflected function source text; these traces are not timing measurements.
 
 Options:
 
 - `--scenario history-cancel,keymap-fields`: select synthetic cases.
-- `--out /tmp/pm-traces`: choose a diagnostic output directory (default: a fresh temporary directory).
+- `--out /tmp/gs-traces`: choose a diagnostic output directory (default: a fresh temporary directory).
 - `--update`: intentionally regenerate tracked goldens after review; every case must produce two identical runs first.
 - `--check`: compare fresh captures byte-for-byte with committed goldens.
 - `--skip-build`: reuse the build; a compiled adapter fingerprint check rejects stale/disabled instrumentation.
@@ -40,9 +40,9 @@ Options:
 Remove the overlay, then remove the reference worktree (no commits are needed there):
 
 ```sh
-bun tools/trace-recorder/apply.ts /tmp/pm-ref-v1.2.0 --remove
-git -C /tmp/pm-ref-v1.2.0 status --short
-git worktree remove /tmp/pm-ref-v1.2.0
+bun tools/trace-recorder/apply.ts /tmp/gs-ref-v1.2.0 --remove
+git -C /tmp/gs-ref-v1.2.0 status --short
+git worktree remove /tmp/gs-ref-v1.2.0
 ```
 
 Removal restores the checked-out revision's Vite config and deletes only this overlay's files. An unrelated config edit is refused. Ignored dependencies/build output are disposable with this reference worktree. Never remove another lane's worktree or files.
@@ -51,15 +51,15 @@ Removal restores the checked-out revision's Vite config and deletes only this ov
 
 | Boundary | Recorded observations |
 | --- | --- |
-| Public trusted `history` facade and `PM.hist` | `do`, `begin`, `commit`, `cancel`, `external`, `selection`, `undo`, `redo`; underlying scoped begin/track/rollback/change checks, clear and undo-if-top |
-| Trusted `edit` facade and `PM.Edit` | `apply`, `mutate`, `begin`, `dispatch`, `commit`, `cancel`; exact callback result identity, `EditResult`, boolean, undefined and thrown error forms |
+| Public trusted `history` facade and `GS.hist` | `do`, `begin`, `commit`, `cancel`, `external`, `selection`, `undo`, `redo`; underlying scoped begin/track/rollback/change checks, clear and undo-if-top |
+| Trusted `edit` facade and `GS.Edit` | `apply`, `mutate`, `begin`, `dispatch`, `commit`, `cancel`; exact callback result identity, `EditResult`, boolean, undefined and thrown error forms |
 | `EditGesture` | `begin`, `write`, `commit`, `cancel`, `once`, with gesture/binding identity and command/set/local mode |
 | Workspace | Public `workspace.mutate` and underlying `WS.mutate`, including thrown callbacks and returned workspace identities |
 | Events | Legacy and kernel bus emissions in original order, before delivery to existing listeners; nested emissions retain their enclosing call id |
 | State | Live project and selection identity/structure, pending history depth/snapshot/scopes, stack cursor, document patches, external closure handles, cleanup handles and byte count, before/after each call and at explicit checkpoints; full workspace state at workspace mutation boundaries |
 | DOM/keymap | Window capture; the real `registries.ts` window bubble handler; ordered candidates, owner/priority/chord, field/repeat exclusions, pre-dispatch cancellation, actual command result, key-up; synthetic target/ancestor and later-window listeners show DOM order |
 | Menus | Real MenuItem undo/redo → existing IPC → renderer command path; trusted Chromium Cmd-Z via `webContents.sendInputEvent`; main-process `before-input-event` routing and ignore-menu-shortcuts decisions |
-| Direct writes/touch | Project identity/value snapshots at observed boundaries; `PM.touch`; explicit `PM.proj.direct` operation probes in synthetic scenarios |
+| Direct writes/touch | Project identity/value snapshots at observed boundaries; `GS.touch`; explicit `GS.proj.direct` operation probes in synthetic scenarios |
 
 **Direct-write limit:** C-MATRIX found no general write barrier in this tag. Installing proxies or setters would change the live-reference contract. Therefore arbitrary unwrapped assignments are observed at the next recorded boundary, not intercepted individually; multiple writes between boundaries can collapse. The synthetic direct-write/async cases put explicit observational spans around their assignments, preserving the assigned return value and retained reference. This is not proof of a general barrier, dirty-path validation, resync, or native-write races. A future reference with a real barrier needs a flush adapter. No native admission policy is installed in Electron.
 
@@ -70,7 +70,7 @@ The deterministic golden event scope is **all emissions inside observed synchron
 UTF-8; one JSON object per line; LF terminated; no wall-clock record timestamps, absolute source paths or error stacks. The header has no sequence number. All subsequent rows have contiguous `seq` numbers starting at 1. Object/property order follows JavaScript enumeration order; it is not alphabetically sorted. Captures carry the actual reference revision, recorder/scenario source hash, compiled adapter hash, driver, input kind, role, API-version scope, event scope and `synthetic:true`.
 
 ```json
-{"type":"header","format":"powermove.behavior","version":1,"scenario":"example","synthetic":true}
+{"type":"header","format":"gostudio.behavior","version":1,"scenario":"example","synthetic":true}
 {"seq":1,"type":"call","call":1,"parent":null,"name":"history.cancel","args":{"$id":"o1","$type":"array","values":[]},"state":null}
 {"seq":2,"type":"return","call":1,"value":{"$type":"undefined"},"state":null}
 {"seq":3,"type":"end","valid":true,"calls":1}
@@ -108,7 +108,7 @@ The core uses data descriptors to avoid invoking getters. Arbitrary hostile Prox
 
 ## Replay contract
 
-[`validate.ts`](../../tools/trace-recorder/validate.ts) rejects unsupported versions, missing/invalid completion, sequence gaps and unbalanced/mis-parented calls. Future pm-kernel/compat replay should:
+[`validate.ts`](../../tools/trace-recorder/validate.ts) rejects unsupported versions, missing/invalid completion, sequence gaps and unbalanced/mis-parented calls. Future gs-kernel/compat replay should:
 
 1. Decode stimuli from `driver.*` and root API calls; provide scenario callback/closure handles rather than attempting to execute function source from a trace.
 2. Map `oN`, symbol and logical-id tokens onto replay-local identities. Check alias equality and retained-old references independently of structural equality.

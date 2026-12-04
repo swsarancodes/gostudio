@@ -70,7 +70,7 @@ fn close_inside_an_update() {
             let second_ns = second.update(cx, |_, w, _| native(w)).unwrap();
             // The first window's command handler closes the second tab.
             first
-                .update(cx, |_, _, _| pm_shell::request_close(&second_ns))
+                .update(cx, |_, _, _| gs_shell::request_close(&second_ns))
                 .unwrap();
             assert_eq!(asked.get(), 0, "nothing closes inside the update");
             cx.spawn(async move |cx| {

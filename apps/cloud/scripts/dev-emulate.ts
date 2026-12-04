@@ -9,9 +9,9 @@ const emulator = await createEmulator({
       { email: 'mara@example.com', name: 'Mara' },
     ],
     oauth_clients: [{
-      client_id: 'powermove-local',
-      client_secret: 'powermove-local-secret',
-      name: 'Powermove Local',
+      client_id: 'gostudio-local',
+      client_secret: 'gostudio-local-secret',
+      name: 'goStudio Local',
       redirect_uris: ['http://localhost:8787/v1/auth/oauth2/callback/google'],
     }],
   } },

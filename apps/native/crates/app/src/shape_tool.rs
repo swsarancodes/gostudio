@@ -2,7 +2,7 @@
 //! rectangle, ellipse, polygon or star (viewer.ts `startShape`/`createShape`).
 //! With an unlocked, maskable layer selected a rectangle or ellipse becomes a
 //! mask on it; otherwise a new shape layer.
-use pm_kernel::{
+use gs_kernel::{
     Command, LayerCommand, PropertyCommand, Published, QueryMirror,
     commands::{
         layers::AddLayer,
@@ -11,7 +11,7 @@ use pm_kernel::{
     },
     new_id,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 /// A drawn box in composition pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -149,7 +149,7 @@ fn mask_plan(
 ) -> Option<ShapePlan> {
     let layer = published.selection.layers().first()?.clone();
     let root = published.snapshot.root()?;
-    let info = pm_kernel::model::list_layers(root, None)
+    let info = gs_kernel::model::list_layers(root, None)
         .into_iter()
         .find(|l| l.id == layer)?;
     // Shape layers too (v1 drew a new layer over them); layers with no

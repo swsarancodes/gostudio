@@ -1,13 +1,13 @@
-// Golden PMV4 files written by the OLD TypeScript writer (`ProjectSave` from
+// Golden GSV4 files written by the OLD TypeScript writer (`ProjectSave` from
 // `main:apps/desktop/src/main/project-save.ts`), for tests/ts_writer_parity.rs.
 //
 // Regenerate (from the repository root; needs bun):
-//   mkdir -p /tmp/pm-main-src && git archive main \
+//   mkdir -p /tmp/gs-main-src && git archive main \
 //     apps/desktop/src/main/project-save.ts apps/desktop/src/main/durable-file.ts \
 //     apps/desktop/src/main/file-upload.ts apps/desktop/src/main/read-retry.ts \
 //     apps/desktop/src/shared/project-incremental.ts apps/desktop/src/shared/sha256.ts \
-//     | tar -x -C /tmp/pm-main-src
-//   bun apps/native/crates/kernel/tests/fixtures/ts-writer/generate.ts /tmp/pm-main-src
+//     | tar -x -C /tmp/gs-main-src
+//   bun apps/native/crates/kernel/tests/fixtures/ts-writer/generate.ts /tmp/gs-main-src
 //
 // Every object below has its keys in canonical (code unit) order, so
 // `JSON.stringify` writes exactly the canonical serialization the Rust writer
@@ -69,22 +69,22 @@ async function save(destination: string, documentText: string, reusePrevious: bo
   await save.finish();
 }
 
-const work = mkdtempSync(path.join(tmpdir(), 'pm-golden-'));
+const work = mkdtempSync(path.join(tmpdir(), 'gs-golden-'));
 try {
   // 1. A first save: no previous file, so the fresh layout (document, then media).
-  const fresh = path.join(work, 'fresh.pmv');
+  const fresh = path.join(work, 'fresh.gsv');
   await save(fresh, envelope(project(80), history1), true);
-  copyFileSync(fresh, path.join(here, 'fresh.pmv'));
+  copyFileSync(fresh, path.join(here, 'fresh.gsv'));
   // 2. Saving the same file again after an edit: both media records are
   //    reused, little dead data, so ProjectSave clones the file and appends
   //    the new document, index and footer.
   await save(fresh, envelope(project(50), history2), true);
-  copyFileSync(fresh, path.join(here, 'append.pmv'));
+  copyFileSync(fresh, path.join(here, 'append.gsv'));
   // 3. Save As of the edited project to a new name: no reuse, fresh layout.
-  const saveAs = path.join(work, 'save-as.pmv');
+  const saveAs = path.join(work, 'save-as.gsv');
   await save(saveAs, envelope(project(50), history2), false);
-  copyFileSync(saveAs, path.join(here, 'save-as.pmv'));
+  copyFileSync(saveAs, path.join(here, 'save-as.gsv'));
   writeFileSync(path.join(here, 'media-img.bin'), mediaA);
   writeFileSync(path.join(here, 'media-clip.bin'), mediaB);
 } finally { rmSync(work, { recursive: true, force: true }); }
-console.log('wrote fresh.pmv, append.pmv, save-as.pmv');
+console.log('wrote fresh.gsv, append.gsv, save-as.gsv');

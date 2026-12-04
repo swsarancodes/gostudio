@@ -282,7 +282,7 @@
   }
   Object.assign(FileReader, {EMPTY: 0, LOADING: 1, DONE: 2});
   globalThis.Blob = Blob; globalThis.File = File; globalThis.FileReader = FileReader;
-  URL.createObjectURL = blob => { if (!(blob instanceof Blob)) throw new TypeError('createObjectURL takes a Blob'); const url = 'blob:powermove/' + (++nextObjectURL).toString(36) + '-' + Math.floor(Math.random() * 2 ** 48).toString(36); objectURLs.set(url, blob); return url; };
+  URL.createObjectURL = blob => { if (!(blob instanceof Blob)) throw new TypeError('createObjectURL takes a Blob'); const url = 'blob:gostudio/' + (++nextObjectURL).toString(36) + '-' + Math.floor(Math.random() * 2 ** 48).toString(36); objectURLs.set(url, blob); return url; };
   URL.revokeObjectURL = url => { objectURLs.delete(String(url)); };
   // Realm-local: the bytes behind a blob: or data: URL, or null for anything else.
   const localBytes = input => {
@@ -346,7 +346,7 @@
     urlFileToken: url => { const blob = objectURLs.get(String(url).split('#')[0]); return blob ? hostFiles.get(blob)?.token : undefined; },
     stage(op) { const text=JSON.stringify(op), copy=JSON.parse(text); const bytes=new TextEncoder().encode(text).byteLength+(ops.length?1:0); if(ops.length>=__limits.max_ops || opBytes+bytes>__limits.max_op_bytes) throw new RangeError('Operation quota'); ops.push(copy); opBytes+=bytes; }
   });
-  globalThis.__pm = Object.freeze({
+  globalThis.__gs = Object.freeze({
     take() { const out={ops,storage,hot:hot.data}; ops=[]; opBytes=2; return JSON.stringify(out); },
     nextDelay(now) { return timers.size ? Math.max(0,Math.min(...Array.from(timers.values(),t=>t.due-now))) : null; },
     restore(value, hotValue) { storage=value; hot.data=hotValue; ops=[]; opBytes=2; },

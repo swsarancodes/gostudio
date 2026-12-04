@@ -69,7 +69,7 @@ export function binaries() {
         "--target-dir",
         target,
         "-p",
-        "pm-panel-viewerchrome",
+        "gs-panel-viewerchrome",
         "--examples",
       ],
     ]) {

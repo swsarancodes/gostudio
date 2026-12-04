@@ -707,10 +707,10 @@ class ElectronTests(unittest.TestCase):
             ]
             env = dict(
                 os.environ,
-                PM_PERF_ELECTRON_PATH=str(root / "Powermove"),
-                PM_PERF_ELECTRON_PROFILE=str(profile),
-                PM_PERF_ELECTRON_ARGS="[]",
-                PM_PERF_TEST_LAUNCH=str(record),
+                GS_PERF_ELECTRON_PATH=str(root / "goStudio"),
+                GS_PERF_ELECTRON_PROFILE=str(profile),
+                GS_PERF_ELECTRON_ARGS="[]",
+                GS_PERF_TEST_LAUNCH=str(record),
                 ELECTRON_RUN_AS_NODE="1",
             )
             completed = subprocess.run(
@@ -725,7 +725,7 @@ class ElectronTests(unittest.TestCase):
             rows = [
                 json.loads(line[8:])
                 for line in completed.stdout.splitlines()
-                if line.startswith("PM_PERF ")
+                if line.startswith("GS_PERF ")
             ]
             self.assertTrue(rows[0]["ready"])
             self.assertEqual(len(rows), 6)

@@ -1,4 +1,4 @@
-use pm_scene3d::{light_tool::*, navigation::*, presentation::*};
+use gs_scene3d::{light_tool::*, navigation::*, presentation::*};
 fn pose() -> Pose {
     Pose {
         ortho: false,
@@ -228,7 +228,7 @@ fn size_preserves_softbox_aspect_ratio() {
 }
 struct Picker;
 impl SurfacePicker for Picker {
-    fn pick(&self, _: f64, _: f64) -> pm_scene3d::Result<Option<Hit>> {
+    fn pick(&self, _: f64, _: f64) -> gs_scene3d::Result<Option<Hit>> {
         Ok(Some(Hit {
             point: [1., 0., 0.],
             normal: [0., 1., 0.],

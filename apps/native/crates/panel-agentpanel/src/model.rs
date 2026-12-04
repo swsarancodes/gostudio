@@ -8,7 +8,7 @@ use crate::{
     questions::{Answers, QuestionDraft, shown_answers},
     view::{Follow, ThreadSummary},
 };
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Provider,
     persistence::{Store, Threads},
 };
@@ -58,7 +58,7 @@ impl Settings {
             provider: match v["provider"].as_str() {
                 Some("claude") => Provider::Claude,
                 Some("compatible") => Provider::Compatible,
-                Some("aero") => Provider::Aero,
+                Some("goagent") => Provider::GoAgent,
                 _ => Provider::Chatgpt,
             },
             model: v["model"].as_str().unwrap_or_default().into(),
@@ -136,7 +136,7 @@ impl Session {
             !p.is_null()
                 && !matches!(
                     p.as_str(),
-                    Some("chatgpt" | "claude" | "compatible" | "aero")
+                    Some("chatgpt" | "claude" | "compatible" | "goagent")
                 )
         }) {
             return Err(Error::Invalid("unsupported provider record"));
@@ -496,7 +496,7 @@ pub enum EffectKind {
     OpenSettings(SettingsPage),
     /// Settings › Transcription: a tool needs a speech model.
     OpenSpeechSettings,
-    /// Checkout for Aero's plan, in the browser.
+    /// Checkout for goStudio Agent's plan, in the browser.
     Subscribe,
     ChooseFiles,
     Shell(ShellAction),
@@ -788,12 +788,12 @@ impl Panel {
             record["lastRunId"] = json!(run);
             record["lastRunStatus"] = json!("running");
         }
-        // Provider title generation is shared with pm-agents, not invented copy.
+        // Provider title generation is shared with gs-agents, not invented copy.
         if !conversation.is_empty()
             && (record["title"] == "New thread"
                 || record["title"].as_str().is_none_or(str::is_empty))
         {
-            record["title"] = json!(pm_agents::conversation::title(&conversation));
+            record["title"] = json!(gs_agents::conversation::title(&conversation));
         }
         Ok(())
     }
@@ -874,7 +874,7 @@ impl Panel {
         &mut self,
         store: &mut impl Store,
         thread: &str,
-        receipt: &pm_agents::history::Receipt,
+        receipt: &gs_agents::history::Receipt,
         now: u64,
     ) -> Result<bool> {
         let streamed = receipt.event.streamed();
@@ -895,7 +895,7 @@ impl Panel {
                                 .find(|r| r["id"] == thread && r["lastRunId"] == receipt.source)
                         })
                         .ok_or_else(|| io::Error::other("Unknown archived provider run"))?;
-                    pm_agents::history::append(record, std::slice::from_ref(receipt))
+                    gs_agents::history::append(record, std::slice::from_ref(receipt))
                 })
                 .map_err(host)?;
             *self = next;
@@ -936,24 +936,24 @@ impl Panel {
             None
         } else {
             match &receipt.event {
-                pm_agents::Event::Trace { value, .. } => Some(Update::Trace(value.clone())),
-                pm_agents::Event::Progress { text, .. } => Some(Update::Progress(text.clone())),
-                pm_agents::Event::Completed { result, .. } => Some(match result {
-                    pm_agents::RunResult::Success { text, .. } => Update::Complete {
+                gs_agents::Event::Trace { value, .. } => Some(Update::Trace(value.clone())),
+                gs_agents::Event::Progress { text, .. } => Some(Update::Progress(text.clone())),
+                gs_agents::Event::Completed { result, .. } => Some(match result {
+                    gs_agents::RunResult::Success { text, .. } => Update::Complete {
                         text: text.clone(),
                         error: false,
                         cancelled: false,
                     },
-                    pm_agents::RunResult::Failure {
+                    gs_agents::RunResult::Failure {
                         error, cancelled, ..
                     } => Update::Complete {
-                        text: pm_agents::runtime_exit_error(error).to_owned(),
+                        text: gs_agents::runtime_exit_error(error).to_owned(),
                         error: true,
                         cancelled: *cancelled,
                     },
                 }),
-                pm_agents::Event::Stopped(reason) if run.is_some() => Some(Update::Complete {
-                    text: pm_agents::runtime_exit_error(reason).to_owned(),
+                gs_agents::Event::Stopped(reason) if run.is_some() => Some(Update::Complete {
+                    text: gs_agents::runtime_exit_error(reason).to_owned(),
                     error: true,
                     cancelled: false,
                 }),
@@ -983,7 +983,7 @@ impl Panel {
             return Ok(true);
         }
         next.capture(thread, now)?;
-        pm_agents::history::append(
+        gs_agents::history::append(
             next.archive.thread_mut(thread).ok_or(Error::Stale)?,
             std::slice::from_ref(receipt),
         )
@@ -1260,7 +1260,7 @@ impl Panel {
         let mut payloads = Vec::with_capacity(records.len());
         for mut record in records {
             if let Some(payload) =
-                pm_agents::persistence::separate_attachment(&mut record).map_err(host)?
+                gs_agents::persistence::separate_attachment(&mut record).map_err(host)?
             {
                 payloads.push(payload);
             }
@@ -1404,7 +1404,7 @@ impl Panel {
             session.archive_trace(now, steer)?;
         }
         let citations = session.draft.citations().to_vec();
-        let provider_text = pm_agents::citations::context(&text, &citations);
+        let provider_text = gs_agents::citations::context(&text, &citations);
         let row = json!({"role":"user","text":typed,"citations":citations,"attachments":placed,"steering":steer});
         let message = if let Some(message) = queued {
             session.conversation.upsert(message.into(), row)?;
@@ -1756,7 +1756,7 @@ impl Panel {
             &run_id,
             run.sequence + 1,
             Update::Complete {
-                text: pm_agents::runtime_exit_error(reason).to_owned(),
+                text: gs_agents::runtime_exit_error(reason).to_owned(),
                 error: true,
                 cancelled: false,
             },
@@ -1909,7 +1909,7 @@ impl Panel {
                 };
                 // Use the same settled prose here and in the archived trail
                 // so escaping and hidden placement metadata cannot duplicate it.
-                let text = if error { text } else { pm_agents::launch::reply_text(&text) };
+                let text = if error { text } else { gs_agents::launch::reply_text(&text) };
                 let reply = crate::placement::split(&text, false).text;
                 let flat = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
                 let streamed = flat(&s.trace.settled_answers().collect::<Vec<_>>().join(" "));
@@ -2274,7 +2274,7 @@ impl Panel {
         Ok(())
     }
     /// A thread whose record names no provider takes the host's default
-    /// (the onboarding choice, else the sign-ins: `pm_builtins`'s
+    /// (the onboarding choice, else the sign-ins: `gs_builtins`'s
     /// `default_provider`), its default model, unsaved: the person's own
     /// pick, a send or any settings change saves a provider. True when it
     /// changed the thread.
@@ -2561,7 +2561,7 @@ impl Panel {
             .flat_map(|m| m["visualReplies"].as_array().into_iter().flatten())
             .filter(|v| v["runId"] == run)
             .count();
-        if published >= pm_agents::visual::MAX_PER_RUN {
+        if published >= gs_agents::visual::MAX_PER_RUN {
             return Err(Error::Invalid("four visual replies"));
         }
         let group = s.conversation.last().filter(|m| {
@@ -2712,7 +2712,7 @@ impl Panel {
         let target = self.target(thread)?;
         Ok(self.effect(target, EffectKind::OpenSpeechSettings))
     }
-    /// Aero on Free: Checkout for the plan the account can buy.
+    /// goStudio Agent on Free: Checkout for the plan the account can buy.
     pub fn host_subscribe(&mut self, thread: &str) -> Result<Effect> {
         let target = self.target(thread)?;
         Ok(self.effect(target, EffectKind::Subscribe))
@@ -2755,7 +2755,7 @@ impl Panel {
         }
         let flat = value.split_whitespace().collect::<Vec<_>>().join(" ");
         let trimmed = flat.trim_matches(|c: char| c.is_whitespace() || "#>*`\"“”".contains(c));
-        let title = pm_agents::trace::truncate(trimmed, 64).trim().to_owned();
+        let title = gs_agents::trace::truncate(trimmed, 64).trim().to_owned();
         if title.is_empty() {
             return Ok(false);
         }
@@ -2821,7 +2821,7 @@ impl Panel {
             settings.access = Access::Project;
         }
         let catalog = active.catalog.clone();
-        let record = pm_agents::persistence::new_thread(id, now);
+        let record = gs_agents::persistence::new_thread(id, now);
         let mut session = Session::from_record(&record)?;
         session.settings = settings;
         session.settings_dirty = true;
@@ -2863,12 +2863,12 @@ mod consent_tests {
         }
     }
     #[test]
-    fn a_saved_aero_thread_loads_and_an_unknown_provider_is_refused() {
+    fn a_saved_goagent_thread_loads_and_an_unknown_provider_is_refused() {
         let record = |provider: &str| {
             json!({"id":"t","provider":provider,"conversation":[],"trace":[],"composerDraft":""})
         };
-        let aero = Session::from_record(&record("aero"));
-        assert!(aero.is_ok(), "{:?}", aero.err());
+        let goagent = Session::from_record(&record("goagent"));
+        assert!(goagent.is_ok(), "{:?}", goagent.err());
         assert!(Session::from_record(&record("bogus")).is_err());
     }
     #[test]

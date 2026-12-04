@@ -1,20 +1,20 @@
 //! Effects, transitions, compositions, markers, content, masks and paths,
 //! text, media, library and nudges against the old app's semantics.
 
-use pm_kernel::commands::comps::{CompPatch, NewComp};
-use pm_kernel::commands::effects::{
+use gs_kernel::commands::comps::{CompPatch, NewComp};
+use gs_kernel::commands::effects::{
     AddEffect, Edge, EffectDefinition, EffectPatch, ParamDefinition, TransitionDefinition,
     TransitionSpec,
 };
-use pm_kernel::commands::masks::{MaskPatch, MaskShape};
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::{
+use gs_kernel::commands::masks::{MaskPatch, MaskShape};
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::{
     Command, CommandError, CompCommand, ContentCommand, DocumentStore, EffectCommand,
     LibraryCommand, MarkerCommand, MaskCommand, MediaCommand, Origin, PropertyCommand, TextCommand,
     TransactionError, TransformCommand,
 };
-use pm_model::Map;
-use pm_model::json::{Value, parse};
+use gs_model::Map;
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Project", "compId": "C1", "compName": "Main",
@@ -52,8 +52,8 @@ fn store() -> DocumentStore {
 
 fn layer(store: &DocumentStore, id: &str) -> Value {
     let root = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no {id}"));
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no {id}"));
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 
 fn root(store: &DocumentStore) -> Value {
@@ -276,7 +276,7 @@ fn transitions_keep_channels_of_the_same_type() {
     run(
         &mut s,
         PropertyCommand::Set(SetProperty {
-            mode: pm_kernel::commands::properties::KeyMode::Keyframe,
+            mode: gs_kernel::commands::properties::KeyMode::Keyframe,
             ..SetProperty::new("box", "transitionIn.p.softness", 0.8, 0.0)
         }),
     );
@@ -625,7 +625,7 @@ fn set_content_merges_keys_animated_fields_and_guards_audio() {
     run(
         &mut s,
         PropertyCommand::Set(SetProperty {
-            mode: pm_kernel::commands::properties::KeyMode::Keyframe,
+            mode: gs_kernel::commands::properties::KeyMode::Keyframe,
             ..SetProperty::new("box", "c.h", 40.0, 0.0)
         }),
     );
@@ -1036,9 +1036,9 @@ fn hdr_moves_the_project_to_float_and_records_its_mastering_peak_in_one_undo() {
 
 #[test]
 fn the_output_is_one_undoable_choice_that_reads_back_and_saves() {
-    use pm_protocol::color::ProjectOutput;
+    use gs_protocol::color::ProjectOutput;
     let mut store = store();
-    let output = |store: &DocumentStore| pm_kernel::model::project_output(store.root().unwrap());
+    let output = |store: &DocumentStore| gs_kernel::model::project_output(store.root().unwrap());
     assert_eq!(
         output(&store),
         ProjectOutput::Sdr,
@@ -1081,7 +1081,7 @@ fn the_output_is_one_undoable_choice_that_reads_back_and_saves() {
     assert_eq!(output(&store), ProjectOutput::Hlg);
     store.undo().unwrap();
     assert_eq!(output(&store), ProjectOutput::Pq);
-    let saved = pm_model::json::to_canonical_string(&store.root().unwrap().to_value());
+    let saved = gs_model::json::to_canonical_string(&store.root().unwrap().to_value());
     assert!(saved.contains(r#""hdrTransfer":"pq""#), "{saved}");
 }
 
@@ -1103,7 +1103,7 @@ fn interpretation_is_set_and_cleared_on_the_asset() {
         let snapshot = store.snapshot();
         let root = snapshot.root().unwrap();
         let asset = root.get("assets").unwrap().get("a1").unwrap();
-        asset.get("interpret").map(pm_model::Node::to_value)
+        asset.get("interpret").map(gs_model::Node::to_value)
     };
     assert_eq!(
         interpret(&store)
@@ -1195,7 +1195,7 @@ fn paired_transition_edges_are_one_undo_step_and_removal_restores_both() {
         duration: Some(0.5),
         params: Map::new(),
     };
-    let commands = pm_kernel::commands::transition_edges::plan(
+    let commands = gs_kernel::commands::transition_edges::plan(
         s.root().unwrap(),
         "box",
         Edge::Out,
@@ -1209,7 +1209,7 @@ fn paired_transition_edges_are_one_undo_step_and_removal_restores_both() {
     assert_eq!(num(&layer(&s, "box"), &["transitionOut", "dur"]), 0.5);
     assert_eq!(num(&layer(&s, "title"), &["transitionIn", "dur"]), 0.5);
     let paired = root(&s);
-    let saved = pm_model::json::to_canonical_string(&paired);
+    let saved = gs_model::json::to_canonical_string(&paired);
     let reopened = DocumentStore::new_untitled(parse(&saved).unwrap());
     for (id, edge, peer) in [
         ("box", "transitionOut", "title"),
@@ -1222,7 +1222,7 @@ fn paired_transition_edges_are_one_undo_step_and_removal_restores_both() {
         assert_eq!(num(&layer(&reopened, id), &[edge, "dur"]), 0.5);
         assert_eq!(num(&layer(&reopened, id), &[edge, "offset"]), -0.25);
     }
-    let remove = pm_kernel::commands::transition_edges::plan(
+    let remove = gs_kernel::commands::transition_edges::plan(
         s.root().unwrap(),
         "box",
         Edge::Out,
@@ -1281,9 +1281,9 @@ fn paired_transition_shortens_or_offsets_without_holding_source_frames() {
             let clip = layer(&store, id);
             assert_eq!(num(&clip, &[edge, "dur"]), 0.5, "stored intent is retained");
             assert_eq!(num(&clip, &[edge, "offset"]), -0.25);
-            let loc = pm_kernel::model::find_layer(store.root().unwrap(), id).unwrap();
-            let node = pm_kernel::model::layer_at(store.root().unwrap(), &loc).unwrap();
-            let fitted = pm_kernel::commands::transition_edges::fitted_edge(
+            let loc = gs_kernel::model::find_layer(store.root().unwrap(), id).unwrap();
+            let node = gs_kernel::model::layer_at(store.root().unwrap(), &loc).unwrap();
+            let fitted = gs_kernel::commands::transition_edges::fitted_edge(
                 store.root().unwrap(),
                 node,
                 if edge == "transitionIn" {
@@ -1307,7 +1307,7 @@ fn paired_transition_offset_cannot_leave_the_cut_and_create_a_pop() {
     let a = layer(&store, "box");
     let b = layer(&store, "title");
     for (requested, expected) in [(-10., -0.5), (-0.25, -0.25), (10., 0.)] {
-        let (duration, offset) = pm_kernel::commands::transition_edges::fit_overlap(
+        let (duration, offset) = gs_kernel::commands::transition_edges::fit_overlap(
             store.root().unwrap(),
             &a,
             &b,
@@ -1326,7 +1326,7 @@ fn paired_transition_offset_cannot_leave_the_cut_and_create_a_pop() {
 
 #[test]
 fn paired_transition_retiming_refuses_with_fade_guidance_but_single_edges_work() {
-    use pm_kernel::commands::transition_edges::{CUT_RETIMING_REASON, builtin_spec};
+    use gs_kernel::commands::transition_edges::{CUT_RETIMING_REASON, builtin_spec};
     for field in ["timeRemap", "speed"] {
         let mut project: serde_json::Value = serde_json::from_str(PROJECT).unwrap();
         project["layers"] = serde_json::json!([
@@ -1390,7 +1390,7 @@ fn paired_transition_refuses_an_existing_clip_past_its_known_media_range() {
                 left: "a".into(),
                 right: "b".into(),
                 offset: None,
-                transition: pm_kernel::commands::transition_edges::builtin_spec("crossfade")
+                transition: gs_kernel::commands::transition_edges::builtin_spec("crossfade")
                     .map(Box::new),
             },
         );
@@ -1412,7 +1412,7 @@ fn paired_transition_removal_follows_the_stored_peer_after_a_clip_moves() {
     ]);
     let mut store = DocumentStore::new_untitled(parse(&project.to_string()).unwrap());
     let before = root(&store);
-    let commands = pm_kernel::commands::transition_edges::plan(
+    let commands = gs_kernel::commands::transition_edges::plan(
         store.root().unwrap(),
         "b",
         Edge::In,
@@ -1448,8 +1448,8 @@ fn split_transition_store() -> DocumentStore {
 
 fn assert_transition_peers_resolve(store: &DocumentStore) {
     let root = store.root().unwrap();
-    let comp = pm_kernel::model::open_comp_id(root);
-    let clips = pm_kernel::model::comp_node(root, comp.as_deref())
+    let comp = gs_kernel::model::open_comp_id(root);
+    let clips = gs_kernel::model::comp_node(root, comp.as_deref())
         .unwrap()
         .get("layers")
         .unwrap()
@@ -1464,8 +1464,8 @@ fn assert_transition_peers_resolve(store: &DocumentStore) {
                 .and_then(|t| t.get("paired"))
                 .and_then(Value::as_str)
             {
-                let loc = pm_kernel::model::find_layer(root, peer).expect("paired peer exists");
-                let peer = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+                let loc = gs_kernel::model::find_layer(root, peer).expect("paired peer exists");
+                let peer = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
                 assert_eq!(
                     peer.get(other).and_then(|t| t.get("paired")),
                     clip.get("id")
@@ -1477,7 +1477,7 @@ fn assert_transition_peers_resolve(store: &DocumentStore) {
 
 #[test]
 fn paired_transition_split_a_tail_follows_the_piece_adjacent_to_the_cut() {
-    use pm_kernel::commands::{timing::TimingCommand, transition_edges};
+    use gs_kernel::commands::{timing::TimingCommand, transition_edges};
     let mut store = split_transition_store();
     let before = root(&store);
     run(
@@ -1496,10 +1496,10 @@ fn paired_transition_split_a_tail_follows_the_piece_adjacent_to_the_cut() {
     );
     assert_transition_peers_resolve(&store);
     let document = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(document, "a-tail").unwrap();
+    let loc = gs_kernel::model::find_layer(document, "a-tail").unwrap();
     let fitted = transition_edges::fitted_edge(
         document,
-        pm_kernel::model::layer_at(document, &loc).unwrap(),
+        gs_kernel::model::layer_at(document, &loc).unwrap(),
         Edge::Out,
     )
     .unwrap();
@@ -1514,7 +1514,7 @@ fn paired_transition_split_a_tail_follows_the_piece_adjacent_to_the_cut() {
 
 #[test]
 fn paired_transition_split_b_head_stays_with_the_piece_adjacent_to_the_cut() {
-    use pm_kernel::commands::{timing::TimingCommand, transition_edges};
+    use gs_kernel::commands::{timing::TimingCommand, transition_edges};
     let mut store = split_transition_store();
     let before = root(&store);
     run(
@@ -1533,10 +1533,10 @@ fn paired_transition_split_b_head_stays_with_the_piece_adjacent_to_the_cut() {
     );
     assert_transition_peers_resolve(&store);
     let document = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(document, "b").unwrap();
+    let loc = gs_kernel::model::find_layer(document, "b").unwrap();
     let fitted = transition_edges::fitted_edge(
         document,
-        pm_kernel::model::layer_at(document, &loc).unwrap(),
+        gs_kernel::model::layer_at(document, &loc).unwrap(),
         Edge::In,
     )
     .unwrap();
@@ -1547,7 +1547,7 @@ fn paired_transition_split_b_head_stays_with_the_piece_adjacent_to_the_cut() {
 
 #[test]
 fn paired_transition_split_cleans_missing_peers_and_invalid_geometry_stays_a_cut() {
-    use pm_kernel::commands::{timing::TimingCommand, transition_edges};
+    use gs_kernel::commands::{timing::TimingCommand, transition_edges};
     for split_a in [true, false] {
         let mut project = split_transition_project();
         let clips = project
@@ -1606,11 +1606,11 @@ fn paired_transition_split_cleans_missing_peers_and_invalid_geometry_stays_a_cut
     );
     assert_transition_peers_resolve(&store);
     let root = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "tail").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "tail").unwrap();
     assert!(
         transition_edges::fitted_edge(
             root,
-            pm_kernel::model::layer_at(root, &loc).unwrap(),
+            gs_kernel::model::layer_at(root, &loc).unwrap(),
             Edge::Out
         )
         .is_none()
@@ -1619,7 +1619,7 @@ fn paired_transition_split_cleans_missing_peers_and_invalid_geometry_stays_a_cut
 
 #[test]
 fn paired_transition_split_refuses_a_locked_peer_without_changing_the_document() {
-    use pm_kernel::commands::timing::TimingCommand;
+    use gs_kernel::commands::timing::TimingCommand;
     let mut project = split_transition_project();
     project
         .as_object_mut()
@@ -1647,7 +1647,7 @@ fn paired_transition_split_refuses_a_locked_peer_without_changing_the_document()
 
 #[test]
 fn transition_split_keeps_v1_single_edge_fades_unpaired() {
-    use pm_kernel::commands::timing::TimingCommand;
+    use gs_kernel::commands::timing::TimingCommand;
     let mut project = split_transition_project();
     for (index, field) in [(0, "transitionOut"), (1, "transitionIn")] {
         let edge = project
@@ -1685,7 +1685,7 @@ fn transition_split_keeps_v1_single_edge_fades_unpaired() {
 
 #[test]
 fn paired_transition_peers_in_different_compositions_stay_plain_cuts() {
-    use pm_kernel::commands::transition_edges;
+    use gs_kernel::commands::transition_edges;
     let mut project = split_transition_project();
     let a = project
         .as_object_mut()
@@ -1711,11 +1711,11 @@ fn paired_transition_peers_in_different_compositions_stay_plain_cuts() {
     let store = DocumentStore::new_untitled(project);
     let document = store.root().unwrap();
     for (id, edge) in [("a", Edge::Out), ("b", Edge::In)] {
-        let loc = pm_kernel::model::find_layer(document, id).unwrap();
+        let loc = gs_kernel::model::find_layer(document, id).unwrap();
         assert!(
             transition_edges::fitted_edge(
                 document,
-                pm_kernel::model::layer_at(document, &loc).unwrap(),
+                gs_kernel::model::layer_at(document, &loc).unwrap(),
                 edge
             )
             .is_none()

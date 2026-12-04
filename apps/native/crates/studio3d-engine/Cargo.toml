@@ -1,13 +1,13 @@
 [package]
-name = "pm-studio3d-engine"
+name = "gs-studio3d-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [dependencies]
-pm-studio = { path = "../../../../engine/crates/pm-studio" }
-pm-render = { path = "../../../../engine/crates/pm-render" }
+gs-studio = { path = "../../../../engine/crates/gs-studio" }
+gs-render = { path = "../../../../engine/crates/gs-render" }
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"] }
 bytemuck = { version = "1", features = ["derive"] }
 glam = "0.30"
@@ -19,12 +19,12 @@ default = ["metalfx"]
 # Off unless asked for: it links a library that is not bundled yet (from
 # OIDN_DIR or Homebrew's open-image-denoise). Without it those tiers use the
 # engine's own guided filter (`OIDN` below says which this build has).
-oidn = ["pm-studio/oidn"]
-metalfx = ["pm-studio/metalfx"]
+oidn = ["gs-studio/oidn"]
+metalfx = ["gs-studio/metalfx"]
 
 [dev-dependencies]
-pm-protocol = { path = "../../../../engine/crates/pm-protocol" }
+gs-protocol = { path = "../../../../engine/crates/gs-protocol" }
 serde_json = "1"
-pm-gpu = { path = "../../../../engine/crates/pm-gpu" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-gpu = { path = "../../../../engine/crates/gs-gpu" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 pollster = "0.4"

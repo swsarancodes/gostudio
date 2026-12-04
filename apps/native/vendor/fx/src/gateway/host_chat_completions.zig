@@ -3,7 +3,7 @@
 //! host. The request, the declared models and the reply parsing are the CLI's
 //! own; only the HTTP client differs. The host adds the API key, if any.
 //!
-//! Powermove notice: modified from upstream fx (patch P-HOST-MESSAGES): the
+//! goStudio notice: modified from upstream fx (patch P-HOST-MESSAGES): the
 //! host transport also carries `anthropic-messages` connections, at the
 //! protocol's own path, with the API version, read and replayed by protocol.
 const std = @import("std");

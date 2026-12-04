@@ -1,6 +1,6 @@
 //! Source-aware v1.2.0 clip gestures, planned before the single kernel write.
 use crate::{Error, Result, commands, json_value, media, model};
-use pm_kernel::{
+use gs_kernel::{
     CompCommand, DocumentStore, LayerCommand, Origin, TimingCommand, WriteBody,
     commands::comps::CompPatch,
 };
@@ -154,7 +154,7 @@ fn new_layer(
     duration: f64,
     content: Value,
 ) -> Result<Value> {
-    let id = pm_kernel::new_id("L");
+    let id = gs_kernel::new_id("L");
     let batch = commands::plan(
         p,
         &[],
@@ -167,7 +167,7 @@ fn new_layer(
     for c in batch.commands {
         scratch.execute(c, Origin::Mcp).map_err(Error::kernel)?;
     }
-    let realized = json_value(&pm_model::canonical::realize_project(
+    let realized = json_value(&gs_model::canonical::realize_project(
         scratch.snapshot().document.to_value().unwrap(),
     ));
     Ok(realized["layers"]
@@ -393,7 +393,7 @@ pub fn plan(
                 }
                 let offset = at - from;
                 let mut tail = l.clone();
-                tail["id"] = json!(pm_kernel::new_id("L"));
+                tail["id"] = json!(gs_kernel::new_id("L"));
                 let old = l["name"].as_str().unwrap_or("");
                 let base = regex::Regex::new(r" \d+$")
                     .unwrap()
@@ -405,7 +405,7 @@ pub fn plan(
                     .count();
                 tail["name"] = json!(format!("{base} {}", count + 1));
                 keys(&mut tail, |k| {
-                    k["i"] = json!(pm_kernel::new_id("k"));
+                    k["i"] = json!(gs_kernel::new_id("k"));
                     k["t"] = json!(k["t"].as_f64().unwrap_or(0.) - offset);
                 });
                 tail["from"] = json!(at);
@@ -549,7 +549,7 @@ pub fn plan(
                         Origin::Mcp,
                     )
                     .map_err(Error::kernel)?;
-                next = json_value(&pm_model::canonical::realize_project(
+                next = json_value(&gs_model::canonical::realize_project(
                     scratch.snapshot().document.to_value().unwrap(),
                 ));
                 return Ok(Plan {
@@ -760,9 +760,9 @@ fn pieces(
             let offset = start - from;
             let mut piece = l.clone();
             if i > 0 {
-                piece["id"] = json!(pm_kernel::new_id("L"));
+                piece["id"] = json!(gs_kernel::new_id("L"));
                 piece["name"] = json!(format!("{base} {}", count + i));
-                keys(&mut piece, |k| k["i"] = json!(pm_kernel::new_id("k")));
+                keys(&mut piece, |k| k["i"] = json!(gs_kernel::new_id("k")));
             }
             keys(&mut piece, |k| {
                 k["t"] = json!(k["t"].as_f64().unwrap_or(0.) - offset)
@@ -900,7 +900,7 @@ fn cut(p: &Value, index: usize, a: &Value, fps: f64, comp_dur: f64) -> Result<Pl
                     let id = if first {
                         piece["editLink"]["id"].clone()
                     } else {
-                        json!(pm_kernel::new_id("link"))
+                        json!(gs_kernel::new_id("link"))
                     };
                     first = false;
                     piece["editLink"]["id"] = id.clone();
@@ -1050,7 +1050,7 @@ fn cut(p: &Value, index: usize, a: &Value, fps: f64, comp_dur: f64) -> Result<Pl
     }
     let mut scratch = DocumentStore::new_untitled(model(&next));
     let mut run =
-        |command: pm_kernel::Command| scratch.execute(command, Origin::Mcp).map_err(Error::kernel);
+        |command: gs_kernel::Command| scratch.execute(command, Origin::Mcp).map_err(Error::kernel);
     if !gone.is_empty() {
         run(LayerCommand::Delete { layer_ids: gone }.into())?;
     }
@@ -1058,7 +1058,7 @@ fn cut(p: &Value, index: usize, a: &Value, fps: f64, comp_dur: f64) -> Result<Pl
         run(TimingCommand::Move { layer_ids, delta }.into())?;
     }
     let realize = |scratch: &DocumentStore| {
-        json_value(&pm_model::canonical::realize_project(
+        json_value(&gs_model::canonical::realize_project(
             scratch.snapshot().document.to_value().unwrap(),
         ))
     };

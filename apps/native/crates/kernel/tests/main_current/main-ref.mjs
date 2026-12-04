@@ -15,18 +15,18 @@ export const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], {cwd: 
 /** `apps/desktop/src` at MAIN, exported once from this repository's objects
  * into a scratch tree this script owns. Bun auto-installs main's third-party
  * packages at the versions pinned in main's `apps/desktop/package.json`.
- * main's vitest alias `powermove` (kernel/api.ts) and its workspace packages
- * (`@powermove/*`, through each package's exports map) become relative
+ * main's vitest alias `gostudio` (kernel/api.ts) and its workspace packages
+ * (`@gostudio/*`, through each package's exports map) become relative
  * imports; nothing else in the sources changes. */
 function mainSource() {
-  const out = path.join(tmpdir(), `pm-main-src-${MAIN.slice(0, 12)}`);
+  const out = path.join(tmpdir(), `gs-main-src-${MAIN.slice(0, 12)}`);
   if (!existsSync(path.join(out, '.exported'))) {
     const staging = `${out}.${process.pid}`;
     rmSync(staging, {recursive: true, force: true});
     mkdirSync(staging, {recursive: true});
     const tar = execFileSync('git', ['archive', MAIN, 'apps/desktop/src', 'apps/desktop/package.json', 'packages'], {cwd: repo, maxBuffer: 1 << 30});
     execFileSync('tar', ['-x', '-C', staging], {input: tar});
-    const targets = {powermove: path.join(staging, 'apps/desktop/src/renderer/src/kernel/api.ts')};
+    const targets = {gostudio: path.join(staging, 'apps/desktop/src/renderer/src/kernel/api.ts')};
     for (const name of readdirSync(path.join(staging, 'packages'))) {
       const manifest = path.join(staging, 'packages', name, 'package.json');
       if (!existsSync(manifest)) continue;
@@ -47,7 +47,7 @@ function mainSource() {
       if (!/\.(ts|js|mjs)$/.test(file)) continue;
       const full = path.join(root, file);
       const text = readFileSync(full, 'utf8');
-      const next = text.replace(/(from |import\()'((?:powermove|@powermove\/[^']+))'/g, (match, lead, spec) => {
+      const next = text.replace(/(from |import\()'((?:gostudio|@gostudio\/[^']+))'/g, (match, lead, spec) => {
         if (!targets[spec]) return match;
         let rel = path.relative(path.dirname(full), targets[spec]);
         if (!rel.startsWith('.')) rel = './' + rel;
@@ -79,7 +79,7 @@ export const load = p => import(SRC + p);
 const {makePM} = await load('renderer/src/legacy/__tests__/make-pm.ts');
 const {EFFECTS} = await load('extensions/effects-basic/effects.ts');
 export {EFFECTS};
-const APP_VERSION = readFileSync(SRC + 'renderer/src/legacy/core/util.ts', 'utf8').match(/^PM\.version = '([^']+)';$/m)[1];
+const APP_VERSION = readFileSync(SRC + 'renderer/src/legacy/core/util.ts', 'utf8').match(/^GS\.version = '([^']+)';$/m)[1];
 
 const noop = () => {};
 const element = () => ({dataset: {}, style: {}, classList: {add: noop, remove: noop, contains: () => false},
@@ -88,47 +88,47 @@ const element = () => ({dataset: {}, style: {}, classList: {add: noop, remove: n
 /** A main editor registry, as main's own tests build it: the real model,
  * editing and history installers and the effects-basic catalog. */
 export function editor(project = {name: 'Main fixture', w: 640, h: 360, fps: 30, dur: 4}, store = null) {
-  const PM = makePM('core/easing', 'core/model', 'core/selection', 'core/anim', 'core/history',
+  const GS = makePM('core/easing', 'core/model', 'core/selection', 'core/anim', 'core/history',
     ...(store ? ['core/projects'] : []), 'core/editing', 'gl/shaders');
   // The renderer's store over main's FileStore (electron-shim, separateHistory).
-  if (store) PM.store = {separateHistory: true, get: (key, fallback) => store.get(key) ?? fallback,
+  if (store) GS.store = {separateHistory: true, get: (key, fallback) => store.get(key) ?? fallback,
     has: key => store.get(key) !== undefined, set: (key, value) => { store.set(key, value); return true; }, del: key => store.delete(key)};
   // core/util needs a browser window; its version constant is all a save uses.
-  PM.version = APP_VERSION;
-  for (const definition of EFFECTS) PM.Kernel.registerEffect('effects-basic', definition);
-  PM.Kernel.services.register('shaderHooks', {syncShaderUniforms: noop});
-  PM.proj = PM.mkProject(project);
-  return PM;
+  GS.version = APP_VERSION;
+  for (const definition of EFFECTS) GS.Kernel.registerEffect('effects-basic', definition);
+  GS.Kernel.services.register('shaderHooks', {syncShaderUniforms: noop});
+  GS.proj = GS.mkProject(project);
+  return GS;
 }
 
 /** Main's open-time hydrate (`legacy/app.ts`), installed exactly as
  * `effects-hydrate.test.ts` does. Returns `raw => hydrated project`. */
 export async function hydrator() {
-  const PM = editor();
+  const GS = editor();
   const {install} = await load('renderer/src/legacy/app.ts');
   Object.defineProperty(globalThis, 'window', {configurable: true, value: {
     document: {documentElement: element(), body: element(), createElement: element, getElementById: element},
     matchMedia: () => ({matches: false, addEventListener: noop}), addEventListener: noop, removeEventListener: noop,
     requestAnimationFrame: () => 1, setTimeout: () => 1, clearTimeout: noop, setInterval: () => 1, Blob}});
-  const boot = JSON.parse(JSON.stringify(PM.proj));
-  Object.assign(PM, {
+  const boot = JSON.parse(JSON.stringify(GS.proj));
+  Object.assign(GS, {
     bootVersion: 0,
     Projects: {pickBoot: () => boot, list: () => [], get: () => boot, put: noop, remove: noop, getState: () => null,
       putState: noop, openProjects: () => [], tabs: () => [boot.id], rename: noop, trashList: () => []},
     WS: {init: noop, restoreSnapshot: noop, snapshot: () => ({}), editing: false},
-    setTime(value) { PM.time = value; }, Audio: {normalizeLayer: noop}, rasterClear: noop,
+    setTime(value) { GS.time = value; }, Audio: {normalizeLayer: noop}, rasterClear: noop,
     assets: {restoreProject: async () => ({stale: true, missing: []}), clear: noop, map: new Map(), get: () => null},
     Export: {snapshot: () => ''}, h: () => element(), $: () => element(), icon: element, PANELS: {}, perf: {}});
-  PM.Kernel.services.register('timeline', {pps: 90, scrollT: 0, scrollY: 0, graph: false, frameView: noop});
-  PM.Kernel.services.register('viewer', {layout: noop});
-  PM.Kernel.services.register('inspector', {refresh: noop});
-  install(PM);
-  return {PM, hydrate: raw => PM.hydrateProject(structuredClone(raw))};
+  GS.Kernel.services.register('timeline', {pps: 90, scrollT: 0, scrollY: 0, graph: false, frameView: noop});
+  GS.Kernel.services.register('viewer', {layout: noop});
+  GS.Kernel.services.register('inspector', {refresh: noop});
+  install(GS);
+  return {GS, hydrate: raw => GS.hydrateProject(structuredClone(raw))};
 }
 
-/** Main's native Save writer (`main/project-save.ts`): PMV4 with the
+/** Main's native Save writer (`main/project-save.ts`): GSV4 with the
  * document first, then each owned media range, a checked index and footer. */
-export async function writePmv4(destination, documentJSON, media) {
+export async function writeGsv4(destination, documentJSON, media) {
   const {ProjectSave} = await load('main/project-save.ts');
   const bytes = new TextEncoder().encode(documentJSON);
   rmSync(destination, {force: true});

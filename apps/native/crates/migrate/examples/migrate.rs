@@ -1,7 +1,7 @@
 //! CLI deliberately prints only aggregate statistics. Logical exports and
 //! migration manifests are private files in the destination, never stdout.
 use anyhow::{Context, Result, bail};
-use pm_native_migrate::{
+use gs_native_migrate::{
     indexeddb, local_storage,
     snapshot::{BlobCopy, Snapshot},
 };
@@ -80,9 +80,9 @@ fn run() -> Result<()> {
         Some("migrate-media") if a.len() == 4 => {
             let s = Snapshot::open(Path::new(&a[1]))?;
             let db = indexeddb::read(&s)?;
-            let input: pm_native_migrate::migration::ClosureInput =
+            let input: gs_native_migrate::migration::ClosureInput =
                 serde_json::from_reader(std::fs::File::open(&a[2])?)?;
-            let pass = pm_native_migrate::migration::migrate(
+            let pass = gs_native_migrate::migration::migrate(
                 &s,
                 &db.records,
                 &input,
@@ -104,7 +104,7 @@ fn run() -> Result<()> {
                 "export destination already exists"
             );
             let s = Snapshot::open(Path::new(&a[1]))?;
-            let count = pm_native_migrate::migration::export_local_storage(&s, Path::new(&a[2]))?;
+            let count = gs_native_migrate::migration::export_local_storage(&s, Path::new(&a[2]))?;
             println!("exported_records={count}");
         }
         Some("local-stats") if a.len() == 2 => {

@@ -2,7 +2,7 @@
 //! (the accent on a faint track, the warning colour under a tenth) and the period's daily use as thin bars,
 //! one slot per day of the period so the month's shape reads at a glance.
 //! Hovering a day names it and its credits above its bar. No axes. Every
-//! size and colour is a token (`pm_design::Settings`, `Colors`, `Ink`).
+//! size and colour is a token (`gs_design::Settings`, `Colors`, `Ink`).
 use super::{font, regular, st, text_size};
 use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained};
 use objc2_app_kit::{
@@ -11,7 +11,7 @@ use objc2_app_kit::{
     NSStringDrawing, NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSPoint, NSRect, NSSize, NSString};
-use pm_design::{Colors, Ink, Scheme};
+use gs_design::{Colors, Ink, Scheme};
 use std::cell::{Cell, RefCell};
 
 fn colour(rgb: u32, alpha: f64) -> Retained<NSColor> {
@@ -188,7 +188,7 @@ define_class!(
             if let Some((name, credits)) = hovered.and_then(|i| days.get(i)) {
                 let text = NSString::from_str(&format!(
                     "{name} · {} {}",
-                    pm_agents::inference::grouped(*credits),
+                    gs_agents::inference::grouped(*credits),
                     if *credits == 1 { "credit" } else { "credits" }
                 ));
                 let attrs = caption_attributes(&colour(c.text, 1.));

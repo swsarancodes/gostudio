@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '@powermove/tokens/tokens.css';
+  import '@gostudio/tokens/tokens.css';
   import '../app.css';
   import { page } from '$app/state';
 
@@ -8,7 +8,7 @@
   const NAV = [
     { href: '/users', label: 'Users' },
     { href: '/extensions', label: 'Extensions' },
-    { href: '/aero', label: 'Aero & Billing' },
+    { href: '/goagent', label: 'goStudio Agent & Billing' },
     { href: '/admins', label: 'Admins' },
     { href: '/log', label: 'Moderation log' },
   ];

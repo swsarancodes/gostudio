@@ -1,8 +1,8 @@
-//! Test-only line protocol over the real pm-panel-inspector and kernel actor.
+//! Test-only line protocol over the real gs-panel-inspector and kernel actor.
 //! Blocking waits occur only in this Linux executable, never the application.
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, SelectionCall};
-use pm_model::json::{parse, to_canonical_string};
-use pm_panel_inspector::{
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, SelectionCall};
+use gs_model::json::{parse, to_canonical_string};
+use gs_panel_inspector::{
     EffectClipboard, EffectDefinition, Inspector, ParamDefinition,
     v4_effects::{EffectsPanel, ParameterPresentation, Presentation},
 };
@@ -96,18 +96,18 @@ fn run() {
             let input: serde_json::Value = serde_json::from_str(&line.map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
             if let Some(request) = input.get("request") {
-                let request: pm_surface::host_api::HostRequest =
+                let request: gs_surface::host_api::HostRequest =
                     serde_json::from_value(request.clone()).map_err(|e| e.to_string())?;
                 let id = request.request_id;
                 if router.is_none() {
-                    let identity = pm_surface::host_api::Identity {
+                    let identity = gs_surface::host_api::Identity {
                         realm: request.realm.clone(),
                         generation: request.generation,
                         project: request.project.clone(),
                     };
-                    router = Some(pm_surface::host_api::HostRouter::new(
+                    router = Some(gs_surface::host_api::HostRouter::new(
                         identity.clone(),
-                        pm_surface::host_data::HostDataService::new(
+                        gs_surface::host_data::HostDataService::new(
                             identity,
                             ModelKernel(backend.clone()),
                         )?,
@@ -149,9 +149,9 @@ fn run() {
                 b.sync();
             } else if let Some(history) = input.get("history") {
                 let history = if history == "undo" {
-                    pm_kernel::HistoryCall::Undo
+                    gs_kernel::HistoryCall::Undo
                 } else {
-                    pm_kernel::HistoryCall::Redo
+                    gs_kernel::HistoryCall::Redo
                 };
                 let ack = b
                     .handle
@@ -180,19 +180,19 @@ fn run() {
     actor.shutdown();
 }
 
-use pm_surface::host_api::{HostAck, HostOperation, HostRequest, Identity, Query};
-use pm_surface::host_data::{KernelData, QuerySnapshot};
+use gs_surface::host_api::{HostAck, HostOperation, HostRequest, Identity, Query};
+use gs_surface::host_data::{KernelData, QuerySnapshot};
 use std::{cell::RefCell, rc::Rc, sync::mpsc::SyncSender};
 struct Inflight {
     request: HostRequest,
     reply: SyncSender<HostAck>,
-    plan: pm_panel_inspector::v4_effects::Plan,
-    pending: pm_kernel::Pending<Result<pm_kernel::Ack, pm_kernel::KernelFailure>>,
+    plan: gs_panel_inspector::v4_effects::Plan,
+    pending: gs_kernel::Pending<Result<gs_kernel::Ack, gs_kernel::KernelFailure>>,
 }
 struct Backend {
     model: Inspector,
     panel: EffectsPanel,
-    handle: pm_kernel::KernelHandle,
+    handle: gs_kernel::KernelHandle,
     pending: Vec<Inflight>,
     bindings: std::collections::HashMap<String, Vec<String>>,
     reject: bool,

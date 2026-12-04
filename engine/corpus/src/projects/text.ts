@@ -5,7 +5,7 @@ import { GRADIENT, project, type CorpusProject } from './common';
 function textProperties(): CorpusProject {
   const b = newProject('text/properties', { name: 'Text properties', backgroundFill: GRADIENT });
   const rows: Array<[string, Record<string, unknown>]> = [
-    ['SF Pro Display 600, centered', { text: 'Powermove', font: 'SF Pro Display', weight: 600, size: 48 }],
+    ['SF Pro Display 600, centered', { text: 'goStudio', font: 'SF Pro Display', weight: 600, size: 48 }],
     ['Helvetica Neue light, left, tracking', { text: 'Light and wide', font: 'Helvetica Neue', weight: 300, size: 36, tracking: 12, align: 'left' }],
     ['Georgia italic, right', { text: 'Serif italic', font: 'Georgia', weight: 400, italic: true, size: 40, align: 'right' }],
     ['Menlo, mono', { text: 'mono 0123456789', font: 'Menlo', weight: 400, size: 28, color: '#3FCF8E' }],

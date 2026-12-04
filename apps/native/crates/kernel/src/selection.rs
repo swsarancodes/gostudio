@@ -2,23 +2,23 @@
 //!
 //! Held by **id**, so it survives reordering, grouping and undo. After every
 //! document change the store prunes ids that no longer exist, like the old
-//! `PM.replaceProject` (`legacy/core/selection.ts`): layers must be in the
+//! `GS.replaceProject` (`legacy/core/selection.ts`): layers must be in the
 //! open composition, keys must still exist. Selection is editor state: it
 //! is never saved; explicit history.selection calls can record navigation.
 
 use std::collections::HashSet;
 
-/// An ordered, duplicate-free selection (`PM.sel`).
+/// An ordered, duplicate-free selection (`GS.sel`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
     layers: Vec<String>,
-    /// Keyframe ids (the `i` of a stored keyframe), as `PM.sel.keys`.
+    /// Keyframe ids (the `i` of a stored keyframe), as `GS.sel.keys`.
     keys: Vec<String>,
     /// The layer each key was picked on, as `(layer, key)`, when it was
     /// picked on a layer (the timeline). Key ids may repeat across layers;
     /// a selected id with no entry here is selected on every layer holding it.
     key_layers: Vec<(String, String)>,
-    /// The focused channel (`PM.sel.chan`), e.g. `opacity` or `position.x`.
+    /// The focused channel (`GS.sel.chan`), e.g. `opacity` or `position.x`.
     channel: Option<String>,
 }
 
@@ -33,7 +33,7 @@ impl Selection {
         }
     }
     pub(crate) fn encoded_bytes(&self) -> usize {
-        use pm_model::{Map, Value};
+        use gs_model::{Map, Value};
         let mut value = Map::new();
         value.insert(
             "layers",
@@ -47,7 +47,7 @@ impl Selection {
             "chan",
             self.channel.clone().map(Value::from).unwrap_or(Value::Null),
         );
-        pm_model::json::to_canonical_string(&Value::Object(value)).len()
+        gs_model::json::to_canonical_string(&Value::Object(value)).len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -64,7 +64,7 @@ impl Selection {
     }
 
     /// The layer the inspector shows for a multi-selection: the first one
-    /// (`PM.firstSel()`).
+    /// (`GS.firstSel()`).
     pub fn primary(&self) -> Option<&str> {
         self.layers.first().map(String::as_str)
     }

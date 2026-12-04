@@ -1794,7 +1794,7 @@ impl App {
                     }
                 }
             } else {
-                // Powermove: only a test or headless app draws its dirty
+                // goStudio: only a test or headless app draws its dirty
                 // windows as its effects settle. The app links
                 // `headless-support` (MCP captures, the effect lab), and a
                 // real window drew there on every notify, outside its frame

@@ -1,9 +1,9 @@
 {
-  "name": "@powermove/admin",
+  "name": "@gostudio/admin",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Powermove admin panel (SvelteKit on Cloudflare Workers) at admin.trypowermove.com.",
+  "description": "goStudio admin panel (SvelteKit on Cloudflare Workers) at admin.gostudio.goml.io.",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
@@ -14,8 +14,8 @@
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
-    "@powermove/registry": "workspace:*",
-    "@powermove/tokens": "workspace:*",
+    "@gostudio/registry": "workspace:*",
+    "@gostudio/tokens": "workspace:*",
     "zod": "4.6.5"
   },
   "devDependencies": {

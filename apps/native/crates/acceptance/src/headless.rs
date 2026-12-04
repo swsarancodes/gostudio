@@ -1,7 +1,7 @@
 //! Portable tool acceptance through the production MCP session and kernel.
 //! No EngineHook, SurfaceHook, fake capability or replacement service is used.
 use crate::fixture::{Fixture, tool_error, without_revision};
-use pm_mcp::transport::ToolConnection;
+use gs_mcp::transport::ToolConnection;
 use serde_json::{Value, json};
 type Check = Result<(), String>;
 pub const TOOLS: &[(&str, &[&str])] = &[
@@ -45,7 +45,7 @@ pub fn check(name: &str) -> Check {
             .unwrap()
             .iter()
             .find(|t| t["name"] == name),
-        pm_mcp::catalog::spec(name)
+        gs_mcp::catalog::spec(name)
     );
     lifecycle(name)?;
     if ["get_timeline", "get_3d_scene"].contains(&name) {
@@ -85,7 +85,7 @@ fn lifecycle(name: &str) -> Check {
             &mut f,
             name,
             json!(null),
-            "Call start_session before using Powermove tools.",
+            "Call start_session before using goStudio tools.",
         )?;
         f.call(
             "start_session",
@@ -127,19 +127,19 @@ fn lifecycle(name: &str) -> Check {
     f.session.disconnect().map_err(|e| e.to_string())?;
     exact_error(&mut f, name, json!({}), "This MCP connection is closed.")
 }
-/// Source fixture is a vendored public synthetic PMV4, never a user's project.
+/// Source fixture is a vendored public synthetic GSV4, never a user's project.
 /// Exercise file ingress -> edit -> MCP save -> reader, including opaque media.
 pub fn packed_save() -> Check {
     let mut f = Fixture::new()?;
     f.call("finish_session", json!({"commit":true}))?;
-    let source = f.scratch.0.join("source.pmv");
-    let working = f.scratch.0.join("working.pmv");
-    let bytes = include_bytes!("../data/fixtures/portable-media.pmv");
+    let source = f.scratch.0.join("source.gsv");
+    let working = f.scratch.0.join("working.gsv");
+    let bytes = include_bytes!("../data/fixtures/portable-media.gsv");
     std::fs::write(&source, bytes).map_err(|e| e.to_string())?;
     std::fs::write(&working, bytes).map_err(|e| e.to_string())?;
-    let original = pm_kernel::project_io::open_project(&source, Default::default())
+    let original = gs_kernel::project_io::open_project(&source, Default::default())
         .map_err(|e| e.to_string())?;
-    let original = pm_kernel::DocumentStore::open(original);
+    let original = gs_kernel::DocumentStore::open(original);
     assert!(
         !original.media().is_empty(),
         "fixture must contain real embedded bytes"
@@ -165,12 +165,12 @@ pub fn packed_save() -> Check {
     let saved = f.call("save_project", json!({}))?;
     assert_eq!(saved["projectId"], f.id);
     let saved_path = std::path::Path::new(saved["path"].as_str().ok_or("saved path missing")?);
-    let reopened = pm_kernel::project_io::open_project(saved_path, Default::default())
+    let reopened = gs_kernel::project_io::open_project(saved_path, Default::default())
         .map_err(|e| e.to_string())?;
-    let mut reopened = pm_kernel::DocumentStore::open(reopened);
+    let mut reopened = gs_kernel::DocumentStore::open(reopened);
     let doc =
-        pm_model::canonical::realize_project(reopened.snapshot().document.to_value().unwrap());
-    let doc: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&doc))
+        gs_model::canonical::realize_project(reopened.snapshot().document.to_value().unwrap());
+    let doc: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&doc))
         .map_err(|e| e.to_string())?;
     assert_eq!(without_revision(doc), before);
     assert_eq!(reopened.media().len(), original.media().len());
@@ -201,7 +201,7 @@ pub fn packed_save() -> Check {
     assert_eq!(f.revision(), revision);
     assert_eq!(without_revision(f.document()?), before);
     // c7f46a056 legacy/assistant/mcp-project-tools.ts checks filePath first:
-    // named files use PM.saveProject; only library projects call PM.Export.run.
+    // named files use GS.saveProject; only library projects call GS.Export.run.
     assert_eq!(saved_path, working);
     assert_eq!(repeated["path"], saved["path"]);
     assert_ne!(
@@ -232,9 +232,9 @@ pub fn packed_save() -> Check {
             path.parent(),
             Some(untitled.scratch.0.join("exports").as_path())
         );
-        let opened = pm_kernel::project_io::open_project(path, Default::default())
+        let opened = gs_kernel::project_io::open_project(path, Default::default())
             .map_err(|e| e.to_string())?;
-        let store = pm_kernel::DocumentStore::open(opened);
+        let store = gs_kernel::DocumentStore::open(opened);
         assert!(
             store
                 .layers()
@@ -262,15 +262,15 @@ pub fn packed_save() -> Check {
 }
 
 /// A model-valid lone UTF-16 code unit is authored data, not invalid JSON in
-/// Powermove's JavaScript/PMV model: MCP ingress opens it without a panic.
+/// goStudio's JavaScript/GSV model: MCP ingress opens it without a panic.
 pub fn utf16_ingress() -> Check {
     let mut f = Fixture::new()?;
     f.call("finish_session", json!({"commit":true}))?;
-    let path = f.scratch.0.join("utf16-input.pmv");
-    let bytes = include_bytes!("../data/fixtures/utf16-media.pmv");
+    let path = f.scratch.0.join("utf16-input.gsv");
+    let bytes = include_bytes!("../data/fixtures/utf16-media.gsv");
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
     // The kernel reader independently admits this unchanged public fixture.
-    pm_kernel::project_io::open_project(&path, Default::default()).map_err(|e| e.to_string())?;
+    gs_kernel::project_io::open_project(&path, Default::default()).map_err(|e| e.to_string())?;
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         f.host
             .lock()

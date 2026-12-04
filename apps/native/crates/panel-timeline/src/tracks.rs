@@ -454,11 +454,11 @@ pub fn move_order(
             .as_ref()
             .and_then(|s| {
                 let root = s.root()?;
-                let loc = pm_kernel::model::find_layer(root, id)?;
-                let node = pm_kernel::model::layer_at(root, &loc)?;
+                let loc = gs_kernel::model::find_layer(root, id)?;
+                let node = gs_kernel::model::layer_at(root, &loc)?;
                 Some(
                     node.get("matteMode")
-                        .is_some_and(|m| !matches!(m.kind(), pm_model::NodeKind::Null)),
+                        .is_some_and(|m| !matches!(m.kind(), gs_model::NodeKind::Null)),
                 )
             })
             .unwrap_or(false)
@@ -575,9 +575,9 @@ pub fn top_place(
 pub fn in_tracks(
     index: &TimelineIndex,
     reveal: &RevealState,
-    command: pm_kernel::commands::timing::TimingCommand,
-) -> pm_kernel::commands::timing::TimingCommand {
-    pm_kernel::commands::timing::TimingCommand::InTracks {
+    command: gs_kernel::commands::timing::TimingCommand,
+) -> gs_kernel::commands::timing::TimingCommand {
+    gs_kernel::commands::timing::TimingCommand::InTracks {
         lanes: relative_lanes(index, reveal),
         command: Box::new(command),
     }

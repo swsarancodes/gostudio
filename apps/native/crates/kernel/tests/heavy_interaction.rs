@@ -4,11 +4,11 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::model::list_layers;
-use pm_kernel::project_io::{OpenedProject, ProjectFile};
-use pm_kernel::*;
-use pm_model::{Document, Value, json::parse, patch::Patch, patch::patches_to_value, path};
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::model::list_layers;
+use gs_kernel::project_io::{OpenedProject, ProjectFile};
+use gs_kernel::*;
+use gs_model::{Document, Value, json::parse, patch::Patch, patch::patches_to_value, path};
 
 const SIZE: usize = 2_000;
 const GROUPS: usize = 200;
@@ -44,14 +44,14 @@ fn project() -> OpenedProject {
     };
     let entries = (0..100)
         .map(|n| {
-            let mut entry = pm_model::Map::new();
+            let mut entry = gs_model::Map::new();
             entry.insert("label", Value::from("Edit"));
             entry.insert("forward", record(n + 1));
             entry.insert("backward", record(n));
             Value::Object(entry)
         })
         .collect();
-    let mut saved = pm_model::Map::new();
+    let mut saved = gs_model::Map::new();
     saved.insert("version", Value::Number(1.));
     saved.insert("paths", Value::from("composition"));
     saved.insert("index", Value::Number(99.));
@@ -223,13 +223,13 @@ fn large_project_interaction_budgets() {
 fn file_save_and_checkpoint_leave_the_actor_available() {
     use std::sync::{Arc, Condvar, Mutex, mpsc};
 
-    use pm_kernel::session::{SessionSource, ShellCall, ShellReply};
+    use gs_kernel::session::{SessionSource, ShellCall, ShellReply};
 
     let _fixture = FIXTURE.lock().unwrap();
     let dir = common::TempDir::new("heavy-interaction");
-    let source = dir.path("project.pmv");
-    let destination = dir.path("copy.pmv");
-    let other = dir.path("other.pmv");
+    let source = dir.path("project.gsv");
+    let destination = dir.path("copy.gsv");
+    let other = dir.path("other.gsv");
     let mut store = DocumentStore::open(project());
     common::save_as(&mut store, &source).unwrap();
     std::fs::copy(&source, &other).unwrap();

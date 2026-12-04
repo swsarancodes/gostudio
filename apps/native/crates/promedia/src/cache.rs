@@ -66,13 +66,13 @@ fn damaged(message: &str) -> io::Error {
 
 const MAGIC: &[u8; 8] = b"PMFRAME1";
 /// The record of the key schema a folder's entries are of.
-const SCHEMA: &str = ".pm-render-schema";
+const SCHEMA: &str = ".gs-render-schema";
 const HEADER: usize = 48;
 const MAX_ENTRY_BYTES: u64 = 1024 * 1024 * 1024;
 impl RenderCache {
     pub fn open(root: &Path, quota_bytes: u64) -> io::Result<Self> {
         Ok(Self {
-            root: owned_root(root, ".pm-render-v1")?,
+            root: owned_root(root, ".gs-render-v1")?,
             quota: quota_bytes,
         })
     }
@@ -358,7 +358,7 @@ pub fn render_bar(segments: &[(i64, i64, BarState)]) -> io::Result<Vec<RenderBar
 /// ticks ad hoc. The input must be ordered and nonoverlapping, as in `render_bar`.
 pub fn render_bar_frames(
     segments: &[RenderBar],
-    rate: pm_time::Rate,
+    rate: gs_time::Rate,
 ) -> io::Result<Vec<(i64, i64, BarState)>> {
     let ticks: Vec<_> = segments
         .iter()

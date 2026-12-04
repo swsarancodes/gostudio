@@ -1,7 +1,7 @@
 //! History observes agent publication, Undo and fork start; it never writes
 //! in an extension folder.
 use super::*;
-use pm_ext_history::Author;
+use gs_ext_history::Author;
 
 struct Host {
     root: PathBuf,
@@ -26,8 +26,8 @@ impl ExtensionHost for Host {
     fn api_pack(&self) -> Vec<(String, String)> {
         vec![]
     }
-    fn recorder(&self) -> Option<pm_ext_history::History> {
-        Some(pm_ext_history::History::new(&self.root))
+    fn recorder(&self) -> Option<gs_ext_history::History> {
+        Some(gs_ext_history::History::new(&self.root))
     }
 }
 fn extension(dir: &Path, id: &str, body: &str) {
@@ -63,7 +63,7 @@ fn an_agent_publication_and_its_undo_are_recorded_as_who_made_them() {
     let history = host.recorder().unwrap();
     let log = history.log("local~kept", 10).unwrap();
     let who: Vec<_> = log.iter().map(|v| v.author.as_str()).collect();
-    assert_eq!(who, ["Claude via Powermove", "You"]);
+    assert_eq!(who, ["Claude via goStudio", "You"]);
     assert_eq!(log[0].trailer("Change-Set"), Some("run-1"));
     assert!(log[0].message.starts_with("Faster rows"));
     let undone = restore(&host, "p", "run-1").unwrap();
@@ -74,7 +74,7 @@ fn an_agent_publication_and_its_undo_are_recorded_as_who_made_them() {
 }
 
 #[test]
-fn a_fork_starts_as_powermoves_version_and_a_removal_is_recorded() {
+fn a_fork_starts_as_gostudios_version_and_a_removal_is_recorded() {
     let dir = tempfile::tempdir().unwrap();
     let host = Host {
         root: dir.path().to_owned(),
@@ -97,7 +97,7 @@ fn a_fork_starts_as_powermoves_version_and_a_removal_is_recorded() {
     let history = host.recorder().unwrap();
     let log = history.log("local~timeline-fork", 10).unwrap();
     let who: Vec<_> = log.iter().map(|v| v.author.as_str()).collect();
-    assert_eq!(who, ["Codex via Powermove", "Powermove"]);
+    assert_eq!(who, ["Codex via goStudio", "goStudio"]);
     assert_eq!(log[1].message, "Started from the built-in timeline@1.0.0");
     let (start, now) = (
         history.files("local~timeline-fork", log[1].tree).unwrap(),

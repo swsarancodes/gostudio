@@ -1,5 +1,5 @@
-name: Release Powermove V2
-# Run by hand only (Actions › Release Powermove V2 › Run workflow). A dry run
+name: Release goStudio V2
+# Run by hand only (Actions › Release goStudio V2 › Run workflow). A dry run
 # (the default) builds, signs with the Developer ID certificate, checks the
 # V1 → V2 update requirements and keeps the outputs as workflow artifacts. A
 # real run (dry_run unchecked) then waits for approval in the protected
@@ -34,8 +34,8 @@ concurrency:
   group: production-release
   cancel-in-progress: false
 env:
-  PM_RELEASE_VERSION: ${{ inputs.version }}
-  PM_RELEASE_REPO: ${{ github.repository }}
+  GS_RELEASE_VERSION: ${{ inputs.version }}
+  GS_RELEASE_REPO: ${{ github.repository }}
   MACOSX_DEPLOYMENT_TARGET: '14.0'
   V8_COMMIT: 2768994f664e8a6e3aba27503606c58339136e2a
 jobs:
@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 340
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      PM_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED_PUBLIC_KEY }}
+      GS_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the version, the tag and the runner
@@ -55,13 +55,13 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          [[ $PM_RELEASE_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be x.y.z"; exit 1; }
-          python3 -c 'import sys; sys.exit(tuple(map(int,sys.argv[1].split("."))) <= (1,3,2))' "$PM_RELEASE_VERSION" \
+          [[ $GS_RELEASE_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be x.y.z"; exit 1; }
+          python3 -c 'import sys; sys.exit(tuple(map(int,sys.argv[1].split("."))) <= (1,3,2))' "$GS_RELEASE_VERSION" \
             || { echo "::error::V1's updater only moves forward: use a version newer than 1.3.2"; exit 1; }
-          if gh release view "v$PM_RELEASE_VERSION" -R "$PM_RELEASE_REPO" >/dev/null 2>&1; then
-            echo "::error::release v$PM_RELEASE_VERSION already exists"; exit 1
+          if gh release view "v$GS_RELEASE_VERSION" -R "$GS_RELEASE_REPO" >/dev/null 2>&1; then
+            echo "::error::release v$GS_RELEASE_VERSION already exists"; exit 1
           fi
-          test -n "$PM_SPARKLE_PUBLIC_KEY" || { echo "::error::set the SPARKLE_ED_PUBLIC_KEY repository variable"; exit 1; }
+          test -n "$GS_SPARKLE_PUBLIC_KEY" || { echo "::error::set the SPARKLE_ED_PUBLIC_KEY repository variable"; exit 1; }
       - name: Free runner disk (never runs on a developer Mac)
         run: |
           set -euo pipefail
@@ -71,13 +71,13 @@ jobs:
       - name: Toolchains
         run: |
           set -euo pipefail
-          export PM_ZIG_HOME="$RUNNER_TEMP/zig"
-          echo "PM_ZIG_HOME=$PM_ZIG_HOME" >> "$GITHUB_ENV"
-          echo "PM_FFMPEG_DIR=$RUNNER_TEMP/ffmpeg/out" >> "$GITHUB_ENV"
+          export GS_ZIG_HOME="$RUNNER_TEMP/zig"
+          echo "GS_ZIG_HOME=$GS_ZIG_HOME" >> "$GITHUB_ENV"
+          echo "GS_FFMPEG_DIR=$RUNNER_TEMP/ffmpeg/out" >> "$GITHUB_ENV"
           rustup toolchain install 1.96.1 --profile minimal
           brew install llvm@21 meson ninja pkg-config autoconf automake libtool cmake xz openssl@3 graphicsmagick
           echo "LIBCLANG_PATH=$(brew --prefix llvm@21)/lib" >> "$GITHUB_ENV"
-          echo "PM_OPENSSL=$(brew --prefix openssl@3)/bin/openssl" >> "$GITHUB_ENV"
+          echo "GS_OPENSSL=$(brew --prefix openssl@3)/bin/openssl" >> "$GITHUB_ENV"
           apps/native/vendor/fx/install-zig.sh
       - uses: oven-sh/setup-bun@v2
         with:
@@ -134,8 +134,8 @@ jobs:
           set -euo pipefail
           echo "RUSTY_V8_ARCHIVE=$GITHUB_WORKSPACE/upstream-v8/target/release/gn_out/obj/librusty_v8.a" >> "$GITHUB_ENV"
           echo "RUSTY_V8_SRC_BINDING_PATH=$GITHUB_WORKSPACE/upstream-v8/target/release/gn_out/src_binding.rs" >> "$GITHUB_ENV"
-          PM_FFMPEG_OUT="$PM_FFMPEG_DIR" PM_FFMPEG_WORK="$RUNNER_TEMP/ffmpeg/work" \
-            PM_FFMPEG_DOWNLOADS="$RUNNER_TEMP/ffmpeg/downloads" engine/third_party/ffmpeg/build.sh
+          GS_FFMPEG_OUT="$GS_FFMPEG_DIR" GS_FFMPEG_WORK="$RUNNER_TEMP/ffmpeg/work" \
+            GS_FFMPEG_DOWNLOADS="$RUNNER_TEMP/ffmpeg/downloads" engine/third_party/ffmpeg/build.sh
           for d in apps/native/js/*/; do
             if [ -f "$d/package.json" ]; then (cd "$d" && bun install --frozen-lockfile); fi
           done
@@ -165,12 +165,12 @@ jobs:
           rm -f "$RUNNER_TEMP/certificate.p12"
           identity=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"')
           test -n "$identity"
-          echo "PM_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "GS_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
       # Signs inside out and checks V1's Squirrel.Mac requirement (same id, same Team).
-      - name: Bundle and sign Powermove.app
+      - name: Bundle and sign goStudio.app
         run: apps/native/packaging/release.sh app "$RUNNER_TEMP/out"
       - name: Keep the signed app
-        run: ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/out/Powermove.app" "$RUNNER_TEMP/signed-app.zip"
+        run: ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/out/goStudio.app" "$RUNNER_TEMP/signed-app.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: signed-app-${{ inputs.version }}
@@ -186,17 +186,17 @@ jobs:
       - name: Dry run archive and feeds (not notarized, throwaway feed key)
         if: inputs.dry_run
         env:
-          PM_RELEASE_EPHEMERAL_KEY: '1'
+          GS_RELEASE_EPHEMERAL_KEY: '1'
           NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          export PM_RELEASE_NOTES="$RUNNER_TEMP/notes.md"
-          apps/native/packaging/release.sh archive "$RUNNER_TEMP/out/Powermove.app" "$RUNNER_TEMP/dry"
-          apps/native/packaging/release.sh feeds "$RUNNER_TEMP/dry/Powermove-$PM_RELEASE_VERSION-mac-arm64.zip" "$RUNNER_TEMP/dry/feeds"
+          export GS_RELEASE_NOTES="$RUNNER_TEMP/notes.md"
+          apps/native/packaging/release.sh archive "$RUNNER_TEMP/out/goStudio.app" "$RUNNER_TEMP/dry"
+          apps/native/packaging/release.sh feeds "$RUNNER_TEMP/dry/goStudio-$GS_RELEASE_VERSION-mac-arm64.zip" "$RUNNER_TEMP/dry/feeds"
           cp "$RUNNER_TEMP/dry/"*.zip "$RUNNER_TEMP/dry/feeds/"
           (cd "$RUNNER_TEMP" && npm install --no-save --ignore-scripts --no-audit --no-fund electron-updater@6.8.3)
-          node apps/native/packaging/tests/electron_feed_check.cjs "$RUNNER_TEMP/node_modules/electron-updater" "$RUNNER_TEMP/dry/feeds" "$PM_RELEASE_VERSION"
+          node apps/native/packaging/tests/electron_feed_check.cjs "$RUNNER_TEMP/node_modules/electron-updater" "$RUNNER_TEMP/dry/feeds" "$GS_RELEASE_VERSION"
       - uses: actions/upload-artifact@v4
         if: inputs.dry_run
         with:
@@ -224,7 +224,7 @@ jobs:
       actions: read
       contents: write
     env:
-      PM_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED_PUBLIC_KEY }}
+      GS_SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_ED_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -246,11 +246,11 @@ jobs:
         run: |
           set -euo pipefail
           brew install openssl@3 graphicsmagick
-          echo "PM_OPENSSL=$(brew --prefix openssl@3)/bin/openssl" >> "$GITHUB_ENV"
+          echo "GS_OPENSSL=$(brew --prefix openssl@3)/bin/openssl" >> "$GITHUB_ENV"
           apps/native/packaging/release-inputs.sh "$RUNNER_TEMP/inputs" sparkle >> "$GITHUB_ENV"
           mkdir "$RUNNER_TEMP/out"
           ditto -x -k "$RUNNER_TEMP/signed-app.zip" "$RUNNER_TEMP/out"
-          python3 apps/native/packaging/package.py continuity "$RUNNER_TEMP/out/Powermove.app"
+          python3 apps/native/packaging/package.py continuity "$RUNNER_TEMP/out/goStudio.app"
       - name: Import Developer ID certificate (signs the DMG)
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -271,23 +271,23 @@ jobs:
           rm -f "$RUNNER_TEMP/certificate.p12"
           identity=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"')
           test -n "$identity"
-          echo "PM_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "GS_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
       - name: Notarize and staple the app
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          PM_NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          PM_NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          GS_NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          GS_NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
           set -euo pipefail
           test -n "$APPLE_API_KEY_P8"
           umask 077
           printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/notary.p8"
-          export PM_NOTARY_KEY="$RUNNER_TEMP/notary.p8"
-          python3 apps/native/packaging/package.py notarize "$RUNNER_TEMP/out/Powermove.app"
+          export GS_NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+          python3 apps/native/packaging/package.py notarize "$RUNNER_TEMP/out/goStudio.app"
           # Stapling leaves the signature as it was: V1 still accepts the bundle.
-          python3 apps/native/packaging/package.py continuity "$RUNNER_TEMP/out/Powermove.app"
-          apps/native/packaging/release.sh archive "$RUNNER_TEMP/out/Powermove.app" "$RUNNER_TEMP/release"
-          python3 apps/native/packaging/package.py notarize "$RUNNER_TEMP/release/Powermove-$PM_RELEASE_VERSION-mac-arm64.dmg"
+          python3 apps/native/packaging/package.py continuity "$RUNNER_TEMP/out/goStudio.app"
+          apps/native/packaging/release.sh archive "$RUNNER_TEMP/out/goStudio.app" "$RUNNER_TEMP/release"
+          python3 apps/native/packaging/package.py notarize "$RUNNER_TEMP/release/goStudio-$GS_RELEASE_VERSION-mac-arm64.dmg"
       - name: Feeds for V1 (electron-updater) and V2 (Sparkle)
         env:
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
@@ -298,13 +298,13 @@ jobs:
           umask 077
           printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          PM_SPARKLE_KEY_FILE="$RUNNER_TEMP/sparkle.key" PM_RELEASE_NOTES="$RUNNER_TEMP/notes.md" \
-            apps/native/packaging/release.sh feeds "$RUNNER_TEMP/release/Powermove-$PM_RELEASE_VERSION-mac-arm64.zip" "$RUNNER_TEMP/release/feeds"
+          GS_SPARKLE_KEY_FILE="$RUNNER_TEMP/sparkle.key" GS_RELEASE_NOTES="$RUNNER_TEMP/notes.md" \
+            apps/native/packaging/release.sh feeds "$RUNNER_TEMP/release/goStudio-$GS_RELEASE_VERSION-mac-arm64.zip" "$RUNNER_TEMP/release/feeds"
           rm -f "$RUNNER_TEMP/sparkle.key"
           "$SPARKLE_DIR/bin/sign_update" --verify --ed-key-file <(printf '%s' "$SPARKLE_ED_PRIVATE_KEY") "$RUNNER_TEMP/release/feeds/appcast.xml"
           cp "$RUNNER_TEMP/release/"*.zip "$RUNNER_TEMP/release/feeds/"
           (cd "$RUNNER_TEMP" && npm install --no-save --ignore-scripts --no-audit --no-fund electron-updater@6.8.3)
-          node apps/native/packaging/tests/electron_feed_check.cjs "$RUNNER_TEMP/node_modules/electron-updater" "$RUNNER_TEMP/release/feeds" "$PM_RELEASE_VERSION"
+          node apps/native/packaging/tests/electron_feed_check.cjs "$RUNNER_TEMP/node_modules/electron-updater" "$RUNNER_TEMP/release/feeds" "$GS_RELEASE_VERSION"
       # Draft first, every asset up, then published as Latest: V1 reads
       # /releases/latest and its latest-mac.yml; V2 reads the latest appcast.xml.
       - name: Publish the release
@@ -313,12 +313,12 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
-          tag="v$PM_RELEASE_VERSION"
+          tag="v$GS_RELEASE_VERSION"
           dir="$RUNNER_TEMP/release"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Powermove $PM_RELEASE_VERSION" \
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "goStudio $GS_RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            "$dir/Powermove-$PM_RELEASE_VERSION-mac-arm64.dmg" "$dir/Powermove-$PM_RELEASE_VERSION-mac-arm64.zip" \
+            "$dir/goStudio-$GS_RELEASE_VERSION-mac-arm64.dmg" "$dir/goStudio-$GS_RELEASE_VERSION-mac-arm64.zip" \
             "$dir/feeds/latest-mac.yml" "$dir/feeds/beta-mac.yml" "$dir/feeds/appcast.xml"
           gh release edit "$tag" --draft=false --latest
       - name: Remove signing material

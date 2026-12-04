@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/powermove-wordmark-dark.svg">
-  <img src="assets/brand/powermove-wordmark-light.svg" alt="Powermove" width="260">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/gostudio-wordmark-dark.svg">
+  <img src="assets/brand/gostudio-wordmark-light.svg" alt="goStudio" width="260">
 </picture>
 
 <br>
@@ -12,9 +12,9 @@
 Make it yours while you edit. A free, open-source motion and video editor for Apple silicon Macs —<br>
 ask an agent to build any effect, tool, or panel right inside the app.
 
-[Website](https://trypowermove.com) · [Download for Mac](https://github.com/iterative-computer/powermove/releases/latest) · [Discord](https://discord.gg/5N7Pum4bEN) · [Sponsor](https://opencollective.com/iterative-computer)
+[Website](https://goml.io) · [Download for Mac](https://github.com/goml/gostudio/releases/latest)
 
-[![macOS on Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-111111?style=flat-square&logo=apple)](https://trypowermove.com)
+[![macOS on Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-111111?style=flat-square&logo=apple)](https://gostudio.goml.io)
 [![Rust 1.96.1](https://img.shields.io/badge/Rust-1.96.1-111111?style=flat-square&logo=rust)](apps/native/rust-toolchain.toml)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-111111?style=flat-square)](LICENSE)
 
@@ -23,18 +23,18 @@ ask an agent to build any effect, tool, or panel right inside the app.
 <br>
 
 <p align="center">
-  <img src="assets/readme/editor.jpg" alt="The Powermove editor with a project called Summer in Lisbon: a graded sunset over Lisbon with the title in the viewer, a Layers timeline with captions, title keyframes, lower thirds and shots, a Grade layer's effects, and an Aerolite agent turn that warmed the sunset and added a glow to the title." width="100%">
+  <img src="assets/readme/editor.jpg" alt="The goStudio editor with a project called Summer Drop: a dusk scene with a glowing SUMMER DROP title and a Made in goStudio caption in the viewer, a Layers timeline with captions, the title and the background plate, and the goStudio Agent panel beside it." width="100%">
 </p>
 
 <br>
 
 ## Welcome to malleable software
 
-Most video editors ship a fixed feature set and a plugin SDK for the brave. Powermove flips that around: it's a native motion and video editor with an AI agent that builds what's missing while you edit.
+Most video editors ship a fixed feature set and a plugin SDK for the brave. goStudio flips that around: it's a native motion and video editor with an AI agent that builds what's missing while you edit.
 
 - **Customize anything with AI.** Ask an agent to generate effects and shaders, build custom panels, or restyle the workspace — changes land live inside the running app.
 - **A deliberately tiny kernel.** Panels, effects, transitions, themes, and keymaps are all extensions built on a small core. New extensions use the exact same API as the built-in ones.
-- **Blazing fast, native all the way down.** Written in Rust with a GPUI interface and Metal GPU engine (no Electron, no Chromium). On identical 1080p timelines, Powermove uses over 6× less RAM than After Effects (`660 MB` vs `4.10 GB`), scrubs smoothly without waiting on RAM previews (`65 fps` vs `18 fps`), and exports MP4 over 3× faster (`2.8 s` vs `10.2 s`).
+- **Blazing fast, native all the way down.** Written in Rust with a GPUI interface and Metal GPU engine (no Electron, no Chromium). On identical 1080p timelines, goStudio uses over 6× less RAM than After Effects (`660 MB` vs `4.10 GB`), scrubs smoothly without waiting on RAM previews (`65 fps` vs `18 fps`), and exports MP4 over 3× faster (`2.8 s` vs `10.2 s`).
 - **Every change is reversible.** Agent edits go through the same undo history as your own, and **Undo Extension Change** rolls back any extension edit in one step.
 
 ```text
@@ -64,41 +64,27 @@ Most video editors ship a fixed feature set and a plugin SDK for the brave. Powe
 | **Export** | MP4, WebM, and ProRes video with audio, still frames, PNG sequences, or a self-contained project — rendered out-of-process so the editor stays responsive. |
 | **Only what you need** | Toggle any extension off in Settings when you don't need it, and back on whenever you do. |
 
-Coming from Powermove 1? On first launch, Powermove copies your library and extensions over automatically while leaving your original profile untouched.
-
-## Sponsors
-
-<p align="center">
-  <a href="https://github.com/rauchg"><img src="https://github.com/rauchg.png?size=120" width="56" height="56" alt="Guillermo Rauch"></a>
-  <br>
-  <a href="https://github.com/rauchg">Guillermo Rauch</a>
-  <br>
-  <sub>through his <a href="https://rauchg-oss-grants.vercel.app/">OSS Grants</a> program</sub>
-</p>
-
-Powermove is free and open source. You can support it on [Open Collective](https://opencollective.com/iterative-computer).
-
 ## Agents and plans
 
-Powermove works with its built-in **Aero** agent as well as your own **Claude Code** or **Codex** subscription. Every agent edits through the same undoable tool layer and renders frames to inspect its own work.
+goStudio works with its built-in **goStudio Agent** agent as well as your own **Claude Code** or **Codex** subscription. Every agent edits through the same undoable tool layer and renders frames to inspect its own work.
 
 | Agent | What it is | Sign-in |
 | --- | --- | --- |
-| **Aero** | Powermove's built-in AI agent. Pick a model and effort level per thread. | Powermove account (Aerolite plan) |
+| **goStudio Agent** | goStudio's built-in AI agent. Pick a model and effort level per thread. | goStudio account (goStudio Agent Lite plan) |
 | **Claude Code** | Anthropic's coding agent, bundled with the app. | Your own Claude Code subscription |
 | **Codex** | OpenAI's coding agent, bundled with the app. | Your own Codex subscription |
 
-Claude Code and Codex use your own credentials and never proxy through Powermove.
+Claude Code and Codex use your own credentials and never proxy through goStudio.
 
 ### Plans
 
-| | Free | Powermove Aerolite |
+| | Free | goStudio Agent Lite |
 | --- | --- | --- |
 | **Price** | $0 | $9.99 / month |
 | **Best for** | The full editor, with your own agent | Built-in intelligence |
 | **Includes** | Every tool, effect, and export · Store extensions or agent-built mods · Bring your Claude Code or Codex subscription | Everything in Free, plus **1,000 AI credits monthly** · Review links *(soon)* · Cloud projects *(soon)* |
 
-Prices are in US dollars. Credits do not roll over — see [docs/native/aero-inference.md](docs/native/aero-inference.md) for details.
+Prices are in US dollars. Credits do not roll over — see [docs/native/goagent-inference.md](docs/native/goagent-inference.md) for details.
 
 ## Extensions and the Store
 
@@ -115,9 +101,9 @@ An extension is a folder containing a manifest and a TSX entry point:
 }
 ```
 
-Panels are written in JSX against the `powermove-v4` API, run inside isolated V8 sandboxes, and draw natively. Before an agent's extension goes live, Powermove validates its files, scans for credentials, compiles its TypeScript and shaders, and runs a smoke test in a throwaway runtime — then hot-reloads every open window in under a second.
+Panels are written in JSX against the `gostudio-v4` API, run inside isolated V8 sandboxes, and draw natively. Before an agent's extension goes live, goStudio validates its files, scans for credentials, compiles its TypeScript and shaders, and runs a smoke test in a throwaway runtime — then hot-reloads every open window in under a second.
 
-The **Store** lets editors share extensions. Store extensions run in separate, sandboxed helper processes with isolated storage, apart from the editor and from each other. Powermove 1 extensions continue to run in a compatibility realm.
+The **Store** lets editors share extensions. Store extensions run in separate, sandboxed helper processes with isolated storage, apart from the editor and from each other. goStudio 1 extensions continue to run in a compatibility realm.
 
 - Authoring guide: [apps/native/js/v4/api-pack/EXTENSIONS.md](apps/native/js/v4/api-pack/EXTENSIONS.md)
 - Starter template: [apps/native/js/v4/api-pack/samples/hello-panel](apps/native/js/v4/api-pack/samples/hello-panel)
@@ -127,19 +113,19 @@ The **Store** lets editors share extensions. Store extensions run in separate, s
 
 ```mermaid
 flowchart TB
-  subgraph app["Powermove.app"]
+  subgraph app["goStudio.app"]
     direction TB
     shell["<b>Shell</b><br/>GPUI views in native macOS windows"]
     panels["<b>Built-in panels</b><br/>timeline · viewer · inspector · effects<br/>export · agent · color · easing · project"]
-    mods["<b>Your extensions</b><br/>v4 API, plus Powermove 1 compatibility"]
+    mods["<b>Your extensions</b><br/>v4 API, plus goStudio 1 compatibility"]
     v8["<b>Extension runtime</b><br/>V8 isolates, sandbox enabled"]
-    agents["<b>Agents</b><br/>Aero · Claude Code · Codex"]
+    agents["<b>Agents</b><br/>goStudio Agent · Claude Code · Codex"]
     mcp["<b>Tool layer</b><br/>typed, undoable MCP tools"]
     kernel["<b>Kernel</b><br/>single writer: document, transactions,<br/>history, journal, library"]
     engine["<b>Engine</b><br/>Metal renderer · media · audio · text · 3D · export"]
   end
   store["<b>Store helper</b><br/>sandboxed process per Store extension"]
-  cloud["<b>Powermove Cloud</b><br/>accounts · Store registry · billing · Aero"]
+  cloud["<b>goStudio Cloud</b><br/>accounts · Store registry · billing · goStudio Agent"]
 
   shell --> panels
   panels --> v8
@@ -149,7 +135,7 @@ flowchart TB
   kernel --> engine
   mods -.-> store
   store -.-> cloud
-  agents -.->|Aero| cloud
+  agents -.->|goStudio Agent| cloud
 ```
 
 The kernel is the single writer to every project. Panels, extensions, and agents all commit through typed transactions, so a drag on the timeline and a multi-step agent edit share one history and one undo stack.
@@ -164,10 +150,10 @@ Further reading: [native engine design](docs/rust-engine.md) ·
 ```text
 apps/
   native/        The macOS app: Rust workspace (crates/), in-app JS (js/), vendored GPUI,
-                 taffy, and Aero's core (vendor/), plus bundle and packaging scripts
-  cloud/         Powermove Cloud: Hono Worker on Cloudflare for accounts, Store, billing
-                 (Stripe), and Aero
-  www/           trypowermove.com, a prerendered SvelteKit site on Cloudflare Workers
+                 taffy, and goStudio Agent's core (vendor/), plus bundle and packaging scripts
+  cloud/         goStudio Cloud: Hono Worker on Cloudflare for accounts, Store, billing
+                 (Stripe), and goStudio Agent
+  www/           gostudio.goml.io, a prerendered SvelteKit site on Cloudflare Workers
   admin/         Admin panel, SvelteKit on Cloudflare Workers
 engine/          The native engine (second Rust workspace): Metal render, media, audio,
                  text, color, export, 3D, and a pinned LGPL FFmpeg build (third_party/)
@@ -185,19 +171,19 @@ docs/            Design language, engine and native architecture notes, telemetr
 
 | Area | Crates |
 | --- | --- |
-| App and interface | `app` (the `powermove-native` binary), `shell`, `design`, `surface`, `wave`, `first-launch` |
+| App and interface | `app` (the `gostudio-native` binary), `shell`, `design`, `surface`, `wave`, `first-launch` |
 | Project model | `kernel`, `migrate`, `services` |
 | Panels | `builtins`, `panel-timeline`, `panel-inspector`, `panel-media`, `panel-viewerchrome`, `panel-agentpanel`, `panel-studio3d` |
 | Engine bridge | `engine-service`, `promedia`, `scene3d`, `studio3d-engine`, `transcribe` |
 | Extensions | `runtime-v8`, `compat-runner`, `compat-host`, `remote-dom`, `store-host`, `recorder` |
-| Agents and automation | `agents`, `aero-core`, `aero-eval`, `mcp` |
+| Agents and automation | `agents`, `goagent-core`, `goagent-eval`, `mcp` |
 | Quality and telemetry | `acceptance`, `telemetry` |
 
 </details>
 
 ## Build from source
 
-Powermove builds on **macOS 14 or later on Apple silicon**. Prerequisites:
+goStudio builds on **macOS 14 or later on Apple silicon**. Prerequisites:
 
 - Xcode Command Line Tools: `xcode-select --install`
 - [rustup](https://rustup.rs) — each Rust workspace pins **Rust 1.96.1** in `rust-toolchain.toml`, installed automatically on first use.
@@ -207,7 +193,7 @@ Powermove builds on **macOS 14 or later on Apple silicon**. Prerequisites:
 ### 1. Environment and JavaScript dependencies
 
 ```sh
-source engine/env.sh                    # rustup first on PATH, build settings, PM_FFMPEG_DIR
+source engine/env.sh                    # rustup first on PATH, build settings, GS_FFMPEG_DIR
 export CARGO_TARGET_DIR="$PWD/target"   # shared target folder so helpers land beside the app
 
 bun install --frozen-lockfile
@@ -217,10 +203,10 @@ for d in v4 compat remote-dom; do (cd "apps/native/js/$d" && bun install); done
 ### 2. Pinned native dependencies (one-time)
 
 ```sh
-# Powermove's LGPL-only FFmpeg, built reproducibly from checksummed sources
-PM_FFMPEG_OUT="$PM_FFMPEG_DIR" engine/third_party/ffmpeg/build.sh
+# goStudio's LGPL-only FFmpeg, built reproducibly from checksummed sources
+GS_FFMPEG_OUT="$GS_FFMPEG_DIR" engine/third_party/ffmpeg/build.sh
 
-# Pinned Zig for Aero's core (without it, Aero builds as an unavailable stub)
+# Pinned Zig for goStudio Agent's core (without it, goStudio Agent builds as an unavailable stub)
 apps/native/vendor/fx/install-zig.sh
 ```
 
@@ -233,29 +219,29 @@ export RUSTY_V8_SRC_BINDING_PATH=/path/to/src_binding.rs
 
 ### 3. Build the app and helpers
 
-The first build compiles pinned `dav1d`, OpenEXR, and JPEG libraries into `~/Library/Caches/powermove-engine`.
+The first build compiles pinned `dav1d`, OpenEXR, and JPEG libraries into `~/Library/Caches/gostudio-engine`.
 
 ```sh
-(cd apps/native && cargo build --locked -p pm-native-app)
-(cd apps/native && cargo build --locked -p pm-runtime-v8 --features macos-sandbox --bin pm-store-helper)
-(cd engine && cargo build --locked -p pm-glsl --bin pm-glsl-compiler)
+(cd apps/native && cargo build --locked -p gs-native-app)
+(cd apps/native && cargo build --locked -p gs-runtime-v8 --features macos-sandbox --bin gs-store-helper)
+(cd engine && cargo build --locked -p gs-glsl --bin gs-glsl-compiler)
 ```
 
-`pm-glsl-compiler` compiles effect shaders and `pm-store-helper` isolates Store extensions; both must sit alongside the app binary.
+`gs-glsl-compiler` compiles effect shaders and `gs-store-helper` isolates Store extensions; both must sit alongside the app binary.
 
 ### 4. Run a development build
 
 ```sh
-apps/native/scripts/bundle-dev.sh "$CARGO_TARGET_DIR/debug/powermove-native" build/dev
-build/dev/Powermove.app/Contents/MacOS/powermove-native --profile "$HOME/Powermove Dev"
+apps/native/scripts/bundle-dev.sh "$CARGO_TARGET_DIR/debug/gostudio-native" build/dev
+build/dev/goStudio.app/Contents/MacOS/gostudio-native --profile "$HOME/goStudio Dev"
 ```
 
-`bundle-dev.sh` assembles a development `Powermove.app` with helpers, bundle resources, and your installed `claude` and `codex` CLIs. Development builds require an explicit `--profile` directory so they never touch your real library.
+`bundle-dev.sh` assembles a development `goStudio.app` with helpers, bundle resources, and your installed `claude` and `codex` CLIs. Development builds require an explicit `--profile` directory so they never touch your real library.
 
 ### Tests and other workspaces
 
 ```sh
-(cd apps/native && cargo test --locked -p pm-kernel)   # run tests for any native crate
+(cd apps/native && cargo test --locked -p gs-kernel)   # run tests for any native crate
 (cd apps/native/js/v4 && bun test)                     # extension API and built-in panels
 bun run test                                           # all JavaScript workspaces
 bun run typecheck
@@ -268,7 +254,7 @@ The local cloud stack requires Docker. See [apps/cloud/README.md](apps/cloud/REA
 
 ## Contributing
 
-Issues and pull requests are welcome. For larger changes, open an issue or stop by [Discord](https://discord.gg/5N7Pum4bEN) first.
+Issues and pull requests are welcome. For larger changes, open an issue first.
 
 - Work on a branch (`feat/…`, `fix/…`), not directly on `main`. Pull requests are merged rather than squashed, so keep each commit self-contained.
 - Run checks for what you changed: `cargo fmt`, `cargo clippy`, and `cargo test` for Rust; `bun run typecheck` and `bun run test` for JavaScript.
@@ -287,18 +273,20 @@ git config core.hooksPath .githooks
 
 The hook runs [gitleaks](https://github.com/gitleaks/gitleaks) on every commit (you can also run `gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow` manually). If a real secret is ever exposed, revoke or rotate it immediately — deleting a file does not remove it from Git history.
 
-**Reporting a vulnerability:** email [hello@iterative.computer](mailto:hello@iterative.computer) with "Security" in the subject rather than opening a public issue.
+**Reporting a vulnerability:** email [hello@goml.io](mailto:hello@goml.io) with "Security" in the subject rather than opening a public issue.
 
 ## Privacy
 
-Powermove collects anonymous usage, crash, hang, and performance diagnostics so we can fix what breaks. You can disable this anytime in **Settings › Privacy**. Every event and property is documented in [docs/telemetry.md](docs/telemetry.md).
+goStudio collects anonymous usage, crash, hang, and performance diagnostics so we can fix what breaks. You can disable this anytime in **Settings › Privacy**. Every event and property is documented in [docs/telemetry.md](docs/telemetry.md).
 
 ## License
 
-Powermove is free software: the app, engine, cloud, website, and packages are licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). Vendored third-party code keeps its own license in the `LICENSE` and `POWERMOVE.md` files alongside it.
+goStudio is built on [Powermove](https://github.com/iterative-computer/powermove) by Iterative Computer, used under the AGPL-3.0-or-later.
+
+goStudio is free software: the app, engine, cloud, website, and packages are licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). Vendored third-party code keeps its own license in the `LICENSE` and `GOSTUDIO.md` files alongside it.
 
 <br>
 
 <div align="center">
-<sub>Made by <a href="https://iterative.computer">Iterative Computer</a> · <a href="https://trypowermove.com">trypowermove.com</a></sub>
+<sub>Made by <a href="https://goml.io">goML</a> · <a href="https://gostudio.goml.io">gostudio.goml.io</a></sub>
 </div>

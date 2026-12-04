@@ -1,6 +1,6 @@
 //! Read editable and animated paths from a published document off the UI thread.
 use super::{Mirroring, PathAnimation, PathKey, PenPose, Target, Vertex};
-use pm_model::{
+use gs_model::{
     Map, Value,
     schema::{Codec, PathGeometry},
 };
@@ -63,7 +63,7 @@ fn static_value(node: Option<&Value>, key: &str) -> Option<Value> {
     Some(v.get("v").cloned().unwrap_or_else(|| v.clone()))
 }
 /// The selected layer's paths at `time`, evaluated (keyframes included).
-pub(super) fn read_pen(p: &pm_kernel::Published, time: f64) -> Option<PenPose> {
+pub(super) fn read_pen(p: &gs_kernel::Published, time: f64) -> Option<PenPose> {
     let id = p
         .selection
         .primary()
@@ -75,20 +75,20 @@ pub(super) fn read_pen(p: &pm_kernel::Published, time: f64) -> Option<PenPose> {
         })?
         .to_owned();
     let root = p.snapshot.root()?;
-    let info = pm_kernel::model::list_layers(root, None)
+    let info = gs_kernel::model::list_layers(root, None)
         .into_iter()
         .find(|l| l.id == id)?;
     read_layer_from(p, time, info, false)
 }
 
 /// The normal composition targets plus the anchors of other shape layers.
-pub(super) fn snap_points(p: &pm_kernel::Published, time: f64) -> Vec<[f64; 2]> {
+pub(super) fn snap_points(p: &gs_kernel::Published, time: f64) -> Vec<[f64; 2]> {
     let selected = p.selection.layers();
     let mut points = super::super::snap::points(p, selected, time).unwrap_or_default();
     let Some(root) = p.snapshot.root() else {
         return points;
     };
-    for info in pm_kernel::model::list_layers(root, None)
+    for info in gs_kernel::model::list_layers(root, None)
         .into_iter()
         .filter(|layer| {
             layer.kind == "shape"
@@ -115,9 +115,9 @@ pub(super) fn snap_points(p: &pm_kernel::Published, time: f64) -> Vec<[f64; 2]> 
 }
 
 fn read_layer_from(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     time: f64,
-    info: pm_kernel::model::LayerInfo,
+    info: gs_kernel::model::LayerInfo,
     for_snap: bool,
 ) -> Option<PenPose> {
     let id = info.id;
@@ -135,9 +135,9 @@ fn read_layer_from(
         });
     }
     let layer =
-        pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, &id)?)?.to_value();
+        gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, &id)?)?.to_value();
     let layer = &layer;
-    let loc = pm_kernel::model::find_layer(root, &id)?;
+    let loc = gs_kernel::model::find_layer(root, &id)?;
     let preset = info.kind == "shape"
         && layer
             .get("d")

@@ -94,14 +94,14 @@ fn main() {
     // The Edit menu's Undo then reaches the project's undo (the agent's
     // change set), never the emptied field.
     let responder: &NSResponder = &field;
-    assert!(pm_shell::composer_passes(responder, "contextUndo"));
-    assert!(pm_shell::composer_passes(responder, "contextRedo"));
+    assert!(gs_shell::composer_passes(responder, "contextUndo"));
+    assert!(gs_shell::composer_passes(responder, "contextRedo"));
 
     // The next draft's typing is the field's own again.
     type_text(&field, "Now the subtitle");
     settle();
     assert!(undo.canUndo());
-    assert!(!pm_shell::composer_passes(responder, "contextUndo"));
+    assert!(!gs_shell::composer_passes(responder, "contextUndo"));
     undo.undo();
     assert_eq!(slot.value(), "", "the new draft's typing undoes");
     window.close();

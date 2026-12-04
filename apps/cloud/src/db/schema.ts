@@ -1,6 +1,6 @@
 import { bigint, boolean, check, customType, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { ExtensionPermission } from '@powermove/registry/manifest';
+import type { ExtensionPermission } from '@gostudio/registry/manifest';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { user } from './auth-schema';
 
@@ -31,7 +31,7 @@ export const moderationLog = pgTable('moderation_log', { id: uuid('id').primaryK
 export const admins = pgTable('admins', { userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }), grantedAt: time('granted_at').notNull().defaultNow(), grantedBy: text('granted_by').references(() => user.id, { onDelete: 'set null' }) });
 export const reports = pgTable('reports', { id: uuid('id').primaryKey().defaultRandom(), repoId: uuid('repo_id').notNull().references(() => repos.id), reporterId: text('reporter_id').references(() => user.id, { onDelete: 'set null' }), reason: text('reason').notNull(), createdAt: time('created_at').notNull().defaultNow() });
 /* Billing (v2). A user's Stripe customer, their subscriptions as Stripe reports them, and the credit ledger:
-   one grant per paid invoice (`credits` for that billing period) and one row per Aero request, keyed
+   one grant per paid invoice (`credits` for that billing period) and one row per goStudio Agent request, keyed
    `request:<user>:<request id>`. Every row names its billing period (`period_start`, `period_end`): a request
    counts in the period it was admitted in. A request's row is a `hold` while its call runs (`hold_nano_usd`
    reserved against the balance until `hold_expires_at`) and a `spend` once settled: `cost_nano_usd` exact, every
@@ -60,6 +60,6 @@ export const extraUsageOffers = pgTable('extra_usage_offers', { sessionId: text(
 export const billingReversals = pgTable('billing_reversals', { invoiceId: text('invoice_id').primaryKey(), userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }), periodStart: time('period_start'), reason: text('reason').notNull(), eventId: text('event_id').notNull(), createdAt: time('created_at').notNull().defaultNow() });
 /* The account's one open Checkout Session, reused until it expires. */
 export const checkoutSessions = pgTable('checkout_sessions', { userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }), sessionId: text('session_id').notNull(), url: text('url').notNull(), expiresAt: time('expires_at').notNull(), createdAt: time('created_at').notNull().defaultNow() });
-/* Accounts Aero stops admitting until someone reviews them (a settled provider cost passed its hold). */
-export const aeroBlocks = pgTable('aero_blocks', { userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }), reason: text('reason').notNull(), key: text('key'), createdAt: time('created_at').notNull().defaultNow() });
+/* Accounts goStudio Agent stops admitting until someone reviews them (a settled provider cost passed its hold). */
+export const goagentBlocks = pgTable('goagent_blocks', { userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }), reason: text('reason').notNull(), key: text('key'), createdAt: time('created_at').notNull().defaultNow() });
 export const stripeEvents = pgTable('stripe_events', { id: text('id').primaryKey(), type: text('type').notNull(), processedAt: time('processed_at').notNull().defaultNow() });

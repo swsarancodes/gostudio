@@ -1,11 +1,11 @@
-//! Real pm-kernel actor, not a second DocumentStore. The lease double models a
+//! Real gs-kernel actor, not a second DocumentStore. The lease double models a
 //! host holding project lifecycle stable; concurrent document writers remain free.
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, KernelConfig, OpenSource, Origin, Reply,
     Request, SelectionCall, WriteBody,
 };
-use pm_model::json::parse;
-use pm_panel_agentpanel::{
+use gs_model::json::parse;
+use gs_panel_agentpanel::{
     Error,
     kernel::{DocumentLease, ProjectModel},
 };

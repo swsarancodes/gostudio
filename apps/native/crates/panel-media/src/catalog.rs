@@ -1,6 +1,6 @@
 use crate::{Error, number, object, text};
-use pm_kernel::{Published, Snapshot};
-use pm_model::Value;
+use gs_kernel::{Published, Snapshot};
+use gs_model::Value;
 use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
@@ -423,7 +423,7 @@ impl Catalog {
         let mut composition_order: Vec<_> = compositions.keys().cloned().collect();
         composition_order
             .sort_by(|a, b| compare(&compositions[a].name, &compositions[b].name).then(a.cmp(b)));
-        let asset_order = pm_kernel::asset_order::keys(&root)
+        let asset_order = gs_kernel::asset_order::keys(&root)
             .into_iter()
             .filter(|id| assets.contains_key(id))
             .collect();

@@ -1,8 +1,8 @@
 #[path = "support/render_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
-use pm_design::{Accessibility, Scheme, Tokens, dots};
-use pm_panel_timeline::{
+use gs_design::{Accessibility, Scheme, Tokens, dots};
+use gs_panel_timeline::{
     RowId,
     agent_ink::{AgentInk, Event, Kind},
     render::*,

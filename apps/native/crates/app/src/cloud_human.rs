@@ -4,7 +4,7 @@
 //! scope. The app opens `{origin}/v1/human?ticket=…` in the browser (the
 //! page carries only the ticket, never the session or the email), polls
 //! `POST /v1/human/result` until the check passes, then retries the request
-//! once with `X-Powermove-Human: <clearance>`. The clearance is kept for its
+//! once with `X-goStudio-Human: <clearance>`. The clearance is kept for its
 //! validity under the profile (`cloud/human/`), never in the Keychain, and
 //! the header only ever goes to the registry's own origin.
 use std::{

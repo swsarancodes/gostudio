@@ -7,12 +7,12 @@
     "skipLibCheck": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "powermove-v4",
+    "jsxImportSource": "gostudio-v4",
     "lib": ["ES2022", "DOM"],
     "types": ["bun"],
     "paths": {
-      "powermove/ui": ["./src/ui.ts"],
-      "powermove-v4/jsx-runtime": ["./src/jsx-runtime.ts"]
+      "gostudio/ui": ["./src/ui.ts"],
+      "gostudio-v4/jsx-runtime": ["./src/jsx-runtime.ts"]
     }
   },
   "include": ["src", "test", "eval", "bench.ts"]

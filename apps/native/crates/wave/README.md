@@ -7,9 +7,9 @@ Docs: <https://libraries.dev/waves>. The documented npm package returned HTTP 40
 when this port was made; the reference uses that exact public source revision.
 No JavaScript or browser runtime is linked into the native app.
 
-`pm-wave` contains typed style/palette parameters, the deterministic timeline,
+`gs-wave` contains typed style/palette parameters, the deterministic timeline,
 interruptible `WaveClock`, and an offscreen `WaveRenderer`. The GPUI element is
-`pm_shell::wave::DistortionWave`, with an `Entity<WaveState>` handle:
+`gs_shell::wave::DistortionWave`, with an `Entity<WaveState>` handle:
 
 ```rust,ignore
 let state = cx.new(|_| WaveState::new(
@@ -57,7 +57,7 @@ The app uses no wave. To open the **debug-only** developer example later, from
 the native workspace, use the project's native environment and build settings:
 
 ```sh
-cargo +1.96.1 run --locked -p pm-shell --example distortion_wave_gallery
+cargo +1.96.1 run --locked -p gs-shell --example distortion_wave_gallery
 ```
 
 It shows all three types with sample views and Play/Reverse/Reset controls.
@@ -67,9 +67,9 @@ not launched, during implementation.
 ## Headless verification
 
 ```sh
-cargo +1.96.1 test --locked -p pm-wave -- --nocapture
-cargo +1.96.1 test --locked -p pm-shell --lib wave::tests:: -- --nocapture
-cargo +1.96.1 clippy --locked -p pm-wave --all-targets -- -D warnings
+cargo +1.96.1 test --locked -p gs-wave -- --nocapture
+cargo +1.96.1 test --locked -p gs-shell --lib wave::tests:: -- --nocapture
+cargo +1.96.1 clippy --locked -p gs-wave --all-targets -- -D warnings
 ```
 
 Use the project's required native environment, target directory and job limit.
@@ -81,7 +81,7 @@ and `to.png`. Committed reference strips store each frame at 155×100 using exac
 fixtures around 1 MB. Numbers printed per frame are global RGB SSIM and mean
 absolute RGB difference normalized to 0–1, after compositing the rounded canvas
 onto the test page's `#101822` background. Thresholds: SSIM > 0.9998 and MAE < 0.001.
-Set `PM_WAVE_FRAMES` to a scratch output directory to retain full native PNGs.
+Set `GS_WAVE_FRAMES` to a scratch output directory to retain full native PNGs.
 
 The tests also cover exact endpoints, one-view mode, reverse interruption and
 its collapse curve, reduced-motion pixels/timing, invalid parameters, click

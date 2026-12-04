@@ -3,16 +3,16 @@
 //! plus a camera and a point light, exports what the viewer shows. A 3D
 //! object's bounds come from the composition's 3D scene in both.
 #![cfg(feature = "kernel")]
-use pm_engine_service::studio;
-use pm_kernel::{
+use gs_engine_service::studio;
+use gs_kernel::{
     Call, Caller, Command, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody,
 };
-use pm_protocol::{
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer};
-use pm_scene3d::{from_model, to_model};
+use gs_render::{OutputKind, RenderRequest, Renderer};
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 
 const SIZE: u32 = 64;
@@ -63,7 +63,7 @@ fn scene() -> Value {
     for (kind, id) in [("box", "cube"), ("camera", "cam"), ("point", "lamp")] {
         let published = actor.handle().published("p").unwrap();
         let (_, mut commands, _) =
-            pm_panel_studio3d::properties::add_layer(&published, 0., kind, id).unwrap();
+            gs_panel_studio3d::properties::add_layer(&published, 0., kind, id).unwrap();
         // The menu's cube comes with its key light only; the studio's sky and
         // floor, which the cube used to bring, are added as before.
         if kind == "box" {
@@ -73,10 +73,10 @@ fn scene() -> Value {
                 .or_else(|| root["layers"].as_array())
                 .cloned()
                 .unwrap_or_default();
-            for args in pm_panel_studio3d::view::starter(&before, id) {
+            for args in gs_panel_studio3d::view::starter(&before, id) {
                 if args["operation"] != "add_light" {
                     commands.push(
-                        pm_kernel::Scene3dCommand::Apply {
+                        gs_kernel::Scene3dCommand::Apply {
                             comp: published.snapshot.open_comp(),
                             args: to_model(&args),
                             selection: vec![],
@@ -92,8 +92,8 @@ fn scene() -> Value {
     }
     let published = actor.handle().published("p").unwrap();
     let mut root = from_model(&published.snapshot.root().unwrap().to_value()).unwrap();
-    let quality = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    let quality = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &json!({"minSamples":4,"maxSamples":4,"noiseThreshold":0,"caustics":false,"denoise":false}),
     )
     .unwrap();
@@ -113,7 +113,7 @@ fn render(root: &Value, export: bool) -> Result<Vec<f32>, String> {
 /// The frame with the studio drawing the 3D layers, or without it (the
 /// rasterized 3D pass, whose effects read the projected object's bounds).
 fn render_with(root: &Value, export: bool, with_studio: bool) -> Result<Vec<f32>, String> {
-    let doc = pm_kernel::DocumentStore::new_untitled(to_model(root))
+    let doc = gs_kernel::DocumentStore::new_untitled(to_model(root))
         .snapshot()
         .document;
     let mut renderer = Renderer::headless().unwrap();
@@ -138,7 +138,7 @@ fn render_with(root: &Value, export: bool, with_studio: bool) -> Result<Vec<f32>
             "c",
             Ticks::ZERO,
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .map_err(|e| e.to_string())?;
     if !frame.failures.is_empty() {
@@ -192,12 +192,12 @@ fn gaussian_blur_on_the_world_layer_exports_what_the_viewer_shows() {
 #[test]
 fn every_effect_that_reads_layer_bounds_exports_on_every_3d_layer_kind() {
     // Each built-in effect the app offers whose shader reads `u_layerUV`.
-    let offered: Vec<String> = pm_render::all_builtin_definitions()
+    let offered: Vec<String> = gs_render::all_builtin_definitions()
         .definitions
         .iter()
         .map(|d| d.id.as_str().to_owned())
         .collect();
-    let main = pm_fx_defs::catalog::main_effects();
+    let main = gs_fx_defs::catalog::main_effects();
     let mut bounded: Vec<(String, u64)> = Vec::new();
     for shader in &main.shaders {
         if !offered.contains(&shader.id)

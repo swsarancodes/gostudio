@@ -2,7 +2,7 @@
 //! receives one transaction per completed pointer gesture.
 use super::{GizmoSurface, Job, Tool, inverse_point, transform};
 use gpui::{prelude::*, *};
-use pm_kernel::{
+use gs_kernel::{
     Command, LayerCommand, MaskCommand,
     commands::{
         layers::AddLayer,
@@ -10,7 +10,7 @@ use pm_kernel::{
     },
     new_id,
 };
-use pm_model::{
+use gs_model::{
     Map, Value,
     schema::{MorphDirection, MorphPointPair, PathGeometry, PathMorph},
 };
@@ -795,7 +795,7 @@ impl GizmoSurface {
         let accent = self.tokens.colors.accent;
         let key = (u64::from(accent) << 8) | u64::from(mark);
         gpui_macos::register_cursor(key, || {
-            let png = pm_shell::icons::pen_cursor_png(mark, accent)?;
+            let png = gs_shell::icons::pen_cursor_png(mark, accent)?;
             let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))?;
             image.setSize(NSSize::new(23., 23.));
             Some(NSCursor::initWithImage_hotSpot(

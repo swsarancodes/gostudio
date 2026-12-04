@@ -322,7 +322,7 @@
             "transitionOut": null,
             "masks": [],
             "d": {
-              "definition": "powermove.3d.object",
+              "definition": "gostudio.3d.object",
               "version": 1,
               "w": 640,
               "h": 360,
@@ -488,7 +488,7 @@
             "transitionOut": null,
             "masks": [],
             "d": {
-              "definition": "powermove.3d.light",
+              "definition": "gostudio.3d.light",
               "version": 1,
               "w": 640,
               "h": 360,
@@ -661,7 +661,7 @@
             "transitionOut": null,
             "masks": [],
             "d": {
-              "definition": "powermove.3d.camera",
+              "definition": "gostudio.3d.camera",
               "version": 1,
               "w": 640,
               "h": 360,

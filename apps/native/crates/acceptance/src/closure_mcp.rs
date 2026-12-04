@@ -1,6 +1,6 @@
 //! Wave 5: execute merged MCP bodies. Synthetic metadata is not decoded media.
 use crate::fixture::{Fixture, layer, tool_error, without_revision};
-use pm_mcp::media::{MediaRegistry, MediaState};
+use gs_mcp::media::{MediaRegistry, MediaState};
 use serde_json::{Value, json};
 use std::sync::Arc;
 type Check = Result<(), String>;
@@ -40,22 +40,22 @@ fn seed_video(f: &mut Fixture, kind: &str) -> Check {
     Ok(())
 }
 /// Persist the actual MCP edit's history, then exercise both directions through
-/// the production PMV reader, not a separately reconstructed command.
+/// the production GSV reader, not a separately reconstructed command.
 fn persisted_history(f: &mut Fixture, before: Value) -> Check {
     let after = without_revision(f.document()?);
     assert_ne!(after, without_revision(before.clone()));
     let saved = f.call("save_project", json!({}))?;
-    let opened = pm_kernel::project_io::open_project(
+    let opened = gs_kernel::project_io::open_project(
         std::path::Path::new(saved["path"].as_str().ok_or("save path missing")?),
         Default::default(),
     )
     .map_err(|e| e.to_string())?;
-    let mut store = pm_kernel::DocumentStore::open(opened);
-    let document = |store: &pm_kernel::DocumentStore| -> Value {
+    let mut store = gs_kernel::DocumentStore::open(opened);
+    let document = |store: &gs_kernel::DocumentStore| -> Value {
         let value =
-            pm_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
+            gs_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
         without_revision(
-            serde_json::from_str(&pm_model::json::to_canonical_string(&value)).unwrap(),
+            serde_json::from_str(&gs_model::json::to_canonical_string(&value)).unwrap(),
         )
     };
     assert_eq!(document(&store), after);

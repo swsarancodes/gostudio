@@ -3,7 +3,7 @@
 use super::pro_support::{Clip, invalid, same_comp};
 use super::{Cx, Origin, values};
 use crate::CommandError;
-use pm_model::{Map, Node, Value};
+use gs_model::{Map, Node, Value};
 use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq)]

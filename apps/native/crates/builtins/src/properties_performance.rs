@@ -1,10 +1,10 @@
 use super::*;
-use pm_kernel::{KernelActor, KernelConfig, OpenSource, SelectionCall};
+use gs_kernel::{KernelActor, KernelConfig, OpenSource, SelectionCall};
 use std::time::Instant;
 
 const PROJECT: &str = "heavy-inspector";
 
-fn project() -> pm_model::Value {
+fn project() -> gs_model::Value {
     let mut layers = (0..1998)
         .map(|i| {
             let group = i < 200;
@@ -34,7 +34,7 @@ fn project() -> pm_model::Value {
             "rotation":{"v":0,"kf":[]},"opacity":{"v":100,"kf":[]}
         }}));
     }
-    pm_model::json::parse(
+    gs_model::json::parse(
         &json!({"id":PROJECT,"name":"Heavy Inspector","w":1920,"h":1080,
         "fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":layers})
         .to_string(),
@@ -54,7 +54,7 @@ fn heavy_comp_selection_snapshot() {
     let mut model = Inspector::new(kernel.published(PROJECT).unwrap(), Default::default());
     let mut properties = Properties::default();
     let mut samples = [Vec::new(), Vec::new()];
-    let walks = pm_kernel::model::layer_walks();
+    let walks = gs_kernel::model::layer_walks();
     for _ in 0..8 {
         for (i, id) in ["normal", "heavy"].into_iter().enumerate() {
             kernel
@@ -92,7 +92,7 @@ fn heavy_comp_selection_snapshot() {
             assert_eq!(parent["control"]["options"].as_array().unwrap().len(), 1);
         }
     }
-    assert_eq!(pm_kernel::model::layer_walks(), walks);
+    assert_eq!(gs_kernel::model::layer_walks(), walks);
     for (id, sample) in ["normal", "heavy"].into_iter().zip(samples) {
         let mean = sample.iter().sum::<f64>() / sample.len() as f64;
         let max = sample.into_iter().fold(0., f64::max);

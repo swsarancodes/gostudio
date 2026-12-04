@@ -1,12 +1,12 @@
 /* After every cloud deploy: re-sync Mallo's tools with Median, check the route stays closed to everyone else, and check
    the help site's sign-in route sends a visitor nobody signed in to the browser sign-in page.
-   MEDIAN_KEY=… bun scripts/median-check.ts [https://cloud.trypowermove.com/v1/median]
+   MEDIAN_KEY=… bun scripts/median-check.ts [https://cloud.gostudio.goml.io/v1/median]
    (the key is the Worker's MEDIAN_KEY secret; keep it out of shell history and logs). Exits non-zero on any miss. */
-const url = process.argv[2] ?? 'https://cloud.trypowermove.com/v1/median';
+const url = process.argv[2] ?? 'https://cloud.gostudio.goml.io/v1/median';
 const key = process.env.MEDIAN_KEY;
 if (!key) throw new Error('MEDIAN_KEY is not set');
 const TOOLS = ['accountStatus', 'signOutEverywhere', 'billingHistory', 'billingPortalLink', 'startCheckout', 'resumeSubscription',
-  'cancelSubscription', 'refundInvoice', 'aeroUsage', 'grantCredits', 'unblockAero', 'myExtensions', 'latestVersion', 'adjustExtraUsage', 'resumeExtraUsage'];
+  'cancelSubscription', 'refundInvoice', 'goagentUsage', 'grantCredits', 'unblockGoAgent', 'myExtensions', 'latestVersion', 'adjustExtraUsage', 'resumeExtraUsage'];
 const failures: string[] = [];
 const check = (ok: boolean, what: string) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 

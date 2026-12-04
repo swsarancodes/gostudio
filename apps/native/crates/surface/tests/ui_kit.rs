@@ -1,6 +1,6 @@
 use accesskit::{Action, ActionData, ActionRequest, NodeId, Rect, Role, Toggled, TreeId};
-use pm_design::{Accessibility, Material, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Material, Scheme, Tokens};
+use gs_surface::{
     Commit, Op, Props, Surface,
     binding::{BindingSink, Bindings, Edit},
     controls::Controls,
@@ -22,7 +22,7 @@ fn surface(kind: Component) -> Surface {
         _ => "div",
     };
     let mut p = props(
-        json!({"data-pm-component": serde_json::to_value(kind).unwrap(), "label":"Authored label",
+        json!({"data-gs-component": serde_json::to_value(kind).unwrap(), "label":"Authored label",
         "style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}),
     );
     if kind.interactive() {
@@ -306,14 +306,14 @@ fn anchors_progress_and_unknown_component_are_diagnostic_not_destructive() {
     );
     patch(
         &mut s,
-        json!({"data-pm-component":"progress-row","value":2}),
+        json!({"data-gs-component":"progress-row","value":2}),
     );
     assert!(
         validate_panel(&s, &tokens(), &Layout::new())
             .iter()
             .any(|d| d.code == "invalidProgress")
     );
-    patch(&mut s, json!({"data-pm-component":"future-widget"}));
+    patch(&mut s, json!({"data-gs-component":"future-widget"}));
     assert!(
         validate_panel(&s, &tokens(), &Layout::new())
             .iter()
@@ -509,7 +509,7 @@ fn relative_typed_arithmetic_then_arrow_uses_the_original_value() {
         .unwrap();
     assert_eq!(
         effects,
-        vec![pm_surface::controls::Effect::Draft(1, "22".into())]
+        vec![gs_surface::controls::Effect::Draft(1, "22".into())]
     );
     controls.finish(&s, 1, false, &mut sink).unwrap();
     assert_eq!(
@@ -537,7 +537,7 @@ fn recipes_have_no_literal_colours_sizes_radii_type_or_motion() {
 
 #[test]
 fn diagonal_scrubs_sum_axes_and_use_tagged_drag_precision() {
-    use pm_surface::binding::{Scrub, scrub};
+    use gs_surface::binding::{Scrub, scrub};
     let sample = Scrub {
         start: 10.,
         delta: (4., -3.),
@@ -637,13 +637,13 @@ fn relative_arithmetic_step_uses_the_current_published_value() {
         controls
             .numeric_key(&s, 1, "ArrowUp", false, &mut sink)
             .unwrap(),
-        vec![pm_surface::controls::Effect::Draft(1, "112".into())]
+        vec![gs_surface::controls::Effect::Draft(1, "112".into())]
     );
 }
 
 #[test]
 fn finite_authored_numbers_do_not_overflow_during_decimal_rounding() {
-    use pm_surface::{
+    use gs_surface::{
         binding::{Scrub, scrub},
         controls::numeric_draft,
     };
@@ -713,11 +713,11 @@ fn design_review_shapes_follow_the_panel_specs() {
         Recipe::new(Component::PopUpButton, &t, false).visual_height,
         Some(t.metrics.control)
     );
-    assert_eq!(pm_surface::kit::spoken_unit("%"), "percent");
-    assert_eq!(pm_surface::kit::spoken_unit("°"), "degrees");
-    assert_eq!(pm_surface::kit::spoken_number(73.53333333333333), "73.533");
-    assert_eq!(pm_surface::kit::spoken_number(100.0), "100");
-    assert_eq!(pm_surface::kit::spoken_number(-0.0001), "0");
+    assert_eq!(gs_surface::kit::spoken_unit("%"), "percent");
+    assert_eq!(gs_surface::kit::spoken_unit("°"), "degrees");
+    assert_eq!(gs_surface::kit::spoken_number(73.53333333333333), "73.533");
+    assert_eq!(gs_surface::kit::spoken_number(100.0), "100");
+    assert_eq!(gs_surface::kit::spoken_number(-0.0001), "0");
 }
 
 #[test]

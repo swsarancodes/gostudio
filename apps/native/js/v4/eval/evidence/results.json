@@ -6,7 +6,7 @@
       "id": "builtin-01",
       "lines": 25,
       "docLookups": 2,
-      "references": ["v4-api.md / powermove/ui", "public types:Row,NumField"],
+      "references": ["v4-api.md / gostudio/ui", "public types:Row,NumField"],
       "friction": ["A1", "A2"],
       "commits": 1,
       "ops": 20,

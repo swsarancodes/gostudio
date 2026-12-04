@@ -6,8 +6,8 @@ use crate::{
     surfaces::migration::{Report, ReportKind, ReportRow},
 };
 use anyhow::Result;
-use pm_kernel::{LibraryStore, library::StoreKey};
-use pm_native_migrate::migration::Status;
+use gs_kernel::{LibraryStore, library::StoreKey};
+use gs_native_migrate::migration::Status;
 use std::path::Path;
 
 fn project_name(store: &LibraryStore, id: &str) -> String {
@@ -18,7 +18,7 @@ fn project_name(store: &LibraryStore, id: &str) -> String {
         .and_then(|p| {
             p.project
                 .get("name")
-                .and_then(pm_model::json::Value::as_str)
+                .and_then(gs_model::json::Value::as_str)
                 .map(str::to_owned)
         })
         .unwrap_or_else(|| "Untitled".into())
@@ -26,7 +26,7 @@ fn project_name(store: &LibraryStore, id: &str) -> String {
 /// `env/<extension>.env/<KEY>` shows as its extension. Keys stay private.
 fn sign_in_name(id: &str) -> String {
     if id == "cloud/session" || id.starts_with("cloud/human/") {
-        "Powermove Cloud".into()
+        "goStudio Cloud".into()
     } else if id == "agent-provider" {
         "Agent provider".into()
     } else {

@@ -44,7 +44,7 @@ export const EXPORT_FORMAT_OPTIONS: Array<ExportOption<ExportFormat>> = [
   { v: "png", label: "PNG sequence" },
   { v: "still", label: "Still frame (PNG)" },
   { v: "web", label: "Web animation · Code + assets (.zip)" },
-  { v: "json", label: "Project file (.pmv)" },
+  { v: "json", label: "Project file (.gsv)" },
 ];
 
 export const EXPORT_SCALE_OPTIONS: Array<ExportOption<number>> = [
@@ -223,7 +223,7 @@ export function planExport(
     note =
       "Live animation · JavaScript player, React component, assets and agent handoff · full composition";
   } else {
-    note = "Packs the composition and its media into one .pmv file";
+    note = "Packs the composition and its media into one .gsv file";
   }
   return { width, height, seconds, frames, note };
 }

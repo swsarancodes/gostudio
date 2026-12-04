@@ -5,8 +5,8 @@
 //! Motion). Each panel's real content replaces its ghost when that panel is
 //! ready, with a short fade (`motion.menu_fade`).
 use gpui::{prelude::*, *};
-use pm_design::Tokens;
-use pm_shell::{kit::ink, layout::Rect};
+use gs_design::Tokens;
+use gs_shell::{kit::ink, layout::Rect};
 use std::time::Duration;
 
 /// How long one slow pulse of the ghost takes (Home's loading cards').
@@ -267,7 +267,7 @@ pub fn reveal(elapsed: Duration, t: &Tokens) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_design::{Accessibility, Scheme};
+    use gs_design::{Accessibility, Scheme};
 
     /// Shown the moment a project is chosen, per panel until that panel is
     /// ready, gone when the open settles or fails (no project landed and

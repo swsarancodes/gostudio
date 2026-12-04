@@ -1,8 +1,8 @@
 // Independent, test-only TypeScript schema oracle; source b81b94c66.
-// npm install --prefix WORK zod@4.6.5; PM_ORACLE_MODULE_ROOT=WORK node generate.mjs
+// npm install --prefix WORK zod@4.6.5; GS_ORACLE_MODULE_ROOT=WORK node generate.mjs
 import {stripTypeScriptTypes,createRequire} from 'node:module';
 import vm from 'node:vm';import fs from 'node:fs';import path from 'node:path';
-const require=createRequire(path.join(process.env.PM_ORACLE_MODULE_ROOT,'package.json'));
+const require=createRequire(path.join(process.env.GS_ORACLE_MODULE_ROOT,'package.json'));
 if(require('zod/package.json').version!=='4.6.5')throw Error('zod 4.6.5 required');
 const {z}=require('zod');const raw=fs.readFileSync(new URL('schema.ts',import.meta.url),'utf8');
 const code=stripTypeScriptTypes(raw.replace(/^import .*;\n/gm,'').replace(/^export /gm,''),{mode:'strip'});

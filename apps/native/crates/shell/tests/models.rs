@@ -1,5 +1,5 @@
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{
     keyboard::*,
     layout::*,
     menu,
@@ -42,7 +42,7 @@ fn default_matches_approved_workspace() {
 }
 #[test]
 fn every_preset_and_small_window_is_bounded() {
-    for id in pm_shell::workspace::BUILTIN {
+    for id in gs_shell::workspace::BUILTIN {
         let l = Layout::preset(id);
         l.validate().unwrap();
         for (w, h) in [(1428., 810.), (968., 528.), (350., 200.)] {
@@ -61,8 +61,8 @@ fn every_preset_and_small_window_is_bounded() {
 }
 #[test]
 fn edited_layouts_persist_in_their_workspace_record() {
-    use pm_shell::workspace::{layout, preset, write};
-    for id in pm_shell::workspace::BUILTIN {
+    use gs_shell::workspace::{layout, preset, write};
+    for id in gs_shell::workspace::BUILTIN {
         let record = preset(id).unwrap();
         let mut l = layout(&record);
         if let Some(d) = l.docks.iter_mut().find(|d| d.size.is_some()) {
@@ -135,7 +135,7 @@ fn menu_matches_every_w1_equivalent_and_installs_every_command() {
         let command = match e.command.as_str() {
             "hide" => "hide:",
             "hideOthers" => "hideOtherApplications:",
-            "quit" => pm_shell::menu::QUIT_ACTION,
+            "quit" => gs_shell::menu::QUIT_ACTION,
             c => c,
         };
         assert!(
@@ -298,7 +298,7 @@ fn picker_keeps_sections_whole_and_orders_them_by_best_match() {
 }
 #[test]
 fn spring_retarget_preserves_value_and_velocity() {
-    use pm_design::motion::Analytic as Spring;
+    use gs_design::motion::Analytic as Spring;
     let s = Spring {
         from: 0.96,
         velocity: 0.,
@@ -352,7 +352,7 @@ fn escape_in_a_field_waits_behind_the_keys_typed_before_it() {
 /// opened, never to the timeline's T shortcut.
 #[test]
 fn a_click_after_a_tool_key_waits_for_it_and_the_keys_after_it_type() {
-    use pm_shell::keyboard::POINTER;
+    use gs_shell::keyboard::POINTER;
     let mut r = Resolver::new();
     let tool = r.submit(key(1, "cmd+t"));
     assert!(
@@ -395,7 +395,7 @@ fn escape_decline_bypasses_without_resolving_held_command() {
 }
 #[test]
 fn shifted_physical_keys_and_escape_extension_priority() {
-    use pm_shell::keyboard::physical_fallback;
+    use gs_shell::keyboard::physical_fallback;
     assert_eq!(physical_fallback("{".into(), 33, true), "[");
     assert_eq!(physical_fallback("?".into(), 44, true), "/");
     assert_eq!(physical_fallback("!".into(), 18, true), "1");
@@ -562,8 +562,8 @@ fn the_palette_opens_inside_its_key_press_so_no_typing_is_lost() {
     );
     // Carried out inside this key press (not through the editor's queue):
     // the palette's field is first responder before the next key is read.
-    assert!(pm_shell::opens_in_place("palette"));
-    assert!(!pm_shell::opens_in_place("save"));
+    assert!(gs_shell::opens_in_place("palette"));
+    assert!(!gs_shell::opens_in_place("save"));
 }
 
 #[test]
@@ -651,8 +651,8 @@ fn overflowing_side_splitter_tracks_the_drag_and_keeps_fixed_neighbours() {
             "resizing preserves fluid sizing"
         );
         let saved =
-            pm_shell::workspace::write(&layout, &pm_shell::workspace::preset("design").unwrap());
-        let restored = pm_shell::workspace::layout(&saved);
+            gs_shell::workspace::write(&layout, &gs_shell::workspace::preset("design").unwrap());
+        let restored = gs_shell::workspace::layout(&saved);
         assert_eq!(
             restored.docks[di].groups.len(),
             layout.docks[di].groups.len()
@@ -674,7 +674,7 @@ fn overflowing_side_splitter_tracks_the_drag_and_keeps_fixed_neighbours() {
                 "workspace keeps fixed heights and fluid sizing"
             );
         }
-        assert_eq!(pm_shell::workspace::write(&restored, &saved), saved);
+        assert_eq!(gs_shell::workspace::write(&restored, &saved), saved);
         if first.is_none() {
             let larger = layout.geometry_with_panel_heights(
                 Rect { h: 1400., ..bounds },
@@ -817,8 +817,8 @@ fn properties_easing_effects_scroll_at_normal_height_without_squeezing() {
         240.
     );
     let record =
-        pm_shell::workspace::write(&layout, &pm_shell::workspace::preset("design").unwrap());
-    let restored = pm_shell::workspace::layout(&record);
+        gs_shell::workspace::write(&layout, &gs_shell::workspace::preset("design").unwrap());
+    let restored = gs_shell::workspace::layout(&record);
     assert!(restored.docks[di].groups[0].size.is_none());
     assert!(
         (restored.flex_bases[&restored.docks[di].groups[0].tabs[0]]
@@ -827,7 +827,7 @@ fn properties_easing_effects_scroll_at_normal_height_without_squeezing() {
             <= 0.05
     );
     assert_eq!(restored.docks[di].groups[1].size, Some(240.));
-    assert_eq!(pm_shell::workspace::write(&restored, &record), record);
+    assert_eq!(gs_shell::workspace::write(&restored, &record), record);
 }
 
 #[test]
@@ -951,7 +951,7 @@ fn dock_wheel_hit_test_includes_edge_grabs_and_stacked_gaps_only() {
 
 #[test]
 fn p1_flex_basis_survives_first_tab_changes() {
-    use pm_shell::layout::DropTarget;
+    use gs_shell::layout::DropTarget;
     for operation in 0..6 {
         let mut layout = Layout::preset("design");
         let di = layout.docks.iter().position(|d| d.id == "right").unwrap();
@@ -1014,8 +1014,8 @@ fn p1_flex_basis_survives_first_tab_changes() {
             "destination basis operation {operation}"
         );
         let saved =
-            pm_shell::workspace::write(&layout, &pm_shell::workspace::preset("design").unwrap());
-        let restored = pm_shell::workspace::layout(&saved);
+            gs_shell::workspace::write(&layout, &gs_shell::workspace::preset("design").unwrap());
+        let restored = gs_shell::workspace::layout(&saved);
         for g in &layout.docks[di].groups {
             assert_eq!(
                 restored.flex_bases.get(&g.tabs[0]),

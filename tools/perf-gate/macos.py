@@ -74,7 +74,7 @@ class Processes:
     def other_apps(self):
         # Do not stop or inspect a real profile. Refuse a shared timing window instead.
         return [pid for pid in self.all() if (
-            os.path.basename(self.path(pid)).lower() in {"powermove-native", "powermove", "electron"}
+            os.path.basename(self.path(pid)).lower() in {"gostudio-native", "gostudio", "electron"}
         )]
 
 

@@ -1,4 +1,4 @@
-import { ApiError } from '@powermove/registry/wire';
+import { ApiError } from '@gostudio/registry/wire';
 import type { Context } from 'hono';
 import type { Session } from 'better-auth/types';
 import type { Env } from '../env';

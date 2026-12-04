@@ -8,7 +8,7 @@
 use objc2::rc::Retained;
 use objc2_app_kit::{NSBezierPath, NSColor};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use pm_design::{Radii, Settings};
+use gs_design::{Radii, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Ring {
@@ -56,7 +56,7 @@ pub(super) fn srgb(rgb: u32, alpha: f64) -> Retained<NSColor> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_design::{Scheme, Tokens};
+    use gs_design::{Scheme, Tokens};
 
     /// Equal gap on every side, concentric corners, the stroke centred so
     /// its inner edge stands exactly the gap off the tile, and every edge on

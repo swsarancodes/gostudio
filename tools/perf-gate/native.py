@@ -32,12 +32,12 @@ def main():
     assert args.lock_owner.isalnum()
     assert args.project.resolve().is_relative_to(Path('/tmp').resolve())
     assert args.output.parent.resolve().is_relative_to(Path('/tmp').resolve()) and not args.output.is_symlink()
-    args.native = Path.home() / 'Developer/pm-target/release/powermove-native'
+    args.native = Path.home() / 'Developer/gs-target/release/gostudio-native'
     assert args.native.is_file(), 'Build release before acquiring GUI lock'
     # Display switches, launch, and all measurement share one owned lock.
     driver.LOCK.parent.mkdir(exist_ok=True)
     while True:
-        result = subprocess.run(['zsh', '-c', f'set -o noclobber; echo {args.lock_owner} > /tmp/pm-shots/gui.lock'], capture_output=True)
+        result = subprocess.run(['zsh', '-c', f'set -o noclobber; echo {args.lock_owner} > /tmp/gs-shots/gui.lock'], capture_output=True)
         if result.returncode == 0:
             break
         print('GUI lock held; retry in 30 s', flush=True)
@@ -51,7 +51,7 @@ def main():
     app = None
     original = None
     data = {'hz': args.hz, 'runs': [], 'gate_eligible': False,
-            'present_mode': os.environ.get('PM_ENGINE_PRESENT', 'default')}
+            'present_mode': os.environ.get('GS_ENGINE_PRESENT', 'default')}
     try:
         conditions = driver.conditions(driver.Processes())
         data['before'] = conditions
@@ -61,21 +61,21 @@ def main():
         result = subprocess.run(['swift', str(display), str(args.hz)], capture_output=True, text=True, check=True)
         original = json.loads(result.stdout)
         data['display'] = original
-        os.environ['PM_NATIVE_VERIFY_HZ'] = str(args.hz)
-        with tempfile.TemporaryDirectory(prefix='pm-perffix-', dir='/tmp') as root:
+        os.environ['GS_NATIVE_VERIFY_HZ'] = str(args.hz)
+        with tempfile.TemporaryDirectory(prefix='gs-perffix-', dir='/tmp') as root:
             root = Path(root)
             import shutil
             project = root / 'document.json'
             shutil.copyfile(args.project, project)
             if args.interact:
                 import plistlib
-                bundle = root / 'Powermove Native Perf.app/Contents'
+                bundle = root / 'goStudio Native Perf.app/Contents'
                 (bundle / 'MacOS').mkdir(parents=True)
-                executable = bundle / 'MacOS/powermove-native'
+                executable = bundle / 'MacOS/gostudio-native'
                 shutil.copy2(args.native, executable)
                 (bundle / 'Info.plist').write_bytes(plistlib.dumps(dict(
-                    CFBundleExecutable='powermove-native', CFBundleIdentifier='local.powermove.perffix',
-                    CFBundleName='Powermove Native Perf', CFBundlePackageType='APPL', NSHighResolutionCapable=True)))
+                    CFBundleExecutable='gostudio-native', CFBundleIdentifier='local.gostudio.perffix',
+                    CFBundleName='goStudio Native Perf', CFBundlePackageType='APPL', NSHighResolutionCapable=True)))
                 args.native = executable
             app = driver.App('native', args, root)
             for i in range(args.runs):

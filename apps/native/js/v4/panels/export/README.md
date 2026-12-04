@@ -16,23 +16,23 @@ required before opening. There is no loading screen or JS document store.
 The returned root supports normal v4 inspect/drive-by-ID. All interactive IDs
 start `export.`; kit-generated kind IDs remain in the accepted tree.
 
-The thin Rust `pm_promedia::export_panel` adapter provides typed lossless options,
-effective delivery intent, typed `pm_protocol::ExportSettings` mapping and the **remember → destination → work** sequence. Native planned size/range/colour/precision survive the mapping; exact rates, straight alpha, preview requests and original-only delivery are enforced.
-`ExportHost` is the platform seam. Linux doubles prove order, errors, snapshot-ticket forwarding, PNG folder/PMV writer routing and no work on picker
+The thin Rust `gs_promedia::export_panel` adapter provides typed lossless options,
+effective delivery intent, typed `gs_protocol::ExportSettings` mapping and the **remember → destination → work** sequence. Native planned size/range/colour/precision survive the mapping; exact rates, straight alpha, preview requests and original-only delivery are enforced.
+`ExportHost` is the platform seam. Linux doubles prove order, errors, snapshot-ticket forwarding, PNG folder/GSV writer routing and no work on picker
 cancel. They do not run an encoder or an NSSavePanel. The application must supply
-the trait implementation using pm-kernel, pm-promedia jobs and engine-service.
+the trait implementation using gs-kernel, gs-promedia jobs and engine-service.
 
 ## Spec section → status
 
 | Section                 | Done                                                                                                                                                                                                             | Not done / integration gate                                                                                                                                  |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | §1 Model                | Three kinds, six formats; remembered format per kind; field gating; rational NTSC rates; draft validation; caption/preset/run state                                                                              | Native project projection, bindings and planner implementation; legacy archive ingestion                                                                     |
-| §2 Anatomy              | Exact copy, conditional rows/cards, PMV body, custom aspect, summary/note, action labels and footer order in the accepted tree                                                                                   | Exact form geometry, card recipe, wide sheet, capsule treatment and default NSButton appearance require missing kit API/tokens; neutral placeholders remain  |
+| §2 Anatomy              | Exact copy, conditional rows/cards, GSV body, custom aspect, summary/note, action labels and footer order in the accepted tree                                                                                   | Exact form geometry, card recipe, wide sheet, capsule treatment and default NSButton appearance require missing kit API/tokens; neutral placeholders remain  |
 | §3 Destination/progress | Native command boundary; Rust ordering and destination-kind validation; actual progress/ETA; cancel/retry/close; done/cancelled close; next export resets                                                        | Actual AppKit picker, frozen engine job, caption sidecars, resource preview publication, completion banner/notification/Finder; no end-to-end delivery claim |
 | §4 States               | Wire snapshots for empty, selected, disabled, custom error, capabilities, choosing, all progress/failure/terminal phases; hover/focus tree invariance                                                            | System hover/focus painting and disabled-format subtitle rendering; loading, drag/drop, multi-select, 60k rows are N/A per spec                              |
 | §5 Keyboard/focus       | Both export shortcuts after shell arbitration; kind arrows; Return/default; preset Return isolation; Esc settings-only; ⌘. progress; native validator asserts depth-first focus order including conditional Save | Shell registry/menu hookup, initial focus resolution to selected radio, native focus restore/trap and input-driver/IME walkthrough                           |
 | §6 VoiceOver            | Real AccessKit dialog/radio/control roles, selected state, exact labels, numeric units/progress; full descendant counts                                                                                          | Row help, progress value description/ETA, polite summary and done/failed announcements are requests in metadata; kit does not project them yet               |
-| §7 Appearance           | Only existing pm-design tokens in actual styles; 16 scheme/accessibility combinations validate; no scan animation                                                                                                | Exact sheet/card/footer/preview layout, appearance captures, contrast and design approval on Mac                                                               |
+| §7 Appearance           | Only existing gs-design tokens in actual styles; 16 scheme/accessibility combinations validate; no scan animation                                                                                                | Exact sheet/card/footer/preview layout, appearance captures, contrast and design approval on Mac                                                               |
 | §§8–9 Copy/don't        | Spec copy; no Code/web choice; no fake preparation percentage; system-placement SheetAnchor; destination before engine work                                                                                      | Real system segmented/pop-up/checkbox/push controls and one default accent require renderer integration                                                      |
 
 The test-only wire inspector is a native workspace member. It replays real atomic
@@ -61,7 +61,7 @@ not implement the export backend. This lane does not edit surface/src or js/v4/s
   present the nested NSSavePanel/NSOpenPanel, then freeze the job intent/snapshot
   and use `ExportHandle::start_scheduled`. Engine output must verify and publish
   without clobber. Original media only; do not silently omit captions, extension
-  producers or media. PMV uses the portable writer with original-media closure.
+  producers or media. GSV uses the portable writer with original-media closure.
   Picker cancellation returns Idle and leaves every setting intact.
 - `export.preset.save {name,options}`: app-wide kernel persistence, fresh stable
   ID, preserve opaque fields, retain/archive same-name predecessors. No path or
@@ -71,7 +71,7 @@ not implement the export backend. This lane does not edit surface/src or js/v4/s
   publishing Cancelled. `export.reveal` brings its owning window forward.
   Late command acks cannot regress a newer export observation sequence.
 - The native owner publishes leased preview handles and real frame/total/elapsed
-  and ETA; uses pm-promedia BackgroundTasks with TaskKind::Export; and performs
+  and ETA; uses gs-promedia BackgroundTasks with TaskKind::Export; and performs
   spec completion banners (including hover timing), inactive notifications,
   Finder actions and accessibility announcements. The UI neither fabricates
   completion effects nor owns timers for native banners.
@@ -109,7 +109,7 @@ specified sheet. No colour, dimension, type, layout or product copy is invented.
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | No Code/web UI or command path                                                                            | Recorded owner decision; spec §§1,9                                |
 | Rational 24000/1001 etc behind the specified decimal labels; native planner owns timing                   | N3: preserve exact authored timing, avoid copying browser rounding |
-| Preserve dormant options and unknown fields; PMV ignores hidden raster limits; retain all prior consumers | N4/N6 and prune rule                                               |
+| Preserve dormant options and unknown fields; GSV ignores hidden raster limits; retain all prior consumers | N4/N6 and prune rule                                               |
 | Await real host acknowledgements, serialize commands, fence faults, ignore stale planning/observations    | N3/N7: inspectable truth over optimistic success                   |
 | Native worker owns picker/encoder; UI only enqueues; platform services behind ExportHost                  | N7/N8 and kernel single writer                                     |
 | Retain straight alpha only for specified formats; no silent proxy/unsupported-resource fallback           | N1/N3 and engine export-safety contract                            |
@@ -120,9 +120,9 @@ specified sheet. No colour, dimension, type, layout or product copy is invented.
 From `apps/native` (after the required activation):
 
 ```sh
-cargo test --locked -p pm-promedia -p pm-surface -p pm-export-panel-wire
-cargo clippy --locked -p pm-promedia -p pm-export-panel-wire --all-targets -- -D warnings
-cargo fmt -p pm-promedia -p pm-export-panel-wire --check
+cargo test --locked -p gs-promedia -p gs-surface -p gs-export-panel-wire
+cargo clippy --locked -p gs-promedia -p gs-export-panel-wire --all-targets -- -D warnings
+cargo fmt -p gs-promedia -p gs-export-panel-wire --check
 cd js/v4
 bun test
 bunx tsc --noEmit -p panels/export/tsconfig.json
@@ -137,14 +137,14 @@ Buffer, document or window. Test helpers import only the real shared v4 API/kit
 and owned synthetic fixtures; there are no private plan or spike dependencies.
 
 macOS gate: implement the APIs above, then exercise real destinations, ProRes/
-H.264/VP9/PNG/PMV delivery (including captions/audio/alpha and originals), cancel
+H.264/VP9/PNG/GSV delivery (including captions/audio/alpha and originals), cancel
 and retry resource cleanup, concurrent editing/export, native sheets/control
 metrics, keyboard/IME, full VoiceOver/help/announcements, light/dark and all
 accessibility settings, 1×/2× hit rectangles, no UI-thread JS waits and design review.
 
 ## Linux evidence — 2026-11-01
 
-- 11 new export-adapter tests; pm-promedia totals 94 tests. pm-surface totals 95;
+- 11 new export-adapter tests; gs-promedia totals 94 tests. gs-surface totals 95;
   the combined native command passes 189 tests, with no skipped tests.
 - 47 export JS tests, 21 accepted-tree snapshots; full v4 suite 219 tests.
 - Strict Clippy for the touched crates, rustfmt, both TypeScript checks, panel
@@ -153,7 +153,7 @@ accessibility settings, 1×/2× hit rectangles, no UI-thread JS waits and design
 - Merged native-engine `4204a153dbf8af916ef2b92d7ca01858e363516a` and retained
   v4-integrate `e5e209928817cb9434823ebf6ddf7d64f2213441`. The only merge
   conflict was the lockfile's added panel-package list; all additions survived.
-  The lane's own lock changes add the test inspector and pm-promedia's protocol
+  The lane's own lock changes add the test inspector and gs-promedia's protocol
   dependency without upgrading packages. No engine lockfile change is needed.
 
 ## Frozen-contract reconciliation — 2026-11-01

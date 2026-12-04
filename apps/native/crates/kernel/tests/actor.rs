@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::Duration;
 
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, KernelConfig, KernelEvent, OpenSource, Origin,
     QueryMirror, RealmMessage, Reply, Request, WriteBody, Writer,
 };
-use pm_model::json::parse;
+use gs_model::json::parse;
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",

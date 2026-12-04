@@ -2,7 +2,7 @@ use gpui::{
     ColorExt, Div, Font, FontWeight, TextAlign, TextRun, Window, canvas, div, point, prelude::*,
     px, rgb,
 };
-use pm_design::{
+use gs_design::{
     Text, Tokens,
     motion::{Animated, Clock, Spring},
 };
@@ -92,7 +92,7 @@ impl RollingLabel {
 
         let spec = tokens.text(role);
         let line_height = (spec.size * spec.leading).round();
-        let mut font = gpui::font(pm_design::TEXT_FONT);
+        let mut font = gpui::font(gs_design::TEXT_FONT);
         font.weight = FontWeight(spec.weight);
         if spec.tabular {
             font.features = crate::kit::tabular();

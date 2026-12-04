@@ -1,13 +1,13 @@
 //! Automatic 3-way rebase for user built-in forks across software updates.
 //!
-//! When Powermove ships an updated built-in panel, any user fork (`replaces: [...]`
+//! When goStudio ships an updated built-in panel, any user fork (`replaces: [...]`
 //! with a `.forked-from/` merge base) is automatically 3-way merged against the
 //! newly shipped built-in on startup:
 //! - Clean merges update the fork and `.forked-from/` atomically with zero user
 //!   or agent intervention.
 //! - True overlapping-line conflicts leave the live fork untouched so it keeps
 //!   running seamlessly on the backward-compatible v4 API instead of breaking.
-use pm_mcp::extensions::{FORK_BASE, extension_id, merge_text};
+use gs_mcp::extensions::{FORK_BASE, extension_id, merge_text};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -32,9 +32,9 @@ static RAN_FOR: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 /// fork was seamlessly updated.
 pub fn ensure_rebased_async(profile: PathBuf) {
     std::thread::Builder::new()
-        .name("pm-fork-rebase".into())
+        .name("gs-fork-rebase".into())
         .spawn(move || {
-            let Ok(builtins) = pm_builtins::builtin_sources(&profile.join("builtin-extensions"))
+            let Ok(builtins) = gs_builtins::builtin_sources(&profile.join("builtin-extensions"))
             else {
                 return;
             };
@@ -46,10 +46,10 @@ pub fn ensure_rebased_async(profile: PathBuf) {
             }
             let roots = crate::extensions::roots(&profile);
             // History observes only: the person's edits are a version before,
-            // each fork's update is Powermove's version after.
-            let history = pm_ext_history::History::new(&profile);
-            let (app, you) = (pm_ext_history::Author::app(), pm_ext_history::Author::person(None));
-            pm_ext_history::quietly(|| pm_ext_history::sync(&history, &roots, (&app, "History started"), (&you, "Edited on this Mac")));
+            // each fork's update is goStudio's version after.
+            let history = gs_ext_history::History::new(&profile);
+            let (app, you) = (gs_ext_history::Author::app(), gs_ext_history::Author::person(None));
+            gs_ext_history::quietly(|| gs_ext_history::sync(&history, &roots, (&app, "History started"), (&you, "Edited on this Mac")));
             let report = auto_rebase_all(&roots, &builtins);
             let updated: Vec<_> = report
                 .rebased
@@ -59,7 +59,7 @@ pub fn ensure_rebased_async(profile: PathBuf) {
                     (fork.clone(), format!("Updated to the shipped {shipped}"))
                 })
                 .collect();
-            pm_ext_history::quietly(|| history.record_extensions(&roots, &updated, &app, false));
+            gs_ext_history::quietly(|| history.record_extensions(&roots, &updated, &app, false));
             for (fork_id, origin) in &report.rebased {
                 eprintln!(
                     "extensions: automatically rebased fork {fork_id} onto updated {origin}"
@@ -72,7 +72,7 @@ pub fn ensure_rebased_async(profile: PathBuf) {
                 );
             }
             if !report.rebased.is_empty() {
-                pm_compat_runner::host::rescan_all();
+                gs_compat_runner::host::rescan_all();
             }
         })
         .ok();
@@ -211,7 +211,7 @@ fn auto_rebase_one(
     let base_dir = user_dir.join(FORK_BASE);
     let user = read_tree(user_dir, Some(FORK_BASE))?;
     let user_raw = manifest_map(user.files.get("manifest.json"))?;
-    let user_manifest = pm_compat_runner::manifest::parse(&Value::Object(user_raw.clone()))?;
+    let user_manifest = gs_compat_runner::manifest::parse(&Value::Object(user_raw.clone()))?;
     let Some(forked) = user_manifest["forkedFrom"].as_str() else {
         return Ok(None);
     };
@@ -330,7 +330,7 @@ fn auto_rebase_one(
         "forkedFrom".into(),
         json!(format!("{origin}@{current_version}")),
     );
-    let _ = pm_compat_runner::manifest::parse(&Value::Object(manifest.clone()))?;
+    let _ = gs_compat_runner::manifest::parse(&Value::Object(manifest.clone()))?;
 
     // Atomic swap: stage -> backup old -> promote staged -> delete backup.
     let parent = user_dir.parent().ok_or("fork has no parent dir")?;

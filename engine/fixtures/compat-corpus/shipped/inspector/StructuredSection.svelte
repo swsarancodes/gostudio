@@ -3,7 +3,7 @@
   import ChannelRow from './ChannelRow.svelte';
   import AnimatedRow from './AnimatedRow.svelte';
   import Icon from './Icon.svelte';
-  import { pathTargets, structuredProperties } from 'powermove';
+  import { pathTargets, structuredProperties } from 'gostudio';
   import { inspectorRefresh } from './refresh.svelte';
   import TextAnimators from './TextAnimators.svelte';
 

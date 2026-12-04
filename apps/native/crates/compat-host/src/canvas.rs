@@ -40,7 +40,7 @@ impl CanvasResources {
 
     pub fn insert(&mut self, frame: &CanvasFrame) -> Result<u64> {
         if frame.node == 0
-            || frame.node > pm_remote_dom::protocol::MAX_ID
+            || frame.node > gs_remote_dom::protocol::MAX_ID
             || frame.dom_sequence == 0
             || frame.surface.is_empty()
             || frame.png.len() > MAX_PENDING_BYTES - self.bytes
@@ -103,7 +103,7 @@ mod tests {
         let mut empty = frame(0);
         empty.width = 0;
         assert!(resources.insert(&empty).is_ok());
-        empty.node = pm_remote_dom::protocol::MAX_ID + 1;
+        empty.node = gs_remote_dom::protocol::MAX_ID + 1;
         assert!(resources.insert(&empty).is_err());
     }
 }

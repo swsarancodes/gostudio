@@ -1,5 +1,5 @@
 use super::fonts;
-use pm_recorder::*;
+use gs_recorder::*;
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 pub const MODES: [&str; 26] = [

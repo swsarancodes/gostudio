@@ -2,7 +2,7 @@ import type { EditCommand, HostOperation, HostQuery } from "../../src/host-api";
 import type { Json } from "../../src/protocol";
 import type { HostRows, Option, SegmentOption } from "../../src/components";
 
-/** Read-only presentation, supplied by pm-panel-inspector's application adapter.
+/** Read-only presentation, supplied by gs-panel-inspector's application adapter.
  * No writable document, layer collection or 60k-selection expansion belongs here.
  */
 export type Target =

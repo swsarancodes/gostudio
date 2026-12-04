@@ -1,6 +1,6 @@
 # Timeline panel model
 
-Wave 4 head start. Package `pm-panel-timeline`, at
+Wave 4 head start. Package `gs-panel-timeline`, at
 `apps/native/crates/panel-timeline`. **Model and headless behavior only; no
 rendered panel or v4 surface registration.** No shipped code is replaced or
 removed. The reference is tag `v1.2.0`, commit
@@ -8,7 +8,7 @@ removed. The reference is tag `v1.2.0`, commit
 
 ## Boundary and integration
 
-`TimelineIndex` reads an immutable canonical `pm-kernel::Snapshot`, resolves the
+`TimelineIndex` reads an immutable canonical `gs-kernel::Snapshot`, resolves the
 open composition, and indexes layers, channels and stored key identities. Exact
 layer-local key times, negative strip starts, UTF-16 names and opaque key fields
 survive reads. It indexes transform, content, effect, mask, shader, extension,
@@ -155,7 +155,7 @@ layer** window/track-packing case. Fixture data is generated and synthetic.
 | Return caption/unsupported-command errors and explicit host requests instead of fabricated success | N1 correctness; N4/N6 no silently missing behavior |
 | Keep the shipped timeline and compatibility closure untouched | N4/N6 retained extensions; prune rule: consumers still remain |
 | Isolated Linux manifest and lock remain inside this crate; shared workspace lock untouched | Lane ownership; same production Rust sources/dependencies, no macOS runtime claim |
-| No visual constants, styling, component hierarchy, new copy or hit geometry in the model | design ownership; approved `docs/native/design/language.md` and `pm-design` remain authoritative |
+| No visual constants, styling, component hierarchy, new copy or hit geometry in the model | design ownership; approved `docs/native/design/language.md` and `gs-design` remain authoritative |
 
 ## Verification and handoff
 
@@ -164,7 +164,7 @@ Verified on Linux with Rust **1.96.1**:
 | Check | Result |
 |---|---|
 | Timeline tests | 114 passed, 0 failed, 0 ignored |
-| Existing pm-kernel tests | 273 passed, 0 failed, 1 ignored private-profile test; 24 targets |
+| Existing gs-kernel tests | 273 passed, 0 failed, 1 ignored private-profile test; 24 targets |
 | Tag oracle | 40 layouts + 40 moves, 960 crossing + 600 proximity samples, 20 playhead cases |
 | Clippy, all timeline targets, `--no-deps -- -D warnings` | Clean |
 | Rustfmt check | Clean |
@@ -172,7 +172,7 @@ Verified on Linux with Rust **1.96.1**:
 For the existing kernel regression run, the new owned crate was temporarily
 moved to scratch outside the workspace glob and restored with an EXIT trap.
 This let the unchanged shared lock run `cd apps/native && cargo test --locked
--p pm-kernel`; no workspace/kernel source or lock was edited. The first run
+-p gs-kernel`; no workspace/kernel source or lock was edited. The first run
 needed the existing `v1.3.0` tag fetched for the kernel's library oracle; the
 complete rerun above passed. No private-profile test or real user fixture ran.
 
@@ -180,16 +180,16 @@ Use Rust **1.96.1**, matching `apps/native/rust-toolchain.toml`:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
-cargo +1.96.1 test --locked --manifest-path apps/native/crates/panel-timeline/isolated/Cargo.toml -p pm-panel-timeline
-cargo +1.96.1 clippy --locked --manifest-path apps/native/crates/panel-timeline/isolated/Cargo.toml -p pm-panel-timeline --all-targets --no-deps -- -D warnings
+cd /workspace/gostudio
+cargo +1.96.1 test --locked --manifest-path apps/native/crates/panel-timeline/isolated/Cargo.toml -p gs-panel-timeline
+cargo +1.96.1 clippy --locked --manifest-path apps/native/crates/panel-timeline/isolated/Cargo.toml -p gs-panel-timeline --all-targets --no-deps -- -D warnings
 cargo +1.96.1 fmt --manifest-path apps/native/crates/panel-timeline/isolated/Cargo.toml -- --check
 node apps/native/crates/panel-timeline/tests/tag-oracle.mjs
 ```
 
 The shared workspace's existing `crates/*` glob automatically discovers the
 production package. Its owner must add the package to `apps/native/Cargo.lock`
-before `cd apps/native && cargo test --locked -p pm-panel-timeline` can pass.
+before `cd apps/native && cargo test --locked -p gs-panel-timeline` can pass.
 The standard command currently refuses the missing lock entry; this lane does
 not edit that unowned file. The isolated manifest tests the exact production
 sources and keeps dependency versions from the existing shared lock.

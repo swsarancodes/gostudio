@@ -1,4 +1,4 @@
-use pm_scene3d::{
+use gs_scene3d::{
     geometry::{self, AssetGeometry, LoadedAssets},
     import::{
         self, ImportFile,
@@ -34,7 +34,7 @@ fn self_contained_glb_loads_and_original_bytes_are_retained() {
 #[test]
 fn fbx_import_keeps_the_source_and_uses_the_shared_glb_converter() {
     let original =
-        include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-static.fbx");
+        include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-static.fbx");
     let prepared = import::prepare(
         vec![ImportFile {
             name: "product.FBX".into(),
@@ -58,7 +58,7 @@ fn fbx_import_keeps_the_source_and_uses_the_shared_glb_converter() {
 #[test]
 fn persisted_fbx_assets_keep_skins_and_baked_animation() {
     let original =
-        include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-animated.fbx");
+        include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-animated.fbx");
     let import::Model::Gltf(model) = import::load("animation.fbx", original).unwrap() else {
         panic!("FBX asset")
     };
@@ -71,7 +71,7 @@ fn persisted_fbx_assets_keep_skins_and_baked_animation() {
 fn malformed_fbx_and_multiple_models_are_rejected() {
     assert!(import::load("bad.fbx", b"not an FBX").is_err());
     let original =
-        include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-static.fbx");
+        include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-static.fbx");
     let file = |name: &str| ImportFile {
         name: name.into(),
         mime: "model/fbx".into(),
@@ -157,7 +157,7 @@ impl Tessellator for CadDouble {
         _: cad::Format,
         bytes: &[u8],
         settings: cad::Settings,
-    ) -> pm_scene3d::Result<Vec<u8>> {
+    ) -> gs_scene3d::Result<Vec<u8>> {
         assert_eq!(bytes, b"synthetic");
         assert_eq!(
             settings,
@@ -307,7 +307,7 @@ fn loaded_asset_bounds_refuse_stale_source_metadata() {
 
 #[test]
 fn headless_bounds_use_the_render_resource_without_an_editor() {
-    let root = std::env::temp_dir().join(pm_scene3d_test_id());
+    let root = std::env::temp_dir().join(gs_scene3d_test_id());
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("approved-original.bin");
     let bytes = triangle();
@@ -315,7 +315,7 @@ fn headless_bounds_use_the_render_resource_without_an_editor() {
     let record = json!({"kind":"model","format":"glb","name":"model.glb","revision":"one",
         "sourcePath":"/not-authorized/by-document.glb"});
     let files = geometry::FileAssets::new([("model".into(), path.clone())].into());
-    let resource = pm_scene3d::render::Resource::load("resource.glb", &bytes).unwrap();
+    let resource = gs_scene3d::render::Resource::load("resource.glb", &bytes).unwrap();
     let mut editor = LoadedAssets::default();
     editor.insert("model".into(), record.clone(), resource.model.clone());
     for time in [0., 1., 2.] {
@@ -326,16 +326,16 @@ fn headless_bounds_use_the_render_resource_without_an_editor() {
     assert!(files.bounds("model", &record, f64::NAN).is_err());
     std::fs::remove_dir_all(root).unwrap();
 }
-fn pm_scene3d_test_id() -> String {
+fn gs_scene3d_test_id() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    format!("pm-headless-bounds-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))
+    format!("gs-headless-bounds-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))
 }
 #[test]
 fn archive_never_overwrites_conflicting_content_and_rejects_path_injection() {
-    use pm_scene3d::import::archive::Archive;
+    use gs_scene3d::import::archive::Archive;
     let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
-        "pm-scene-archive-{}-{}",
+        "gs-scene-archive-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -398,7 +398,7 @@ fn splat_framing_uses_dense_core_without_changing_outlier_bytes() {
 }
 #[test]
 fn a_live_model_resource_is_shared_and_a_dropped_one_reloads() {
-    use pm_scene3d::render::Resource;
+    use gs_scene3d::render::Resource;
     use std::sync::Arc;
     // The process-wide cache hashes bytes, not paths. Dedicated geometry keeps
     // parallel bounds/import tests from retaining this test's weak resource.
@@ -419,16 +419,16 @@ fn a_live_model_resource_is_shared_and_a_dropped_one_reloads() {
 fn material_pixels_cache_by_content_and_preserve_alpha_on_replacement() {
     let red = include_bytes!("../../../../../engine/fixtures/still-red.png");
     let alpha = include_bytes!("../../../../../engine/fixtures/still-alpha.png");
-    let first = pm_scene3d::render::texture_rgba(red).unwrap();
+    let first = gs_scene3d::render::texture_rgba(red).unwrap();
     // Same content in a different allocation: the cache keys by content, not by pointer.
     let copy = red.to_vec();
-    let repeated = pm_scene3d::render::texture_rgba(&copy).unwrap();
+    let repeated = gs_scene3d::render::texture_rgba(&copy).unwrap();
     assert!(std::sync::Arc::ptr_eq(&first, &repeated));
-    let replaced = pm_scene3d::render::texture_rgba(alpha).unwrap();
+    let replaced = gs_scene3d::render::texture_rgba(alpha).unwrap();
     assert!(!std::sync::Arc::ptr_eq(&first, &replaced));
     assert!(replaced.chunks_exact(4).any(|p| p[3] < 255));
     assert_eq!(first.len(), 1024 * 1024 * 4);
-    assert!(pm_scene3d::render::texture_rgba(b"bad image").is_err());
+    assert!(gs_scene3d::render::texture_rgba(b"bad image").is_err());
 }
 
 #[test]
@@ -446,10 +446,10 @@ fn live_material_pixels_reuse_more_than_sixteen_images_and_release_with_their_ow
         .collect();
     let pixels: Vec<_> = images
         .iter()
-        .map(|bytes| pm_scene3d::render::texture_rgba(bytes).unwrap())
+        .map(|bytes| gs_scene3d::render::texture_rgba(bytes).unwrap())
         .collect();
     for (bytes, first) in images.iter().zip(&pixels) {
-        let next = pm_scene3d::render::texture_rgba(&bytes.clone()).unwrap();
+        let next = gs_scene3d::render::texture_rgba(&bytes.clone()).unwrap();
         assert!(Arc::ptr_eq(first, &next), "a live image was resized again");
     }
     let weak: Vec<_> = pixels.iter().map(Arc::downgrade).collect();

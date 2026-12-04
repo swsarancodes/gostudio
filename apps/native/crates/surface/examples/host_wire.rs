@@ -1,7 +1,7 @@
 //! JSON-lines integration fixture: real HostRouter/HostDataService, synthetic
 //! KernelData double. Fixture controls are not production extension operations.
-use pm_surface::host_api::{HostAck, HostOperation, HostRequest, HostRouter, Identity, Query};
-use pm_surface::host_data::{HostDataService, KernelData, QuerySnapshot};
+use gs_surface::host_api::{HostAck, HostOperation, HostRequest, HostRouter, Identity, Query};
+use gs_surface::host_data::{HostDataService, KernelData, QuerySnapshot};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;

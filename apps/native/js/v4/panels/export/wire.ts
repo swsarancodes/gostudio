@@ -3,11 +3,11 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, expect } from "bun:test";
 import type { Commit } from "../../src";
-let executable = process.env.PM_EXPORT_PANEL_WIRE;
+let executable = process.env.GS_EXPORT_PANEL_WIRE;
 function buildNative() {
   if (!executable) {
-    if (process.env.PM_EXPORT_PANEL_WIRE)
-      return (executable = process.env.PM_EXPORT_PANEL_WIRE);
+    if (process.env.GS_EXPORT_PANEL_WIRE)
+      return (executable = process.env.GS_EXPORT_PANEL_WIRE);
     const native = fileURLToPath(new URL("../../../../", import.meta.url));
     const target = resolve(
       process.env.CARGO_TARGET_DIR ??
@@ -19,14 +19,14 @@ function buildNative() {
         "build",
         "--locked",
         "-p",
-        "pm-export-panel-wire",
+        "gs-export-panel-wire",
         "--target-dir",
         target,
       ],
       { cwd: native },
     );
     if (build.exitCode !== 0) throw new Error(build.stderr.toString());
-    executable = join(target, "debug/pm-export-panel-wire");
+    executable = join(target, "debug/gs-export-panel-wire");
   }
   return executable;
 }

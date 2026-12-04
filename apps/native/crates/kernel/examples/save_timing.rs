@@ -1,14 +1,14 @@
 //! Headless save timing on a disposable project copy.
-//! Usage: save_timing COPY.pmv LAYER_ID [SAVES]
+//! Usage: save_timing COPY.gsv LAYER_ID [SAVES]
 //! Opens the copy as a file session (journals and backups beside it), then
 //! repeats: rename LAYER_ID, save in place; prints each save's wall time.
-//! `save_timing --compare COPY.pmv LAYER_ID`: each save's plan is written by
+//! `save_timing --compare COPY.gsv LAYER_ID`: each save's plan is written by
 //! the writer that rebuilt the whole history and by step texts, timed, and
 //! the two files compared byte for byte (the converting save, a second
 //! save, a save after an edit, after an undo, after a redo).
-//! Set PM_SAVE_TRACE=1 for the writer's phase times. Never run on a user file.
-use pm_kernel::session::{SessionSource, ShellCall, ShellReply};
-use pm_kernel::{Call, Caller, Command, KernelActor, KernelConfig, Request, WriteBody};
+//! Set GS_SAVE_TRACE=1 for the writer's phase times. Never run on a user file.
+use gs_kernel::session::{SessionSource, ShellCall, ShellReply};
+use gs_kernel::{Call, Caller, Command, KernelActor, KernelConfig, Request, WriteBody};
 use std::time::Instant;
 
 fn main() {
@@ -89,12 +89,12 @@ fn run() {
 }
 
 fn compare(file: &std::path::Path, layer: &str) {
-    use pm_kernel::project_io::save::ReferenceWriter;
-    use pm_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
-    use pm_kernel::{DocumentStore, Origin};
-    let twin = file.with_extension("twin.pmv");
-    let plain = file.with_extension("plain.pmv");
-    let witness = std::env::var_os("PM_HISTORY_WITNESS").map(std::path::PathBuf::from);
+    use gs_kernel::project_io::save::ReferenceWriter;
+    use gs_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
+    use gs_kernel::{DocumentStore, Origin};
+    let twin = file.with_extension("twin.gsv");
+    let plain = file.with_extension("plain.gsv");
+    let witness = std::env::var_os("GS_HISTORY_WITNESS").map(std::path::PathBuf::from);
     let t = Instant::now();
     let mut store = DocumentStore::open(open_project(file, OpenOptions::default()).unwrap());
     println!(
@@ -122,7 +122,7 @@ fn compare(file: &std::path::Path, layer: &str) {
             .retargeted(&plain)
             .with_reference_writer(Some(ReferenceWriter::Unpacked));
         let reference = plan.with_reference_writer(Some(ReferenceWriter::Packed));
-        let timed = |label: &str, plan: pm_kernel::project_io::SavePlan| {
+        let timed = |label: &str, plan: gs_kernel::project_io::SavePlan| {
             eprintln!("-- {what}: {label}");
             let t = Instant::now();
             let receipt = plan.run().unwrap();
@@ -143,18 +143,18 @@ fn compare(file: &std::path::Path, layer: &str) {
             round += 1;
             std::fs::create_dir_all(dir).unwrap();
             let member = |p: &std::path::Path| {
-                pm_model::container::read_container(
+                gs_model::container::read_container(
                     &std::fs::File::open(p).unwrap(),
-                    pm_model::container::ReadOptions::default(),
+                    gs_model::container::ReadOptions::default(),
                 )
                 .unwrap()
                 .document
                 .get("history")
                 .cloned()
-                .unwrap_or(pm_model::Value::Null)
+                .unwrap_or(gs_model::Value::Null)
             };
-            let write = |name: String, v: &pm_model::Value| {
-                std::fs::write(dir.join(name), pm_model::json::to_canonical_string(v)).unwrap()
+            let write = |name: String, v: &gs_model::Value| {
+                std::fs::write(dir.join(name), gs_model::json::to_canonical_string(v)).unwrap()
             };
             write(format!("{round}-packed.json"), &member(&twin));
             write(format!("{round}-plain.json"), &member(&plain));
@@ -195,11 +195,11 @@ fn compare(file: &std::path::Path, layer: &str) {
         .root()
         .and_then(|r| r.get("assets"))
         .map(|a| a.to_value())
-        .unwrap_or(pm_model::Value::Null);
+        .unwrap_or(gs_model::Value::Null);
     if let Some(id) = embedded.iter().find(|id| listed.get(id.as_str()).is_some()) {
         store
             .execute(
-                pm_kernel::MediaCommand::RemoveAsset {
+                gs_kernel::MediaCommand::RemoveAsset {
                     asset_id: id.clone(),
                 }
                 .into(),

@@ -6,7 +6,7 @@ pub fn needs_panel(has_file: bool, save_as: bool) -> bool {
 }
 pub fn project_directory(home: &Path, last: Option<&Path>) -> PathBuf {
     last.map(Path::to_path_buf)
-        .unwrap_or_else(|| home.join("Movies/Powermove"))
+        .unwrap_or_else(|| home.join("Movies/goStudio"))
 }
 fn writable_directory(path: &Path) -> bool {
     use std::os::unix::ffi::OsStrExt;
@@ -140,10 +140,10 @@ fn remember_folder(profile: &Path, project: Option<&str>, folder: &Path) {
 mod tests {
     use super::*;
     #[test]
-    fn first_save_uses_movies_powermove() {
+    fn first_save_uses_movies_gostudio() {
         assert_eq!(
             project_directory(Path::new("/editor"), None),
-            PathBuf::from("/editor/Movies/Powermove")
+            PathBuf::from("/editor/Movies/goStudio")
         );
     }
     #[test]
@@ -163,7 +163,7 @@ mod tests {
         for folder in [&project, &remembered, &last] {
             std::fs::create_dir(folder).unwrap();
         }
-        let file = project.join("cut.pmv");
+        let file = project.join("cut.gsv");
         let start = |file: Option<&Path>, remembered: Option<&Path>, last: Option<&Path>| {
             export_directory(home, file, remembered, last)
         };
@@ -191,13 +191,13 @@ mod persistence_tests {
     use super::*;
     #[test]
     fn remembers_save_and_export_folders_separately_per_project() {
-        let dir = std::env::temp_dir().join(format!("pm-folder-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-folder-test-{}", std::process::id()));
         let profile = dir.join("profile");
         let save = dir.join("projects");
         let exports = dir.join("deliveries");
         std::fs::create_dir_all(&save).unwrap();
         std::fs::create_dir_all(&exports).unwrap();
-        remember(&profile, None, &save.join("cut.pmv"));
+        remember(&profile, None, &save.join("cut.gsv"));
         remember(&profile, Some("../project/a"), &exports.join("cut.mp4"));
         assert_eq!(remembered(&profile, None), Some(save));
         assert_eq!(remembered(&profile, Some("../project/a")), Some(exports));
@@ -210,11 +210,11 @@ mod persistence_tests {
     }
     #[test]
     fn deleted_remembered_folder_falls_back() {
-        let dir = std::env::temp_dir().join(format!("pm-stale-folder-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-stale-folder-test-{}", std::process::id()));
         let profile = dir.join("profile");
         let folder = dir.join("deleted");
         std::fs::create_dir_all(&folder).unwrap();
-        remember(&profile, None, &folder.join("cut.pmv"));
+        remember(&profile, None, &folder.join("cut.gsv"));
         std::fs::remove_dir(folder).unwrap();
         assert_eq!(remembered(&profile, None), None);
         std::fs::remove_dir_all(dir).unwrap();
@@ -226,9 +226,9 @@ mod identity_tests {
     use super::*;
     #[test]
     fn file_export_history_survives_reopening_and_first_save() {
-        let dir = std::env::temp_dir().join(format!("pm-export-key-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-export-key-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("cut.pmv");
+        let file = dir.join("cut.gsv");
         std::fs::write(&file, b"synthetic").unwrap();
         assert_eq!(
             export_key("new-session", Some(&file)),
@@ -248,19 +248,19 @@ mod unavailable_folder_tests {
     #[test]
     fn an_uncreatable_default_still_allows_choosing_another_save_location() {
         let root =
-            std::env::temp_dir().join(format!("pm-save-default-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("gs-save-default-test-{}", std::process::id()));
         let home = root.join("home");
         let movies = home.join("Movies");
         let profile = root.join("profile");
         std::fs::create_dir_all(&movies).unwrap();
-        std::fs::write(movies.join("Powermove"), b"synthetic obstruction").unwrap();
+        std::fs::write(movies.join("goStudio"), b"synthetic obstruction").unwrap();
         assert_eq!(prepare_save_folder(&profile, &home), movies);
-        std::fs::remove_file(movies.join("Powermove")).unwrap();
+        std::fs::remove_file(movies.join("goStudio")).unwrap();
         assert_eq!(
             prepare_save_folder(&profile, &home),
-            movies.join("Powermove")
+            movies.join("goStudio")
         );
-        assert!(movies.join("Powermove").is_dir());
+        assert!(movies.join("goStudio").is_dir());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

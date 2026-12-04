@@ -1,10 +1,10 @@
 #![allow(unused_imports)]
 use super::kernel::*;
 use super::*;
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Reply, Request,
 };
-use pm_model::{Value, json::parse};
+use gs_model::{Value, json::parse};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 

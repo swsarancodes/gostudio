@@ -74,7 +74,7 @@ impl Item {
     }
 }
 /// The Quit item's action, answered by the app's quit delegate.
-pub const QUIT_ACTION: &str = "pmQuit:";
+pub const QUIT_ACTION: &str = "gsQuit:";
 /// Menus (and submenus, by their item command) whose key equivalents are shown
 /// but never matched by AppKit. Their shortcuts come from the W1 registry and are
 /// resolved only by the shell's ordered key resolver, so a declined key replays
@@ -294,18 +294,18 @@ pub fn chord_for(command: &str) -> Option<String> {
         .find(|i| i.command == command && i.args.is_empty() && !i.chord.is_empty())
         .map(|i| i.chord)
 }
-/// The app's name in its menu (Powermove, or Powermove Preview) and whether
+/// The app's name in its menu (goStudio, or goStudio Preview) and whether
 /// it takes updates; the app sets it once, before the menu bar is built.
 static APP: std::sync::OnceLock<(&'static str, bool)> = std::sync::OnceLock::new();
 pub fn set_app(name: &'static str, updates: bool) {
     let _ = APP.set((name, updates));
 }
-/// The app's name (Powermove, or Powermove Preview).
+/// The app's name (goStudio, or goStudio Preview).
 pub fn app_name() -> &'static str {
-    APP.get().map_or("Powermove", |(name, _)| name)
+    APP.get().map_or("goStudio", |(name, _)| name)
 }
 pub fn menus() -> Vec<(&'static str, Vec<Item>)> {
-    let (app, updates) = APP.get().copied().unwrap_or(("Powermove", true));
+    let (app, updates) = APP.get().copied().unwrap_or(("goStudio", true));
     let eq = equivalents();
     // The menu bar matches these keys itself: the person's key, once they
     // record one (or none, once they remove it), else the item's own.
@@ -664,7 +664,7 @@ pub fn menus() -> Vec<(&'static str, Vec<Item>)> {
         (
             "Help",
             vec![
-                Item::command("Powermove Help", "help", ""),
+                Item::command("goStudio Help", "help", ""),
                 Item::command("Contact Support…", "contactSupport", ""),
                 Item::command("Replay Intro", "welcomeIntro", ""),
             ],

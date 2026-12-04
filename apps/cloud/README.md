@@ -1,7 +1,7 @@
-# Powermove Cloud
+# goStudio Cloud
 
 The hosted backend for the desktop app: a Hono Worker on Cloudflare that runs
-identity, the extension Store, billing (Stripe) and Aero inference. Postgres on Neon through Drizzle, R2 for
+identity, the extension Store, billing (Stripe) and goStudio Agent inference. Postgres on Neon through Drizzle, R2 for
 git objects, release tarballs and icons, Better Auth for accounts.
 
 The contract with the desktop lives in `packages/registry` (`wire/` schemas,
@@ -19,16 +19,16 @@ them on the desktop.
   tombstone, reports, icons), `admin` (everything under `/v1/admin`), `store`
   (public reads, versions batch), `installs`, `health`; v2: `billing`
   (`/v2/billing`, checkout, portal, the return page), `stripe-webhook`
-  (`/v2/stripe/webhook`), `aero` (`/v2/aero/models`, `/v2/aero/chat/completions`).
+  (`/v2/stripe/webhook`), `goagent` (`/v2/goagent/models`, `/v2/goagent/chat/completions`).
   v2 errors are `{"error": {"code": "…"}}` and never carry the backend's text.
 - `src/billing/` plans (`plans.ts`, matching the website), the credit ledger and
   billing state (`ledger.ts`), the Stripe client (`stripe.ts`) and the webhook's
   event handling (`webhook.ts`, idempotent by event id via `stripe_events`).
-- `src/aero/` the model catalogue (`catalogue.ts`, public facts only) and what calls
-  cost (`pricing.ts`, from the `AERO_PRICING` secret), Chat Completions in to AI SDK `streamText` out
+- `src/goagent/` the model catalogue (`catalogue.ts`, public facts only) and what calls
+  cost (`pricing.ts`, from the `GOAGENT_PRICING` secret), Chat Completions in to AI SDK `streamText` out
   (`translate.ts`, prompt caching for both providers), and AI SDK stream parts
   back to Chat Completions SSE in the subset fx parses (`sse.ts`). Each call runs in
-  a Durable Object of its own (`call.ts`, binding `AERO_CALLS`) that reserves, calls the
+  a Durable Object of its own (`call.ts`, binding `GOAGENT_CALLS`) that reserves, calls the
   provider once and settles the request's credits (`meter.ts`); an uncertain settle takes the whole
   hold, and a period never spends past its grant.
 - `src/lifecycle.ts` is the state table (visibility × moderation × tombstone
@@ -39,7 +39,7 @@ them on the desktop.
   (the `Data` type: HTTP reads plus a WebSocket pool for transactions).
 - `drizzle/` generated migrations, applied in order. Never hand-edit.
 - `test/` bun:test suites on PGlite plus an in-memory R2 fake; the billing and
-  Aero suites run the fake Stripe and the AI simulator in process.
+  goStudio Agent suites run the fake Stripe and the AI simulator in process.
 - `scripts/fake-stripe.ts`, `scripts/ai-simulator.ts` the local Stripe and the
   local OpenAI Responses / Anthropic Messages stand-ins (below).
 
@@ -72,7 +72,7 @@ optional PGlite dialect never enters the Worker.
 
 Requires Bun and OrbStack or Docker Desktop with Docker Compose running.
 
-### Billing and Aero (one command)
+### Billing and goStudio Agent (one command)
 
 ```sh
 cd apps/cloud
@@ -81,7 +81,7 @@ bun run local:billing
 
 This starts Postgres (Compose), the fake Stripe, the AI simulator, runs
 `stripe:setup` against the fake, starts the Worker (`wrangler dev`) and seeds
-Jude on Free and Mara on Aerolite with four days of usage. It prints both
+Jude on Free and Mara on goStudio Agent Lite with four days of usage. It prints both
 session tokens. Ctrl-C stops the Worker and the fakes; `bun run local:down`
 removes Postgres. Nothing leaves the machine and no real key is read.
 
@@ -91,8 +91,8 @@ on base+2, the fake Stripe on base+3, the AI simulator on base+4. The same two
 variables go in front of `local:down`.
 
 ```sh
-PM_CLOUD_STACK=w113 PM_CLOUD_PORT_BASE=54410 bun run local:billing
-PM_CLOUD_STACK=w113 PM_CLOUD_PORT_BASE=54410 bun run local:down
+GS_CLOUD_STACK=w113 GS_CLOUD_PORT_BASE=54410 bun run local:billing
+GS_CLOUD_STACK=w113 GS_CLOUD_PORT_BASE=54410 bun run local:down
 ```
 
 Walk the flow with curl (default ports; `$T` is Jude's printed token):
@@ -101,10 +101,10 @@ Walk the flow with curl (default ports; `$T` is Jude's printed token):
 W=http://localhost:8787; H="Authorization: Bearer $T"
 curl -s $W/v2/billing -H "$H"                                   # Free: plan null, 0 credits
 URL=$(curl -s -X POST $W/v2/billing/checkout -H "$H" -H 'content-type: application/json' \
-  -d '{"plan":"aerolite"}' | jq -r .url)                        # the fake Checkout page
+  -d '{"plan":"goagentlite"}' | jq -r .url)                        # the fake Checkout page
 curl -s -X POST "$URL/pay" -o /dev/null -w '%{redirect_url}\n'  # Pay: signed webhooks to the Worker
 curl -s $W/v2/billing -H "$H"                                   # active, 1,000 credits
-curl -sN $W/v2/aero/chat/completions -H "$H" -H 'content-type: application/json' \
+curl -sN $W/v2/goagent/chat/completions -H "$H" -H 'content-type: application/json' \
   -d '{"model":"openai/gpt-6.2-sol","stream":true,"messages":[{"role":"user","content":"hi"}]}'
 curl -s $W/v2/billing -H "$H" | jq .credits                     # credits dropped
 ```
@@ -119,18 +119,18 @@ AI simulator stream slowly, for trying a client abort.
 The pieces run on their own too: `bun run dev:stripe` (fake Stripe on :12111,
 webhooks to :8787), `bun run dev:ai` (simulator on :4010) and `bun run
 dev:local`; `.dev.vars.example` has the matching values. `bun run
-stripe:setup` creates the two products ("Powermove Aerolite", "Powermove
-Aero") and monthly prices, and the one-time extra usage pack (1,000 credits
+stripe:setup` creates the two products ("goStudio Agent Lite", "goStudio
+goStudio Agent") and monthly prices, and the one-time extra usage pack (1,000 credits
 for $5; Checkout lets a person take 1 to 20), by lookup key, once, against whatever
 `STRIPE_SECRET_KEY` (and `STRIPE_API_BASE`, loopback only) name; it refuses a
 live key without `--live`.
 
 Billing secrets in production are Worker secrets: `STRIPE_SECRET_KEY`,
 `STRIPE_WEBHOOK_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`. The Worker takes
-a plan only by its exact price id, `STRIPE_PRICE_AEROLITE` (and
-`STRIPE_PRICE_AERO`), and extra usage only by `STRIPE_PRICE_EXTRA_USAGE`
+a plan only by its exact price id, `STRIPE_PRICE_GOAGENTLITE` (and
+`STRIPE_PRICE_GOAGENT`), and extra usage only by `STRIPE_PRICE_EXTRA_USAGE`
 (without it extra usage isn't sold), never by lookup key or metadata; `local:billing` passes the
-ids `stripe:setup` prints. `STRIPE_API_BASE` and `AERO_*_BASE_URL` are honoured
+ids `stripe:setup` prints. `STRIPE_API_BASE` and `GOAGENT_*_BASE_URL` are honoured
 only on loopback hosts.
 
 ### The Store
@@ -150,7 +150,7 @@ cd apps/cloud
 bun run local:seed --publish
 ```
 
-This prints a `POWERMOVE_REGISTRY_TOKEN` for Jude and a
+This prints a `GOSTUDIO_REGISTRY_TOKEN` for Jude and a
 `MARA_REGISTRY_TOKEN` for Mara. It publishes the ten built-ins and the four
 sample extensions to the local Store. The publisher needs the Worker on port
 8787. In a third terminal:
@@ -177,8 +177,8 @@ saved text file path (typically `/tmp/miniflare-…/files/email-text/<id>.txt`).
 For Google sign-in instead, run `bun run dev:emulate` from `apps/cloud` in
 another terminal, uncomment the three Google variables in `.dev.vars`, then
 restart `dev:local`. The emulator offers Jude and Mara accounts. The OAuth
-callback uses `powermove://`. `dev:local` sets `POWERMOVE_DEV_PROTOCOL=1` to
-request registration of the development app. Verify that Return to Powermove
+callback uses `gostudio://`. `dev:local` sets `GOSTUDIO_DEV_PROTOCOL=1` to
+request registration of the development app. Verify that Return to goStudio
 actually reaches that app: macOS may route to another installed copy or fail
 to recognize an unbundled development runtime. A successful browser callback
 alone does not prove desktop sign-in; verify the packaged app handoff before launch.
@@ -187,9 +187,9 @@ Smoke checklist:
 
 1. Sign in on the desktop with a fresh `@example.com` email and the code printed
    by Wrangler.
-2. Claim a handle. The seed has already assigned `powermove` to Jude and
+2. Claim a handle. The seed has already assigned `gostudio` to Jude and
    `mara` to Mara.
-3. Browse the Store and see the ten `powermove/*` built-ins.
+3. Browse the Store and see the ten `gostudio/*` built-ins.
 4. Built-ins show as Built in. Install a third-party sample such as Glass Tint.
 5. Publish a local extension under the signed-in handle.
 6. Sign in with a second fresh `@example.com` address, claim another handle, then modify and publish a Store-installed extension as a fork.
@@ -226,7 +226,7 @@ Try these flows in the desktop Store:
    Apply. The panel remembers the preset. Alt+Shift+E runs the same command.
    Install `mara/wipe-set` to try its three layer transitions.
 4. To make a fork under `jude`, sign in with a fresh `@example.com` account and
-   claim the `jude` handle (seeded `jude@localhost` owns `powermove`). Install
+   claim the `jude` handle (seeded `jude@localhost` owns `gostudio`). Install
    `mara/ease-lab`, reveal its folder from Library, edit a source file, then
    choose Publish. The Store shows “Forked from mara/ease-lab” on the new
    listing. Open your published version's detail page and choose Withdraw…;
@@ -239,21 +239,21 @@ of the latest only, so `--update` publishes Glass Tint 1.1.0 after you install
 
 ## Before every production deploy
 
-`ENVIRONMENT=production` (wrangler.jsonc) makes the Worker, its Aero call objects
+`ENVIRONMENT=production` (wrangler.jsonc) makes the Worker, its goStudio Agent call objects
 and its cron refuse to serve (503 `misconfigured`, names logged, never values)
 while any development setting is present or a required one is missing
 (`src/production.ts`). Check, in order:
 
-1. **Secrets set** (`wrangler secret put`): `AERO_PRICING` (JSON, shape in
-   `src/aero/pricing.ts`; without it Aero answers 503 `misconfigured`), `BETTER_AUTH_SECRET`,
+1. **Secrets set** (`wrangler secret put`): `GOAGENT_PRICING` (JSON, shape in
+   `src/goagent/pricing.ts`; without it goStudio Agent answers 503 `misconfigured`), `BETTER_AUTH_SECRET`,
    `TURNSTILE_SECRET_KEY` (live, not Cloudflare's `1x0000…` test key),
    `STRIPE_SECRET_KEY` (`sk_live_` or a live restricted `rk_live_` key),
    `STRIPE_WEBHOOK_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DATABASE_URL`.
 2. **Vars set** (wrangler.jsonc or `--var`): `ENVIRONMENT=production`,
-   `TURNSTILE_ENABLED=1`, a live `TURNSTILE_SITE_KEY`, `STRIPE_PRICE_AEROLITE`
-   (and `STRIPE_PRICE_AERO`) and `STRIPE_PRICE_EXTRA_USAGE` as the live price ids `stripe:setup --live` printed, the webhook endpoint also
-   sending `checkout.session.async_payment_succeeded`, `AERO_GLOBAL_DAILY_USD` (250 in `wrangler.jsonc`, fallback 50) and `EMAIL_DAILY_LIMIT`
+   `TURNSTILE_ENABLED=1`, a live `TURNSTILE_SITE_KEY`, `STRIPE_PRICE_GOAGENTLITE`
+   (and `STRIPE_PRICE_GOAGENT`) and `STRIPE_PRICE_EXTRA_USAGE` as the live price ids `stripe:setup --live` printed, the webhook endpoint also
+   sending `checkout.session.async_payment_succeeded`, `GOAGENT_GLOBAL_DAILY_USD` (250 in `wrangler.jsonc`, fallback 50) and `EMAIL_DAILY_LIMIT`
    (default 150, under the 200-message mail quota).
    `POSTHOG_KEY` is the desktop app's public PostHog project key
    (`apps/native/crates/telemetry`); set it with `wrangler secret put POSTHOG_KEY`
@@ -261,24 +261,24 @@ while any development setting is present or a required one is missing
    from a private one). Without it the Worker sends no PostHog events.
 3. **Unset everywhere** (secrets and vars): `DEV_LOG_OTP`, `OTP_SENDER`,
    `GOOGLE_DISCOVERY_URL`, `LOCAL_POSTGRES`, `STRIPE_API_BASE`,
-   `AERO_OPENAI_BASE_URL`, `AERO_ANTHROPIC_BASE_URL`. `wrangler secret list`
+   `GOAGENT_OPENAI_BASE_URL`, `GOAGENT_ANTHROPIC_BASE_URL`. `wrangler secret list`
    must show none of them.
-4. **Bindings**: `AERO_CALLS` (Durable Object, migration `aero-calls`), the rate
-   limits `RL_UPLOAD`, `RL_AUTH`, `RL_ADMIN`, `RL_AERO`, and the cron (it also
-   sweeps expired Aero holds into full-hold spends).
-5. **Stripe dashboard** (live mode): business branding **Iterative Computer**;
+4. **Bindings**: `GOAGENT_CALLS` (Durable Object, migration `goagent-calls`), the rate
+   limits `RL_UPLOAD`, `RL_AUTH`, `RL_ADMIN`, `RL_GOAGENT`, and the cron (it also
+   sweeps expired goStudio Agent holds into full-hold spends).
+5. **Stripe dashboard** (live mode): business branding **goML**;
    **Stripe Tax on** with the registrations in place; the **Customer Portal**
-   limited to Aerolite (no switching to other prices, cancellation at period
-   end); a webhook endpoint `https://cloud.trypowermove.com/v2/stripe/webhook`
+   limited to goStudio Agent Lite (no switching to other prices, cancellation at period
+   end); a webhook endpoint `https://cloud.gostudio.goml.io/v2/stripe/webhook`
    subscribed to `checkout.session.completed`, `checkout.session.expired`,
    `customer.subscription.created|updated|deleted`, `invoice.paid`,
    `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`,
    `charge.refunded` and `charge.dispute.created` (the last four reverse a
    period's credits); its signing secret is `STRIPE_WEBHOOK_SECRET`.
 6. **Spend alerts**: provider budget alerts on the OpenAI and Anthropic accounts
-   (hard limits where offered) at or under `AERO_GLOBAL_DAILY_USD` × 30; alerts
-   on the logs `aero global daily ceiling reached`, `aero spend over its hold`
-   (an account blocked for review in `aero_blocks`), `billing: duplicate
+   (hard limits where offered) at or under `GOAGENT_GLOBAL_DAILY_USD` × 30; alerts
+   on the logs `goagent global daily ceiling reached`, `goagent spend over its hold`
+   (an account blocked for review in `goagent_blocks`), `billing: duplicate
    subscription` and `email ceiling reached`; a Stripe alert on disputes.
 7. **Migrations** applied to the production database before the Worker deploy.
 8. **Support (Median) after every deploy**: `MEDIAN_KEY` (`median_key_…`) is a Worker secret and
@@ -288,38 +288,38 @@ while any development setting is present or a required one is missing
 
 ## Production provisioning
 
-Cloudflare provisioned on 2026-09-26 in **Motioner** (`98dbb6e46f4901896327e5ff4035d637`):
+Cloudflare provisioned on 2026-09-26 in **Motioner** (`REPLACE_WITH_GOML_CLOUDFLARE_ACCOUNT_ID`):
 
-- Worker `powermove-cloud`, custom domain `https://cloud.trypowermove.com`.
+- Worker `gostudio-cloud`, custom domain `https://cloud.gostudio.goml.io`.
   The HTTPS `/health` endpoint returns 200. It checks the Worker only, not Postgres.
-- Private R2 buckets `powermove-objects`, `powermove-tars`, `powermove-icons`,
+- Private R2 buckets `gostudio-objects`, `gostudio-tars`, `gostudio-icons`,
   Standard storage in WNAM. No public bucket endpoints are needed.
-- Email Sending enabled for `trypowermove.com`, with SPF, DKIM, DMARC and bounce MX
-  DNS configured. Sender restricted to `sign-in@trypowermove.com`.
+- Email Sending enabled for `gostudio.goml.io`, with SPF, DKIM, DMARC and bounce MX
+  DNS configured. Sender restricted to `sign-in@gostudio.goml.io`.
   The account dashboard currently shows a **200-message daily sending quota**;
   check capacity before launch. Actual inbox delivery is still to be tested.
-- Managed Turnstile widget `Powermove production`, restricted to
-  `cloud.trypowermove.com`. Production enforcement and 30-day clearance are set.
+- Managed Turnstile widget `goStudio production`, restricted to
+  `cloud.gostudio.goml.io`. Production enforcement and 30-day clearance are set.
 - Worker secrets `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY` installed.
   Values are never in this repository. (`ADMIN_TOKEN` is no longer read; see
   Admins below.)
 - Rate-limit bindings, six-hour GC schedule and observability deployed.
   Request query strings are redacted; workers.dev and preview URLs are disabled.
 
-Neon is connected to the existing **Powermove** project (`rough-fire-58809767`),
+Neon is connected to the existing **goStudio** project (`rough-fire-58809767`),
 AWS Ohio, PostgreSQL 18. The `production` branch has all seven migrations (19
 public tables), and a separate `dev` branch was cloned from that migrated
 schema. The Worker uses a pooled Neon connection in its `DATABASE_URL`
 secret. The production Store browse endpoint returns 200 from the real database;
 unauthenticated account requests return 401 as expected.
 
-Google OAuth is configured in the dedicated `powermove-509806` project with
+Google OAuth is configured in the dedicated `gostudio-509806` project with
 external audience and publishing status **In production**. The production web
-client uses `https://cloud.trypowermove.com/v1/auth/oauth2/callback/google`;
+client uses `https://cloud.gostudio.goml.io/v1/auth/oauth2/callback/google`;
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are installed as Worker secrets.
 The real browser flow completed Google sign-in and returned a desktop handoff;
 the PKCE exchange and authenticated `/v1/me` both returned 200. The reserved
-`powermove` publisher is provisioned for the signed-in owner account. Google
+`gostudio` publisher is provisioned for the signed-in owner account. Google
 confirms sensitive-scope verification is not required; branding is not yet
 verified, so the consent screen currently identifies the app by its domain.
 
@@ -335,9 +335,9 @@ was triggered. Provisioning the backend does not publish a desktop update.
 The app release workflow deploys the matching backend before publishing the app:
 cloud tests → database migrations → Wrangler deploy → Worker and Store health
 checks → built-ins → app release. GitHub Actions secrets are configured:
-`CLOUDFLARE_API_TOKEN` is the dedicated `powermove-github-release` account token
-(Individual Workers Editor for `powermove-cloud`, Workers Routes Write and
-Zone Read for `trypowermove.com` only); `CLOUD_DATABASE_URL` is the **direct**
+`CLOUDFLARE_API_TOKEN` is the dedicated `gostudio-github-release` account token
+(Individual Workers Editor for `gostudio-cloud`, Workers Routes Write and
+Zone Read for `gostudio.goml.io` only); `CLOUD_DATABASE_URL` is the **direct**
 Neon production connection. A backend-only Wrangler deployment using this
 exact token succeeded, followed by successful live health and Store checks. Missing credentials or failed
 cloud steps stop publication. Ordinary pushes/merges do not run this workflow.
@@ -352,28 +352,28 @@ Remaining setup reference (skip resources already listed above):
 1. **Neon.** Project with branches `production` and `dev` (provisioned). Apply the
    migrations in `drizzle/*.sql` in order to each (`bunx drizzle-kit migrate`
    with `DATABASE_URL` set, or `psql -f`). CI may create a branch per run.
-2. **R2.** Buckets `powermove-objects`, `powermove-tars`, `powermove-icons`
+2. **R2.** Buckets `gostudio-objects`, `gostudio-tars`, `gostudio-icons`
    (names in `wrangler.jsonc`). No public access; the Worker serves them.
 3. **OAuth app.** Google, redirect URI
-   `https://cloud.trypowermove.com/v1/auth/oauth2/callback/google`.
+   `https://cloud.gostudio.goml.io/v1/auth/oauth2/callback/google`.
 4. **Cloudflare Email Service.** Onboard the sending domain
-   `trypowermove.com` (configured). The `send_email` binding allows
-   `sign-in@trypowermove.com` as its sender and requires Workers Paid.
-5. **DNS.** `cloud.trypowermove.com` as the Worker's custom domain.
+   `gostudio.goml.io` (configured). The `send_email` binding allows
+   `sign-in@gostudio.goml.io` as its sender and requires Workers Paid.
+5. **DNS.** `cloud.gostudio.goml.io` as the Worker's custom domain.
 6. **Workers Paid plan** (interactive Postgres transactions and the Rate
    Limiting binding). Rate limiters are declared as `unsafe.bindings` in
    `wrangler.jsonc`; confirm the account has them enabled.
 7. **Secrets** (`bunx wrangler secret put <NAME>`), never in `vars` or git:
    `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥ 32 random chars),
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
-8. **Deploy** `bun run deploy`, then `curl https://cloud.trypowermove.com/health`.
+8. **Deploy** `bun run deploy`, then `curl https://cloud.gostudio.goml.io/health`.
 9. **The first admin.** Sign in once (desktop or admin panel) with the
    account, then run `bun scripts/grant-admin.ts <email>` with the direct
    `DATABASE_URL` (see Admins below).
-10. **The `powermove` publisher.** Sign in once from the desktop app with the
+10. **The `gostudio` publisher.** Sign in once from the desktop app with the
    account that will own the built-ins (skip the handle step), find its user
    id in the `user` table, then seed the reserved handle as an admin:
-   `curl -X POST https://cloud.trypowermove.com/v1/admin/publishers -H "Authorization: Bearer <admin session token>" -H "content-type: application/json" -d '{"handle":"powermove","userId":"<id>"}'`.
+   `curl -X POST https://cloud.gostudio.goml.io/v1/admin/publishers -H "Authorization: Bearer <admin session token>" -H "content-type: application/json" -d '{"handle":"gostudio","userId":"<id>"}'`.
    Reserved handles (`src/handles.ts`) can only be claimed this way.
 11. **Built-ins.** See below.
 
@@ -386,7 +386,7 @@ Never set that in production.
 ## Local sign-in with the Google emulator
 
 Run `bun run dev:emulate` alongside `bun run dev`. The emulator seeds the
-OAuth client `powermove-local` and two users, `jude@example.com` and
+OAuth client `gostudio-local` and two users, `jude@example.com` and
 `mara@example.com`. Its consent page offers a button for each seeded user;
 clicking one posts the user's email and OAuth request fields to
 `/o/oauth2/v2/auth/callback`.
@@ -394,8 +394,8 @@ clicking one posts the user's email and OAuth request fields to
 Put these values in local `.dev.vars`:
 
 ```dotenv
-GOOGLE_CLIENT_ID=powermove-local
-GOOGLE_CLIENT_SECRET=powermove-local-secret
+GOOGLE_CLIENT_ID=gostudio-local
+GOOGLE_CLIENT_SECRET=gostudio-local-secret
 GOOGLE_DISCOVERY_URL=http://localhost:4002/.well-known/openid-configuration
 APP_ORIGIN=http://localhost:8787
 DEV_LOG_OTP=1
@@ -410,18 +410,18 @@ registered callback URI.
 ## Publishing built-ins
 
 The Electron app's ten built-in extensions are published under
-`powermove/<id>` with `publishBuiltins` (`scripts/lib/publish-builtins.ts`),
+`gostudio/<id>` with `publishBuiltins` (`scripts/lib/publish-builtins.ts`),
 which drives the same objects + publish protocol as the desktop. The app
 ships from `main`, so the built-in trees come from a v1 checkout: point
-`PM_V1_REF` at it (default `/tmp/pm-ref-v1.2.0`). A changed tree must bump
+`GS_V1_REF` at it (default `/tmp/gs-ref-v1.2.0`). A changed tree must bump
 `version` in its `manifest.json`. After bumping,
 refresh the file with `check:builtins --update`. A pull-request workflow
-runs the check; the release workflow publishes when `POWERMOVE_REGISTRY_TOKEN`
+runs the check; the release workflow publishes when `GOSTUDIO_REGISTRY_TOKEN`
 is configured and skips otherwise.
 
 `--dry-run` prints coordinates, versions, tree hashes and file counts with no
 network. Re-running is safe: an unchanged tree at an existing version is a
-skip. PENDING(provision): issuing the `powermove` bearer token to the release
+skip. PENDING(provision): issuing the `gostudio` bearer token to the release
 engineer is a manual step (sign in as that account, or add an admin
 token-minting route later); do not commit it anywhere.
 
@@ -448,7 +448,7 @@ action (moderation, verify/unverify, grant/revoke) writes `moderation_log`
 with the acting user's id as `actor`; rows from before this change say
 `admin`.
 
-The admin panel is `apps/admin` (`admin.trypowermove.com`). Its server keeps
+The admin panel is `apps/admin` (`admin.gostudio.goml.io`). Its server keeps
 the session token in an httpOnly cookie on its own origin and calls this API
 server-to-server (a service binding in production), so the browser never
 calls the API cross-origin and no CORS is configured. Google sign-in uses
@@ -480,7 +480,7 @@ upgrade.
 ### Occasional browser verification (Turnstile)
 
 The production **Managed** Turnstile widget is configured with the hostname from `APP_ORIGIN`
-(for example `cloud.trypowermove.com`). The widget runs on the Worker's
+(for example `cloud.gostudio.goml.io`). The widget runs on the Worker's
 `/v1/human` page in the user's default browser, not inside the editor.
 Set `TURNSTILE_SITE_KEY` as a Worker variable and `TURNSTILE_SECRET_KEY` as a
 Worker secret. Setting `TURNSTILE_ENABLED=1` makes missing keys fail closed;

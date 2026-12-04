@@ -2,10 +2,10 @@
 set -eu
 repo=$(CDPATH= cd "$(dirname "$0")/../../../../../.." && pwd -P)
 cd "$repo/apps/native"
-cargo test --locked -p pm-panel-inspector -p pm-effect-controls-wire -p pm-kernel
-cargo clippy --locked -p pm-panel-inspector -p pm-effect-controls-wire --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-panel-inspector -p pm-effect-controls-wire --check
-cargo build --locked -p pm-effect-controls-wire --bins
+cargo test --locked -p gs-panel-inspector -p gs-effect-controls-wire -p gs-kernel
+cargo clippy --locked -p gs-panel-inspector -p gs-effect-controls-wire --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-panel-inspector -p gs-effect-controls-wire --check
+cargo build --locked -p gs-effect-controls-wire --bins
 cd js/v4
 bun install --frozen-lockfile
 bunx tsc --noEmit -p panels/effect-controls/tsconfig.json

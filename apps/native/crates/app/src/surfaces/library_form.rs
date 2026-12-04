@@ -1,7 +1,7 @@
 //! S018 typed drafts. Invalid input stays visible and never reaches the kernel.
 use super::model::Failure;
-use pm_builtins::{MASTERING_PEAKS, RESOLUTIONS};
-pub use pm_protocol::color::ProjectOutput;
+use gs_builtins::{MASTERING_PEAKS, RESOLUTIONS};
+pub use gs_protocol::color::ProjectOutput;
 
 pub const NAME_ERROR: &str = "Enter a name.";
 pub const SIZE_ERROR: &str = "Enter a size from 16 to 8192 pixels.";

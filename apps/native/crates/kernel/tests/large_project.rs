@@ -2,19 +2,19 @@
 //! twice the project: a 358 MB undo entry and a 179 MB journal line on 180 MB.
 mod common;
 use common::TempDir;
-use pm_kernel::journal::{Recovery, sessions};
-use pm_kernel::session::*;
-use pm_kernel::*;
-use pm_model::container::{ReadOptions, read_container};
-use pm_model::json::{parse, to_canonical_string};
-use pm_model::ops::Op;
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{Map, Value};
+use gs_kernel::journal::{Recovery, sessions};
+use gs_kernel::session::*;
+use gs_kernel::*;
+use gs_model::container::{ReadOptions, read_container};
+use gs_model::json::{parse, to_canonical_string};
+use gs_model::ops::Op;
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{Map, Value};
 
 /// Plenty to tell a value from an operation; large enough to count as large.
-/// `PM_LARGE_PROJECT_BYTES` runs the real size (180 MB) in a release build.
+/// `GS_LARGE_PROJECT_BYTES` runs the real size (180 MB) in a release build.
 fn target_bytes() -> usize {
-    std::env::var("PM_LARGE_PROJECT_BYTES")
+    std::env::var("GS_LARGE_PROJECT_BYTES")
         .ok()
         .and_then(|bytes| bytes.parse().ok())
         .unwrap_or(8 << 20)
@@ -47,7 +47,7 @@ fn project() -> Value {
     .unwrap()
 }
 fn add_layer(id: &str) -> Command {
-    LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+    LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
         id: id.into(),
         layer_type: "shape".into(),
         comp: None,
@@ -75,7 +75,7 @@ fn layers_path() -> Vec<PathPart> {
         .to_vec()
 }
 fn layer_ids(store: &DocumentStore) -> Vec<String> {
-    let comp = pm_kernel::model::comp_node(store.root().unwrap(), Some("main")).unwrap();
+    let comp = gs_kernel::model::comp_node(store.root().unwrap(), Some("main")).unwrap();
     comp.to_value()
         .get("layers")
         .unwrap()
@@ -125,7 +125,7 @@ fn open_file(kernel: &mut Kernel, path: &std::path::Path) -> SessionHandle {
 #[test]
 fn an_edit_on_a_large_project_costs_what_it_changed_and_its_history_survives_the_file() {
     let dir = TempDir::new("large-project");
-    let source = dir.path("source.pmv");
+    let source = dir.path("source.gsv");
     let mut untitled = DocumentStore::new_untitled(project());
     common::save_as(&mut untitled, &source).unwrap();
     drop(untitled);
@@ -143,7 +143,7 @@ fn an_edit_on_a_large_project_costs_what_it_changed_and_its_history_survives_the
     );
 
     // An extension assigning the whole array to add one layer.
-    let comp = pm_kernel::model::comp_node(store(&kernel).root().unwrap(), Some("main")).unwrap();
+    let comp = gs_kernel::model::comp_node(store(&kernel).root().unwrap(), Some("main")).unwrap();
     let mut layers = comp.to_value().get("layers").unwrap().clone();
     let extra =
         parse(r#"{"id":"new-b","type":"shape","name":"B","from":0,"dur":1,"on":true,"p":{}}"#);
@@ -169,7 +169,7 @@ fn an_edit_on_a_large_project_costs_what_it_changed_and_its_history_survives_the
     );
 
     // Undo works from operations, and they survive the file itself.
-    let path = dir.path("big.pmv");
+    let path = dir.path("big.gsv");
     let plan = kernel
         .prepare_session_save(session, Some(path.clone()), false)
         .unwrap();
@@ -190,7 +190,7 @@ fn an_edit_on_a_large_project_costs_what_it_changed_and_its_history_survives_the
         Some("native"),
         "a reader that drops operation history cannot represent this file"
     );
-    let opened = pm_kernel::project_io::open_project(&path, Default::default()).unwrap();
+    let opened = gs_kernel::project_io::open_project(&path, Default::default()).unwrap();
     assert!(opened.history.is_some(), "the file carries its history");
     let mut reopened = DocumentStore::open(opened);
     let ids = layer_ids(&reopened);
@@ -245,7 +245,7 @@ fn undo_over_a_stale_operation_recovers_after_a_crash() {
     kernel.durability_barrier().unwrap();
     let expected = store(&kernel).root().unwrap().to_value();
     drop(kernel);
-    let recovered = match pm_kernel::journal::recover(&root.join("big"), None, None) {
+    let recovered = match gs_kernel::journal::recover(&root.join("big"), None, None) {
         Recovery::Recovered(recovered) => recovered,
         _ => panic!("a skipped operation must not poison the journal"),
     };
@@ -360,7 +360,7 @@ fn the_assets_history_reaches_follow_its_steps_across_saves() {
 #[test]
 fn a_write_outside_history_stays_unsaved_until_a_save_covers_it() {
     let dir = TempDir::new("dirty");
-    let source = dir.path("source.pmv");
+    let source = dir.path("source.gsv");
     let mut untitled = DocumentStore::new_untitled(project());
     common::save_as(&mut untitled, &source).unwrap();
     drop(untitled);
@@ -484,14 +484,14 @@ fn a_large_document_checkpoints_by_journal_size_and_recovers_at_any_point() {
     // A crash: recovery rebuilds the document from checkpoint and lines.
     let expected = store(&kernel).root().unwrap().to_value();
     drop(kernel);
-    let Recovery::Recovered(recovered) = pm_kernel::journal::recover(&root.join("big"), None, None)
+    let Recovery::Recovered(recovered) = gs_kernel::journal::recover(&root.join("big"), None, None)
     else {
         panic!("the journal recovers");
     };
     let document = recovered.document.root().unwrap().to_value();
     assert!(to_canonical_string(&document) == to_canonical_string(&expected));
     assert_eq!(
-        pm_kernel::asset_order::keys(&document),
+        gs_kernel::asset_order::keys(&document),
         ["zebra", "apple"],
         "authored media order is journaled"
     );
@@ -515,7 +515,7 @@ fn an_edited_dictionary_history_is_not_archived() {
         r#"{{"version":1,"paths":"composition","index":0,"entries":[{{"label":"Add","forward":[{{"path":["comps","main","layers"],"exists":true,"value":[{two}]}}],"backward":[{{"path":["comps","main","layers"],"exists":true,"value":[{one}]}}]}}]}}"#
     ))
     .unwrap();
-    let packed = pm_kernel::history::pack(history);
+    let packed = gs_kernel::history::pack(history);
     assert!(packed.get("format").is_some(), "the input is a dictionary");
     let source = dir.path("source.json");
     std::fs::write(
@@ -533,7 +533,7 @@ fn an_edited_dictionary_history_is_not_archived() {
         "the dictionary is read"
     );
     call(&mut kernel, commands("Add", vec![add_layer("c")]));
-    let path = dir.path("saved.pmv");
+    let path = dir.path("saved.gsv");
     let plan = kernel
         .prepare_session_save(session, Some(path.clone()), false)
         .unwrap();
@@ -548,7 +548,7 @@ fn an_edited_dictionary_history_is_not_archived() {
     .unwrap()
     .document;
     assert!(saved.get("nativeHistoryArchive").is_none());
-    let reopened = pm_kernel::project_io::open_project(&path, Default::default()).unwrap();
+    let reopened = gs_kernel::project_io::open_project(&path, Default::default()).unwrap();
     assert_eq!(reopened.history.unwrap().len(), 2, "both edits are kept");
 }
 
@@ -560,14 +560,14 @@ fn a_dictionary_trimmed_on_open_is_archived() {
     let dir = TempDir::new("trimmed-history");
     let big = format!(
         r#"{{"id":"a","type":"shape","name":"{}"}}"#,
-        "x".repeat((pm_kernel::history::DEFAULT_MAX_BYTES / 2) + (1 << 20))
+        "x".repeat((gs_kernel::history::DEFAULT_MAX_BYTES / 2) + (1 << 20))
     );
     let small = r#"{"id":"b","type":"shape","name":"b"}"#;
     let side = |r: usize| {
         format!(r#"[{{"patch":{{"path":["comps","main","layers"],"exists":true}},"refs":[{r}]}}]"#)
     };
     let packed = format!(
-        r#"{{"format":"powermove-history-dictionary","version":1,"records":[{big},{small}],"history":{{"version":1,"paths":"composition","index":1,"entries":[{{"label":"Big","forward":{f0},"backward":{f0}}},{{"label":"Small","forward":{f1},"backward":{f1}}}]}}}}"#,
+        r#"{{"format":"gostudio-history-dictionary","version":1,"records":[{big},{small}],"history":{{"version":1,"paths":"composition","index":1,"entries":[{{"label":"Big","forward":{f0},"backward":{f0}}},{{"label":"Small","forward":{f1},"backward":{f1}}}]}}}}"#,
         f0 = side(0),
         f1 = side(1),
     );
@@ -593,7 +593,7 @@ fn a_dictionary_trimmed_on_open_is_archived() {
     // Worked out ahead of the save (as after every open) or by the save
     // itself: the same judgment.
     store(&kernel).save_warmup()();
-    let path = dir.path("saved.pmv");
+    let path = dir.path("saved.gsv");
     let plan = kernel
         .prepare_session_save(session.clone(), Some(path.clone()), false)
         .unwrap();
@@ -627,7 +627,7 @@ fn a_dictionary_trimmed_on_open_is_archived() {
 #[test]
 fn an_edited_operation_history_is_not_archived() {
     let dir = TempDir::new("operation-history");
-    let source = dir.path("source.pmv");
+    let source = dir.path("source.gsv");
     let mut untitled = DocumentStore::new_untitled(project());
     common::save_as(&mut untitled, &source).unwrap();
     drop(untitled);
@@ -650,7 +650,7 @@ fn an_edited_operation_history_is_not_archived() {
             &mut kernel,
             commands("Add", vec![add_layer(&format!("r{round}"))]),
         );
-        let path = dir.path(&format!("round-{round}.pmv"));
+        let path = dir.path(&format!("round-{round}.gsv"));
         let plan = kernel
             .prepare_session_save(session, Some(path.clone()), false)
             .unwrap();

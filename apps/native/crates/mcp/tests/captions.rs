@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -19,7 +19,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-captions"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-captions"));
         std::fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let mut host = Automation::new(root.join("profile"), root.join("exports")).unwrap();

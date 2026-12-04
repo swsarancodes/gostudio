@@ -1,5 +1,5 @@
 mod support;
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Provider,
     approvals::Authority,
     workspace::{self, Host, Workspace},

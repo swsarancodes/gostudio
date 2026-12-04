@@ -1,9 +1,9 @@
 # RFC 10: Definition snapshots and lifecycle
 
-Status: draft, version 0. Module: `pm_protocol::definitions`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::definitions`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: GPU and render (definition snapshots,
 section 27). Producer: the kernel (renderer, document host). Consumers:
-`pm-render` and the GLSL pipeline in both engines, `pm-cli`, export jobs,
+`gs-render` and the GLSL pipeline in both engines, `gs-cli`, export jobs,
 Collect Project.
 
 ## Purpose
@@ -18,7 +18,7 @@ role and assetField), glsl?, params, flags}`, with UI-only fields (`label`,
 `color`, `defaults`) stripped. Snapshots are re-pushed on every register,
 dispose, and hot reload. Export jobs and Collect Project embed the
 snapshots they use, so a job renders the definitions that were current
-when it started, and `pm-cli` renders a `.pmv` without a kernel.
+when it started, and `gs-cli` renders a `.gsv` without a kernel.
 
 ## Types
 
@@ -79,10 +79,10 @@ Checked by `DefinitionSnapshot::validate` and `DefinitionsUpdate::validate`
    omitting it from a full update, marks it missing: a missing effect is
    skipped with its data kept; a missing extension layer shows the
    checkerboard placeholder. Re-registering clears the mark (tested).
-   `pm-cli` fails only on an id that has no snapshot and is not in
+   `gs-cli` fails only on an id that has no snapshot and is not in
    `missing`.
-7. **3D roles keep today's id-based rules.** `powermove.3d.{object, light,
-   camera}` and `powermove.3d.scene` place layers in the 3D scene by id; when
+7. **3D roles keep today's id-based rules.** `gostudio.3d.{object, light,
+   camera}` and `gostudio.3d.scene` place layers in the 3D scene by id; when
    a fork registers one of these ids with a different renderer kind, the
    snapshot's kind wins and the layer leaves the 3D scene (section 11).
 8. **Compile failures stay per definition.** A definition that fails to
@@ -113,7 +113,7 @@ positional `u_p<i>` and `u_c<i>`), toggles bound as `float` for effects and
 | Hot reload | A delta upserting the reloaded definition |
 | Generation gap, engine restart | A `full` update at a new generation |
 | Export job start | The job snapshot session receives the current set; the job embeds it as a `DefinitionSetSnapshot` |
-| Collect Project, `.pmv` for `pm-cli` | The `DefinitionSetSnapshot` of the definitions the project uses |
+| Collect Project, `.gsv` for `gs-cli` | The `DefinitionSetSnapshot` of the definitions the project uses |
 
 Every engine session gets the same stream; the job engine's mirror session
 and the document host's sessions (contract 15) receive it too.
@@ -148,16 +148,16 @@ indefinitely, so no snapshot field is ever removed for it.
    `d.code`, the five presets) are document content, not registrations;
    their source reaches the engine through the patch stream. Either the
    kernel also pushes a `WrappedGlsl` for each distinct `d.code` keyed by
-   its hash, or `pm-render` ports the shader-layer header and
+   its hash, or `gs-render` ports the shader-layer header and
    `parseUniforms` (section 11 says the engine ports `parseUniforms`
-   exactly). Current answer: the port, because `pm-cli` must render shader
-   layers from a `.pmv` without a kernel; S3 confirms the wrapped output is
+   exactly). Current answer: the port, because `gs-cli` must render shader
+   layers from a `.gsv` without a kernel; S3 confirms the wrapped output is
    byte-identical to the kernel's.
 2. Whether the kernel should strip `rawShader` positional aliases into
    explicit bindings here, or the pipeline keeps resolving `u_p<i>` and
    `u_c<i>` itself. Kept in the pipeline for now.
 3. Whether `DefinitionSetSnapshot` should key `missing` by `(kind, id)`
-   rather than id alone. Ids rarely collide across kinds; `pm-cli`
+   rather than id alone. Ids rarely collide across kinds; `gs-cli`
    resolves by the kind the document asks for. Decided before the freeze.
 4. The fallback runner (decision 19): a definition that fails translation
    on a user's machine renders through the minimal GLSL runner in the

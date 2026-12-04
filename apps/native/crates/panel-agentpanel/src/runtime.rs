@@ -1,11 +1,11 @@
 //! Concrete process-to-panel bridge for the application's serial storage worker.
-//! Uses real pm-agents handles, bounded queues and durable panel publication.
+//! Uses real gs-agents handles, bounded queues and durable panel publication.
 //! Shell registration, workspace staging and consent remain host-owned.
 use crate::{
     Error, Result,
     model::{ComposerSubmission, Effect, EffectKind, Panel, Target},
 };
-use pm_agents::{
+use gs_agents::{
     Event, RunResult,
     history::Receipt,
     persistence::Store,
@@ -718,7 +718,7 @@ impl ProviderRuns {
                     Ok(event) => Some(event),
                     Err(TryRecvError::Empty) => None,
                     Err(TryRecvError::Disconnected) => {
-                        Some(Event::Stopped(pm_agents::RUNTIME_STOPPED.into()))
+                        Some(Event::Stopped(gs_agents::RUNTIME_STOPPED.into()))
                     }
                 };
             }
@@ -742,7 +742,7 @@ impl ProviderRuns {
                 if let Event::Trace { value, .. } = event
                     && value["kind"] == "tool-start"
                 {
-                    pm_agents::stats::tool_call(&run, &value["itemId"].to_string());
+                    gs_agents::stats::tool_call(&run, &value["itemId"].to_string());
                 }
                 let thread = running.target.thread.clone();
                 match event {

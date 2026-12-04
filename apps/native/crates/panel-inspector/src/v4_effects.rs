@@ -7,8 +7,8 @@
 //! after success. No document copy, synchronous JS, or platform UI is owned here.
 use crate::view::{array, number, object, text};
 use crate::{Binding, EffectSelection, Inspector, InspectorError, PropertyAction, PropertyId};
-use pm_kernel::{Call, Caller, Command, EffectCommand, Reply, Request, WriteBody};
-use pm_model::Value;
+use gs_kernel::{Call, Caller, Command, EffectCommand, Reply, Request, WriteBody};
+use gs_model::Value;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -208,7 +208,7 @@ impl EffectsPanel {
                             self.flat.push(FlatRow {
                                 more: None,
                                 spacer: false,
-                                id: pm_model::json::to_canonical_string(&property.value()),
+                                id: gs_model::json::to_canonical_string(&property.value()),
                                 effect: index,
                                 parameter: Some((property, key, Some(param))),
                                 action: None,
@@ -246,7 +246,7 @@ impl EffectsPanel {
                             FlatRow {
                                 more: None,
                                 spacer: false,
-                                id: pm_model::json::to_canonical_string(
+                                id: gs_model::json::to_canonical_string(
                                     &PropertyId::new(
                                         layer,
                                         format!("{id}.{}", key.to_string_lossy()),
@@ -314,7 +314,7 @@ impl EffectsPanel {
                     label: d
                         .as_ref()
                         .map(|d| d.label.clone())
-                        .unwrap_or_else(|| pm_surface::humanize(&p.key)),
+                        .unwrap_or_else(|| gs_surface::humanize(&p.key)),
                     kind: p.kind.clone(),
                     min: p.min,
                     max: p.max,
@@ -333,7 +333,7 @@ impl EffectsPanel {
                 .map(|(property, p)| (property.clone(), p.key.clone(), Some(p.clone())))
         };
         let row = |m: Member| FlatRow {
-            id: pm_model::json::to_canonical_string(&m.0.value()),
+            id: gs_model::json::to_canonical_string(&m.0.value()),
             effect: index,
             parameter: Some(m),
             ..FlatRow::default()
@@ -484,7 +484,7 @@ impl EffectsPanel {
         let mut p = object([
             (
                 "id",
-                pm_model::json::to_canonical_string(&property.value()).into(),
+                gs_model::json::to_canonical_string(&property.value()).into(),
             ),
             ("effect", id.into()),
             ("key", key.clone().into()),
@@ -492,7 +492,7 @@ impl EffectsPanel {
                 "label",
                 display
                     .map(|d| d.label.clone())
-                    .unwrap_or_else(|| pm_surface::humanize(key))
+                    .unwrap_or_else(|| gs_surface::humanize(key))
                     .into(),
             ),
             (
@@ -500,7 +500,7 @@ impl EffectsPanel {
                 format!(
                     "effect-parameter:{}:{}",
                     model.document_id(),
-                    pm_model::json::to_canonical_string(&property.value())
+                    gs_model::json::to_canonical_string(&property.value())
                 )
                 .into(),
             ),
@@ -637,7 +637,7 @@ impl EffectsPanel {
         if !supported {
             return Ok(out);
         }
-        let effects = layer_node.get("fx").map(pm_model::Node::to_value);
+        let effects = layer_node.get("fx").map(gs_model::Node::to_value);
         let fx = array(effects.as_ref());
         self.rebuild(model, &layer, fx)?;
         let start = self.range.start.min(self.flat.len());
@@ -742,7 +742,7 @@ impl EffectsPanel {
                         "id",
                         format!(
                             "parameter:{}",
-                            pm_model::json::to_canonical_string(&property.value())
+                            gs_model::json::to_canonical_string(&property.value())
                         )
                         .into(),
                     ),
@@ -902,7 +902,7 @@ impl EffectsPanel {
                     vec![EffectCommand::Duplicate {
                     layer_id: layer.clone(),
                     effect_ids: vec![id.to_owned()],
-                    new_ids: vec![pm_kernel::new_id("f")],
+                    new_ids: vec![gs_kernel::new_id("f")],
                 }.into()],
                 )?);
                 label = "Duplicate Effect".into();
@@ -990,12 +990,12 @@ impl EffectsPanel {
                     .into_iter()
                     .zip([second, first])
                     .map(|(id, value)| {
-                        let mut c = pm_kernel::commands::properties::SetProperty::new(
+                        let mut c = gs_kernel::commands::properties::SetProperty::new(
                             id.layer, id.path, value, time,
                         );
                         c.preserve_hand_edits = false;
-                        pm_kernel::Command::Property(
-                            pm_kernel::commands::properties::PropertyCommand::Set(c),
+                        gs_kernel::Command::Property(
+                            gs_kernel::commands::properties::PropertyCommand::Set(c),
                         )
                     })
                     .collect();
@@ -1015,15 +1015,15 @@ impl EffectsPanel {
                     .map(|p| {
                         // AE-style effect Reset: the default keyed at the playhead,
                         // existing animation kept. The parameter row's Reset clears it.
-                        let mut c = pm_kernel::commands::properties::SetProperty::new(
+                        let mut c = gs_kernel::commands::properties::SetProperty::new(
                             &layer,
                             format!("{id}.{}", p.key),
                             p.default.clone(),
                             time,
                         );
                         c.preserve_hand_edits = false;
-                        pm_kernel::Command::Property(
-                            pm_kernel::commands::properties::PropertyCommand::Set(c),
+                        gs_kernel::Command::Property(
+                            gs_kernel::commands::properties::PropertyCommand::Set(c),
                         )
                     })
                     .collect();
@@ -1117,7 +1117,7 @@ impl EffectsPanel {
             }
             "parameter" => {
                 let address =
-                    pm_model::json::parse(id).map_err(|_| InspectorError::InvalidInput)?;
+                    gs_model::json::parse(id).map_err(|_| InspectorError::InvalidInput)?;
                 let property = PropertyId::from_value(&address)?;
                 // Only an installed effect parameter in this target is addressable.
                 let allowed = ids.iter().any(|fx| {
@@ -1190,7 +1190,7 @@ impl EffectsPanel {
         &mut self,
         model: &mut Inspector,
         plan: Plan,
-        ack: &pm_kernel::Ack,
+        ack: &gs_kernel::Ack,
     ) -> Result<(), InspectorError> {
         if matches!(ack.reply, Reply::Throw(_))
             || model.revision() != ack.revision

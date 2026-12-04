@@ -51,7 +51,7 @@ fn main_reference_sources_and_recorder_are_pinned() {
 }
 #[test]
 fn claude_main_auto_classifier_mode_keeps_handed_back_prompts_and_editor_sandbox() {
-    use pm_agents::{Access, ApprovalMode, approvals::Authority, claude};
+    use gs_agents::{Access, ApprovalMode, approvals::Authority, claude};
     for (access, approval, expected) in [
         (Access::Editor, ApprovalMode::Auto, "default"),
         (Access::Project, ApprovalMode::Auto, "auto"),
@@ -82,7 +82,7 @@ fn claude_main_auto_classifier_mode_keeps_handed_back_prompts_and_editor_sandbox
 
 #[test]
 fn main_claude_adapter_permission_modes_and_sandbox_settings_match_actual_source() {
-    use pm_agents::{Access, ApprovalMode, approvals::Authority, claude};
+    use gs_agents::{Access, ApprovalMode, approvals::Authority, claude};
     for case in fixture()["claude"].as_array().unwrap() {
         let access: Access = serde_json::from_value(case["input"]["access"].clone()).unwrap();
         let approval: ApprovalMode =

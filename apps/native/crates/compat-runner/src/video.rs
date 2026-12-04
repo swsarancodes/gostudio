@@ -2,7 +2,7 @@
 //! extension that reads a clip's frames, as rotoscoping does). AVFoundation
 //! decodes them exactly at the asked time, colour-managed, upright, in sRGB.
 use crate::{Error, Result};
-use pm_recorder::ImageData;
+use gs_recorder::ImageData;
 use std::path::Path;
 
 /// One opened video.
@@ -98,7 +98,7 @@ mod tests {
         let red = video.frame(0.5).unwrap();
         let green = video.frame(1.5).unwrap();
         let at =
-            |frame: &pm_recorder::ImageData| frame.bytes()[(45 * 160 + 80) * 4..][..4].to_vec();
+            |frame: &gs_recorder::ImageData| frame.bytes()[(45 * 160 + 80) * 4..][..4].to_vec();
         // Colour-managed from the clip's tagged colour: red (247, 36, 0), green (63, 251, 0).
         assert!(at(&red)[0] > 200 && at(&red)[1] < 80, "{:?}", at(&red));
         assert!(

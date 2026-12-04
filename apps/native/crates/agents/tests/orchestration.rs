@@ -1,4 +1,4 @@
-use pm_agents::{
+use gs_agents::{
     Access, Provider, RunResult,
     orchestration::{self, Barrier, Command, Delegate, Ids, Scope, Selection},
 };
@@ -458,7 +458,7 @@ fn root_stop_is_durable_before_cancel_and_survives_restart() {
 }
 #[test]
 fn child_and_watch_results_share_a_durable_barrier_and_release_only_after_ack() {
-    use pm_agents::monitor::{Monitor, Run, Status};
+    use gs_agents::monitor::{Monitor, Run, Status};
     let monitored = |thread: &str, id: &str| Run {
         project_id: "project".into(),
         thread_id: thread.into(),

@@ -1,7 +1,7 @@
 //! Manual native-worker diagnostic. Never a presented-fps or image-quality gate.
 #![cfg(feature = "oidn")]
 mod common;
-use pm_studio3d_engine::{
+use gs_studio3d_engine::{
     extract::{
         FinalQuality, MeshInstance, SceneInput, SceneRequest, SceneSource, TextureMaps, Transform,
     },
@@ -67,7 +67,7 @@ impl SceneSource for Product {
     }
     fn final_quality(&self, _: &SceneRequest) -> Result<Option<FinalQuality>, String> {
         Ok(self.production.then_some(FinalQuality {
-            sampling: pm_studio3d_engine::sampling::SamplingPolicy::PRODUCTION,
+            sampling: gs_studio3d_engine::sampling::SamplingPolicy::PRODUCTION,
             min_samples: 8,
             max_samples: 128,
             noise_threshold: 0.12,
@@ -81,7 +81,7 @@ impl SceneSource for Product {
 }
 
 #[test]
-#[ignore = "1080p manual Live diagnostic; run headless under pm-build.lock with >=5 GB free"]
+#[ignore = "1080p manual Live diagnostic; run headless under gs-build.lock with >=5 GB free"]
 fn native_worker_live_timing_split() {
     for name in ["hero", "chrome"] {
         let mut product = Product::new(name);
@@ -113,10 +113,10 @@ fn native_worker_live_timing_split() {
     }
 }
 #[test]
-#[ignore = "1080p manual timing; run under pm-build.lock with >=5 GB free"]
+#[ignore = "1080p manual timing; run under gs-build.lock with >=5 GB free"]
 fn native_worker_product_timing_split() {
-    let out = std::env::var_os("PM_STUDIO_TIMING_OUT").map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join(format!("pm-studio-timing-{}", std::process::id())));
+    let out = std::env::var_os("GS_STUDIO_TIMING_OUT").map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join(format!("gs-studio-timing-{}", std::process::id())));
     std::fs::create_dir_all(&out).unwrap();
     for name in ["hero", "chrome"] {
         let mut product = Product::new(name);
@@ -159,7 +159,7 @@ fn native_worker_product_timing_split() {
                 let readback_ms = read_start.elapsed().as_secs_f64() * 1000.;
                 assert!(pixels.chunks_exact(4).any(|p| p[3] > 0));
                 let encode_start = Instant::now();
-                crate::pm_studio_png(&out.join(format!("{name}-{preset}-{run}.png")), &pixels);
+                crate::gs_studio_png(&out.join(format!("{name}-{preset}-{run}.png")), &pixels);
                 let png_ms = encode_start.elapsed().as_secs_f64()*1000.;
                 println!(
                     "NATIVE_TIMING {}",
@@ -169,8 +169,8 @@ fn native_worker_product_timing_split() {
         }
     }
 }
-fn pm_studio_png(path: &std::path::Path, pixels: &[u8]) {
-    pm_studio3d_engine::gpu::write_png(path,1920,1080,pixels).unwrap();
+fn gs_studio_png(path: &std::path::Path, pixels: &[u8]) {
+    gs_studio3d_engine::gpu::write_png(path,1920,1080,pixels).unwrap();
 }
 
 #[test]

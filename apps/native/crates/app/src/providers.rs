@@ -4,14 +4,14 @@
 //! address and never into Settings' tree or a file), the model with
 //! discovery (`/models`, Ollama capabilities) and whether it reads images;
 //! Test and Connect runs a real chat completion before anything is saved
-//! (`pm-services` providers). The connection is `<profile>/agent-provider.json`
+//! (`gs-services` providers). The connection is `<profile>/agent-provider.json`
 //! in v1's shape, without its sealed secret.
 use crate::cloud::{Keychain, Vault};
 use crate::sheets::{OpenSheet, from_surface};
 use gpui::{App, AsyncApp, Global};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use pm_services::{
+use gs_services::{
     ServiceError, ServiceErrorCode,
     surfaces::{
         Flight,
@@ -41,7 +41,7 @@ fn send(
     key: Option<&Secret>,
     body: Option<&Value>,
     seconds: u64,
-) -> pm_services::Result<Response> {
+) -> gs_services::Result<Response> {
     let mut headers = vec![];
     if let Some(key) = key {
         headers.push((
@@ -56,8 +56,8 @@ fn send(
     let origin = url::Url::parse(url)
         .map(|u| u.origin().ascii_serialization())
         .map_err(|_| ServiceError::message(ServiceErrorCode::InvalidInput, "address"))?;
-    let response = pm_compat_runner::net::send(
-        pm_runtime_v8::FetchRequest {
+    let response = gs_compat_runner::net::send(
+        gs_runtime_v8::FetchRequest {
             url: url.into(),
             method: method.into(),
             headers,
@@ -65,7 +65,7 @@ fn send(
             max_response_bytes: 80 * 1024 * 1024,
             deadline: std::time::Instant::now() + std::time::Duration::from_secs(seconds),
         },
-        pm_compat_runner::net::Reach::Origin(origin_static(origin)),
+        gs_compat_runner::net::Reach::Origin(origin_static(origin)),
     )
     .map_err(|_| ServiceError::message(ServiceErrorCode::Offline, "network"))?;
     Ok(Response {
@@ -92,14 +92,14 @@ fn server_root(endpoint: &str) -> String {
         .to_owned()
 }
 impl DiscoveryHost for Host {
-    fn list(&mut self, endpoint: &str, key: Option<&Secret>) -> pm_services::Result<Response> {
+    fn list(&mut self, endpoint: &str, key: Option<&Secret>) -> gs_services::Result<Response> {
         send("GET", &format!("{endpoint}/models"), key, None, 15)
     }
     fn ollama_capabilities(
         &mut self,
         endpoint: &str,
         ids: &[String],
-    ) -> pm_services::Result<BTreeMap<String, Vec<String>>> {
+    ) -> gs_services::Result<BTreeMap<String, Vec<String>>> {
         let root = server_root(endpoint);
         let version = send("GET", &format!("{root}/api/version"), None, None, 2)?;
         if version.status != 200 {
@@ -138,7 +138,7 @@ impl ConfigureHost for Host {
         endpoint: &str,
         key: Option<&Secret>,
         body: Value,
-    ) -> pm_services::Result<Response> {
+    ) -> gs_services::Result<Response> {
         send(
             "POST",
             &format!("{endpoint}/chat/completions"),
@@ -147,11 +147,11 @@ impl ConfigureHost for Host {
             60,
         )
     }
-    fn models(&mut self, endpoint: &str, key: Option<&Secret>) -> pm_services::Result<Value> {
+    fn models(&mut self, endpoint: &str, key: Option<&Secret>) -> gs_services::Result<Value> {
         let response = send("GET", &format!("{endpoint}/models"), key, None, 10)?;
         Ok(serde_json::from_slice(&response.body).unwrap_or_default())
     }
-    fn running_ollama(&mut self, endpoint: &str) -> pm_services::Result<Option<Value>> {
+    fn running_ollama(&mut self, endpoint: &str) -> gs_services::Result<Option<Value>> {
         let response = send(
             "GET",
             &format!("{}/api/ps", server_root(endpoint)),
@@ -163,7 +163,7 @@ impl ConfigureHost for Host {
             .then(|| serde_json::from_slice(&response.body).ok())
             .flatten())
     }
-    fn publish(&mut self, config: &Configured, key: Option<&Secret>) -> pm_services::Result<()> {
+    fn publish(&mut self, config: &Configured, key: Option<&Secret>) -> gs_services::Result<()> {
         let unavailable = |e: String| ServiceError::message(ServiceErrorCode::Unavailable, e);
         if let Some(key) = key {
             (self.keys)(&config.endpoint)
@@ -206,16 +206,16 @@ impl Host {
     }
 }
 
-/// The saved connection for agent runs (`pm_agents::compatible`): the file,
+/// The saved connection for agent runs (`gs_agents::compatible`): the file,
 /// the Keychain key per address and a streamed chat POST held to its origin.
 #[derive(Debug)]
 pub struct Chat {
     pub profile: PathBuf,
 }
-impl pm_agents::compatible::ChatHost for Chat {
-    fn saved(&self) -> Option<pm_agents::compatible::Saved> {
+impl gs_agents::compatible::ChatHost for Chat {
+    fn saved(&self) -> Option<gs_agents::compatible::Saved> {
         let bytes = std::fs::read(self.profile.join("agent-provider.json")).ok()?;
-        serde_json::from_slice::<pm_agents::compatible::Saved>(&bytes)
+        serde_json::from_slice::<gs_agents::compatible::Saved>(&bytes)
             .ok()
             .filter(|saved| !saved.model.is_empty() && !saved.base_url.is_empty())
     }
@@ -231,7 +231,7 @@ impl pm_agents::compatible::ChatHost for Chat {
         stop: &std::sync::atomic::AtomicBool,
         sink: &mut dyn FnMut(&[u8]) -> Result<(), String>,
     ) -> Result<u16, String> {
-        use pm_compat_runner::net::{self, Reach, Streamed};
+        use gs_compat_runner::net::{self, Reach, Streamed};
         use std::sync::{atomic::Ordering, mpsc};
         let origin = url::Url::parse(url)
             .map(|u| u.origin().ascii_serialization())
@@ -242,7 +242,7 @@ impl pm_agents::compatible::ChatHost for Chat {
         }
         let (tx, chunks) = mpsc::channel();
         let mut request = net::stream(
-            pm_runtime_v8::FetchRequest {
+            gs_runtime_v8::FetchRequest {
                 url: url.into(),
                 method: "POST".into(),
                 headers,
@@ -291,7 +291,7 @@ impl pm_agents::compatible::ChatHost for Chat {
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     let response = request
                         .poll()
-                        .unwrap_or_else(|| Err(pm_runtime_v8::Error::Host("ended".into())))
+                        .unwrap_or_else(|| Err(gs_runtime_v8::Error::Host("ended".into())))
                         .map_err(|e| e.to_string())?;
                     return Ok(status.unwrap_or(response.status));
                 }
@@ -493,7 +493,7 @@ fn present(cx: &mut App) {
         },
         Button::action("Test and Connect"),
     ];
-    let tokens = pm_shell::tokens();
+    let tokens = gs_shell::tokens();
     let open = OpenSheet::present(from_surface(&surface, &tokens), &sheet.window, Some("url"));
     let actions = open.actions.clone();
     sheet.open = Some(open);
@@ -600,11 +600,11 @@ fn act(action: &str, cx: &mut App) {
     }
 }
 enum Outcome {
-    Found(pm_services::Result<pm_services::surfaces::providers::ModelList>),
-    Connected(pm_services::Result<Configured>),
+    Found(gs_services::Result<gs_services::surfaces::providers::ModelList>),
+    Connected(gs_services::Result<Configured>),
     Problem(String),
 }
-fn finish(ticket: pm_services::surfaces::Ticket, outcome: Outcome, cx: &mut App) {
+fn finish(ticket: gs_services::surfaces::Ticket, outcome: Outcome, cx: &mut App) {
     let Some(sheet) = cx.global_mut::<Provider>().sheet.as_mut() else {
         return;
     };
@@ -680,7 +680,7 @@ pub fn disconnect(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::Chat;
-    use pm_agents::compatible::{ChatHost, Stream};
+    use gs_agents::compatible::{ChatHost, Stream};
     use std::{
         io::BufRead,
         sync::atomic::{AtomicBool, Ordering},

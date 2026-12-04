@@ -1,9 +1,9 @@
 use crate::fixture::{Fixture, Scratch, clip_project, layer, tool_error, without_revision};
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, KernelConfig, OpenSource, Origin, Reply,
     Request, TimingCommand, WriteBody,
 };
-use pm_mcp::{ActorAutomation, CaptureRequest, EngineHook, SurfaceHook};
+use gs_mcp::{ActorAutomation, CaptureRequest, EngineHook, SurfaceHook};
 use serde_json::{Value, json};
 use std::{
     path::Path,
@@ -256,7 +256,7 @@ pub fn all() -> Vec<Scenario> {
         Scenario {
             id: "W007.portable",
             workflow: "W007",
-            title: "SaveAs then reopen PMV4 with persisted undo",
+            title: "SaveAs then reopen GSV4 with persisted undo",
             run: portable,
         },
         Scenario {
@@ -426,7 +426,7 @@ fn start_session() -> Check {
         "start_session",
         json!({"prompt":"Synthetic app","context":"app"}),
     )?;
-    assert_eq!(app["projectId"], "powermove-global");
+    assert_eq!(app["projectId"], "gostudio-global");
     assert!(tool_error(&mut f.session, "get_project_state", json!({}))?.is_object());
     f.call("finish_session", json!({"commit":true}))?;
     let project = f.call("start_session", json!({"prompt":"Synthetic project"}))?;
@@ -534,12 +534,12 @@ fn portable() -> Check {
         .unwrap()
         .save_project(&f.id)
         .map_err(|e| e.to_string())?;
-    let opened = pm_kernel::project_io::open_project(
+    let opened = gs_kernel::project_io::open_project(
         Path::new(saved["path"].as_str().unwrap()),
         Default::default(),
     )
     .map_err(|e| e.to_string())?;
-    let mut store = pm_kernel::DocumentStore::open(opened);
+    let mut store = gs_kernel::DocumentStore::open(opened);
     assert!(store.can_undo());
     store.undo().map_err(|e| e.to_string())?;
     assert!(store.layers().is_empty());
@@ -552,10 +552,10 @@ fn journal() -> Check {
     let host = f.host.lock().unwrap();
     host.kernel().unwrap().sync_all();
     match host.kernel().unwrap().recover(&f.id, None, None) {
-        pm_kernel::journal::Recovery::Recovered(recovered) => {
+        gs_kernel::journal::Recovery::Recovered(recovered) => {
             assert_eq!(recovered.history.len(), 1);
             assert!(
-                pm_model::json::to_canonical_string(&recovered.document.to_value().unwrap())
+                gs_model::json::to_canonical_string(&recovered.document.to_value().unwrap())
                     .contains("L-journal")
             );
         }
@@ -639,13 +639,13 @@ fn disconnect() -> Check {
 }
 fn unavailable() -> Check {
     let mut f = Fixture::new()?;
-    for spec in pm_mcp::catalog::tools() {
+    for spec in gs_mcp::catalog::tools() {
         let name = spec["name"].as_str().ok_or("catalog name missing")?;
-        if pm_mcp::catalog::IMPLEMENTED.contains(&name) {
+        if gs_mcp::catalog::IMPLEMENTED.contains(&name) {
             continue;
         }
         let args = pending_arguments(&spec["inputSchema"])?;
-        pm_mcp::catalog::validate(name, &args).map_err(|e| format!("{name}: {e}"))?;
+        gs_mcp::catalog::validate(name, &args).map_err(|e| format!("{name}: {e}"))?;
         if name == "project_memory" {
             let before = f.document()?;
             assert_eq!(f.call(name, args)?, json!({"memory":[],"total":0}));
@@ -665,7 +665,7 @@ fn unavailable() -> Check {
             error["code"], "not_available_in_this_build",
             "{name}: {error}"
         );
-        assert_eq!(error["backing"], pm_mcp::catalog::backing(name));
+        assert_eq!(error["backing"], gs_mcp::catalog::backing(name));
         assert!(!error["backing"].as_str().unwrap().is_empty());
     }
     Ok(())
@@ -805,15 +805,15 @@ fn properties() -> Check {
         .unwrap()
         .save_project(&f.id)
         .map_err(|e| e.to_string())?;
-    let opened = pm_kernel::project_io::open_project(
+    let opened = gs_kernel::project_io::open_project(
         Path::new(saved["path"].as_str().unwrap()),
         Default::default(),
     )
     .map_err(|e| e.to_string())?;
-    let store = pm_kernel::DocumentStore::open(opened);
+    let store = gs_kernel::DocumentStore::open(opened);
     let realized =
-        pm_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
-    let doc: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&realized)).unwrap();
+        gs_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
+    let doc: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&realized)).unwrap();
     assert_eq!(
         layer(&doc, "L-one")["p"]["position.x"]["v"].as_f64(),
         Some(authored)
@@ -827,14 +827,14 @@ fn actor_fixture() -> Result<(KernelActor, ActorAutomation), String> {
     kernel
         .open(
             "P-synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&clip_project().to_string()).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&clip_project().to_string()).unwrap()),
         )
         .wait()
         .ok_or("actor stopped")?
         .map_err(|e| format!("{e:?}"))?;
     Ok((actor, ActorAutomation::new(kernel)))
 }
-fn actor_call(host: &ActorAutomation, call: impl Into<Call>) -> Result<pm_kernel::Ack, String> {
+fn actor_call(host: &ActorAutomation, call: impl Into<Call>) -> Result<gs_kernel::Ack, String> {
     let ack = host
         .kernel
         .call(
@@ -975,7 +975,7 @@ fn actor_history() -> Check {
     );
     actor_call(
         &host,
-        pm_kernel::EditCall::Begin {
+        gs_kernel::EditCall::Begin {
             label: "Cancelled source edit".into(),
         },
     )?;
@@ -986,7 +986,7 @@ fn actor_history() -> Check {
             name: "Cancelled".into(),
         },
     )?;
-    actor_call(&host, pm_kernel::EditCall::Cancel)?;
+    actor_call(&host, gs_kernel::EditCall::Cancel)?;
     assert_eq!(
         layer(
             &host
@@ -1000,7 +1000,7 @@ fn actor_history() -> Check {
 }
 struct RecordingEngine(Mutex<Vec<CaptureRequest>>);
 impl EngineHook for RecordingEngine {
-    fn capture(&self, request: &CaptureRequest) -> pm_mcp::Result<Value> {
+    fn capture(&self, request: &CaptureRequest) -> gs_mcp::Result<Value> {
         self.0.lock().unwrap().push(request.clone());
         Ok(json!({"testDouble":true,"revision":request.revision,"times":request.times}))
     }
@@ -1042,9 +1042,9 @@ fn engine_hook() -> Check {
 }
 struct RecordingSurface(Mutex<Vec<Value>>);
 impl SurfaceHook for RecordingSurface {
-    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
         if args["panelId"] != "synthetic.timeline" {
-            return Err(pm_mcp::Error::invalid("unknown panel"));
+            return Err(gs_mcp::Error::invalid("unknown panel"));
         }
         match tool {
             "get_panel_state" => Ok(json!({"panelId":args["panelId"],"testDouble":true})),
@@ -1052,8 +1052,8 @@ impl SurfaceHook for RecordingSurface {
                 self.0.lock().unwrap().push(args.clone());
                 Ok(json!({"testDouble":true}))
             }
-            "interact_panel" => Err(pm_mcp::Error::invalid("unknown element")),
-            _ => Err(pm_mcp::Error::unavailable("needs macOS: real panel pixels")),
+            "interact_panel" => Err(gs_mcp::Error::invalid("unknown element")),
+            _ => Err(gs_mcp::Error::unavailable("needs macOS: real panel pixels")),
         }
     }
 }
@@ -1092,9 +1092,9 @@ pub fn corpus_copy(source: &Path, ordinal: usize) -> Check {
     let copy = scratch
         .copy(source, ordinal)
         .map_err(|_| "cannot copy corpus input")?;
-    let opened = pm_kernel::project_io::open_project(&copy, Default::default())
+    let opened = gs_kernel::project_io::open_project(&copy, Default::default())
         .map_err(|_| "kernel rejected corpus copy")?;
-    let mut store = pm_kernel::DocumentStore::open(opened);
+    let mut store = gs_kernel::DocumentStore::open(opened);
     let before = store
         .snapshot()
         .document
@@ -1115,10 +1115,10 @@ pub fn corpus_copy(source: &Path, ordinal: usize) -> Check {
             bytes_path,
         ));
     }
-    let target = scratch.0.join("roundtrip.pmv");
+    let target = scratch.0.join("roundtrip.gsv");
     store
         .prepare_save(
-            pm_kernel::project_io::SaveTarget::SaveAs {
+            gs_kernel::project_io::SaveTarget::SaveAs {
                 path: target.clone(),
                 replace: false,
             },
@@ -1127,9 +1127,9 @@ pub fn corpus_copy(source: &Path, ordinal: usize) -> Check {
         .map_err(|_| "cannot plan corpus save")?
         .run()
         .map_err(|_| "cannot save corpus copy")?;
-    let reopened = pm_kernel::project_io::open_project(&target, Default::default())
+    let reopened = gs_kernel::project_io::open_project(&target, Default::default())
         .map_err(|_| "cannot reopen saved corpus copy")?;
-    let reopened = pm_kernel::DocumentStore::open(reopened);
+    let reopened = gs_kernel::DocumentStore::open(reopened);
     // Report faults without copying authored contents, paths or bytes to logs.
     let mut saved_extra = reopened.file().envelope.extra.clone();
     // The fileguard writer adds this known requirement when native-only state
@@ -1138,7 +1138,7 @@ pub fn corpus_copy(source: &Path, ordinal: usize) -> Check {
     if !envelope.extra.contains_key("requiresEngine")
         && saved_extra
             .get("requiresEngine")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             == Some("native")
     {
         saved_extra.remove("requiresEngine");
@@ -1151,11 +1151,11 @@ pub fn corpus_copy(source: &Path, ordinal: usize) -> Check {
         .envelope
         .workspace
         .as_ref()
-        .unwrap_or(&pm_model::Value::Null)
+        .unwrap_or(&gs_model::Value::Null)
         != envelope
             .workspace
             .as_ref()
-            .unwrap_or(&pm_model::Value::Null)
+            .unwrap_or(&gs_model::Value::Null)
     {
         return Err("corpus workspace changed".into());
     }
@@ -1228,7 +1228,7 @@ fn composition_settings() -> Check {
     Ok(())
 }
 fn mask() -> Check {
-    use pm_kernel::{
+    use gs_kernel::{
         MaskCommand,
         commands::masks::{MaskPatch, MaskShape},
     };
@@ -1299,7 +1299,7 @@ fn text() -> Check {
         .apply_commands(
             &f.id,
             vec![
-                pm_kernel::TextCommand::SetBox {
+                gs_kernel::TextCommand::SetBox {
                     layer_id: "L-text".into(),
                     width: Some(300.5),
                     height: Some(100.25),
@@ -1348,7 +1348,7 @@ fn fractional_rate() -> Check {
         .ok_or("missing composition rate")?;
     if actual != 29.97 {
         return Err(format!(
-            "authored fps=29.97 became {actual}; pm-kernel CompCommand::Set rounds fps (commands/comps.rs). N3 requires exact authored timing; fix belongs to the kernel lane"
+            "authored fps=29.97 became {actual}; gs-kernel CompCommand::Set rounds fps (commands/comps.rs). N3 requires exact authored timing; fix belongs to the kernel lane"
         ));
     }
     f.verify_saved()?;

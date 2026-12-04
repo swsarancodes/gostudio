@@ -1,6 +1,6 @@
-import type { Layer, MenuContribution, PowermoveAPI } from 'powermove';
+import type { Layer, MenuContribution, GoStudioAPI } from 'gostudio';
 
-export function showNewLayerMenu(api: PowermoveAPI, anchor: HTMLElement): void {
+export function showNewLayerMenu(api: GoStudioAPI, anchor: HTMLElement): void {
   api.ui.menu(anchor, [
     { header: 'New layer' },
     { label: 'Text', kb: '⌘T', run: () => api.commands.run('newText') },
@@ -12,7 +12,7 @@ export function showNewLayerMenu(api: PowermoveAPI, anchor: HTMLElement): void {
   ]);
 }
 
-export function showFxMenu(api: PowermoveAPI, anchor: HTMLElement, selected?: Layer | null): void {
+export function showFxMenu(api: GoStudioAPI, anchor: HTMLElement, selected?: Layer | null): void {
   const layer = selected ?? api.selection.first();
   const metadata = layer ? api.model.TYPE_META[layer.type] : null;
   if (!layer || (metadata && 'effects' in metadata && metadata.effects === false)) {
@@ -20,7 +20,7 @@ export function showFxMenu(api: PowermoveAPI, anchor: HTMLElement, selected?: La
     return;
   }
 
-  const groups = new Map<string, Array<[string, ReturnType<PowermoveAPI['effects']['get']>]>>();
+  const groups = new Map<string, Array<[string, ReturnType<GoStudioAPI['effects']['get']>]>>();
   for (const definition of api.effects.list()) {
     const group = definition.group ?? 'Effects';
     const entries = groups.get(group) ?? [];

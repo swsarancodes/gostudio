@@ -87,7 +87,7 @@ pub(crate) fn owned_root(path: &Path, marker: &str) -> io::Result<PathBuf> {
     let marker_path = path.join(marker);
     if marker_path.exists() {
         regular(&marker_path)?;
-        if fs::read(&marker_path)? != b"powermove-native-v1\n" {
+        if fs::read(&marker_path)? != b"gostudio-native-v1\n" {
             return Err(invalid("foreign storage marker"));
         }
     } else {
@@ -98,7 +98,7 @@ pub(crate) fn owned_root(path: &Path, marker: &str) -> io::Result<PathBuf> {
             .write(true)
             .create_new(true)
             .open(marker_path)?;
-        f.write_all(b"powermove-native-v1\n")?;
+        f.write_all(b"gostudio-native-v1\n")?;
         f.sync_all()?;
         File::open(path)?.sync_all()?;
     }
@@ -148,9 +148,9 @@ impl Storage {
             no_links(p)?;
         }
         for location in settings.locations.values() {
-            owned_root(&location.directory, ".pm-storage-v1")?;
+            owned_root(&location.directory, ".gs-storage-v1")?;
         }
-        owned_root(&settings.archive, ".pm-archive-v1")?;
+        owned_root(&settings.archive, ".gs-archive-v1")?;
         Ok(Self { settings })
     }
     pub fn settings(&self) -> &StorageSettings {
@@ -185,7 +185,7 @@ impl Storage {
                     continue;
                 }
                 regular(&entry.path())?;
-                if entry.file_name() == ".pm-storage-v1" || entry.file_name() == ".pm-render-v1" {
+                if entry.file_name() == ".gs-storage-v1" || entry.file_name() == ".gs-render-v1" {
                     continue;
                 }
                 active_bytes = active_bytes

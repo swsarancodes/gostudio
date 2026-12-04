@@ -1,6 +1,6 @@
 //! Scroll-independent marquee selection, timeline.ts:4110–4190.
 use crate::{Plan, TimelineModel, unique_ids};
-use pm_kernel::{Selection, SelectionCall};
+use gs_kernel::{Selection, SelectionCall};
 use std::collections::HashSet;
 /// Keys are `(layer, key)`: key ids may repeat across layers.
 #[derive(Clone, Debug)]
@@ -267,7 +267,7 @@ mod tests {
         let plan = session.cancel();
         assert!(matches!(
             &plan.calls[..],
-            [pm_kernel::Call::Selection(SelectionCall::Preview(calls))]
+            [gs_kernel::Call::Selection(SelectionCall::Preview(calls))]
             if matches!(&calls[..], [
                 SelectionCall::Layers { ids, add: false },
                 SelectionCall::Keys(keys),

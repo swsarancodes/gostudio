@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use pm_native_migrate::{
+use gs_native_migrate::{
     Result,
     snapshot::{BlobCopy, Snapshot},
 };

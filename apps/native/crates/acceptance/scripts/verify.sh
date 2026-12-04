@@ -8,19 +8,19 @@ cd "$acceptance_root"
 acceptance_work="$acceptance_root/work/native-acceptance"
 mkdir -p "$acceptance_work"
 acceptance_runtime_features=()
-if [[ "$(uname -s)" == Darwin ]]; then acceptance_runtime_features=(--features pm-acceptance-runtime/macos-sandbox); fi
-acceptance_packages=(-p pm-acceptance -p pm-acceptance-runtime "${acceptance_runtime_features[@]}")
+if [[ "$(uname -s)" == Darwin ]]; then acceptance_runtime_features=(--features gs-acceptance-runtime/macos-sandbox); fi
+acceptance_packages=(-p gs-acceptance -p gs-acceptance-runtime "${acceptance_runtime_features[@]}")
 python3 -m unittest discover -s apps/native/crates/acceptance/scripts -p 'test_*.py'
 python3 apps/native/crates/acceptance/src/e2e/annotate.py
 cargo test --locked --manifest-path apps/native/Cargo.toml "${acceptance_packages[@]}"
-cargo fmt --manifest-path apps/native/Cargo.toml -p pm-acceptance -p pm-acceptance-runtime -- --check
+cargo fmt --manifest-path apps/native/Cargo.toml -p gs-acceptance -p gs-acceptance-runtime -- --check
 cargo clippy --locked --manifest-path apps/native/Cargo.toml "${acceptance_packages[@]}" --all-targets --no-deps -- -D warnings
 cargo build --locked --manifest-path apps/native/Cargo.toml "${acceptance_packages[@]}"
 bun build apps/native/crates/acceptance/runtime/compat-probes.ts --target=browser --format=iife --outfile="$acceptance_work/compat-probes.js"
 acceptance_runtime_target="${CARGO_TARGET_DIR:-$acceptance_root/apps/native/target}"
 set +e
-cargo run --locked --manifest-path apps/native/Cargo.toml -p pm-acceptance -- \
-  --runtime-runner "$acceptance_runtime_target/debug/pm-acceptance-runtime" \
+cargo run --locked --manifest-path apps/native/Cargo.toml -p gs-acceptance -- \
+  --runtime-runner "$acceptance_runtime_target/debug/gs-acceptance-runtime" \
   --compat-bundle "$acceptance_work/compat-probes.js" "$@" --format json > "$acceptance_work/report.json"
 acceptance_exit=$?
 set -e
@@ -47,7 +47,7 @@ with blockers.open('w', newline='') as output:
         if case['status'] == 'blocked-by':
             writer.writerow([case['id'],case['workflow'],case['kind'],str(case['needs_macos']).lower(),case['blocked_by'],case['reason']])
 print(f"Remaining case blockers: {blockers}")
-if report.get('format') == 'powermove.acceptance.main' and report.get('scope') == 'full-inventory':
+if report.get('format') == 'gostudio.acceptance.main' and report.get('scope') == 'full-inventory':
     import subprocess
     subprocess.run([sys.executable, 'apps/native/crates/acceptance/scripts/census.py', sys.argv[1]], check=True)
 PY

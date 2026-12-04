@@ -1,6 +1,6 @@
 //! S5b: immutable engine-side surfaces. The control channel carries only IDs and
 //! recorder commands. Encoded image resources are an explicit pixel-demand path,
-//! not an IOSurface/zero-copy claim. Everything here is synthetic, not pm-render.
+//! not an IOSurface/zero-copy claim. Everything here is synthetic, not gs-render.
 use serde_json::json;
 use std::{
     collections::HashMap,

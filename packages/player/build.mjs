@@ -1,4 +1,4 @@
-// Bundles the Powermove web player from the Electron app's player sources.
+// Bundles the goStudio web player from the Electron app's player sources.
 // The Electron app ships from main; this branch no longer carries it, so the
 // sources come from the pinned commit below (read with `git archive`, which
 // needs the repository's history, not a shallow clone).

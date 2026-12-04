@@ -17,7 +17,7 @@ import { validateExtensionLayerDefinition } from "./extension-layers";
 import { createServicesRegistry } from "../../services";
 export const bindingId = (chord, command) => `${chord}::${command}`;
 /** Marks a contributor function whose answer always crosses a port; `menus.contribute` registers it `async`. */
-export const ASYNC_CONTRIBUTOR = Symbol("powermove.asyncContributor");
+export const ASYNC_CONTRIBUTOR = Symbol("gostudio.asyncContributor");
 /** How long an open menu waits for asynchronous contributions (sandboxed
     extensions answer over a port). Enforced here, so a slow or hostile
     contributor can hold a menu back by this much and no more. */
@@ -25,7 +25,7 @@ export const MENU_DEADLINE_MS = 100;
 const isThenable = (value) => !!value && typeof value.then === "function";
 const flatMenu = (answers) =>
   answers.flatMap((answer) => (Array.isArray(answer) ? answer : []));
-const WHEN_CHECK = Symbol("powermove.whenCheck");
+const WHEN_CHECK = Symbol("gostudio.whenCheck");
 /**
  * The registered `when` is synchronous for every caller (`commands.list()`
  * filters, menus): one that answers with a Promise (a sandboxed extension's)

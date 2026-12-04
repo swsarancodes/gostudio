@@ -1,21 +1,21 @@
 //! Settings › Shortcuts: what each command's keys are, which keys two
 //! commands share, and the person's changes, kept in the profile as the
-//! `keymap` setting (`pm_shell::keymap`'s plain data, which the agent and
+//! `keymap` setting (`gs_shell::keymap`'s plain data, which the agent and
 //! extensions can write as well).
-use pm_shell::keyboard::Binding;
-use pm_shell::keymap::{self, Assign, Keymap};
-use pm_shell::menu;
+use gs_shell::keyboard::Binding;
+use gs_shell::keymap::{self, Assign, Keymap};
+use gs_shell::menu;
 use serde_json::{Value, json};
 
 /// The profile setting that holds the person's keymap.
 pub const SETTING: &str = "keymap";
 
 /// The person's keymap as stored (the default when absent or unreadable).
-pub fn stored(state: &pm_kernel::state::StateSnapshot) -> Keymap {
+pub fn stored(state: &gs_kernel::state::StateSnapshot) -> Keymap {
     state
         .settings
         .get(SETTING)
-        .and_then(|v| serde_json::from_str(&pm_model::json::to_canonical_string(v)).ok())
+        .and_then(|v| serde_json::from_str(&gs_model::json::to_canonical_string(v)).ok())
         .and_then(|v| keymap::parse(&v).ok())
         .unwrap_or_default()
 }
@@ -423,14 +423,14 @@ pub fn recorded(map: Keymap, id: &str, chord: &str, asked: Option<&str>) -> Reco
 /// An exported file: the keymap with a marker naming what it is.
 pub fn export(map: &Keymap) -> String {
     let mut value = keymap::to_value(map);
-    value["format"] = json!("powermove-shortcuts");
+    value["format"] = json!("gostudio-shortcuts");
     value["version"] = json!(1);
     serde_json::to_string_pretty(&value).expect("plain data")
 }
 /// An imported file, checked as a stored keymap is.
 pub fn import(text: &str) -> Result<Keymap, String> {
     let value: Value = serde_json::from_str(text)
-        .map_err(|_| "This is not a Powermove keyboard shortcuts file.".to_owned())?;
+        .map_err(|_| "This is not a goStudio keyboard shortcuts file.".to_owned())?;
     keymap::parse(&value)
 }
 
@@ -469,13 +469,13 @@ impl crate::session::Controller {
         self.shortcuts_page = page;
     }
     fn store_keymap(&mut self, map: Keymap, cx: &mut gpui::Context<Self>) {
-        let Ok(value) = pm_model::json::parse(&keymap::to_value(&map).to_string()) else {
+        let Ok(value) = gs_model::json::parse(&keymap::to_value(&map).to_string()) else {
             return;
         };
         let pending = self
             .kernel
-            .state_transaction(pm_kernel::state::StateTransaction {
-                ops: vec![pm_kernel::state::StateOp::Setting {
+            .state_transaction(gs_kernel::state::StateTransaction {
+                ops: vec![gs_kernel::state::StateOp::Setting {
                     key: SETTING.into(),
                     value: Some(value),
                 }],
@@ -539,7 +539,7 @@ impl crate::session::Controller {
                 let rx = crate::platform::paths_named(
                     &self.host.borrow().window,
                     true,
-                    "Powermove Shortcuts.json",
+                    "goStudio Shortcuts.json",
                 );
                 let text = export(&map);
                 cx.spawn_in(window, async move |this, cx| {
@@ -812,7 +812,7 @@ mod tests {
         };
         let map = assign(map, "extendEdit", vec!["e".into()]).unwrap();
         let text = export(&map);
-        assert!(text.contains("powermove-shortcuts"));
+        assert!(text.contains("gostudio-shortcuts"));
         assert_eq!(import(&text).unwrap(), map);
         assert!(import("{}").is_ok_and(|m| m == Keymap::default()));
         assert!(import("not json").is_err());
@@ -838,9 +838,9 @@ mod tests {
             panic!()
         };
         // As the profile keeps it, and read back.
-        let stored = pm_model::json::parse(&keymap::to_value(&map).to_string()).unwrap();
+        let stored = gs_model::json::parse(&keymap::to_value(&map).to_string()).unwrap();
         let back: Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&stored)).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&stored)).unwrap();
         assert_eq!(keymap::parse(&back).unwrap(), map);
         keymap::set_current(keymap::effective(&map));
         let dispatch = crate::layer_commands::commands_tests::dispatch;

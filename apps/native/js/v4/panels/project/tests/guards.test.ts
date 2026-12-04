@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { trailingInk } from "../index";
 test("panel browser bundle mounts without Node or DOM globals", async () => {
-  const dir = mkdtempSync(join(realpathSync(tmpdir()), "pm-project-bundle-"));
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), "gs-project-bundle-"));
   try {
     const build = await Bun.build({
       entrypoints: [join(import.meta.dir, "nodefree-fixture.tsx")],

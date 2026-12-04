@@ -1,4 +1,4 @@
-//! Everything Powermove's telemetry sends, in one file.
+//! Everything goStudio's telemetry sends, in one file.
 //!
 //! A reviewer reads this module to see every event and property that leaves
 //! the machine. Nothing else is sent: the telemetry thread serializes only
@@ -10,7 +10,7 @@
 //! e-mail. Strings are `&'static str` from the app's own tables (command,
 //! panel, tool and effect ids of built-ins), Store extension ids (public
 //! catalogue ids), or values cleaned by [`clean_id`]. The distinct id is a
-//! random install id kept in the profile; a Powermove Account sign-in sends
+//! random install id kept in the profile; a goStudio Account sign-in sends
 //! one `$identify` with the account's opaque id (never its e-mail).
 use serde::Serialize;
 
@@ -90,7 +90,7 @@ pub struct SuperProperties {
     pub locale: String,
     /// Region code only, e.g. "US".
     pub region: String,
-    /// True for every event a development, lane or `PM_TELEMETRY_DEV` build
+    /// True for every event a development, lane or `GS_TELEMETRY_DEV` build
     /// sends; the project's test-account filter hides them.
     pub is_internal: bool,
     /// A random id per launch (PostHog sessions).
@@ -130,9 +130,9 @@ pub enum StepAction {
     Completed,
     Skipped,
     Back,
-    /// The last step's Join the Discord.
-    Discord,
-    /// The last step's Star Powermove on GitHub.
+    /// The last step's Visit goML.
+    Website,
+    /// The last step's Star goStudio on GitHub.
     GithubStar,
 }
 
@@ -252,7 +252,7 @@ impl Origin {
     }
 
     /// An extension: by its id only when it came from the Store (see
-    /// `pm_telemetry::set_store_extensions`), else "local".
+    /// `gs_telemetry::set_store_extensions`), else "local".
     pub fn extension(id: &str) -> Origin {
         if crate::is_store_extension(id)
             && let Some(id) = clean_id(id)
@@ -317,8 +317,8 @@ pub struct Export {
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Harness {
-    /// Powermove's own harness (Aero); Aerolite and Aero are plan names.
-    Powermove,
+    /// goStudio's own harness (goStudio Agent); goStudio Agent Lite and goStudio Agent are plan names.
+    GoStudio,
     Codex,
     ClaudeCode,
 }
@@ -493,7 +493,7 @@ pub struct Hang {
     pub has_3d: Option<bool>,
     /// Innermost in-app call site where the hang was detected: sanitized
     /// function name when symbols are present, slide-independent
-    /// `powermove+0x…` offset in stripped release builds, or
+    /// `gostudio+0x…` offset in stripped release builds, or
     /// `[system or other binary]` when no frame in our binary was sampled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
@@ -502,7 +502,7 @@ pub struct Hang {
     /// `[system or other binary]`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stack: Option<Vec<String>>,
-    /// Validated Mach-O UUID of our executable so stripped `powermove+0x…`
+    /// Validated Mach-O UUID of our executable so stripped `gostudio+0x…`
     /// offsets can be symbolicated against the release `.dSYM`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debug_id: Option<String>,
@@ -727,8 +727,8 @@ mod tests {
             main_thread_answered: false,
             layer_count: Some("6-20"),
             has_3d: Some(false),
-            location: Some("pm_native_app::save".into()),
-            stack: Some(vec!["pm_native_app::save".into()]),
+            location: Some("gs_native_app::save".into()),
+            stack: Some(vec!["gs_native_app::save".into()]),
             debug_id: Some("6030AB4F-66DD-3529-86E7-67196E0787B0".into()),
         }))
         .unwrap();
@@ -736,7 +736,7 @@ mod tests {
             h["properties"],
             serde_json::json!({"duration":"2-5s","last_command":"save","playing":false,
                 "surface":"store","main_thread_answered":false,"layer_count":"6-20","has_3d":false,
-                "location":"pm_native_app::save","stack":["pm_native_app::save"],
+                "location":"gs_native_app::save","stack":["gs_native_app::save"],
                 "debug_id":"6030AB4F-66DD-3529-86E7-67196E0787B0"})
         );
     }

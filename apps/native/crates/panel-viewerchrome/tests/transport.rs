@@ -1,6 +1,6 @@
-use pm_kernel::state::UiState;
-use pm_model::Value;
-use pm_panel_viewerchrome::*;
+use gs_kernel::state::UiState;
+use gs_model::Value;
+use gs_panel_viewerchrome::*;
 fn transport(ui: &UiState) -> Transport {
     Transport::read(ui, 24.0, 10.0, (1.0, 9.0)).unwrap()
 }
@@ -71,7 +71,7 @@ fn nonfinite_seek_and_invalid_timing_preserve_valid_state() {
 #[test]
 fn quality_choice_changes_keep_playback_time_rate_and_opaque_perf_data() {
     let mut ui = UiState {
-        transport: pm_model::json::parse(
+        transport: gs_model::json::parse(
             r#"{"time":1.2345,"playing":true,"rate":-2,"perf":{"auto":true,"decoder":"preserve"}}"#,
         )
         .unwrap(),
@@ -110,7 +110,7 @@ fn quality_choice_changes_keep_playback_time_rate_and_opaque_perf_data() {
 fn safe_areas_and_guides_are_explicit_geometry_with_no_invented_presets() {
     let mut ui = UiState::default();
     assert!(Chrome::read(&ui).unwrap().overlays.safe_areas.is_empty());
-    ui.viewer.as_object_mut().unwrap().insert("chromeOverlays",pm_model::json::parse(r#"{"guidesVisible":true,"safeAreasVisible":true,"guides":[{"id":"g","axis":"vertical","position":123.456}],"safeAreas":[{"id":"s","left":10,"top":20,"right":1900,"bottom":1000}],"future":42}"#).unwrap());
+    ui.viewer.as_object_mut().unwrap().insert("chromeOverlays",gs_model::json::parse(r#"{"guidesVisible":true,"safeAreasVisible":true,"guides":[{"id":"g","axis":"vertical","position":123.456}],"safeAreas":[{"id":"s","left":10,"top":20,"right":1900,"bottom":1000}],"future":42}"#).unwrap());
     let chrome = Chrome::read(&ui).unwrap();
     assert_eq!(chrome.overlays.guides[0].position, 123.456);
     assert_eq!(chrome.overlays.safe_areas[0].left, 10.0);
@@ -124,7 +124,7 @@ fn safe_areas_and_guides_are_explicit_geometry_with_no_invented_presets() {
         ui.viewer
             .as_object_mut()
             .unwrap()
-            .insert("chromeOverlays", pm_model::json::parse(invalid).unwrap());
+            .insert("chromeOverlays", gs_model::json::parse(invalid).unwrap());
         assert!(Chrome::read(&ui).is_err(), "{invalid}");
     }
 }

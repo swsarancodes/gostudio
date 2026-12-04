@@ -1,8 +1,8 @@
-/** Live PM facades, preserving the tag's argument/default/return adapters. */
+/** Live GS facades, preserving the tag's argument/default/return adapters. */
 import { HostError } from "./channel";
 import { EditGesture } from "./gesture";
 import * as space from "./frozen/reference/legacy/core/space-3d";
-import * as factory from "./frozen/host/pm-facades";
+import * as factory from "./frozen/host/gs-facades";
 import type { Data, GestureAPI } from "./types";
 
 export function mergeDescriptors(...sources: (Data | undefined)[]): Data {
@@ -12,10 +12,10 @@ export function mergeDescriptors(...sources: (Data | undefined)[]): Data {
       Object.assign(descriptors, Object.getOwnPropertyDescriptors(source));
   return Object.defineProperties({}, descriptors);
 }
-/** Unlike an early-boot Electron PM, an absent native operation must not appear
- * to succeed. The proxy is private to the adapters; host.pm remains the exact PM.
+/** Unlike an early-boot Electron GS, an absent native operation must not appear
+ * to succeed. The proxy is private to the adapters; host.gs remains the exact GS.
  */
-function requiredPM(PM: Data): Data {
+function requiredPM(GS: Data): Data {
   const methods = new Set(
     "ev evP active findProp allProps hasKeyAt setKey setKeyOn removeKey applyEaseTo wouldCycle resolveContent animVersion touch worldMatrix localMatrix transformParentMatrix mul groupAncestors transformRoots groupBounds groupSpan expandGroups normalizeStack moveToGroup firstSel selectLayers resolveSelectedKeys invalidate setTime play pause toggle step importFiles commandForAsset assetKind textCaretLayout renderFrameTo round lerp snapF tc parseTc hex2rgb rgb2hex".split(
       " ",
@@ -45,10 +45,10 @@ function requiredPM(PM: Data): Data {
     Layout: ["refresh"],
   };
   const unavailable = (path: string): never => {
-    throw new HostError("Unavailable", `PM.${path} capability is not attached`);
+    throw new HostError("Unavailable", `GS.${path} capability is not attached`);
   };
   const missingFonts = new Proxy({}, { get: () => unavailable("Fonts") });
-  return new Proxy(PM, {
+  return new Proxy(GS, {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (key === "Fonts" && value === undefined) return missingFonts;
@@ -72,8 +72,8 @@ function requiredPM(PM: Data): Data {
     },
   });
 }
-export function makePMFacades(PM: Data, gesture: GestureAPI): Data {
-  const strict = requiredPM(PM);
+export function makePMFacades(GS: Data, gesture: GestureAPI): Data {
+  const strict = requiredPM(GS);
   class BoundGesture extends EditGesture {
     constructor(binding: any) {
       super(gesture, binding);
@@ -82,12 +82,12 @@ export function makePMFacades(PM: Data, gesture: GestureAPI): Data {
   const call =
     (name: string) =>
     (...args: any[]) => {
-      if (typeof PM[name] !== "function")
+      if (typeof GS[name] !== "function")
         throw new HostError(
           "Unavailable",
-          `PM.${name} capability is not attached`,
+          `GS.${name} capability is not attached`,
         );
-      return PM[name](...args);
+      return GS[name](...args);
     };
   const space3d = factory.makeSpace3D(strict);
   // N3: never turn an unavailable evaluator into a plausible identity matrix.
@@ -117,11 +117,11 @@ export function makePMFacades(PM: Data, gesture: GestureAPI): Data {
     workspace: factory.makeWorkspace(strict),
     project: {
       select: call("selectLayers"),
-      time: () => Number(PM.time ?? 0),
+      time: () => Number(GS.time ?? 0),
       setTime: call("setTime"),
       play: call("play"),
       pause: call("pause"),
-      playing: () => !!PM.playing,
+      playing: () => !!GS.playing,
     },
     ui: {
       ...Object.fromEntries(

@@ -3,7 +3,7 @@
 //! the key window is where MCP acts. `Automation` attaches to this instead of
 //! opening a second kernel. All waits here belong on MCP workers, never main.
 use crate::{Error, Result};
-use pm_kernel::{
+use gs_kernel::{
     KernelHandle, Published,
     session::{SessionHandle, SessionSource, ShellCall, ShellReply},
 };
@@ -41,7 +41,7 @@ pub struct Host {
 /// that changes the document contributes its own history writer.
 #[derive(Clone, Default)]
 pub struct RecentTurn {
-    pub writers: Vec<(pm_kernel::Writer, String)>,
+    pub writers: Vec<(gs_kernel::Writer, String)>,
 }
 #[derive(Default)]
 struct ProjectTurns {
@@ -189,7 +189,7 @@ impl Host {
         project: &str,
         document: u64,
         owner: Option<&str>,
-        writer: pm_kernel::Writer,
+        writer: gs_kernel::Writer,
         label: &str,
     ) {
         let mut recent = self.recent_turn.lock().unwrap();
@@ -227,7 +227,7 @@ impl Host {
 
     /// Retire only the writer we actually processed. A newer session may have
     /// published a different turn while the kernel was undoing this one.
-    pub fn forget_turn_writer(&self, project: &str, document: u64, writer: pm_kernel::Writer) {
+    pub fn forget_turn_writer(&self, project: &str, document: u64, writer: gs_kernel::Writer) {
         if let Some(turns) = self.recent_turn.lock().unwrap().get_mut(project)
             && turns.document == document
         {
@@ -450,7 +450,7 @@ impl Host {
         match self.deciding.lock().unwrap().as_deref() {
             Some(project) => Error::conflict(format!(
                 "“{project}” has unsaved work from a session that ended unexpectedly. \
-                 Powermove is waiting for someone to choose what to do with it in its \
+                 goStudio is waiting for someone to choose what to do with it in its \
                  window, and nothing has changed yet. list_projects and the Store tools \
                  still work. Ask them to choose, then try again."
             )),
@@ -534,7 +534,7 @@ impl Host {
         }
         let ShellReply::Opened {
             session,
-            decision: pm_kernel::locks::OpenDecision::Writable,
+            decision: gs_kernel::locks::OpenDecision::Writable,
             info,
             ..
         } = reply
@@ -672,7 +672,7 @@ impl Host {
             || p.session.as_ref().is_some_and(|s| {
                 matches!(
                     s.destination,
-                    pm_kernel::session::SessionDestination::File(_)
+                    gs_kernel::session::SessionDestination::File(_)
                 )
             });
         let reply = if file {
@@ -714,7 +714,7 @@ pub(crate) fn stopped() -> Error {
         message: "The app kernel didn’t answer: an internal error interrupted this call (see the \
                   Error Log), or the app is quitting."
             .into(),
-        backing: Some("pm-kernel".into()),
+        backing: Some("gs-kernel".into()),
     }
 }
 fn with_extensions(mut identity: Value, report: &Value) -> Value {
@@ -730,7 +730,7 @@ fn identity(p: &Published) -> Value {
         .root()
         .and_then(|root| root.get("name"))
         .and_then(|node| match node.kind() {
-            pm_model::NodeKind::String(text) => text.as_str(),
+            gs_model::NodeKind::String(text) => text.as_str(),
             _ => None,
         });
     json!({"projectId":p.project,"name":name})

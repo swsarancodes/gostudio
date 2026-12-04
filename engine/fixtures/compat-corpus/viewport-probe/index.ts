@@ -1,7 +1,7 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 /** The scene3d view, navigation and gizmo members in the v1.2.0 API. */
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   api.commands.register({ id: `${api.id}.run`, label: 'Probe released 3D controls', run: async (input: unknown) => {
     const member = String(input);
     const scene = api.scene3d;

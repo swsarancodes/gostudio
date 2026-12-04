@@ -1,6 +1,6 @@
 //! Immutable presentation; values come from the kernel, dates from the host.
 use crate::alert::{Alert, Button};
-use pm_services::ServiceErrorCode;
+use gs_services::ServiceErrorCode;
 use std::{collections::BTreeSet, path::PathBuf};
 
 /// Home's sections, as v1.2.0's sidebar (`legacy/ui/projects.ts`): Recents
@@ -106,7 +106,7 @@ pub struct Row {
     pub open: bool,
 }
 impl Row {
-    /// v1's card line: `Edited 3 min ago · Launch Film.pmv · 1920×1080`, or
+    /// v1's card line: `Edited 3 min ago · Launch Film.gsv · 1920×1080`, or
     /// `Deleted 2 d ago · 1920×1080` in the Trash. `now_ms` is the host clock.
     /// The name a card shows: the project's own, except that one still
     /// named "Untitled" ("Untitled 2", …) and kept in a file shows the
@@ -351,7 +351,7 @@ pub fn trash_alert(name: &str) -> Alert<bool> {
 pub fn delete_alert(name: &str) -> Alert<bool> {
     Alert::new(
         format!("Delete “{name}” forever?"),
-        "The project is archived in Powermove’s storage and can’t be opened from Home again.",
+        "The project is archived in goStudio’s storage and can’t be opened from Home again.",
         vec![
             Button::new("Cancel", false).default().cancel(),
             Button::new("Delete Forever", true).destructive(),
@@ -408,7 +408,7 @@ pub enum Failure {
 }
 
 /// The name a project still named "Untitled" ("Untitled 2", …) shows once
-/// it is kept in a file: the file's (`RC Edit.pmv` reads "RC Edit"), as a Mac
+/// it is kept in a file: the file's (`RC Edit.gsv` reads "RC Edit"), as a Mac
 /// document does. `None` for any other name, or with no file.
 pub(crate) fn file_title(name: &str, file: Option<&std::path::Path>) -> Option<String> {
     let default = name == "Untitled"
@@ -447,7 +447,7 @@ pub(crate) fn original_name(name: String) -> String {
 mod original_name_tests {
     #[test]
     fn a_saved_untitled_project_shows_its_files_name() {
-        let file = std::path::Path::new("/Users/someone/Movies/RC Edit.pmv");
+        let file = std::path::Path::new("/Users/someone/Movies/RC Edit.gsv");
         assert_eq!(super::shown_name("Untitled", Some(file)), "RC Edit");
         assert_eq!(super::shown_name("Untitled 3", Some(file)), "RC Edit");
         assert_eq!(super::shown_name("Untitled", None), "Untitled");

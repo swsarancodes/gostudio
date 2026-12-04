@@ -1,9 +1,9 @@
 //! Layer relations and cross-panel service requests, addressed only by id.
 use crate::view::{object, text};
 use crate::{Inspector, InspectorError, PropertyId, ServiceIntent};
-use pm_kernel::commands::layers::{LayerPatch, ParentChange};
-use pm_kernel::{Caller, LayerCommand, Request, SelectionCall};
-use pm_model::Value;
+use gs_kernel::commands::layers::{LayerPatch, ParentChange};
+use gs_kernel::{Caller, LayerCommand, Request, SelectionCall};
+use gs_model::Value;
 
 #[derive(Clone, Debug)]
 pub struct ParentPick {
@@ -37,7 +37,7 @@ impl Inspector {
             .snapshot
             .root()
             .ok_or(InspectorError::InvalidInput)?;
-        let loc = pm_kernel::model::find_layer(root, layer)
+        let loc = gs_kernel::model::find_layer(root, layer)
             .ok_or_else(|| InspectorError::MissingLayer(layer.into()))?;
         let mut request = object([
             ("op", op.into()),
@@ -64,11 +64,11 @@ impl Inspector {
         let locs = children
             .iter()
             .map(|child| {
-                pm_kernel::model::find_layer(root, child)
+                gs_kernel::model::find_layer(root, child)
                     .ok_or_else(|| InspectorError::MissingLayer(child.clone()))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let layers = pm_kernel::model::list_layers(root, None);
+        let layers = gs_kernel::model::list_layers(root, None);
         let mut out = Vec::new();
         'candidates: for info in layers {
             if info.kind == "audio" || children.contains(&info.id) {
@@ -95,10 +95,10 @@ impl Inspector {
             .snapshot
             .root()
             .ok_or(InspectorError::InvalidInput)?;
-        let loc = pm_kernel::model::find_layer(root, layer)
+        let loc = gs_kernel::model::find_layer(root, layer)
             .ok_or_else(|| InspectorError::MissingLayer(layer.into()))?;
         let mut out = Vec::new();
-        for info in pm_kernel::model::list_layers(root, None) {
+        for info in gs_kernel::model::list_layers(root, None) {
             if relation_at(
                 &mut self.mirror,
                 &loc,
@@ -115,7 +115,7 @@ impl Inspector {
     pub fn layer_name(&self, id: &str) -> Option<String> {
         let name = self.layer_node(id).ok()?.get("name")?;
         match name.kind() {
-            pm_model::NodeKind::String(s) => Some(s.to_string_lossy()),
+            gs_model::NodeKind::String(s) => Some(s.to_string_lossy()),
             _ => None,
         }
     }
@@ -206,11 +206,11 @@ impl Inspector {
             .root()
             .ok_or(InspectorError::InvalidInput)?;
         let comp =
-            pm_kernel::model::comp_node(root, pm_kernel::model::open_comp_id(root).as_deref())
+            gs_kernel::model::comp_node(root, gs_kernel::model::open_comp_id(root).as_deref())
                 .ok_or(InspectorError::InvalidInput)?;
-        let ids = pm_kernel::model::layers_of(comp)
+        let ids = gs_kernel::model::layers_of(comp)
             .filter(|layer| {
-                pm_kernel::model::group_ancestors(comp, layer)
+                gs_kernel::model::group_ancestors(comp, layer)
                     .iter()
                     .any(|g| g.get("id").map(|n| n.to_value()) == Some(group.into()))
             })
@@ -252,8 +252,8 @@ impl Inspector {
 /// A kernel relation question about the layer at `loc` (resolved once by the
 /// caller, not once per candidate).
 fn relation_at(
-    mirror: &mut pm_kernel::QueryMirror,
-    loc: &pm_kernel::model::LayerLoc,
+    mirror: &mut gs_kernel::QueryMirror,
+    loc: &gs_kernel::model::LayerLoc,
     op: &str,
     key: &str,
     value: Value,

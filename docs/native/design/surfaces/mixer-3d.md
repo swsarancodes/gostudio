@@ -5,7 +5,7 @@ Rows S097 S098. Grammar: [README](README.md) §1–5. Sources:
 `R/mixer/{levels,strips,level-control}.ts`. Timeline waveforms are not part of this
 file. 3D is in [3d-studio.md](3d-studio.md).
 
-Two new tokens, listed here for the pm-design lane:
+Two new tokens, listed here for the gs-design lane:
 
 | Token | Value | Role |
 |---|---|---|

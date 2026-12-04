@@ -7,9 +7,9 @@ use gpui::{
     ScrollDelta, ScrollWheelEvent, StatefulInteractiveElement as _, StyleRefinement, Styled,
     TestAppContext, VisualTestContext, Window, div, point, px, size,
 };
-use pm_builtins::{Builtins, Publication};
-use pm_kernel::{KernelActor, KernelConfig, KernelHandle, OpenSource};
-use pm_surface::{Commit, Op, Surface, kit::Component};
+use gs_builtins::{Builtins, Publication};
+use gs_kernel::{KernelActor, KernelConfig, KernelHandle, OpenSource};
+use gs_surface::{Commit, Op, Surface, kit::Component};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration, time::Instant};
 
@@ -63,21 +63,21 @@ pub(crate) fn rig(panel: &str, layers: usize) -> Rig {
 pub(crate) fn rig_project(panel: &str, project: &str) -> Rig {
     rig_source(
         panel,
-        OpenSource::Untitled(pm_model::json::parse(project).unwrap()),
+        OpenSource::Untitled(gs_model::json::parse(project).unwrap()),
     )
 }
 pub(crate) fn rig_source(panel: &str, source: OpenSource) -> Rig {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
     kernel.open(PROJECT, source).wait().unwrap().unwrap();
-    if let Ok(comp_id) = std::env::var("PM_PANEL_CAPTURE_COMP") {
+    if let Ok(comp_id) = std::env::var("GS_PANEL_CAPTURE_COMP") {
         let document = kernel.published(PROJECT).unwrap().snapshot.doc_id;
         kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::Call::OpenComposition { comp_id, document },
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::Call::OpenComposition { comp_id, document },
                 ),
             )
             .wait()
@@ -126,8 +126,8 @@ pub(crate) fn settle(cx: &mut TestAppContext, until: impl Fn(&mut TestAppContext
         std::thread::sleep(Duration::from_millis(1));
     }
 }
-pub(crate) fn tokens() -> pm_design::Tokens {
-    pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default())
+pub(crate) fn tokens() -> gs_design::Tokens {
+    gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default())
 }
 pub(crate) fn window(
     cx: &mut TestAppContext,
@@ -172,7 +172,7 @@ fn node_ops(id: u64, parent: u64, kind: &str, props: Value, events: &[&str]) -> 
                 .map(|e| {
                     (
                         (*e).to_owned(),
-                        pm_surface::Listener {
+                        gs_surface::Listener {
                             bubble: true,
                             ..Default::default()
                         },
@@ -427,8 +427,8 @@ fn the_kit_popover_consumes_dismissal_clicks_and_escape_refocuses_its_trigger(
     }
     ops.extend(node_ops(
         5, 1, "anchored",
-        json!({"id":"popover","data-pm-component":"popover-anchor","anchor":2,
-               "data-pm-dismiss-outside":true,"style":{"width":160,"height":40}}),
+        json!({"id":"popover","data-gs-component":"popover-anchor","anchor":2,
+               "data-gs-dismiss-outside":true,"style":{"width":160,"height":40}}),
         &["keydown"],
     ));
     ops.extend(node_ops(
@@ -487,7 +487,7 @@ fn every_kit_component_renders_a_real_element(cx: &mut TestAppContext) {
             "number-field" | "text-field" | "slider" => "input",
             _ => "div",
         };
-        let mut props = json!({"id":name,"data-pm-component":name,"label":name,"style":{"height":16,"width":20}});
+        let mut props = json!({"id":name,"data-gs-component":name,"label":name,"style":{"height":16,"width":20}});
         match name.as_str() {
             "number-field" => props["control"] = json!("number"),
             "text-field" => props["control"] = json!("text"),
@@ -498,17 +498,17 @@ fn every_kit_component_renders_a_real_element(cx: &mut TestAppContext) {
             "progress-row" => props["aria-valuenow"] = json!(0.5),
             "colour-well" => props["value"] = json!("#ff0000"),
             "viewer-gizmo" => {
-                props["metadata"] = json!({"pmKit":{"kind":"transform","position":{"x":4.,"y":5.}}})
+                props["metadata"] = json!({"gsKit":{"kind":"transform","position":{"x":4.,"y":5.}}})
             }
             "color-wheel" => {
                 props["value"] = json!([0.1, 0., -0.1]);
                 props["binding"] = json!("r+g+b");
-                props["metadata"] = json!({"pmKit":{"neutral":0.,"min":-1.,"max":1.}});
+                props["metadata"] = json!({"gsKit":{"neutral":0.,"min":-1.,"max":1.}});
             }
             "curve-editor" => {
                 props["value"] = json!([2., 0., 0., 1., 1.]);
                 props["binding"] = json!("curve");
-                props["metadata"] = json!({"pmKit":{"channel":1}});
+                props["metadata"] = json!({"gsKit":{"channel":1}});
             }
             "ease-curve" | "ease-thumbnail" => {
                 props["value"] = json!([0.42, 0., 0.58, 1.]);
@@ -516,12 +516,12 @@ fn every_kit_component_renders_a_real_element(cx: &mut TestAppContext) {
             "point-pad" => {
                 props["value"] = json!([10., -20.]);
                 props["binding"] = json!("x+y");
-                props["metadata"] = json!({"pmKit":{"minX":-100.,"maxX":100.,"minY":-100.,"maxY":100.}});
+                props["metadata"] = json!({"gsKit":{"minX":-100.,"maxX":100.,"minY":-100.,"maxY":100.}});
             }
             "gradient-bar" => {
                 props["value"] = json!(40.);
                 props["binding"] = json!("midpoint");
-                props["metadata"] = json!({"pmKit":{"start":"#000000","end":"#ffffff","min":1.,"max":99.}});
+                props["metadata"] = json!({"gsKit":{"start":"#000000","end":"#ffffff","min":1.,"max":99.}});
             }
             _ => {}
         }
@@ -569,7 +569,7 @@ fn cached_panel_does_not_rerender_for_a_parent_frame(cx: &mut TestAppContext) {
 /// past what was recorded renders, and the panel renders once the steps stop.
 #[gpui::test]
 fn a_wheel_step_moves_the_rows_without_rendering_the_panel(cx: &mut TestAppContext) {
-    wheel_steps(cx, pm_builtins::PROJECT_PANEL, true);
+    wheel_steps(cx, gs_builtins::PROJECT_PANEL, true);
 }
 /// Elsewhere a step draws the panel again (its hover and controls follow
 /// the content at once: PM-389, PM-390).
@@ -805,10 +805,10 @@ fn the_project_grid_hears_its_width_from_a_list_published_again(cx: &mut TestApp
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::Restore {
-                    project: pm_model::json::parse(&project("Renamed")).unwrap(),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::Restore {
+                    project: gs_model::json::parse(&project("Renamed")).unwrap(),
                     label: "Rename".into(),
                     expected_revision: published.revision(),
                     expected_document: published.snapshot.doc_id,
@@ -907,9 +907,9 @@ fn a_real_control_click_edits_the_document_and_undo_reverts(cx: &mut TestAppCont
     let name = id.unwrap();
     let at = bounds(&mut vcx, &name).center();
     // Every layer shows; the click hides the row's layer.
-    let visible = |kernel: &pm_kernel::KernelHandle| {
+    let visible = |kernel: &gs_kernel::KernelHandle| {
         let p = kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
             .iter()
             .all(|l| l.visible)
     };
@@ -920,9 +920,9 @@ fn a_real_control_click_edits_the_document_and_undo_reverts(cx: &mut TestAppCont
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -992,9 +992,9 @@ fn dragging_a_number_field_scrubs_as_one_undo_step(cx: &mut TestAppContext) {
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1045,9 +1045,9 @@ fn dragging_a_number_field_scrubs_as_one_undo_step(cx: &mut TestAppContext) {
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -1063,9 +1063,9 @@ fn right_click_cancels_a_number_scrub_without_undo_or_a_click(cx: &mut TestAppCo
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1133,9 +1133,9 @@ fn wheel_scrub_scenario(cx: &mut TestAppContext, animated: bool) {
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1203,27 +1203,27 @@ fn wheel_scrub_scenario(cx: &mut TestAppContext, animated: bool) {
     if animated {
         let p = rig.kernel.published(PROJECT).unwrap();
         let root = p.snapshot.root().unwrap();
-        let at = pm_kernel::model::find_layer(root, "l0").unwrap();
-        let layer = pm_kernel::model::layer_at(root, &at).unwrap().to_value();
+        let at = gs_kernel::model::find_layer(root, "l0").unwrap();
+        let layer = gs_kernel::model::layer_at(root, &at).unwrap().to_value();
         let keys = layer
             .get("p")
             .and_then(|p| p.get("opacity"))
             .and_then(|p| p.get("kf"))
-            .and_then(pm_model::Value::as_array)
+            .and_then(gs_model::Value::as_array)
             .unwrap();
         assert_eq!(keys.len(), 2, "scrubbing adds a key at the playhead");
         assert!(
             keys.iter()
-                .any(|k| k.get("t").and_then(pm_model::Value::as_f64) == Some(0.)
-                    && k.get("v").and_then(pm_model::Value::as_f64) == Some(expected))
+                .any(|k| k.get("t").and_then(gs_model::Value::as_f64) == Some(0.)
+                    && k.get("v").and_then(gs_model::Value::as_f64) == Some(expected))
         );
     }
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -1242,9 +1242,9 @@ fn a_cancelled_wheel_scrub_shows_the_number_it_started_from(cx: &mut TestAppCont
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1392,9 +1392,9 @@ fn timeline_value_drag_is_one_undo_and_click_opens_text(cx: &mut TestAppContext)
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -1420,9 +1420,9 @@ fn a_scrub_whose_release_is_lost_ends_on_the_next_move(cx: &mut TestAppContext) 
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1783,9 +1783,9 @@ fn focus_text_waits_for_the_text_row_of_its_own_layer(cx: &mut TestAppContext) {
         rig.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::SelectionCall::Layers {
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::SelectionCall::Layers {
                         ids: vec![id.into()],
                         add: false,
                     },
@@ -1844,7 +1844,7 @@ impl Render for SheetWindow {
 }
 #[gpui::test]
 fn a_reopened_sheet_shows_what_was_published_while_it_was_closed(cx: &mut TestAppContext) {
-    let wait = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+    let wait = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
         let deadline = Instant::now() + Duration::from_secs(20);
         while ticket.try_take().is_none() {
             assert!(Instant::now() < deadline, "export realm did not settle");
@@ -1904,7 +1904,7 @@ fn a_reopened_sheet_shows_what_was_published_while_it_was_closed(cx: &mut TestAp
 /// renders sends `export.cancel` (the sheet closed and the export ran on).
 #[gpui::test]
 fn cancel_reaches_the_app_after_export_without_them(cx: &mut TestAppContext) {
-    let wait = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+    let wait = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
         let deadline = Instant::now() + Duration::from_secs(20);
         while ticket.try_take().is_none() {
             assert!(Instant::now() < deadline, "export realm did not settle");
@@ -2013,37 +2013,37 @@ fn a_disabled_field_still_shows_its_value(cx: &mut TestAppContext) {
         2,
         1,
         "input",
-        json!({"id":"source","data-pm-component":"text-field","control":"text","label":"Source","value":"Cube","disabled":true}),
+        json!({"id":"source","data-gs-component":"text-field","control":"text","label":"Source","value":"Cube","disabled":true}),
         &[],
     ));
     ops.extend(node_ops(
         3,
         1,
         "input",
-        json!({"id":"depth","data-pm-component":"number-field","control":"number","label":"Depth","value":2.5,"unit":"px","disabled":true}),
+        json!({"id":"depth","data-gs-component":"number-field","control":"number","label":"Depth","value":2.5,"unit":"px","disabled":true}),
         &[],
     ));
     ops.extend(node_ops(
         4,
         1,
         "input",
-        json!({"id":"live","data-pm-component":"text-field","control":"text","label":"Live","value":"Editable"}),
+        json!({"id":"live","data-gs-component":"text-field","control":"text","label":"Live","value":"Editable"}),
         &[],
     ));
     // A locked colour: its well and its hex in one value slot.
-    ops.extend(node_ops(5, 1, "div", json!({"data-pm-slot":"value"}), &[]));
+    ops.extend(node_ops(5, 1, "div", json!({"data-gs-slot":"value"}), &[]));
     ops.extend(node_ops(
         6,
         5,
         "button",
-        json!({"id":"fill","data-pm-component":"colour-well","control":"colour","label":"Fill","value":"#6A6A70","disabled":true}),
+        json!({"id":"fill","data-gs-component":"colour-well","control":"colour","label":"Fill","value":"#6A6A70","disabled":true}),
         &[],
     ));
     ops.extend(node_ops(
         7,
         5,
         "input",
-        json!({"id":"hex","data-pm-component":"text-field","control":"text","label":"Fill Hex","value":"#6A6A70","disabled":true,"style":{"background":{"token":"colors.field"}}}),
+        json!({"id":"hex","data-gs-component":"text-field","control":"text","label":"Fill Hex","value":"#6A6A70","disabled":true,"style":{"background":{"token":"colors.field"}}}),
         &[],
     ));
     let (view, vcx) = window(cx, &rig, synthetic(&rig, ops), Default::default());
@@ -2087,7 +2087,7 @@ fn a_disabled_field_still_shows_its_value(cx: &mut TestAppContext) {
 
 /// Output settings with an offline-media notice above the pinned actions.
 fn export_footer(cx: &mut TestAppContext, offline: usize) -> [Bounds<Pixels>; 5] {
-    let wait = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+    let wait = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
         let deadline = Instant::now() + Duration::from_secs(20);
         while ticket.try_take().is_none() {
             assert!(Instant::now() < deadline, "export realm did not settle");
@@ -2166,7 +2166,7 @@ fn tab_reaches_kit_controls_and_skips_roving_segments(cx: &mut TestAppContext) {
             2 + i as u64,
             1,
             "button",
-            json!({"id":name,"data-pm-component":"toolbar-item","label":name,"tabIndex":tab,"style":{"width":20,"height":16}}),
+            json!({"id":name,"data-gs-component":"toolbar-item","label":name,"tabIndex":tab,"style":{"width":20,"height":16}}),
             &["click"],
         ));
     }
@@ -2195,7 +2195,7 @@ fn a_tabbed_panel_header_leaves_out_its_title(cx: &mut TestAppContext) {
         json!({"style":{"width":400,"height":200}}),
         &[],
     );
-    ops.extend(node_ops(2, 1, "div", json!({"data-pm-slot":"header"}), &[]));
+    ops.extend(node_ops(2, 1, "div", json!({"data-gs-slot":"header"}), &[]));
     // As a panel writes it: a styled text holding its words.
     ops.extend(node_ops(
         3,
@@ -2213,7 +2213,7 @@ fn a_tabbed_panel_header_leaves_out_its_title(cx: &mut TestAppContext) {
         5,
         2,
         "button",
-        json!({"id":"search","data-pm-component":"toolbar-item","label":"Search Media"}),
+        json!({"id":"search","data-gs-component":"toolbar-item","label":"Search Media"}),
         &["click"],
     ));
     let (view, vcx) = window(cx, &rig, synthetic(&rig, ops), Default::default());
@@ -2256,7 +2256,7 @@ fn a_tooltip_never_repeats_the_text_in_view(cx: &mut TestAppContext) {
         2,
         1,
         "div",
-        json!({"title":"Gaussian Blur","data-pm-component":"list-item","label":"Gaussian Blur"}),
+        json!({"title":"Gaussian Blur","data-gs-component":"list-item","label":"Gaussian Blur"}),
         &["click"],
     ));
     ops.extend(node_ops(3, 2, "text", json!({}), &[]));
@@ -2268,7 +2268,7 @@ fn a_tooltip_never_repeats_the_text_in_view(cx: &mut TestAppContext) {
         4,
         1,
         "button",
-        json!({"title":"Reset Effect","data-pm-component":"toolbar-item","label":"Reset Gaussian Blur","metadata":{"symbol":"arrow.counterclockwise"}}),
+        json!({"title":"Reset Effect","data-gs-component":"toolbar-item","label":"Reset Gaussian Blur","metadata":{"symbol":"arrow.counterclockwise"}}),
         &["click"],
     ));
     // A row's value well that opens a menu: its row says "Font", it shows
@@ -2277,14 +2277,14 @@ fn a_tooltip_never_repeats_the_text_in_view(cx: &mut TestAppContext) {
         5,
         1,
         "div",
-        json!({"data-pm-component":"inspector-row","label":"Font"}),
+        json!({"data-gs-component":"inspector-row","label":"Font"}),
         &[],
     ));
     ops.extend(node_ops(
         6,
         5,
         "button",
-        json!({"title":"Font","data-pm-component":"toolbar-item","label":"Font","aria-haspopup":"menu"}),
+        json!({"title":"Font","data-gs-component":"toolbar-item","label":"Font","aria-haspopup":"menu"}),
         &["click"],
     ));
     ops.extend(node_ops(7, 6, "text", json!({}), &[]));
@@ -2296,7 +2296,7 @@ fn a_tooltip_never_repeats_the_text_in_view(cx: &mut TestAppContext) {
         8,
         1,
         "button",
-        json!({"title":"More","data-pm-component":"toolbar-item","label":"More","aria-haspopup":"menu","metadata":{"symbol":"ellipsis"}}),
+        json!({"title":"More","data-gs-component":"toolbar-item","label":"More","aria-haspopup":"menu","metadata":{"symbol":"ellipsis"}}),
         &["click"],
     ));
     let (view, vcx) = window(cx, &rig, synthetic(&rig, ops), Default::default());
@@ -2326,7 +2326,7 @@ fn a_shown_tooltip_follows_its_nodes_title(cx: &mut TestAppContext) {
             2,
             1,
             "button",
-            json!({"title":title,"data-pm-component":"toolbar-item","label":title,
+            json!({"title":title,"data-gs-component":"toolbar-item","label":title,
                 "metadata":{"symbol":"chevron.right"}}),
             &["click"],
         ));
@@ -2365,14 +2365,14 @@ fn a_disclosure_press_shows_in_the_next_frame(cx: &mut TestAppContext) {
             2,
             1,
             "div",
-            json!({"data-pm-component":"disclosure-group","role":"group"}),
+            json!({"data-gs-component":"disclosure-group","role":"group"}),
             &[],
         ));
         ops.extend(node_ops(
             3,
             2,
             "button",
-            json!({"id":"heading","data-pm-component":"disclosure-button","aria-expanded":open,
+            json!({"id":"heading","data-gs-component":"disclosure-button","aria-expanded":open,
                 "label":"Transform","style":{"width":120,"height":20}}),
             &["click"],
         ));
@@ -2514,7 +2514,7 @@ fn viewer_repaints_through_reveal_without_a_new_panel_publication(cx: &mut TestA
 #[gpui::test]
 fn render_queue_keyboard_focus_reveals_inline_actions(cx: &mut TestAppContext) {
     let rig = rig("export", 1);
-    let wait = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+    let wait = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
         let deadline = Instant::now() + Duration::from_secs(20);
         while ticket.try_take().is_none() {
             assert!(Instant::now() < deadline, "export realm did not settle");
@@ -2589,7 +2589,7 @@ fn a_rail_is_as_wide_as_its_widest_name_in_a_narrow_dock(cx: &mut TestAppContext
             2,
             1,
             "div",
-            json!({"id":"rail","data-pm-component":"list","label":"Categories",
+            json!({"id":"rail","data-gs-component":"list","label":"Categories",
                 "metadata":{"fitsLabels":labels,"fitsInsetToken":"metrics.gap"},
                 "style":{"flexGrow":0,"flexShrink":0,"minWidth":20,
                     "paddingLeft":8,"paddingRight":8,"fontSize":{"token":"typography.body"}}}),
@@ -2650,7 +2650,7 @@ fn a_header_alone_in_its_row_takes_the_rows_width(cx: &mut TestAppContext) {
         2,
         1,
         "div",
-        json!({"id":"bar","data-pm-slot":"header","style":{"display":"flex","flexDirection":"row","height":28}}),
+        json!({"id":"bar","data-gs-slot":"header","style":{"display":"flex","flexDirection":"row","height":28}}),
         &[],
     ));
     ops.extend(node_ops(3, 2, "div", group("lead", false), &[]));
@@ -2864,9 +2864,9 @@ fn easing_selection_and_preset_preserve_height_and_body_offset(cx: &mut TestAppC
         rig.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::SelectionCall::Keys(ids.into_iter().map(str::to_owned).collect()),
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::SelectionCall::Keys(ids.into_iter().map(str::to_owned).collect()),
                 ),
             )
             .wait()
@@ -2930,7 +2930,7 @@ fn easing_local_scrub_commits_or_reverts_on_right_click(cx: &mut TestAppContext)
             &[],
         );
         let mut props = json!({
-            "id":"local-scrub","label":"Local scrub","data-pm-component":if curve {"ease-curve"} else {"number-field"},
+            "id":"local-scrub","label":"Local scrub","data-gs-component":if curve {"ease-curve"} else {"number-field"},
             "control":if curve {"ease-curve"} else {"number"},"binding":"local","value":value,
             "metadata":{"commitOnRelease":true},
             "style":{"width":200,"height":if curve {200} else {30}}
@@ -2965,7 +2965,7 @@ fn easing_local_scrub_commits_or_reverts_on_right_click(cx: &mut TestAppContext)
                 b.origin + point(inset, inset),
                 size(b.size.width - inset * 2., b.size.height - inset * 2.),
             );
-            pm_shell::ease::Graph::new(area, pm_shell::ease::range(&[0., 0., 1., 1.]))
+            gs_shell::ease::Graph::new(area, gs_shell::ease::range(&[0., 0., 1., 1.]))
                 .to_point((0., 0.))
         } else {
             b.center()
@@ -3043,9 +3043,9 @@ fn easing_handle_release_is_one_real_undo_step(cx: &mut TestAppContext) {
     r.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Keys(vec!["k0".into()]),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Keys(vec!["k0".into()]),
             ),
         )
         .wait()
@@ -3101,13 +3101,13 @@ fn easing_handle_release_is_one_real_undo_step(cx: &mut TestAppContext) {
         b.origin + point(inset, inset),
         size(b.size.width - inset * 2., b.size.height - inset * 2.),
     );
-    let range = pm_shell::ease::range(&initial);
-    let graph = pm_shell::ease::Graph::new(area, range);
+    let range = gs_shell::ease::range(&initial);
+    let graph = gs_shell::ease::Graph::new(area, range);
     let at = graph.to_point((initial[0], initial[1]));
     let end = at + point(px(40.), px(-20.));
     let here = graph.to_value(end);
     let pressed = graph.to_value(at);
-    let expected = pm_shell::ease::place(
+    let expected = gs_shell::ease::place(
         (
             initial[0] + here.0 - pressed.0,
             initial[1] + here.1 - pressed.1,
@@ -3141,7 +3141,7 @@ fn easing_handle_release_is_one_real_undo_step(cx: &mut TestAppContext) {
             "gesture delivery failed: {error:?}; events: {log:?}"
         );
         let p = r.kernel.published(PROJECT).unwrap();
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
         let key = index.key("k0").unwrap().2.stored.to_value();
         let influence = key
             .get("outEase")
@@ -3160,9 +3160,9 @@ fn easing_handle_release_is_one_real_undo_step(cx: &mut TestAppContext) {
     r.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -3201,7 +3201,7 @@ fn project_virtual_page_keeps_rows_and_offset_after_refresh(cx: &mut TestAppCont
             }
         }
         let mut p = synthetic(&rig, ops);
-        p.panel = pm_builtins::PROJECT_PANEL.into();
+        p.panel = gs_builtins::PROJECT_PANEL.into();
         p
     };
     let surface = page();
@@ -3312,7 +3312,7 @@ fn project_inline_rename_uses_text_geometry(cx: &mut TestAppContext) {
     let rig = rig("viewer", 1);
     let _ = publication(&rig);
     let mut ops = node_ops(1, 0, "div", json!({}), &[]);
-    ops.extend(node_ops(2, 1, "input", json!({"data-pm-component":"text-field","control":"text","value":"Main 2","metadata":{"inlineRename":true}}), &[]));
+    ops.extend(node_ops(2, 1, "input", json!({"data-gs-component":"text-field","control":"text","value":"Main 2","metadata":{"inlineRename":true}}), &[]));
     let (view, vcx) = window(cx, &rig, synthetic(&rig, ops), Default::default());
     vcx.run_until_parked();
     view.read_with(&vcx, |v, _| {
@@ -3341,9 +3341,9 @@ fn select_overlap_layer(rig: &Rig) -> Publication {
     rig.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -3593,7 +3593,7 @@ fn conversation_page(rig: &Rig, rows: usize, tick: usize) -> Publication {
 fn streaming_conversation_never_paints_empty() {
     use gpui::HeadlessAppContext;
 
-    let capture = std::env::var_os("PM_AGENT_TRANSCRIPT_CAPTURE").map(std::path::PathBuf::from);
+    let capture = std::env::var_os("GS_AGENT_TRANSCRIPT_CAPTURE").map(std::path::PathBuf::from);
     if let Some(dir) = &capture {
         std::fs::create_dir_all(dir).unwrap();
     }
@@ -3797,9 +3797,9 @@ fn a_selection_change_publishes_only_the_panels_it_changes() {
             rig.kernel
                 .call(
                     PROJECT,
-                    pm_kernel::Request::new(
-                        pm_kernel::Caller::native(),
-                        pm_kernel::SelectionCall::Layers {
+                    gs_kernel::Request::new(
+                        gs_kernel::Caller::native(),
+                        gs_kernel::SelectionCall::Layers {
                             ids: vec![layer.into()],
                             add: false,
                         },
@@ -3838,9 +3838,9 @@ fn a_retheme_while_a_tree_compiles_shows_that_tree(cx: &mut TestAppContext) {
         rig.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::SelectionCall::Layers {
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::SelectionCall::Layers {
                         ids: vec![layer.into()],
                         add: false,
                     },
@@ -3869,7 +3869,7 @@ fn a_retheme_while_a_tree_compiles_shows_that_tree(cx: &mut TestAppContext) {
     view.update(&mut vcx, |v, cx| {
         v.publish(b, cx);
         v.retheme(
-            pm_design::Tokens::new(pm_design::Scheme::Light, Default::default()),
+            gs_design::Tokens::new(gs_design::Scheme::Light, Default::default()),
             cx,
         );
     });

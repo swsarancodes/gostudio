@@ -4,8 +4,8 @@
 //! file panel or a sheet (which waits unanswered in the background), quit or
 //! close a window are refused, each naming the agent tool that does that job.
 use crate::layer_commands::Plan;
-use pm_kernel::Published;
-use pm_kernel::commands::comps::{CompCommand, NewComp};
+use gs_kernel::Published;
+use gs_kernel::commands::comps::{CompCommand, NewComp};
 use serde_json::{Value, json};
 
 /// Commands only the agent runs (a person has the same through a key, a
@@ -107,7 +107,7 @@ pub fn list(
     checked: &std::collections::BTreeSet<String>,
     query: &str,
 ) -> Value {
-    let table = pm_shell::keymap::current();
+    let table = gs_shell::keymap::current();
     let query = query.trim().to_lowercase();
     let mut rows: Vec<Value> = crate::shortcuts::commands(&table)
         .into_iter()
@@ -116,7 +116,7 @@ pub fn list(
             let keys: Vec<String> = table
                 .iter()
                 .filter(|b| b.command == command && b.args == args)
-                .map(|b| pm_shell::menu::glyphs(&b.chord))
+                .map(|b| gs_shell::menu::glyphs(&b.chord))
                 .collect();
             json!({"command": command, "args": args, "label": label, "menu": menu, "keys": keys,
                 "enabled": !disabled.contains(&command), "checked": checked.contains(&command)})
@@ -151,7 +151,7 @@ pub fn check(command: &str, disabled: &std::collections::BTreeSet<String>) -> Re
     }
     let known = AGENT.iter().any(|(c, ..)| *c == command)
         || command == "shortcuts"
-        || crate::shortcuts::commands(&pm_shell::keymap::current())
+        || crate::shortcuts::commands(&gs_shell::keymap::current())
             .iter()
             .any(|(_, _, _, c, _)| c == command);
     if !known {
@@ -170,7 +170,7 @@ pub fn check(command: &str, disabled: &std::collections::BTreeSet<String>) -> Re
 /// Interpret Footage for an agent: `args` [assetId, members], each member
 /// set as the sheet sets it (null: Automatic), the whole object null: every
 /// member Automatic. Refused in a sentence when the asset is not a video or
-/// image or a member is not one pm-media reads.
+/// image or a member is not one gs-media reads.
 pub fn interpret(args: &[Value], published: &Published) -> Result<Plan, String> {
     let asset = args
         .first()
@@ -194,7 +194,7 @@ pub fn interpret(args: &[Value], published: &Published) -> Result<Plan, String> 
     } else {
         let stored = record
             .get("interpret")
-            .map(|i| pm_model::json::to_canonical_string(&i.to_value()))
+            .map(|i| gs_model::json::to_canonical_string(&i.to_value()))
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|v| v.as_object().cloned())
             .unwrap_or_default();
@@ -209,17 +209,17 @@ pub fn interpret(args: &[Value], published: &Published) -> Result<Plan, String> 
         merged
     };
     let (_, issues) =
-        pm_media::interpret::Interpretation::from_json(&Value::Object(merged.clone()));
+        gs_media::interpret::Interpretation::from_json(&Value::Object(merged.clone()));
     if let Some(issue) = issues.first() {
         return Err(format!("{}: {}.", issue.member, issue.message));
     }
     merged.retain(|_, v| !v.is_null());
     let interpret = (!merged.is_empty())
-        .then(|| pm_model::json::parse(&Value::Object(merged).to_string()).expect("JSON"));
+        .then(|| gs_model::json::parse(&Value::Object(merged).to_string()).expect("JSON"));
     Ok(Plan {
         label: "Interpret Footage".into(),
         commands: vec![
-            pm_kernel::MediaCommand::SetInterpretation {
+            gs_kernel::MediaCommand::SetInterpretation {
                 asset_id: asset.to_owned(),
                 interpret,
             }
@@ -268,7 +268,7 @@ pub fn plan(name: &str, args: &[Value], published: &Published, time: f64) -> Opt
             ))
         }
         "composition.new" => {
-            let comp_id = pm_kernel::new_id("C");
+            let comp_id = gs_kernel::new_id("C");
             Some(Plan {
                 label: "New Composition".into(),
                 commands: vec![
@@ -300,7 +300,7 @@ mod tests {
     use crate::parity_tests::{Desk, project};
 
     /// The agent interprets footage as the sheet does: members set, one set
-    /// back to Automatic, all set back; a member pm-media does not read and
+    /// back to Automatic, all set back; a member gs-media does not read and
     /// an asset that is not footage are refused in a sentence.
     #[test]
     fn an_agent_interprets_footage_as_the_sheet_does() {
@@ -320,7 +320,7 @@ mod tests {
         };
         let stored = || {
             let doc: Value =
-                serde_json::from_str(&pm_model::json::to_canonical_string(&desk.document()))
+                serde_json::from_str(&gs_model::json::to_canonical_string(&desk.document()))
                     .unwrap();
             doc["assets"]["clip"]["interpret"].clone()
         };
@@ -344,7 +344,7 @@ mod tests {
     /// only commands that are not edits (windows, the app) have none.
     #[test]
     fn every_person_reachable_command_has_an_agent_route() {
-        let table = pm_shell::keymap::current();
+        let table = gs_shell::keymap::current();
         let mut missing = vec![];
         let mut not_edits = vec![];
         for (_, _, _, command, _) in crate::shortcuts::commands(&table) {
@@ -477,14 +477,14 @@ mod tests {
         let work = |d: &Desk| {
             let p = d.published();
             let root = p.snapshot.root().unwrap();
-            let open = pm_kernel::model::open_comp_id(root);
-            pm_kernel::model::comp_node(root, open.as_deref())
+            let open = gs_kernel::model::open_comp_id(root);
+            gs_kernel::model::comp_node(root, open.as_deref())
                 .unwrap()
                 .get("work")
                 .unwrap()
                 .to_value()
         };
-        assert_eq!(pm_model::json::to_canonical_string(&work(&desk)), "[1,3]");
+        assert_eq!(gs_model::json::to_canonical_string(&work(&desk)), "[1,3]");
         desk.select(&["a"]);
         run("precompose.selection", json!([{"name": "Agent Pre-comp"}]));
         let names: Vec<_> = desk.layers().into_iter().map(|l| l.kind).collect();
@@ -501,6 +501,6 @@ mod tests {
         );
         let p = desk.published();
         let comps = p.snapshot.root().unwrap().get("comps").unwrap().to_value();
-        assert!(pm_model::json::to_canonical_string(&comps).contains("Agent Comp"));
+        assert!(gs_model::json::to_canonical_string(&comps).contains("Agent Comp"));
     }
 }

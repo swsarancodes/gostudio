@@ -1,4 +1,4 @@
-use pm_runtime_v8::*;
+use gs_runtime_v8::*;
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -136,8 +136,8 @@ fn until(mut f: impl FnMut() -> bool) {
 }
 fn executable() -> std::path::PathBuf {
     // Verification may run freshly signed private copies of both executables.
-    std::env::var_os("PM_STORE_HELPER")
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_pm-store-helper").into())
+    std::env::var_os("GS_STORE_HELPER")
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_gs-store-helper").into())
         .into()
 }
 #[test]
@@ -235,7 +235,7 @@ fn helper_stop_and_spawn_failure_complete_tickets() {
     h.close();
     assert!(wait(hung).is_err());
     assert!(wait(queued).is_err());
-    let bad = StorePool::new("/nonexistent/pm-helper", "bad-window", config)
+    let bad = StorePool::new("/nonexistent/gs-helper", "bad-window", config)
         .unwrap()
         .helper("x")
         .unwrap();
@@ -259,7 +259,7 @@ impl StoreSandbox for FatalSandbox {
 }
 #[test]
 fn fatal_oom_child() {
-    if std::env::var_os("PM_STORE_FATAL_TEST").is_some() {
+    if std::env::var_os("GS_STORE_FATAL_TEST").is_some() {
         let _ = run_store_helper(&FatalSandbox);
         panic!("fatal helper returned");
     }
@@ -276,7 +276,7 @@ fn forced_fatal_oom_only_kills_the_confined_helper() {
     wait(sibling.eval("globalThis.answer=91").unwrap()).unwrap();
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "fatal_oom_child", "--nocapture"])
-        .env("PM_STORE_FATAL_TEST", "1")
+        .env("GS_STORE_FATAL_TEST", "1")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
@@ -371,9 +371,9 @@ impl StoreSandbox for ProbeSandbox {
 }
 #[test]
 fn confinement_child() {
-    if std::env::var_os("PM_STORE_CONFINEMENT_TEST").is_some() {
-        let root = std::path::PathBuf::from(std::env::var_os("PM_STORE_PROBE_ROOT").unwrap());
-        let address = std::env::var("PM_STORE_PROBE_ADDRESS")
+    if std::env::var_os("GS_STORE_CONFINEMENT_TEST").is_some() {
+        let root = std::path::PathBuf::from(std::env::var_os("GS_STORE_PROBE_ROOT").unwrap());
+        let address = std::env::var("GS_STORE_PROBE_ADDRESS")
             .unwrap()
             .parse()
             .unwrap();
@@ -401,7 +401,7 @@ fn confinement_child() {
 #[test]
 fn platform_confinement_denies_files_network_and_spawn_and_preserves_jit() {
     let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
-        "pm-runtime-denial-{}-{}",
+        "gs-runtime-denial-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -413,10 +413,10 @@ fn platform_confinement_denies_files_network_and_spawn_and_preserves_jit() {
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "confinement_child", "--nocapture"])
-        .env("PM_STORE_CONFINEMENT_TEST", "1")
-        .env("PM_STORE_PROBE_ROOT", &root)
+        .env("GS_STORE_CONFINEMENT_TEST", "1")
+        .env("GS_STORE_PROBE_ROOT", &root)
         .env(
-            "PM_STORE_PROBE_ADDRESS",
+            "GS_STORE_PROBE_ADDRESS",
             listener.local_addr().unwrap().to_string(),
         )
         .stdin(std::process::Stdio::piped())

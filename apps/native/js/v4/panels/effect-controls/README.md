@@ -12,13 +12,13 @@ complete VoiceOver/visual acceptance claim.
 parameter bindings, renders JSX into six native operations, and disposes the
 surface, subscription and bindings. The app supplies the native menu/focus/
 announcement services and `Tokens.metrics.row`; the view contains no visual
-number literals. `powermove/ui` has not yet switched to the new kit entry, so this
+number literals. `gostudio/ui` has not yet switched to the new kit entry, so this
 panel imports that public kit's existing source entry explicitly. No changes were
 made to the surface crate or v4 runtime/UI sources.
 
 ## Production worker integration
 
-The thin `pm_panel_inspector::v4_effects::EffectsPanel` adapter is compiled into the real
+The thin `gs_panel_inspector::v4_effects::EffectsPanel` adapter is compiled into the real
 model crate. It owns only presentation metadata, a structural row index and the
 visible range. The app retains the existing `Inspector` and shared app-owned
 `EffectClipboard` across remounts. The adapter never owns a writable document,
@@ -77,7 +77,7 @@ and the Project/Effect Controls tab placement.
 | §4 Interactions | Actual-model selection, nested retention/outside clear, checkbox, reset/remove, add/menu intents, copy/paste, reorder/drop, diamond and animation removal; parameters preserve exact values and original handles | Native menus, controls, custom parameter widgets/pickers and complete expression UI (G1/G5/G6) |
 | §5 Keyboard/focus | Up/Down/Shift, focused-effect Option arrows, copy/paste/delete, disclosure, Space, Return and Escape handlers; one list Tab stop, separate parameter stops; offscreen focus/reveal request | Native before-global routing, actual traversal/restore and first-entry focus design (G2, T1) |
 | §6 VoiceOver | Real AccessKit assertions: panel/list/row roles, selected state, checkbox state, numeric value/units, names; full AX tree stored in every golden | AXRowCount/multiselect/custom actions, keyframe spoken-state mapping, native announcements and virtual navigation (G4) |
-| §7 Appearance | pm-design token references; contrast header edges; reduced-motion declaration | Complete native token recipes/motion and design review (G3/G5) |
+| §7 Appearance | gs-design token references; contrast header edges; reduced-motion declaration | Complete native token recipes/motion and design review (G3/G5) |
 | §8 Copy | Exact specified copy; browser reference says `Effects` under the Owner decision; no web export added | Missing-error/announcement cases require T2/T3 |
 | §9 Don't | No nested value column, switch, disclosure-on-selection, effects-in-Properties, source deletion or replacement of existing consumers | Native rendering still must prove this visually |
 
@@ -125,7 +125,7 @@ visible-row navigation; the snapshots alone do not prove frame-time performance.
   is not claimed. NSMenu grouping/recents and OS drag data are platform services.
 - **G6 — Remaining inherited inspector controls.** The kit entry currently has
   number/text/checkbox/colour/choice controls. Parameters are laid out as v1's
-  `parameterLayout` did (`pm_panel_inspector::param_layout`): `…X`/`…Y` pairs are
+  `parameterLayout` did (`gs_panel_inspector::param_layout`): `…X`/`…Y` pairs are
   one point row, start/end colours get a gradient bar row, rarely used ones sit
   under a More row, Amount/Mix last. A point pad and a draggable ramp midpoint,
   fill/font/custom widgets,
@@ -176,7 +176,7 @@ From the repository (Bun 1.4.4, Rust 1.96.1, gitleaks available):
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
+cd /workspace/gostudio
 apps/native/js/v4/panels/effect-controls/check.sh
 ```
 

@@ -1,7 +1,7 @@
 //! Tagged behaviors: threads.ts:139–239; spatial.ts:828–865,971–1061,
 //! 1702–1738,1762–1975; QuestionCard.svelte:17–45; ToolActivity.svelte:22–62.
-use pm_agents::{Access, ApprovalMode, Provider, persistence::Store};
-use pm_panel_agentpanel::{
+use gs_agents::{Access, ApprovalMode, Provider, persistence::Store};
+use gs_panel_agentpanel::{
     Error,
     activity::{Rows, Trace},
     composer::Attachment,
@@ -78,7 +78,7 @@ fn persisted_thread_without_access_starts_on_auto() {
         "agentThreads.p".into(),
         json!({
             "version": 1, "activeId": "old", "threads": [
-                pm_agents::persistence::new_thread("old", 0)
+                gs_agents::persistence::new_thread("old", 0)
             ]
         }),
     );
@@ -841,7 +841,7 @@ fn effect_tokens_cannot_collide_between_project_models() {
 }
 #[test]
 fn activity_groups_keep_chronology_and_mixed_failures_semantic() {
-    use pm_panel_agentpanel::activity::{GroupIndex, GroupKind, WorkStatus};
+    use gs_panel_agentpanel::activity::{GroupIndex, GroupKind, WorkStatus};
     let mut rows = Rows::default();
     for (id, value) in [
         ("a", json!({"kind":"text","text":"before"})),
@@ -867,7 +867,7 @@ fn activity_groups_keep_chronology_and_mixed_failures_semantic() {
 
 #[test]
 fn nested_archived_trace_is_windowed_by_step_even_with_replayed_ids() {
-    use pm_panel_agentpanel::activity::TranscriptIndex;
+    use gs_panel_agentpanel::activity::TranscriptIndex;
     let mut messages = Rows::default();
     messages.upsert("message-0".into(),json!({"role":"trace","steps":(0..60_001).map(|i|json!({"id":"replayed","kind":"tool","output":i})).collect::<Vec<_>>()})).unwrap();
     let index = TranscriptIndex::build(&messages);
@@ -990,10 +990,10 @@ fn result_artifact_references_survive_keep_followup_and_restart() {
 }
 #[test]
 fn media_nonfinal_outcomes_keep_truthful_status_and_full_original_output() {
-    use pm_panel_agentpanel::activity::media_outcome;
+    use gs_panel_agentpanel::activity::media_outcome;
     assert_eq!(
         media_outcome(
-            "mcp__pm__transcribe_media",
+            "mcp__gs__transcribe_media",
             &json!("Error: {\"status\":\"model-required\"}")
         ),
         Some(json!({"state":"needs-model"}))
@@ -1002,7 +1002,7 @@ fn media_nonfinal_outcomes_keep_truthful_status_and_full_original_output() {
     // prefixes the server); a running caption job is not a transcription.
     assert_eq!(
         media_outcome(
-            "mcp__powermove__generate_captions",
+            "mcp__gostudio__generate_captions",
             &json!("{\"status\":\"model-required\",\"message\":\"No speech model\"}")
         ),
         Some(json!({"state":"needs-model"}))
@@ -1028,7 +1028,7 @@ fn media_nonfinal_outcomes_keep_truthful_status_and_full_original_output() {
         )
         .is_none()
     );
-    // Aero's grouped tools: look transcribe and edit captions answer the
+    // goStudio Agent's grouped tools: look transcribe and edit captions answer the
     // same way; any other look or edit output is left alone.
     for tool in ["look", "edit"] {
         assert_eq!(
@@ -1052,7 +1052,7 @@ fn media_nonfinal_outcomes_keep_truthful_status_and_full_original_output() {
     assert_eq!(trace.rows.get("x").unwrap().value["status"], "done");
     assert_eq!(trace.rows.get("x").unwrap().value["outcome"], "needs-model");
 }
-/// Aero names the Powermove tool a grouped call ran once it knows it: the
+/// goStudio Agent names the goStudio tool a grouped call ran once it knows it: the
 /// row takes that name and label (PM-763).
 #[test]
 fn a_later_tool_start_renames_the_call() {
@@ -1064,7 +1064,7 @@ fn a_later_tool_start_renames_the_call() {
 }
 #[test]
 fn single_choice_can_be_toggled_off_and_typed_answer_is_combined() {
-    use pm_panel_agentpanel::questions::QuestionDraft;
+    use gs_panel_agentpanel::questions::QuestionDraft;
     let step = json!({"status":"open","transport":"reply","questions":[{"id":"q","multiSelect":false,"allowOther":true,"options":[{"label":"A"},{"label":"B"}]}]});
     let mut draft = QuestionDraft::default();
     draft.choose(&step, "q", "A").unwrap();
@@ -1358,7 +1358,7 @@ fn a_saved_claude_default_is_not_a_picker_row_while_discovery_is_pending() {
         ..Default::default()
     };
     p.set_catalog("t", catalog.clone()).unwrap();
-    let window = pm_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
+    let window = gs_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
     let pending = window.snapshot(&p, 0..0, 3).unwrap();
     assert_eq!(pending["settings"]["model"], "");
     assert_eq!(pending["catalog"]["models"], json!([]));
@@ -1603,7 +1603,7 @@ fn citations_survive_save_reopen_and_send_structured_context() {
 }
 #[test]
 fn invalid_citation_does_not_replace_existing_draft_context() {
-    let mut draft = pm_panel_agentpanel::composer::Draft::default();
+    let mut draft = gs_panel_agentpanel::composer::Draft::default();
     let valid = vec![json!({"messageId":"m","text":"😀","start":0,"end":2,"comment":""})];
     draft.set_citations(valid.clone()).unwrap();
     assert!(draft.sendable());
@@ -1619,7 +1619,7 @@ fn invalid_citation_does_not_replace_existing_draft_context() {
 
 #[test]
 fn undoing_composer_typing_keeps_reference_chips() {
-    let mut draft = pm_panel_agentpanel::composer::Draft::default();
+    let mut draft = gs_panel_agentpanel::composer::Draft::default();
     draft.insert_text("before", 1, false);
     let quote = vec![json!({"messageId":"m","text":"quote","start":0,"end":5,"comment":"Explain"})];
     draft.set_citations(quote.clone()).unwrap();
@@ -1663,7 +1663,7 @@ fn quotes_from_live_replies_keep_a_resolvable_source_after_finishing_and_reopeni
         .as_str()
         .unwrap();
     assert!(source.starts_with("history:"));
-    let window = pm_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
+    let window = gs_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
     let snapshot = window
         .snapshot(&p, 0..window.count(&p).unwrap(), 33)
         .unwrap();
@@ -1702,7 +1702,7 @@ fn steering_with_a_live_quote_sends_its_archived_source_id() {
 #[test]
 fn an_archived_rollback_notice_stays_out_of_the_conversation() {
     let mut store = Memory::default();
-    let mut thread = pm_agents::persistence::new_thread("t", 0);
+    let mut thread = gs_agents::persistence::new_thread("t", 0);
     thread["conversation"] = json!([
         {"role":"user","text":"Change the rectangle"},
         {"role":"assistant","text":"The rectangle is orange."},
@@ -1713,7 +1713,7 @@ fn an_archived_rollback_notice_stays_out_of_the_conversation() {
         json!({"version":1,"activeId":"t","threads":[thread]}),
     );
     let p = Panel::load(&mut store, "p", "t", 1).unwrap();
-    let window = pm_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
+    let window = gs_panel_agentpanel::v4::Window::new(&p, "t").unwrap();
     assert_eq!(window.count(&p).unwrap(), 2);
     let snapshot = window.snapshot(&p, 0..2, 2).unwrap();
     assert_eq!(snapshot["rows"]["items"][1]["value"]["text"], "The rectangle is orange.");
@@ -1885,14 +1885,14 @@ fn subthreads_preserve_parent_drafts_target_live_children_and_start_new_turns_wh
     assert_eq!(restored.raw_archive()["threads"][0]["parentId"], "t");
 }
 
-fn settle_turn(p: &mut Panel, result: pm_agents::RunResult) {
+fn settle_turn(p: &mut Panel, result: gs_agents::RunResult) {
     p.provider_event(
         &mut Memory::default(),
         "t",
-        &pm_agents::history::Receipt {
+        &gs_agents::history::Receipt {
             source: "run1".into(),
             sequence: 2,
-            event: pm_agents::Event::Completed {
+            event: gs_agents::Event::Completed {
                 run: "run1".into(),
                 result,
             },
@@ -1906,7 +1906,7 @@ fn settle_turn(p: &mut Panel, result: pm_agents::RunResult) {
 fn stopped_turn_before_text_has_no_assistant_reply() {
     let mut p = panel();
     start(&mut p);
-    settle_turn(&mut p, pm_agents::RunResult::failure("The run was stopped.", true));
+    settle_turn(&mut p, gs_agents::RunResult::failure("The run was stopped.", true));
     assert_eq!(p.session("t").unwrap().conversation.len(), 1);
 }
 
@@ -1915,7 +1915,7 @@ fn stopped_turn_after_text_keeps_only_the_streamed_reply() {
     let mut p = panel();
     start(&mut p);
     event(&mut p, 1, json!({"kind":"answer","text":"I found the opening shot."}));
-    settle_turn(&mut p, pm_agents::RunResult::failure("The run was stopped.", true));
+    settle_turn(&mut p, gs_agents::RunResult::failure("The run was stopped.", true));
     let conversation = &p.session("t").unwrap().conversation;
     assert_eq!(conversation.len(), 2);
     let reply = &conversation.last().unwrap().value;
@@ -1930,7 +1930,7 @@ fn stopped_turn_after_text_keeps_only_the_streamed_reply() {
 fn empty_finished_turn_has_no_assistant_reply() {
     let mut p = panel();
     start(&mut p);
-    settle_turn(&mut p, pm_agents::RunResult::success(String::new(), Access::Editor));
+    settle_turn(&mut p, gs_agents::RunResult::success(String::new(), Access::Editor));
     assert_eq!(p.session("t").unwrap().conversation.len(), 1);
 }
 
@@ -1938,7 +1938,7 @@ fn empty_finished_turn_has_no_assistant_reply() {
 fn failed_turn_keeps_the_actionable_error() {
     let mut p = panel();
     start(&mut p);
-    settle_turn(&mut p, pm_agents::RunResult::failure("Sign in to continue.", false));
+    settle_turn(&mut p, gs_agents::RunResult::failure("Sign in to continue.", false));
     let conversation = &p.session("t").unwrap().conversation;
     assert_eq!(conversation.len(), 2);
     let error = &conversation.last().unwrap().value;
@@ -1953,10 +1953,10 @@ fn unexpected_runtime_exit_keeps_an_error() {
     p.provider_event(
         &mut Memory::default(),
         "t",
-        &pm_agents::history::Receipt {
+        &gs_agents::history::Receipt {
             source: "run1".into(),
             sequence: 1,
-            event: pm_agents::Event::Stopped("Agent runtime stopped.".into()),
+            event: gs_agents::Event::Stopped("Agent runtime stopped.".into()),
         },
         11,
     )

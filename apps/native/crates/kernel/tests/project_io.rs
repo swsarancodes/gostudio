@@ -3,15 +3,15 @@
 mod common;
 
 use common::*;
-use pm_kernel::project_io::save::{SaveLayout, VerifyLevel, WriteFault};
-use pm_kernel::project_io::{
+use gs_kernel::project_io::save::{SaveLayout, VerifyLevel, WriteFault};
+use gs_kernel::project_io::{
     BackupPolicy, MediaEntry, MediaSource, OpenOptions, SaveOptions, SaveTarget, list_backups,
     open_project,
 };
-use pm_kernel::{Command, DocumentStore, Origin, ProjectIoError};
-use pm_model::canonical::{canonical_project, project_of};
-use pm_model::container::{ContainerFormat, ReadOptions, read_container};
-use pm_model::json::{Value, parse, to_canonical_string};
+use gs_kernel::{Command, DocumentStore, Origin, ProjectIoError};
+use gs_model::canonical::{canonical_project, project_of};
+use gs_model::container::{ContainerFormat, ReadOptions, read_container};
+use gs_model::json::{Value, parse, to_canonical_string};
 
 fn canonical_of_file(path: &std::path::Path) -> Value {
     let file = std::fs::File::open(path).unwrap();
@@ -21,7 +21,7 @@ fn canonical_of_file(path: &std::path::Path) -> Value {
 
 /// `project` as V2 opens a file written by the old app: a v1 video asset
 /// keeps the video reading v1 showed with `videoColor: "electron"`. Every
-/// video asset of a PMV3 or JSON file is a v1 one; in a PMV4 file, one with
+/// video asset of a GSV3 or JSON file is a v1 one; in a GSV4 file, one with
 /// no `timing` and no Interpret Footage choice.
 fn as_opened(project: &Value, legacy_container: bool) -> Value {
     let mut project = project.clone();
@@ -49,7 +49,7 @@ fn as_opened(project: &Value, legacy_container: bool) -> Value {
 
 fn media_bytes(path: &std::path::Path) -> Vec<(String, Vec<u8>)> {
     let bytes = read(path);
-    let c = pm_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
+    let c = gs_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
         .unwrap();
     c.media
         .iter()
@@ -67,20 +67,20 @@ fn sorted(mut v: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
     v
 }
 
-/// JSON, PMV3 and PMV4 files written by the old app's encoders: saving them
+/// JSON, GSV3 and GSV4 files written by the old app's encoders: saving them
 /// keeps the project (unknown fields and lone surrogates included), every
 /// embedded media byte, and the envelope members we do not own.
 #[test]
-fn container_fixtures_round_trip_through_pmv4() {
+fn container_fixtures_round_trip_through_gsv4() {
     for name in [
-        "pmv4.pmv",
-        "pmv4-no-media.pmv",
-        "pmv4-bare-project.pmv",
-        "pmv4-id-at-limit.pmv",
-        "pmv4-zero-length-overlap-ok.pmv",
-        "pmv3.pmv",
-        "pmv3-no-media.pmv",
-        "json-plain.pmv",
+        "gsv4.gsv",
+        "gsv4-no-media.gsv",
+        "gsv4-bare-project.gsv",
+        "gsv4-id-at-limit.gsv",
+        "gsv4-zero-length-overlap-ok.gsv",
+        "gsv3.gsv",
+        "gsv3-no-media.gsv",
+        "json-plain.gsv",
     ] {
         let dir = TempDir::new("roundtrip");
         let source = engine_fixture(&format!("containers/{name}"));
@@ -88,20 +88,20 @@ fn container_fixtures_round_trip_through_pmv4() {
             open_project(&source, OpenOptions::default()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let format = opened.file.format;
         let mut store = DocumentStore::open(opened);
-        let out = dir.path("out.pmv");
+        let out = dir.path("out.gsv");
         save_as(&mut store, &out).unwrap_or_else(|e| panic!("{name}: {e}"));
 
         // The production reader accepts the output with every checksum.
         let file = std::fs::File::open(&out).unwrap();
         let saved = read_container(&file, ReadOptions { verify_media: true }).unwrap();
-        assert_eq!(saved.format, ContainerFormat::Pmv4, "{name}");
+        assert_eq!(saved.format, ContainerFormat::Gsv4, "{name}");
         // The project is the same, member for member, but for the v1 video
         // reading kept on its v1 video assets.
         assert_eq!(
             to_canonical_string(&canonical_of_file(&out)),
             to_canonical_string(&as_opened(
                 &canonical_of_file(&source),
-                format != ContainerFormat::Pmv4
+                format != ContainerFormat::Gsv4
             )),
             "{name}: project"
         );
@@ -174,16 +174,16 @@ fn container_fixtures_round_trip_through_pmv4() {
                 "{name}: media after append"
             );
         }
-        assert_eq!(dir.entries(), ["out.pmv"], "{name}: no temp files");
+        assert_eq!(dir.entries(), ["out.gsv"], "{name}: no temp files");
     }
 }
 
-/// Legacy JSON with base64 media in the document: the media becomes a PMV4
+/// Legacy JSON with base64 media in the document: the media becomes a GSV4
 /// record (only for assets the project reaches) and the member is dropped.
 #[test]
 fn legacy_base64_media_becomes_a_record() {
     let dir = TempDir::new("legacy");
-    let src = dir.path("old.pmv");
+    let src = dir.path("old.gsv");
     std::fs::write(
         &src,
         r#"{"v":1,"proj":{"id":"P","w":8,"h":8,"layers":[],"assets":{"img":{"id":"img"}}},"media":{"img":{"type":"image/png","data":"AQID"},"gone":{"type":"x","data":"AA=="}},"futureEnvelope":{"x":[1,2]}}"#,
@@ -191,7 +191,7 @@ fn legacy_base64_media_becomes_a_record() {
     .unwrap();
     let mut store = open_store(&src);
     assert_eq!(store.media().len(), 1);
-    let out = dir.path("new.pmv");
+    let out = dir.path("new.gsv");
     save_as(&mut store, &out).unwrap();
     assert_eq!(media_bytes(&out), [("img".to_owned(), vec![1, 2, 3])]);
     let file = std::fs::File::open(&out).unwrap();
@@ -228,7 +228,7 @@ fn corpus_projects_round_trip() {
                         return source.clone();
                     }
                     m.remove("native3dUpgrade");
-                    let mut out = pm_model::Map::new();
+                    let mut out = gs_model::Map::new();
                     for (k, v) in m.iter() {
                         out.insert(k.clone(), source_projection(v.clone()));
                     }
@@ -251,7 +251,7 @@ fn corpus_projects_round_trip() {
         );
         assert_upgrade_archive(&original, &upgraded);
         let expected = to_canonical_string(&upgraded);
-        let out = dir.path(&format!("{count}.pmv"));
+        let out = dir.path(&format!("{count}.gsv"));
         save_as(&mut store, &out).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(
             to_canonical_string(&canonical_of_file(&out)),
@@ -329,8 +329,8 @@ fn assert_upgrade_archive(before: &Value, after: &Value) {
 }
 
 fn edited_copy(dir: &TempDir) -> (std::path::PathBuf, DocumentStore) {
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("fresh.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("fresh.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     store
         .execute(
@@ -357,7 +357,7 @@ fn disk_full_leaves_the_previous_file_valid() {
         let err = run_save(&mut store, SaveTarget::InPlace, options).unwrap_err();
         assert!(err.to_string().contains("No space left"), "{err}");
         assert_eq!(read(&path), before, "byte-identical after a failed save");
-        assert_eq!(dir.entries(), ["project.pmv"], "temp file removed");
+        assert_eq!(dir.entries(), ["project.gsv"], "temp file removed");
         assert!(store.is_dirty());
         // And the next save works.
         save(&mut store, SaveTarget::InPlace, SaveOptions::default()).unwrap();
@@ -377,7 +377,7 @@ fn a_failure_before_publishing_changes_nothing() {
     };
     assert!(run_save(&mut store, SaveTarget::InPlace, options).is_err());
     assert_eq!(read(&path), before);
-    assert_eq!(dir.entries(), ["project.pmv"]);
+    assert_eq!(dir.entries(), ["project.gsv"]);
     assert!(store.is_dirty());
 }
 
@@ -393,7 +393,7 @@ fn a_file_changed_on_disk_is_never_overwritten() {
     let err = run_save(&mut store, SaveTarget::InPlace, SaveOptions::default()).unwrap_err();
     assert!(matches!(err, ProjectIoError::ChangedOnDisk), "{err}");
     assert_eq!(read(&path), other);
-    assert_eq!(dir.entries(), ["project.pmv"]);
+    assert_eq!(dir.entries(), ["project.gsv"]);
     // Replaced by another file at the same path (new inode, same bytes).
     let dir2 = TempDir::new("conflict2");
     let (path2, mut store2) = edited_copy(&dir2);
@@ -419,10 +419,10 @@ fn an_unchosen_export_rate_saves_byte_identical() {
             "layers":[]}"##,
     )
     .unwrap();
-    let first = dir.path("first.pmv");
+    let first = dir.path("first.gsv");
     save_as(&mut DocumentStore::new_untitled(project), &first).unwrap();
     let mut reopened = open_store(&first);
-    let second = dir.path("second.pmv");
+    let second = dir.path("second.gsv");
     save_as(&mut reopened, &second).unwrap();
     assert_eq!(read(&first), read(&second));
     let doc = read_container(
@@ -455,7 +455,7 @@ fn touched_but_identical_files_are_still_saved() {
 fn save_as_never_overwrites_without_consent() {
     let dir = TempDir::new("exists");
     let (_, mut store) = edited_copy(&dir);
-    let other = dir.path("other.pmv");
+    let other = dir.path("other.gsv");
     std::fs::write(&other, b"precious").unwrap();
     let err = run_save(
         &mut store,
@@ -499,7 +499,7 @@ fn a_vanished_media_source_fails_the_save_cleanly() {
         },
     });
     std::fs::remove_file(&media).unwrap();
-    let out = dir.path("out.pmv");
+    let out = dir.path("out.gsv");
     assert!(save_as(&mut store, &out).is_err());
     assert!(!out.exists());
     assert!(dir.entries().is_empty(), "{:?}", dir.entries());
@@ -521,10 +521,10 @@ fn a_vanished_media_source_fails_the_save_cleanly() {
 
 #[test]
 fn undoing_track_lock_then_track_visibility_returns_to_saved_content() {
-    use pm_kernel::commands::layers::{LayerCommand, LayerPatch};
+    use gs_kernel::commands::layers::{LayerCommand, LayerPatch};
 
     let dir = TempDir::new("track-switch-undo");
-    let path = dir.path("Track.pmv");
+    let path = dir.path("Track.gsv");
     let root = parse(
         r#"{
         "id":"P", "compId":"C", "w":200, "h":100, "fps":30, "dur":4,
@@ -618,8 +618,8 @@ fn edits_during_a_save_stay_dirty() {
 #[test]
 fn compaction_keeps_reused_media_first_and_intact() {
     let dir = TempDir::new("compact");
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("append.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("append.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     store
         .execute(
@@ -640,12 +640,12 @@ fn compaction_keeps_reused_media_first_and_intact() {
     assert_eq!(receipt.reused_media_bytes, 3011);
     store.finish_save(receipt).unwrap();
     let bytes = read(&path);
-    let c = pm_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
+    let c = gs_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
         .unwrap();
     // Reused records come straight after the magic, then the document.
     assert_eq!(c.media[0].offset, 5);
     assert_eq!(c.media[1].offset, 16);
-    assert!(bytes.len() < read(&ts_fixture("append.pmv")).len());
+    assert!(bytes.len() < read(&ts_fixture("append.gsv")).len());
     assert_eq!(
         c.media_bytes(&bytes, &c.media[0]).unwrap(),
         read(&ts_fixture("media-img.bin"))
@@ -665,7 +665,7 @@ fn backups_keep_the_replaced_version() {
     let policy = BackupPolicy::new(dir.path("Backups"));
     // A version a save moved into the backups is removed when pruned,
     // unchanged; nothing reaches the Trash.
-    let hooks = pm_kernel::project_io::PublishHooks {
+    let hooks = gs_kernel::project_io::PublishHooks {
         trash: Some(common::trash(&dir.path("Trash"))),
         ..Default::default()
     };
@@ -722,8 +722,8 @@ fn backups_keep_the_replaced_version() {
 #[test]
 fn structural_history_survives_save_and_reopen() {
     let dir = TempDir::new("structural");
-    let path = dir.path("project.pmv");
-    std::fs::copy(ts_fixture("fresh.pmv"), &path).unwrap();
+    let path = dir.path("project.gsv");
+    std::fs::copy(ts_fixture("fresh.gsv"), &path).unwrap();
     let mut store = open_store(&path);
     let mut project = store.snapshot().document.to_value().unwrap();
     let layers = project
@@ -787,9 +787,9 @@ impl PathMut for Value {
 fn saving_app_effect_provenance_survives_edit_undo_and_native_save_reopen() {
     for version in ["1.2.0", "1.3.0"] {
         let dir = TempDir::new("effect-provenance");
-        let path = dir.path("input.pmv");
+        let path = dir.path("input.gsv");
         let mut envelope = read_container(
-            &std::fs::File::open(ts_fixture("fresh.pmv")).unwrap(),
+            &std::fs::File::open(ts_fixture("fresh.gsv")).unwrap(),
             ReadOptions::default(),
         )
         .unwrap()
@@ -824,15 +824,15 @@ fn saving_app_effect_provenance_survives_edit_undo_and_native_save_reopen() {
             store.snapshot().document.saving_app_version(),
             Some(version)
         );
-        let output = dir.path("saved.pmv");
+        let output = dir.path("saved.gsv");
         save_as(&mut store, &output).unwrap();
         let reopened = open_store(&output);
         assert_eq!(reopened.snapshot().document.to_value(), before);
         assert_eq!(
-            pm_fx_defs::catalog::saving_generation(
+            gs_fx_defs::catalog::saving_generation(
                 reopened.snapshot().document.saving_app_version()
             ),
-            pm_fx_defs::catalog::saving_generation(Some(version))
+            gs_fx_defs::catalog::saving_generation(Some(version))
         );
     }
 }
@@ -857,11 +857,11 @@ fn file_asset_keys(path: &std::path::Path) -> Vec<String> {
 #[test]
 fn authored_media_order_survives_open_edit_undo_save_and_reopen() {
     let dir = TempDir::new("asset-order");
-    let source = dir.path("authored.pmv");
+    let source = dir.path("authored.gsv");
     let text = r##"{"v":"1.0.0","proj":{"id":"p","name":"Order","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","layers":[],"comps":{},"assets":{"zebra":{"name":"Zebra","kind":"image"},"apple":{"name":"Apple","kind":"image"},"mango":{"name":"Mango","kind":"image"}}},"history":null,"ws":null}"##;
     std::fs::write(&source, text).unwrap();
     let ids = |store: &DocumentStore| -> Vec<String> {
-        pm_kernel::asset_order::node_keys(store.root().unwrap())
+        gs_kernel::asset_order::node_keys(store.root().unwrap())
             .iter()
             .map(|id| id.as_str().unwrap().to_owned())
             .collect()
@@ -872,7 +872,7 @@ fn authored_media_order_survives_open_edit_undo_save_and_reopen() {
 
     let asset = parse(r#"{"name":"Banana","kind":"image"}"#).unwrap();
     let add = |id: &str| -> Command {
-        pm_kernel::MediaCommand::AddAsset {
+        gs_kernel::MediaCommand::AddAsset {
             asset_id: id.into(),
             asset: asset.clone(),
         }
@@ -885,7 +885,7 @@ fn authored_media_order_survives_open_edit_undo_save_and_reopen() {
     store.redo().unwrap();
     store
         .execute(
-            pm_kernel::MediaCommand::RemoveAsset {
+            gs_kernel::MediaCommand::RemoveAsset {
                 asset_id: "apple".into(),
             }
             .into(),
@@ -900,13 +900,13 @@ fn authored_media_order_survives_open_edit_undo_save_and_reopen() {
         "Undo keeps its place"
     );
 
-    let saved = dir.path("saved.pmv");
+    let saved = dir.path("saved.gsv");
     save_as(&mut store, &saved).unwrap();
     assert_eq!(
         file_asset_keys(&saved),
         ["zebra", "apple", "mango", "banana"]
     );
-    let member = pm_kernel::asset_order::FIELD;
+    let member = gs_kernel::asset_order::FIELD;
     let file = std::fs::File::open(&saved).unwrap();
     let container = read_container(
         &file,
@@ -923,13 +923,13 @@ fn authored_media_order_survives_open_edit_undo_save_and_reopen() {
     // A second generation keeps the order, and sorted projects gain no member.
     let mut reopened = open_store(&saved);
     assert_eq!(ids(&reopened), ["zebra", "apple", "mango", "banana"]);
-    let again = dir.path("again.pmv");
+    let again = dir.path("again.gsv");
     save_as(&mut reopened, &again).unwrap();
     assert_eq!(
         file_asset_keys(&again),
         ["zebra", "apple", "mango", "banana"]
     );
-    let sorted = dir.path("sorted.pmv");
+    let sorted = dir.path("sorted.gsv");
     std::fs::write(
         &sorted,
         text.replace("\"zebra\"", "\"a\"")
@@ -971,7 +971,7 @@ fn obsolete_3d_archive_is_not_materialized_and_save_keeps_scene() {
         "large archive open exceeded 10 seconds"
     );
     assert_eq!(store.snapshot().document.to_value(), expected);
-    let output = dir.path("compact.pmv");
+    let output = dir.path("compact.gsv");
     save_as(&mut store, &output).unwrap();
     assert!(std::fs::metadata(&output).unwrap().len() < 64 * 1024);
     let reopened = DocumentStore::open(open_project(&output, Default::default()).unwrap());
@@ -981,7 +981,7 @@ fn obsolete_3d_archive_is_not_materialized_and_save_keeps_scene() {
 #[test]
 fn project_workspace_round_trips_independently_without_document_edits() {
     let dir = TempDir::new("workspace-roundtrip");
-    let source = engine_fixture("containers/pmv4-no-media.pmv");
+    let source = engine_fixture("containers/gsv4-no-media.gsv");
     let mut snapshots = Vec::new();
     let workspace_for = |id: &str, width: i32| parse(&format!(r#"{{"id":"{id}","custom":[{{"id":"late.panel","title":"Marker note"}}],"layout":{{"docks":[{{"id":"right","size":{width},"panels":[{{"id":"inspector","flex":true}},{{"id":"late.panel","size":220}},{{"id":"notes","tabbed":true,"active":true}}]}}]}}}}"#)).unwrap();
     for (id, width) in [("first", 280), ("second", 430)] {
@@ -991,7 +991,7 @@ fn project_workspace_round_trips_independently_without_document_edits() {
         assert!(!store.is_dirty());
         store.set_workspace(Some(workspace.clone()));
         assert!(!store.is_dirty(), "workspace changes follow Electron's dirty rule");
-        let path = dir.path(&format!("{id}.pmv"));
+        let path = dir.path(&format!("{id}.gsv"));
         save_as(&mut store, &path).unwrap();
         let reopened = open_project(&path, OpenOptions::default()).unwrap();
         assert_eq!(reopened.file.envelope.workspace, Some(workspace.clone()));

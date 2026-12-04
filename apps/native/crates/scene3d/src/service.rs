@@ -797,7 +797,7 @@ pub struct ResolvedScene {
     pub camera_up: Option<Vec3>,
 }
 pub fn resolve(comp: &Value, time: f64, ev: &mut impl WorldEvaluator) -> Result<ResolvedScene> {
-    use pm_geom3d::gltf::math;
+    use gs_geom3d::gltf::math;
     let scene = composition(comp, time, ev)?;
     let mut result = ResolvedScene {
         scene,
@@ -926,7 +926,7 @@ pub fn resolve(comp: &Value, time: f64, ev: &mut impl WorldEvaluator) -> Result<
                         target = [0, 1, 2].map(|i| position[i] + forward[i] * d);
                     }
                     let mut up = [world[4], world[5], world[6]];
-                    // Match `pm_eval::space3d::Scope::camera_3d_with_up`: apply
+                    // Match `gs_eval::space3d::Scope::camera_3d_with_up`: apply
                     // local pitch/yaw/roll on top of the look-at frame so 3D
                     // Studio models, picking, and 2.5D layers rotate identically.
                     if !free_rotation && distance.is_finite() && distance >= 1e-6 && l["threeD"] == true {
@@ -1099,7 +1099,7 @@ pub fn ordered_layers(
                 let Some(m) = worlds.get(id) else {
                     return Ok(0.);
                 };
-                let p = pm_geom3d::gltf::math::apply(&view, [m[12], m[13], m[14]]);
+                let p = gs_geom3d::gltf::math::apply(&view, [m[12], m[13], m[14]]);
                 if !p[2].is_finite() {
                     return fail("Invalid object depth");
                 }

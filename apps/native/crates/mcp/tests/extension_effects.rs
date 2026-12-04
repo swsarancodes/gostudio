@@ -1,11 +1,11 @@
 //! A published extension is validated separately from its live project realm.
 //! MCP must load that realm before looking up an extension effect.
-use pm_mcp::{Automation, CaptureRequest, EngineHook, McpSession, Result};
+use gs_mcp::{Automation, CaptureRequest, EngineHook, McpSession, Result};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 struct Loader {
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     automation: std::sync::Weak<Mutex<Automation>>,
 }
 impl EngineHook for Loader {
@@ -16,8 +16,8 @@ impl EngineHook for Loader {
         // Loading may call back into automation; never hold its mutex here.
         let automation = self.automation.upgrade().unwrap();
         assert!(automation.try_lock().is_ok());
-        use pm_kernel::state::{Registration, StateOp, StateTransaction};
-        let owner = pm_kernel::Writer {
+        use gs_kernel::state::{Registration, StateOp, StateTransaction};
+        let owner = gs_kernel::Writer {
             realm: 9001,
             generation: 1,
         };
@@ -29,7 +29,7 @@ impl EngineHook for Loader {
                 entry: Registration {
                     project: None,
                     token: "probe-effect".into(), owner, id: "cps-probe.fx".into(),
-                    definition: pm_model::json::parse(&json!({
+                    definition: gs_model::json::parse(&json!({
                         "id":"cps-probe.fx", "label":"Probe", "group":"Test",
                         "params":[{"k":"amount","label":"Amount","min":0,"max":1,"def":0.5}],
                         "frag":"o = src(v_uv) * u_amount;"
@@ -50,21 +50,21 @@ fn call(session: &mut McpSession, name: &str, args: Value) -> Value {
 }
 #[test]
 fn add_effect_loads_the_live_registry_before_planning() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("effect-realm"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("effect-realm"));
     std::fs::create_dir_all(&root).unwrap();
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     actor
         .handle()
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: root.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait()
         .unwrap()
         .unwrap();
     let mut automation = Automation::attached(
-        pm_mcp::app_host::Host::new(actor.handle(), root.clone()),
+        gs_mcp::app_host::Host::new(actor.handle(), root.clone()),
         root.join("exports"),
     );
     let id = automation

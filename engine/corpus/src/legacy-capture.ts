@@ -7,7 +7,7 @@
  * compared the native level 2 result with it would fail by design (level 2
  * lays text out with the engine's improved semantics, plan Appendix A).
  * Those documents are judged by the native semantic gate
- * (`engine/crates/pm-render/tests/text_level2_semantics.rs`) and stay in
+ * (`engine/crates/gs-render/tests/text_level2_semantics.rs`) and stay in
  * `allProjects()` for generation, validation and routing checks; the legacy
  * capture leaves them out and records that it did. The Rust gates route any
  * level 2 document an older capture still holds to the same semantic gate.

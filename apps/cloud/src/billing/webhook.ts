@@ -48,9 +48,9 @@ async function ownerOf(db: Db, customerId: string | null): Promise<string | null
   return row?.userId ?? null;
 }
 
-/** The configured Aerolite line of an invoice for this subscription: its exact price id, nothing else. */
-function aeroliteLine(env: CloudflareBindings, invoice: Stripe.Invoice, subscriptionId: string): Stripe.InvoiceLineItem | null {
-  const price = env.STRIPE_PRICE_AEROLITE;
+/** The configured goStudio Agent Lite line of an invoice for this subscription: its exact price id, nothing else. */
+function goagentliteLine(env: CloudflareBindings, invoice: Stripe.Invoice, subscriptionId: string): Stripe.InvoiceLineItem | null {
+  const price = env.STRIPE_PRICE_GOAGENTLITE;
   if (!price) return null;
   return (invoice.lines?.data ?? []).find((line) => {
     const linePrice = (line as any).pricing?.price_details?.price ?? (line as any).price?.id;
@@ -115,12 +115,12 @@ async function prepare(env: CloudflareBindings, db: Db, event: Stripe.Event, pen
         const userId = await upsertSubscription(tx, env, sub, at, pending);
         if (!userId) return null;
         // A grant only for a paid invoice that took money (or one our comp coupon zeroed), from its line for the
-        // exact Aerolite price on this subscription; the credits and the period come from that line, never from the
+        // exact goStudio Agent Lite price on this subscription; the credits and the period come from that line, never from the
         // subscription's plan now.
-        const line = aeroliteLine(env, invoice, sub.id);
+        const line = goagentliteLine(env, invoice, sub.id);
         if (invoice.status !== 'paid' || !(invoice.amount_paid > 0 || free) || !line || (sub.status !== 'active' && sub.status !== 'trialing')) return userId;
         if (!await isSurviving(tx, userId, sub.id)) return userId;
-        const plan = planById('aerolite');
+        const plan = planById('goagentlite');
         const period = { start: new Date(line.period.start * 1000), end: new Date(line.period.end * 1000) };
         // Nothing rolls over: a period is granted the plan's credits once (an upgrade line tops it up to them).
         const credits = Math.max(0, plan.credits - await grantedFor(tx, userId, period.start));

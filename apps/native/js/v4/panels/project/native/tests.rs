@@ -1,9 +1,9 @@
-use pm_kernel::DocumentStore;
-use pm_panel_media::v4::*;
-use pm_panel_media::*;
-use pm_project_panel_check::accessibility;
+use gs_kernel::DocumentStore;
+use gs_panel_media::v4::*;
+use gs_panel_media::*;
+use gs_project_panel_check::accessibility;
 fn setup() -> (Catalog, ProjectBridge) {
-    let root = pm_model::json::parse(r#"{"compId":"c","compName":"Main","w":640,"h":360,"dur":20,"fps":30,"assets":{"a":{"id":"a","name":"A.mov","kind":"video"}},"assetFolders":{"f":{"id":"f","name":"Shots"}},"layers":[],"comps":{}}"#).unwrap();
+    let root = gs_model::json::parse(r#"{"compId":"c","compName":"Main","w":640,"h":360,"dur":20,"fps":30,"assets":{"a":{"id":"a","name":"A.mov","kind":"video"}},"assetFolders":{"f":{"id":"f","name":"Shots"}},"layers":[],"comps":{}}"#).unwrap();
     let c = Catalog::new("P".into(), DocumentStore::new_untitled(root).snapshot()).unwrap();
     let mut b = ProjectBridge::default();
     b.refresh(&c, &UnknownRuntime);
@@ -176,21 +176,21 @@ fn ax_fixture() -> (Catalog, ProjectAccessibilityFixture) {
         .view;
     let mut ops = vec![
         serde_json::json!({"op":"create","id":1,"type":"div"}),
-        serde_json::json!({"op":"setProps","id":1,"patch":{"data-pm-component":"list","label":"Project media"}}),
+        serde_json::json!({"op":"setProps","id":1,"patch":{"data-gs-component":"list","label":"Project media"}}),
         serde_json::json!({"op":"insertBefore","parent":0,"id":1,"before":null}),
     ];
     for (index, row) in view.page.rows.iter().enumerate() {
         let id = index as u64 + 2;
         ops.extend([serde_json::json!({"op":"create","id":id,"type":"div"}),serde_json::json!({"op":"setProps","id":id,"patch":{"role":"cell","label":"Fixture","attr":{"item":row.id}}}),serde_json::json!({"op":"insertBefore","parent":1,"id":id,"before":null})]);
     }
-    let mut surface = pm_surface::Surface::default();
+    let mut surface = gs_surface::Surface::default();
     surface
         .apply_json(&serde_json::json!({"baseRevision":0,"ops":ops}).to_string())
         .unwrap();
     let ax = accessibility::ProjectAccessibility::prepare(
         &surface,
         &view,
-        &pm_surface::kit::Layout::new(),
+        &gs_surface::kit::Layout::new(),
         Some(1),
     );
     (c, ProjectAccessibilityFixture { ax, view, surface })
@@ -198,7 +198,7 @@ fn ax_fixture() -> (Catalog, ProjectAccessibilityFixture) {
 struct ProjectAccessibilityFixture {
     ax: accessibility::ProjectAccessibility,
     view: Projection,
-    surface: pm_surface::Surface,
+    surface: gs_surface::Surface,
 }
 #[test]
 fn accessibility_is_a_multiselect_list_of_real_cells_with_full_count() {
@@ -304,7 +304,7 @@ fn every_folder_activation_resets_the_virtual_window_to_its_new_scope() {
             modifiers: Modifiers::default(),
         },
     ] {
-        let root = pm_model::json::parse(r#"{"compId":"c","compName":"Main","w":640,"h":360,"dur":20,"fps":30,"assets":{"a":{"id":"a","name":"A.mov","kind":"video","folder":"f"}},"assetFolders":{"f":{"id":"f","name":"Shots"}},"layers":[],"comps":{}}"#).unwrap();
+        let root = gs_model::json::parse(r#"{"compId":"c","compName":"Main","w":640,"h":360,"dur":20,"fps":30,"assets":{"a":{"id":"a","name":"A.mov","kind":"video","folder":"f"}},"assetFolders":{"f":{"id":"f","name":"Shots"}},"layers":[],"comps":{}}"#).unwrap();
         let c = Catalog::new("P".into(), DocumentStore::new_untitled(root).snapshot()).unwrap();
         let mut bridge = ProjectBridge::default();
         bridge.refresh(&c, &UnknownRuntime);
@@ -358,7 +358,7 @@ fn runtime_only_action_changes_cannot_reinterpret_an_old_voiceover_intent() {
     let ready = accessibility::ProjectAccessibility::prepare(
         &f.surface,
         &f.view,
-        &pm_surface::kit::Layout::new(),
+        &gs_surface::kit::Layout::new(),
         None,
     );
     let request = accesskit::ActionRequest {
@@ -376,7 +376,7 @@ fn runtime_only_action_changes_cannot_reinterpret_an_old_voiceover_intent() {
     let offline = accessibility::ProjectAccessibility::prepare(
         &f.surface,
         &f.view,
-        &pm_surface::kit::Layout::new(),
+        &gs_surface::kit::Layout::new(),
         None,
     );
     let locate_id = offline

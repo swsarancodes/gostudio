@@ -5,11 +5,11 @@ use crate::{
     Builtins, RetainedAsset,
     svg_import::{self, ImportedSvg, SvgMode},
 };
-use pm_kernel::{
+use gs_kernel::{
     Caller, Command, KernelError, LayerCommand, Published, Reply, Request, SelectionCall,
     TransactionError, media_archive::Archive,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use serde_json::json;
 use std::{
     path::{Path, PathBuf},
@@ -20,7 +20,7 @@ use std::{
 };
 
 /// `shared/media-formats.ts`. Formats the engine decodes natively need no proxy.
-/// The stills the still path draws (`pm_media::image::read`), EXR, DPX and
+/// The stills the still path draws (`gs_media::image::read`), EXR, DPX and
 /// Photoshop documents at their depth.
 const IMAGES: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "svg", "tif", "tiff", "heic",
@@ -40,7 +40,7 @@ const VIDEO: &[&str] = &[
 ];
 /// What Import Media says of a file it cannot read (a drop of one says
 /// why in the status line: "notes.txt · Not a video, …").
-const UNSUPPORTED: &str = "Not a video, audio, image or 3D model file Powermove can read";
+const UNSUPPORTED: &str = "Not a video, audio, image or 3D model file goStudio can read";
 /// What Import Media says of a camera raw file.
 const RAW: &str =
     "Camera raw files can't be imported yet · export TIFF or EXR from your raw developer";
@@ -50,8 +50,8 @@ pub fn extensions() -> Vec<&'static str> {
         IMAGES,
         AUDIO,
         VIDEO,
-        pm_scene3d::import::path::EXTENSIONS,
-        pm_scene3d::import::path::UNSUPPORTED,
+        gs_scene3d::import::path::EXTENSIONS,
+        gs_scene3d::import::path::UNSUPPORTED,
     ]
     .concat()
 }
@@ -109,17 +109,17 @@ fn kind(path: &Path) -> Option<&'static str> {
         (IMAGES, "image"),
         (VIDEO, "video"),
         (AUDIO, "audio"),
-        (pm_scene3d::import::path::EXTENSIONS, "model"),
-        (pm_scene3d::import::path::UNSUPPORTED, "model"),
+        (gs_scene3d::import::path::EXTENSIONS, "model"),
+        (gs_scene3d::import::path::UNSUPPORTED, "model"),
     ]
     .into_iter()
     .find_map(|(list, kind)| has(list).then_some(kind))
-    .or_else(|| pm_scene3d::import::path::supports_extension(&extension).then_some("model"))
+    .or_else(|| gs_scene3d::import::path::supports_extension(&extension).then_some("model"))
 }
 fn mime(path: &Path, kind: &str) -> String {
     let extension = extension(path);
     match (kind, extension.as_str()) {
-        ("model", _) => pm_scene3d::import::path::mime(&extension).into(),
+        ("model", _) => gs_scene3d::import::path::mime(&extension).into(),
         ("image", "jpg" | "jpeg") => "image/jpeg".into(),
         ("image", "svg") => "image/svg+xml".into(),
         ("image", "tif") => "image/tiff".into(),
@@ -174,13 +174,13 @@ pub fn expand(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 pub fn folder_tree(
     paths: Vec<PathBuf>,
 ) -> (
-    Vec<pm_panel_media::NewFolder>,
+    Vec<gs_panel_media::NewFolder>,
     Vec<(PathBuf, Option<String>)>,
 ) {
     fn walk(
         paths: Vec<PathBuf>,
         parent: Option<&str>,
-        folders: &mut Vec<pm_panel_media::NewFolder>,
+        folders: &mut Vec<gs_panel_media::NewFolder>,
         files: &mut Vec<(PathBuf, Option<String>)>,
     ) {
         for path in paths {
@@ -202,8 +202,8 @@ pub fn folder_tree(
             // A folder's own files come before its subfolders, each by name.
             entries.sort_by_key(|p| (p.is_dir(), p.clone()));
             let (at, had) = (folders.len(), files.len());
-            let id = pm_kernel::new_id("f");
-            folders.push(pm_panel_media::NewFolder {
+            let id = gs_kernel::new_id("f");
+            folders.push(gs_panel_media::NewFolder {
                 id: id.clone(),
                 name: path
                     .file_name()
@@ -228,9 +228,9 @@ fn metadata(
     path: &Path,
     kind: &str,
     size: u64,
-    timing: pm_media::clip::ClipTiming,
-) -> Result<(Value, Vec<pm_protocol::media::AudioStreamFacts>), String> {
-    let facts = pm_media::facts::media_facts_as(path, None, timing).map_err(|e| e.to_string())?;
+    timing: gs_media::clip::ClipTiming,
+) -> Result<(Value, Vec<gs_protocol::media::AudioStreamFacts>), String> {
+    let facts = gs_media::facts::media_facts_as(path, None, timing).map_err(|e| e.to_string())?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -260,7 +260,7 @@ fn metadata(
     }
     // A file with several audio streams (camera and recorder tracks) lists
     // them all, each on: every one is heard until it is switched off.
-    if let Some(streams) = pm_media::facts::asset_audio_streams(&facts.audio_streams) {
+    if let Some(streams) = gs_media::facts::asset_audio_streams(&facts.audio_streams) {
         asset["audioStreams"] = streams;
     }
     if kind == "image" {
@@ -270,26 +270,26 @@ fn metadata(
 }
 
 /// How an asset record reads its file's times (its `timing` member).
-pub fn asset_timing(record: Option<&serde_json::Value>) -> pm_media::clip::ClipTiming {
-    pm_media::clip::ClipTiming::of_asset(record.and_then(|r| r["timing"].as_f64()))
+pub fn asset_timing(record: Option<&serde_json::Value>) -> gs_media::clip::ClipTiming {
+    gs_media::clip::ClipTiming::of_asset(record.and_then(|r| r["timing"].as_f64()))
 }
 
 /// A relinked asset's `audioStreams`: the old member reconciled with the new
-/// file (`pm_media::facts::relinked_audio_streams`). The new bytes are the
+/// file (`gs_media::facts::relinked_audio_streams`). The new bytes are the
 /// old ones when their hashes agree; without retained old bytes that cannot
 /// be told.
 pub fn relink_streams(
     asset: &mut serde_json::Value,
     old: Option<&serde_json::Value>,
-    streams: &[pm_protocol::media::AudioStreamFacts],
-    previous: Option<&pm_kernel::media_archive::Original>,
-    original: &pm_kernel::media_archive::Original,
+    streams: &[gs_protocol::media::AudioStreamFacts],
+    previous: Option<&gs_kernel::media_archive::Original>,
+    original: &gs_kernel::media_archive::Original,
 ) {
     let same = previous.map(|previous| previous.hash() == original.hash());
     let Some(asset) = asset.as_object_mut() else {
         return;
     };
-    match pm_media::facts::relinked_audio_streams(old, streams, same) {
+    match gs_media::facts::relinked_audio_streams(old, streams, same) {
         Some(list) => asset.insert("audioStreams".into(), list),
         None => asset.remove("audioStreams"),
     };
@@ -390,7 +390,7 @@ pub struct SequenceImport {
 /// `chooseSequence`'s ordering, in today's words: frame-number order, gaps
 /// reported (a missing number shows as Media Offline, never another frame).
 pub fn order_sequence(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
-    use pm_media::image::sequence::ImageSequence;
+    use gs_media::image::sequence::ImageSequence;
     if paths.len() < 2 {
         return Err("Choose at least 2 numbered image frames".into());
     }
@@ -408,7 +408,7 @@ pub fn order_sequence(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     }
 }
 /// The type a sequence's retained manifest is kept as.
-pub const SEQUENCE_MIME: &str = "application/x-powermove-image-sequence";
+pub const SEQUENCE_MIME: &str = "application/x-gostudio-image-sequence";
 /// Chosen frames as a sequence read in place: a manifest in scratch
 /// (removed when dropped) that the asset retains as its original, and the
 /// asset record. Frames are never transcoded: each is read as a still at
@@ -458,7 +458,7 @@ fn file_facts(path: &Path) -> Option<Facts> {
         name: path.file_name()?.to_string_lossy().into_owned(),
         kind,
         size: meta.len(),
-        fingerprint: pm_kernel::media_archive::sampled_fingerprint(path, meta.len()).ok()?,
+        fingerprint: gs_kernel::media_archive::sampled_fingerprint(path, meta.len()).ok()?,
     })
 }
 /// What an imported file already is in the project (v1 `findExistingAsset`).
@@ -494,7 +494,7 @@ pub(crate) fn known(
                 Some(path) => {
                     size.is_none_or(|s| s == file.size)
                         && std::fs::metadata(path).is_ok_and(|m| m.len() == file.size)
-                        && pm_kernel::media_archive::sampled_fingerprint(path, file.size)
+                        && gs_kernel::media_archive::sampled_fingerprint(path, file.size)
                             .is_ok_and(|f| f == file.fingerprint)
                 }
                 None => {
@@ -554,7 +554,7 @@ fn siblings(
         let fingerprint = record.get("fingerprint").and_then(Value::as_str);
         let size = record.get("size").and_then(Value::as_f64).map(|s| s as u64);
         let is = |path: &Path, len: u64| match fingerprint {
-            Some(f) => pm_kernel::media_archive::sampled_fingerprint(path, len).is_ok_and(|g| g == f),
+            Some(f) => gs_kernel::media_archive::sampled_fingerprint(path, len).is_ok_and(|g| g == f),
             None => size == Some(len),
         };
         let named = files.iter().find(|(path, len)| {
@@ -603,12 +603,12 @@ pub fn choose_image_sequence(
         stills.sort();
         stills
             .into_iter()
-            .find(|p| matches!(pm_media::image::sequence::detect(p), Ok(Some(_))))
+            .find(|p| matches!(gs_media::image::sequence::detect(p), Ok(Some(_))))
             .ok_or("This folder has no numbered image frames")?
     } else {
         path.to_path_buf()
     };
-    let frames: Vec<PathBuf> = pm_media::image::sequence::detect(&frame)
+    let frames: Vec<PathBuf> = gs_media::image::sequence::detect(&frame)
         .map_err(|e| e.to_string())?
         .ok_or("Choose at least 2 numbered image frames")?
         .frames
@@ -626,7 +626,7 @@ fn choose_sequence(
     sequence: &SequenceImport,
     cancel: &AtomicBool,
 ) -> Result<Option<ChosenSequence>, String> {
-    use pm_media::image::sequence::{ImageSequence, MAX_FRAMES, Manifest};
+    use gs_media::image::sequence::{ImageSequence, MAX_FRAMES, Manifest};
     order_sequence(paths)?;
     let chosen = ImageSequence::from_paths(paths).map_err(|e| e.to_string())?;
     if chosen.last().saturating_sub(chosen.first()) >= MAX_FRAMES as i64 {
@@ -637,10 +637,10 @@ fn choose_sequence(
         ));
     }
     // 23.976 is 24000/1001: the clip's length and frames stay on the grid.
-    let rate = pm_time::SUPPORTED_RATES
+    let rate = gs_time::SUPPORTED_RATES
         .into_iter()
         .find(|r| (r.to_f64() - sequence.fps).abs() < 1e-3)
-        .or_else(|| pm_time::Rate::new((sequence.fps * 1000.0).round() as i64, 1000).ok())
+        .or_else(|| gs_time::Rate::new((sequence.fps * 1000.0).round() as i64, 1000).ok())
         .ok_or("Choose a frame rate above 0")?;
     let fps = rate.to_f64();
     let manifest = Manifest::of(&chosen, rate).map_err(|_| {
@@ -654,7 +654,7 @@ fn choose_sequence(
     decodes(first, "image")?;
     // Every frame is drawn at that size: one of another size is refused now
     // (read from each file's header, not decoded).
-    let size_of = |path: &Path| pm_media::image::imageio::pixel_size(path).ok();
+    let size_of = |path: &Path| gs_media::image::imageio::pixel_size(path).ok();
     if let Some(expected) = size_of(first) {
         for (_, path) in &chosen.frames[1..] {
             if cancel.load(Ordering::Acquire) {
@@ -670,7 +670,7 @@ fn choose_sequence(
         }
     }
     let facts =
-        pm_media::facts::media_facts_as(first, None, pm_media::clip::ClipTiming::Presentation)
+        gs_media::facts::media_facts_as(first, None, gs_media::clip::ClipTiming::Presentation)
             .map_err(|e| e.to_string())?;
     let [w, h] = facts.display_size.unwrap_or([0, 0]);
     let size: u64 = chosen
@@ -720,7 +720,7 @@ fn choose_sequence(
         )
     });
     let dir = tempfile::Builder::new()
-        .prefix("powermove-image-sequence-")
+        .prefix("gostudio-image-sequence-")
         .tempdir()
         .map_err(|e| e.to_string())?;
     let path = dir.path().join("sequence.json");
@@ -767,7 +767,7 @@ fn relinked_sequence(
     if kind(frame) != Some("image") {
         return None;
     }
-    let found = pm_media::image::sequence::detect(frame).ok()??;
+    let found = gs_media::image::sequence::detect(frame).ok()??;
     let fps = numbers["fps"]
         .as_f64()
         .or_else(|| record?["fps"].as_f64())
@@ -785,8 +785,8 @@ fn relinked_sequence(
 /// A 3D model's type, for imports that take models.
 fn model_mime(path: &Path) -> Option<&'static str> {
     let extension = extension(path);
-    pm_scene3d::import::path::supports_extension(&extension)
-        .then(|| pm_scene3d::import::path::mime(&extension))
+    gs_scene3d::import::path::supports_extension(&extension)
+        .then(|| gs_scene3d::import::path::mime(&extension))
 }
 #[derive(Debug, Default, PartialEq)]
 pub struct Outcome {
@@ -1012,7 +1012,7 @@ impl Builtins {
     fn run_end(&self, assets: &[String], at: f64) -> Result<f64, String> {
         let published = self.broker.kernel.published(&self.broker.project).ok_or(SWITCHED)?;
         let root = published.snapshot.root().ok_or(SWITCHED)?;
-        let layers = pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
+        let layers = gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
             .and_then(|c| c.get("layers"))
             .map(|l| l.to_value())
             .unwrap_or(Value::Null);
@@ -1084,10 +1084,10 @@ impl Builtins {
             svg,
         )
         .ok_or("Open a project first")?;
-        let call = pm_kernel::Call::Transact {
+        let call = gs_kernel::Call::Transact {
             label: Some("Add to Timeline".into()),
             expected_revision: Some(published.revision()),
-            body: pm_kernel::WriteBody::Commands(commands),
+            body: gs_kernel::WriteBody::Commands(commands),
         };
         match self
             .broker
@@ -1125,7 +1125,7 @@ impl Builtins {
         let mut items = vec![];
         // A relink retains the old bytes and reads which of the old file's
         // audio streams were heard and how the asset reads its file's times.
-        let mut timing = pm_media::clip::ClipTiming::Presentation;
+        let mut timing = gs_media::clip::ClipTiming::Presentation;
         let mut relinked = None;
         let (previous, old_streams) = match &request.replace {
             Some(id) => {
@@ -1194,12 +1194,12 @@ impl Builtins {
                 .file_name()
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             request.progress.set(done, total, &name);
-            if let Some(error) = pm_scene3d::import::path::unsupported(&path) {
+            if let Some(error) = gs_scene3d::import::path::unsupported(&path) {
                 outcome.failed.push((name, error));
                 continue;
             }
             let prepared = if kind(&path) == Some("model") {
-                match pm_scene3d::import::path::prepare(&path) {
+                match gs_scene3d::import::path::prepare(&path) {
                     Ok(model) => Some(model),
                     Err(error) => {
                         outcome.failed.push((name, error.to_string()));
@@ -1265,7 +1265,7 @@ impl Builtins {
                 // Its identity, as v1 kept it: a later import of the same
                 // file finds this item (`known`).
                 if sequence.is_none()
-                    && let Ok(fingerprint) = pm_kernel::media_archive::sampled_fingerprint(&path, size)
+                    && let Ok(fingerprint) = gs_kernel::media_archive::sampled_fingerprint(&path, size)
                 {
                     asset["fingerprint"] = json!(fingerprint);
                 }
@@ -1276,7 +1276,7 @@ impl Builtins {
                     && sequence.is_none()
                     && matches!(kind, "video" | "audio")
                 {
-                    asset["timing"] = json!(pm_media::clip::ClipTiming::imported());
+                    asset["timing"] = json!(gs_media::clip::ClipTiming::imported());
                 }
                 if let Some(definition) = &request.layer_definition {
                     asset["layerDefinition"] = json!(definition);
@@ -1312,7 +1312,7 @@ impl Builtins {
                     );
                 }
                 Ok(RetainedAsset {
-                    id: pm_kernel::new_id("a"),
+                    id: gs_kernel::new_id("a"),
                     metadata: crate::data::model(&asset)?,
                     original,
                     previous: previous.clone(),
@@ -1340,7 +1340,7 @@ impl Builtins {
             }
         }
         folders.retain(|folder| used.contains(&folder.id));
-        let into = pm_panel_media::Destination {
+        let into = gs_panel_media::Destination {
             folder: request.folder.clone(),
             new_folders: folders,
         };
@@ -1359,7 +1359,7 @@ impl Builtins {
             if published.snapshot.doc_id != document {
                 return Err(SWITCHED.into());
             }
-            let stamp = pm_panel_media::Catalog::published(&published)
+            let stamp = gs_panel_media::Catalog::published(&published)
                 .map_err(|_| "The project's media could not be read")?
                 .stamp;
             let model_only = request.place_at.is_none() && !request.models && !request.add_3d;
@@ -1542,10 +1542,10 @@ pub fn place_items_with_svg(
         content.insert("comp", Value::from(id.as_str()));
         content.insert("w", Value::from(number("w", 1920.)));
         content.insert("h", Value::from(number("h", 1080.)));
-        let layer = pm_kernel::commands::new_id("L");
+        let layer = gs_kernel::commands::new_id("L");
         layers.push(layer.clone());
         commands.push(
-            LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+            LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
                 id: layer,
                 layer_type: "precomp".into(),
                 comp: None,
@@ -1574,7 +1574,7 @@ pub fn place_items_with_svg(
     Ok((layers, commands, notices))
 }
 
-/// Project panel ▸ New Comp from Selection (v1 `PM.Comps.fromAsset`): a
+/// Project panel ▸ New Comp from Selection (v1 `GS.Comps.fromAsset`): a
 /// composition the size of the media and as long as it (a still: as long
 /// as the open composition), at the open composition's frame rate, named
 /// after the file, holding the media as its one layer from 0, in one Undo
@@ -1602,10 +1602,10 @@ pub fn comp_from_asset(
         .and_then(|s| s.to_str())
         .filter(|s| !s.is_empty())
         .unwrap_or(file);
-    let comp_id = pm_kernel::commands::new_id("C");
-    let create = pm_kernel::CompCommand::Create {
+    let comp_id = gs_kernel::commands::new_id("C");
+    let create = gs_kernel::CompCommand::Create {
         comp_id: comp_id.clone(),
-        settings: pm_kernel::commands::comps::NewComp {
+        settings: gs_kernel::commands::comps::NewComp {
             name: Some(name.to_owned()),
             width: field("w"),
             height: field("h"),
@@ -1680,13 +1680,13 @@ fn read_svg_bytes(
     }
     if let Some(entry) = published.media.get(id) {
         match &entry.source {
-            pm_kernel::project_io::MediaSource::Memory(bytes) => return Some(bytes.to_vec()),
-            pm_kernel::project_io::MediaSource::File { path, .. } => {
+            gs_kernel::project_io::MediaSource::Memory(bytes) => return Some(bytes.to_vec()),
+            gs_kernel::project_io::MediaSource::File { path, .. } => {
                 if let Ok(bytes) = std::fs::read(path) {
                     return Some(bytes);
                 }
             }
-            pm_kernel::project_io::MediaSource::Embedded {
+            gs_kernel::project_io::MediaSource::Embedded {
                 file,
                 offset,
                 length,
@@ -1711,7 +1711,7 @@ fn read_svg_bytes(
 }
 
 fn svg_shape_content(bytes: &[u8], fit: Option<(f64, f64)>) -> Option<Map> {
-    let doc = pm_media::image::svg::SvgDocument::from_data(bytes).ok()?;
+    let doc = gs_media::image::svg::SvgDocument::from_data(bytes).ok()?;
     let vector = doc.extract_vector();
     if vector.paths.is_empty() {
         return None;
@@ -1782,13 +1782,13 @@ fn svg_shape_content(bytes: &[u8], fit: Option<(f64, f64)>) -> Option<Map> {
                     vp.insert(k, svg_property(Value::from(value)));
                 }
                 let mut vertex = Map::new();
-                vertex.insert("id", Value::from(pm_kernel::new_id("v").as_str()));
+                vertex.insert("id", Value::from(gs_kernel::new_id("v").as_str()));
                 vertex.insert("p", Value::Object(vp));
                 Value::Object(vertex)
             })
             .collect();
         let mut entry = Map::new();
-        entry.insert("id", Value::from(pm_kernel::new_id("path").as_str()));
+        entry.insert("id", Value::from(gs_kernel::new_id("path").as_str()));
         entry.insert("name", Value::from(svg_path.name.as_str()));
         entry.insert("parent", Value::Null);
         entry.insert("vertices", Value::Array(vertices));
@@ -1805,7 +1805,7 @@ fn svg_shape_content(bytes: &[u8], fit: Option<(f64, f64)>) -> Option<Map> {
     Some(content)
 }
 
-/// `PM.commandForAsset` for each asset: new layer ids and the commands
+/// `GS.commandForAsset` for each asset: new layer ids and the commands
 /// adding them at `at`, from stack `index` down. `None`: no project to
 /// place in.
 #[allow(clippy::too_many_arguments)]
@@ -1822,7 +1822,7 @@ fn placement(
 ) -> Option<(Vec<String>, Vec<Command>, Vec<ImportedSvg>)> {
     let root = published.snapshot.root()?;
     let open = published.snapshot.open_comp();
-    let composition = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+    let composition = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
     let number = |key: &str, default: f64| {
         composition
             .get(key)
@@ -1875,13 +1875,13 @@ fn placement(
         let field = |key: &str| asset.get(key).and_then(Value::as_f64).filter(|n| *n > 0.);
         let kind = asset.get("kind").and_then(Value::as_str).unwrap_or("image");
         if kind == "model" {
-            let layer = pm_kernel::commands::new_id("L");
+            let layer = gs_kernel::commands::new_id("L");
             let name = asset
                 .get("name")
                 .and_then(Value::as_str)
                 .unwrap_or("3D Model");
             commands.push(
-                pm_kernel::Scene3dCommand::Apply {
+                gs_kernel::Scene3dCommand::Apply {
                     selection: vec![],
                     autokey: false,
                     comp: open.clone(),
@@ -1900,9 +1900,9 @@ fn placement(
             {
                 let wire = crate::data::wire(&composition.to_value());
                 let existing = wire["layers"].as_array().cloned().unwrap_or_default();
-                for args in pm_panel_studio3d::view::starter(&existing, &layer) {
+                for args in gs_panel_studio3d::view::starter(&existing, &layer) {
                     commands.push(
-                        pm_kernel::Scene3dCommand::Apply {
+                        gs_kernel::Scene3dCommand::Apply {
                             comp: open.clone(),
                             args: crate::data::model(&args).ok()?,
                             selection: vec![],
@@ -1951,7 +1951,7 @@ fn placement(
                     }
                 }
                 SvgMode::Image => {
-                    if let Ok(doc) = pm_media::image::svg::SvgDocument::from_data(&bytes)
+                    if let Ok(doc) = gs_media::image::svg::SvgDocument::from_data(&bytes)
                         && let Ok((layer, command)) = svg_import::flat_image(id, file, doc.size(), &place)
                     {
                         added_rows += 1;
@@ -2005,14 +2005,14 @@ fn placement(
                 content,
             )
         };
-        let layer = pm_kernel::commands::new_id("L");
+        let layer = gs_kernel::commands::new_id("L");
         layers.push(layer.clone());
         let name = match placed_as {
             Some(placed) => Some(placed.name.clone()),
             None => asset.get("name").and_then(Value::as_str).map(str::to_owned),
         };
         commands.push(
-            LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+            LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
                 id: layer,
                 layer_type: layer_type.into(),
                 comp: None,
@@ -2171,10 +2171,10 @@ mod tests {
         let group = &outcome.svg[0].layer;
         let request = Request::new(
             Caller::native(),
-            pm_kernel::Call::Transact {
+            gs_kernel::Call::Transact {
                 label: Some("Use SVG as Image".into()),
                 expected_revision: Some(before.revision()),
-                body: pm_kernel::WriteBody::Commands(vec![
+                body: gs_kernel::WriteBody::Commands(vec![
                     LayerCommand::UseSvgImage {
                         layer: group.clone(),
                         image: "flat".into(),
@@ -2194,7 +2194,7 @@ mod tests {
         let ack = kernel
             .call(
                 "p",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
             )
             .wait()
             .unwrap()
@@ -2297,8 +2297,8 @@ mod tests {
             .find(|layer| layer["name"] == "mark")
             .unwrap();
         let mark_id = mark["id"].as_str().unwrap();
-        use pm_kernel::commands::vector::{PathEdit, VectorCommand};
-        use pm_model::schema::{ShapeAnimator, ShapeAnimatorKind};
+        use gs_kernel::commands::vector::{PathEdit, VectorCommand};
+        use gs_model::schema::{ShapeAnimator, ShapeAnimatorKind};
 
         let commands = vec![
             VectorCommand::EditPath {
@@ -2321,10 +2321,10 @@ mod tests {
                 "p",
                 Request::new(
                     Caller::native(),
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some("Animate SVG".into()),
                         expected_revision: Some(before.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 ),
             )
@@ -2400,7 +2400,7 @@ mod tests {
         let ack = kernel
             .call(
                 "p",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
             )
             .wait()
             .unwrap()
@@ -2415,7 +2415,7 @@ mod tests {
     fn svg_layers(published: &Published) -> Vec<serde_json::Value> {
         let root = published.snapshot.root().unwrap();
         let comp =
-            pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
+            gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
         crate::data::wire(&comp.to_value())["layers"]
             .as_array()
             .unwrap()
@@ -2442,7 +2442,7 @@ mod tests {
         let fbx = write(
             &f.root,
             "cube.fbx",
-            include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-static.fbx"),
+            include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-static.fbx"),
         );
         let stl = write(
             &f.root,
@@ -2484,7 +2484,7 @@ mod tests {
                 assert_eq!(asset["format"], "glb");
                 assert_eq!(asset["native3dSourceFormat"], "stl");
             }
-            let comp = pm_kernel::model::comp_node(
+            let comp = gs_kernel::model::comp_node(
                 published.snapshot.root().unwrap(),
                 published.snapshot.open_comp().as_deref(),
             ).unwrap();
@@ -2505,7 +2505,7 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         std::fs::write(
             root.join("cube.glb"),
-            pm_scene3d::import::triangle_glb(
+            gs_scene3d::import::triangle_glb(
                 &[[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]],
                 &[0, 1, 2],
             ),
@@ -2546,9 +2546,9 @@ mod tests {
     }
     #[test]
     fn model_filters_and_missing_companions_are_explicit() {
-        for ext in pm_scene3d::import::path::EXTENSIONS
+        for ext in gs_scene3d::import::path::EXTENSIONS
             .iter()
-            .chain(pm_scene3d::import::path::UNSUPPORTED)
+            .chain(gs_scene3d::import::path::UNSUPPORTED)
         {
             assert!(extensions().contains(ext));
             assert_eq!(
@@ -2562,7 +2562,7 @@ mod tests {
             "bad.gltf",
             br#"{"asset":{"version":"2.0"},"buffers":[{"byteLength":12,"uri":"missing.bin"}]}"#,
         );
-        let message = pm_scene3d::import::path::prepare(&path)
+        let message = gs_scene3d::import::path::prepare(&path)
             .unwrap_err()
             .to_string();
         assert!(message.contains("missing.bin"), "{message}");
@@ -2583,7 +2583,7 @@ mod tests {
     }
 
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::*};
+    use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::*};
 
     /// A real 2×2 PNG, decoded by the same production probes.
     const PNG: &[u8] = &[
@@ -2623,7 +2623,7 @@ mod tests {
             .wait()
             .unwrap()
             .unwrap();
-        let project = pm_model::json::parse(project).unwrap();
+        let project = gs_model::json::parse(project).unwrap();
         let reply = kernel
             .shell(ShellCall::Open {
                 id: "p".into(),
@@ -2658,7 +2658,7 @@ mod tests {
         assert_eq!(first.assets.len(), 1);
         let kernel = f.actor.handle();
         let open = |id: &str| {
-            let project = pm_model::json::parse(&format!(
+            let project = gs_model::json::parse(&format!(
                 r##"{{"id":"{id}","name":"{id}","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{{}},"comps":{{}},"layers":[]}}"##
             ))
             .unwrap();
@@ -2675,7 +2675,7 @@ mod tests {
         open("q");
         let items = |id: &str| {
             let published = kernel.published(id).unwrap();
-            let catalog = pm_panel_media::Catalog::published(&published).unwrap();
+            let catalog = gs_panel_media::Catalog::published(&published).unwrap();
             catalog.assets.keys().cloned().collect::<Vec<_>>()
         };
         assert_eq!(items("p"), first.assets, "the first keeps its item");
@@ -2725,7 +2725,7 @@ mod tests {
             .unwrap();
         assert_eq!(outcome.imported, ["B.png", "A.png"], "{outcome:?}");
         let p = f.actor.handle().published("p").unwrap();
-        let layers = pm_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
+        let layers = gs_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
             .unwrap().to_value().get("layers").unwrap().as_array().unwrap().clone();
         let placed: Vec<(String, f64, f64, f64)> = layers
             .iter()
@@ -2763,7 +2763,7 @@ mod tests {
             .unwrap();
         assert!(again.imported.is_empty(), "{again:?}");
         let p = f.actor.handle().published("p").unwrap();
-        let later: Vec<(f64, f64)> = pm_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
+        let later: Vec<(f64, f64)> = gs_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
             .unwrap().to_value().get("layers").unwrap().as_array().unwrap().iter()
             .filter(|l| l.get("from").and_then(Value::as_f64).is_some_and(|t| t >= 20.))
             .map(|l| (l.get("from").and_then(Value::as_f64).unwrap(), l.get("track").and_then(Value::as_f64).unwrap_or(-1.)))
@@ -2825,7 +2825,7 @@ mod tests {
         assert_eq!(placed.assets, [id.clone()]);
         assert_eq!(assets_now(&f).as_object().unwrap().len(), 1, "one item per file");
         let p = f.actor.handle().published("p").unwrap();
-        let layers = pm_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
+        let layers = gs_kernel::model::comp_node(p.snapshot.root().unwrap(), p.snapshot.open_comp().as_deref())
             .unwrap().to_value().get("layers").unwrap().as_array().unwrap().clone();
         assert_eq!(layers.len(), 1, "placed again");
         assert_eq!(layers[0].get("d").and_then(|d| d.get("asset")).and_then(Value::as_str), Some(id.as_str()));
@@ -2908,10 +2908,10 @@ mod tests {
         assert_eq!(outcome.imported, ["A.png", "B.png"], "{outcome:?}");
         let kernel = f.actor.handle();
         let commit = |commands: Vec<Command>| {
-            let call = pm_kernel::Call::Transact {
+            let call = gs_kernel::Call::Transact {
                 label: Some("Add media".into()),
                 expected_revision: None,
-                body: pm_kernel::WriteBody::Commands(commands),
+                body: gs_kernel::WriteBody::Commands(commands),
             };
             let reply = kernel
                 .call("p", Request::new(Caller::native(), call))
@@ -2920,7 +2920,7 @@ mod tests {
                 .unwrap();
             assert!(!matches!(reply.reply, Reply::Throw(_)), "{:?}", reply.reply);
         };
-        let solid = pm_kernel::commands::layers::AddLayer {
+        let solid = gs_kernel::commands::layers::AddLayer {
             id: "S".into(),
             layer_type: "solid".into(),
             comp: None,
@@ -2949,7 +2949,7 @@ mod tests {
         let published = kernel.published("p").unwrap();
         let open = published.snapshot.open_comp();
         let layers =
-            pm_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
+            gs_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
                 .unwrap()
                 .to_value()
                 .get("layers")
@@ -2996,10 +2996,10 @@ mod tests {
                 "p",
                 Request::new(
                     Caller::native(),
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some("New Comp from Selection".into()),
                         expected_revision: Some(p.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 ),
             )
@@ -3023,7 +3023,7 @@ mod tests {
             Some("a")
         );
         assert_eq!(held[0].get("from").and_then(Value::as_f64), Some(0.));
-        let open = pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+        let open = gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
             .unwrap()
             .to_value();
         assert!(
@@ -3031,7 +3031,7 @@ mod tests {
             "the open composition is left as it was"
         );
         kernel
-            .call("p", Request::new(Caller::native(), pm_kernel::HistoryCall::Undo))
+            .call("p", Request::new(Caller::native(), gs_kernel::HistoryCall::Undo))
             .wait()
             .unwrap()
             .unwrap();
@@ -3075,10 +3075,10 @@ mod tests {
                 "p",
                 Request::new(
                     Caller::native(),
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some("Add to Timeline".into()),
                         expected_revision: Some(p.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 ),
             )
@@ -3086,7 +3086,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let p = kernel.published("p").unwrap();
-        let layers = pm_kernel::model::comp_node(
+        let layers = gs_kernel::model::comp_node(
             p.snapshot.root().unwrap(),
             p.snapshot.open_comp().as_deref(),
         )
@@ -3102,14 +3102,14 @@ mod tests {
         kernel
             .call(
                 "p",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
             )
             .wait()
             .unwrap()
             .unwrap();
         let p = kernel.published("p").unwrap();
         assert!(
-            pm_kernel::model::comp_node(
+            gs_kernel::model::comp_node(
                 p.snapshot.root().unwrap(),
                 p.snapshot.open_comp().as_deref()
             )
@@ -3148,7 +3148,7 @@ mod tests {
         let kernel = f.actor.handle();
         let published = kernel.published("p").unwrap();
         let root = published.snapshot.root().unwrap().to_value();
-        let ids = pm_kernel::asset_order::keys(&root);
+        let ids = gs_kernel::asset_order::keys(&root);
         assert_eq!(ids.len(), 1);
         let asset = root.get("assets").unwrap().get(&ids[0]).unwrap();
         assert_eq!(asset.get("kind").unwrap().as_str(), Some("image"));
@@ -3169,7 +3169,7 @@ mod tests {
 
         let open = published.snapshot.open_comp();
         let composition =
-            pm_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
+            gs_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
                 .unwrap()
                 .to_value();
         let layers = composition.get("layers").unwrap().as_array().unwrap();
@@ -3341,9 +3341,9 @@ mod tests {
 
     #[test]
     fn an_image_sequence_is_read_in_place_at_its_depth_with_its_alpha() {
-        use pm_protocol::color::Precision;
-        use pm_protocol::common::{Size, Ticks};
-        use pm_render::{MapResolver, RenderRequest, Renderer};
+        use gs_protocol::color::Precision;
+        use gs_protocol::common::{Size, Ticks};
+        use gs_render::{MapResolver, RenderRequest, Renderer};
         for (depth, precision) in [(16, Precision::Float16), (32, Precision::Float32)] {
             let (f, _session) = opened(&format!(
                 r##"{{"id":"p","name":"Film","compId":"c","w":64,"h":4,"fps":23.976,"dur":10,"bg":"#000000","colorDepth":{depth},"assets":{{}},"comps":{{}},"layers":[]}}"##,
@@ -3384,7 +3384,7 @@ mod tests {
             );
             let published = f.actor.handle().published("p").unwrap();
             let root = published.snapshot.root().unwrap().to_value();
-            let id = pm_kernel::asset_order::keys(&root).remove(0);
+            let id = gs_kernel::asset_order::keys(&root).remove(0);
             let asset = root.get("assets").unwrap().get(&id).unwrap();
             let field = |key: &str| asset.get(key).and_then(Value::as_f64);
             assert_eq!(asset.get("kind").unwrap().as_str(), Some("video"));
@@ -3588,9 +3588,9 @@ mod tests {
 
     #[test]
     fn a_sequence_relinked_by_one_of_its_files_reads_its_numbering_again() {
-        use pm_protocol::color::Precision;
-        use pm_protocol::common::{Size, Ticks};
-        use pm_render::{MapResolver, RenderRequest, Renderer};
+        use gs_protocol::color::Precision;
+        use gs_protocol::common::{Size, Ticks};
+        use gs_render::{MapResolver, RenderRequest, Renderer};
         let (f, _session) = opened(
             r##"{"id":"p","name":"Film","compId":"c","w":64,"h":4,"fps":24,"dur":10,"bg":"#000000","colorDepth":16,"assets":{},"comps":{},"layers":[]}"##,
         );
@@ -3660,7 +3660,7 @@ mod tests {
             .unwrap()
             .copy_to(&manifest)
             .unwrap();
-        let read = pm_media::image::sequence::Manifest::read(&manifest)
+        let read = gs_media::image::sequence::Manifest::read(&manifest)
             .unwrap()
             .unwrap();
         assert_eq!(read.dir, moved);
@@ -3705,9 +3705,9 @@ mod tests {
 
     #[test]
     fn stills_and_sound_a_pro_receives_import_and_draw_at_their_depth() {
-        use pm_protocol::color::Precision;
-        use pm_protocol::common::{Size, Ticks};
-        use pm_render::{MapResolver, RenderRequest, Renderer};
+        use gs_protocol::color::Precision;
+        use gs_protocol::common::{Size, Ticks};
+        use gs_render::{MapResolver, RenderRequest, Renderer};
         let scratch = tempfile::tempdir().unwrap();
         let make = |name: &str, args: &[&str]| {
             let path = scratch.path().join(name);
@@ -3794,7 +3794,7 @@ mod tests {
             assert_eq!(outcome.imported, std::slice::from_ref(&name), "{outcome:?}");
             let published = f.actor.handle().published("p").unwrap();
             let root = published.snapshot.root().unwrap().to_value();
-            let id = pm_kernel::asset_order::keys(&root).remove(0);
+            let id = gs_kernel::asset_order::keys(&root).remove(0);
             let retained = f.root.join(&name);
             published
                 .media
@@ -3819,7 +3819,7 @@ mod tests {
         };
         for (path, bits, float, linear) in &stills {
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            let still = pm_media::image::read(path, &pm_media::pool::FramePool::new(0)).unwrap();
+            let still = gs_media::image::read(path, &gs_media::pool::FramePool::new(0)).unwrap();
             assert_eq!((still.bit_depth, still.float), (*bits, *float), "{name}");
             let pixel = drawn(path);
             for (got, code) in pixel.iter().zip([0x33, 0x66, 0x99]) {
@@ -3924,7 +3924,7 @@ mod tests {
             let asset = root
                 .get("assets")
                 .unwrap()
-                .get(&pm_kernel::asset_order::keys(&root)[0])
+                .get(&gs_kernel::asset_order::keys(&root)[0])
                 .unwrap()
                 .clone();
             let field = |key: &str| asset.get(key).and_then(Value::as_f64);
@@ -4023,7 +4023,7 @@ mod tests {
         let timings = |project: &str| -> Vec<(String, Option<f64>)> {
             let published = f.actor.handle().published(project).unwrap();
             let root = published.snapshot.root().unwrap().to_value();
-            pm_kernel::asset_order::keys(&root)
+            gs_kernel::asset_order::keys(&root)
                 .into_iter()
                 .map(|id| {
                     let asset = root.get("assets").unwrap().get(&id).unwrap();
@@ -4041,7 +4041,7 @@ mod tests {
         // Relink both: the older asset stays without the member, the new
         // one keeps it.
         let root = f.actor.handle().published("p").unwrap();
-        let new = pm_kernel::asset_order::keys(&root.snapshot.root().unwrap().to_value())
+        let new = gs_kernel::asset_order::keys(&root.snapshot.root().unwrap().to_value())
             .into_iter()
             .find(|id| id != "old")
             .unwrap();
@@ -4053,7 +4053,7 @@ mod tests {
         ];
         assert_eq!(timings("p"), relinked);
         // Saved and opened again, both records read the same.
-        let file = f.root.join("Film.pmv");
+        let file = f.root.join("Film.gsv");
         let kernel = f.actor.handle();
         let save = ShellCall::SaveAs {
             session: session.clone(),
@@ -4084,11 +4084,11 @@ mod tests {
     const CLICKS: [usize; 4] = [4_800, 24_000, 14_400, 33_600];
 
     fn ffmpeg() -> PathBuf {
-        std::env::var_os("PM_FFMPEG_DIR")
+        std::env::var_os("GS_FFMPEG_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var("HOME").unwrap())
-                    .join("Library/Caches/powermove-engine/ffmpeg/out")
+                    .join("Library/Caches/gostudio-engine/ffmpeg/out")
             })
             .join("bin/ffmpeg")
     }
@@ -4124,27 +4124,27 @@ mod tests {
             "solo":false,"group":null,"parent":null,"p":{},"fx":[],"masks":[],
             "d":{"asset":asset,"trim":0,"speed":1,"embeddedAudio":true}}]);
         let source = PathBuf::from(root["assets"][asset]["sourcePath"].as_str().unwrap());
-        let doc = pm_model::Document::new(Some(crate::data::model(&root).unwrap()), 1);
-        let cache = pm_audio::SourceCache::new(64 << 20, 0);
+        let doc = gs_model::Document::new(Some(crate::data::model(&root).unwrap()), 1);
+        let cache = gs_audio::SourceCache::new(64 << 20, 0);
         let resolver = move |_: &str| Some(source.clone());
         let comp = root["compId"].as_str().unwrap().to_owned();
-        let graph = pm_audio::MixGraph::build(
+        let graph = gs_audio::MixGraph::build(
             &doc,
             &comp,
-            &mut pm_eval::Evaluator::new(),
+            &mut gs_eval::Evaluator::new(),
             &cache,
             &resolver,
         )
         .unwrap();
-        let mut mixer = pm_audio::Mixer::new(
-            pm_audio::MixFormat::stereo(RATE as u32),
+        let mut mixer = gs_audio::Mixer::new(
+            gs_audio::MixFormat::stereo(RATE as u32),
             std::sync::Arc::new(doc),
             std::sync::Arc::new(graph),
-            pm_eval::Evaluator::new(),
+            gs_eval::Evaluator::new(),
             cache.clone(),
         );
         let mut left = vec![];
-        let summary = pm_audio::offline::render(&mut mixer, 0, RATE as i64, 4096, |_, inter| {
+        let summary = gs_audio::offline::render(&mut mixer, 0, RATE as i64, 4096, |_, inter| {
             left.extend(inter.iter().step_by(2).copied());
             Ok(())
         })
@@ -4364,11 +4364,11 @@ mod tests {
             let root = published.snapshot.root().unwrap().to_value();
             let open = published.snapshot.open_comp();
             let composition =
-                pm_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
+                gs_kernel::model::comp_node(published.snapshot.root().unwrap(), open.as_deref())
                     .unwrap()
                     .to_value();
             let layers = composition.get("layers").unwrap().as_array().unwrap().len();
-            (pm_kernel::asset_order::keys(&root).len(), layers)
+            (gs_kernel::asset_order::keys(&root).len(), layers)
         };
         assert_eq!(state(), (2, 2));
         let published = kernel.published("p").unwrap();
@@ -4376,7 +4376,7 @@ mod tests {
             published.history.undo_label.as_deref(),
             Some("Import 2 files")
         );
-        let undo = Request::new(Caller::native(), pm_kernel::HistoryCall::Undo);
+        let undo = Request::new(Caller::native(), gs_kernel::HistoryCall::Undo);
         kernel.call("p", undo).wait().unwrap().unwrap();
         assert_eq!(state(), (0, 0));
     }
@@ -4386,7 +4386,7 @@ mod tests {
         let f = fixture();
         let source = write(&f.root, "a.png", PNG);
         let kernel = f.actor.handle();
-        let begin = pm_kernel::HistoryCall::Begin {
+        let begin = gs_kernel::HistoryCall::Begin {
             label: "Drag".into(),
         };
         let open = Request::new(Caller::native(), begin);
@@ -4395,7 +4395,7 @@ mod tests {
             let kernel = kernel.clone();
             move || {
                 std::thread::sleep(EDIT_WAIT * 3);
-                let call = pm_kernel::HistoryCall::Commit { label: None };
+                let call = gs_kernel::HistoryCall::Commit { label: None };
                 let request = Request::new(Caller::native(), call);
                 kernel.call("p", request).wait().unwrap().unwrap();
             }
@@ -4422,7 +4422,7 @@ mod tests {
     fn a_cancel_stops_the_wait_for_an_open_edit() {
         let f = fixture();
         let source = write(&f.root, "a.png", PNG);
-        let begin = pm_kernel::HistoryCall::Begin {
+        let begin = gs_kernel::HistoryCall::Begin {
             label: "Drag".into(),
         };
         let open = Request::new(Caller::native(), begin);
@@ -4505,7 +4505,7 @@ mod tests {
         assert_eq!(outcome.failed[1].0, "broken.png");
         let published = f.actor.handle().published("p").unwrap();
         let root = published.snapshot.root().unwrap().to_value();
-        let names: Vec<_> = pm_kernel::asset_order::keys(&root)
+        let names: Vec<_> = gs_kernel::asset_order::keys(&root)
             .iter()
             .map(|id| {
                 let asset = root.get("assets").unwrap().get(id).unwrap();
@@ -4642,7 +4642,7 @@ pub fn probe(path: &Path) -> Result<serde_json::Value, String> {
     let (kind, _) = classify(path).ok_or("Unsupported media")?;
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if kind == "model" {
-        let prepared = pm_scene3d::import::path::prepare(path).map_err(|e| e.to_string())?;
+        let prepared = gs_scene3d::import::path::prepare(path).map_err(|e| e.to_string())?;
         return Ok(
             json!({"name":path.file_name().unwrap_or_default().to_string_lossy(),
             "kind":"model","format":extension(Path::new(&prepared.name)),

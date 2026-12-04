@@ -45,7 +45,7 @@ impl Secrets for MemorySecrets {
 }
 
 /// A stand-in for the Keychain in one JSON file, for development builds and
-/// tests against the local fakes (`PM_AGENT_FAKE_KEYCHAIN`), for Powermove's
+/// tests against the local fakes (`GS_AGENT_FAKE_KEYCHAIN`), for goStudio's
 /// own items (the Anthropic key, the Cloud session). It never touches a real
 /// keychain and never shows a dialog. Writers
 /// hold an exclusive lock on `<file>.lock`, taken within two seconds or the
@@ -54,7 +54,7 @@ impl Secrets for MemorySecrets {
 pub struct FakeKeychain(pub std::path::PathBuf);
 type Items = serde_json::Map<String, serde_json::Value>;
 /// Which Keychain a process may use. A development build launched against the
-/// local fakes (`PM_AGENT_FAKE_KEYCHAIN` or `PM_AGENT_FAKES`) uses only its
+/// local fakes (`GS_AGENT_FAKE_KEYCHAIN` or `GS_AGENT_FAKES`) uses only its
 /// fake store, and a missing or invalid store setting refuses every Keychain
 /// call: it never falls through to the real Keychain.
 #[derive(Debug)]
@@ -67,14 +67,14 @@ pub fn keychain_mode(vars: &BTreeMap<String, String>) -> KeychainMode {
     if !cfg!(debug_assertions) {
         return KeychainMode::Real;
     }
-    let lane = ["PM_AGENT_FAKE_KEYCHAIN", "PM_AGENT_FAKES"]
+    let lane = ["GS_AGENT_FAKE_KEYCHAIN", "GS_AGENT_FAKES"]
         .iter()
         .any(|name| vars.contains_key(*name));
     if !lane {
         return KeychainMode::Real;
     }
     let path = vars
-        .get("PM_AGENT_FAKE_KEYCHAIN")
+        .get("GS_AGENT_FAKE_KEYCHAIN")
         .map(std::path::PathBuf::from);
     match path {
         Some(path)
@@ -86,7 +86,7 @@ pub fn keychain_mode(vars: &BTreeMap<String, String>) -> KeychainMode {
         }
         _ => KeychainMode::Refused(
             "This development build runs against local fakes without a valid fake Keychain \
-             (PM_AGENT_FAKE_KEYCHAIN, an absolute .json path in an existing folder); \
+             (GS_AGENT_FAKE_KEYCHAIN, an absolute .json path in an existing folder); \
              it will not touch the real Keychain."
                 .into(),
         ),
@@ -109,7 +109,7 @@ impl Secrets for RefusedKeychain {
 impl FakeKeychain {
     /// The development switch's fake store, when the environment names one.
     pub fn from_env(vars: &BTreeMap<String, String>) -> Option<Self> {
-        vars.get("PM_AGENT_FAKE_KEYCHAIN")
+        vars.get("GS_AGENT_FAKE_KEYCHAIN")
             .filter(|p| cfg!(debug_assertions) && p.ends_with(".json"))
             .map(|p| Self(p.into()))
     }
@@ -209,7 +209,7 @@ pub fn fetch(net: &dyn Net, request: &NetRequest<'_>) -> Result<(u16, Vec<u8>), 
     Ok((status, body))
 }
 
-/// How long a model's stream may go without a byte before Powermove gives up
+/// How long a model's stream may go without a byte before goStudio gives up
 /// on it: Codex's stream idle timeout. A provider that hangs mid-reply ends
 /// the turn with a clear error instead of leaving it working for an hour.
 pub const STREAM_IDLE: std::time::Duration = std::time::Duration::from_secs(300);
@@ -383,7 +383,7 @@ impl Net for Loopback {
 }
 
 /// Development builds only: provider origins answered by local fakes
-/// (`PM_AGENT_FAKES="https://chatgpt.com=http://127.0.0.1:9101 …"`). The
+/// (`GS_AGENT_FAKES="https://chatgpt.com=http://127.0.0.1:9101 …"`). The
 /// request keeps the headers its canonical origin was given, so a fake can
 /// check them; every other origin goes to `inner`.
 #[derive(Debug)]
@@ -394,7 +394,7 @@ pub struct Reroute {
 impl Reroute {
     pub fn from_env(vars: &BTreeMap<String, String>, inner: Arc<dyn Net>) -> Arc<dyn Net> {
         let map: Vec<(String, String)> = vars
-            .get("PM_AGENT_FAKES")
+            .get("GS_AGENT_FAKES")
             .filter(|_| cfg!(debug_assertions))
             .map(|spec| {
                 spec.split_whitespace()
@@ -515,24 +515,24 @@ mod tests {
             dir.join("store").display().to_string(),
             dir.join("store.jsn").display().to_string(),
             "store.json".to_owned(),
-            dir.join("no-such-folder-pm/store.json")
+            dir.join("no-such-folder-gs/store.json")
                 .display()
                 .to_string(),
             String::new(),
         ] {
             assert!(
-                refused(vars(&[("PM_AGENT_FAKE_KEYCHAIN", bad.clone())])),
+                refused(vars(&[("GS_AGENT_FAKE_KEYCHAIN", bad.clone())])),
                 "{bad}"
             );
         }
         // The fakes named without any store at all.
         assert!(refused(vars(&[(
-            "PM_AGENT_FAKES",
+            "GS_AGENT_FAKES",
             "https://chatgpt.com=http://127.0.0.1:9".into()
         )])));
         let ok = dir.join("store.json").display().to_string();
         assert!(matches!(
-            keychain_mode(&vars(&[("PM_AGENT_FAKE_KEYCHAIN", ok)])),
+            keychain_mode(&vars(&[("GS_AGENT_FAKE_KEYCHAIN", ok)])),
             KeychainMode::Fake(_)
         ));
         assert!(matches!(
@@ -544,7 +544,7 @@ mod tests {
 
     #[test]
     fn the_fake_keychain_keeps_items_across_handles_and_writes_whole() {
-        let dir = std::env::temp_dir().join(format!("pm-fake-keychain-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-fake-keychain-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("items.json");
         let (a, b) = (FakeKeychain(path.clone()), FakeKeychain(path.clone()));
@@ -566,7 +566,7 @@ mod tests {
         b.delete("S", "a").unwrap();
         assert_eq!(a.read("S", "a").unwrap(), None);
         let vars = BTreeMap::from([(
-            "PM_AGENT_FAKE_KEYCHAIN".to_owned(),
+            "GS_AGENT_FAKE_KEYCHAIN".to_owned(),
             path.display().to_string(),
         )]);
         assert!(FakeKeychain::from_env(&vars).is_some());
@@ -576,7 +576,7 @@ mod tests {
     #[test]
     fn reroute_maps_only_listed_loopback_targets() {
         let vars = BTreeMap::from([(
-            "PM_AGENT_FAKES".to_owned(),
+            "GS_AGENT_FAKES".to_owned(),
             "https://chatgpt.com=http://127.0.0.1:9 https://api.anthropic.com=https://elsewhere"
                 .to_owned(),
         )]);

@@ -22,7 +22,7 @@ const config={
   bindToConsole:(_method,args)=>()=>{},supportsMicrotasks:true,scheduleMicrotask:fn=>Promise.resolve().then(fn),
 };
 Refresh.injectIntoGlobalHook(globalThis);
-const r=Reconciler(config);r.injectIntoDevTools({bundleType:1,version:'19.3.1',rendererPackageName:'pm-s1-fixture'});
+const r=Reconciler(config);r.injectIntoDevTools({bundleType:1,version:'19.3.1',rendererPackageName:'gs-s1-fixture'});
 let setter;function Counter(){const [v,set]=React.useState(0);setter=set;return React.createElement('text',null,`count:${v}`)}
 function Updated(){const [v,set]=React.useState(0);setter=set;return React.createElement('text',null,`updated:${v}`)}
 Refresh.register(Counter,'Counter');

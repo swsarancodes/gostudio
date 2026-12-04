@@ -5,10 +5,10 @@ use crate::{
     data::{Backend, model, wire},
     properties::Properties,
 };
-use pm_kernel::*;
-use pm_panel_media::{Catalog, readiness::ObservedRuntime, v4::ProjectBridge};
-use pm_panel_timeline::{PropertyFacts, Row, RowId, TimelineClient};
-use pm_surface::host_api::Query;
+use gs_kernel::*;
+use gs_panel_media::{Catalog, readiness::ObservedRuntime, v4::ProjectBridge};
+use gs_panel_timeline::{PropertyFacts, Row, RowId, TimelineClient};
+use gs_surface::host_api::Query;
 use serde_json::{Value, json};
 
 /// Settings publications whose row targets are remembered for stale presses.
@@ -25,7 +25,7 @@ type TimelineJob = Pin<
         dyn Future<
                 Output = (
                     TimelineClient,
-                    Result<Vec<pm_panel_timeline::HostEffect>, String>,
+                    Result<Vec<gs_panel_timeline::HostEffect>, String>,
                 ),
             > + Send,
     >,
@@ -34,27 +34,27 @@ pub(crate) struct Models {
     pub properties: Properties,
     pub timeline: Option<TimelineClient>,
     pub(crate) timeline_view:
-        std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<pm_panel_timeline::TimelineModel>>>>,
+        std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<gs_panel_timeline::TimelineModel>>>>,
     pub(crate) timeline_outline:
-        std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<pm_panel_timeline::TimelineModel>>>>,
+        std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<gs_panel_timeline::TimelineModel>>>>,
     /// Where the timeline client comes from, until a panel first asks for it:
     /// indexing every channel of a large project costs seconds, and only the
     /// Timeline panel reads it.
     timeline_source: Option<(KernelHandle, String, Caller)>,
-    pub viewer: pm_panel_viewerchrome::v4::Session,
+    pub viewer: gs_panel_viewerchrome::v4::Session,
     composition_tabs: Vec<String>,
     tabs_document: Option<u64>,
     tab_switch: Option<String>,
     viewer_projection: Option<(
-        pm_panel_viewerchrome::Stamp,
-        pm_panel_viewerchrome::Viewport,
+        gs_panel_viewerchrome::Stamp,
+        gs_panel_viewerchrome::Viewport,
         f64,
         Value,
     )>,
     pub project: ProjectBridge,
     project_catalog: Option<(u64, Catalog)>,
     transition_registry:
-        Option<std::sync::Arc<BTreeMap<String, Vec<pm_kernel::state::Registration>>>>,
+        Option<std::sync::Arc<BTreeMap<String, Vec<gs_kernel::state::Registration>>>>,
     pub facts: Value,
     pub fields: BTreeMap<String, String>,
     pub platform: Vec<(String, Value)>,
@@ -165,7 +165,7 @@ impl Models {
             Some(carried)
         } else if loads_agent {
             let mut store = KernelStore::new(kernel, application);
-            let panel = pm_panel_agentpanel::model::Panel::load(
+            let panel = gs_panel_agentpanel::model::Panel::load(
                 &mut store,
                 project,
                 &new_id("thread"),
@@ -220,7 +220,7 @@ impl Models {
         })
     }
 }
-pub use pm_kernel::agent_storage::APPLICATION_STORE as APPLICATION_AGENT_STORE;
+pub use gs_kernel::agent_storage::APPLICATION_STORE as APPLICATION_AGENT_STORE;
 pub(crate) struct KernelStore {
     kernel: KernelHandle,
     application: bool,
@@ -233,13 +233,13 @@ impl KernelStore {
         }
     }
 }
-impl pm_agents::persistence::Store for KernelStore {
+impl gs_agents::persistence::Store for KernelStore {
     fn lazy_history_attachments(&self) -> bool {
         true
     }
 
     fn get(&mut self, key: &str) -> std::io::Result<Option<Value>> {
-        use pm_kernel::profile::{ProfileCall, ProfileReply};
+        use gs_kernel::profile::{ProfileCall, ProfileReply};
         match self
             .kernel
             .profile(ProfileCall::AgentGet {
@@ -255,7 +255,7 @@ impl pm_agents::persistence::Store for KernelStore {
     }
 
     fn set(&mut self, key: &str, value: &Value) -> std::io::Result<()> {
-        use pm_kernel::profile::{ProfileCall, ProfileReply};
+        use gs_kernel::profile::{ProfileCall, ProfileReply};
         match self
             .kernel
             .profile(ProfileCall::AgentSet {
@@ -322,8 +322,8 @@ impl Backend {
         self.properties_reads_time = model.reads_time()
             || model.primary()
                 .and_then(|id| model.layer_node(id).ok())
-                .and_then(pm_eval::address::layer3d_role)
-                == Some(pm_eval::address::Layer3dRole::Light);
+                .and_then(gs_eval::address::layer3d_role)
+                == Some(gs_eval::address::Layer3dRole::Light);
         crate::trace(json!({"properties": "sections", "ms": crate::ms(started.elapsed())}));
         snapshot
     }
@@ -363,13 +363,13 @@ impl Backend {
         // Retain modest outlines across scrolls. Only the native host mounts rows;
         // wheel input must never wait for another JS publication. Property
         // rows carry more controls and readouts than ordinary layer rows.
-        let track_headers = (timeline.mode == pm_panel_timeline::TimelineMode::Tracks).then(|| {
+        let track_headers = (timeline.mode == gs_panel_timeline::TimelineMode::Tracks).then(|| {
             let layout = timeline.track_layout();
             layout.video + layout.audio + layout.captions
         });
         let retained = retained_outline(timeline.rows(), track_headers);
         let (first, visible) = retained.map_or((first, visible), |rows| (0, rows));
-        let mut frame = pm_panel_timeline::v4::project_window(timeline, first, visible)
+        let mut frame = gs_panel_timeline::v4::project_window(timeline, first, visible)
             .map_err(|e| e.to_string())?;
         frame["composition"] = json!(timeline.index.comp_id);
         let fps = timeline.index.fps;
@@ -422,8 +422,8 @@ impl Backend {
                 let mut animated = false;
                 let mut at_key = !channels.is_empty();
                 for channel in &channels {
-                    let binding = pm_panel_inspector::Binding::Property(
-                        pm_panel_inspector::PropertyId::new(&layer, &channel.path),
+                    let binding = gs_panel_inspector::Binding::Property(
+                        gs_panel_inspector::PropertyId::new(&layer, &channel.path),
                     );
                     let state = self
                         .model
@@ -447,7 +447,7 @@ impl Backend {
                             .into_iter()
                             .find(|f| f.binding == binding)
                             .and_then(|f| match f.kind {
-                                pm_panel_inspector::FieldType::Number(spec) => Some(spec),
+                                gs_panel_inspector::FieldType::Number(spec) => Some(spec),
                                 _ => None,
                             });
                         let mut number = json!({"binding":lease,"value":value,"step":1.,"speed":0.5,"precision":3});
@@ -578,7 +578,7 @@ impl Backend {
             let name = comp
                 .and_then(|c| c.get("name"))
                 .and_then(|node| match node.kind() {
-                    pm_model::NodeKind::String(text) => text.as_str(),
+                    gs_model::NodeKind::String(text) => text.as_str(),
                     _ => None,
                 })
                 .unwrap_or("Composition");
@@ -610,8 +610,8 @@ impl Backend {
     /// composition. A pane shorter than two insets fits edge to edge.
     fn viewer_viewport(
         &self,
-        vm: &pm_panel_viewerchrome::ViewModel,
-    ) -> Result<pm_panel_viewerchrome::Viewport, String> {
+        vm: &gs_panel_viewerchrome::ViewModel,
+    ) -> Result<gs_panel_viewerchrome::Viewport, String> {
         let side = |i: usize, default: f64| {
             self.native.facts["stage"][i]
                 .as_f64()
@@ -619,11 +619,11 @@ impl Backend {
                 .unwrap_or(default)
                 .max(1.)
         };
-        let stage = pm_panel_viewerchrome::Size {
+        let stage = gs_panel_viewerchrome::Size {
             width: side(0, 640.),
             height: side(1, 360.),
         };
-        let inset = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default())
+        let inset = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default())
             .metrics
             .inset as f64;
         let room = stage.width.min(stage.height);
@@ -633,7 +633,7 @@ impl Backend {
     pub(crate) fn viewer_snapshot(&mut self) -> Result<Value, String> {
         self.sync()?;
         let p = self.published().ok_or("closed")?;
-        let mut vm = pm_panel_viewerchrome::ViewModel::read(&p, self.kernel.state().revision)
+        let mut vm = gs_panel_viewerchrome::ViewModel::read(&p, self.kernel.state().revision)
             .map_err(|e| e.to_string())?;
         // Auto's playing resolution is the engine's measurement, not a setting.
         if let Some(scale) = self.native.facts["effectiveQuality"]
@@ -671,7 +671,7 @@ impl Backend {
                 p.ui_state
                     .viewer
                     .get("studioFly")
-                    .and_then(pm_model::Value::as_str)
+                    .and_then(gs_model::Value::as_str)
                     == Some("on")
             );
             model["studio"]["denoiser"] = self.native.facts["studioDenoiser"].clone();
@@ -749,7 +749,7 @@ impl Backend {
         let catalog = &self.native.project_catalog.as_ref().expect("project catalog").1;
         if std::mem::take(&mut self.native.show_missing) {
             // Project-wide: from the top folder, every missing file, flat.
-            let filter = pm_panel_media::Filter {
+            let filter = gs_panel_media::Filter {
                 missing_only: true,
                 ..Default::default()
             };
@@ -771,7 +771,7 @@ impl Backend {
             for effect in outcome.effects.drain(..) {
                 self.native.platform.push((
                     "project.effect".into(),
-                    serde_json::to_value(pm_panel_media::HostRequest {
+                    serde_json::to_value(gs_panel_media::HostRequest {
                         owner: catalog.stamp.clone(),
                         effect,
                     })
@@ -799,7 +799,7 @@ impl Backend {
     pub(crate) fn agent_snapshot(&mut self) -> Result<Value, String> {
         let agent = self.native.agent.clone().ok_or("Agent panel is not open")?;
         // A thread with no provider recorded starts on the onboarding
-        // choice, else the sign-ins, else Aero (w127).
+        // choice, else the sign-ins, else goStudio Agent (w127).
         let link = &self.native.agent_link;
         let default = crate::agent_host::default_provider(
             self.kernel
@@ -809,9 +809,9 @@ impl Backend {
                 .and_then(|v| v.as_str())
                 .map(str::to_owned)
                 .as_deref(),
-            link.offers_aero(),
-            link.signed_in(pm_agents::Provider::Chatgpt),
-            link.signed_in(pm_agents::Provider::Claude),
+            link.offers_goagent(),
+            link.signed_in(gs_agents::Provider::Chatgpt),
+            link.signed_in(gs_agents::Provider::Claude),
         );
         let mut state = agent.shared();
         let active = state.panel.active_id().to_owned();
@@ -834,7 +834,7 @@ impl Backend {
         let panel = &state.panel;
         let active = active.as_str();
         let window =
-            pm_panel_agentpanel::v4::Window::new(panel, active).map_err(|e| format!("{e:?}"))?;
+            gs_panel_agentpanel::v4::Window::new(panel, active).map_err(|e| format!("{e:?}"))?;
         let count = window.count(panel).map_err(|e| format!("{e:?}"))?;
         let range = self.native.agent_link.row_range(active, count);
         let mut snapshot = window
@@ -863,7 +863,7 @@ impl Backend {
         if let Some(published) = self.published()
             && let Some(root) = published.snapshot.root()
         {
-            let name = |node: Option<&pm_model::Node>| {
+            let name = |node: Option<&gs_model::Node>| {
                 node.and_then(|n| n.get("name"))
                     .map(|n| n.to_value())
                     .and_then(|v| v.as_str().map(str::to_owned))
@@ -880,8 +880,8 @@ impl Backend {
                     .and_then(|id| name(root.get("assets").and_then(|a| a.get(id))))
                     .or_else(|| {
                         subject["layerId"].as_str().and_then(|id| {
-                            let at = pm_kernel::model::find_layer(root, id)?;
-                            name(pm_kernel::model::layer_at(root, &at))
+                            let at = gs_kernel::model::find_layer(root, id)?;
+                            name(gs_kernel::model::layer_at(root, &at))
                         })
                     });
                 if let Some(found) = found {
@@ -910,15 +910,15 @@ impl Backend {
             .native
             .agent_link
             .accounts()
-            .filter(|a| a.status(pm_agents::Provider::Chatgpt).api_key)
-            .map(|_| (pm_agents::Provider::Chatgpt.name(), "OpenAI API key"))
+            .filter(|a| a.status(gs_agents::Provider::Chatgpt).api_key)
+            .map(|_| (gs_agents::Provider::Chatgpt.name(), "OpenAI API key"))
             .into_iter()
             .collect();
         let model_groups: BTreeMap<_, Vec<_>> = [
-            pm_agents::Provider::Chatgpt,
-            pm_agents::Provider::Claude,
-            pm_agents::Provider::Compatible,
-            pm_agents::Provider::Aero,
+            gs_agents::Provider::Chatgpt,
+            gs_agents::Provider::Claude,
+            gs_agents::Provider::Compatible,
+            gs_agents::Provider::GoAgent,
         ]
         .into_iter()
         .map(|provider| {
@@ -930,13 +930,13 @@ impl Backend {
         })
         .collect();
         let connected_model_name = model_groups
-            .get(pm_agents::Provider::Compatible.name())
+            .get(gs_agents::Provider::Compatible.name())
             .and_then(|models| models.iter().find(|(_, _, is_default)| *is_default))
-            .map(|(id, _, _)| pm_agents::account::codex_model_label(id));
-        // Aero's usage monitor (credits, plan, reset day); on Free, that Aero
+            .map(|(id, _, _)| gs_agents::account::codex_model_label(id));
+        // goStudio Agent's usage monitor (credits, plan, reset day); on Free, that goStudio Agent
         // needs a plan; low credits (80%+ / 95%+); out of credits, the reset
         // day and the bigger plan.
-        let (usage, billing) = self.native.agent_link.aero_usage();
+        let (usage, billing) = self.native.agent_link.goagent_usage();
         // Out only when extra usage is gone too.
         let out = billing.as_ref().filter(|b| b.out_of_credits());
         let low = billing.as_ref().and_then(|b| {
@@ -946,18 +946,18 @@ impl Backend {
                 "included": w.included,
                 "percentUsed": w.percent_used,
                 "level": match w.level {
-                    pm_agents::inference::CreditWarningLevel::Warning => "warning",
-                    pm_agents::inference::CreditWarningLevel::Critical => "critical",
+                    gs_agents::inference::CreditWarningLevel::Warning => "warning",
+                    gs_agents::inference::CreditWarningLevel::Critical => "critical",
                 },
-                "resets": b.resets().map(pm_agents::inference::short_day),
+                "resets": b.resets().map(gs_agents::inference::short_day),
             }))
         });
-        let aero = json!({"usage": usage.into_iter().map(|(l, v)| json!([l, v])).collect::<Vec<_>>(),
-            "needsPlan": self.native.agent_link.aero_needs_plan(),
+        let goagent = json!({"usage": usage.into_iter().map(|(l, v)| json!([l, v])).collect::<Vec<_>>(),
+            "needsPlan": self.native.agent_link.goagent_needs_plan(),
             "lowCredits": low,
             "outOfCredits": out.map(|b| json!({
-                "resets": b.resets().map(pm_agents::inference::short_day),
-                "extraUsage": b.extra_pack.is_some() && b.status == Some(pm_agents::inference::Status::Active)
+                "resets": b.resets().map(gs_agents::inference::short_day),
+                "extraUsage": b.extra_pack.is_some() && b.status == Some(gs_agents::inference::Status::Active)
                     && !b.extra.is_some_and(|e| e.paused),
                 "upgrade": b.upgrade().map(|p| p.name.clone())}))});
         let needs_answer = session.needs_answer();
@@ -970,7 +970,7 @@ impl Backend {
             "docked"
         };
         Ok(
-            json!({"generation":self.identity.generation,"sequence":self.native.agent_link.sequence(),"snapshot":snapshot,"native":{"connection":connection,"signedOut":signed_out,"findingModels":finding_models,"modelGroups":model_groups,"accounts":accounts,"connectedModelName":connected_model_name,"aero":aero,"reason":reason,"presentation":presentation,"atMinimumDockWidth":false,"visible":true,"extensionContext":false,"loadingHistory":false,"dropTarget":false,"needsAnswer":needs_answer,"steering":steering,"keyboardFocus":null,"textSelected":false,"hoverRow":null,"increaseContrast":false,"reduceTransparency":false,"reduceMotion":false,"slashCopy":{},"bindings":{"access":"agent.access","model":"agent.model"}}}),
+            json!({"generation":self.identity.generation,"sequence":self.native.agent_link.sequence(),"snapshot":snapshot,"native":{"connection":connection,"signedOut":signed_out,"findingModels":finding_models,"modelGroups":model_groups,"accounts":accounts,"connectedModelName":connected_model_name,"goagent":goagent,"reason":reason,"presentation":presentation,"atMinimumDockWidth":false,"visible":true,"extensionContext":false,"loadingHistory":false,"dropTarget":false,"needsAnswer":needs_answer,"steering":steering,"keyboardFocus":null,"textSelected":false,"hoverRow":null,"increaseContrast":false,"reduceTransparency":false,"reduceMotion":false,"slashCopy":{},"bindings":{"access":"agent.access","model":"agent.model"}}}),
         )
     }
     pub(crate) fn settings_snapshot(&mut self) -> Result<Value, String> {
@@ -981,7 +981,7 @@ impl Backend {
                 .root()
                 .and_then(|r| r.get("name"))
                 .and_then(|n| match n.kind() {
-                    pm_model::NodeKind::String(s) => Some(s.to_string_lossy()),
+                    gs_model::NodeKind::String(s) => Some(s.to_string_lossy()),
                     _ => None,
                 })
                 .unwrap_or_default();
@@ -989,7 +989,7 @@ impl Backend {
         });
         let state = self.kernel.state();
         let mods =
-            pm_services::surface_backing::projects::mods(&mod_records(&state)).unwrap_or_default();
+            gs_services::surface_backing::projects::mods(&mod_records(&state)).unwrap_or_default();
         let extensions = state
             .extensions
             .values()
@@ -998,21 +998,21 @@ impl Backend {
                 let can_archive = mods.iter().any(|m| {
                     m.id == e.id
                         && m.actions
-                            .contains(&pm_services::surface_backing::projects::ModAction::Archive)
+                            .contains(&gs_services::surface_backing::projects::ModAction::Archive)
                 });
                 let host = e.source.get("hostRecord");
                 let text = |key: &str| {
                     host.and_then(|h| h.get(key))
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .map(str::to_owned)
                 };
                 let includes = host
                     .and_then(|h| h.get("contributes"))
-                    .and_then(pm_model::Value::as_array)
+                    .and_then(gs_model::Value::as_array)
                     .map(|kinds| {
                         kinds
                             .iter()
-                            .filter_map(pm_model::Value::as_str)
+                            .filter_map(gs_model::Value::as_str)
                             .map(str::to_owned)
                             .collect::<Vec<_>>()
                     })
@@ -1092,22 +1092,22 @@ impl Backend {
             publication["rows"] = json!(rows);
             let p = self.published().ok_or("Project closed")?;
             let root = p.snapshot.root().ok_or("Project closed")?;
-            let mut notes = pm_model::Map::new();
+            let mut notes = gs_model::Map::new();
             for key in ["memory", "memoryEnabled"] {
                 if let Some(node) = root.get(key) {
                     notes.insert(key, node.to_value());
                 }
             }
-            let root = pm_model::Value::Object(notes);
-            let entries = pm_model::memory::list(&root, None, 100).iter().map(|note| {
-                let text = |key| note.get(key).and_then(pm_model::Value::as_js_string)
-                    .map(pm_model::JsString::to_string_lossy).unwrap_or_default();
+            let root = gs_model::Value::Object(notes);
+            let entries = gs_model::memory::list(&root, None, 100).iter().map(|note| {
+                let text = |key| note.get(key).and_then(gs_model::Value::as_js_string)
+                    .map(gs_model::JsString::to_string_lossy).unwrap_or_default();
                 json!({"id":text("id"),"kind":text("kind"),"text":text("text"),"why":text("why"),
-                    "author":text("author"),"updatedAt":note.get("updatedAt").and_then(pm_model::Value::as_f64),
-                    "resolved":note.get("resolved")==Some(&pm_model::Value::Bool(true))})
+                    "author":text("author"),"updatedAt":note.get("updatedAt").and_then(gs_model::Value::as_f64),
+                    "resolved":note.get("resolved")==Some(&gs_model::Value::Bool(true))})
             }).collect::<Vec<_>>();
             publication["memory"] =
-                json!({"enabled":pm_model::memory::enabled(&root),"entries":entries});
+                json!({"enabled":gs_model::memory::enabled(&root),"entries":entries});
         }
         // Settings › Shortcuts, General › Timeline and Storage show with or
         // without a project.
@@ -1124,19 +1124,19 @@ impl Backend {
             rows.extend(cache_limit);
             if let Some(version) = self.native.facts["settingsVersion"].as_str() {
                 rows.push(
-                    json!({"id":"about.version","section":"about","group":"Powermove",
+                    json!({"id":"about.version","section":"about","group":"goStudio",
                     "label":"Version","control":"status","value":version}),
                 );
                 rows.push(
-                    json!({"id":"about.check-updates","section":"about","group":"Powermove",
+                    json!({"id":"about.check-updates","section":"about","group":"goStudio",
                     "label":"Software Updates","control":"action","action":"about.check-updates",
                     "actionLabel":"Check for Updates…"}),
                 );
                 rows.push(
-                    json!({"id":"about.support","section":"about","group":"Powermove",
+                    json!({"id":"about.support","section":"about","group":"goStudio",
                     "label":"Get Help","control":"action","action":"about.support",
                     "actionLabel":"Contact Support…",
-                    "detail":"Ask Mallo, Powermove’s support agent. Signed in, it opens with your account."}),
+                    "detail":"Ask Mallo, goStudio’s support agent. Signed in, it opens with your account."}),
                 );
             }
         }
@@ -1214,7 +1214,7 @@ impl Backend {
                     .map(|()| Vec::new());
                 return (client, result);
             }
-            let context = pm_panel_timeline::v4::Context {
+            let context = gs_panel_timeline::v4::Context {
                 time,
                 expected_document: p.snapshot.doc_id,
                 expected_revision: p.revision(),
@@ -1230,7 +1230,7 @@ impl Backend {
                 keys_admitted: true,
                 property_facts: &PropertyFacts::default(),
             };
-            let result = pm_panel_timeline::v4::dispatch(&mut client, &intent, &context)
+            let result = gs_panel_timeline::v4::dispatch(&mut client, &intent, &context)
                 .await
                 .map_err(|e| e.to_string());
             (client, result)
@@ -1257,7 +1257,7 @@ impl Backend {
         };
         let mut actions = Vec::new();
         for effect in effects {
-            use pm_panel_timeline::HostEffect;
+            use gs_panel_timeline::HostEffect;
             let action = match effect {
                 HostEffect::Seek(time) => json!({"kind":"seek","time":time}),
                 HostEffect::Status(message) => json!({"kind":"status","message":message}),
@@ -1302,7 +1302,7 @@ impl Backend {
     /// Name and time editing live here, next to the fields they open. The
     /// committed value becomes an ordinary kernel edit or seek.
     fn timeline_intent(&mut self, args: &Value) -> Result<NativeCommand, String> {
-        use pm_panel_timeline::{RowId, v4};
+        use gs_panel_timeline::{RowId, v4};
         let done = |v: Value| Ok(NativeCommand::Value(v));
         match args["type"].as_str() {
             Some("tab")
@@ -1467,7 +1467,7 @@ impl Backend {
             }
             return Ok(json!(rows));
         }
-        use pm_panel_timeline::v4;
+        use gs_panel_timeline::v4;
         self.native.ensure_timeline()?;
         let client = self.native.timeline.as_ref().ok_or("Timeline closed")?;
         if args["type"] == "graphOptions" {
@@ -1475,7 +1475,7 @@ impl Backend {
             // graph's own menu: v1 lists both always, dimmed when they do not
             // apply (Merge wants two curves or more).
             let series = client.model.graph_series().0.len();
-            let context = pm_panel_timeline::Context::Graph { series };
+            let context = gs_panel_timeline::Context::Graph { series };
             let rows: Vec<Value> = client
                 .model
                 .menu(&context)
@@ -1494,7 +1494,7 @@ impl Backend {
             return Ok(json!(rows));
         }
         let row = args["id"].as_str().ok_or("row")?;
-        let pm_panel_timeline::RowId::Layer(id) = v4::parse_row(row).map_err(|e| e.to_string())?
+        let gs_panel_timeline::RowId::Layer(id) = v4::parse_row(row).map_err(|e| e.to_string())?
         else {
             return Err("Only layers have parents".into());
         };
@@ -1532,7 +1532,7 @@ impl Backend {
         let Some(root) = p.snapshot.root() else {
             return;
         };
-        let comp_fps = pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+        let comp_fps = gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
             .and_then(|c| c.get("fps"))
             .and_then(|n| n.to_value().as_f64())
             .unwrap_or(30.);
@@ -1544,8 +1544,8 @@ impl Backend {
             return;
         }
         defaults["fps"] = json!(fps);
-        defaults[pm_kernel::commands::comps::EXPORT_RATE_CHOSEN] = json!(true);
-        let Ok(defaults) = pm_model::json::parse(&defaults.to_string()) else {
+        defaults[gs_kernel::commands::comps::EXPORT_RATE_CHOSEN] = json!(true);
+        let Ok(defaults) = gs_model::json::parse(&defaults.to_string()) else {
             return;
         };
         let request = Request::new(
@@ -1554,8 +1554,8 @@ impl Backend {
                 label: Some("Export settings".into()),
                 expected_revision: Some(p.revision()),
                 body: WriteBody::Commands(vec![
-                    pm_kernel::CompCommand::Set {
-                        patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    gs_kernel::CompCommand::Set {
+                        patch: Box::new(gs_kernel::commands::comps::CompPatch {
                             export_defaults: Some(defaults),
                             ..Default::default()
                         }),
@@ -1610,12 +1610,12 @@ impl Backend {
         self.sync()?;
         let p = self.published().ok_or("closed")?;
         let root = p.snapshot.root().ok_or("closed")?;
-        let comp = pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+        let comp = gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
             .ok_or("composition")?;
         let n = |key: &str, default: f64| {
             comp.get(key)
                 .and_then(|n| match n.kind() {
-                    pm_model::NodeKind::Number(v) => Some(*v),
+                    gs_model::NodeKind::Number(v) => Some(*v),
                     _ => None,
                 })
                 .unwrap_or(default)
@@ -1626,7 +1626,7 @@ impl Backend {
         let name = root
             .get("name")
             .and_then(|n| match n.kind() {
-                pm_model::NodeKind::String(s) => Some(s.to_string_lossy()),
+                gs_model::NodeKind::String(s) => Some(s.to_string_lossy()),
                 _ => None,
             })
             .unwrap_or_default();
@@ -1660,7 +1660,7 @@ impl Backend {
                 "includeExtensions"
             ]))?;
             let fresh =
-                serde_json::to_value(pm_promedia::export_panel::Options::new(width, height, fps))
+                serde_json::to_value(gs_promedia::export_panel::Options::new(width, height, fps))
                     .map_err(|e| e.to_string())?;
             // As main's exporter: the project's export defaults open the sheet
             // (every project has them, normalized); the sheet's other fields keep
@@ -1690,7 +1690,7 @@ impl Backend {
             }
             // The dynamic range opens on the project's Output (Settings ›
             // Project › Output): what the project is set to deliver.
-            options["dynamicRange"] = json!(pm_kernel::model::project_output(root).id());
+            options["dynamicRange"] = json!(gs_kernel::model::project_output(root).id());
             // A format this app can't export (v1 `rec`, `web`) keeps the last one.
             if crate::delivery::options(&options).is_err() {
                 options["format"] = base["format"].clone();
@@ -1701,7 +1701,7 @@ impl Backend {
             self.native.export = json!({"version":1,"sequence":1,"project":null,"options":options,"bindings":fields,"presets":[],"capabilities":{},"run":{"phase":"idle"}});
         }
         self.native.export["extensions"] = self.native.export_extensions.clone();
-        let options: pm_promedia::export_panel::Options =
+        let options: gs_promedia::export_panel::Options =
             crate::delivery::options(&self.native.export["options"])?;
         // Settings saved before a field existed show its default in the sheet.
         self.native.export["options"] =
@@ -1721,7 +1721,7 @@ impl Backend {
             let project = json!({"id":p.project,"name":name,"width":width,"height":height,
                 "hasAudio":kept("hasAudio", json!(false)),"captionLayers":kept("captionLayers", json!(0)),
                 "hasWorkArea":comp.get("work").is_some(),"workArea":work_area.map(|(a, b)| [a, b]),
-                "duration":n("dur", 0.),"hdr":pm_kernel::model::project_output(root).hdr(),
+                "duration":n("dur", 0.),"hdr":gs_kernel::model::project_output(root).hdr(),
                 "summary":kept("summary", json!("")),"note":kept("note", json!(""))});
             let studio = kept("studio", Value::Null);
             self.native.export["project"] = project;
@@ -1747,7 +1747,7 @@ impl Backend {
         let work_area = comp
             .get("work")
             .and_then(|w| crate::settings::work_span(&wire(&w.to_value())));
-        self.native.export["project"] = json!({"id":p.project,"name":name,"width":width,"height":height,"hasAudio":plan.has_audio,"captionLayers":plan.captions,"hasWorkArea":comp.get("work").is_some(),"workArea":work_area.map(|(a, b)| [a, b]),"duration":n("dur", 0.),"hdr":pm_kernel::model::project_output(root).hdr(),"summary":plan.summary,"note":plan.note});
+        self.native.export["project"] = json!({"id":p.project,"name":name,"width":width,"height":height,"hasAudio":plan.has_audio,"captionLayers":plan.captions,"hasWorkArea":comp.get("work").is_some(),"workArea":work_area.map(|(a, b)| [a, b]),"duration":n("dur", 0.),"hdr":gs_kernel::model::project_output(root).hdr(),"summary":plan.summary,"note":plan.note});
         // A composition with 3D layers offers a per-export 3D quality; the sheet
         // names the composition's own preset as the default choice.
         let comp_key = format!(
@@ -1765,7 +1765,7 @@ impl Backend {
             self.native.export_comp = Some((comp_key, std::sync::Arc::new(wire(&comp.to_value()))));
         }
         let comp_value = self.native.export_comp.as_ref().unwrap().1.clone();
-        if let Some((_, label)) = pm_panel_studio3d::properties::export_quality(&comp_value, None) {
+        if let Some((_, label)) = gs_panel_studio3d::properties::export_quality(&comp_value, None) {
             self.native.export["project"]["studio"] = json!({ "saved": label });
             // Which filter cleans the frames: a build without Open Image
             // Denoise uses the engine's own, and the sheet says so.
@@ -1779,7 +1779,7 @@ impl Backend {
         let choice = options.opaque.get("studioQuality").and_then(Value::as_str);
         if let (Some(settings), Some((policy, label))) = (
             plan.settings.as_ref(),
-            pm_panel_studio3d::properties::export_quality(&comp_value, choice),
+            gs_panel_studio3d::properties::export_quality(&comp_value, choice),
         ) {
             let (w, h, frames) = (
                 settings.size.width,
@@ -1879,7 +1879,7 @@ impl Backend {
             // Each format's check sets its own format, so the chosen one is
             // not part of what they depend on: switching kind checks nothing.
             let mut checked = options.clone();
-            checked.format = pm_promedia::export_panel::Format::Mp4;
+            checked.format = gs_promedia::export_panel::Format::Mp4;
             let key = format!(
                 "{}:{}:{}:{:?}",
                 p.snapshot.doc_id,
@@ -1901,7 +1901,7 @@ impl Backend {
                     self.native.originals.clone(),
                 );
                 std::thread::Builder::new()
-                    .name("pm-export-checks".into())
+                    .name("gs-export-checks".into())
                     .spawn(move || {
                         let found =
                             crate::delivery::capabilities(&snapshot, &checked, time, &originals);
@@ -2009,7 +2009,7 @@ impl Backend {
     /// `{type:"easyEase", side:"both"|"in"|"out", scope?}` or
     /// `{type:"interpolation", interpolation:"linear"|"bezier"|"hold"|"auto"|"continuous"}`.
     pub(crate) fn easing_intent(&mut self, args: &Value) -> Result<Request, String> {
-        use pm_kernel::commands::keyframes::{EaseSide, EaseSpec, Interpolation};
+        use gs_kernel::commands::keyframes::{EaseSide, EaseSpec, Interpolation};
         self.sync()?;
         let p = self.published().ok_or("No open project")?;
         let raw_keys: Vec<String> = p.selection.keys().to_vec();
@@ -2020,8 +2020,8 @@ impl Backend {
         // combined position sibling keys so multi-keyframe & multi-layer easing
         // updates every selected track cleanly without failing on a locked layer
         // when unlocked keyframes are also selected.
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
-        let mut model = pm_panel_timeline::TimelineModel::default();
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
+        let mut model = gs_panel_timeline::TimelineModel::default();
         model.sync(&p);
         let expanded = model.expand_graph_keys(&raw_keys);
         let mut unlocked_keys: Vec<String> = Vec::with_capacity(expanded.len());
@@ -2089,7 +2089,7 @@ impl Backend {
         let commands: Vec<Command> = match args["type"].as_str().unwrap_or("") {
             "preset" => {
                 let name = args["preset"].as_str().unwrap_or("");
-                if !pm_eval::easing::PRESETS.iter().any(|(n, _)| *n == name) {
+                if !gs_eval::easing::PRESETS.iter().any(|(n, _)| *n == name) {
                     return Err(format!("Unknown easing preset {name}"));
                 }
                 if all_sides && key_ids.len() > 1 {
@@ -2307,7 +2307,7 @@ impl Backend {
             }
             "viewer.chrome.drive" => {
                 let p = self.published().ok_or("closed")?;
-                let vm = pm_panel_viewerchrome::ViewModel::read(&p, self.kernel.state().revision)
+                let vm = gs_panel_viewerchrome::ViewModel::read(&p, self.kernel.state().revision)
                     .map_err(|e| e.to_string())?;
                 let viewport = self.viewer_viewport(&vm)?;
                 let plan = self
@@ -2316,14 +2316,14 @@ impl Backend {
                     .drive(&vm, &model(args)?, viewport, self.caller)
                     .map_err(|e| e.to_string())?;
                 match plan.effect {
-                    pm_panel_viewerchrome::Effect::State(tx) => {
+                    gs_panel_viewerchrome::Effect::State(tx) => {
                         return Ok(NativeCommand::State(tx));
                     }
-                    pm_panel_viewerchrome::Effect::Document(request) => {
+                    gs_panel_viewerchrome::Effect::Document(request) => {
                         return Ok(NativeCommand::Kernel(request));
                     }
-                    pm_panel_viewerchrome::Effect::Host(action) => {
-                        use pm_panel_viewerchrome::{HostAction, TransportAction};
+                    gs_panel_viewerchrome::Effect::Host(action) => {
+                        use gs_panel_viewerchrome::{HostAction, TransportAction};
                         let action = match action {
                             HostAction::Transport(action) => match action {
                                 TransportAction::Seek(time) => json!({"kind":"seek","time":time}),
@@ -2374,7 +2374,7 @@ impl Backend {
                     let action = &args["action"];
                     if action["type"] == "loadRows" {
                         let direction = action["direction"].as_str().unwrap_or("latest");
-                        let window = pm_panel_agentpanel::v4::Window::new(&state.panel, &thread)
+                        let window = gs_panel_agentpanel::v4::Window::new(&state.panel, &thread)
                             .map_err(|e| format!("{e:?}"))?;
                         let count = window
                             .count(&state.panel)
@@ -2389,7 +2389,7 @@ impl Backend {
                         // The provider's own sign-in, as Settings › Accounts
                         // starts it; its progress comes back as `waiting`.
                         if let Some(accounts) = link.accounts()
-                            && provider != pm_agents::Provider::Compatible
+                            && provider != gs_agents::Provider::Compatible
                         {
                             accounts.connect(provider);
                         }
@@ -2527,7 +2527,7 @@ impl Backend {
                             .panel
                             .visual_reply(&thread, id)
                             .ok()
-                            .and_then(|v| pm_agents::visual::read(&v))
+                            .and_then(|v| gs_agents::visual::read(&v))
                             .ok_or("This visualization can't be shown.")?;
                         drop(state);
                         self.native.platform.push((
@@ -2602,11 +2602,11 @@ impl Backend {
                     let catalogs = |provider| link.catalog(provider);
                     let admission_before =
                         (action["type"] == "resumeInterrupted").then(|| state.panel.clone());
-                    let effect = pm_panel_agentpanel::v4::dispatch_at_with_queue(
+                    let effect = gs_panel_agentpanel::v4::dispatch_at_with_queue(
                         &mut state.panel,
                         sequence,
                         args,
-                        pm_panel_agentpanel::v4::Context {
+                        gs_panel_agentpanel::v4::Context {
                             run: &run,
                             request: &request,
                             new_thread: &new_thread,
@@ -2628,7 +2628,7 @@ impl Backend {
                             if action["type"] == "queueSend"
                                 && matches!(
                                     effect.kind,
-                                    pm_panel_agentpanel::model::EffectKind::Send {
+                                    gs_panel_agentpanel::model::EffectKind::Send {
                                         steer: true,
                                         ..
                                     }
@@ -2686,7 +2686,7 @@ impl Backend {
                     if let Some(run) = kept_run {
                         crate::agent_completion::keep(&link, state.panel.project(), &run);
                     }
-                    use pm_panel_agentpanel::model::EffectKind;
+                    use gs_panel_agentpanel::model::EffectKind;
                     match effect {
                         Some(effect)
                             if matches!(
@@ -2704,7 +2704,7 @@ impl Backend {
                     }
                 };
                 if let Some(effect) = effect {
-                    use pm_panel_agentpanel::model::{EffectKind, SettingsPage, ShellAction};
+                    use gs_panel_agentpanel::model::{EffectKind, SettingsPage, ShellAction};
                     let now = crate::agent_host::now_ms();
                     let mut store = KernelStore::new(self.kernel.clone(), self.application);
                     let operation = match &effect.kind {
@@ -2736,7 +2736,7 @@ impl Backend {
                                         .iter()
                                         .any(|key| item[*key].is_string())
                                 {
-                                    pm_agents::persistence::hydrate_attachment(store, item)
+                                    gs_agents::persistence::hydrate_attachment(store, item)
                                         .map_err(|error| error.to_string())?;
                                 }
                                 Ok(())
@@ -2819,10 +2819,10 @@ impl Backend {
                         // `/provider <name>`.
                         EffectKind::SelectProvider(provider) => {
                             let provider = match provider.as_str() {
-                                "chatgpt" => pm_agents::Provider::Chatgpt,
-                                "claude" => pm_agents::Provider::Claude,
-                                "compatible" => pm_agents::Provider::Compatible,
-                                "aero" => pm_agents::Provider::Aero,
+                                "chatgpt" => gs_agents::Provider::Chatgpt,
+                                "claude" => gs_agents::Provider::Claude,
+                                "compatible" => gs_agents::Provider::Compatible,
+                                "goagent" => gs_agents::Provider::GoAgent,
                                 _ => return Err("Unknown provider".into()),
                             };
                             let mut state = agent.shared();
@@ -2842,7 +2842,7 @@ impl Backend {
                                 .map_err(|e| format!("{e:?}"))?;
                             None
                         }
-                        // Deleting asks first (PM.confirm in v1): the window's
+                        // Deleting asks first (GS.confirm in v1): the window's
                         // alert answers through `Builtins::agent_delete_thread`.
                         EffectKind::ConfirmArchive => {
                             let state = agent.shared();
@@ -2942,7 +2942,7 @@ impl Backend {
                 self.command_reply(command)?
             }
             "export.plan" => {
-                let options: pm_promedia::export_panel::Options =
+                let options: gs_promedia::export_panel::Options =
                     crate::delivery::options(&args["options"])?;
                 options.validate()?;
                 // The sheet plans as it opens and as its settings change.
@@ -2983,7 +2983,7 @@ impl Backend {
                 } else {
                     args["options"].clone()
                 };
-                let typed: pm_promedia::export_panel::Options = crate::delivery::options(&options)?;
+                let typed: gs_promedia::export_panel::Options = crate::delivery::options(&options)?;
                 typed.validate()?;
                 self.native.export["options"] = options.clone();
                 self.keep_chosen_export_rate(typed.fps);
@@ -3019,31 +3019,31 @@ impl Backend {
 }
 /// A move of media alone is a plain kernel edit; other Project edits restore
 /// the reviewed whole-project result under its document guard.
-/// The preset curves the Easing panel offers: v1's `PM.Ease.PRESETS` (the
+/// The preset curves the Easing panel offers: v1's `GS.Ease.PRESETS` (the
 /// kernel's own list), each with its cubic Bézier numbers.
 fn easing_presets() -> Value {
-    pm_eval::easing::PRESETS
+    gs_eval::easing::PRESETS
         .iter()
         .map(|(name, curve)| json!({"id": name, "curve": curve}))
         .collect()
 }
 pub(crate) fn project_edit_request(
-    edit: pm_panel_media::Edit,
-    prepared: &pm_panel_media::PreparedEdit,
+    edit: gs_panel_media::Edit,
+    prepared: &gs_panel_media::PreparedEdit,
     caller: Caller,
 ) -> Request {
     match edit {
-        pm_panel_media::Edit::Move {
+        gs_panel_media::Edit::Move {
             assets,
             folders,
             target,
         } if folders.is_empty() => Request::new(
             caller,
-            pm_kernel::Call::Transact {
+            gs_kernel::Call::Transact {
                 label: Some(prepared.label.clone()),
                 expected_revision: Some(prepared.stamp.revision),
-                body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Media(
-                    pm_kernel::MediaCommand::SetAssetFolder {
+                body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Media(
+                    gs_kernel::MediaCommand::SetAssetFolder {
                         asset_ids: assets,
                         folder: target,
                     },
@@ -3088,7 +3088,7 @@ pub(crate) fn layer_numbers(p: &Published) -> bool {
         .get("chrome")
         .and_then(|c| c.get("timeline"))
         .and_then(|t| t.get("showLayerNumbers"))
-        .is_none_or(|v| *v != pm_model::Value::Bool(false))
+        .is_none_or(|v| *v != gs_model::Value::Bool(false))
 }
 
 /// The home folder `~/` paths in replies resolve against.
@@ -3100,12 +3100,12 @@ fn reply_home() -> std::path::PathBuf {
 fn reply_media(
     row: &Value,
     home: &std::path::Path,
-) -> Vec<pm_services::surfaces::agent_reply::ReplyMedia> {
+) -> Vec<gs_services::surfaces::agent_reply::ReplyMedia> {
     let prose = (row["role"] == "assistant" && row["error"] != true) || row["kind"] == "text";
     if !prose {
         return Vec::new();
     }
-    pm_services::surfaces::agent_reply::reply_media(row["text"].as_str().unwrap_or_default(), home)
+    gs_services::surfaces::agent_reply::reply_media(row["text"].as_str().unwrap_or_default(), home)
 }
 /// Every row of a stored message that can carry agent prose.
 fn prose_rows(message: &Value) -> Vec<&Value> {
@@ -3118,8 +3118,8 @@ fn prose_rows(message: &Value) -> Vec<&Value> {
 /// The Mods records (S105) of the extensions the kernel knows: built-ins and
 /// what this Mac installed or made, with their health as the host saw it.
 pub(crate) fn mod_records(
-    state: &pm_kernel::state::StateSnapshot,
-) -> pm_services::surface_backing::Records {
+    state: &gs_kernel::state::StateSnapshot,
+) -> gs_services::surface_backing::Records {
     let entries = state
         .extensions
         .values()
@@ -3128,7 +3128,7 @@ pub(crate) fn mod_records(
             let host = e
                 .source
                 .get("hostRecord")
-                .map(|h| serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(h)))
+                .map(|h| serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(h)))
                 .and_then(Result::ok)
                 .unwrap_or(Value::Null);
             let stopped = host["stopped"] == true;
@@ -3136,7 +3136,7 @@ pub(crate) fn mod_records(
                 "enabled":e.enabled && !stopped,"health":host["health"],"manifest":{}})
         })
         .collect();
-    pm_services::surface_backing::Records {
+    gs_services::surface_backing::Records {
         revision: state.revision,
         entries,
     }
@@ -3182,9 +3182,9 @@ pub(crate) fn extension_kind(contributes: &[String]) -> &'static str {
     }
 }
 /// The health the extension host already publishes. Off is a separate choice.
-pub(crate) fn extension_attention(host: Option<&pm_model::Value>) -> Option<&'static str> {
+pub(crate) fn extension_attention(host: Option<&gs_model::Value>) -> Option<&'static str> {
     let host = host?;
-    if host.get("unavailable").and_then(pm_model::Value::as_bool) == Some(true) {
+    if host.get("unavailable").and_then(gs_model::Value::as_bool) == Some(true) {
         return Some("missing");
     }
     match host.get("health")?.get("state")?.as_str()? {
@@ -3194,12 +3194,12 @@ pub(crate) fn extension_attention(host: Option<&pm_model::Value>) -> Option<&'st
 }
 
 /// Deleted from Settings: the folder is in the archive, its values are kept.
-fn archived(entry: &pm_kernel::state::ExtensionEntry) -> bool {
+fn archived(entry: &gs_kernel::state::ExtensionEntry) -> bool {
     entry
         .source
         .get("hostRecord")
         .and_then(|r| r.get("archived"))
-        .and_then(pm_model::Value::as_bool)
+        .and_then(gs_model::Value::as_bool)
         == Some(true)
 }
 
@@ -3224,7 +3224,7 @@ pub(crate) fn timecode(time: f64, fps: f64) -> (String, String) {
 #[cfg(test)]
 mod store_tests {
     use super::*;
-    use pm_agents::persistence::Store;
+    use gs_agents::persistence::Store;
     #[test]
     fn readouts_read_like_the_properties_field() {
         assert_eq!(readout(960.), "960");
@@ -3288,7 +3288,7 @@ pub struct Probe {
 
 /// The transitions the registry offers, in its order, for Properties.
 pub(crate) fn registered_transitions(
-    state: &pm_kernel::state::StateSnapshot,
+    state: &gs_kernel::state::StateSnapshot,
 ) -> Vec<crate::properties::RegisteredTransition> {
     state
         .registries
@@ -3296,16 +3296,16 @@ pub(crate) fn registered_transitions(
         .into_iter()
         .flatten()
         .filter_map(|entry| {
-            let definition = pm_kernel::commands::effects::registered_transition(state, &entry.id)?;
-            let text = |v: &pm_model::Value, key: &str| {
+            let definition = gs_kernel::commands::effects::registered_transition(state, &entry.id)?;
+            let text = |v: &gs_model::Value, key: &str| {
                 v.get(key)
-                    .and_then(pm_model::Value::as_str)
+                    .and_then(gs_model::Value::as_str)
                     .map(str::to_owned)
             };
             let labels = entry
                 .definition
                 .get("params")
-                .and_then(pm_model::Value::as_array)
+                .and_then(gs_model::Value::as_array)
                 .into_iter()
                 .flatten()
                 .filter_map(|p| Some((text(p, "k")?, text(p, "label")?)))
@@ -3323,7 +3323,7 @@ pub(crate) fn registered_transitions(
 /// A speed edit uses the lanes the native timeline actually shows, including
 /// automatically packed lanes. Reify them in the same undoable write.
 pub(crate) fn pin_speed_request(
-    view: Option<std::sync::Arc<pm_panel_timeline::TimelineModel>>,
+    view: Option<std::sync::Arc<gs_panel_timeline::TimelineModel>>,
     published: &Published,
     request: &mut Request,
 ) -> Result<(), String> {
@@ -3360,7 +3360,7 @@ pub(crate) fn pin_speed_request(
         return Ok(());
     }
     fn resized(command: &Command, published: &Published, from_start: bool) -> Option<String> {
-        use pm_kernel::commands::properties::{KeyMode, constant_video_speed};
+        use gs_kernel::commands::properties::{KeyMode, constant_video_speed};
         let id = match command {
             Command::Property(PropertyCommand::Set(c))
                 if c.channel.strip_prefix("properties.").unwrap_or(&c.channel) == "c.speed"
@@ -3374,8 +3374,8 @@ pub(crate) fn pin_speed_request(
             _ => return None,
         };
         let root = published.snapshot.root()?;
-        let loc = pm_kernel::model::find_layer(root, id)?;
-        let mut layer = pm_kernel::model::layer_at(root, &loc)?.to_value();
+        let loc = gs_kernel::model::find_layer(root, id)?;
+        let mut layer = gs_kernel::model::layer_at(root, &loc)?.to_value();
         let before = constant_video_speed(&layer)?;
         let duration = layer.get("dur")?.as_f64()?;
         let d = layer.as_object_mut()?.get_mut("d")?.as_object_mut()?;
@@ -3391,7 +3391,7 @@ pub(crate) fn pin_speed_request(
             _ => return None,
         }
         let after = constant_video_speed(&layer)?;
-        let fps = pm_kernel::model::comp_node(root, loc.comp_id.as_deref())
+        let fps = gs_kernel::model::comp_node(root, loc.comp_id.as_deref())
             .and_then(|comp| comp.get("fps"))
             .and_then(|value| value.to_value().as_f64())
             .filter(|fps| fps.is_finite() && *fps > 0.)
@@ -3408,10 +3408,10 @@ pub(crate) fn pin_speed_request(
     }
     let mut model = view.as_deref().cloned().unwrap_or_default();
     model.sync(published);
-    if model.mode != pm_panel_timeline::TimelineMode::Tracks {
+    if model.mode != gs_panel_timeline::TimelineMode::Tracks {
         return Ok(());
     }
-    let lanes = pm_panel_timeline::tracks::relative_lanes(&model.index, &model.reveal);
+    let lanes = gs_panel_timeline::tracks::relative_lanes(&model.index, &model.reveal);
     let by_id: std::collections::HashMap<_, _> = lanes.iter().cloned().collect();
     let mut visible = false;
     for id in targets {
@@ -3422,8 +3422,8 @@ pub(crate) fn pin_speed_request(
         for other in &model.index.layers {
             if other.effectively_locked
                 && other.group == target.group
-                && pm_panel_timeline::tracks::area(&other.kind)
-                    == pm_panel_timeline::tracks::area(&target.kind)
+                && gs_panel_timeline::tracks::area(&other.kind)
+                    == gs_panel_timeline::tracks::area(&target.kind)
                 && by_id.get(&other.id) == Some(lane)
                 && other.from >= target.from + target.duration - 1e-8
             {

@@ -16,7 +16,7 @@ import {
 } from "./frozen/reference/core/scene3d/layers";
 
 export function scene3dAPI(
-  PM: Data,
+  GS: Data,
   edit: (args: Data, meta: Data) => Data,
   describe: (time: number) => Data,
   emit: (selection: { layerId: string | null; ids: string[] }) => void,
@@ -28,11 +28,11 @@ export function scene3dAPI(
     );
   };
   const is3D = (id: string) => {
-    const layer = PM.L?.(id);
-    return !!layer3DRole(layer) || isModelGroup(PM, layer);
+    const layer = GS.L?.(id);
+    return !!layer3DRole(layer) || isModelGroup(GS, layer);
   };
   const selection = () => {
-    const ids: string[] = (PM.sel?.layers ?? []).filter(is3D);
+    const ids: string[] = (GS.sel?.layers ?? []).filter(is3D);
     return { layerId: ids[0] ?? null, ids };
   };
   // Fixed states never change, so their listeners are never called.
@@ -48,7 +48,7 @@ export function scene3dAPI(
   const mode = fixed("setMode", "translate");
   const space = fixed("setSpace", "world");
   return {
-    isGroup: (layerId: string) => isModelGroup(PM, PM.L?.(layerId)),
+    isGroup: (layerId: string) => isModelGroup(GS, GS.L?.(layerId)),
     getView: view.get,
     setView: view.set,
     onViewChange: view.on,
@@ -71,7 +71,7 @@ export function scene3dAPI(
     },
     // Projects upgrade old 3D layers when they open (as main's convert did).
     convert: (layerId: string) => {
-      const layer = PM.L?.(layerId);
+      const layer = GS.L?.(layerId);
       if (!layer) return { ok: false, message: "3D layer not found" };
       if (layer3DRole(layer))
         return {
@@ -93,13 +93,13 @@ export function scene3dAPI(
     edit: (args: Data, meta: Data = {}) => edit(args, meta),
     // The kernel evaluates the scene: its material model is newer than the
     // frozen reference's schema.
-    describe: () => describe(PM.time),
+    describe: () => describe(GS.time),
     selection,
     select: (layerId: string | null, ids: string[]) => {
       const selected = ids?.length ? ids : layerId ? [layerId] : [];
-      PM.selectLayers(selected.filter(is3D));
+      GS.selectLayers(selected.filter(is3D));
       emit(selection());
-      PM.bus?.emit?.("scene3d:selection");
+      GS.bus?.emit?.("scene3d:selection");
     },
   };
 }

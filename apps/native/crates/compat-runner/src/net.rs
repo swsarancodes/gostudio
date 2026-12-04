@@ -6,7 +6,7 @@
 //! Trusted extensions and agents keep full freedom. A hostname is resolved and
 //! checked at the request and at every redirect; a name that changes its answer
 //! between that check and NSURLSession's own lookup is not caught.
-use pm_runtime_v8::{Cancellation, Error, FetchRequest, FetchResponse, HostRequest, Result};
+use gs_runtime_v8::{Cancellation, Error, FetchRequest, FetchResponse, HostRequest, Result};
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs},
     sync::{

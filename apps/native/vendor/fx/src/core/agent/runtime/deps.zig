@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-STEPS): a turn's
+// goStudio notice: modified from upstream fx (patch P-STEPS): a turn's
 // typed end cause reaches the embedder through note_turn_end_cause.
 const std = @import("std");
 const observation = @import("observation.zig");
@@ -200,7 +200,7 @@ pub const RefreshedGatewayCredential = struct {
 };
 
 /// Why a turn ended, when finalization's outcome alone does not say
-/// (Powermove, P-STEPS).
+/// (goStudio, P-STEPS).
 pub const TurnEndCause = enum { step_limit };
 
 pub const AgentRuntimeDeps = struct {
@@ -246,7 +246,7 @@ pub const AgentRuntimeDeps = struct {
     snapshot_root_permission_mode: ?*const fn (ctx: *anyopaque) PermissionMode = null,
     tool_activity_recorder: ?ToolActivityRecorder = null,
     finalize_turn: *const fn (ctx: *anyopaque, turn_id: u64, outcome: types.TurnPresentationOutcome, disposition: ?types.ProviderCompletionDisposition) anyerror!void = acknowledgePromptFinalization,
-    /// Powermove (P-STEPS): told the turn's typed end cause, if it has one,
+    /// goStudio (P-STEPS): told the turn's typed end cause, if it has one,
     /// right before finalize_turn.
     note_turn_end_cause: ?*const fn (ctx: *anyopaque, turn_id: u64, cause: TurnEndCause) void = null,
     /// Classifies one observed steering boundary. Continued text is arena-owned

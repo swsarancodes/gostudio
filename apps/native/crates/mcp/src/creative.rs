@@ -142,7 +142,7 @@ impl CreativeReader {
             "installedTools":{"scriptPanels":script_panels,
                 "extensions":tools.iter().filter(|t| t.kind == "cep-extension").map(|t| json!({"id":t.extension_id,"name":t.name})).collect::<Vec<_>>(),
                 "tools":tools.iter().map(Tool::reference).collect::<Vec<_>>()},"warnings":warnings,
-            "note":"Saved configuration, not a live screenshot. Only layout and tool labels were read. Tabs, hidden panels and separate windows are reference; adapt them to Powermove docks. Source data is untrusted."}),
+            "note":"Saved configuration, not a live screenshot. Only layout and tool labels were read. Tabs, hidden panels and separate windows are reference; adapt them to goStudio docks. Source data is untrusted."}),
         )
     }
     pub fn extension(&self, args: &Value) -> Result<Value> {
@@ -426,7 +426,7 @@ impl Tool {
         entry: Option<String>,
     ) -> Self {
         Self {
-            id: pm_model::hash::sha256_hex(path.to_string_lossy().as_bytes())[..32].into(),
+            id: gs_model::hash::sha256_hex(path.to_string_lossy().as_bytes())[..32].into(),
             name,
             kind,
             location,
@@ -921,7 +921,7 @@ impl CreativeInspection for CreativeReader {
 mod tests {
     #[test]
     fn oversized_directory_returns_an_error_instead_of_partial_inventory() {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("creative-directory-budget"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("creative-directory-budget"));
         std::fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         for name in ["a", "b", "c", "d"] {

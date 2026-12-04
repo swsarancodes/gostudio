@@ -2,7 +2,7 @@
 //! undo. A host stores the result in UiState.transport via StateTransaction.
 use super::pro_support::{invalid, number};
 use crate::CommandError;
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShuttleRate {

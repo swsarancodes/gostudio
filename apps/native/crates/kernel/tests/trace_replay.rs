@@ -20,20 +20,20 @@ use std::path::PathBuf;
 
 use serde_json::Value as J;
 
-use pm_kernel::commands::layers::{AddLayer, LayerCommand};
-use pm_kernel::{
+use gs_kernel::commands::layers::{AddLayer, LayerCommand};
+use gs_kernel::{
     Call, Caller, Command, DocumentStore, EditCall, HistoryCall, KernelError, Origin, Project,
     RealmMessage, Reply, Request, WorkspaceCall, WriteBody,
 };
-use pm_model::Op;
-use pm_model::patch::{Patch, PathPart};
+use gs_model::Op;
+use gs_model::patch::{Patch, PathPart};
 
 /// Differences approved as deliberate (trace, call index, what, why).
 const APPROVED: &[(&str, &str, &str)] = &[(
     "edit-admission",
     "api.edit.apply#2",
     "message: the kernel reports its own revision counter (starts at 1), \
-     the tag reported PM.proj.revision (0); same refusal and form",
+     the tag reported GS.proj.revision (0); same refusal and form",
 )];
 
 const SCENARIOS: &[&str] = &[
@@ -215,7 +215,7 @@ fn field_writes(before: &J, after: &J) -> Vec<Op> {
             continue;
         }
         if b.get(k) != Some(v) {
-            let value = pm_model::json::parse(&v.to_string()).unwrap();
+            let value = gs_model::json::parse(&v.to_string()).unwrap();
             ops.push(Op::Leaf(Patch::set(
                 vec![PathPart::from(k.as_str())],
                 value,
@@ -235,7 +235,7 @@ fn command(v: &J) -> Option<Command> {
             id: v
                 .get("id")
                 .and_then(J::as_str)
-                .map_or_else(|| pm_kernel::new_id("L"), str::to_owned),
+                .map_or_else(|| gs_kernel::new_id("L"), str::to_owned),
             layer_type: v
                 .get("layerType")
                 .and_then(J::as_str)
@@ -280,7 +280,7 @@ struct Replayer {
 }
 
 impl Replayer {
-    fn run(&mut self, call: impl Into<Call>) -> pm_kernel::Ack {
+    fn run(&mut self, call: impl Into<Call>) -> gs_kernel::Ack {
         let handled = self.project.handle(Request::new(self.page, call));
         handled.reply.expect("immediate")
     }
@@ -600,7 +600,7 @@ fn replay_api(
         "api.workspace.mutate" => {
             let next = serde_json::to_string(ret.as_ref().unwrap_or(&J::Null)).unwrap();
             let ack = r.run(WorkspaceCall::Mutate {
-                next: pm_model::json::parse(&next).unwrap(),
+                next: gs_model::json::parse(&next).unwrap(),
                 threw: c.error.clone(),
             });
             match (&ack.reply, &c.error) {
@@ -611,7 +611,7 @@ fn replay_api(
                 (other, _) => Err(format!("returns {other:?}")),
             }
         }
-        "PM.proj.direct" => {
+        "GS.proj.direct" => {
             let ops = field_writes(
                 &c.pre.as_ref().unwrap().project,
                 &c.post.as_ref().unwrap().project,
@@ -629,7 +629,7 @@ fn replay_api(
 
 fn replay(scenario: &str) -> Replayer {
     let t = load(scenario);
-    let project = pm_model::json::parse(&t.initial.project.to_string()).unwrap();
+    let project = gs_model::json::parse(&t.initial.project.to_string()).unwrap();
     let mut r = Replayer {
         project: Project::new(DocumentStore::new_untitled(project)),
         page: Caller::realm(1, 1, Origin::Extension),
@@ -643,18 +643,18 @@ fn replay(scenario: &str) -> Replayer {
     let mut previous = t.initial.clone();
     for &root in &t.roots {
         let c = &t.calls[root];
-        // Raw writes since the previous call (e.g. `PM.proj.name = 'kept'`).
+        // Raw writes since the previous call (e.g. `GS.proj.name = 'kept'`).
         if let Some(pre) = &c.pre {
             let ops = field_writes(&previous.project, &pre.project);
             if !ops.is_empty() {
                 r.run(Call::DirectWrite { ops });
             }
         }
-        if c.name == "PM.touch" {
+        if c.name == "GS.touch" {
             // Cache invalidation only: the kernel has no evaluator caches to
             // clear (revisions key every cache).
             r.report
-                .push("  n/a       PM.touch (no kernel effect)".into());
+                .push("  n/a       GS.touch (no kernel effect)".into());
             if let Some(post) = &c.post {
                 previous = post.clone();
             }
@@ -718,7 +718,7 @@ fn golden_traces_replay_against_the_kernel() {
     let mut total = 0;
     let mut matched = 0;
     let mut mismatches = Vec::new();
-    let mut out = String::from("trace replay (v1.2.0 goldens → pm-kernel API layer)\n");
+    let mut out = String::from("trace replay (v1.2.0 goldens → gs-kernel API layer)\n");
     for scenario in SCENARIOS {
         let r = replay(scenario);
         total += r.replayed;

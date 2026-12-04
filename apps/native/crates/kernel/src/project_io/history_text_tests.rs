@@ -7,15 +7,15 @@
 //! and unpacking the written member (the reader every V2 build runs first,
 //! unchanged since the first one) must give back the session's history. At
 //! the end both files reopen to the same history, and undo and redo walk
-//! the same states. Covered: a PMV3 conversion (history kept as read), a
+//! the same states. Covered: a GSV3 conversion (history kept as read), a
 //! long history with a native-only state current and undo-reachable, undo
 //! and redo, steps a realm runs, and two saves of one state.
 use super::*;
 use crate::history::{ExternalRef, unpack};
 use crate::project_io::{OpenOptions, SaveTarget, open_project};
 use crate::{Command, DocumentStore, Origin};
-use pm_model::container::{ReadOptions, read_container};
-use pm_model::json::{parse, to_canonical_string};
+use gs_model::container::{ReadOptions, read_container};
+use gs_model::json::{parse, to_canonical_string};
 use std::path::{Path, PathBuf};
 
 struct TempDir(PathBuf);
@@ -23,7 +23,7 @@ impl TempDir {
     fn new(name: &str) -> Self {
         let root = std::env::temp_dir().canonicalize().unwrap();
         let path = root.join(format!(
-            "pm-history-text-{name}-{}-{}",
+            "gs-history-text-{name}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -78,9 +78,9 @@ struct Files {
 impl Files {
     fn new(dir: &TempDir) -> Self {
         Self {
-            packed: dir.path("packed.pmv"),
-            twin: dir.path("twin.pmv"),
-            plain: dir.path("plain.pmv"),
+            packed: dir.path("packed.gsv"),
+            twin: dir.path("twin.gsv"),
+            plain: dir.path("plain.gsv"),
         }
     }
 }
@@ -163,8 +163,8 @@ fn save_three(
         to_canonical_string(&history)
     );
     // For the old app's own reader (tests/v1_reader/read_history.ts):
-    // PM_HISTORY_WITNESS=<dir> keeps each saved member and its history.
-    if let Some(dir) = std::env::var_os("PM_HISTORY_WITNESS") {
+    // GS_HISTORY_WITNESS=<dir> keeps each saved member and its history.
+    if let Some(dir) = std::env::var_os("GS_HISTORY_WITNESS") {
         let dir = PathBuf::from(dir);
         fs::create_dir_all(&dir).unwrap();
         let name: String = what
@@ -325,7 +325,7 @@ fn a_long_history_saves_packed() {
             .get("history")
             .and_then(|h| h.get("format"))
             .and_then(Value::as_str),
-        Some("powermove-history-dictionary"),
+        Some("gostudio-history-dictionary"),
         "steps with whole layer arrays are written packed"
     );
     let replays = |s: &DocumentStore| s.history().full_replays();
@@ -431,10 +431,10 @@ fn a_history_with_steps_a_realm_runs_saves_packed() {
 }
 
 #[test]
-fn converting_a_pmv3_file_saves_packed() {
-    let dir = TempDir::new("pmv3");
+fn converting_a_gsv3_file_saves_packed() {
+    let dir = TempDir::new("gsv3");
     let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/project_io/fixtures/main-pmv3.pmv");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/project_io/fixtures/main-gsv3.gsv");
     let files = Files::new(&dir);
     fs::copy(&fixture, &files.packed).unwrap();
     let mut store = open(&files.packed);
@@ -487,7 +487,7 @@ fn one_state_saves_the_same_bytes_twice() {
         let receipt = run(plan);
         store.finish_save(receipt).unwrap();
     };
-    let (a, b) = (dir.path("a.pmv"), dir.path("b.pmv"));
+    let (a, b) = (dir.path("a.gsv"), dir.path("b.gsv"));
     save_as(&mut store, &a);
     save_as(&mut store, &b);
     assert!(fs::read(&a).unwrap() == fs::read(&b).unwrap());
@@ -497,7 +497,7 @@ fn one_state_saves_the_same_bytes_twice() {
             .get("history")
             .and_then(|h| h.get("format"))
             .and_then(Value::as_str),
-        Some("powermove-history-dictionary"),
+        Some("gostudio-history-dictionary"),
         "a history with whole layer arrays is written packed"
     );
 }
@@ -529,7 +529,7 @@ fn an_outside_write_over_a_recorded_change_keeps_the_requirement() {
         .unwrap();
     edit(&mut store, 0);
     // 3. Outside any entry: linear blending off.
-    let ops = pm_model::ops::ops_from_value(
+    let ops = gs_model::ops::ops_from_value(
         &parse(r#"[{"path":["color","linearBlending"],"exists":true,"value":false}]"#).unwrap(),
     )
     .unwrap();
@@ -561,9 +561,9 @@ fn an_outside_write_over_a_recorded_change_keeps_the_requirement() {
         &files,
         "the switch undone: redo restores it",
     );
-    let document = pm_model::container::read_container(
+    let document = gs_model::container::read_container(
         &File::open(&files.packed).unwrap(),
-        pm_model::container::ReadOptions::default(),
+        gs_model::container::ReadOptions::default(),
     )
     .unwrap()
     .document;
@@ -592,7 +592,7 @@ fn the_guard_keeps_no_more_verdicts_than_the_history_reaches() {
                     state_token: store.kernel_state_token(),
                     outside_writes: 0,
                 },
-                &pm_model::Map::new(),
+                &gs_model::Map::new(),
             );
             let bound = store.history().records().len() + 1;
             assert!(
@@ -617,7 +617,7 @@ fn a_history_whose_only_record_array_is_empty_stays_plain() {
     let mut store = DocumentStore::new_untitled(project(6, false));
     edit(&mut store, 0);
     let before = store.current().clone();
-    let ops = pm_model::ops::ops_from_value(
+    let ops = gs_model::ops::ops_from_value(
         &parse(r#"[{"path":["edits"],"exists":true,"value":[]}]"#).unwrap(),
     )
     .unwrap();
@@ -739,7 +739,7 @@ fn history_only_media_keeps_the_history_plain() {
             .get("history")
             .and_then(|h| h.get("format"))
             .and_then(Value::as_str),
-        Some("powermove-history-dictionary")
+        Some("gostudio-history-dictionary")
     );
     drop(store);
     reopened_alike(&files);
@@ -747,19 +747,19 @@ fn history_only_media_keeps_the_history_plain() {
 
 /// The old app's file-open path (`tests/v1_reader/read_file.ts`) run on
 /// the exported `apps/desktop/src` of v1.2.0 and of v1.3.2, listed in
-/// `PM_V1_SRC` separated by `:`; the script checks each tree's modules are
+/// `GS_V1_SRC` separated by `:`; the script checks each tree's modules are
 /// that tag's. A fresh media store, open, Undo through the app's own
 /// compositions and history modules, Save As, open again on another fresh
 /// store. The picture (bytes, asset and layer) survives in the plain case
 /// (removed media) and the packed case (media the project still lists); the
 /// same removal written packed regardless loses it, which the check must
 /// catch. Not run by a plain `cargo test` (it says so: ignored); run it with
-/// `PM_V1_SRC=... cargo test -p pm-kernel --lib the_old_app -- --ignored`.
+/// `GS_V1_SRC=... cargo test -p gs-kernel --lib the_old_app -- --ignored`.
 #[test]
-#[ignore = "needs PM_V1_SRC: the exported v1.2.0 and v1.3.2 desktop sources"]
+#[ignore = "needs GS_V1_SRC: the exported v1.2.0 and v1.3.2 desktop sources"]
 fn the_old_app_keeps_the_media_through_open_undo_and_save_as() {
-    let sources = std::env::var_os("PM_V1_SRC")
-        .expect("PM_V1_SRC must list the exported v1.2.0 and v1.3.2 desktop sources");
+    let sources = std::env::var_os("GS_V1_SRC")
+        .expect("GS_V1_SRC must list the exported v1.2.0 and v1.3.2 desktop sources");
     let dir = TempDir::new("v1-open");
     let write = |store: &mut DocumentStore, path: &Path, writer: Option<ReferenceWriter>| {
         let plan = store
@@ -781,9 +781,9 @@ fn the_old_app_keeps_the_media_through_open_undo_and_save_as() {
     let mut removed = with_media();
     add_layer(&mut removed, "extra");
     remove_media(&mut removed);
-    let plain = dir.path("removed-plain.pmv");
+    let plain = dir.path("removed-plain.gsv");
     write(&mut removed, &plain, None);
-    let forced = dir.path("removed-packed-regardless.pmv");
+    let forced = dir.path("removed-packed-regardless.gsv");
     write(
         &mut removed,
         &forced,
@@ -792,7 +792,7 @@ fn the_old_app_keeps_the_media_through_open_undo_and_save_as() {
     // Media the project still lists: packed history.
     let mut kept = with_media();
     add_layer(&mut kept, "extra");
-    let packed = dir.path("listed-packed.pmv");
+    let packed = dir.path("listed-packed.gsv");
     write(&mut kept, &packed, None);
     assert!(
         document(&packed)
@@ -801,7 +801,7 @@ fn the_old_app_keeps_the_media_through_open_undo_and_save_as() {
             .is_some()
     );
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/v1_reader/read_file.ts");
-    let bun = std::env::var_os("PM_TEST_BUN").unwrap_or_else(|| "bun".into());
+    let bun = std::env::var_os("GS_TEST_BUN").unwrap_or_else(|| "bun".into());
     let mut releases = Vec::new();
     for source in std::env::split_paths(&sources) {
         for (file, keeps) in [(&plain, true), (&packed, true), (&forced, false)] {
@@ -1009,7 +1009,7 @@ fn rewrite_in_place(path: &Path) {
 #[test]
 fn an_apfs_open_then_cmd_s_skips_without_reading() {
     let dir = TempDir::new("fine");
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let mut store = saved_and_opened(&path);
     let version = store.file().version.clone().unwrap();
     assert!(durable::fine_timestamps(&version.stat), "APFS stamps");
@@ -1026,7 +1026,7 @@ fn an_apfs_open_then_cmd_s_skips_without_reading() {
 #[test]
 fn a_coarse_volume_reads_the_bytes_on_every_clean_cmd_s() {
     let dir = TempDir::new("coarse");
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let mut store = saved_and_opened(&path);
     let version = store.file().version.clone().unwrap();
     durable::test_hooks::treat_as_coarse(&version.stat);
@@ -1050,7 +1050,7 @@ fn a_coarse_rewrite_under_the_same_stat_is_never_skipped() {
     let second = 1_000_000_000i64;
     for case in ["long open", "clock set back"] {
         let dir = TempDir::new("coarse-rewrite");
-        let path = dir.path("project.pmv");
+        let path = dir.path("project.gsv");
         let mut store = saved_and_opened(&path);
         let opened = store.file().version.clone().unwrap();
         durable::test_hooks::treat_as_coarse(&opened.stat);
@@ -1085,7 +1085,7 @@ fn a_coarse_rewrite_under_the_same_stat_is_never_skipped() {
 #[test]
 fn a_file_upgraded_on_open_is_written_by_its_first_cmd_s() {
     let dir = TempDir::new("upgraded");
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let mut p = project(1, false);
     p.as_object_mut()
         .unwrap()
@@ -1093,11 +1093,11 @@ fn a_file_upgraded_on_open_is_written_by_its_first_cmd_s() {
         .unwrap()
         .as_array_mut()
         .unwrap()
-        .push(parse(r#"{"id":"M","type":"shape","name":"Model","from":0,"dur":5,"on":true,"p":{},"d":{"definition":"powermove.3d.obj-model"},"fx":[]}"#).unwrap());
+        .push(parse(r#"{"id":"M","type":"shape","name":"Model","from":0,"dur":5,"on":true,"p":{},"d":{"definition":"gostudio.3d.obj-model"},"fx":[]}"#).unwrap());
     // The untitled store already upgrades old layers. Write a legacy
     // document directly so the first upgrade occurs during file open.
     let text = format!(r#"{{"proj":{},"v":1}}"#, to_canonical_string(&p));
-    fs::write(&path, pmv4_bytes(&text)).unwrap();
+    fs::write(&path, gsv4_bytes(&text)).unwrap();
     let mut store = open(&path);
     assert!(store.upgraded_on_open());
     assert!(!store.needs_save());
@@ -1116,7 +1116,7 @@ fn a_file_upgraded_on_open_is_written_by_its_first_cmd_s() {
 
 #[test]
 fn streamed_saved_history_matches_the_value_import_and_saves_unchanged() {
-    use pm_model::container::read_container_with_history;
+    use gs_model::container::read_container_with_history;
 
     let plain = r#"{
         "version":1, "paths":"composition", "index":0, "futureField":{"新":"\ud800"},
@@ -1128,7 +1128,7 @@ fn streamed_saved_history_matches_the_value_import_and_saves_unchanged() {
         ]
     }"#;
     let packed = to_canonical_string(&crate::history::pack(parse(plain).unwrap()));
-    assert!(packed.contains("powermove-history-dictionary"));
+    assert!(packed.contains("gostudio-history-dictionary"));
     let root_relative = plain
         .replace(r#""composition""#, r#""root""#)
         .replace(r#""comps","C","#, "");
@@ -1158,7 +1158,7 @@ fn streamed_saved_history_matches_the_value_import_and_saves_unchanged() {
             to_canonical_string(&project(2, false)),
             history_member
         );
-        let bytes = pmv4_bytes(&text);
+        let bytes = gsv4_bytes(&text);
 
         let (container, streamed) =
             read_container_with_history(bytes.as_slice(), ReadOptions::default()).unwrap();
@@ -1203,8 +1203,8 @@ fn streamed_saved_history_matches_the_value_import_and_saves_unchanged() {
             }
         }
 
-        let input = dir.path(&format!("input-{i}.pmv"));
-        let output = dir.path(&format!("output-{i}.pmv"));
+        let input = dir.path(&format!("input-{i}.gsv"));
+        let output = dir.path(&format!("output-{i}.gsv"));
         fs::write(&input, bytes).unwrap();
         let mut store = DocumentStore::open(open_project(&input, OpenOptions::default()).unwrap());
         let expected = raw.map(|raw| parse(raw).unwrap());
@@ -1237,11 +1237,11 @@ fn streamed_saved_history_matches_the_value_import_and_saves_unchanged() {
     }
 }
 
-fn pmv4_bytes(text: &str) -> Vec<u8> {
-    use pm_model::container::{PMV4_END_MAGIC, PMV4_MAGIC};
-    use pm_model::hash::{sha256, sha256_hex};
+fn gsv4_bytes(text: &str) -> Vec<u8> {
+    use gs_model::container::{GSV4_END_MAGIC, GSV4_MAGIC};
+    use gs_model::hash::{sha256, sha256_hex};
 
-    let mut bytes = PMV4_MAGIC.to_vec();
+    let mut bytes = GSV4_MAGIC.to_vec();
     bytes.extend_from_slice(text.as_bytes());
     let offset = bytes.len() as f64;
     let index = format!(
@@ -1251,7 +1251,7 @@ fn pmv4_bytes(text: &str) -> Vec<u8> {
     );
     bytes.extend_from_slice(index.as_bytes());
     let mut footer = [0u8; 64];
-    footer[..8].copy_from_slice(PMV4_END_MAGIC);
+    footer[..8].copy_from_slice(GSV4_END_MAGIC);
     footer[8..16].copy_from_slice(&offset.to_le_bytes());
     footer[16..20].copy_from_slice(&(index.len() as u32).to_le_bytes());
     footer[32..].copy_from_slice(&sha256(index.as_bytes()));

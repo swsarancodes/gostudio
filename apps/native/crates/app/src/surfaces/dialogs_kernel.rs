@@ -3,14 +3,14 @@
 //! N1/N3: guarded Restore fences BOTH document session and revision atomically,
 //! unlike Transact's revision-only guard. An open edit refuses; nothing is lost.
 use super::*;
-use pm_kernel::commands::comps::NewComp;
-use pm_kernel::commands::keyframes::{
+use gs_kernel::commands::comps::NewComp;
+use gs_kernel::commands::keyframes::{
     EaseSide, HandleValue, Interpolation, KeyframeCommand, TemporalEase,
 };
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, CompCommand, DocumentStore, KernelHandle, Origin, Published, Request,
 };
-use pm_model::Value;
+use gs_model::Value;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,10 +143,10 @@ impl Context {
         let mut keys = Vec::new();
         for layer in array(&comp, "layers") {
             let layer_id = text(layer, "id");
-            let Some(loc) = pm_kernel::model::find_layer(root, layer_id) else {
+            let Some(loc) = gs_kernel::model::find_layer(root, layer_id) else {
                 continue;
             };
-            if pm_kernel::model::is_locked(root, &loc) {
+            if gs_kernel::model::is_locked(root, &loc) {
                 continue;
             }
             collect_keys(
@@ -389,7 +389,7 @@ impl PreparedEdit {
         self,
         handle: &KernelHandle,
         txid: u64,
-    ) -> pm_kernel::Pending<Result<pm_kernel::Ack, pm_kernel::kernel::KernelFailure>> {
+    ) -> gs_kernel::Pending<Result<gs_kernel::Ack, gs_kernel::kernel::KernelFailure>> {
         handle.call(
             &self.project,
             Request::new(

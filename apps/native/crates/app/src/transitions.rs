@@ -3,9 +3,9 @@
 //! clips run on into each other by the media they have past it, half the
 //! transition each when they can; an audio cut crossfades. The commands
 //! come back for one undo step; nothing here writes.
-use pm_kernel::commands::effects::{Edge, add_transition};
-use pm_kernel::{Command, ContentCommand, Published, TimingCommand, state::StateSnapshot};
-use pm_model::Value;
+use gs_kernel::commands::effects::{Edge, add_transition};
+use gs_kernel::{Command, ContentCommand, Published, TimingCommand, state::StateSnapshot};
+use gs_model::Value;
 
 /// The least transition the kernel takes.
 const LEAST: f64 = 0.02;
@@ -37,8 +37,8 @@ fn number(v: &Value, key: &str) -> Option<f64> {
 
 fn side(published: &Published, id: &str) -> Option<Side> {
     let root = published.snapshot.root()?;
-    let loc = pm_kernel::model::find_layer(root, id)?;
-    let layer = pm_kernel::model::layer_at(root, &loc)?.to_value();
+    let loc = gs_kernel::model::find_layer(root, id)?;
+    let layer = gs_kernel::model::layer_at(root, &loc)?.to_value();
     let kind = layer.get("type").and_then(Value::as_str).unwrap_or("");
     let from = number(&layer, "from")?;
     let dur = number(&layer, "dur")?;
@@ -62,7 +62,7 @@ fn side(published: &Published, id: &str) -> Option<Side> {
         let tail = length.map_or(0., |l| ((l - trim - dur * rate) / rate).max(0.));
         (tail, trim / rate)
     };
-    let stack = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot)
+    let stack = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot)
         .layers
         .iter()
         .position(|l| l.id == id)?;
@@ -108,7 +108,7 @@ pub(crate) fn across_cut(
     let (Some(a), Some(b)) = (side(published, outgoing), side(published, incoming)) else {
         return Err("The clips at the cut are gone".into());
     };
-    let fps = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot).fps;
+    let fps = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot).fps;
     let fps = if fps > 0. { fps } else { 30. };
     let (out, into) = handles(want, a.tail, b.head, (a.dur, b.dur), fps);
     let total = out + into;
@@ -139,7 +139,7 @@ pub(crate) fn across_cut(
     }
     if a.audio && b.audio {
         for (layer, field) in [(&a.id, "fadeOut"), (&b.id, "fadeIn")] {
-            let mut patch = pm_model::Map::new();
+            let mut patch = gs_model::Map::new();
             patch.insert(field, Value::Number(total));
             commands.push(
                 ContentCommand::Set {
@@ -178,12 +178,12 @@ pub(crate) fn across_cut(
 /// whose start meets its end (`Edge::Out`), as the Tracks timeline shows
 /// them: the other side of a cut.
 pub(crate) fn neighbour(
-    index: &pm_panel_timeline::TimelineIndex,
-    reveal: &pm_panel_timeline::RevealState,
+    index: &gs_panel_timeline::TimelineIndex,
+    reveal: &gs_panel_timeline::RevealState,
     layer: &str,
     edge: Edge,
 ) -> Option<String> {
-    let layout = pm_panel_timeline::tracks::layout(index, reveal);
+    let layout = gs_panel_timeline::tracks::layout(index, reveal);
     let at = layout.item(layer)?;
     let half = 0.5 / index.fps.max(1.);
     layout
@@ -229,13 +229,13 @@ mod tests {
     /// it says so and changes nothing; a short one says how long it is.
     #[test]
     fn a_transition_across_a_cut_uses_both_clips_handles_and_says_when_there_are_none() {
-        use pm_kernel::{
+        use gs_kernel::{
             Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody,
         };
         let run = |a_media: f64, b_trim: f64, kind: &str| {
             let actor = KernelActor::spawn(KernelConfig::default());
             let kernel = actor.handle();
-            let project = pm_model::json::parse(&format!(
+            let project = gs_model::json::parse(&format!(
                 r##"{{"id":"p","name":"Cut","compId":"root","w":96,"h":54,"fps":30,"dur":20,
                 "assets":{{"m1":{{"id":"m1","name":"one","type":"{kind}","dur":{a_media}}},"m2":{{"id":"m2","name":"two","type":"{kind}","dur":20}}}},
                 "comps":{{}},"layers":[
@@ -282,8 +282,8 @@ mod tests {
             let p = kernel.published("p").unwrap();
             let layer = |id: &str| {
                 let root = p.snapshot.root().unwrap();
-                let loc = pm_kernel::model::find_layer(root, id).unwrap();
-                pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+                let loc = gs_kernel::model::find_layer(root, id).unwrap();
+                gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
             };
             let out = (layer("a"), layer("b"));
             drop(actor);

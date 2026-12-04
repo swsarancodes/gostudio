@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
   import { provideRowLabel } from './context';
 
   let {
@@ -24,11 +24,11 @@
     pair?: boolean;
     /** A 24px slot after a pair (link, lock, …). */
     action?: Snippet;
-    api: PowermoveAPI;
+    api: GoStudioAPI;
   } = $props();
 
 
-  const labelId = `pm-control-label-${++sequence}`;
+  const labelId = `gs-control-label-${++sequence}`;
   provideRowLabel(labelId);
 </script>
 

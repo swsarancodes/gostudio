@@ -21,13 +21,13 @@ fn a_pen_path_lists_its_trim_paths_in_properties() {
         .handle()
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&project).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project).unwrap()),
         )
         .wait()
         .unwrap()
         .unwrap();
     select_layer(&actor.handle(), "a");
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),

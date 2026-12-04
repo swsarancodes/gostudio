@@ -297,7 +297,7 @@ export function ExportSheet({ model, anchor }: ExportSheetProps) {
       value={fraction}
       children={[]}
       metadata={
-        fraction === undefined ? {} : { pmKit: { queueProgress: "ring" } }
+        fraction === undefined ? {} : { gsKit: { queueProgress: "ring" } }
       }
       style={{
         width: token("metrics.symbol_panel"),
@@ -488,7 +488,7 @@ export function ExportSheet({ model, anchor }: ExportSheetProps) {
             options={kinds}
             disabled={busy}
             style={{ flexShrink: 0 }}
-            data-pm-variant="glass"
+            data-gs-variant="glass"
             onChange={(kind) => {
               model.chooseKind(kind as "video" | "images" | "project");
               setTimeout(() => watch(model.refreshPlan()), 0);
@@ -534,7 +534,7 @@ export function ExportSheet({ model, anchor }: ExportSheetProps) {
                 >
                   <text style={text}>Keep every layer editable</text>
                   <text style={detail}>
-                    Save a portable Powermove project with its media, effects,
+                    Save a portable goStudio project with its media, effects,
                     keyframes and composition settings.
                   </text>
                 </div>

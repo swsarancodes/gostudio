@@ -12,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
-const FLAG: &str = "--powermove-mcp";
+const FLAG: &str = "--gostudio-mcp";
 const LIMIT: u64 = 16 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -114,7 +114,7 @@ const SPECS: &[Spec] = &[
         config: ".lmstudio/mcp.json",
         format: Format::Servers,
         installed: &["/Applications/LM Studio.app", ".lmstudio"],
-        restart: "Turn Powermove on under Integrations in LM Studio’s chat.",
+        restart: "Turn goStudio on under Integrations in LM Studio’s chat.",
     },
     Spec {
         id: "opencode",
@@ -182,7 +182,7 @@ impl Registration {
             .iter()
             .any(|p| !p.is_absolute())
         {
-            return Err(Error::invalid("Powermove’s location is unknown."));
+            return Err(Error::invalid("goStudio’s location is unknown."));
         }
         Ok(Self {
             home: home.canonicalize()?,
@@ -193,7 +193,7 @@ impl Registration {
         })
     }
     fn issuer(&self) -> String {
-        pm_model::hash::sha256_hex(
+        gs_model::hash::sha256_hex(
             format!(
                 "{}\0{}\0{}",
                 self.home.display(),
@@ -322,29 +322,29 @@ impl Registration {
                 .ok_or_else(|| Error::unavailable("native Claude Code CLI registration adapter"))?;
             let archive = archive_copy(&self.profile, &plan.before)?;
             if plan.review.action == Action::Disconnect || plan.connected {
-                cli.run_mcp(&["remove", "--scope", "user", "powermove"].map(str::to_owned))?;
+                cli.run_mcp(&["remove", "--scope", "user", "gostudio"].map(str::to_owned))?;
             }
             if plan.review.action == Action::Connect {
                 cli.run_mcp(&[
                     "add".into(),
                     "--scope".into(),
                     "user".into(),
-                    "powermove".into(),
+                    "gostudio".into(),
                     "--".into(),
                     self.executable.to_string_lossy().into_owned(),
                     FLAG.into(),
                 ])?;
             }
             let observed = object(read(&plan.review.path)?.as_deref())?;
-            let entry = &observed["mcpServers"]["powermove"];
+            let entry = &observed["mcpServers"]["gostudio"];
             let matches = if plan.review.action == Action::Disconnect {
-                observed["mcpServers"].get("powermove").is_none()
+                observed["mcpServers"].get("gostudio").is_none()
             } else {
                 own(spec.format, entry) && entry["command"].as_str() == self.executable.to_str()
             };
             if !matches {
                 return Err(conflict(
-                    "Claude Code did not publish the requested Powermove connection.",
+                    "Claude Code did not publish the requested goStudio connection.",
                 ));
             }
             return Ok(Applied {
@@ -370,7 +370,7 @@ impl Registration {
 }
 fn unreadable(spec: &Spec, file: &Path) -> Error {
     Error::invalid(format!(
-        "Powermove can’t safely edit {}’s settings ({}), for example because they contain comments. Use Copy setup and add it there yourself.",
+        "goStudio can’t safely edit {}’s settings ({}), for example because they contain comments. Use Copy setup and add it there yourself.",
         spec.name,
         file.display()
     ))
@@ -416,7 +416,7 @@ fn key(format: Format) -> &'static str {
 fn command_owned(value: &Value) -> bool {
     value.as_str().is_some_and(|s| {
         regex::Regex::new(
-            r"/Powermove(?: [^/]*)?\.app/Contents/MacOS/(?:Powermove|powermove-native)$",
+            r"/goStudio(?: [^/]*)?\.app/Contents/MacOS/(?:goStudio|gostudio-native)$",
         )
         .unwrap()
         .is_match(s)
@@ -462,7 +462,7 @@ fn state(spec: &Spec, bytes: Option<&[u8]>) -> Result<(bool, bool)> {
         .as_object()
         .ok_or_else(|| Error::invalid("Invalid configuration"))?;
     Ok(servers
-        .get("powermove")
+        .get("gostudio")
         .map_or((false, false), |entry| (true, !own(spec.format, entry))))
 }
 fn transform(spec: &Spec, before: Option<&[u8]>, exe: &Path, action: Action) -> Result<Vec<u8>> {
@@ -477,7 +477,7 @@ fn transform(spec: &Spec, before: Option<&[u8]>, exe: &Path, action: Action) -> 
         let result = if action == Action::Connect {
             let base = without.trim_end();
             format!(
-                "{base}{}[mcp_servers.powermove]\ncommand = {}\nargs = [\"{FLAG}\"]\n# The hidden editor takes a while to start the first time.\nstartup_timeout_sec = 60\n",
+                "{base}{}[mcp_servers.gostudio]\ncommand = {}\nargs = [\"{FLAG}\"]\n# The hidden editor takes a while to start the first time.\nstartup_timeout_sec = 60\n",
                 if base.is_empty() { "" } else { "\n\n" },
                 serde_json::to_string(&exe.to_string_lossy()).unwrap()
             )
@@ -501,10 +501,10 @@ fn transform(spec: &Spec, before: Option<&[u8]>, exe: &Path, action: Action) -> 
         .as_object_mut()
         .ok_or_else(|| Error::invalid("Invalid configuration"))?;
     if action == Action::Disconnect {
-        servers.remove("powermove");
+        servers.remove("gostudio");
     } else {
         servers.insert(
-            "powermove".into(),
+            "gostudio".into(),
             match spec.format {
                 Format::Vscode => json!({"type":"stdio","command":exe,"args":[FLAG]}),
                 Format::Opencode => json!({"type":"local","command":[exe,FLAG],"enabled":true}),
@@ -518,7 +518,7 @@ fn transform(spec: &Spec, before: Option<&[u8]>, exe: &Path, action: Action) -> 
 }
 fn codex_header() -> regex::Regex {
     regex::Regex::new(
-        r#"(?m)^[ \t]*\[mcp_servers\.(?:powermove|"powermove"|'powermove')\][ \t]*(?:#.*)?$"#,
+        r#"(?m)^[ \t]*\[mcp_servers\.(?:gostudio|"gostudio"|'gostudio')\][ \t]*(?:#.*)?$"#,
     )
     .unwrap()
 }
@@ -532,10 +532,10 @@ fn codex_table(text: &str) -> Option<(usize, usize, &str)> {
 }
 fn codex_mentioned(text: &str) -> bool {
     codex_header().is_match(text)
-        || regex::Regex::new(r#"mcp_servers\.["']?powermove["']?\."#)
+        || regex::Regex::new(r#"mcp_servers\.["']?gostudio["']?\."#)
             .unwrap()
             .is_match(text)
-        || regex::Regex::new(r#"(?ms)^\s*\[mcp_servers\].*?^\s*["']?powermove["']?\s*="#)
+        || regex::Regex::new(r#"(?ms)^\s*\[mcp_servers\].*?^\s*["']?gostudio["']?\s*="#)
             .unwrap()
             .is_match(text)
 }
@@ -551,7 +551,7 @@ fn codex_own(body: &str) -> bool {
         return false;
     };
     command_owned(&command)
-        && regex::Regex::new(r#"(?m)^\s*args\s*=\s*\[\s*"--powermove-mcp"\s*,?\s*\]\s*$"#)
+        && regex::Regex::new(r#"(?m)^\s*args\s*=\s*\[\s*"--gostudio-mcp"\s*,?\s*\]\s*$"#)
             .unwrap()
             .is_match(body)
         && body
@@ -568,7 +568,7 @@ fn archive_copy(profile: &Path, before: &Option<Vec<u8>>) -> Result<Option<PathB
     let Some(bytes) = before else { return Ok(None) };
     let path = profile
         .join("mcp")
-        .join(format!("client-archive-{}", pm_kernel::new_id("config")));
+        .join(format!("client-archive-{}", gs_kernel::new_id("config")));
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -634,7 +634,7 @@ fn publish(path: &Path, before: Option<&[u8]>, after: &[u8]) -> Result<Option<Pa
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or_else(|| Error::invalid("Invalid settings filename"))?;
-    let temp = format!(".powermove-archive-{}", pm_kernel::new_id("registration"));
+    let temp = format!(".gostudio-archive-{}", gs_kernel::new_id("registration"));
     let mut file = open_at(
         &parent,
         &temp,
@@ -714,7 +714,7 @@ fn conflict(message: &str) -> Error {
 mod tests {
     #[test]
     fn late_foreign_configuration_is_displaced_into_a_private_archive_not_lost() {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("registration-race"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("registration-race"));
         std::fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let config = root.join("settings.json");
@@ -735,7 +735,7 @@ mod tests {
                     .unwrap()
                     .to_str()
                     .unwrap()
-                    .starts_with(".powermove-archive-")
+                    .starts_with(".gostudio-archive-")
             })
             .collect::<Vec<_>>();
         assert_eq!(archives.len(), 1);

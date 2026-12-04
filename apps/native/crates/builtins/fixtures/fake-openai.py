@@ -7,7 +7,7 @@ Prints its port, then answers POST /v1/chat/completions with a streamed reply:
 - a prompt containing "tool" with tools offered: one call to the first tool;
 - otherwise: "Saw: <prompt>".
 GET /v1/models lists "fixture-model". Each request body is appended to
-$PM_FAKE_OPENAI_RECORD (one JSON line) when set.
+$GS_FAKE_OPENAI_RECORD (one JSON line) when set.
 """
 import http.server
 import json
@@ -41,7 +41,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         length = int(self.headers.get('Content-Length', '0'))
         request = json.loads(self.rfile.read(length) or b'{}')
-        record = os.environ.get('PM_FAKE_OPENAI_RECORD')
+        record = os.environ.get('GS_FAKE_OPENAI_RECORD')
         if record:
             with open(record, 'a') as out:
                 out.write(json.dumps({"auth": self.headers.get('Authorization'), "body": request}) + '\n')

@@ -1,5 +1,5 @@
-/* The latest Powermove release, from the public GitHub releases the website and the app's updates use. */
-const REPO = 'iterative-computer/powermove';
+/* The latest goStudio release, from the public GitHub releases the website and the app's updates use. */
+const REPO = 'goml/gostudio';
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 
 type Release = { draft: boolean; prerelease: boolean; tag_name: string; published_at: string; html_url: string; assets: { name: string; browser_download_url: string }[] };
@@ -9,7 +9,7 @@ type Release = { draft: boolean; prerelease: boolean; tag_name: string; publishe
 export async function latestRelease(fetcher: typeof fetch): Promise<{ available: true; version: string; publishedAt: string; download: string; releaseNotes: string } | null> {
   try {
     const response = await fetcher(`https://api.github.com/repos/${REPO}/releases?per_page=10`, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'powermove-cloud' },
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'gostudio-cloud' },
       signal: AbortSignal.timeout(5_000),
       cf: { cacheTtl: 300, cacheEverything: true },
     } as RequestInit);

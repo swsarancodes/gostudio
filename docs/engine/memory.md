@@ -156,7 +156,7 @@ Definitions still translate and validate GLSL on the presenter thread before
 device creation; the first composer adopts prepared effects without another
 translation. Cache keys and shader watchdog policy remain intact.
 
-Opt-in `POWERMOVE_ENGINE_ALLOCATION_INVENTORY=1` reports process-wide
+Opt-in `GOSTUDIO_ENGINE_ALLOCATION_INVENTORY=1` reports process-wide
 `malloc_zone_statistics(NULL)` blocks, in-use bytes, high-water bytes and
 reserved bytes. It covers libmalloc zones, not just Rust, and does not cover
 all direct VM, GPU or Chromium allocator-shim allocations. Native Metal
@@ -360,7 +360,7 @@ make unprepared cold launch fast or establish all agent-first-use paths.
 
 The release addon/app build passed. Native library tests passed 142/142,
 Metal inventory 1/1, pipeline probe 48/48, and clippy denied warnings for
-pm-node/pm-gpu. Renderer focused checks passed 164 tests across 17 files,
+gs-node/gs-gpu. Renderer focused checks passed 164 tests across 17 files,
 plus a directly rerun last-tab eligibility test. Svelte check reported zero
 errors and one existing warning. Export E2E passed H.264 solid and text plus
 alpha ProRes, each 24 frames/one save dialog. Text exports use the native job
@@ -387,13 +387,13 @@ The existing round-3 export result above remains historical evidence.
 ## Reproduction and next work
 
 `scripts/measure-engine-memory.mjs` measures prebuilt app trees. Set
-`PM_MEMORY_PROJECT` to an asset-free runtime corpus document and
-`PM_MEMORY_OUTPUT` outside the checkout. `PM_MEMORY_SAMPLES=5`,
-`PM_MEMORY_VARIANTS=off,homeControl,after`, `PM_MEMORY_CLOSED=1`,
-`PM_MEMORY_HOME_CLOSED=1` and `PM_MEMORY_HOME_SUSPEND_GATE=1` reproduce the
+`GS_MEMORY_PROJECT` to an asset-free runtime corpus document and
+`GS_MEMORY_OUTPUT` outside the checkout. `GS_MEMORY_SAMPLES=5`,
+`GS_MEMORY_VARIANTS=off,homeControl,after`, `GS_MEMORY_CLOSED=1`,
+`GS_MEMORY_HOME_CLOSED=1` and `GS_MEMORY_HOME_SUSPEND_GATE=1` reproduce the
 current matrix. The homeControl override is diagnostic; production suspension
 is enabled by default. Wrap only the actual Electron command with the shared
-`pm-electron-lock`; build outside the lock, source `engine/env.sh`, use
+`gs-electron-lock`; build outside the lock, source `engine/env.sh`, use
 `nice -n 15`, and use one Playwright worker. Raw profiles, traces, footprint,
 vmmap and operational reports stay outside Git.
 

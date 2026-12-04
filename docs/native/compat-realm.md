@@ -1,6 +1,6 @@
 # v1–3 compatibility realm bundle
 
-P2 package 9 lives in `apps/native/js/compat` as `@powermove/compat-realm`.
+P2 package 9 lives in `apps/native/js/compat` as `@gostudio/compat-realm`.
 The production entry is `src/index.ts`; `bun run build` writes the bundles the
 app embeds (`compat.js`, `store.js`, `page.js` and the runtime module list) to
 ignored `dist/`, as compat-runner's build script does. They have no runtime
@@ -8,7 +8,7 @@ package dependencies, Node/Bun imports, Chromium, or required DOM global.
 Bun, TypeScript, Happy DOM, jsdom, Prettier and the Svelte compiler are development/test tools only. The shared Svelte runtime is injected by the embedder.
 
 This is an embeddable realm package with Linux test doubles, **not a complete
-native extension runtime or a cutover gate**. The Rust V8/kernel adapter, WebKit transport, complete native PM capability backends and native recorder rasterizer are integration work. The merged remote-DOM shim now connects directly to the realm. No desktop runtime, Rust crate, vendor, spike,
+native extension runtime or a cutover gate**. The Rust V8/kernel adapter, WebKit transport, complete native GS capability backends and native recorder rasterizer are integration work. The merged remote-DOM shim now connects directly to the realm. No desktop runtime, Rust crate, vendor, spike,
 profile or existing consumer is replaced or removed.
 
 ## Frozen extraction
@@ -30,12 +30,12 @@ Reference: tag `v1.2.0`, commit
 Paths in the table are beneath `apps/desktop/src` at the frozen tag.
 
 `bun run freeze-reference` copies, verbatim, the relative-import closure of the
-public `powermove` module (`kernel/editor-helpers.ts`), the legacy runtime and
+public `gostudio` module (`kernel/editor-helpers.ts`), the legacy runtime and
 the shared controls from commit `c7f46a05641b23944d3692c9d80f9677c7e1ef1d`
 into `src/frozen/reference`. That module's code is identical at the v1.2.0 tag;
 one copy serves extensions, the legacy runtime, the controls and the Store
-facades. It is available through the package `./powermove` subpath and
-`__powermove_runtime.powermove`. The embedding compiler/runtime supplies its shared
+facades. It is available through the package `./gostudio` subpath and
+`__gostudio_runtime.gostudio`. The embedding compiler/runtime supplies its shared
 Svelte modules through `runtimeModules`. DOM helper bodies use only bridge globals
 when called; they do not require a document at bundle load.
 
@@ -60,13 +60,13 @@ unavailable capabilities.
 
 Pure model factories keep unknown authored data when cloning; IDs are issued in
 the realm/generation namespace. Native evaluation, composition/group operations,
-media, UI, storage and the remaining PM namespaces require explicit backends.
+media, UI, storage and the remaining GS namespaces require explicit backends.
 There is no success-shaped generic stub for absent backends.
 
 ## Embedding and wire contract
 
 ```ts
-const realm = new PowermoveCompat.CompatRealm({
+const realm = new GoStudioCompat.CompatRealm({
   id: projectRealmId,
   generation,
   initial: publication,
@@ -121,7 +121,7 @@ TypeScript interface. The Rust adapter is outside this lane's owned paths.
 
 ## Mirror and write barrier
 
-`PM.proj` is a plain live JS tree. Writes return their ordinary assigned value;
+`GS.proj` is a plain live JS tree. Writes return their ordinary assigned value;
 reads in the same stack see them immediately. A boundary diff captures assignment,
 delete, array methods, defineProperty and writes through unwrapped retained
 aliases. This avoids a Proxy-only barrier that misses aliases retained before
@@ -135,7 +135,7 @@ across native reorder before flushing. Array insertion/removal/reorder uses a
 whole-list patch; concurrent list structure requires kernel validation. If a
 retained record was deleted, fail and resync instead of retargeting its former
 index. Reconciliation preserves retained roots, layers, properties and keyframes
-where representable. An explicit `PM.proj = replacement` retains that replacement
+where representable. An explicit `GS.proj = replacement` retains that replacement
 object as the new root. Detached deleted references stay detached.
 
 JSON is validated without invoking getters. Cycles, nonfinite numbers, BigInt,
@@ -224,7 +224,7 @@ intent rather than retaining the tag's leaked mount until owner disposal.
 
 | Decision | Selecting rule |
 | --- | --- |
-| Extract the complete contribution host and PM facade factories, preserving validation, exact argument lists/defaults/results, ownership, stack restoration, callback identity and async-when/menu behavior | N4/N6; reference is v1.2.0, not an inferred API |
+| Extract the complete contribution host and GS facade factories, preserving validation, exact argument lists/defaults/results, ownership, stack restoration, callback identity and async-when/menu behavior | N4/N6; reference is v1.2.0, not an inferred API |
 | Native/platform functions remain injected capabilities; absent operations throw Unavailable, including fonts and controls; unavailable transform evaluation never manufactures an identity matrix | N1/N3/N4; presence checks are not operational certification |
 | Preserve later local intent after rejection; defer overtaking publications until the immutable lost-ack request resolves | N3/N4; do not resurrect an acknowledged value over a newer native edit |
 | Keep the submitted structural mirror on a lost finish acknowledgement; abort an unused recovered start lease without running the callback later | N3/N4/N6; callbacks execute at most once, acknowledged work survives |
@@ -251,7 +251,7 @@ bun run corpus
 
 Linux result: **173 compat tests**, **36 remote-DOM tests**, **8 trace-recorder
 tests**, and **22 unchanged Rust remote-DOM router tests** pass. Both JS packages
-pass typechecking/browser builds/formatting; the requested workspace `cargo test --locked -p pm-remote-dom` also passes
+pass typechecking/browser builds/formatting; the requested workspace `cargo test --locked -p gs-remote-dom` also passes
 22 tests, and strict standalone router Clippy/rustfmt pass. No Rust source or
 workspace lock changes were needed. The compat production IIFE is approximately **224 kB** uncompressed.
 Bun uses JavaScriptCore; the remote-DOM suite also runs a bare Node V8 dependency
@@ -321,14 +321,14 @@ counts can include nested members and wider adapter methods.
 | events | 2/2 | Ownership, error isolation, publication ordering and Svelte subscriptions |
 | extensions | 9/9 | 9 native delegate identity probes and explicit absence; loader/compiler/discovery/reload backends remain |
 | vars | 3/3 | Frozen per-activation string values; private native values provider required |
-| host | 4/4 | Exact PM, shared Svelte mount and injected state/haptics; real native state/controls required |
+| host | 4/4 | Exact GS, shared Svelte mount and injected state/haptics; real native state/controls required |
 
 ## Remaining completion gates and macOS handoff
 
 **The whole v1–3 contract is not certified complete.** No existing extension is
 excluded and no runtime consumer was pruned. Declared/delegated facade coverage
-must not be reported as complete execution of all 377 typed, 902 PM or 156 wider
-service rows. Arbitrary raw PM subsystems, evaluator/composition/group/media/UI
+must not be reported as complete execution of all 377 typed, 902 GS or 156 wider
+service rows. Arbitrary raw GS subsystems, evaluator/composition/group/media/UI
 backends, all returned handles, remaining runtime globals and Store roles still
 need implementations and behavior evidence from their owning lanes.
 

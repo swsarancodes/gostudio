@@ -1,7 +1,7 @@
 //! The Settings window, the sign-in sheet, the welcome window, the visual
 //! pickers, and the Agent composer (its field, its pill, the model picker
 //! and the reasoning menu) and panel name no colour and no text size of
-//! their own: every one comes from pm-design (`Colors`, `Settings`,
+//! their own: every one comes from gs-design (`Colors`, `Settings`,
 //! `Welcome`, `TextSize`, `Ink`, the token table). This fails on a raw hex
 //! colour, an RGB literal, an ink alpha written as a byte, or a numeric font
 //! size in those files; in the panel's TypeScript, on a style or metric
@@ -177,7 +177,7 @@ fn views_take_colours_and_text_sizes_from_tokens() {
     }
     assert!(
         found.is_empty(),
-        "colours and text sizes come from pm-design tokens:\n{}",
+        "colours and text sizes come from gs-design tokens:\n{}",
         found.join("\n")
     );
 }

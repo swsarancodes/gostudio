@@ -1,6 +1,6 @@
 //! Undoable edits for shape and mask paths, shape styles, and animators.
 
-use pm_model::schema::{
+use gs_model::schema::{
     FollowPath, PathGeometry, PathMorph, PathPoint, ShapeAnimator, VectorFillRule, VectorPaint,
     VectorStroke,
 };
@@ -125,12 +125,12 @@ pub enum VectorCommand {
     },
 }
 
-use pm_eval::{Comp, Evaluator, Scope, node};
-use pm_model::{
+use gs_eval::{Comp, Evaluator, Scope, node};
+use gs_model::{
     JsString, Map, Node, Value,
     schema::{Codec, PathContour, PointMirroring, ShapeAnimatorKind},
 };
-use pm_vector::{edit as geometry, kurbo::Vec2};
+use gs_vector::{edit as geometry, kurbo::Vec2};
 
 use super::{
     Cx,
@@ -260,10 +260,10 @@ impl VectorCommand {
                     let mut binding = binding.clone();
                     binding
                         .progress
-                        .get_or_insert(pm_model::schema::Prop::Static(0.0));
+                        .get_or_insert(gs_model::schema::Prop::Static(0.0));
                     binding
                         .orient
-                        .get_or_insert(pm_model::schema::Prop::Static(false));
+                        .get_or_insert(gs_model::schema::Prop::Static(false));
                     values::obj(&mut layer).insert("followPath", binding.encode());
                 } else {
                     values::obj(&mut layer).remove("followPath");
@@ -417,7 +417,7 @@ fn convert_shape(
 
     let (comp, project, source_layer) = source_scope(cx.root(), loc)?;
     let mut ev =
-        Evaluator::new().with_expressions(std::sync::Arc::new(pm_wasm::expr::PmExpressions));
+        Evaluator::new().with_expressions(std::sync::Arc::new(gs_wasm::expr::GsExpressions));
     let mut scope = Scope::new(&mut ev, &comp, &project);
     let outline = scope
         .parametric_path_values(source_layer, time, true)
@@ -430,7 +430,7 @@ fn convert_shape(
         if let Some(value) = outline
             .values
             .get(&JsString::from(name))
-            .and_then(pm_eval::JsValue::to_json)
+            .and_then(gs_eval::JsValue::to_json)
         {
             props.insert(name, values::property(value));
         }
@@ -487,7 +487,7 @@ fn edit_path(
     let (comp, project, source_layer) = source_scope(cx.root(), loc)?;
     let source_path = node_at(source_layer, &steps).ok_or_else(|| invalid("Path not found."))?;
     let mut ev =
-        Evaluator::new().with_expressions(std::sync::Arc::new(pm_wasm::expr::PmExpressions));
+        Evaluator::new().with_expressions(std::sync::Arc::new(gs_wasm::expr::GsExpressions));
     let mut scope = Scope::new(&mut ev, &comp, &project);
     let mut at_time = scope
         .editable_path(source_layer, source_path, time, &prefix)
@@ -497,7 +497,7 @@ fn edit_path(
         .and_then(|p| p.get("path"))
         .cloned();
     if channel.is_none() {
-        channel = pm_eval::vector::migrate_path(&mut scope, source_layer, source_path, &prefix)
+        channel = gs_eval::vector::migrate_path(&mut scope, source_layer, source_path, &prefix)
             .map_err(|e| invalid(&e.message))?;
     }
     let mut channel = channel.unwrap_or_else(|| values::property(at_time.encode()));
@@ -570,14 +570,14 @@ fn edit_path(
                 .and_then(Value::as_f64)
                 .unwrap_or_default();
             let fallback = at_time.clone();
-            let convert = |geometry: PathGeometry, style: pm_vector::PathValues| {
+            let convert = |geometry: PathGeometry, style: gs_vector::PathValues| {
                 let stroke = style.stroke_style.unwrap_or_else(|| {
-                    pm_vector::kurbo::Stroke::new(style.stroke_width.max(0.0))
-                        .with_caps(pm_vector::kurbo::Cap::Butt)
-                        .with_join(pm_vector::kurbo::Join::Miter)
-                        .with_miter_limit(pm_vector::shape::CANVAS_MITER_LIMIT)
+                    gs_vector::kurbo::Stroke::new(style.stroke_width.max(0.0))
+                        .with_caps(gs_vector::kurbo::Cap::Butt)
+                        .with_join(gs_vector::kurbo::Join::Miter)
+                        .with_miter_limit(gs_vector::shape::CANVAS_MITER_LIMIT)
                 });
-                let outline = pm_vector::render::outline::stroke_outline(
+                let outline = gs_vector::render::outline::stroke_outline(
                     &geometry::trace(&geometry),
                     &stroke,
                     style.stroke_align.as_ref(),
@@ -937,7 +937,7 @@ fn morph_source(
     }
     let (comp, project, layer) = source_scope(cx.root(), &target)?;
     let mut ev =
-        Evaluator::new().with_expressions(std::sync::Arc::new(pm_wasm::expr::PmExpressions));
+        Evaluator::new().with_expressions(std::sync::Arc::new(gs_wasm::expr::GsExpressions));
     let mut scope = Scope::new(&mut ev, &comp, &project);
     let d = node::member(Some(layer), "d");
     let paths = node::array(node::member(d, "paths")).unwrap_or_default();
@@ -962,7 +962,7 @@ fn morph_source(
             let mut from = scope
                 .editable_path(layer, path, time, &format!("g.{id}"))
                 .map_err(|e| invalid(&e.message))?;
-            let transform = pm_vector::kurbo::Affine::new(matrix);
+            let transform = gs_vector::kurbo::Affine::new(matrix);
             for point in from
                 .contours
                 .iter_mut()
@@ -1008,7 +1008,7 @@ fn store_outline(
     layer: &mut Value,
     steps: &[Step],
     channel: Value,
-    style: &pm_vector::PathValues,
+    style: &gs_vector::PathValues,
 ) -> Result<(), CommandError> {
     if matches!(steps.first(), Some(Step::Key(k)) if k == "masks") {
         return Err(invalid("Outline stroke is available for shape paths."));
@@ -1248,7 +1248,7 @@ fn animator_defaults(kind: &ShapeAnimatorKind) -> Result<Map, CommandError> {
         }
         ShapeAnimatorKind::Other(_) => return Err(invalid("Unknown shape animator.")),
     };
-    let Value::Object(mut result) = pm_model::json::parse(defaults).expect("animator defaults")
+    let Value::Object(mut result) = gs_model::json::parse(defaults).expect("animator defaults")
     else {
         unreachable!()
     };
@@ -1340,7 +1340,7 @@ mod tests {
     use crate::{DocumentStore, Origin};
 
     fn store(layers: &str) -> DocumentStore {
-        let project = pm_model::json::parse(&format!(r#"{{"id":"project","name":"Test","compId":"comp","fps":30,"w":200,"h":100,"dur":3,"layers":{layers}}}"#)).unwrap();
+        let project = gs_model::json::parse(&format!(r#"{{"id":"project","name":"Test","compId":"comp","fps":30,"w":200,"h":100,"dur":3,"layers":{layers}}}"#)).unwrap();
         DocumentStore::new_untitled(project)
     }
 
@@ -1411,9 +1411,9 @@ mod tests {
             let mut ev = Evaluator::new();
             let mut scope = Scope::new(&mut ev, &comp, &project);
             if converted {
-                let path = pm_eval::node::member(pm_eval::node::member(Some(layer), "d"), "paths")
+                let path = gs_eval::node::member(gs_eval::node::member(Some(layer), "d"), "paths")
                     .unwrap();
-                let path = &pm_eval::node::array(Some(path)).unwrap()[0];
+                let path = &gs_eval::node::array(Some(path)).unwrap()[0];
                 scope.editable_path(layer, path, t, "g.p").unwrap()
             } else {
                 scope.parametric_path_geometry(layer, t).unwrap().unwrap()

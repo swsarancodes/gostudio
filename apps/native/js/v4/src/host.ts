@@ -35,12 +35,12 @@ export class Host {
     const node = new Proxy(new Element(this, id, type, leaf), {
       has(target, key) {
         return (
-          (typeof key === "string" && key.startsWith("pm:")) ||
+          (typeof key === "string" && key.startsWith("gs:")) ||
           Reflect.has(target, key)
         );
       },
       set(target, key, value, receiver) {
-        if (typeof key === "string" && key.startsWith("pm:")) {
+        if (typeof key === "string" && key.startsWith("gs:")) {
           if (value === "") target.removeAttribute(key.slice(3));
           else
             target.setAttribute(
@@ -165,7 +165,7 @@ export class Element {
     this.data = text;
   }
   setAttribute(key: string, value: unknown) {
-    if (key.startsWith("pm:")) key = key.slice(3);
+    if (key.startsWith("gs:")) key = key.slice(3);
     const v = json(value);
     // A render builds every style object anew: a style equal to the one sent
     // is not sent again (a long page re-sent all its rows' styles on any
@@ -182,7 +182,7 @@ export class Element {
     if (key === "preventDefault") this.listeners();
   }
   removeAttribute(key: string) {
-    if (key.startsWith("pm:")) key = key.slice(3);
+    if (key.startsWith("gs:")) key = key.slice(3);
     delete this.props[key];
     this.host.ops.push({ op: "setProps", id: this.id, patch: { [key]: null } });
     if (key === "preventDefault") this.listeners();

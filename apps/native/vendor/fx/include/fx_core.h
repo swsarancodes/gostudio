@@ -1,12 +1,12 @@
 /*
- * fx_core.h: the C ABI of Powermove's libfx core (patch P-CAPI), ABI 2.
+ * fx_core.h: the C ABI of goStudio's libfx core (patch P-CAPI), ABI 2.
  *
- * Powermove notice: new file, not in upstream fx. Copyright the Powermove
+ * goStudio notice: new file, not in upstream fx. Copyright the goStudio
  * authors; licensed under Apache-2.0 like the rest of this vendored tree.
- * Implemented by src/capi_core_main.zig. See POWERMOVE.md.
+ * Implemented by src/capi_core_main.zig. See GOSTUDIO.md.
  *
  * One runtime is one agent session on its own core thread. The host (Rust,
- * the `pm-aero` worker) drives it with the calls below and drains what the
+ * the `gs-goagent` worker) drives it with the calls below and drains what the
  * core produces: typed events, model HTTP requests, tool calls, journal
  * appends and hook questions.
  *

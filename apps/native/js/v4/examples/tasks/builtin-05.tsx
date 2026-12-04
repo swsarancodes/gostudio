@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { Disclosure } from "powermove-v4/ui";
+import { Disclosure } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   function Layers() {

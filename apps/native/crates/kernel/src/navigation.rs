@@ -1,6 +1,6 @@
 //! Direct composition relationships used by the viewer flowchart. No rendering.
 use crate::{Snapshot, model};
-use pm_model::{Node, NodeKind};
+use gs_model::{Node, NodeKind};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Composition {
     pub id: String,

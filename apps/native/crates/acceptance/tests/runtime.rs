@@ -1,4 +1,4 @@
-use pm_acceptance::{
+use gs_acceptance::{
     catalog::Catalog,
     runner::{Filter, Status, run, run_with_runtime},
     runtime::{CASES, NativeRuntime, RuntimeHook},
@@ -83,7 +83,7 @@ fn missing_bundle_is_blocked_and_backing_errors_are_failures() {
 #[test]
 fn process_backing_checks_exit_json_and_reaps_timeout() {
     use std::os::unix::fs::PermissionsExt;
-    let scratch = pm_acceptance::fixture::Scratch::new().unwrap();
+    let scratch = gs_acceptance::fixture::Scratch::new().unwrap();
     let executable = scratch.0.join("synthetic-backing");
     for (body, ok) in [
         ("printf '%s' '{\"ok\":true}'", true),
@@ -120,16 +120,16 @@ fn process_backing_checks_exit_json_and_reaps_timeout() {
 }
 #[test]
 fn pending_inputs_remain_schema_valid_after_catalog_promotions() {
-    for spec in pm_mcp::catalog::tools() {
+    for spec in gs_mcp::catalog::tools() {
         let name = spec["name"].as_str().unwrap();
-        if pm_mcp::catalog::IMPLEMENTED.contains(&name) {
+        if gs_mcp::catalog::IMPLEMENTED.contains(&name) {
             continue;
         }
-        let args = pm_acceptance::scenarios::pending_arguments(&spec["inputSchema"]).unwrap();
-        pm_mcp::catalog::validate(name, &args).unwrap();
+        let args = gs_acceptance::scenarios::pending_arguments(&spec["inputSchema"]).unwrap();
+        gs_mcp::catalog::validate(name, &args).unwrap();
     }
     assert!(
-        pm_acceptance::scenarios::pending_arguments(
+        gs_acceptance::scenarios::pending_arguments(
             &serde_json::json!({"type":"string","pattern":"new-contract"})
         )
         .is_err()

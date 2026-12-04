@@ -1,4 +1,4 @@
-//! Settings › Storage: what Powermove and the original app keep on this Mac,
+//! Settings › Storage: what goStudio and the original app keep on this Mac,
 //! measured off the main thread, and the parts of the original app's folder
 //! that can go. Nothing here touches the original app's library or media.
 mod maintenance;
@@ -226,7 +226,7 @@ pub(crate) struct RecentWork {
     pub newer: bool,
     /// Set for the next launch.
     pub requested: bool,
-    pub failure: Option<pm_first_launch::later::Failure>,
+    pub failure: Option<gs_first_launch::later::Failure>,
 }
 pub(crate) fn measure(native: &Path, original: Option<&Path>) -> Report {
     let library = sum(&children(
@@ -251,7 +251,7 @@ pub(crate) fn measure(native: &Path, original: Option<&Path>) -> Report {
         ],
     ));
     // Linked records name the original folder by its real (canonical) path.
-    let linked = pm_native_migrate::linked_summary(&native.join("Media Store")).ok();
+    let linked = gs_native_migrate::linked_summary(&native.join("Media Store")).ok();
     let original = original.filter(|p| p.is_dir()).map(|root| {
         let real = root.canonicalize().unwrap_or_else(|_| root.to_owned());
         let inside = linked
@@ -267,7 +267,7 @@ pub(crate) fn measure(native: &Path, original: Option<&Path>) -> Report {
             linked_items: inside.map_or(0, |f| f.items),
             linked_bytes: inside.map_or(0, |f| f.bytes),
             // Read-only: hashes extension folders, compiles nothing.
-            extensions: pm_first_launch::extension_transfer::scan(&pm_first_launch::Config {
+            extensions: gs_first_launch::extension_transfer::scan(&gs_first_launch::Config {
                 electron_profile: root.to_owned(),
                 native_profile: native.to_owned(),
             })
@@ -275,10 +275,10 @@ pub(crate) fn measure(native: &Path, original: Option<&Path>) -> Report {
             .filter(|scan| scan.source_issue.is_none())
             .map(|scan| (scan.new + scan.changed, scan.found)),
             // Metadata only: the original app's stamp, never a copy.
-            recent: pm_first_launch::later::migrated(native).then(|| {
-                use pm_first_launch::later;
+            recent: gs_first_launch::later::migrated(native).then(|| {
+                use gs_first_launch::later;
                 RecentWork {
-                    newer: later::newer_work(&pm_first_launch::Config {
+                    newer: later::newer_work(&gs_first_launch::Config {
                         electron_profile: root.to_owned(),
                         native_profile: native.to_owned(),
                     })
@@ -319,7 +319,7 @@ pub(crate) fn remove(original: &Path, id: &str) -> Result<u64, String> {
         .iter()
         .find(|r| r.id == id)
         .ok_or("Unknown storage item")?;
-    if pm_kernel::locks::older_electron_running(original) {
+    if gs_kernel::locks::older_electron_running(original) {
         return Err("Quit the original app first.".into());
     }
     let mut freed = 0;
@@ -362,22 +362,22 @@ fn build_rows(
 ) -> Vec<Value> {
     let Some(report) = report else {
         return vec![
-            json!({"id":"storage.measuring","section":"storage","group":"Powermove",
+            json!({"id":"storage.measuring","section":"storage","group":"goStudio",
             "label":"Space Used","control":"status","value":"Calculating…"}),
         ];
     };
     let mut rows = vec![
-        json!({"id":"storage.native.total","section":"storage","group":"Powermove",
+        json!({"id":"storage.native.total","section":"storage","group":"goStudio",
         "label":format!("Space Used · {}", bytes(report.native_total)),"control":"status",
         "detail":report.first_reclaimed.filter(|freed| *freed > 0).map(|freed| {
             format!("Freed {} of old caches and backups.", bytes(freed))
         })}),
-        json!({"id":"storage.native.library","section":"storage","group":"Powermove",
+        json!({"id":"storage.native.library","section":"storage","group":"goStudio",
             "label":format!("Projects and Settings · {}", bytes(report.library)),"control":"status",
             "detail":"Library projects, undo history, and settings."}),
-        json!({"id":"storage.native.media","section":"storage","group":"Powermove",
+        json!({"id":"storage.native.media","section":"storage","group":"goStudio",
             "label":format!("Media Library · {}", bytes(report.media)),"control":"status",
-            "detail":"Media kept inside Powermove’s own folder."}),
+            "detail":"Media kept inside goStudio’s own folder."}),
     ];
     for category in CATEGORIES {
         let used = report
@@ -393,7 +393,7 @@ fn build_rows(
         rows.push(json!({
             "id":format!("storage.native.{}", category.id),
             "section":"storage",
-            "group":"Powermove",
+            "group":"goStudio",
             "label":format!("{} · {value}", category.title),
             "detail":category.detail,
             "control":"action",
@@ -404,18 +404,18 @@ fn build_rows(
     }
     if let Some(generated) = generated {
         rows.push(
-            json!({"id":"storage.native.generated","section":"storage","group":"Powermove",
+            json!({"id":"storage.native.generated","section":"storage","group":"goStudio",
             "label":"Generated Media","control":"status","value":bytes(generated),
-            "detail":"Proxies, optimized media and renders. Powermove can make them again."}),
+            "detail":"Proxies, optimized media and renders. goStudio can make them again."}),
         );
     }
     rows.push(
-        json!({"id":"storage.native.tools","section":"storage","group":"Powermove",
+        json!({"id":"storage.native.tools","section":"storage","group":"goStudio",
         "label":format!("Downloaded Tools · {}", bytes(report.tools)),"control":"status",
-        "detail":"Agent and speech tools. Powermove downloads them again when it needs them."}),
+        "detail":"Agent and speech tools. goStudio downloads them again when it needs them."}),
     );
     rows.push(
-        json!({"id":"storage.native.reveal","section":"storage","group":"Powermove",
+        json!({"id":"storage.native.reveal","section":"storage","group":"goStudio",
         "label":"Folder","control":"action","action":"storage.reveal.native",
         "actionLabel":"Show in Finder"}),
     );
@@ -428,7 +428,7 @@ fn build_rows(
         "detail": if original_running {
             "Quit the original app to remove anything here."
         } else {
-            "The Powermove you used before. Removing these never touches its projects or the media they use."
+            "The goStudio you used before. Removing these never touches its projects or the media they use."
         }}));
     // The re-offer after Not Now at startup, and for anything added since.
     match original.extensions {
@@ -436,11 +436,11 @@ fn build_rows(
             "id":"storage.original.extensions","section":"storage","group":GROUP,
             "label":"Extensions","control":"action","action":"storage.extensions",
             "actionLabel":"Bring In Extensions…",
-            "value": if offered == 1 { "1 not in Powermove".to_owned() } else { format!("{offered} not in Powermove") },
+            "value": if offered == 1 { "1 not in goStudio".to_owned() } else { format!("{offered} not in goStudio") },
             "detail":"Extensions you made or installed in the original app. Bringing them in copies only the extensions. Your projects, settings and sign-ins stay as they are."})),
         Some((0, found)) if found > 0 => rows.push(json!({
             "id":"storage.original.extensions","section":"storage","group":GROUP,
-            "label":"Extensions","control":"status","value":"All in Powermove",
+            "label":"Extensions","control":"status","value":"All in goStudio",
             "detail":"Every extension from the original app is here. New ones you add there show up here to bring in."})),
         _ => {}
     }
@@ -452,12 +452,12 @@ fn build_rows(
         let (value, detail) = match adopting {
             Some((done, total)) => (
                 format!("Moving… {} of {}", bytes(done), bytes(total)),
-                "Copying them into Powermove’s own folder. You can keep working.".to_owned(),
+                "Copying them into goStudio’s own folder. You can keep working.".to_owned(),
             ),
             None => (
                 bytes(original.linked_bytes),
                 format!(
-                    "Your projects here read {} {} from this folder. Move them into Powermove’s own folder before you delete the original app.",
+                    "Your projects here read {} {} from this folder. Move them into goStudio’s own folder before you delete the original app.",
                     original.linked_items,
                     if original.linked_items == 1 {
                         "media file"
@@ -505,7 +505,7 @@ fn build_rows(
 }
 
 /// Bring In Recent Work…: what the original app changed after its library
-/// came in here. Never automatic: Powermove restarts to bring it in.
+/// came in here. Never automatic: goStudio restarts to bring it in.
 fn recent_row(recent: &RecentWork) -> Value {
     let value = if recent.requested {
         "At next launch"
@@ -514,7 +514,7 @@ fn recent_row(recent: &RecentWork) -> Value {
     } else {
         "Up to date"
     };
-    let mut detail = "Projects and settings you changed in the original app after they came in here. Powermove restarts to bring them in. The original app stays unchanged.".to_owned();
+    let mut detail = "Projects and settings you changed in the original app after they came in here. goStudio restarts to bring them in. The original app stays unchanged.".to_owned();
     if let Some(failure) = &recent.failure {
         detail.push_str(&match failure.low_disk {
             Some(l) => format!(
@@ -536,7 +536,7 @@ pub(crate) struct StorageIo {
     pub(crate) generated: Option<u64>,
     pub(crate) electron: Option<std::path::PathBuf>,
     pub(crate) cache_limit: u64,
-    /// Powermove Preview's profile: its copy from the main app.
+    /// goStudio Preview's profile: its copy from the main app.
     pub(crate) preview: Option<std::path::PathBuf>,
 }
 impl StorageIo {
@@ -544,7 +544,7 @@ impl StorageIo {
         let running = self
             .electron
             .as_deref()
-            .is_some_and(pm_kernel::locks::older_electron_running);
+            .is_some_and(gs_kernel::locks::older_electron_running);
         let mut rows = rows(self.generated, running, self.cache_limit);
         if let Some(profile) = &self.preview {
             rows.push(crate::preview::storage_row(profile));
@@ -587,7 +587,7 @@ impl crate::session::Controller {
                 .map(|u| u.proxies + u.optimized + u.renders),
             electron: self.electron.clone(),
             cache_limit: self.pro_media.preferences().cache_limit(),
-            preview: pm_first_launch::preview::identity()
+            preview: gs_first_launch::preview::identity()
                 .preview
                 .then(|| self.profile.clone()),
         }
@@ -608,7 +608,7 @@ impl crate::session::Controller {
                 let window = self.settings_window(cx);
                 self.bring_in_recent_work(window, cx);
             }
-            "storage.preview_copy" if pm_first_launch::preview::identity().preview => {
+            "storage.preview_copy" if gs_first_launch::preview::identity().preview => {
                 let window = self.settings_window(cx);
                 self.copy_library_from_main(window, cx);
             }
@@ -636,7 +636,7 @@ impl crate::session::Controller {
             self.profile.clone(),
             this.clone(),
             move |cx| {
-                pm_compat_runner::host::rescan_all();
+                gs_compat_runner::host::rescan_all();
                 let _ = this.update(cx, |v, cx| v.refresh_storage(cx));
             },
             cx,
@@ -659,7 +659,7 @@ impl crate::session::Controller {
             .unwrap_or_else(|| self.host.borrow().window.clone())
     }
     /// Move Into Library: copies media the library reads from elsewhere into
-    /// Powermove's own Media Store (clones on this volume), verified, resumable.
+    /// goStudio's own Media Store (clones on this volume), verified, resumable.
     fn confirm_adopt(&mut self, cx: &mut gpui::Context<Self>) {
         if ADOPTING.lock().unwrap().is_some() {
             return;
@@ -672,9 +672,9 @@ impl crate::session::Controller {
             .map_or(0, |o| o.linked_bytes);
         use crate::alert::{Alert, Button};
         let alert = Alert::new(
-            "Move your media into Powermove?",
+            "Move your media into goStudio?",
             format!(
-                "Powermove copies the {} of media your projects read from the original app into its own folder. Afterwards you can delete the original app without your projects losing media. On the same disk the copies share space with the originals.",
+                "goStudio copies the {} of media your projects read from the original app into its own folder. Afterwards you can delete the original app without your projects losing media. On the same disk the copies share space with the originals.",
                 bytes(bytes_inside)
             ),
             vec![
@@ -691,7 +691,7 @@ impl crate::session::Controller {
             *ADOPTING.lock().unwrap() = Some((0, 0));
             let _ = this.update(cx, |v, cx| v.update_builtins(cx));
             let job = cx.background_executor().spawn(async move {
-                pm_native_migrate::adopt_linked(&media_root, |done, total| {
+                gs_native_migrate::adopt_linked(&media_root, |done, total| {
                     *ADOPTING.lock().unwrap() = Some((done, total));
                     Ok(())
                 })
@@ -719,11 +719,11 @@ impl crate::session::Controller {
             let _ = this.update(cx, |v, cx| {
                 v.message = match result {
                     Ok(report) if report.missing > 0 => format!(
-                        "Moved {} into Powermove. {} couldn’t be found and stay offline.",
+                        "Moved {} into goStudio. {} couldn’t be found and stay offline.",
                         bytes(report.adopted_bytes),
                         report.missing
                     ),
-                    Ok(report) => format!("Moved {} into Powermove", bytes(report.adopted_bytes)),
+                    Ok(report) => format!("Moved {} into goStudio", bytes(report.adopted_bytes)),
                     Err(e) => format!("Couldn’t move your media. {e}"),
                 };
                 // Open projects pick up their media's new home.
@@ -792,7 +792,7 @@ mod tests {
     fn media_read_from_the_original_folder_offers_move_into_library() {
         *LATEST.lock().unwrap() = Some(Report {
             original: Some(Original {
-                path: PathBuf::from("/synthetic/Powermove"),
+                path: PathBuf::from("/synthetic/goStudio"),
                 total: 50_000_000_000,
                 parts: vec![("backups", 9_000_000_000)],
                 linked_items: 1161,
@@ -813,7 +813,7 @@ mod tests {
         let extensions = offer(&rows).unwrap();
         assert_eq!(extensions["action"], "storage.extensions");
         assert_eq!(extensions["actionLabel"], "Bring In Extensions…");
-        assert_eq!(extensions["value"], "45 not in Powermove");
+        assert_eq!(extensions["value"], "45 not in goStudio");
         assert_eq!(extensions["group"], "Original App");
         assert!(
             offer(&super::rows(None, true, retention::CACHE_DEFAULT)).unwrap()["disabled"]
@@ -840,7 +840,7 @@ mod tests {
         assert_eq!(moving["value"], "Moving… 5.0 GB of 20.0 GB");
         assert_eq!(moving["disabled"], true);
         // Everything brought in: a status, no button. Unreadable: no row.
-        for (extensions, expected) in [(Some((0, 46)), Some("All in Powermove")), (None, None)] {
+        for (extensions, expected) in [(Some((0, 46)), Some("All in goStudio")), (None, None)] {
             if let Some(original) = LATEST
                 .lock()
                 .unwrap()
@@ -871,10 +871,10 @@ mod tests {
         assert_eq!(up_to_date["disabled"], true);
         let stopped = recent_row(&RecentWork {
             newer: true,
-            failure: Some(pm_first_launch::later::Failure {
+            failure: Some(gs_first_launch::later::Failure {
                 at_ms: 1,
                 reason: "There wasn’t enough free space on this Mac.".into(),
-                low_disk: Some(pm_first_launch::later::LowDiskRecord {
+                low_disk: Some(gs_first_launch::later::LowDiskRecord {
                     needed: 8_000_000_000,
                     available: 6_000_000_000,
                 }),
@@ -921,7 +921,7 @@ mod tests {
     #[test]
     fn removing_a_part_takes_only_that_part_and_never_follows_links() {
         let t = tempfile::tempdir().unwrap();
-        let root = t.path().join("Powermove");
+        let root = t.path().join("goStudio");
         let outside = t.path().join("outside");
         write(&outside.join("keep.txt"), b"keep");
         write(&root.join("Agent Workspaces/p/work/a.bin"), &[0; 5000]);
@@ -958,7 +958,7 @@ mod tests {
 #[test]
 fn profile_hygiene_storage_lists_native_retention() {
     let fixture = tempfile::tempdir().unwrap();
-    let capture_profile = std::env::var_os("PM_HYGIENE_PROFILE").map(PathBuf::from);
+    let capture_profile = std::env::var_os("GS_HYGIENE_PROFILE").map(PathBuf::from);
     let capture_profile = capture_profile.as_deref().filter(|path| {
         fs::read_to_string(path.join(".synthetic-profile"))
             .ok()
@@ -967,7 +967,7 @@ fn profile_hygiene_storage_lists_native_retention() {
     });
     let report = measure(capture_profile.unwrap_or(fixture.path()), None);
     let rows = build_rows(Some(&report), None, false, retention::CACHE_DEFAULT);
-    if let Some(output) = std::env::var_os("PM_HYGIENE_CAPTURE_ROWS") {
+    if let Some(output) = std::env::var_os("GS_HYGIENE_CAPTURE_ROWS") {
         fs::write(output, serde_json::to_vec_pretty(&rows).unwrap()).unwrap();
     }
     let backups = rows

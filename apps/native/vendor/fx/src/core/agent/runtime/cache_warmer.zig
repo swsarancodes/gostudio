@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-PANIC): the warmer's
+// goStudio notice: modified from upstream fx (patch P-PANIC): the warmer's
 // task runs in its runtime's panic context (core/shared/panic_context.zig).
 //! Keeps one conversation's Claude prompt cache entry alive: holds a copy of
 //! the last real request, wakes when the planner in `cache_warming.zig` says

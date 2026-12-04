@@ -1,12 +1,12 @@
 //! Synthetic close/recovery fixtures; no real profile data.
 mod common;
 use common::TempDir;
-use pm_kernel::{journal, persistence::DiskFormat, session::*, *};
-use pm_model::Value;
+use gs_kernel::{journal, persistence::DiskFormat, session::*, *};
+use gs_model::Value;
 use std::{fs, path::Path};
 
 fn value() -> Value {
-    pm_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
+    gs_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
 }
 fn config(root: &Path) -> KernelConfig {
     KernelConfig {
@@ -57,7 +57,7 @@ fn edit(k: &mut Kernel) {
                     label: Some("Rename".into()),
                     body: vec![
                         CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some("Rejected edit".into()),
                                 ..Default::default()
                             }),
@@ -79,7 +79,7 @@ fn edit(k: &mut Kernel) {
 }
 fn source(root: &Path, file: bool) -> SessionSource {
     if file {
-        SessionSource::File(root.join("project.pmv"))
+        SessionSource::File(root.join("project.gsv"))
     } else {
         SessionSource::Library {
             profile: root.into(),
@@ -97,7 +97,7 @@ fn lifecycle_defer_prepare_discard_defer_200_times() {
         if file {
             k.shell(ShellCall::SaveAs {
                 session: s.clone(),
-                path: root.path("project.pmv"),
+                path: root.path("project.gsv"),
                 replace: false,
             })
             .unwrap();
@@ -134,7 +134,7 @@ fn assert_rejected(r: journal::Recovery, expected: &Value) {
     };
     assert_eq!(&r.document.to_value().unwrap(), expected);
     assert!(
-        pm_model::json::to_canonical_string(&r.history.snapshot().to_saved())
+        gs_model::json::to_canonical_string(&r.history.snapshot().to_saved())
             .contains("Rejected edit")
     );
 }
@@ -145,13 +145,13 @@ fn dont_save(file: bool) {
     if file {
         k.shell(ShellCall::SaveAs {
             session: s.clone(),
-            path: root.path("project.pmv"),
+            path: root.path("project.gsv"),
             replace: false,
         })
         .unwrap();
     }
     let base_path = if file {
-        root.path("project.pmv")
+        root.path("project.gsv")
     } else {
         root.path("store/project.p.json")
     };
@@ -250,7 +250,7 @@ fn discard_refuses_active_entry_pending_save_and_failed_archive() {
     )
     .unwrap();
     let save = k
-        .prepare_session_save(s.clone(), Some(root.path("pending.pmv")), false)
+        .prepare_session_save(s.clone(), Some(root.path("pending.gsv")), false)
         .unwrap();
     assert!(k.shell(ShellCall::DiscardClose(s.clone())).is_err());
     k.finish_session_save(save.run()).unwrap();
@@ -290,7 +290,7 @@ fn actor_discard_close_and_durability_barrier() {
                 label: Some("Rejected".into()),
                 body: vec![
                     CompCommand::Set {
-                        patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                        patch: Box::new(gs_kernel::commands::comps::CompPatch {
                             name: Some("Rejected edit".into()),
                             ..Default::default()
                         }),
@@ -319,7 +319,7 @@ fn actor_discard_close_and_durability_barrier() {
     actor.shutdown();
 }
 
-const KILL_CHILD: &str = "PM_KERNEL_DISCARD_KILL_CHILD";
+const KILL_CHILD: &str = "GS_KERNEL_DISCARD_KILL_CHILD";
 #[test]
 fn sigkill_during_discard_keeps_journal_or_archive() {
     use std::{
@@ -334,7 +334,7 @@ fn sigkill_during_discard_keeps_journal_or_archive() {
         // Record the acknowledged state for independent parent-side replay.
         fs::write(
             root.join("expected.json"),
-            pm_model::json::to_canonical_string(
+            gs_model::json::to_canonical_string(
                 &k.project("p")
                     .unwrap()
                     .store()
@@ -401,7 +401,7 @@ fn sigkill_during_discard_keeps_journal_or_archive() {
         assert_eq!(child.wait().unwrap().signal(), Some(libc::SIGKILL));
         assert_eq!(fs::read(root.path("store/project.p.json")).unwrap(), base);
         let expected =
-            pm_model::json::parse(&fs::read_to_string(root.path("expected.json")).unwrap())
+            gs_model::json::parse(&fs::read_to_string(root.path("expected.json")).unwrap())
                 .unwrap();
         let project = root.path("journals/p");
         let live = journal::sessions(&project);
@@ -421,7 +421,7 @@ fn sigkill_during_discard_keeps_journal_or_archive() {
             journal::recover(
                 &location,
                 None,
-                Some(&pm_kernel::model::to_canonical(value())),
+                Some(&gs_kernel::model::to_canonical(value())),
             ),
             &expected,
         );

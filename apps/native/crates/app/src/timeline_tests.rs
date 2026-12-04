@@ -7,17 +7,17 @@ use gpui::{
     App, AppContext, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
     ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, Window, point, px,
 };
-use pm_kernel::{Call, Caller, HistoryCall, Request};
-use pm_panel_timeline::HostEffect;
+use gs_kernel::{Call, Caller, HistoryCall, Request};
+use gs_panel_timeline::HostEffect;
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 #[derive(Default)]
 pub(crate) struct Recorder {
     pub audio: RefCell<Option<([f64; 2], i64, bool)>>,
-    pub runtime: RefCell<Option<std::sync::Arc<pm_builtins::Builtins>>>,
+    pub runtime: RefCell<Option<std::sync::Arc<gs_builtins::Builtins>>>,
     pub time: RefCell<f64>,
-    pub audio_gain_previews: RefCell<Vec<pm_engine_service::audio::GainPreview>>,
-    pub timing_previews: RefCell<Vec<Option<pm_kernel::Snapshot>>>,
+    pub audio_gain_previews: RefCell<Vec<gs_engine_service::audio::GainPreview>>,
+    pub timing_previews: RefCell<Vec<Option<gs_kernel::Snapshot>>>,
     pub seeks: RefCell<Vec<f64>>,
     pub effects: RefCell<Vec<HostEffect>>,
     pub reports: RefCell<Vec<String>>,
@@ -33,17 +33,17 @@ pub(crate) struct Recorder {
     /// For each seek, whether a ruler scrub was under way.
     pub seeks_in_scrub: RefCell<Vec<bool>>,
     /// The kernel the layer menu reads its rows from.
-    pub published: RefCell<Option<pm_kernel::KernelHandle>>,
+    pub published: RefCell<Option<gs_kernel::KernelHandle>>,
     pub skimming: std::cell::Cell<bool>,
     /// How often the panel said the time under it moved (scroll, zoom, size).
     pub moved: std::cell::Cell<usize>,
     pub view_facts: std::cell::Cell<usize>,
     /// The edit tools the editor heard the timeline change to.
-    pub tool_changes: RefCell<Vec<pm_panel_timeline::EditTool>>,
+    pub tool_changes: RefCell<Vec<gs_panel_timeline::EditTool>>,
     /// The surface's shared edit tool, read as the editor's facts read it.
-    pub edit_tool: RefCell<Option<Rc<std::cell::Cell<pm_panel_timeline::EditTool>>>>,
+    pub edit_tool: RefCell<Option<Rc<std::cell::Cell<gs_panel_timeline::EditTool>>>>,
     /// The edit tool the editor read when each ruler scrub ended.
-    pub tools_at_scrub_end: RefCell<Vec<pm_panel_timeline::EditTool>>,
+    pub tools_at_scrub_end: RefCell<Vec<gs_panel_timeline::EditTool>>,
     /// Effects dropped from the Effects panel.
     pub effect_drops: RefCell<Vec<crate::timeline_surface::EffectDrop>>,
     /// Finder files and Project items dropped on the timeline.
@@ -51,25 +51,25 @@ pub(crate) struct Recorder {
 }
 pub(crate) struct Recording(pub Rc<Recorder>);
 impl Delegate for Recording {
-    fn timing_preview(&self, snapshot: Option<pm_kernel::Snapshot>, _: &mut App) {
+    fn timing_preview(&self, snapshot: Option<gs_kernel::Snapshot>, _: &mut App) {
         self.0.timing_previews.borrow_mut().push(snapshot);
     }
-    fn audio_gain_preview(&self, message: pm_engine_service::audio::GainPreview, _: &mut App) {
+    fn audio_gain_preview(&self, message: gs_engine_service::audio::GainPreview, _: &mut App) {
         self.0.audio_gain_previews.borrow_mut().push(message);
     }
     fn audio_peaks(&self, _: &App) -> Option<([f64; 2], i64, bool)> { *self.0.audio.borrow() }
-    fn edit_tool_changed(&self, tool: pm_panel_timeline::EditTool, _: &mut App) {
+    fn edit_tool_changed(&self, tool: gs_panel_timeline::EditTool, _: &mut App) {
         self.0.tool_changes.borrow_mut().push(tool);
     }
     // G3_VIEW_SNAPSHOT_BEGIN
-    fn tracks_view(&self, view: std::sync::Arc<pm_panel_timeline::TimelineModel>, _: &mut App) {
+    fn tracks_view(&self, view: std::sync::Arc<gs_panel_timeline::TimelineModel>, _: &mut App) {
         if let Some(runtime) = self.0.runtime.borrow().as_ref() {
             runtime.update_timeline_view(view);
         }
     }
     fn timeline_outline(
         &self,
-        view: std::sync::Arc<pm_panel_timeline::TimelineModel>,
+        view: std::sync::Arc<gs_panel_timeline::TimelineModel>,
         refresh: bool,
         _: &mut App,
     ) {
@@ -316,7 +316,7 @@ impl Stage {
             let mut busy = false;
             for (_, ticket) in self.rig.runtime.publish() {
                 let ticket = match ticket {
-                    Err(pm_runtime_v8::Error::Busy) => {
+                    Err(gs_runtime_v8::Error::Busy) => {
                         busy = true;
                         continue;
                     }
@@ -392,7 +392,7 @@ impl Stage {
     }
     pub fn start_of(&self, id: &str) -> f64 {
         let p = self.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
             .into_iter()
             .find(|l| l.id == id)
             .unwrap()
@@ -400,7 +400,7 @@ impl Stage {
     }
     pub fn out_of(&self, id: &str) -> f64 {
         let p = self.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
             .into_iter()
             .find(|l| l.id == id)
             .unwrap()
@@ -445,7 +445,7 @@ fn op_center(s: &mut Stage, prefix: &str) -> Point<Pixels> {
         )
 }
 fn property_key_center(s: &mut Stage, layer: &str, channel: &str) -> Point<Pixels> {
-    let row = pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Property {
+    let row = gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Property {
         layer_id: layer.into(),
         channel: channel.into(),
     });
@@ -464,13 +464,13 @@ fn keyed(s: &mut Stage, cx: &mut TestAppContext, times: &[f64]) -> Vec<String> {
                     Caller::native(),
                     Call::Transact {
                         label: None,
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::KeyframeCommand::Add {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::KeyframeCommand::Add {
                                 layer_id: "l0".into(),
                                 channel: "opacity".into(),
                                 time: *time,
                                 key_id: id.clone(),
-                                value: Some(pm_model::Value::from(50. + i as f64)),
+                                value: Some(gs_model::Value::from(50. + i as f64)),
                             }
                             .into(),
                         ]),
@@ -687,7 +687,7 @@ fn timeline_right_click_cancels_marquee_and_ignores_the_left_release(cx: &mut Te
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l1".into()],
                     add: false,
                 },
@@ -974,7 +974,7 @@ fn layer_row(s: &Stage, layer: &str) -> (f32, f32) {
     let (frame, scene) = s
         .surface
         .read_with(&s.vcx, |t, _| (t.frame().unwrap(), t.scene().unwrap()));
-    let id = pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer(layer.into()));
+    let id = gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer(layer.into()));
     let top =
         tokens().metrics.ruler as f64 + scene.scroll_for(&id).unwrap() - frame.viewport.scroll_y;
     (top as f32, tokens().metrics.track_row)
@@ -1217,7 +1217,7 @@ fn row_drag_selected_block_enters_group_at_top_and_leaves(cx: &mut TestAppContex
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l1".into(), "l2".into()],
                     add: false,
                 },
@@ -1285,7 +1285,7 @@ fn a_reorder_moves_every_selected_layer_together(cx: &mut TestAppContext) {
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l1".into(), "l2".into()],
                     add: false,
                 },
@@ -1405,8 +1405,8 @@ fn hovering_a_layer_row_tells_the_viewer_which_layer(cx: &mut TestAppContext) {
     let (first, second) = s.surface.read_with(&s.vcx, |t, _| {
         let scene = t.scene().unwrap();
         let layer =
-            |row| match pm_panel_timeline::v4::parse_row(&scene.navigate_first(row).unwrap()) {
-                Ok(pm_panel_timeline::RowId::Layer(id)) => id,
+            |row| match gs_panel_timeline::v4::parse_row(&scene.navigate_first(row).unwrap()) {
+                Ok(gs_panel_timeline::RowId::Layer(id)) => id,
                 other => panic!("{other:?}"),
             };
         (layer(0), layer(1))
@@ -2137,7 +2137,7 @@ fn the_edit_tools_make_a_plain_drag_ripple_roll_slip_and_slide(cx: &mut TestAppC
     tool(&mut s, cx, "ripple");
     assert_eq!(
         s.surface.read_with(&s.vcx, |t, _| t.edit_tool()),
-        pm_panel_timeline::EditTool::Ripple
+        gs_panel_timeline::EditTool::Ripple
     );
     let (a_out, b_in) = (s.out_of("a"), s.start_of("b"));
     let from = s.at(0, a_out) - point(px(2.), px(0.));
@@ -2173,7 +2173,7 @@ fn the_edit_tools_make_a_plain_drag_ripple_roll_slip_and_slide(cx: &mut TestAppC
         b.get("d")
             .and_then(|d| d.get("trim"))
             .and_then(|t| t.get("v"))
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
             .unwrap()
     };
     let before = trim(&s);
@@ -2203,7 +2203,7 @@ fn in_layers_mode_the_edit_tools_ripple_roll_and_slide_across_rows(cx: &mut Test
     };
     let row = |s: &Stage, id: &str| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
             .iter()
             .position(|l| l.id == id)
             .unwrap()
@@ -2266,12 +2266,12 @@ fn a_marquee_dragged_past_the_panel_selects_the_rows_it_covers_off_screen(cx: &m
     let mut s = stage_project(cx, project);
     let commands = (0..80)
         .map(|i| {
-            pm_kernel::KeyframeCommand::Add {
+            gs_kernel::KeyframeCommand::Add {
                 layer_id: format!("l{i}"),
                 channel: "opacity".into(),
                 time: 0.5,
                 key_id: format!("k{i}"),
-                value: Some(pm_model::Value::from(50.)),
+                value: Some(gs_model::Value::from(50.)),
             }
             .into()
         })
@@ -2284,7 +2284,7 @@ fn a_marquee_dragged_past_the_panel_selects_the_rows_it_covers_off_screen(cx: &m
                 Caller::native(),
                 Call::Transact {
                     label: None,
-                    body: pm_kernel::WriteBody::Commands(commands),
+                    body: gs_kernel::WriteBody::Commands(commands),
                     expected_revision: None,
                 },
             ),
@@ -2313,7 +2313,7 @@ fn a_marquee_dragged_past_the_panel_selects_the_rows_it_covers_off_screen(cx: &m
         .surface
         .read_with(&s.vcx, |t, _| (t.frame().unwrap(), t.scene().unwrap()));
     let row = |layer: &str| {
-        let id = pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer(layer.into()));
+        let id = gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer(layer.into()));
         tokens().metrics.ruler as f64 + scene.scroll_for(&id).unwrap() - frame.viewport.scroll_y
     };
     assert!(row("l60") > frame.viewport.height);
@@ -2777,8 +2777,8 @@ fn names_stay_on_their_own_bars_until_the_rows_publication_lands(cx: &mut TestAp
                 Caller::native(),
                 Call::Transact {
                     label: None,
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Layer(
-                        pm_kernel::LayerCommand::Delete {
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Layer(
+                        gs_kernel::LayerCommand::Delete {
                             layer_ids: vec!["l0".into()],
                         },
                     )]),
@@ -2987,7 +2987,7 @@ fn double_clicking_a_name_renames_through_the_kernel_and_escape_cancels(cx: &mut
     let mut s = stage(cx, 1);
     let name = |s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)[0]
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)[0]
             .name
             .clone()
     };
@@ -3085,7 +3085,7 @@ fn the_time_field_seeks_to_typed_timecode(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_parent_button_opens_a_menu_and_parents_through_the_kernel(cx: &mut TestAppContext) {
     let mut s = stage(cx, 2);
-    let select = pm_kernel::SelectionCall::Layers {
+    let select = gs_kernel::SelectionCall::Layers {
         ids: vec!["l0".into()],
         add: false,
     };
@@ -3111,7 +3111,7 @@ fn the_parent_button_opens_a_menu_and_parents_through_the_kernel(cx: &mut TestAp
     s.idle(cx);
     let parent = |s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
             .into_iter()
             .find(|l| l.id == "l0")
             .unwrap()
@@ -3163,7 +3163,7 @@ fn ruler_press_and_drag_scrubs_frame_exact_without_editing(cx: &mut TestAppConte
 fn a_ruler_scrub_end_tells_the_editor_the_tool_without_reading_the_timeline(
     cx: &mut TestAppContext,
 ) {
-    use pm_panel_timeline::EditTool;
+    use gs_panel_timeline::EditTool;
     let mut s = stage(cx, 1);
     let cell = s.surface.read_with(&s.vcx, |t, _| t.edit_tool_cell());
     *s.recorder.edit_tool.borrow_mut() = Some(cell);
@@ -3183,7 +3183,7 @@ fn a_ruler_scrub_end_tells_the_editor_the_tool_without_reading_the_timeline(
 /// editor reads Split from the shared tool there, not from the timeline.
 #[gpui::test]
 fn a_ruler_scrub_with_split_active_reads_the_tool_without_the_timeline(cx: &mut TestAppContext) {
-    use pm_panel_timeline::EditTool;
+    use gs_panel_timeline::EditTool;
     let mut s = stage(cx, 1);
     let cell = s.surface.read_with(&s.vcx, |t, _| t.edit_tool_cell());
     *s.recorder.edit_tool.borrow_mut() = Some(cell);
@@ -3403,7 +3403,7 @@ fn a_wheel_burst_writes_the_view_once_it_rests(cx: &mut TestAppContext) {
             .ui
             .get(PROJECT)
             .and_then(|ui| ui.timeline.get("nativeScrollTime"))
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
     };
     let before = stored(&s);
     for _ in 0..5 {
@@ -3659,7 +3659,7 @@ fn clicking_a_layer_name_selects_it_and_a_double_click_renames(cx: &mut TestAppC
         });
     }
     assert!(
-        pm_shell::typing::expecting(),
+        gs_shell::typing::expecting(),
         "typed from the double-click on, ⌘A and letters wait for the name field"
     );
     s.idle(cx);
@@ -3744,7 +3744,7 @@ fn a_double_click_on_an_unselected_name_opens_its_field(cx: &mut TestAppContext)
     s.idle(cx);
     s.idle(cx);
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let names: Vec<_> = pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+    let names: Vec<_> = gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
         .into_iter()
         .map(|l| (l.id, l.name))
         .collect();
@@ -4119,7 +4119,7 @@ fn option_dragging_a_clip_leaves_it_and_places_a_copy(cx: &mut TestAppContext) {
     let mut s = stage(cx, 2);
     let layers = |s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
     };
     let before = s.start_of("l1");
     let from = s.at(1, before + 1.);
@@ -4191,7 +4191,7 @@ fn an_effect_dropped_on_a_layers_bar_goes_to_that_layer(cx: &mut TestAppContext)
         .read_with(&s.vcx, |t, _| t.scene().unwrap())
         .navigate_first(1)
         .unwrap();
-    let pm_panel_timeline::RowId::Layer(layer) = pm_panel_timeline::v4::parse_row(&row).unwrap()
+    let gs_panel_timeline::RowId::Layer(layer) = gs_panel_timeline::v4::parse_row(&row).unwrap()
     else {
         panic!("row 1 is a layer: {row}");
     };
@@ -4345,8 +4345,8 @@ fn clicking_an_axis_value_opens_its_editor_without_an_edit(cx: &mut TestAppConte
     assert!(s.recorder.reports.borrow().is_empty());
     // What is typed from the click on (⌘A, digits, Return) waits for the
     // field it opens, never selecting every layer on the way.
-    assert!(pm_shell::typing::expecting(), "the click arms the typing hold");
-    assert!(pm_shell::typing::for_field("a", true, "cmd+a"));
+    assert!(gs_shell::typing::expecting(), "the click arms the typing hold");
+    assert!(gs_shell::typing::for_field("a", true, "cmd+a"));
 }
 
 #[gpui::test]
@@ -4593,7 +4593,7 @@ fn work_area_stream_keeps_ruler_mapping_and_tracks_pointer_through_extension(
                 s.surface.read_with(&s.vcx, |t, _| {
                     assert_eq!(t.time_mapping(), mapping, "ruler changed at {time}");
                     let actual = t.model().index.work[usize::from(end)];
-                    let expected = pm_panel_timeline::frame(time, t.model().index.fps);
+                    let expected = gs_panel_timeline::frame(time, t.model().index.fps);
                     assert!((actual - expected).abs() < 1e-7, "{actual} != {expected}");
                     if time >= previous_time {
                         assert!(actual >= previous);
@@ -4717,7 +4717,7 @@ fn timeline_scroll_436_rows_benchmark(cx: &mut TestAppContext) {
         let mut model = s.surface.read_with(&s.vcx, |t, _| (*t.model()).clone());
         model.reveal.layers.insert(
             "l0".into(),
-            pm_panel_timeline::Disclosure {
+            gs_panel_timeline::Disclosure {
                 collapsed: closed,
                 group_collapsed: closed,
                 paths: None,
@@ -4726,9 +4726,9 @@ fn timeline_scroll_436_rows_benchmark(cx: &mut TestAppContext) {
         let ui = model.patch_ui(&published.ui_state);
         s.rig
             .kernel
-            .state_transaction(pm_kernel::state::StateTransaction {
+            .state_transaction(gs_kernel::state::StateTransaction {
                 expected_revision: None,
-                ops: vec![pm_kernel::state::StateOp::Ui {
+                ops: vec![gs_kernel::state::StateOp::Ui {
                     project: PROJECT.into(),
                     next: ui,
                 }],
@@ -4790,7 +4790,7 @@ fn agent_coedit_preview_hold_releases_on_commit_and_escape(cx:&mut TestAppContex
         let to=from+point(px(60.),px(0.));
         s.vcx.simulate_mouse_down(from,MouseButton::Left,Modifiers::none());s.idle(cx);
         s.vcx.simulate_mouse_move(to,MouseButton::Left,Modifiers::none());s.idle(cx);
-        assert!(pm_mcp::coedit::typing(PROJECT),"local preview must hold bound writes even without a kernel lease");
+        assert!(gs_mcp::coedit::typing(PROJECT),"local preview must hold bound writes even without a kernel lease");
         assert!(s.surface.read_with(&s.vcx,|t,_|t.agent_drag_holding()));
         assert!(s.rig.kernel.published(PROJECT).unwrap().entry.is_none());
         if cancel {s.surface.update(&mut s.vcx,|s,cx|assert!(s.cancel(cx)));}
@@ -4895,7 +4895,7 @@ fn property_key(s: &mut Stage, cx: &mut TestAppContext) -> Point<Pixels> {
         // Keying already reveals opacity. The shortcut toggles it, so use
         // it only when the fixture has not revealed the row yet.
         let revealed = t.model().rows().iter().any(|row| matches!(&row.id,
-            pm_panel_timeline::RowId::Property { layer_id, channel }
+            gs_panel_timeline::RowId::Property { layer_id, channel }
                 if layer_id == "l0" && channel == "opacity"));
         if !revealed {
             t.command("timeline.revealProperty:t", 0., None, false, cx);
@@ -4954,8 +4954,8 @@ fn a_hold_key_draws_as_a_square(cx: &mut TestAppContext) {
                 Caller::native(),
                 Call::Transact {
                     label: None,
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Keyframe(
-                        pm_kernel::KeyframeCommand::SetHold { key_ids: vec![ids[0].clone()], hold: true },
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Keyframe(
+                        gs_kernel::KeyframeCommand::SetHold { key_ids: vec![ids[0].clone()], hold: true },
                     )]),
                     expected_revision: None,
                 },
@@ -5104,7 +5104,7 @@ fn the_ruler_menus_mode_switch_reaches_the_published_view(cx: &mut TestAppContex
     for (action, want) in [("mode.tracks", "tracks"), ("mode.layers", "layers")] {
         s.surface.update(&mut s.vcx, |t, cx| {
             t.choose_menu(
-                pm_panel_timeline::Context::Ruler { time: 0. },
+                gs_panel_timeline::Context::Ruler { time: 0. },
                 action,
                 cx,
             )
@@ -5148,7 +5148,7 @@ fn a_press_moves_the_playhead_to_the_skimmer_only_in_tracks_mode(cx: &mut TestAp
 
 #[gpui::test]
 fn palette_select_layer_expands_nested_groups_and_reveals_the_row(cx: &mut TestAppContext) {
-    use pm_panel_timeline::{RowId, v4::row_id};
+    use gs_panel_timeline::{RowId, v4::row_id};
     use serde_json::{Value, json};
 
     let mut project: Value = serde_json::from_str(&crate::v4_view_tests::project_json(80)).unwrap();
@@ -5197,8 +5197,8 @@ fn keyframe_reveal_scrolls_an_offscreen_row_without_moving_time(cx: &mut TestApp
                 Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::KeyframeCommand::Add {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::KeyframeCommand::Add {
                             layer_id: "l79".into(),
                             channel: "opacity".into(),
                             time: 1.,
@@ -5221,8 +5221,8 @@ fn keyframe_reveal_scrolls_an_offscreen_row_without_moving_time(cx: &mut TestApp
         let top = t
             .scene()
             .unwrap()
-            .scroll_for(&pm_panel_timeline::v4::row_id(
-                &pm_panel_timeline::RowId::Property {
+            .scroll_for(&gs_panel_timeline::v4::row_id(
+                &gs_panel_timeline::RowId::Property {
                     layer_id: "l79".into(),
                     channel: "opacity".into(),
                 },
@@ -5260,13 +5260,13 @@ fn g3_ruler_click_seeks_without_horizontal_scroll(cx: &mut TestAppContext) {
 fn g3_capture_trim_review() {
     use gpui::{HeadlessAppContext, size};
     use std::sync::Arc;
-    let Ok(dir) = std::env::var("PM_G3_CAPTURE") else { return };
+    let Ok(dir) = std::env::var("GS_G3_CAPTURE") else { return };
     std::fs::create_dir_all(&dir).unwrap();
-    for (name, scheme) in [("light", pm_design::Scheme::Light), ("dark", pm_design::Scheme::Dark)] {
+    for (name, scheme) in [("light", gs_design::Scheme::Light), ("dark", gs_design::Scheme::Dark)] {
         let fixture = crate::v4_view_tests::strips_json().replace("\"dur\":100", "\"dur\":12");
         let rig = crate::v4_view_tests::rig_project("timeline", &fixture);
         let first = publication(&rig);
-        let tokens = pm_design::Tokens::new(scheme, Default::default());
+        let tokens = gs_design::Tokens::new(scheme, Default::default());
         let tooltip_delay = tokens.motion.tooltip_delay;
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load).with_automatic_optical_sizing()),
@@ -5347,7 +5347,7 @@ fn g3_capture_trim_review() {
         // Isolate the source-clamped edge after the roll comparison.
         // A media-clamped out edge: 12 s source, trim 2 s, rate 2.
         rig.kernel.call(PROJECT, Request::new(Caller::native(), Call::Transact {
-            body: pm_kernel::WriteBody::Commands(vec![pm_kernel::LayerCommand::Delete { layer_ids: vec!["b".into(), "c".into()] }.into(), pm_kernel::ContentCommand::Set { layer_id: "a".into(), patch: [("speed".into(), pm_model::Value::from(2.))].into_iter().collect(), time: 0. }.into(), pm_kernel::TimingCommand::TrimOut { layer_ids: vec!["a".into()], time: 200. }.into()]),
+            body: gs_kernel::WriteBody::Commands(vec![gs_kernel::LayerCommand::Delete { layer_ids: vec!["b".into(), "c".into()] }.into(), gs_kernel::ContentCommand::Set { layer_id: "a".into(), patch: [("speed".into(), gs_model::Value::from(2.))].into_iter().collect(), time: 0. }.into(), gs_kernel::TimingCommand::TrimOut { layer_ids: vec!["a".into()], time: 200. }.into()]),
             label: None, expected_revision: None,
         })).wait().unwrap().unwrap();
         cx.update(|cx| surface.update(cx, |s, cx| { s.published(cx); s.fit_time(cx); }));
@@ -5357,7 +5357,7 @@ fn g3_capture_trim_review() {
         pump(&mut cx);
         rig.kernel.call(PROJECT, Request::new(Caller::native(), Call::Transact {
             label: None, expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![pm_kernel::LayerCommand::Set { layer_id: "a".into(), patch: pm_kernel::commands::layers::LayerPatch { from: Some(-1.), ..Default::default() } }.into()]),
+            body: gs_kernel::WriteBody::Commands(vec![gs_kernel::LayerCommand::Set { layer_id: "a".into(), patch: gs_kernel::commands::layers::LayerPatch { from: Some(-1.), ..Default::default() } }.into()]),
         })).wait().unwrap().unwrap();
         cx.update(|cx| surface.update(cx, |s, cx| s.published(cx)));
         pump(&mut cx);
@@ -5389,7 +5389,7 @@ fn g3_speed_keeps_automatically_packed_track_and_ripples_only_its_suffix(cx: &mu
     let lane = |s: &Stage| {
         s.surface.read_with(&s.vcx, |t, _| {
             let m = t.model();
-            pm_panel_timeline::tracks::layout(&m.index, &m.reveal)
+            gs_panel_timeline::tracks::layout(&m.index, &m.reveal)
                 .item("a")
                 .unwrap()
                 .lane
@@ -5405,10 +5405,10 @@ fn g3_speed_keeps_automatically_packed_track_and_ripples_only_its_suffix(cx: &mu
                 Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::LayerCommand::Set {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::LayerCommand::Set {
                             layer_id: "b".into(),
-                            patch: pm_kernel::commands::layers::LayerPatch {
+                            patch: gs_kernel::commands::layers::LayerPatch {
                                 from: Some(5.),
                                 ..Default::default()
                             },
@@ -5443,7 +5443,7 @@ fn g3_speed_keeps_automatically_packed_track_and_ripples_only_its_suffix(cx: &mu
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["a".into()],
                     add: false,
                 },
@@ -5452,7 +5452,7 @@ fn g3_speed_keeps_automatically_packed_track_and_ripples_only_its_suffix(cx: &mu
         .wait()
         .unwrap()
         .unwrap();
-    let mut inspector = pm_builtins::Builtins::new(s.rig.kernel.clone(), PROJECT, || {}).unwrap();
+    let mut inspector = gs_builtins::Builtins::new(s.rig.kernel.clone(), PROJECT, || {}).unwrap();
     // G3_VIEW_SNAPSHOT_BEGIN
     inspector.update_timeline_view(s.surface.read_with(&s.vcx, |t, _| t.model()));
     // G3_VIEW_SNAPSHOT_END
@@ -5487,7 +5487,7 @@ fn g3_speed_keeps_automatically_packed_track_and_ripples_only_its_suffix(cx: &mu
         .wait()
         .unwrap()
         .unwrap();
-    let pm_kernel::Reply::Gesture(gesture) = begin.reply else {
+    let gs_kernel::Reply::Gesture(gesture) = begin.reply else {
         panic!("speed gesture did not open")
     };
     // A Properties slider replays from the gesture's start. Repeating a value
@@ -5537,16 +5537,16 @@ fn g6_capture_split_review() {
     objc2::rc::autoreleasepool(|_| assert!(gpui_macos::split_cursor_is_custom(), "AppKit must construct the scissors cursor"));
     use gpui::{HeadlessAppContext, size};
     use std::sync::Arc;
-    let Ok(dir) = std::env::var("PM_G6_CAPTURE") else { return };
+    let Ok(dir) = std::env::var("GS_G6_CAPTURE") else { return };
     std::fs::create_dir_all(&dir).unwrap();
-    for (name, scheme) in [("light", pm_design::Scheme::Light), ("dark", pm_design::Scheme::Dark)] {
+    for (name, scheme) in [("light", gs_design::Scheme::Light), ("dark", gs_design::Scheme::Dark)] {
         let mut project: serde_json::Value = serde_json::from_str(&crate::v4_view_tests::strips_json()).unwrap();
         project["layers"][1]["from"] = serde_json::json!(0.);
         project["layers"][1]["track"] = serde_json::json!(1);
         let fixture = project.to_string();
         let rig = crate::v4_view_tests::rig_project("timeline", &fixture);
         let first = publication(&rig);
-        let tokens = pm_design::Tokens::new(scheme, Default::default());
+        let tokens = gs_design::Tokens::new(scheme, Default::default());
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load).with_automatic_optical_sizing()),
             Arc::new(()),
@@ -5623,7 +5623,7 @@ fn g6_capture_split_review() {
                     let op = f.ops.iter().find(|o| o.id == format!("clip:{id}")).unwrap();
                     (id, origin + point(px((f.viewport.layer_column + (1. - f.viewport.scroll_time) * f.viewport.pps).floor() as f32), px((op.bounds.y + op.bounds.height / 2.) as f32)))
                 }).collect();
-                (pm_design::Tokens::new(scheme, Default::default()).colors.accent, samples)
+                (gs_design::Tokens::new(scheme, Default::default()).colors.accent, samples)
             });
             let scale = image.width() as f32 / 1000.;
             for (id, at) in samples {
@@ -5689,7 +5689,7 @@ fn g6_pointer_split_in_both_modes_is_one_undo_and_stays_selected(cx: &mut TestAp
             origin + point(px((f.viewport.layer_column + (1. - f.viewport.scroll_time) * f.viewport.pps) as f32), px((op.bounds.y + op.bounds.height / 2.) as f32))
         });
         let before = s.surface.read_with(&s.vcx, |t, _| {
-            pm_panel_timeline::tracks::relative_lanes(&t.model().index, &t.model().reveal).into_iter().map(|(id, lane)| {
+            gs_panel_timeline::tracks::relative_lanes(&t.model().index, &t.model().reveal).into_iter().map(|(id, lane)| {
                 let row = t.frame().unwrap().ops.iter().find(|o| o.id == format!("clip:{id}")).unwrap().bounds.y;
                 let name = t.model().index.layer(&id).unwrap().name.to_string_lossy();
                 (id, name, lane as usize, row)
@@ -5700,7 +5700,7 @@ fn g6_pointer_split_in_both_modes_is_one_undo_and_stays_selected(cx: &mut TestAp
         s.vcx.simulate_mouse_up(at, MouseButton::Left, modifiers);
         s.idle(cx);
         assert_eq!(s.out_of("a"), 1., "{mode}");
-        assert_eq!(s.surface.read_with(&s.vcx, |t, _| t.edit_tool()), pm_panel_timeline::EditTool::Split);
+        assert_eq!(s.surface.read_with(&s.vcx, |t, _| t.edit_tool()), gs_panel_timeline::EditTool::Split);
         assert_eq!(s.surface.read_with(&s.vcx, |t, _| t.model().index.layers.len()), if all { 5 } else { 4 });
         assert_eq!(s.out_of("b"), if all { 1. } else { 2. });
         assert_eq!(s.out_of("c"), 2., "locked layer stays intact");
@@ -5776,7 +5776,7 @@ fn vector_live_animator_heading_paints_in_the_retained_outline(cx: &mut TestAppC
         serde_json::json!([{"id":"wiggle","kind":"wiggle","size":9}]);
     let mut stage = stage_project(cx, project.to_string());
     stage.idle(cx);
-    let row = pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Property {
+    let row = gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Property {
         layer_id: "l0".into(),
         channel: "sa.wiggle.$live".into(),
     });
@@ -5850,7 +5850,7 @@ fn g2_transition_delete_removes_the_capsule_instead_of_the_clip(cx: &mut TestApp
     assert_eq!(*s.recorder.commands.borrow(), ["removeTransition"]);
     let published = s.rig.kernel.published(PROJECT).unwrap();
     assert_eq!(
-        pm_kernel::model::list_layers(published.snapshot.root().unwrap(), None).len(),
+        gs_kernel::model::list_layers(published.snapshot.root().unwrap(), None).len(),
         2,
         "capsule deletion must never delete its clip"
     );
@@ -5868,7 +5868,7 @@ fn g2_transition_delete_removes_the_capsule_instead_of_the_clip(cx: &mut TestApp
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -5896,7 +5896,7 @@ fn g2_transition_delete_removes_the_capsule_instead_of_the_clip(cx: &mut TestApp
 
 #[gpui::test]
 fn g2_transition_retiming_cut_disables_menu_and_drop_with_fade_fallback(cx: &mut TestAppContext) {
-    let reason = pm_kernel::commands::transition_edges::CUT_RETIMING_REASON;
+    let reason = gs_kernel::commands::transition_edges::CUT_RETIMING_REASON;
     let mut project: serde_json::Value =
         serde_json::from_str(&crate::v4_view_tests::strips_json()).unwrap();
     project["layers"][0]["d"]["timeRemap"] = serde_json::json!(true);
@@ -5945,7 +5945,7 @@ fn g2_transition_retiming_cut_disables_menu_and_drop_with_fade_fallback(cx: &mut
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["b".into()],
                     add: false,
                 },
@@ -5955,7 +5955,7 @@ fn g2_transition_retiming_cut_disables_menu_and_drop_with_fade_fallback(cx: &mut
         .unwrap()
         .unwrap();
     let published = s.rig.kernel.published(PROJECT).unwrap();
-    let layers = pm_kernel::model::list_layers(published.snapshot.root().unwrap(), None);
+    let layers = gs_kernel::model::list_layers(published.snapshot.root().unwrap(), None);
     let mut menu = crate::layer_commands::TransitionMenuFacts::default();
     assert_eq!(
         menu.refusal(&published, &layers, 2.),
@@ -6023,7 +6023,7 @@ fn g2_transition_resizing_uses_the_visible_shortened_span(cx: &mut TestAppContex
 
 #[gpui::test]
 fn g2_g6_split_tool_keeps_the_pair_on_the_pieces_adjacent_to_the_cut(cx: &mut TestAppContext) {
-    use pm_kernel::commands::{effects::Edge, transition_edges};
+    use gs_kernel::commands::{effects::Edge, transition_edges};
 
     for (clip, time) in [("l0", 1.), ("l1", 3.)] {
         let mut project: serde_json::Value =
@@ -6040,11 +6040,11 @@ fn g2_g6_split_tool_keeps_the_pair_on_the_pieces_adjacent_to_the_cut(cx: &mut Te
             let p = s.rig.kernel.published(PROJECT).unwrap();
             let root = p.snapshot.root().unwrap();
             let peers = |field: &str| {
-                pm_kernel::model::list_layers(root, None)
+                gs_kernel::model::list_layers(root, None)
                     .into_iter()
                     .filter_map(|clip| {
-                        let loc = pm_kernel::model::find_layer(root, &clip.id)?;
-                        let row = pm_kernel::model::layer_at(root, &loc)?;
+                        let loc = gs_kernel::model::find_layer(root, &clip.id)?;
+                        let row = gs_kernel::model::layer_at(root, &loc)?;
                         let peer = row.get(field)?.get("paired")?.to_value().as_str()?.to_owned();
                         Some((clip.id, peer))
                     })
@@ -6054,8 +6054,8 @@ fn g2_g6_split_tool_keeps_the_pair_on_the_pieces_adjacent_to_the_cut(cx: &mut Te
             assert_eq!(outs.len(), 1);
             assert_eq!(ins.len(), 1);
             assert_eq!((&outs[0].0, &outs[0].1), (&ins[0].1, &ins[0].0));
-            let left = pm_kernel::model::find_layer(root, &outs[0].0).unwrap();
-            let left = pm_kernel::model::layer_at(root, &left).unwrap();
+            let left = gs_kernel::model::find_layer(root, &outs[0].0).unwrap();
+            let left = gs_kernel::model::layer_at(root, &left).unwrap();
             let duration = transition_edges::fitted_edge(root, left, Edge::Out).unwrap().duration;
             (outs[0].clone(), duration)
         };
@@ -6217,7 +6217,7 @@ fn double_clicking_precomp_and_group_in_timeline_focuses_like_a_composition(
         s.recorder
             .effects
             .borrow()
-            .contains(&pm_panel_timeline::HostEffect::OpenComposition("sub".into())),
+            .contains(&gs_panel_timeline::HostEffect::OpenComposition("sub".into())),
         "double-clicking a precomp bar should open its composition"
     );
 
@@ -6253,7 +6253,7 @@ fn double_clicking_precomp_and_group_in_timeline_focuses_like_a_composition(
             .rows()
             .iter()
             .filter_map(|r| match &r.id {
-                pm_panel_timeline::RowId::Layer(id) => Some(id.clone()),
+                gs_panel_timeline::RowId::Layer(id) => Some(id.clone()),
                 _ => None,
             })
             .collect()
@@ -6295,7 +6295,7 @@ fn double_clicking_precomp_and_group_in_timeline_focuses_like_a_composition(
             .rows()
             .iter()
             .filter_map(|r| match &r.id {
-                pm_panel_timeline::RowId::Layer(id) => Some(id.clone()),
+                gs_panel_timeline::RowId::Layer(id) => Some(id.clone()),
                 _ => None,
             })
             .collect()

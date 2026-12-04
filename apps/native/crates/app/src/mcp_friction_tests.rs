@@ -30,9 +30,9 @@ fn footage() -> String {
 /// The person sets the clip's position and scale by hand in the inspector.
 fn hand_edit(f: &Fixture, clip: &str) {
     let set = |channel: &str, value: f64| -> Command {
-        PropertyCommand::Set(pm_kernel::commands::properties::SetProperty {
+        PropertyCommand::Set(gs_kernel::commands::properties::SetProperty {
             mark_intent: true,
-            ..pm_kernel::commands::properties::SetProperty::new(clip, channel, value, 0.0)
+            ..gs_kernel::commands::properties::SetProperty::new(clip, channel, value, 0.0)
         })
         .into()
     };
@@ -52,7 +52,7 @@ fn place_footage(f: &Fixture, c: &mut Connection) -> String {
     let placed = script(
         c,
         &format!(
-            "const r = await pm.media.add({});\nreturn r.layer;",
+            "const r = await gs.media.add({});\nreturn r.layer;",
             footage()
         ),
     );
@@ -82,11 +82,11 @@ fn hand_edits_ride_along_through_split_and_separate_audio() {
         &mut c,
         &format!(
             r#"const clip = {clip:?} as LayerId;
-const sound = await pm.timeline.separateAudio(clip);
-const [v] = await pm.layers.list({{ type: "video" }});
-const tail = await pm.timeline.split(clip, v.start + v.duration / 2);
-await pm.timeline.speed(tail, 2, {{ ripple: false }});
-const pieces = await pm.layers.get([clip, tail]);
+const sound = await gs.timeline.separateAudio(clip);
+const [v] = await gs.layers.list({{ type: "video" }});
+const tail = await gs.timeline.split(clip, v.start + v.duration / 2);
+await gs.timeline.speed(tail, 2, {{ ripple: false }});
+const pieces = await gs.layers.get([clip, tail]);
 return {{ sound, pieces: pieces.map((d) => ["position.x", "scale.x"].map((p) => d.properties.find((q) => q.path === p)?.value)) }};"#
         ),
     );
@@ -111,9 +111,9 @@ return {{ sound, pieces: pieces.map((d) => ["position.x", "scale.x"].map((p) => 
     }
     // A speed the person set by hand still refuses an agent's retime.
     c.invoke("finish_session", json!({"commit":true})).unwrap();
-    let mut speed = pm_kernel::commands::properties::SetProperty::new(&clip, "c.speed", 1.0, 0.0);
+    let mut speed = gs_kernel::commands::properties::SetProperty::new(&clip, "c.speed", 1.0, 0.0);
     speed.mark_intent = true;
-    speed.mode = pm_kernel::commands::properties::KeyMode::Static;
+    speed.mode = gs_kernel::commands::properties::KeyMode::Static;
     f.ui(Call::Transact {
         label: Some("Inspector edit".into()),
         body: WriteBody::Commands(vec![PropertyCommand::Set(speed).into()]),
@@ -126,7 +126,7 @@ return {{ sound, pieces: pieces.map((d) => ["position.x", "scale.x"].map((p) => 
     .unwrap();
     let refused = script(
         &mut c,
-        &format!("await pm.timeline.speed({clip:?} as LayerId, 2, {{ ripple: false }});"),
+        &format!("await gs.timeline.speed({clip:?} as LayerId, 2, {{ ripple: false }});"),
     );
     assert_eq!(refused["ok"], false, "{refused}");
     assert!(
@@ -145,7 +145,7 @@ return {{ sound, pieces: pieces.map((d) => ["position.x", "scale.x"].map((p) => 
 fn a_speed_ramp_is_one_remapped_clip_and_review_says_why_it_is_silent() {
     let f = Fixture::new();
     // Frames need the engine worker (the built app); without it the rest runs.
-    let worker = std::env::var_os("PM_TIMELINE_ENGINE_WORKER");
+    let worker = std::env::var_os("GS_TIMELINE_ENGINE_WORKER");
     let _jobs = match &worker {
         Some(worker) => crate::mcp_services::connect_engine_with_executable(
             &f.tools,
@@ -161,7 +161,7 @@ fn a_speed_ramp_is_one_remapped_clip_and_review_says_why_it_is_silent() {
     let mut c = f.connection();
     let clip = place_footage(&f, &mut c);
     let look = if worker.is_some() {
-        "(await pm.look.frames([0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1])).length"
+        "(await gs.look.frames([0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1])).length"
     } else {
         "8"
     };
@@ -169,27 +169,27 @@ fn a_speed_ramp_is_one_remapped_clip_and_review_says_why_it_is_silent() {
         &mut c,
         &format!(
             r#"const clip = {clip:?} as LayerId;
-const [v] = await pm.layers.list({{ type: "video" }});
+const [v] = await gs.layers.list({{ type: "video" }});
 const src = v.sourceOut ?? v.duration;
-await pm.timeline.remap(clip, [
+await gs.timeline.remap(clip, [
   {{ time: 0, source: 0, ease: "easeInOut" }},
   {{ time: 1, source: src * 0.2, ease: "easeInOut" }},
   {{ time: 1.4, source: src * 0.8, ease: "easeInOut" }},
   {{ time: 2.4, source: src * 0.95 }},
 ]);
-const layers = await pm.layers.list();
-const d = await pm.layers.get(clip);
+const layers = await gs.layers.list();
+const d = await gs.layers.get(clip);
 const frames = {look};
-const review = await pm.review({{ frames: false, transcript: false }});
+const review = await gs.review({{ frames: false, transcript: false }});
 // Without any sound, review says why it measured nothing.
-await pm.layers.remove([clip]);
-const plain = await pm.timeline.insert(v.asset!);
-await pm.layers.remove([await pm.timeline.separateAudio(plain)]);
-const silent = await pm.review({{ frames: false, transcript: false }});
+await gs.layers.remove([clip]);
+const plain = await gs.timeline.insert(v.asset!);
+await gs.layers.remove([await gs.timeline.separateAudio(plain)]);
+const silent = await gs.review({{ frames: false, transcript: false }});
 return {{ layers: layers.map((l) => l.type), end: layers.find((l) => l.id === clip)!.end,
   remap: d.properties.find((p) => p.path === "c.timeRemap")?.value,
   keys: d.properties.find((p) => p.path === "c.sourceTime")?.keyframes.map((k) => k.time),
-  composition: (await pm.project.state()).composition.duration,
+  composition: (await gs.project.state()).composition.duration,
   frames, loudness: review.loudness, silent: silent.loudness }};"#
         ),
     );
@@ -226,12 +226,12 @@ return {{ layers: layers.map((l) => l.type), end: layers.find((l) => l.id === cl
 fn a_rolled_back_layer_is_never_reported_as_deleted_by_the_person() {
     let f = Fixture::new();
     f.tools.automation.lock().unwrap().agent_grants = Some(Arc::new(|token: &str| {
-        pm_agents::launch::grants::resolve(token).map(|(run, _)| (run, "project".to_owned()))
+        gs_agents::launch::grants::resolve(token).map(|(run, _)| (run, "project".to_owned()))
     }));
     let grant =
-        pm_agents::launch::grants::issue("run-w199", pm_agents::Access::Project, None).unwrap();
+        gs_agents::launch::grants::issue("run-w199", gs_agents::Access::Project, None).unwrap();
     let mut c = f.connection();
-    pm_mcp::transport::ToolConnection::bind_agent_run(&mut c, grant.token());
+    gs_mcp::transport::ToolConnection::bind_agent_run(&mut c, grant.token());
     c.invoke(
         "start_session",
         json!({"prompt":"Bars","access":"project","context":"project"}),
@@ -239,14 +239,14 @@ fn a_rolled_back_layer_is_never_reported_as_deleted_by_the_person() {
     .unwrap();
     let failed = script(
         &mut c,
-        "const bars = await pm.layers.group([await pm.layers.add('solid', { name: 'Bar Top' })], 'CinemaScope');\nawait pm.layers.select([bars]);\nthrow new Error('render check failed');",
+        "const bars = await gs.layers.group([await gs.layers.add('solid', { name: 'Bar Top' })], 'CinemaScope');\nawait gs.layers.select([bars]);\nthrow new Error('render check failed');",
     );
     assert_eq!(failed["ok"], false, "{failed}");
     assert_eq!(failed["rolledBack"], true, "{failed}");
     assert_eq!(layers(&f), 0);
     let next = script(
         &mut c,
-        "await pm.compositions.set({ duration: 3 });\nreturn (await pm.project.state()).selection;",
+        "await gs.compositions.set({ duration: 3 });\nreturn (await gs.project.state()).selection;",
     );
     assert_eq!(next["ok"], true, "{next}");
     assert_eq!(next["value"], json!([]), "{next}");

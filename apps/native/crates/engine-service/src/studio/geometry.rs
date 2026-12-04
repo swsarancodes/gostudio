@@ -1,6 +1,6 @@
 //! Shared Studio terrain and nature preparation on the render worker.
 use super::*;
-use pm_studio3d_engine::{
+use gs_studio3d_engine::{
     nature::Nature,
     terrain::{Terrain, TerrainLayer},
 };

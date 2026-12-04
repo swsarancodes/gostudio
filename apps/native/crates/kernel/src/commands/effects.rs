@@ -1,17 +1,17 @@
 //! Effects and transitions.
 //!
 //! Ports `addEffect`, `removeEffect`, `setEffect` and `setTransition` of
-//! `legacy/core/editing.ts`, `PM.mkEffect` (`legacy/gl/shaders.ts`),
-//! `PM.mkTransition` (`legacy/gl/transitions.ts`), the effect stack of the
+//! `legacy/core/editing.ts`, `GS.mkEffect` (`legacy/gl/shaders.ts`),
+//! `GS.mkTransition` (`legacy/gl/transitions.ts`), the effect stack of the
 //! inspector (`extensions/inspector/EffectsSection.svelte`: toggle, reset,
 //! remove, reorder, Option+↑/↓) and the effect clipboard
 //! (`extensions/inspector/effect-clipboard.ts`).
 //!
 //! The core holds no effect registry: callers pass the definition (from the
 //! effect registry) so `add_effect` can build the instance exactly
-//! as `PM.mkEffect` did.
+//! as `GS.mkEffect` did.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::{Cx, keyframes, layers, new_id, properties, track, values};
 use crate::error::CommandError;
@@ -33,7 +33,7 @@ pub struct ParamDefinition {
     pub reference: bool,
 }
 
-/// What `PM.mkEffect` needs from the registry.
+/// What `GS.mkEffect` needs from the registry.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EffectDefinition {
     /// `type` (`blur`, `glow`, ...).
@@ -47,7 +47,7 @@ pub struct EffectDefinition {
     pub backdrop: bool,
 }
 
-/// What `PM.mkTransition` needs.
+/// What `GS.mkTransition` needs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransitionDefinition {
     pub transition_type: String,
@@ -385,7 +385,7 @@ fn fresh_channel(base: &Value, channel: &Value) -> Value {
     out
 }
 
-/// `PM.mkEffect(type, version, layer)`.
+/// `GS.mkEffect(type, version, layer)`.
 fn make_effect(id: &str, def: &EffectDefinition) -> Value {
     let mut p = Map::new();
     let mut inputs = Map::new();
@@ -865,17 +865,17 @@ pub(super) fn set_transition(
 /// Resolve a saved built-in against the file's saving version. Extension hosts
 /// must supply the winning provider's own full history instead of calling this.
 pub fn saved_builtin_definition(
-    document: &pm_model::Document,
+    document: &gs_model::Document,
     id: &str,
     version: Option<&Value>,
     width: f64,
     height: f64,
 ) -> Result<EffectDefinition, CommandError> {
     let version = version
-        .map(|v| serde_json::from_str::<serde_json::Value>(&pm_model::json::to_canonical_string(v)))
+        .map(|v| serde_json::from_str::<serde_json::Value>(&gs_model::json::to_canonical_string(v)))
         .transpose()
         .map_err(|e| CommandError::Invalid(e.to_string()))?;
-    let def = pm_fx_defs::catalog::definition_for_file(
+    let def = gs_fx_defs::catalog::definition_for_file(
         id,
         version.as_ref(),
         document.saving_app_version(),
@@ -883,7 +883,7 @@ pub fn saved_builtin_definition(
     .map_err(|e| CommandError::Invalid(e.to_string()))?;
     Ok(EffectDefinition {
         effect_type: def.id.clone(),
-        version: pm_fx_defs::catalog::effect_version(def.metadata.get("version"))
+        version: gs_fx_defs::catalog::effect_version(def.metadata.get("version"))
             .map_err(|e| CommandError::Invalid(e.to_string()))? as u32,
         label: def.label.clone(),
         params: def
@@ -892,8 +892,8 @@ pub fn saved_builtin_definition(
             .map(|p| ParamDefinition {
                 key: p.k.clone(),
                 kind: p.kind.clone().unwrap_or_else(|| "number".into()),
-                default: pm_model::json::parse(
-                    &pm_fx_defs::catalog::parameter_default(p, width, height).to_string(),
+                default: gs_model::json::parse(
+                    &gs_fx_defs::catalog::parameter_default(p, width, height).to_string(),
                 )
                 .expect("JSON default"),
                 min: p.min.as_ref().and_then(|n| n.as_f64()),

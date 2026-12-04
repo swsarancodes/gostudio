@@ -4,10 +4,10 @@ pub(crate) fn capture<V: Render + 'static>(
     name: &str,
     make: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) {
-    let Ok(dir) = std::env::var("PM_UTILITY_CAPTURE") else {
+    let Ok(dir) = std::env::var("GS_UTILITY_CAPTURE") else {
         return;
     };
-    let scheme = std::env::var("PM_NATIVE_APPEARANCE").unwrap();
+    let scheme = std::env::var("GS_NATIVE_APPEARANCE").unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     let mut cx = HeadlessAppContext::with_platform(
         Arc::new(
@@ -21,13 +21,13 @@ pub(crate) fn capture<V: Render + 'static>(
             ))
         },
     );
-    let t = pm_design::Tokens::new(
+    let t = gs_design::Tokens::new(
         if scheme == "dark" {
-            pm_design::Scheme::Dark
+            gs_design::Scheme::Dark
         } else {
-            pm_design::Scheme::Light
+            gs_design::Scheme::Light
         },
-        pm_design::Accessibility::default(),
+        gs_design::Accessibility::default(),
     );
     let m = t.metrics;
     let (w, h) = if name.starts_with("tasks") {

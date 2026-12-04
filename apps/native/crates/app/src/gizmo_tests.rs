@@ -10,8 +10,8 @@ use gpui::{
     MouseUpEvent, Pixels, Point, TestAppContext, VisualTestContext, point, px,
 };
 use gpui_macos::native_text::TextEvent;
-use pm_engine_service::OverlayLine;
-use pm_kernel::{Call, Caller, HistoryCall, Request, SelectionCall};
+use gs_engine_service::OverlayLine;
+use gs_kernel::{Call, Caller, HistoryCall, Request, SelectionCall};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -21,7 +21,7 @@ use std::{
 #[derive(Default)]
 struct Recorder {
     canvas_focuses: Cell<usize>,
-    studio_view: Cell<Option<pm_engine_service::studio::FreeView>>,
+    studio_view: Cell<Option<gs_engine_service::studio::FreeView>>,
     lines: RefCell<Vec<OverlayLine>>,
     /// The marks sent with them (handles, knob, anchor rings, keyline).
     marks: RefCell<Vec<crate::gizmo_layer::Mark>>,
@@ -44,7 +44,7 @@ struct Recorder {
     /// Compositions a double-clicked precomp asked to open.
     opened: RefCell<Vec<String>>,
     /// Model geometry a part pick loads, and the parts it focused.
-    assets: RefCell<Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>>>,
+    assets: RefCell<Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>>>,
     parts: RefCell<Vec<(String, Option<u64>)>>,
     /// An entity `frame` reads, as the app's host reads its controller.
     lease: RefCell<Option<Entity<u8>>>,
@@ -226,13 +226,13 @@ impl Host for Recording {
     fn focus_group(&self, group: Option<String>, _: &mut App) {
         self.0.focused_groups.borrow_mut().push(group);
     }
-    fn scene3d_assets(&self, _: &App) -> Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
+    fn scene3d_assets(&self, _: &App) -> Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
         self.0.assets.borrow().clone()
     }
     fn focus_part(&self, layer: &str, slot: Option<u64>, _: &mut App) {
         self.0.parts.borrow_mut().push((layer.into(), slot));
     }
-    fn studio_view(&self, view: Option<pm_engine_service::studio::FreeView>, cx: &mut App) {
+    fn studio_view(&self, view: Option<gs_engine_service::studio::FreeView>, cx: &mut App) {
         self.0.studio_view.set(view);
         if let Some(owner) = self.0.lease.borrow().as_ref() {
             owner.read(cx);
@@ -622,7 +622,7 @@ fn a_scales_box_shows_the_revision_it_was_read_from(cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn an_untraced_drag_reads_no_input_times(cx: &mut TestAppContext) {
-    assert!(!pm_engine_service::trace::enabled());
+    assert!(!gs_engine_service::trace::enabled());
     let mut s = stage(cx);
     let (body, ..) = s.points();
     let at = s.point_of([body[0] + 30., body[1] + 30.]);
@@ -994,12 +994,12 @@ fn the_viewer_cursor_says_what_a_press_does(cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn viewer_tool_menu_and_shortcuts_keep_hand_zoom_and_rotate_available(cx: &mut TestAppContext) {
-    use pm_shell::keyboard::Effect;
+    use gs_shell::keyboard::Effect;
 
     let mut s = stage(cx);
     let (center, _, _) = s.points();
     let point = s.point_of(center);
-    let tools = pm_shell::menu::tools();
+    let tools = gs_shell::menu::tools();
     for (key, command, tool, cursor) in [
         ("h", "toolHand", Tool::Hand, CursorStyle::OpenHand),
         ("z", "toolZoom", Tool::Zoom, CursorStyle::ZoomIn),
@@ -1012,8 +1012,8 @@ fn viewer_tool_menu_and_shortcuts_keep_hand_zoom_and_rotate_available(cx: &mut T
     ] {
         let item = tools.iter().find(|item| item.command == command).unwrap();
         assert_eq!(item.chord, key);
-        let mut resolver = pm_shell::keyboard::Resolver::with(pm_shell::keymap::current());
-        let effects = resolver.submit(pm_shell::keyboard::Key {
+        let mut resolver = gs_shell::keyboard::Resolver::with(gs_shell::keymap::current());
+        let effects = resolver.submit(gs_shell::keyboard::Key {
             token: 1,
             chord: key.into(),
             field: false,
@@ -1251,14 +1251,14 @@ fn refreshing_during_the_owners_update_never_reads_it_while_leased(cx: &mut Test
 }
 #[gpui::test]
 fn zoom_stops_at_what_the_view_state_accepts_and_the_display_can_show(_: &mut TestAppContext) {
-    use pm_panel_viewerchrome::Navigation;
+    use gs_panel_viewerchrome::Navigation;
     let at = point(px(0.), px(0.));
     let zoom = |limit: f64| {
         let change = Navigate::Zoom { factor: 10., at };
         crate::gizmo::navigated(change, 4., [0., 0.], at, limit).0
     };
     assert_eq!(zoom(100.), 8.);
-    let limit = pm_shell::zoom_limit([1920., 1080.], 2.);
+    let limit = gs_shell::zoom_limit([1920., 1080.], 2.);
     assert!((limit - 2.1333).abs() < 1e-3);
     assert_eq!(zoom(limit), limit);
     let stored = Navigation {
@@ -1271,7 +1271,7 @@ fn zoom_stops_at_what_the_view_state_accepts_and_the_display_can_show(_: &mut Te
 /// A hand drag under load: publications of earlier steps land between events.
 #[gpui::test]
 fn publications_never_undo_navigation_they_are_behind(_: &mut TestAppContext) {
-    use pm_panel_viewerchrome::{Navigation, Point as Pan};
+    use gs_panel_viewerchrome::{Navigation, Point as Pan};
     let center = point(px(0.), px(0.));
     let mut view = crate::gizmo::ViewPlacement::default();
     let step = Navigate::Pan(point(px(10.), px(0.)));
@@ -1310,8 +1310,8 @@ fn a_drag_edits_a_channel_a_previous_hand_edit_protected(cx: &mut TestAppContext
     assert_eq!(s.pose().position[0], before.position[0] + 30.);
     let p = s.rig.kernel.published(PROJECT).unwrap();
     let root = p.snapshot.root().unwrap();
-    let layer = pm_kernel::model::find_layer(root, "l0")
-        .and_then(|at| pm_kernel::model::layer_at(root, &at))
+    let layer = gs_kernel::model::find_layer(root, "l0")
+        .and_then(|at| gs_kernel::model::layer_at(root, &at))
         .unwrap();
     assert!(
         layer
@@ -1352,7 +1352,7 @@ fn dragging_a_group_with_its_member_moves_the_member_once(cx: &mut TestAppContex
     let at = s.point_of([460., 160.]);
     s.drag(cx, at, point(px(40.), px(0.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut mirror = pm_kernel::QueryMirror::new(&p);
+    let mut mirror = gs_kernel::QueryMirror::new(&p);
     let mut x = |id: &str| {
         mirror
             .queries()
@@ -1425,9 +1425,9 @@ fn the_resolution_popup_changes_the_render_scale(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let quality = |rig: &Rig| {
         let ui = rig.kernel.published(PROJECT).unwrap().ui_state.clone();
-        crate::viewer2::engine_quality(pm_panel_viewerchrome::Chrome::read(&ui).unwrap().quality)
+        crate::viewer2::engine_quality(gs_panel_viewerchrome::Chrome::read(&ui).unwrap().quality)
     };
-    assert_eq!(quality(&rig), pm_engine_service::Quality::Auto);
+    assert_eq!(quality(&rig), gs_engine_service::Quality::Auto);
     let popup = view
         .read_with(&vcx, |v, _| v.semantic_id_starting("viewer.quality"))
         .expect("Resolution pop-up");
@@ -1437,11 +1437,11 @@ fn the_resolution_popup_changes_the_render_scale(cx: &mut TestAppContext) {
     let check = rig.kernel.clone();
     settle(cx, move |_| {
         let ui = check.published(PROJECT).unwrap().ui_state.clone();
-        pm_panel_viewerchrome::Chrome::read(&ui).is_ok_and(|c| {
-            crate::viewer2::engine_quality(c.quality) == pm_engine_service::Quality::Half
+        gs_panel_viewerchrome::Chrome::read(&ui).is_ok_and(|c| {
+            crate::viewer2::engine_quality(c.quality) == gs_engine_service::Quality::Half
         })
     });
-    assert_eq!(quality(&rig), pm_engine_service::Quality::Half);
+    assert_eq!(quality(&rig), gs_engine_service::Quality::Half);
 }
 /// A selected layer the playhead is outside of draws no box (viewer.ts
 /// visibleSelectionLayers); the active one keeps its own.
@@ -1464,14 +1464,14 @@ fn a_selected_layer_outside_the_playhead_has_no_box(cx: &mut TestAppContext) {
     });
     assert_eq!(ids, ["l0".to_string()]);
 }
-fn layer_value(kernel: &pm_kernel::KernelHandle, id: &str) -> Option<pm_model::Value> {
+fn layer_value(kernel: &gs_kernel::KernelHandle, id: &str) -> Option<gs_model::Value> {
     let p = kernel.published(PROJECT).unwrap();
     let root = p.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, id)?;
-    Some(pm_kernel::model::layer_at(root, &at)?.to_value())
+    let at = gs_kernel::model::find_layer(root, id)?;
+    Some(gs_kernel::model::layer_at(root, &at)?.to_value())
 }
 /// A static channel value: `p` of a layer, or of its first mask.
-fn channel(layer: &pm_model::Value, mask: bool, key: &str) -> Option<f64> {
+fn channel(layer: &gs_model::Value, mask: bool, key: &str) -> Option<f64> {
     let owner = if mask {
         layer.get("masks")?.as_array()?.first()?
     } else {
@@ -1519,7 +1519,7 @@ fn the_shape_tool_draws_a_shape_layer_from_a_drag(cx: &mut TestAppContext) {
     let id = p.selection.layers()[0].clone();
     let layer = layer_value(&s.rig.kernel, &id).unwrap();
     assert_eq!(
-        layer.get("type").and_then(pm_model::Value::as_str),
+        layer.get("type").and_then(gs_model::Value::as_str),
         Some("shape")
     );
     assert_eq!(channel(&layer, false, "position.x"), Some(330.));
@@ -1602,7 +1602,7 @@ fn the_shape_tool_draws_a_mask_on_a_selected_shape_layer(cx: &mut TestAppContext
     let p = s.rig.kernel.published(PROJECT).unwrap();
     assert_eq!(p.selection.layers(), ["l0".to_string()], "no new layer");
 }
-fn text_of(layer: &pm_model::Value) -> Option<String> {
+fn text_of(layer: &gs_model::Value) -> Option<String> {
     layer.get("d")?.get("text")?.as_str().map(str::to_owned)
 }
 #[gpui::test]
@@ -1622,9 +1622,9 @@ fn the_text_tool_keeps_the_key_typed_until_its_text_has_the_keyboard(cx: &mut Te
     let input = s.recorder.input.borrow().clone().unwrap();
     cx.run_until_parked();
     assert!(!input.focused());
-    assert!(pm_shell::typing::expecting(), "still waiting: the editor has no keyboard yet");
+    assert!(gs_shell::typing::expecting(), "still waiting: the editor has no keyboard yet");
     input.focused.set(true);
-    settle(cx, |_| !pm_shell::typing::expecting());
+    settle(cx, |_| !gs_shell::typing::expecting());
 }
 /// The Text tool's click makes a layer inside one gesture: typing writes it,
 /// Command-Return commits, the layer is named after its text, the tool goes
@@ -1662,11 +1662,11 @@ fn the_text_tool_types_a_new_layer_in_one_undo_step(cx: &mut TestAppContext) {
     });
     let layer = layer_value(&s.rig.kernel, &id).unwrap();
     assert_eq!(
-        layer.get("type").and_then(pm_model::Value::as_str),
+        layer.get("type").and_then(gs_model::Value::as_str),
         Some("text")
     );
     assert_eq!(
-        layer.get("name").and_then(pm_model::Value::as_str),
+        layer.get("name").and_then(gs_model::Value::as_str),
         Some("Hello there")
     );
     assert_eq!(channel(&layer, false, "position.x"), Some(400.));
@@ -1791,7 +1791,7 @@ fn an_empty_new_text_leaves_nothing_behind(cx: &mut TestAppContext) {
         .reply;
     assert!(layer_value(&s.rig.kernel, "l0").is_some(), "{reply:?}");
     assert!(
-        !matches!(reply, pm_kernel::Reply::Bool(true)),
+        !matches!(reply, gs_kernel::Reply::Bool(true)),
         "nothing to undo: {reply:?}"
     );
 }
@@ -1845,11 +1845,11 @@ fn return_edits_the_selected_text_and_undo_reverts_it(cx: &mut TestAppContext) {
     );
 }
 
-fn pen_geometry(path: &pm_model::Value) -> Option<&pm_model::Value> {
+fn pen_geometry(path: &gs_model::Value) -> Option<&gs_model::Value> {
     path.get("p")?.get("path")?.get("v")
 }
 
-fn pen_points(path: &pm_model::Value) -> Option<&[pm_model::Value]> {
+fn pen_points(path: &gs_model::Value) -> Option<&[gs_model::Value]> {
     Some(pen_geometry(path)?.get("contours")?.as_array()?.first()?.get("points")?.as_array()?)
 }
 
@@ -1891,7 +1891,7 @@ fn vector_pen_draws_a_closed_mask_path_on_the_selected_layer(cx: &mut TestAppCon
     let before_close = s.rig.kernel.published(PROJECT).unwrap().history.entries;
     press(&mut s, cx, [300., 100.], None);
     let kernel = s.rig.kernel.clone();
-    let closed = move |kernel: &pm_kernel::KernelHandle| {
+    let closed = move |kernel: &gs_kernel::KernelHandle| {
         layer_value(kernel, "l0").is_some_and(|layer| {
             let path = layer.get("masks").unwrap().as_array().unwrap()[0].get("path").unwrap();
             pen_geometry(path).is_some_and(closed_somewhere)
@@ -1909,7 +1909,7 @@ fn vector_pen_draws_a_closed_mask_path_on_the_selected_layer(cx: &mut TestAppCon
     assert_eq!(x(0, "x"), Some(100.), "the image origin is 200,150");
     assert_eq!(x(1, "outX"), Some(30.));
     assert_eq!(x(1, "inX"), Some(-30.));
-    assert_eq!(v[1].get("mirroring").and_then(pm_model::Value::as_str), Some("angleAndLength"));
+    assert_eq!(v[1].get("mirroring").and_then(gs_model::Value::as_str), Some("angleAndLength"));
     // Closing folds into the last placed point.
     s.undo(cx);
     assert!(!closed(&s.rig.kernel));
@@ -1933,14 +1933,14 @@ fn the_star_variant_draws_a_star_layer(cx: &mut TestAppContext) {
     let id = s.rig.kernel.published(PROJECT).unwrap().selection.layers()[0].clone();
     let layer = layer_value(&s.rig.kernel, &id).unwrap();
     assert_eq!(
-        layer.get("name").and_then(pm_model::Value::as_str),
+        layer.get("name").and_then(gs_model::Value::as_str),
         Some("Star")
     );
     assert_eq!(
         layer
             .get("d")
             .and_then(|d| d.get("shape"))
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some("star")
     );
 }
@@ -2132,7 +2132,7 @@ fn the_common_box_scales_a_multiple_selection(cx: &mut TestAppContext) {
     let w = l1.get("d").and_then(|d| d.get("w")).cloned().unwrap();
     assert_eq!(
         w.as_f64()
-            .or_else(|| w.get("v").and_then(pm_model::Value::as_f64)),
+            .or_else(|| w.get("v").and_then(gs_model::Value::as_f64)),
         Some(200.)
     );
     s.undo(cx);
@@ -2140,9 +2140,9 @@ fn the_common_box_scales_a_multiple_selection(cx: &mut TestAppContext) {
     assert!(poses.iter().all(|p| p.scale == [100., 100.]));
 }
 
-fn world(kernel: &pm_kernel::KernelHandle, id: &str) -> [f64; 6] {
+fn world(kernel: &gs_kernel::KernelHandle, id: &str) -> [f64; 6] {
     let p = kernel.published(PROJECT).unwrap();
-    pm_kernel::QueryMirror::new(&p)
+    gs_kernel::QueryMirror::new(&p)
         .queries()
         .world_matrix(None, id, 0.5)
         .unwrap()
@@ -2260,7 +2260,7 @@ fn vector_pen_first_click_makes_a_path_layer_in_one_undo_step(cx: &mut TestAppCo
     cx.run_until_parked();
     let count = |s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None).len()
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None).len()
     };
     let before = count(&s);
     let click = |s: &mut Stage, cx: &mut TestAppContext, at: [f64; 2]| {
@@ -2301,7 +2301,7 @@ fn vector_pen_first_click_makes_a_path_layer_in_one_undo_step(cx: &mut TestAppCo
     let published = s.rig.kernel.published(PROJECT).unwrap();
     let id = published.selection.primary().unwrap();
     let layer = layer_value(&s.rig.kernel, id).unwrap();
-    assert_eq!(layer.get("name").and_then(pm_model::Value::as_str), Some("Path 1"));
+    assert_eq!(layer.get("name").and_then(gs_model::Value::as_str), Some("Path 1"));
     assert_eq!(channel(&layer, false, "anchor.x"), Some(450.));
     assert_eq!(channel(&layer, false, "anchor.y"), Some(300.));
     assert_eq!(channel(&layer, false, "position.x"), Some(450.));
@@ -2353,9 +2353,9 @@ fn vector_pen_quick_clicks_each_place_a_corner_vertex(cx: &mut TestAppContext) {
     s.recorder.tool.set(Some(Tool::Pen));
     s.surface.update(&mut s.vcx, |g, cx| g.refresh(cx));
     cx.run_until_parked();
-    let count = |kernel: &pm_kernel::KernelHandle| {
+    let count = |kernel: &gs_kernel::KernelHandle| {
         let p = kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None).len()
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None).len()
     };
     let before = count(&s.rig.kernel);
     for at in [[300., 100.], [400., 100.], [400., 250.], [300., 250.]] {
@@ -2363,7 +2363,7 @@ fn vector_pen_quick_clicks_each_place_a_corner_vertex(cx: &mut TestAppContext) {
         s.vcx.simulate_click(p, Modifiers::none());
     }
     let kernel = s.rig.kernel.clone();
-    let vertices = move |kernel: &pm_kernel::KernelHandle| {
+    let vertices = move |kernel: &gs_kernel::KernelHandle| {
         let p = kernel.published(PROJECT).unwrap();
         let id = p.selection.layers().first().cloned()?;
         let layer = layer_value(kernel, &id)?;
@@ -2385,7 +2385,7 @@ fn vector_pen_quick_clicks_each_place_a_corner_vertex(cx: &mut TestAppContext) {
     for v in &paths[0] {
         for k in ["inX", "inY", "outX", "outY"] {
             assert_eq!(
-                v.get(k).and_then(pm_model::Value::as_f64),
+                v.get(k).and_then(gs_model::Value::as_f64),
                 Some(0.),
                 "a click is a corner: {k}"
             );
@@ -2431,7 +2431,7 @@ fn vector_pen_read_during_a_held_click_keeps_the_open_path(cx: &mut TestAppConte
     let second = s.point_of([400., 100.]);
     s.vcx.simulate_click(second, Modifiers::none());
     let kernel = s.rig.kernel.clone();
-    let paths = move |kernel: &pm_kernel::KernelHandle| {
+    let paths = move |kernel: &gs_kernel::KernelHandle| {
         let p = kernel.published(PROJECT).unwrap();
         let id = p.selection.layers().first().cloned()?;
         let layer = layer_value(kernel, &id)?;
@@ -2495,12 +2495,12 @@ fn vector_pen_click_on_the_first_vertex_closes_a_new_path_layer(cx: &mut TestApp
     });
 }
 /// Whether any `closed` channel under `v` is on (a mask's or a shape path's).
-fn closed_somewhere(v: &pm_model::Value) -> bool {
+fn closed_somewhere(v: &gs_model::Value) -> bool {
     if let Some(map) = v.as_object() {
         let on = map
             .get("closed")
             .and_then(|c| c.get("v").or(Some(c)))
-            .is_some_and(|c| *c == pm_model::Value::Bool(true));
+            .is_some_and(|c| *c == gs_model::Value::Bool(true));
         return on || map.values().any(closed_somewhere);
     }
     v.as_array().is_some_and(|a| a.iter().any(closed_somewhere))
@@ -2540,7 +2540,7 @@ fn escape_during_a_marquee_keeps_the_selection(cx: &mut TestAppContext) {
 fn a_selection_in_a_zero_size_or_far_off_composition_publishes_drawable_overlays(
     cx: &mut TestAppContext,
 ) {
-    use pm_engine_service::OverlayGeometry;
+    use gs_engine_service::OverlayGeometry;
     let drawable = |l: &OverlayLine| l.ends.iter().chain(&l.color).all(|v| v.is_finite());
     let mut undrawable = 0;
     for (project, size) in [
@@ -2596,12 +2596,12 @@ fn option_dragging_the_body_leaves_the_layer_and_moves_a_copy(cx: &mut TestAppCo
     let mut s = stage(cx);
     let layers = |s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
     };
     let position = |s: &Stage, id: &str| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
         ["position.x", "position.y"].map(|channel| {
-            pm_kernel::QueryMirror::new(&p)
+            gs_kernel::QueryMirror::new(&p)
                 .queries()
                 .evaluate(None, id, channel, 0.)
                 .unwrap()
@@ -2852,7 +2852,7 @@ fn the_gap_in_a_multiple_selection_moves_it_and_a_click_there_clears(cx: &mut Te
     let at = s.point_of([380., 200.]);
     s.drag(cx, at, point(px(0.), px(20.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut mirror = pm_kernel::QueryMirror::new(&p);
+    let mut mirror = gs_kernel::QueryMirror::new(&p);
     let mut y = |id: &str| {
         mirror
             .queries()
@@ -2997,13 +2997,13 @@ fn a_hovered_timeline_row_outlines_its_layer(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_double_click_on_an_imported_model_focuses_the_part_under_the_pointer(cx: &mut TestAppContext) {
     let mut s = stage(cx);
-    let dir = std::env::temp_dir().join(pm_kernel::new_id("pm-part-pick"));
+    let dir = std::env::temp_dir().join(gs_kernel::new_id("gs-part-pick"));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("camera.glb");
     // The body covers the middle of the frame; the lens sits to its right.
     std::fs::write(
         &path,
-        pm_scene3d::import::quads_glb(&[
+        gs_scene3d::import::quads_glb(&[
             (
                 "Body",
                 [[-2., -1., 0.], [0.3, -1., 0.], [0.3, 1., 0.], [-2., 1., 0.]],
@@ -3015,14 +3015,14 @@ fn a_double_click_on_an_imported_model_focuses_the_part_under_the_pointer(cx: &m
         ]),
     )
     .unwrap();
-    *s.recorder.assets.borrow_mut() = Some(Arc::new(pm_scene3d::geometry::FileAssets::new(
+    *s.recorder.assets.borrow_mut() = Some(Arc::new(gs_scene3d::geometry::FileAssets::new(
         [("asset".to_string(), path)].into(),
     )));
-    let transact = |s: &Stage, command: pm_kernel::Command| {
+    let transact = |s: &Stage, command: gs_kernel::Command| {
         let call = Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![command]),
+            body: gs_kernel::WriteBody::Commands(vec![command]),
         };
         let ack = s
             .rig
@@ -3032,16 +3032,16 @@ fn a_double_click_on_an_imported_model_focuses_the_part_under_the_pointer(cx: &m
             .unwrap()
             .unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
     };
     transact(
         &s,
-        pm_kernel::MediaCommand::AddAsset {
+        gs_kernel::MediaCommand::AddAsset {
             asset_id: "asset".into(),
-            asset: pm_scene3d::to_model(
+            asset: gs_scene3d::to_model(
                 &serde_json::json!({"id":"asset","kind":"model","name":"camera.glb","format":"glb"}),
             ),
         }
@@ -3049,9 +3049,9 @@ fn a_double_click_on_an_imported_model_focuses_the_part_under_the_pointer(cx: &m
     );
     transact(
         &s,
-        pm_kernel::Scene3dCommand::Apply {
+        gs_kernel::Scene3dCommand::Apply {
             comp: None,
-            args: pm_scene3d::to_model(&serde_json::json!({"operation":"add_object","id":"model",
+            args: gs_scene3d::to_model(&serde_json::json!({"operation":"add_object","id":"model",
                 "object":{"source":{"assetId":"asset"},"useSourceMaterials":true}})),
             selection: vec![],
             time: 0.,
@@ -3111,10 +3111,10 @@ fn studio_stage(cx: &mut TestAppContext) -> Stage {
                     Call::Transact {
                         label: None,
                         expected_revision: None,
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::Scene3dCommand::Apply {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::Scene3dCommand::Apply {
                                 comp: None,
-                                args: pm_scene3d::to_model(&args),
+                                args: gs_scene3d::to_model(&args),
                                 selection: vec![],
                                 time: 0.,
                                 autokey: false,
@@ -3128,7 +3128,7 @@ fn studio_stage(cx: &mut TestAppContext) -> Stage {
             .unwrap()
             .unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
@@ -3181,7 +3181,7 @@ fn undo_3d(s: &mut Stage, cx: &mut TestAppContext) {
 /// The document's layer `id`, as stored.
 fn stored(s: &Stage, id: &str) -> serde_json::Value {
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let root = pm_scene3d::from_model(&p.snapshot.root().unwrap().to_value()).unwrap();
+    let root = gs_scene3d::from_model(&p.snapshot.root().unwrap().to_value()).unwrap();
     fn find(v: &serde_json::Value, id: &str) -> Option<serde_json::Value> {
         match v {
             serde_json::Value::Object(o) => {
@@ -3203,7 +3203,7 @@ fn stored(s: &Stage, id: &str) -> serde_json::Value {
 fn navigating_3d_moves_only_the_editor_view_and_view_camera_returns(cx: &mut TestAppContext) {
     let mut s = studio_stage(cx);
     let document = |s: &Stage| {
-        pm_scene3d::from_model(
+        gs_scene3d::from_model(
             &s.rig
                 .kernel
                 .published(PROJECT)
@@ -3300,7 +3300,7 @@ fn two_d_three_d_toggles_the_look_and_remembers_it_per_composition(cx: &mut Test
             .viewer
             .get("studioLookByComp")
             .and_then(|m| m.get(&comp))
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             .map(str::to_owned)
     };
     s.surface
@@ -3318,7 +3318,7 @@ fn two_d_three_d_toggles_the_look_and_remembers_it_per_composition(cx: &mut Test
         p.ui_state
             .viewer
             .get("studioLook")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             == Some("free")
     });
     assert_eq!(kept(&s).as_deref(), Some("free"));
@@ -3337,7 +3337,7 @@ fn two_d_three_d_toggles_the_look_and_remembers_it_per_composition(cx: &mut Test
         p.ui_state
             .viewer
             .get("studioLook")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             == Some("camera")
     });
     assert_eq!(kept(&s).as_deref(), Some("camera"));
@@ -3421,11 +3421,11 @@ fn dragging_a_lights_target_aims_it_and_undo_restores_it(cx: &mut TestAppContext
 }
 /// Writes the overlay strokes the viewer would draw for a selected light, at
 /// the shot and while looking around, for offscreen review (no screen needed).
-/// `PM_PANEL_CAPTURE=… cargo test … dump_light_overlays -- --ignored`
+/// `GS_PANEL_CAPTURE=… cargo test … dump_light_overlays -- --ignored`
 #[gpui::test]
-#[ignore = "writes JSON; set PM_PANEL_CAPTURE"]
+#[ignore = "writes JSON; set GS_PANEL_CAPTURE"]
 fn dump_light_overlays(cx: &mut TestAppContext) {
-    let dir = std::env::var("PM_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/pm-shots/panels".into());
+    let dir = std::env::var("GS_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/gs-shots/panels".into());
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = studio_stage(cx);
     let dump = |s: &mut Stage, cx: &mut TestAppContext, name: &str| {
@@ -3491,10 +3491,10 @@ fn lights_handles_and_the_camera_fit_the_overlay_budget(cx: &mut TestAppContext)
                     Call::Transact {
                         label: None,
                         expected_revision: None,
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::Scene3dCommand::Apply {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::Scene3dCommand::Apply {
                                 comp: None,
-                                args: pm_scene3d::to_model(&serde_json::json!({"operation":"add_light","id":id,
+                                args: gs_scene3d::to_model(&serde_json::json!({"operation":"add_light","id":id,
                                     "light":{"type":"spot","p":{"x":x,"y":1.4,"z":1.,"targetX":0,"targetY":0,"targetZ":0}}})),
                                 selection: vec![],
                                 time: 0.,
@@ -3534,7 +3534,7 @@ fn lights_handles_and_the_camera_fit_the_overlay_budget(cx: &mut TestAppContext)
     cx.run_until_parked();
     let n = s.recorder.lines.borrow().len();
     assert!(
-        n > 40 && n < pm_engine_service::OverlayGeometry::MAX_LINES,
+        n > 40 && n < gs_engine_service::OverlayGeometry::MAX_LINES,
         "{n} lines"
     );
 }
@@ -3637,19 +3637,19 @@ fn fly_from_2d_in_a_grouped_composition_without_a_camera(cx: &mut TestAppContext
     let mut s = stage_on(cx, project);
     let published = s.rig.kernel.published(PROJECT).unwrap();
     let root = published.snapshot.root().unwrap();
-    let rows = pm_kernel::model::list_layers(root, published.snapshot.open_comp().as_deref());
+    let rows = gs_kernel::model::list_layers(root, published.snapshot.open_comp().as_deref());
     assert!(
         !crate::session::project_disabled_commands(Some(&published), &rows).contains("studio.view"),
         "Fly Navigation must be available in the menu and command palette"
     );
-    let active_scene = pm_panel_studio3d::viewport::scene(&published, 0.5).unwrap();
+    let active_scene = gs_panel_studio3d::viewport::scene(&published, 0.5).unwrap();
     assert!(!active_scene.has_camera);
     assert!(active_scene.items.iter().any(|item| item.id == "light-control"));
-    let empty_scene = pm_panel_studio3d::viewport::scene(&published, 3.).unwrap();
+    let empty_scene = gs_panel_studio3d::viewport::scene(&published, 3.).unwrap();
     assert!(!empty_scene.has_camera);
     assert!(empty_scene.items.is_empty());
 
-    let binding = pm_shell::keyboard::shipped()
+    let binding = gs_shell::keyboard::shipped()
         .into_iter()
         .find(|binding| binding.id == "native.fly")
         .unwrap();
@@ -3679,8 +3679,8 @@ fn fly_from_2d_in_a_grouped_composition_without_a_camera(cx: &mut TestAppContext
     let ui_is = |flying: &str, look: &str, s: &Stage| {
         let p = s.rig.kernel.published(PROJECT).unwrap();
         let viewer = &p.ui_state.viewer;
-        viewer.get("studioFly").and_then(pm_model::Value::as_str) == Some(flying)
-            && viewer.get("studioLook").and_then(pm_model::Value::as_str) == Some(look)
+        viewer.get("studioFly").and_then(gs_model::Value::as_str) == Some(flying)
+            && viewer.get("studioLook").and_then(gs_model::Value::as_str) == Some(look)
     };
 
     for time in [3., 0.5] {
@@ -3784,7 +3784,7 @@ fn flying_through_the_camera_stores_the_flight_as_one_undo(cx: &mut TestAppConte
     let z0 = before["p"]["position.z"].clone();
     settle(cx, move |_| {
         let p = kernel.published(PROJECT).unwrap();
-        let root = pm_scene3d::from_model(&p.snapshot.root().unwrap().to_value()).unwrap();
+        let root = gs_scene3d::from_model(&p.snapshot.root().unwrap().to_value()).unwrap();
         root.to_string().contains("\"cam\"") && {
             fn find(v: &serde_json::Value) -> Option<serde_json::Value> {
                 match v {
@@ -3876,13 +3876,13 @@ fn scroll(s: &mut Stage, cx: &mut TestAppContext, delta: gpui::ScrollDelta, m: M
     });
     cx.run_until_parked();
 }
-fn view(s: &Stage) -> pm_scene3d::navigation::Pose {
+fn view(s: &Stage) -> gs_scene3d::navigation::Pose {
     s.surface
         .read_with(&s.vcx, |g, _| g.studio_free_pose())
         .expect("an editor view")
 }
-fn reach(p: pm_scene3d::navigation::Pose) -> f64 {
-    pm_scene3d::navigation::length(pm_scene3d::navigation::sub(p.position, p.target))
+fn reach(p: gs_scene3d::navigation::Pose) -> f64 {
+    gs_scene3d::navigation::length(gs_scene3d::navigation::sub(p.position, p.target))
 }
 fn applied(s: &Stage) -> usize {
     s.rig.kernel.published(PROJECT).unwrap().history.applied
@@ -4032,7 +4032,7 @@ fn numpad_view_keys_set_the_editor_view(cx: &mut TestAppContext) {
     };
     key(&mut s, "front");
     let f = view(&s);
-    let dir = pm_scene3d::navigation::normalize(pm_scene3d::navigation::sub(f.position, f.target));
+    let dir = gs_scene3d::navigation::normalize(gs_scene3d::navigation::sub(f.position, f.target));
     assert!((dir[2] - 1.).abs() < 1e-9, "{dir:?}");
     key(&mut s, "orbit-right");
     assert!(view(&s).position != f.position);
@@ -4229,10 +4229,10 @@ fn selecting_in_viewer_claims_canvas_keyboard_focus(cx: &mut TestAppContext) {
     assert_eq!(s.recorder.canvas_focuses.get(), 1);
 }
 
-fn gradient_test_layer(p: &pm_kernel::Published) -> pm_model::Value {
+fn gradient_test_layer(p: &gs_kernel::Published) -> gs_model::Value {
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "l0").unwrap();
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, "l0").unwrap();
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 fn gradient_handle_project(animated: bool) -> String {
     let mut p: serde_json::Value = serde_json::from_str(&project()).unwrap();
@@ -4255,7 +4255,7 @@ fn gradient_handle_drag_is_one_undo_and_keys_animated_params(cx: &mut TestAppCon
     let at = s.point_of(points[0]);
     s.drag(cx, at, point(px(15.), px(8.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&p);
+    let mut q = gs_kernel::QueryMirror::new(&p);
     assert_eq!(
         q.queries()
             .evaluate_property(None, "l0", "ramp.startX", 0.5)
@@ -4294,7 +4294,7 @@ fn agent_shader_handle_drives_its_uniform(cx: &mut TestAppContext) {
     let at = s.point_of(points[0]);
     s.drag(cx, at, point(px(12.), px(9.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&p);
+    let mut q = gs_kernel::QueryMirror::new(&p);
     assert_eq!(
         q.queries()
             .evaluate_property(None, "l0", "u.uX", 0.5)
@@ -4304,7 +4304,7 @@ fn agent_shader_handle_drives_its_uniform(cx: &mut TestAppContext) {
     );
     s.undo(cx);
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&p);
+    let mut q = gs_kernel::QueryMirror::new(&p);
     assert_eq!(
         q.queries()
             .evaluate_property(None, "l0", "u.uX", 0.5)
@@ -4326,7 +4326,7 @@ fn gradient_handle_drag_inverts_layer_rotation_and_nonuniform_scale(cx: &mut Tes
     let at = s.point_of(points[0]);
     s.drag(cx, at, point(px(-5.), px(20.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&p);
+    let mut q = gs_kernel::QueryMirror::new(&p);
     assert!(
         (q.queries()
             .evaluate_property(None, "l0", "ramp.startX", 0.5)
@@ -4364,14 +4364,14 @@ fn ramp_at(s: &Stage, t: f64) -> [f64; 2] {
         points[0][1] + (points[1][1] - points[0][1]) * t,
     ]
 }
-fn stop_values(s: &Stage) -> Vec<pm_fx_defs::handles::Stop> {
+fn stop_values(s: &Stage) -> Vec<gs_fx_defs::handles::Stop> {
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let value = pm_kernel::QueryMirror::new(&p)
+    let value = gs_kernel::QueryMirror::new(&p)
         .queries()
         .evaluate_property(None, "l0", "ramp.stops", 0.5)
         .unwrap();
-    let value = serde_json::from_str(&pm_model::json::to_canonical_string(&value)).unwrap();
-    let stored = pm_fx_defs::handles::validate_stops(&value).unwrap();
+    let value = serde_json::from_str(&gs_model::json::to_canonical_string(&value)).unwrap();
+    let stored = gs_fx_defs::handles::validate_stops(&value).unwrap();
     assert_eq!(s.surface.read_with(&s.vcx, |g, _| g.effect_stop_values()), stored);
     stored
 }
@@ -4512,13 +4512,13 @@ fn agent_registered_shader_effect_stop_handle_drives_its_collection(cx: &mut Tes
     p["layers"][0]["fx"][0]["type"] = serde_json::json!("agent.ramp");
     p["layers"][0]["fx"][0]["version"] = serde_json::json!(1);
     let mut s = stage_on(cx, &p.to_string());
-    let mut definition = pm_fx_defs::catalog::main_catalog()
+    let mut definition = gs_fx_defs::catalog::main_catalog()
         .current("gradient")
         .unwrap()
         .clone();
     definition.id = "agent.ramp".into();
     definition.label = "Agent ramp".into();
-    definition.frag = "o=pm_stops(v_uv.x);".into();
+    definition.frag = "o=gs_stops(v_uv.x);".into();
     definition.metadata.remove("legacy");
     definition.metadata.remove("rawShader");
     definition
@@ -4526,15 +4526,15 @@ fn agent_registered_shader_effect_stop_handle_drives_its_collection(cx: &mut Tes
         .insert("version".into(), serde_json::json!(1));
     s.rig
         .kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
-            ops: vec![pm_kernel::state::StateOp::Register {
+        .state_transaction(gs_kernel::state::StateTransaction {
+            ops: vec![gs_kernel::state::StateOp::Register {
                 registry: "effects".into(),
-                entry: pm_kernel::state::Registration {
+                entry: gs_kernel::state::Registration {
                     project: Some(PROJECT.into()),
                     token: "test.agent.ramp".into(),
                     owner: Caller::native().writer,
                     id: "agent.ramp".into(),
-                    definition: pm_model::json::parse(&serde_json::to_string(&definition).unwrap())
+                    definition: gs_model::json::parse(&serde_json::to_string(&definition).unwrap())
                         .unwrap(),
                 },
             }],
@@ -4748,7 +4748,7 @@ fn selection_box_projects_through_plane_matrix_for_3d_layers_and_3d_groups(
         assert_eq!(poses.len(), 1, "selected {id}");
         let pose = &poses[0];
         let p = s.rig.kernel.published(PROJECT).unwrap();
-        let mut mirror = pm_kernel::QueryMirror::new(&p);
+        let mut mirror = gs_kernel::QueryMirror::new(&p);
         let plane = mirror
             .queries()
             .plane_matrix(None, id, 0.5, false)
@@ -4757,10 +4757,10 @@ fn selection_box_projects_through_plane_matrix_for_3d_layers_and_3d_groups(
             .unwrap()
             .unwrap();
         let expected = [
-            pm_eval::space3d::project_point(&plane, b.x0, b.y0),
-            pm_eval::space3d::project_point(&plane, b.x1, b.y0),
-            pm_eval::space3d::project_point(&plane, b.x1, b.y1),
-            pm_eval::space3d::project_point(&plane, b.x0, b.y1),
+            gs_eval::space3d::project_point(&plane, b.x0, b.y0),
+            gs_eval::space3d::project_point(&plane, b.x1, b.y0),
+            gs_eval::space3d::project_point(&plane, b.x1, b.y1),
+            gs_eval::space3d::project_point(&plane, b.x0, b.y1),
         ];
         for (got, want) in pose.corners.iter().zip(expected) {
             assert!(
@@ -4854,7 +4854,7 @@ fn three_d_group_with_3d_children_keeps_box_at_90_deg_and_drags_children_in_3d(
     let drag_from = s.point_of(child_poses[0].anchor);
     s.drag(cx, drag_from, point(px(60.), px(0.)), Modifiers::none());
     let p = s.rig.kernel.published(PROJECT).unwrap();
-    let mut mirror = pm_kernel::QueryMirror::new(&p);
+    let mut mirror = gs_kernel::QueryMirror::new(&p);
     let new_z = mirror
         .queries()
         .evaluate(None, "c1", "position.z", 0.5)
@@ -4886,16 +4886,16 @@ fn double_clicking_group_in_viewer_focuses_it_and_empty_canvas_exits(cx: &mut Te
     // Persist focusedGroup = "g" in ui_state as Controller::focus_builtin_group does.
     let state = s.rig.kernel.state();
     let mut ui = state.ui.get(PROJECT).cloned().unwrap_or_default();
-    let mut native = pm_model::Map::new();
-    native.insert("focusedGroup", pm_model::Value::from("g"));
-    let mut tl = pm_model::Map::new();
-    tl.insert("nativeModel", pm_model::Value::Object(native));
-    ui.timeline = pm_model::Value::Object(tl);
+    let mut native = gs_model::Map::new();
+    native.insert("focusedGroup", gs_model::Value::from("g"));
+    let mut tl = gs_model::Map::new();
+    tl.insert("nativeModel", gs_model::Value::Object(native));
+    ui.timeline = gs_model::Value::Object(tl);
     s.rig
         .kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: Some(state.revision),
-            ops: vec![pm_kernel::state::StateOp::Ui {
+            ops: vec![gs_kernel::state::StateOp::Ui {
                 project: PROJECT.into(),
                 next: ui,
             }],

@@ -1,10 +1,10 @@
-use pm_kernel::commands::layers::LayerPatch;
-use pm_kernel::{
+use gs_kernel::commands::layers::LayerPatch;
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Reply,
     Request, SelectionCall,
 };
-use pm_model::{Value, json::parse};
-use pm_panel_inspector::{input::*, *};
+use gs_model::{Value, json::parse};
+use gs_panel_inspector::{input::*, *};
 
 struct Fixture {
     actor: Option<KernelActor>,
@@ -65,7 +65,7 @@ impl Fixture {
                     } else {
                         0.0
                     };
-                    let mut channel = pm_model::Map::new();
+                    let mut channel = gs_model::Map::new();
                     channel.insert("v", value.into());
                     channel.insert("kf", Value::Array(vec![]));
                     channel.insert("expr", Value::Null);
@@ -86,7 +86,7 @@ impl Fixture {
             model,
         }
     }
-    fn run(&mut self, request: Request) -> pm_kernel::Ack {
+    fn run(&mut self, request: Request) -> gs_kernel::Ack {
         let ack = self
             .model
             .submit(&self.handle, request)
@@ -317,7 +317,7 @@ fn stale_agent_plan_is_refused_atomically() {
     let r = f
         .model
         .set(
-            Caller::realm(0, 1, pm_kernel::Origin::Mcp),
+            Caller::realm(0, 1, gs_kernel::Origin::Mcp),
             prop("a", "opacity"),
             60.0.into(),
             2.0,
@@ -733,12 +733,12 @@ fn add_effect_uses_definition_defaults() {
 #[test]
 fn raw_typed_command_remains_atomic_and_caller_keeps_origin() {
     let mut f = Fixture::new();
-    let caller = Caller::realm(7, 1, pm_kernel::Origin::Mcp);
+    let caller = Caller::realm(7, 1, gs_kernel::Origin::Mcp);
     let r = f
         .model
         .commands(
             caller,
-            vec![Command::Layer(pm_kernel::LayerCommand::Set {
+            vec![Command::Layer(gs_kernel::LayerCommand::Set {
                 layer_id: "b".into(),
                 patch: LayerPatch {
                     solo: Some(true),
@@ -756,16 +756,16 @@ fn raw_typed_command_remains_atomic_and_caller_keeps_origin() {
 fn multiple_selected_keys_use_absolute_value_at_selected_playhead() {
     let mut f = Fixture::new();
     let keys = vec![
-        pm_kernel::commands::keyframes::KeyframeSpec::new(0.0, 10.0),
-        pm_kernel::commands::keyframes::KeyframeSpec::new(2.0, 30.0),
+        gs_kernel::commands::keyframes::KeyframeSpec::new(0.0, 10.0),
+        gs_kernel::commands::keyframes::KeyframeSpec::new(2.0, 30.0),
     ];
     let r = f
         .model
         .commands(
             Caller::native(),
             vec![
-                pm_kernel::KeyframeCommand::Replace(Box::new(
-                    pm_kernel::commands::keyframes::ReplaceKeyframes {
+                gs_kernel::KeyframeCommand::Replace(Box::new(
+                    gs_kernel::commands::keyframes::ReplaceKeyframes {
                         layer_id: "a".into(),
                         channel: "position.x".into(),
                         keyframes: keys,
@@ -902,7 +902,7 @@ fn generated_origin_cannot_override_human_transform_intent() {
     let r = f
         .model
         .set(
-            Caller::realm(5, 1, pm_kernel::Origin::Mcp),
+            Caller::realm(5, 1, gs_kernel::Origin::Mcp),
             prop("a", "position.x"),
             90.0.into(),
             2.0,
@@ -940,7 +940,7 @@ fn corner_toggle_seeds_all_corners_and_undo_restores() {
 }
 #[test]
 fn font_inspection_preserves_unknown_saved_axes_without_writing() {
-    use pm_panel_inspector::content::*;
+    use gs_panel_inspector::content::*;
     let mut f = Fixture::new();
     let axis = FontAxis {
         tag: "TEST".into(),
@@ -980,7 +980,7 @@ fn font_inspection_preserves_unknown_saved_axes_without_writing() {
 }
 #[test]
 fn axis_materialization_and_keyframe_are_one_undo() {
-    use pm_panel_inspector::content::*;
+    use gs_panel_inspector::content::*;
     let mut f = Fixture::new();
     let axis = FontAxis {
         tag: "wght".into(),
@@ -1014,7 +1014,7 @@ fn axis_materialization_and_keyframe_are_one_undo() {
 #[test]
 fn content_patch_routes_multiple_fields_atomically() {
     let mut f = Fixture::new();
-    let mut patch = pm_model::Map::new();
+    let mut patch = gs_model::Map::new();
     patch.insert("weight", 700.0.into());
     patch.insert("italic", true.into());
     let r = f
@@ -1150,7 +1150,7 @@ fn effect_parameter_fallback_exposes_only_present_instance_fields() {
     assert_eq!(params[0].0, PropertyId::new("a", "f1.amount"));
 }
 fn add_video(f: &mut Fixture, speed: Value) {
-    let mut content = pm_model::Map::new();
+    let mut content = gs_model::Map::new();
     content.insert("speed", speed);
     content.insert("trim", 2.0.into());
     let r = f
@@ -1158,7 +1158,7 @@ fn add_video(f: &mut Fixture, speed: Value) {
         .commands(
             Caller::native(),
             vec![
-                pm_kernel::LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+                gs_kernel::LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
                     id: "video".into(),
                     layer_type: "video".into(),
                     comp: None,
@@ -1166,7 +1166,7 @@ fn add_video(f: &mut Fixture, speed: Value) {
                     from: Some(1.0),
                     duration: Some(4.0),
                     content,
-                    properties: pm_model::Map::new(),
+                    properties: gs_model::Map::new(),
                     color: None,
                     index: None,
                     parent: None,
@@ -1186,7 +1186,7 @@ fn add_video(f: &mut Fixture, speed: Value) {
 }
 #[test]
 fn remap_preserves_trim_and_speed_endpoints_and_undo() {
-    use pm_panel_inspector::content::RemapMode;
+    use gs_panel_inspector::content::RemapMode;
     let mut f = Fixture::new();
     add_video(&mut f, 2.0.into());
     let before = f.model.layer("video").unwrap();
@@ -1216,7 +1216,7 @@ fn remap_preserves_trim_and_speed_endpoints_and_undo() {
 }
 #[test]
 fn freeze_uses_current_source_time_and_hold_key() {
-    use pm_panel_inspector::content::RemapMode;
+    use gs_panel_inspector::content::RemapMode;
     let mut f = Fixture::new();
     add_video(&mut f, 2.0.into());
     let r = f
@@ -1240,7 +1240,7 @@ fn freeze_uses_current_source_time_and_hold_key() {
 }
 #[test]
 fn reverse_uses_reversed_source_endpoints() {
-    use pm_panel_inspector::content::RemapMode;
+    use gs_panel_inspector::content::RemapMode;
     let mut f = Fixture::new();
     add_video(&mut f, 2.0.into());
     let r = f
@@ -1263,7 +1263,7 @@ fn reverse_uses_reversed_source_endpoints() {
 }
 #[test]
 fn remap_integrates_animated_speed_using_tag_midpoint_step() {
-    use pm_panel_inspector::content::RemapMode;
+    use gs_panel_inspector::content::RemapMode;
     let mut f = Fixture::new();
     add_video(&mut f,parse(r#"{"v":2,"kf":[{"i":"s0","t":0,"v":2,"eo":[0,0],"ei":[1,1]},{"i":"s1","t":4,"v":2,"eo":[0,0],"ei":[1,1]}],"expr":null}"#).unwrap());
     let r = f
@@ -1275,7 +1275,7 @@ fn remap_integrates_animated_speed_using_tag_midpoint_step() {
 }
 #[test]
 fn remap_refuses_wrong_layer_type_without_changes() {
-    use pm_panel_inspector::content::RemapMode;
+    use gs_panel_inspector::content::RemapMode;
     let mut f = Fixture::new();
     assert!(
         f.model
@@ -1333,7 +1333,7 @@ fn folded_foreign_edit_survives_gesture_cancel() {
     let r = f
         .model
         .set(
-            Caller::realm(3, 1, pm_kernel::Origin::Agent),
+            Caller::realm(3, 1, gs_kernel::Origin::Agent),
             prop("b", "opacity"),
             30.0.into(),
             2.0,
@@ -1357,7 +1357,7 @@ fn gesture_rejects_another_writer_before_dispatch() {
     assert!(
         f.model
             .edit_step(
-                Caller::realm(9, 1, pm_kernel::Origin::Mcp),
+                Caller::realm(9, 1, gs_kernel::Origin::Mcp),
                 &mut s,
                 &[1.0.into()]
             )
@@ -1546,11 +1546,11 @@ fn effect_display_names_prefer_instance_names_and_fall_back_to_ids() {
 #[test]
 fn a_known_effect_keeps_its_display_name_when_the_saved_version_is_unavailable() {
     let mut fixture = Fixture::new();
-    let definition: pm_fx_defs::Definition = serde_json::from_value(serde_json::json!({
+    let definition: gs_fx_defs::Definition = serde_json::from_value(serde_json::json!({
         "id":"blur", "label":"Deep Glow", "group":"Stylize", "version":2,
         "params":[], "frag":"o = src(v_uv);"
     })).unwrap();
-    fixture.model.install_effect_catalog(pm_fx_defs::catalog::EffectCatalog::new(vec![definition]).unwrap()).unwrap();
+    fixture.model.install_effect_catalog(gs_fx_defs::catalog::EffectCatalog::new(vec![definition]).unwrap()).unwrap();
     let effect = parse(r#"{"type":"blur","version":99}"#).unwrap();
     assert_eq!(fixture.model.effect_display_name(&effect), "Deep Glow");
 }

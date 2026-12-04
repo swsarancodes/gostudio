@@ -132,7 +132,7 @@ pub fn open(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("Welcome to Powermove".into()),
+                title: Some("Welcome to goStudio".into()),
                 appears_transparent: true,
                 traffic_light_position: None,
             }),

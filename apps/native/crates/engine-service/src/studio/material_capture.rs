@@ -1,6 +1,6 @@
 //! Immutable source graphs, per-receiver clocks and bounded compositor captures.
 use super::*;
-use pm_eval::{Comp, Evaluator, Scope};
+use gs_eval::{Comp, Evaluator, Scope};
 use serde_json::json;
 use std::collections::{BTreeSet, HashSet};
 
@@ -20,7 +20,7 @@ struct Clock {
     children: Vec<Child>,
 }
 impl Clock {
-    fn key(&self, document: &pm_model::Document, time: f64) -> Result<String, String> {
+    fn key(&self, document: &gs_model::Document, time: f64) -> Result<String, String> {
         let mut key = if !self.fixed || (time - self.duration).abs() <= 1e-6 {
             format!("frame:{:x}", time.to_bits())
         } else {
@@ -33,19 +33,19 @@ impl Clock {
             return Ok(key);
         }
         let comp = Comp::resolve(document, &self.composition).map_err(|e| e.to_string())?;
-        let open = pm_eval::node::string(document.root().and_then(|r| r.get("compId")))
+        let open = gs_eval::node::string(document.root().and_then(|r| r.get("compId")))
             .map(|s| s.to_string_lossy());
         let project = open
             .and_then(|id| Comp::resolve(document, &id).ok())
             .unwrap_or_else(|| comp.clone());
         let mut evaluator =
-            Evaluator::new().with_expressions(Arc::new(pm_render::expr::PmExprEngine));
+            Evaluator::new().with_expressions(Arc::new(gs_render::expr::GsExprEngine));
         let mut scope = Scope::new(&mut evaluator, &comp, &project);
         for child in &self.children {
             let layer = comp
                 .layers()
                 .iter()
-                .find(|l| pm_eval::node::is_str(l.get("id"), &child.receiver))
+                .find(|l| gs_eval::node::is_str(l.get("id"), &child.receiver))
                 .ok_or("Material clock receiver disappeared")?;
             let mut at = if child.local {
                 time
@@ -55,9 +55,9 @@ impl Clock {
                         layer,
                         time,
                         if child.material {
-                            pm_eval::retime::Retiming::Legacy
+                            gs_eval::retime::Retiming::Legacy
                         } else {
-                            pm_eval::retime::Retiming::Engine
+                            gs_eval::retime::Retiming::Engine
                         },
                         None,
                     )
@@ -66,7 +66,7 @@ impl Clock {
             if child.material && !child.local {
                 let source =
                     Comp::resolve(document, &child.clock.composition).map_err(|e| e.to_string())?;
-                let fps = pm_eval::node::number(source.member("fps"))
+                let fps = gs_eval::node::number(source.member("fps"))
                     .unwrap_or(30.)
                     .max(1.);
                 at = ((at * fps + 1e-6)
@@ -117,7 +117,7 @@ fn references(layer: &Value) -> Vec<Value> {
                 .flat_map(|m| m.values()),
         )
         .chain(
-            pm_scene3d::extrusion::SURFACES
+            gs_scene3d::extrusion::SURFACES
                 .iter()
                 .map(|name| &layer["d"]["extrusion"]["surfaces"][name]["maps"]),
         );
@@ -183,7 +183,7 @@ fn has_expression(value: &Value) -> bool {
     }
 }
 struct Planner<'a> {
-    document: &'a pm_model::Document,
+    document: &'a gs_model::Document,
     receiver_comp: &'a str,
     receiver: &'a str,
     visiting: HashSet<(String, Option<String>)>,
@@ -205,7 +205,7 @@ impl Planner<'_> {
     fn build_inner(&mut self, composition: &str, root: Option<&str>) -> Result<Plan, String> {
         let resolved = Comp::resolve(self.document, composition).map_err(|e| e.to_string())?;
         let comp =
-            pm_scene3d::from_model(&resolved.node().to_value()).map_err(|e| e.to_string())?;
+            gs_scene3d::from_model(&resolved.node().to_value()).map_err(|e| e.to_string())?;
         let layers = comp["layers"]
             .as_array()
             .ok_or("Material composition has no layers")?;
@@ -232,7 +232,7 @@ impl Planner<'_> {
             if layers
                 .iter()
                 .filter(|l| l["id"].as_str().is_some_and(|id| drawn.contains(id)))
-                .any(|l| l["threeD"] == true || pm_scene3d::schema::role(l).is_some())
+                .any(|l| l["threeD"] == true || gs_scene3d::schema::role(l).is_some())
             {
                 return Err("Layer/group material sources cannot contain 3D descendants".into());
             }
@@ -335,8 +335,8 @@ impl Planner<'_> {
                     .and_then(|r| r.get("assets"))
                     .and_then(|a| a.get(asset));
                 if record.is_some_and(|a| {
-                    pm_eval::node::truthy(a.get("imageSequence"))
-                        || pm_eval::node::is_str(a.get("format"), "svg")
+                    gs_eval::node::truthy(a.get("imageSequence"))
+                        || gs_eval::node::is_str(a.get("format"), "svg")
                 }) {
                     fixed = false;
                 }
@@ -396,7 +396,7 @@ impl Planner<'_> {
                 .and_then(|r| r.get("assets"))
                 .and_then(|a| a.get(asset))
             {
-                digest.update(pm_model::json::to_canonical_string(&record.to_value()).as_bytes());
+                digest.update(gs_model::json::to_canonical_string(&record.to_value()).as_bytes());
             }
         }
         edges.sort_by(f64::total_cmp);
@@ -435,14 +435,14 @@ impl DocumentSource {
             .map_err(|e| e.to_string())?;
         let mut out = vec![];
         for layer in comp.layers() {
-            let role = pm_eval::parenting::Role3d::of(layer);
+            let role = gs_eval::parenting::Role3d::of(layer);
             let extrusion = layer.get("d").and_then(|d| d.get("extrusion"));
-            if role != Some(pm_eval::parenting::Role3d::Object)
-                && !pm_eval::node::truthy(extrusion.and_then(|d| d.get("enabled")))
+            if role != Some(gs_eval::parenting::Role3d::Object)
+                && !gs_eval::node::truthy(extrusion.and_then(|d| d.get("enabled")))
             {
                 continue;
             }
-            let layer = pm_scene3d::from_model(&layer.to_value()).map_err(|e| e.to_string())?;
+            let layer = gs_scene3d::from_model(&layer.to_value()).map_err(|e| e.to_string())?;
             let id = layer["id"].as_str().ok_or("Material receiver has no ID")?;
             out.extend(
                 references(&layer)
@@ -490,11 +490,11 @@ impl DocumentSource {
 
     pub(super) fn bind_capture_renderer(
         &self,
-        renderer: &mut pm_render::Renderer,
+        renderer: &mut gs_render::Renderer,
     ) -> Result<(), String> {
         if renderer.material_capture_binding() != Some(self.capture_id) {
             if let Some(fonts) = &self.capture_fonts {
-                renderer.set_text_fonts(Some(Box::new(pm_render::text::host::EngineFonts::new(
+                renderer.set_text_fonts(Some(Box::new(gs_render::text::host::EngineFonts::new(
                     &fonts.broker,
                     &fonts.health,
                 ))));
@@ -513,7 +513,7 @@ impl DocumentSource {
 
     pub(super) fn capture_materials(
         &self,
-        renderer: &mut pm_render::Renderer,
+        renderer: &mut gs_render::Renderer,
         request: &SceneRequest,
         tier: Tier,
     ) -> Result<bool, String> {
@@ -527,14 +527,14 @@ impl DocumentSource {
         let receiver = Comp::resolve(&self.snapshot.document, &request.composition)
             .map_err(|e| e.to_string())?;
         let mut evaluator =
-            Evaluator::new().with_expressions(Arc::new(pm_render::expr::PmExprEngine));
+            Evaluator::new().with_expressions(Arc::new(gs_render::expr::GsExprEngine));
         let project = self
             .snapshot
             .open_comp()
             .and_then(|id| Comp::resolve(&self.snapshot.document, &id).ok())
             .unwrap_or_else(|| receiver.clone());
         let mut scope = Scope::new(&mut evaluator, &receiver, &project);
-        let time = request.ticks as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+        let time = request.ticks as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
         let has_scatter = receiver.layers().iter().any(|layer| {
             layer
                 .get("d")
@@ -548,16 +548,16 @@ impl DocumentSource {
             let receiver_layer = receiver
                 .layers()
                 .iter()
-                .find(|layer| pm_eval::node::is_str(layer.get("id"), &owner));
+                .find(|layer| gs_eval::node::is_str(layer.get("id"), &owner));
             // Start decoding the first map just before its receiver's cut.
             // When the composition has a scatter layer, a hidden/out-of-range
             // Studio object can still supply geometry and materials to it.
             let time = if !has_scatter
                 && let Some(receiver) = receiver_layer
-                && let Some(start) = pm_eval::node::number(receiver.get("from"))
+                && let Some(start) = gs_eval::node::number(receiver.get("from"))
             {
                 let end =
-                    pm_eval::node::number(receiver.get("dur")).map(|duration| start + duration);
+                    gs_eval::node::number(receiver.get("dur")).map(|duration| start + duration);
                 let lookahead = if playback { 0.25 } else { 1e-6 };
                 if time < start - lookahead || end.is_some_and(|end| time > end + 1e-6) {
                     continue;
@@ -594,7 +594,7 @@ impl DocumentSource {
                 };
                 let target = Comp::resolve(&self.snapshot.document, &plan.composition)
                     .map_err(|e| e.to_string())?;
-                let fps = pm_eval::node::number(target.member("fps"))
+                let fps = gs_eval::node::number(target.member("fps"))
                     .unwrap_or(30.)
                     .max(1.);
                 // A 60 fps scene does not need to convert 60 full-resolution
@@ -603,7 +603,7 @@ impl DocumentSource {
                 let at = if plan.layer.is_some() {
                     let origin = if playback {
                         receiver_layer
-                            .and_then(|layer| pm_eval::node::number(layer.get("from")))
+                            .and_then(|layer| gs_eval::node::number(layer.get("from")))
                             .unwrap_or(0.)
                     } else {
                         0.
@@ -614,7 +614,7 @@ impl DocumentSource {
                 } else {
                     let layer = receiver_layer.ok_or("Material receiver disappeared")?;
                     let mapped = scope
-                        .source_time_with(layer, time, pm_eval::retime::Retiming::Legacy, None)
+                        .source_time_with(layer, time, gs_eval::retime::Retiming::Legacy, None)
                         .map_err(|e| e.message)?;
                     let at = (mapped * capture_rate + 1e-6).floor() / capture_rate;
                     ((at * fps + 1e-6)
@@ -653,11 +653,11 @@ impl DocumentSource {
                     return Ok(None);
                 }
                 let size = if playback { 512 } else { 1024 };
-                let capture = pm_render::MaterialCaptureRequest {
+                let capture = gs_render::MaterialCaptureRequest {
                     composition: plan.composition.clone(),
                     layer: plan.layer.clone(),
-                    time: pm_protocol::common::Ticks::new(
-                        (at * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
+                    time: gs_protocol::common::Ticks::new(
+                        (at * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
                     )
                     .map_err(|e| format!("{e:?}"))?,
                     width: size,
@@ -699,7 +699,7 @@ impl DocumentSource {
                         };
                         Ok(Some(Frame { key, pixels }))
                     }
-                    Ok(None) | Err(pm_render::RenderError::MediaPending) => {
+                    Ok(None) | Err(gs_render::RenderError::MediaPending) => {
                         Ok(previous.filter(|_| playback))
                     }
                     Err(error) if !capture.final_output => {

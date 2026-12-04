@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail the co-edit merge gate unless a disposable PM_PERF trace meets the spec.
+"""Fail the co-edit merge gate unless a disposable GS_PERF trace meets the spec.
 
 Input is a JSON object with samples: idle_start/end (10 s), begin, rest_start/end
 (at least 15 s after begin, then 10 s), playback_base_start/end and

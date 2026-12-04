@@ -4,8 +4,8 @@ use crate::{
     Error, finite,
     state::{boolean, number, put},
 };
-use pm_kernel::state::UiState;
-use pm_model::Value;
+use gs_kernel::state::UiState;
+use gs_model::Value;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transport {
     pub time: f64,

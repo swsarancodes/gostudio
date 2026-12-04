@@ -6,7 +6,7 @@ use objc2_foundation::{
     NSAttributedStringKey, NSDictionary, NSMutableAttributedString, NSPoint, NSRange, NSRect,
     NSSize, NSString,
 };
-use pm_design::{Scheme, Tokens};
+use gs_design::{Scheme, Tokens};
 use std::collections::HashMap;
 
 pub(super) const WIDTH: f32 = 540.;

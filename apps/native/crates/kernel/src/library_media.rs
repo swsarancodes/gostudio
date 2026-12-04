@@ -4,7 +4,7 @@
 //! `objects/<hash[..2]>/<hash>`. Library projects reference these bytes by
 //! `storageKey` (or `media:<fingerprint>`), as they referenced IndexedDB.
 use crate::project_io::{MediaEntry, MediaSource, MediaTable};
-use pm_model::{Node, NodeKind, Op, Value, patch::PathPart};
+use gs_model::{Node, NodeKind, Op, Value, patch::PathPart};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
@@ -118,7 +118,7 @@ fn proxy_only_keys(store: &Path) -> ProxyOnly {
     };
     let Some(state) = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|t| pm_model::json::parse(t).ok())
+        .and_then(|t| gs_model::json::parse(t).ok())
     else {
         return ProxyOnly::All;
     };
@@ -206,7 +206,7 @@ pub(crate) fn is_stored(entry: &MediaEntry, store: &Path) -> bool {
                 };
                 let Some(record) = std::str::from_utf8(&bytes)
                     .ok()
-                    .and_then(|s| pm_model::json::parse(s).ok())
+                    .and_then(|s| gs_model::json::parse(s).ok())
                 else {
                     continue;
                 };
@@ -266,7 +266,7 @@ fn stored(
                 .join(format!("{:x}.json", Sha256::digest(key.as_bytes()))),
         )
         .ok()?;
-        let record = pm_model::json::parse(std::str::from_utf8(&record).ok()?).ok()?;
+        let record = gs_model::json::parse(std::str::from_utf8(&record).ok()?).ok()?;
         (record.get("key").and_then(Value::as_str) == Some(key.as_str())).then_some(())?;
         let hash = record.get("hash").and_then(Value::as_str)?;
         let size = record.get("size").and_then(Value::as_f64)?;

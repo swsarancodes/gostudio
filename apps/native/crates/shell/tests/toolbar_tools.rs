@@ -12,7 +12,7 @@ fn main() {
 
     let mtm = MainThreadMarker::new().expect("runs on the main thread (harness = false)");
     NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
-    let g = pm_shell::tools_geometry(mtm);
+    let g = gs_shell::tools_geometry(mtm);
     println!("toolbar_tools: {g:?}");
     assert!(g.segments_are_item_view, "the tool segments must be the Tools item's own view");
     // Select and Shape: 34 pt and a 12 pt chevron; Anchor, Pen, Text: 34 pt.

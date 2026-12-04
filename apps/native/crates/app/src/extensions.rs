@@ -4,18 +4,18 @@
 use crate::session::Controller;
 use gpui::{prelude::*, *};
 use objc2::MainThreadMarker;
-use pm_compat_host::{
+use gs_compat_host::{
     DomPanelHost, Error as PageError, HostEvent, MacDomHost, PanelSlot, PanelSpec, Rect,
     Result as PageResult, StoreDataStores, SyncHandler, Trust,
 };
-use pm_compat_runner::{
+use gs_compat_runner::{
     host::{ExtensionHost, HostConfig},
     transport::{TransportOwner, TransportRequest},
 };
-use pm_engine_service::resources::ResourceSnapshot;
-use pm_protocol::{clock::TransportCommand, common::PlaybackRate};
-use pm_shell::{Command as ShellCommand, MenuEntry, keyboard::Binding, layout, transient::Choice};
-use pm_text::host::BrokerResolver;
+use gs_engine_service::resources::ResourceSnapshot;
+use gs_protocol::{clock::TransportCommand, common::PlaybackRate};
+use gs_shell::{Command as ShellCommand, MenuEntry, keyboard::Binding, layout, transient::Choice};
+use gs_text::host::BrokerResolver;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -68,10 +68,10 @@ fn parse_chrome_menu(
     prefix: &str,
     panel: &str,
     items: &[Value],
-) -> Vec<pm_shell::ExtensionMenuItem> {
+) -> Vec<gs_shell::ExtensionMenuItem> {
     items
         .iter()
-        .map(|item| pm_shell::ExtensionMenuItem {
+        .map(|item| gs_shell::ExtensionMenuItem {
             separator: item == "-" || item["separator"] == true,
             label: item["label"].as_str().unwrap_or_default().to_owned(),
             icon: chrome_string(item, "icon"),
@@ -155,7 +155,7 @@ thread_local! {
 /// A document, its revision and a resource generation.
 type AwaitKey = (u64, u64, u64);
 /// A theme's patches for dark and for light windows.
-type Patches = (pm_shell::theme::Patch, pm_shell::theme::Patch);
+type Patches = (gs_shell::theme::Patch, gs_shell::theme::Patch);
 /// Page messages enter here on AppKit's main thread, so this only enqueues.
 struct PageEvents {
     host: Arc<Mutex<Option<std::sync::mpsc::Sender<Value>>>>,
@@ -252,7 +252,7 @@ pub struct Extensions {
     /// key, then each Store extension's own. Never shared.
     pages: BTreeMap<String, Page>,
     views: Rc<RefCell<BTreeMap<String, Rc<RefCell<MacDomHost>>>>>,
-    panel_snapshots: pm_compat_host::PanelSnapshotCache,
+    panel_snapshots: gs_compat_host::PanelSnapshotCache,
     data_stores: StoreDataStores,
     /// Panels drawn by a Store helper, with its id and run.
     pub(crate) stores: BTreeMap<String, (String, u64)>,
@@ -291,17 +291,17 @@ pub struct Extensions {
     v4_status_seen: u64,
     v4_status_mods_seen: u64,
     v4_header_mods_seen: u64,
-    v4_toolbar: Vec<pm_shell::ExtensionToolbarItem>,
-    v4_toolbar_tools: Vec<pm_shell::ExtensionToolbarItem>,
+    v4_toolbar: Vec<gs_shell::ExtensionToolbarItem>,
+    v4_toolbar_tools: Vec<gs_shell::ExtensionToolbarItem>,
     v4_tools: Vec<String>,
-    pub(crate) v4_status: Vec<pm_shell::view::ExtensionStatusBarItem>,
-    pub(crate) v4_status_mods: Vec<pm_shell::view::ExtensionStatusBarMod>,
-    pub(crate) v4_header_mods: Vec<pm_shell::view::PanelHeaderMod>,
+    pub(crate) v4_status: Vec<gs_shell::view::ExtensionStatusBarItem>,
+    pub(crate) v4_status_mods: Vec<gs_shell::view::ExtensionStatusBarMod>,
+    pub(crate) v4_header_mods: Vec<gs_shell::view::PanelHeaderMod>,
     v4_headers_seen: u64,
     v4_menubar_seen: u64,
     v4_tools_seen: u64,
     /// Layer 1: `(target_panel_id, button)` for `panelHeader.contribute`.
-    pub(crate) v4_panel_headers: Vec<(String, pm_shell::integration::PanelHeaderButton)>,
+    pub(crate) v4_panel_headers: Vec<(String, gs_shell::integration::PanelHeaderButton)>,
     /// The active v1–3 theme's timeline surface inputs, per scheme.
     pub v1_timeline: Value,
     /// The viewport last sent to the compat realm.
@@ -329,11 +329,11 @@ pub struct Extensions {
     /// starts them again.
     pub stopped_for_quit: bool,
     /// The engine's faces for the project's text, given to every page.
-    faces: Vec<pm_compat_host::PageFace>,
+    faces: Vec<gs_compat_host::PageFace>,
     /// Faces asked for, resolved or not: each is resolved once.
     face_keys: BTreeSet<(String, u16, bool)>,
     /// Every face given to this window's pages: a page made again gets them.
-    page_faces: Vec<pm_compat_host::PageFace>,
+    page_faces: Vec<gs_compat_host::PageFace>,
     /// When the window's page was last made again after it stopped.
     page_rebuilds: Vec<std::time::Instant>,
     /// Contributed definitions, pinned per generation for viewers and exports.
@@ -365,7 +365,7 @@ pub struct Extensions {
 impl Default for Extensions {
     fn default() -> Self {
         // An extension's sheet goes through the app's gate, as the app's own do.
-        pm_compat_host::set_sheet_gate(pm_compat_host::SheetGate {
+        gs_compat_host::set_sheet_gate(gs_compat_host::SheetGate {
             begin: |parent, sheet, begin, cancel| {
                 gpui_macos::child_window::sheet(parent, sheet, begin, cancel)
             },
@@ -579,7 +579,7 @@ pub(crate) fn starts_once_loaded(what: &str, resources: &ResourceSnapshot) -> St
 /// since finished, and the frame would draw a late effect as not installed.
 fn pinned(
     current: &ResourceSnapshot,
-    publication: &pm_compat_runner::host::Publication,
+    publication: &gs_compat_runner::host::Publication,
 ) -> Option<ResourceSnapshot> {
     let definitions = publication
         .contributions
@@ -612,13 +612,13 @@ fn pinned(
 /// The installed extensions that provide nothing now, with why, as the
 /// viewer and jobs name them beside the effects they would provide.
 pub(crate) fn unavailable(
-    publication: &pm_compat_runner::host::Publication,
-) -> Vec<pm_engine_service::resources::Unavailable> {
+    publication: &gs_compat_runner::host::Publication,
+) -> Vec<gs_engine_service::resources::Unavailable> {
     publication
         .unavailable
         .iter()
         .map(
-            |(id, name, why)| pm_engine_service::resources::Unavailable {
+            |(id, name, why)| gs_engine_service::resources::Unavailable {
                 id: id.clone(),
                 name: name.clone(),
                 why: why.clone(),
@@ -630,10 +630,10 @@ pub(crate) fn unavailable(
 /// Effect types the engine draws without any extension.
 fn builtin_effects() -> &'static BTreeSet<String> {
     static BUILTIN: std::sync::LazyLock<BTreeSet<String>> = std::sync::LazyLock::new(|| {
-        pm_render::effects::versions::builtin_snapshot()
+        gs_render::effects::versions::builtin_snapshot()
             .definitions
             .into_iter()
-            .filter(|d| d.kind == pm_protocol::definitions::DefinitionKind::Effect)
+            .filter(|d| d.kind == gs_protocol::definitions::DefinitionKind::Effect)
             .map(|d| d.id.as_str().to_owned())
             .collect()
     });
@@ -642,10 +642,10 @@ fn builtin_effects() -> &'static BTreeSet<String> {
 /// Transition types the engine draws without any extension.
 fn builtin_transitions() -> &'static BTreeSet<String> {
     static BUILTIN: std::sync::LazyLock<BTreeSet<String>> = std::sync::LazyLock::new(|| {
-        pm_render::effects::versions::builtin_snapshot()
+        gs_render::effects::versions::builtin_snapshot()
             .definitions
             .into_iter()
-            .filter(|d| d.kind == pm_protocol::definitions::DefinitionKind::Transition)
+            .filter(|d| d.kind == gs_protocol::definitions::DefinitionKind::Transition)
             .map(|d| d.id.as_str().to_owned())
             .collect()
     });
@@ -653,8 +653,8 @@ fn builtin_transitions() -> &'static BTreeSet<String> {
 }
 /// Fast check: does the document contain any persisted `"missing": true` flag
 /// on an effect or transition? Avoids queuing a kernel call for clean files.
-fn document_has_missing_flags(document: &pm_model::Document) -> bool {
-    use pm_model::{Node, NodeKind};
+fn document_has_missing_flags(document: &gs_model::Document) -> bool {
+    use gs_model::{Node, NodeKind};
     let Some(root) = document.root() else {
         return false;
     };
@@ -689,17 +689,17 @@ fn document_has_missing_flags(document: &pm_model::Document) -> bool {
 /// Canvas text for an extension realm, from the fonts `broker` knows: a
 /// window's host and a pageless one measure and draw text alike.
 pub(crate) fn canvas_text(
-    broker: pm_text::host::FontBroker,
-) -> Box<dyn Fn() -> pm_compat_runner::CanvasText + Send> {
+    broker: gs_text::host::FontBroker,
+) -> Box<dyn Fn() -> gs_compat_runner::CanvasText + Send> {
     Box::new(move || {
         let resolver = BrokerResolver::new(broker.clone(), Default::default());
-        Box::new(pm_recorder::TextEngine::new(resolver)) as pm_compat_runner::CanvasText
+        Box::new(gs_recorder::TextEngine::new(resolver)) as gs_compat_runner::CanvasText
     })
 }
 /// The values entered for extensions' declared `vars` in `profile`, for a
 /// window's host and a pageless one alike: sealed ones only from this
 /// build's own Keychain service, read off the main thread.
-pub(crate) fn vars_source(profile: &std::path::Path) -> pm_compat_runner::VarsSource {
+pub(crate) fn vars_source(profile: &std::path::Path) -> gs_compat_runner::VarsSource {
     let profile = profile.to_owned();
     let service = crate::extension_vars::own_service();
     Arc::new(move |id: &str, keys: &[String]| {
@@ -717,7 +717,7 @@ pub(crate) fn vars_source(profile: &std::path::Path) -> pm_compat_runner::VarsSo
     })
 }
 /// Window viewers and headless jobs decode the same realm snapshot.
-pub(crate) fn definitions(value: &Value) -> Vec<pm_protocol::definitions::DefinitionSnapshot> {
+pub(crate) fn definitions(value: &Value) -> Vec<gs_protocol::definitions::DefinitionSnapshot> {
     value["definitions"]
         .as_array()
         .into_iter()
@@ -728,12 +728,12 @@ pub(crate) fn definitions(value: &Value) -> Vec<pm_protocol::definitions::Defini
 /// V4 providers carry the same wrapped snapshot as compat providers. Read
 /// winning registrations so an override never mixes source and controls.
 pub(crate) fn native_effect_definitions(
-    runtime: Option<&pm_builtins::Builtins>,
-    mut definitions: Vec<pm_protocol::definitions::DefinitionSnapshot>,
-) -> Vec<pm_protocol::definitions::DefinitionSnapshot> {
+    runtime: Option<&gs_builtins::Builtins>,
+    mut definitions: Vec<gs_protocol::definitions::DefinitionSnapshot>,
+) -> Vec<gs_protocol::definitions::DefinitionSnapshot> {
     for (_, snapshot) in runtime
         .into_iter()
-        .flat_map(pm_builtins::Builtins::extension_effects)
+        .flat_map(gs_builtins::Builtins::extension_effects)
     {
         definitions.retain(|d| d.kind != snapshot.kind || d.id != snapshot.id);
         definitions.push(snapshot);
@@ -743,8 +743,8 @@ pub(crate) fn native_effect_definitions(
 
 /// The app's one effect clipboard: Effect Controls in every window and v1–3
 /// extensions' inspector service copy and paste through it.
-pub(crate) fn effect_clipboard() -> pm_builtins::EffectClipboard {
-    static CLIPBOARD: std::sync::LazyLock<pm_builtins::EffectClipboard> =
+pub(crate) fn effect_clipboard() -> gs_builtins::EffectClipboard {
+    static CLIPBOARD: std::sync::LazyLock<gs_builtins::EffectClipboard> =
         std::sync::LazyLock::new(Default::default);
     CLIPBOARD.clone()
 }
@@ -804,12 +804,12 @@ impl Controller {
             self.clear_busy_attention();
             return;
         }
-        let working = |task: &pm_promedia::tasks::Task| {
-            use pm_promedia::tasks::TaskState::*;
+        let working = |task: &gs_promedia::tasks::Task| {
+            use gs_promedia::tasks::TaskState::*;
             matches!(task.state, Running | PauseRequested | CancelRequested)
         };
         let long_operation = self.mcp.operation_in_progress()
-            || pm_engine_service::jobs::exports_running()
+            || gs_engine_service::jobs::exports_running()
             || crate::export_coordinator::tasks()
                 .lock()
                 .unwrap()
@@ -978,7 +978,7 @@ impl Controller {
             .as_ref()
             .filter(|(document, _)| Some(*document) == doc_id)
             .map(|(_, scope)| scope.clone())
-            .unwrap_or_else(|| pm_compat_runner::host::ProjectScope {
+            .unwrap_or_else(|| gs_compat_runner::host::ProjectScope {
                 excluded: doc_id
                     .map(|id| self.mcp.extension_exclusions(id))
                     .unwrap_or_default(),
@@ -1176,7 +1176,7 @@ impl Controller {
                     // No extension's code was running: the extension host's
                     // own work (a project change, its answers) ran long.
                     None => (
-                        "Powermove’s extension host isn’t responding".to_owned(),
+                        "goStudio’s extension host isn’t responding".to_owned(),
                         restart.to_owned(),
                     ),
                 };
@@ -1251,7 +1251,7 @@ impl Controller {
             // The `viewer` service's setZoom: the viewer leaves fit at that zoom
             // (as far as the display can show it) and reports where it landed.
             Some("viewerZoom") => {
-                use pm_panel_viewerchrome::{ZOOM_MAX, ZOOM_MIN};
+                use gs_panel_viewerchrome::{ZOOM_MAX, ZOOM_MIN};
                 if let Some(zoom) = request["zoom"].as_f64().filter(|z| z.is_finite()) {
                     let pan = match request["pan"].as_array().map(Vec::as_slice) {
                         Some([x, y]) => [x.as_f64().unwrap_or(0.), y.as_f64().unwrap_or(0.)],
@@ -1338,7 +1338,7 @@ impl Controller {
         at: (f32, f32),
         cx: &mut Context<Self>,
     ) -> Option<Vec<MenuEntry>> {
-        if pm_builtins::is_protected_surface(id) {
+        if gs_builtins::is_protected_surface(id) {
             return Some(entries);
         }
         self.extension_menu(
@@ -1387,8 +1387,8 @@ impl Controller {
             entries
         };
         let locations: Vec<_> = locations.into_iter().filter(|(location, context)| {
-            !pm_builtins::is_protected_surface(location)
-                && !context["panelId"].as_str().is_some_and(pm_builtins::is_protected_surface)
+            !gs_builtins::is_protected_surface(location)
+                && !context["panelId"].as_str().is_some_and(gs_builtins::is_protected_surface)
         }).collect();
         if locations.is_empty() {
             return Some(with_tail(entries));
@@ -1484,7 +1484,7 @@ impl Controller {
                     entry.shortcut = row["id"]
                         .as_str()
                         .filter(|c| !c.is_empty())
-                        .and_then(pm_shell::menu::chord_for);
+                        .and_then(gs_shell::menu::chord_for);
                     entry
                 })
                 .collect()
@@ -1680,7 +1680,7 @@ impl Controller {
         &mut self,
         panel: String,
         source: String,
-        ticket: Task<pm_runtime_v8::Result<pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>>>,
+        ticket: Task<gs_runtime_v8::Result<gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>>>,
         cx: &mut Context<Self>,
     ) {
         self.panel_builds.entry(panel.clone()).or_default();
@@ -1735,7 +1735,7 @@ impl Controller {
     }
     fn apply_contributions(
         &mut self,
-        publication: &pm_compat_runner::host::Publication,
+        publication: &gs_compat_runner::host::Publication,
         cx: &mut Context<Self>,
     ) {
         let Some(value) = publication.contributions.as_deref() else {
@@ -1933,12 +1933,12 @@ impl Controller {
     /// window draws with, and whether a load pass is still running (an effect
     /// the project uses may yet arrive: `ResourceSnapshot::pending`), all from
     /// one publication of the host.
-    fn pin_definitions(&mut self, publication: &pm_compat_runner::host::Publication) {
+    fn pin_definitions(&mut self, publication: &gs_compat_runner::host::Publication) {
         let native_rev = self
             .builtins
             .runtime
             .as_deref()
-            .map_or(0, pm_builtins::Builtins::native_effects_revision);
+            .map_or(0, gs_builtins::Builtins::native_effects_revision);
         self.extensions.native_effects_key =
             Some((publication.revision, native_rev, self.extensions.native_loading));
         let mut publication = publication.clone();
@@ -1978,7 +1978,7 @@ impl Controller {
             self.builtins
                 .runtime
                 .as_deref()
-                .map_or(0, pm_builtins::Builtins::native_effects_revision),
+                .map_or(0, gs_builtins::Builtins::native_effects_revision),
             self.extensions.native_loading,
         );
         if self.extensions.native_effects_key == Some(key) {
@@ -2034,8 +2034,8 @@ impl Controller {
         {
             return awaiting;
         }
-        let effect = |d: &&pm_protocol::definitions::DefinitionSnapshot| {
-            d.kind == pm_protocol::definitions::DefinitionKind::Effect
+        let effect = |d: &&gs_protocol::definitions::DefinitionSnapshot| {
+            d.kind == gs_protocol::definitions::DefinitionKind::Effect
         };
         let defined: BTreeSet<&str> = resources
             .definitions
@@ -2044,10 +2044,10 @@ impl Controller {
             .map(|d| d.id.as_str())
             .collect();
         let builtin = builtin_effects();
-        let unavailable = |ty: &str, _: Option<&pm_model::Node>| {
+        let unavailable = |ty: &str, _: Option<&gs_model::Node>| {
             (!builtin.contains(ty) && !defined.contains(ty)).then_some(None)
         };
-        let awaiting = !pm_render::effects::versions::missing_effects(
+        let awaiting = !gs_render::effects::versions::missing_effects(
             &p.snapshot.document,
             &p.snapshot.render_comp(),
             &unavailable,
@@ -2078,10 +2078,10 @@ impl Controller {
         let mut transitions = builtin_transitions().clone();
         for def in &self.extensions.resources.definitions {
             match def.kind {
-                pm_protocol::definitions::DefinitionKind::Effect => {
+                gs_protocol::definitions::DefinitionKind::Effect => {
                     effects.insert(def.id.as_str().to_owned());
                 }
-                pm_protocol::definitions::DefinitionKind::Transition => {
+                gs_protocol::definitions::DefinitionKind::Transition => {
                     transitions.insert(def.id.as_str().to_owned());
                 }
                 _ => {}
@@ -2089,9 +2089,9 @@ impl Controller {
         }
         let _ = self.kernel.call(
             &session.project,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::Call::ReconcileMissingDefinitions {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::Call::ReconcileMissingDefinitions {
                     effects,
                     builtin_effects: builtin_effects().clone(),
                     transitions,
@@ -2194,16 +2194,16 @@ impl Controller {
             return true;
         }
         type Action = fn(
-            &pm_builtins::Builtins,
+            &gs_builtins::Builtins,
             &str,
             &str,
         )
-            -> pm_runtime_v8::Result<pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>>;
+            -> gs_runtime_v8::Result<gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>>;
         let actions: [(&str, Action); 4] = [
-            (V4_TOOLBAR, pm_builtins::Builtins::run_toolbar),
-            (V4_TOOLBAR_MENU, pm_builtins::Builtins::run_toolbar_menu),
-            (V4_ADD, pm_builtins::Builtins::run_toolbar_add_item),
-            (V4_STATUS, pm_builtins::Builtins::run_status_bar),
+            (V4_TOOLBAR, gs_builtins::Builtins::run_toolbar),
+            (V4_TOOLBAR_MENU, gs_builtins::Builtins::run_toolbar_menu),
+            (V4_ADD, gs_builtins::Builtins::run_toolbar_add_item),
+            (V4_STATUS, gs_builtins::Builtins::run_status_bar),
         ];
         for (prefix, action) in actions {
             if let Some(target) = cmd.name.strip_prefix(prefix) {
@@ -2354,7 +2354,7 @@ impl Controller {
     }
     /// Themes v4 extensions offer go into the palette ("Theme: <title>"). The
     /// chosen one follows its extension: a reload restyles, a removal resets.
-    pub fn sync_v4_themes(&mut self, runtime: &pm_builtins::Builtins, cx: &mut Context<Self>) {
+    pub fn sync_v4_themes(&mut self, runtime: &gs_builtins::Builtins, cx: &mut Context<Self>) {
         let Some((revision, list)) = runtime.themes_since(self.extensions.v4_themes_seen) else {
             return;
         };
@@ -2416,7 +2416,7 @@ impl Controller {
     }
     /// Commands v4 extensions registered since the last look go into the
     /// palette and, with a `key`, the keymap.
-    pub fn sync_v4_commands(&mut self, runtime: &pm_builtins::Builtins) {
+    pub fn sync_v4_commands(&mut self, runtime: &gs_builtins::Builtins) {
         let Some((revision, list)) = runtime.commands_since(self.extensions.v4_seen) else {
             return;
         };
@@ -2514,7 +2514,7 @@ impl Controller {
 
     /// Layer 1 & Layer 2: synchronizes v4 extension toolbar items, panel header
     /// actions, macOS menu bar items, and interactive viewer tools.
-    pub fn sync_v4_chrome(&mut self, runtime: &pm_builtins::Builtins, cx: &mut Context<Self>) {
+    pub fn sync_v4_chrome(&mut self, runtime: &gs_builtins::Builtins, cx: &mut Context<Self>) {
         let mut toolbar_changed = false;
         if let Some((rev, list)) = runtime.toolbar_items_since(self.extensions.v4_toolbar_seen) {
             self.extensions.v4_toolbar_seen = rev;
@@ -2524,7 +2524,7 @@ impl Controller {
                     let panel = item["panel"].as_str()?;
                     let id = item["id"].as_str()?;
                     let label = item["label"].as_str().unwrap_or(id).to_owned();
-                    Some(pm_shell::ExtensionToolbarItem {
+                    Some(gs_shell::ExtensionToolbarItem {
                         id: id.to_owned(),
                         tooltip: item["tooltip"].as_str().unwrap_or(&label).to_owned(),
                         label,
@@ -2551,7 +2551,7 @@ impl Controller {
             let mods = list
                 .iter()
                 .filter_map(|item| {
-                    Some(pm_shell::ExtensionToolbarMod {
+                    Some(gs_shell::ExtensionToolbarMod {
                         target: chrome_string(item, "target")?,
                         hidden: item["hidden"].as_bool(),
                         label: chrome_string(item, "label"),
@@ -2573,7 +2573,7 @@ impl Controller {
                 .filter_map(|item| {
                     let panel = item["panel"].as_str()?;
                     let id = chrome_string(item, "id")?;
-                    Some(pm_shell::ExtensionAddMenuItem {
+                    Some(gs_shell::ExtensionAddMenuItem {
                         command: format!("{V4_ADD}{panel}:{id}"),
                         id,
                         label: chrome_string(item, "label")?,
@@ -2592,7 +2592,7 @@ impl Controller {
                 .filter_map(|item| {
                     let panel = item["panel"].as_str()?;
                     let id = chrome_string(item, "id")?;
-                    Some(pm_shell::view::ExtensionStatusBarItem {
+                    Some(gs_shell::view::ExtensionStatusBarItem {
                         command: format!("{V4_STATUS}{panel}:{id}"),
                         id,
                         side: chrome_string(item, "side")?,
@@ -2614,7 +2614,7 @@ impl Controller {
             self.extensions.v4_status_mods = list
                 .iter()
                 .filter_map(|item| {
-                    Some(pm_shell::view::ExtensionStatusBarMod {
+                    Some(gs_shell::view::ExtensionStatusBarMod {
                         target: chrome_string(item, "target")?,
                         hidden: item["hidden"].as_bool(),
                         text: chrome_string(item, "text"),
@@ -2631,10 +2631,10 @@ impl Controller {
                 .iter()
                 .filter_map(|item| {
                     let panel_id = chrome_string(item, "panelId")?;
-                    if pm_builtins::is_protected_surface(&panel_id) {
+                    if gs_builtins::is_protected_surface(&panel_id) {
                         return None;
                     }
-                    Some(pm_shell::view::PanelHeaderMod {
+                    Some(gs_shell::view::PanelHeaderMod {
                         panel_id,
                         title: chrome_string(item, "title"),
                         icon: chrome_string(item, "icon"),
@@ -2662,7 +2662,7 @@ impl Controller {
                         .to_owned();
                     Some((
                         target_panel,
-                        pm_shell::integration::PanelHeaderButton {
+                        gs_shell::integration::PanelHeaderButton {
                             id,
                             label,
                             icon: item["icon"].as_str().map(str::to_owned),
@@ -2677,16 +2677,16 @@ impl Controller {
         }
         if let Some((rev, list)) = runtime.menu_bar_since(self.extensions.v4_menubar_seen) {
             self.extensions.v4_menubar_seen = rev;
-            let sections: Vec<pm_shell::ExtensionMenuSection> = list
+            let sections: Vec<gs_shell::ExtensionMenuSection> = list
                 .iter()
                 .filter_map(|entry| {
                     let panel = entry["panel"].as_str()?;
                     let menu_name = entry["menuName"].as_str()?.to_owned();
                     let items = parse_chrome_menu(V4_MENUBAR, panel, entry["items"].as_array()?);
-                    Some(pm_shell::ExtensionMenuSection { menu_name, items })
+                    Some(gs_shell::ExtensionMenuSection { menu_name, items })
                 })
                 .collect();
-            pm_shell::set_extension_menus(&sections);
+            gs_shell::set_extension_menus(&sections);
         }
         if let Some((rev, list)) = runtime.tools_since(self.extensions.v4_tools_seen) {
             self.extensions.v4_tools_seen = rev;
@@ -2707,7 +2707,7 @@ impl Controller {
                 if tool["showInToolbar"] == true {
                     self.extensions
                         .v4_toolbar_tools
-                        .push(pm_shell::ExtensionToolbarItem {
+                        .push(gs_shell::ExtensionToolbarItem {
                             id: id.to_owned(),
                             label: title.to_owned(),
                             icon: chrome_string(tool, "icon"),
@@ -2757,8 +2757,8 @@ impl Controller {
     pub fn extension_panel_header_actions(
         &self,
         panel_id: &str,
-    ) -> Vec<pm_shell::integration::PanelHeaderButton> {
-        if pm_builtins::is_protected_surface(panel_id) {
+    ) -> Vec<gs_shell::integration::PanelHeaderButton> {
+        if gs_builtins::is_protected_surface(panel_id) {
             return Vec::new();
         }
         self.extensions
@@ -2774,8 +2774,8 @@ impl Controller {
         let extensions = crate::extension_authoring::AppExtensions::new(self.profile.clone());
         let project = self.session.as_ref().map(|s| s.project.clone());
         let task = cx.background_executor().spawn(async move {
-            use pm_mcp::extensions::{change_sets, history_for, restore};
-            let newest = [project.as_deref(), Some("powermove-global")]
+            use gs_mcp::extensions::{change_sets, history_for, restore};
+            let newest = [project.as_deref(), Some("gostudio-global")]
                 .into_iter()
                 .flatten()
                 .filter_map(|p| {
@@ -2794,10 +2794,10 @@ impl Controller {
                 set["id"].as_str().unwrap_or_default(),
             ) {
                 Ok(record) => {
-                    pm_mcp::extensions::record_restore(
+                    gs_mcp::extensions::record_restore(
                         &extensions,
                         &record,
-                        &pm_ext_history::Author::person(None),
+                        &gs_ext_history::Author::person(None),
                     );
                     let names: Vec<&str> = record["changes"]
                         .as_array()
@@ -2889,7 +2889,7 @@ impl Controller {
         }
         self.open_page(key, view, cx);
     }
-    /// A realm's project text uses these faces (`PM.Fonts.ensure` too): the
+    /// A realm's project text uses these faces (`GS.Fonts.ensure` too): the
     /// engine's own face for each goes to every page of the window.
     fn ensure_page_fonts(&mut self, faces: &Value, cx: &mut Context<Self>) {
         let wanted: Vec<(String, u16, bool)> = faces
@@ -2992,8 +2992,8 @@ impl Controller {
             .as_ref()
             .and_then(|h| h.store_session(&key));
         let tokens = self.host.borrow().tokens.clone();
-        let bundle = pm_compat_runner::page_bundle(
-            tokens.scheme == pm_design::Scheme::Dark,
+        let bundle = gs_compat_runner::page_bundle(
+            tokens.scheme == gs_design::Scheme::Dark,
             tokens.accessibility.increase_contrast,
             tokens.accessibility.reduce_transparency,
         );
@@ -3022,8 +3022,8 @@ impl Controller {
                 return;
             }
         };
-        let light = pm_shell::theme::tokens(pm_design::Scheme::Light, tokens.accessibility);
-        let dark = pm_shell::theme::tokens(pm_design::Scheme::Dark, tokens.accessibility);
+        let light = gs_shell::theme::tokens(gs_design::Scheme::Light, tokens.accessibility);
+        let dark = gs_shell::theme::tokens(gs_design::Scheme::Dark, tokens.accessibility);
         let spec = PanelSpec {
             id: PAGE_PANEL,
             label: "Extension panels".into(),
@@ -3039,7 +3039,7 @@ impl Controller {
         // editor is occluded, in the editor's window.
         let exporting = key.starts_with(EXPORT_PAGE);
         let background_review = cfg!(debug_assertions)
-            && std::env::var_os("PM_NATIVE_DRAW_OCCLUDED").as_deref()
+            && std::env::var_os("GS_NATIVE_DRAW_OCCLUDED").as_deref()
                 == Some(std::ffi::OsStr::new("1"));
         if (exporting || background_review) && host.begin_background_job(exporting).is_err() {
             eprintln!("an export page could not keep running in the background");
@@ -3058,7 +3058,7 @@ impl Controller {
                     .map(|p| (p.snapshot.doc_id, p.snapshot.revision)),
             );
         }
-        let css = pm_compat_host::native_style::stylesheet(&light, &dark);
+        let css = gs_compat_host::native_style::stylesheet(&light, &dark);
         host.update_renderer_style(&css, tokens.scheme);
         let _ = host.add_fonts(&self.extensions.faces);
         drop(page_span);
@@ -3075,16 +3075,16 @@ impl Controller {
         let fades = shell.native_panel_fades.clone();
         let stage = self.extensions.stage.clone();
         // Native panel over native window tint, over the shared material.
-        let fill = Rc::new(Cell::new(pm_compat_host::native_style::panel_backing(
+        let fill = Rc::new(Cell::new(gs_compat_host::native_style::panel_backing(
             &shell.tokens,
         )));
         let themed_fill = fill.clone();
         let themed_views = self.extensions.views.clone();
         shell.native_style = Some(Rc::new(move |tokens| {
-            themed_fill.set(pm_compat_host::native_style::panel_backing(tokens));
-            let light = pm_shell::theme::tokens(pm_design::Scheme::Light, tokens.accessibility);
-            let dark = pm_shell::theme::tokens(pm_design::Scheme::Dark, tokens.accessibility);
-            let css = pm_compat_host::native_style::stylesheet(&light, &dark);
+            themed_fill.set(gs_compat_host::native_style::panel_backing(tokens));
+            let light = gs_shell::theme::tokens(gs_design::Scheme::Light, tokens.accessibility);
+            let dark = gs_shell::theme::tokens(gs_design::Scheme::Dark, tokens.accessibility);
+            let css = gs_compat_host::native_style::stylesheet(&light, &dark);
             for page in themed_views.borrow().values() {
                 page.borrow_mut().update_renderer_style(&css, tokens.scheme);
             }
@@ -3160,7 +3160,7 @@ impl Controller {
                 );
             }
             warm.sort_unstable();
-            let excess = warm.len().saturating_sub(pm_compat_host::WARM_PANEL_LIMIT);
+            let excess = warm.len().saturating_sub(gs_compat_host::WARM_PANEL_LIMIT);
             for (_, realm, id) in warm.into_iter().take(excess) {
                 views[realm].borrow_mut().evict_warm_panel(&id);
             }
@@ -3265,7 +3265,7 @@ impl Controller {
         host.shell_state(json!({ "stage": stage, "frame": frame }));
     }
     /// A new viewer frame on screen: v1–3's `frame:rendered` and overlay pass.
-    pub(crate) fn tell_presented(&mut self, frame: Option<&pm_engine_service::FrameReport>) {
+    pub(crate) fn tell_presented(&mut self, frame: Option<&gs_engine_service::FrameReport>) {
         let (Some(host), Some(frame)) = (&self.extensions.host, frame) else {
             return;
         };
@@ -3273,7 +3273,7 @@ impl Controller {
             return;
         }
         self.extensions.presented = Some(frame.stamp.sequence);
-        let time = frame.time.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+        let time = frame.time.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
         host.frame_presented(json!({
             "time": time,
             "version": frame.stamp.revision,
@@ -3471,12 +3471,12 @@ mod tests {
     #[test]
     fn a_window_pins_definitions_and_their_flag_from_one_publication() {
         use super::{ResourceSnapshot, pinned};
-        use pm_compat_runner::host::Publication;
+        use gs_compat_runner::host::Publication;
         use serde_json::json;
         use std::sync::Arc;
         let effect = |id: &str| {
             let mut definition = serde_json::to_value(
-                pm_render::all_builtin_definitions()
+                gs_render::all_builtin_definitions()
                     .definitions
                     .into_iter()
                     .find(|d| d.id.as_str() == "invert")
@@ -3576,7 +3576,7 @@ mod tests {
     fn discovery_loads_a_migrated_effect_extension() {
         let temp = tempfile::tempdir().unwrap();
         let source = temp.path().join("electron");
-        let native = pm_first_launch::beta_profile(temp.path());
+        let native = gs_first_launch::beta_profile(temp.path());
         let extension = source.join("extensions/synthetic-effect");
         std::fs::create_dir_all(&extension).unwrap();
         std::fs::write(
@@ -3594,17 +3594,17 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            pm_first_launch::run(
-                &pm_first_launch::Config {
+            gs_first_launch::run(
+                &gs_first_launch::Config {
                     electron_profile: source,
                     native_profile: native.clone()
                 },
                 |_| Ok(())
             )
             .unwrap(),
-            pm_first_launch::Outcome::Complete { .. }
+            gs_first_launch::Outcome::Complete { .. }
         ));
-        let found = pm_compat_runner::discovery::scan(&super::roots(&native));
+        let found = gs_compat_runner::discovery::scan(&super::roots(&native));
         let effect = found.iter().find(|f| f.id == "synthetic-effect").unwrap();
         assert!(effect.manifest.is_ok(), "{:?}", effect.manifest);
         assert_eq!(effect.directory, native.join("extensions/synthetic-effect"));
@@ -3628,13 +3628,13 @@ mod tests {
         assert!(!items[2].enabled);
         assert_eq!(items[3].children[0].command, "extension.menu:9:4");
         assert!(external_link("https://example.com/a"));
-        assert!(!external_link("file:///etc/passwd") && !external_link("powermove://x"));
+        assert!(!external_link("file:///etc/passwd") && !external_link("gostudio://x"));
     }
 }
 
 /// A v4 theme's tokens as the shell's patch: colours `"#rrggbb"`, the rest
 /// numbers. Unknown tokens are refused by the shell when it applies the patch.
-fn theme_patch(tokens: &Value) -> Result<pm_shell::theme::Patch, String> {
+fn theme_patch(tokens: &Value) -> Result<gs_shell::theme::Patch, String> {
     let fields = tokens.as_object().ok_or("A theme needs a tokens object.")?;
     fields
         .iter()
@@ -3659,7 +3659,7 @@ fn theme_patch(tokens: &Value) -> Result<pm_shell::theme::Patch, String> {
 fn apply_theme((dark, light): Patches, cx: &mut App) {
     cx.defer(move |cx| {
         for window in cx.windows() {
-            let Some(editor) = window.downcast::<pm_shell::view::Editor>() else {
+            let Some(editor) = window.downcast::<gs_shell::view::Editor>() else {
                 continue;
             };
             let (dark, light) = (dark.clone(), light.clone());
@@ -3686,12 +3686,12 @@ mod theme_tests {
         let patch = theme_patch(&json!({"colors.accent":"#ff8800","metrics.gap":8})).unwrap();
         assert!(patch.contains(&("colors.accent".into(), f64::from(0xff8800u32))));
         assert!(patch.contains(&("metrics.gap".into(), 8.)));
-        pm_shell::theme::set(patch).unwrap();
-        pm_shell::theme::clear();
+        gs_shell::theme::set(patch).unwrap();
+        gs_shell::theme::clear();
         assert!(theme_patch(&json!({"colors.accent":"orange"})).is_err());
         let unknown = theme_patch(&json!({"colors.nonsense":"#000000"})).unwrap();
         assert!(
-            pm_shell::theme::set(unknown).is_err(),
+            gs_shell::theme::set(unknown).is_err(),
             "unknown tokens are refused"
         );
     }
@@ -3699,7 +3699,7 @@ mod theme_tests {
 
 /// Waits for a realm evaluation on a worker until `deadline`.
 fn wait_ticket(
-    ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>,
+    ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>,
     deadline: std::time::Instant,
 ) -> Result<String, String> {
     crate::ticket::answer(ticket, deadline)
@@ -3710,7 +3710,7 @@ fn wait_ticket(
 /// Every v4 extension's items for a menu, as native entries (off the main
 /// thread). Realms gather in parallel, each giving its contributions 100 ms;
 /// one 150 ms deadline covers them all.
-pub(crate) fn v4_menu_items(runtime: &pm_builtins::Builtins, location: &str, ctx: &Value) -> Vec<MenuEntry> {
+pub(crate) fn v4_menu_items(runtime: &gs_builtins::Builtins, location: &str, ctx: &Value) -> Vec<MenuEntry> {
     let mut entries = vec![];
     let tickets = runtime.gather_menus(location, ctx);
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(150);

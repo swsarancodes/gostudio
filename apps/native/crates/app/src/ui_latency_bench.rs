@@ -23,16 +23,16 @@
 //! Wall times swing 2-3x with the machine's load, so each step also records
 //! the main thread's own CPU time and the instructions it retired
 //! (`main_minstr`, xnu's thread counters, about 2 % between identical runs):
-//! pm-gate holds each case to its recorded p99 of instructions (PM-698,
-//! `~/Developer/pm-durable/bin/pm-ui-latency-check`). The workspace group
+//! gs-gate holds each case to its recorded p99 of instructions (PM-698,
+//! `~/Developer/gs-durable/bin/gs-ui-latency-check`). The workspace group
 //! (`ui_latency_workspace.rs`) runs the real shell with every built-in panel,
 //! paused and with a real engine viewer playing.
 //!
-//! `PM_UI_LATENCY_GROUPS=workspace,timeline` and `PM_UI_LATENCY_CASES=K1,K1p`
-//! pick what runs (profiling). `PM_UI_LATENCY_OUT=/path.json` writes the catalogue; `PM_UI_LATENCY_BUDGET=1`
+//! `GS_UI_LATENCY_GROUPS=workspace,timeline` and `GS_UI_LATENCY_CASES=K1,K1p`
+//! pick what runs (profiling). `GS_UI_LATENCY_OUT=/path.json` writes the catalogue; `GS_UI_LATENCY_BUDGET=1`
 //! turns the budgets (p50 ≤ one 120 Hz frame, p95 ≤ 50 ms; and the pacing
-//! gates p99 ≤ two frames, hitches ≤ `PM_UI_LATENCY_MAX_HITCHES` (0), runs
-//! over 4 ms ≤ `PM_UI_LATENCY_MAX_MAIN_OVER_4MS` (0)) into assertions.
+//! gates p99 ≤ two frames, hitches ≤ `GS_UI_LATENCY_MAX_HITCHES` (0), runs
+//! over 4 ms ≤ `GS_UI_LATENCY_MAX_MAIN_OVER_4MS` (0)) into assertions.
 //! Without it the run only records (the `.20` baseline). A case that cannot
 //! run headlessly is recorded as skipped with its reason, never a panic.
 use crate::gizmo::{GizmoSurface, Host, Navigate, Tool, ViewFrame};
@@ -42,9 +42,9 @@ use gpui::{
     App, AppContext, Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
     Point, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, point, px,
 };
-use pm_engine_service::OverlayLine;
-use pm_kernel::{Call, Caller, HistoryCall, Request, SelectionCall, WriteBody};
-use pm_surface::events::EventDetail;
+use gs_engine_service::OverlayLine;
+use gs_kernel::{Call, Caller, HistoryCall, Request, SelectionCall, WriteBody};
+use gs_surface::events::EventDetail;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -72,7 +72,7 @@ const WAIT: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_micros(50);
 
 fn iterations() -> usize {
-    std::env::var("PM_UI_LATENCY_ITERS")
+    std::env::var("GS_UI_LATENCY_ITERS")
         .ok()
         .and_then(|v| v.parse().ok())
         .filter(|n: &usize| *n >= 3)
@@ -88,7 +88,7 @@ fn pacing_allowance(var: &str) -> usize {
 }
 
 fn layer_count() -> usize {
-    std::env::var("PM_UI_LATENCY_LAYERS")
+    std::env::var("GS_UI_LATENCY_LAYERS")
         .ok()
         .and_then(|v| v.parse().ok())
         .filter(|n: &usize| *n >= 4)
@@ -384,8 +384,8 @@ impl Case {
         }
         Some(
             percentile(&v, 0.99) <= P99_MS
-                && self.hitches() <= pacing_allowance("PM_UI_LATENCY_MAX_HITCHES")
-                && self.main_over() <= pacing_allowance("PM_UI_LATENCY_MAX_MAIN_OVER_4MS"),
+                && self.hitches() <= pacing_allowance("GS_UI_LATENCY_MAX_HITCHES")
+                && self.main_over() <= pacing_allowance("GS_UI_LATENCY_MAX_MAIN_OVER_4MS"),
         )
     }
     /// `None` when the case has no samples (skipped).
@@ -521,17 +521,17 @@ fn project_json(n: usize) -> String {
     )
 }
 
-fn published(kernel: &pm_kernel::KernelHandle) -> std::sync::Arc<pm_kernel::Published> {
+fn published(kernel: &gs_kernel::KernelHandle) -> std::sync::Arc<gs_kernel::Published> {
     kernel.published(PROJECT).expect("published project")
 }
 
-fn revision(kernel: &pm_kernel::KernelHandle) -> u64 {
+fn revision(kernel: &gs_kernel::KernelHandle) -> u64 {
     published(kernel).revision()
 }
 
-fn layer_info(kernel: &pm_kernel::KernelHandle, id: &str) -> Option<pm_kernel::model::LayerInfo> {
+fn layer_info(kernel: &gs_kernel::KernelHandle, id: &str) -> Option<gs_kernel::model::LayerInfo> {
     let p = published(kernel);
-    pm_kernel::model::list_layers(p.snapshot.root()?, None)
+    gs_kernel::model::list_layers(p.snapshot.root()?, None)
         .into_iter()
         .find(|l| l.id == id)
 }
@@ -539,7 +539,7 @@ fn layer_info(kernel: &pm_kernel::KernelHandle, id: &str) -> Option<pm_kernel::m
 /// A kernel call that never blocks the test thread: the reply is polled
 /// while GPUI keeps running (as the app awaits `Pending`).
 fn call(
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     vcx: &VisualTestContext,
     probe: &mut Probe,
     call: impl Into<Call>,
@@ -550,17 +550,17 @@ fn call(
         reply = pending.try_take();
         reply.is_some()
     });
-    matches!(reply, Some(Ok(ref ack)) if !matches!(ack.reply, pm_kernel::Reply::Throw(_)))
+    matches!(reply, Some(Ok(ref ack)) if !matches!(ack.reply, gs_kernel::Reply::Throw(_)))
 }
 
 /// Untimed setup call (blocking, test thread only).
-fn call_now(kernel: &pm_kernel::KernelHandle, call: impl Into<Call>) {
+fn call_now(kernel: &gs_kernel::KernelHandle, call: impl Into<Call>) {
     let _ = kernel
         .call(PROJECT, Request::new(Caller::native(), call))
         .wait();
 }
 
-fn select_now(kernel: &pm_kernel::KernelHandle, ids: &[&str]) {
+fn select_now(kernel: &gs_kernel::KernelHandle, ids: &[&str]) {
     call_now(
         kernel,
         SelectionCall::Layers {
@@ -658,7 +658,7 @@ fn painted(
 fn nodes(
     view: &Entity<SurfaceView>,
     vcx: &VisualTestContext,
-    pred: impl Fn(&pm_surface::tree::Node) -> bool,
+    pred: impl Fn(&gs_surface::tree::Node) -> bool,
 ) -> Vec<u64> {
     view.read_with(vcx, |v, _| {
         v.publication
@@ -671,7 +671,7 @@ fn nodes(
     })
 }
 
-fn role(n: &pm_surface::tree::Node) -> &str {
+fn role(n: &gs_surface::tree::Node) -> &str {
     n.props.get("role").and_then(Value::as_str).unwrap_or("")
 }
 
@@ -1083,7 +1083,7 @@ fn properties_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
         let mut probe = Probe::start();
         let before = revision(&s.rig.kernel);
         let set =
-            pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+            gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
                 "l0",
                 "position.x",
                 200. + k as f64 + 1.,
@@ -1439,7 +1439,7 @@ fn timeline_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
                 case = case.skip(format!("{control} control was not painted"));
                 break;
             };
-            let state = |kernel: &pm_kernel::KernelHandle| {
+            let state = |kernel: &gs_kernel::KernelHandle| {
                 layer_info(kernel, layer).map(|l| (l.visible, l.locked))
             };
             let before = state(&s.rig.kernel);
@@ -1578,21 +1578,21 @@ fn timeline_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
 fn refresh_workspace_step(
     builds: &mut std::collections::HashMap<String, crate::generated_panel::panel_build::State>,
     cache: &mut crate::generated_panel::WorkspaceJson,
-    previous: &pm_kernel::Published,
-    next: &pm_kernel::Published,
+    previous: &gs_kernel::Published,
+    next: &gs_kernel::Published,
 ) {
     cache.follow(builds, &previous.workspace, &next.workspace);
 }
 
 fn shared_cases(out: &mut Vec<Case>) {
     for layers in [layer_count(), 300] {
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
         let opened = kernel
             .open(
                 PROJECT,
-                pm_kernel::OpenSource::Untitled(
-                    pm_model::json::parse(&project_json(layers)).unwrap(),
+                gs_kernel::OpenSource::Untitled(
+                    gs_model::json::parse(&project_json(layers)).unwrap(),
                 ),
             )
             .wait();
@@ -1675,7 +1675,7 @@ fn shared_cases(out: &mut Vec<Case>) {
         workspace.note(
             "workspace_bytes",
             json!(
-                pm_model::json::to_canonical_string(&kernel.published(PROJECT).unwrap().workspace)
+                gs_model::json::to_canonical_string(&kernel.published(PROJECT).unwrap().workspace)
                     .len()
             ),
         );
@@ -1758,14 +1758,14 @@ fn gesture_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
             PROJECT,
             Request::new(
                 Caller::native(),
-                pm_kernel::GestureCall::Begin {
+                gs_kernel::GestureCall::Begin {
                     label: "Position".into(),
                 },
             ),
         )
         .wait();
-    let Some(Ok(pm_kernel::Ack {
-        reply: pm_kernel::Reply::Gesture(gesture),
+    let Some(Ok(gs_kernel::Ack {
+        reply: gs_kernel::Reply::Gesture(gesture),
         ..
     })) = begun
     else {
@@ -1777,7 +1777,7 @@ fn gesture_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
         let mut probe = Probe::start();
         let before = revision(&rig.kernel);
         let set =
-            pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+            gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
                 "l0",
                 "position.x",
                 300. + k as f64,
@@ -1787,7 +1787,7 @@ fn gesture_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
             &rig.kernel,
             &vcx,
             &mut probe,
-            pm_kernel::GestureCall::Step {
+            gs_kernel::GestureCall::Step {
                 gesture,
                 body: WriteBody::Commands(vec![set.into()]),
                 replace: true,
@@ -1835,7 +1835,7 @@ fn gesture_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
         .kernel
         .call(
             PROJECT,
-            Request::new(Caller::native(), pm_kernel::GestureCall::Commit { gesture }),
+            Request::new(Caller::native(), gs_kernel::GestureCall::Commit { gesture }),
         )
         .wait();
     case.add_extra_ms("realms_published_per_step", &realms);
@@ -1844,7 +1844,7 @@ fn gesture_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
 }
 
 /// Interactions the headless platform cannot drive (AppKit windows, the
-/// dock and menus live in pm-shell / the Controller, which needs a Metal
+/// dock and menus live in gs-shell / the Controller, which needs a Metal
 /// layer). Measured on the real Mac in the batched hold instead.
 fn appkit_cases(out: &mut Vec<Case>) {
     for (id, name) in [
@@ -1869,9 +1869,9 @@ mod workspace;
 
 // ----------------------------------------------------------------- runner
 
-/// `PM_UI_LATENCY_GROUPS=workspace,timeline` runs only those groups.
+/// `GS_UI_LATENCY_GROUPS=workspace,timeline` runs only those groups.
 fn selected(group: &str) -> bool {
-    std::env::var("PM_UI_LATENCY_GROUPS")
+    std::env::var("GS_UI_LATENCY_GROUPS")
         .map(|groups| groups.split(',').any(|g| g.trim() == group))
         .unwrap_or(true)
 }
@@ -1895,7 +1895,7 @@ fn guarded(out: &mut Vec<Case>, group: &str, f: impl FnOnce(&mut Vec<Case>)) {
 
 fn report(cases: &[Case]) -> Value {
     json!({
-        // 3: steps carry `main_minstr` (pm-gate requires it; 2 is legacy).
+        // 3: steps carry `main_minstr` (gs-gate requires it; 2 is legacy).
         "version": 3,
         "frame_budget_ms": FRAME_MS,
         "p95_budget_ms": P95_MS,
@@ -1904,12 +1904,12 @@ fn report(cases: &[Case]) -> Value {
             "hitch_threshold_ms": HITCH_MS,
             "p99_budget_ms": P99_MS,
             "main_slice_budget_ms": MAIN_SLICE_MS,
-            "max_hitches": pacing_allowance("PM_UI_LATENCY_MAX_HITCHES"),
-            "max_main_over_4ms": pacing_allowance("PM_UI_LATENCY_MAX_MAIN_OVER_4MS"),
+            "max_hitches": pacing_allowance("GS_UI_LATENCY_MAX_HITCHES"),
+            "max_main_over_4ms": pacing_allowance("GS_UI_LATENCY_MAX_MAIN_OVER_4MS"),
         },
         "iterations": iterations(),
         "layers": layer_count(),
-        "commit": option_env!("PM_UI_LATENCY_COMMIT"),
+        "commit": option_env!("GS_UI_LATENCY_COMMIT"),
         "cases": cases.iter().map(Case::to_json).collect::<Vec<_>>(),
     })
 }
@@ -1951,33 +1951,33 @@ fn print(cases: &[Case]) {
     }
 }
 
-/// `PM_UI_LATENCY_TELEMETRY=1` (a binary built `--features telemetry`):
+/// `GS_UI_LATENCY_TELEMETRY=1` (a binary built `--features telemetry`):
 /// telemetry runs during the catalogue as in the app, capturing every
 /// command, tool, panel and frame. The bench attaches no library, so
 /// Settings never answers: the worker holds events in memory and nothing
 /// can leave the process (PM-715's "bench with telemetry on").
 fn telemetry_for_the_bench() {
-    if std::env::var_os("PM_UI_LATENCY_TELEMETRY").is_none() {
+    if std::env::var_os("GS_UI_LATENCY_TELEMETRY").is_none() {
         return;
     }
     // SAFETY: set before telemetry starts reading the environment.
-    unsafe { std::env::set_var("PM_TELEMETRY_DEV", "1") };
+    unsafe { std::env::set_var("GS_TELEMETRY_DEV", "1") };
     let profile = tempfile::tempdir().expect("telemetry profile").keep();
-    let mode = pm_telemetry::init(pm_telemetry::Config {
+    let mode = gs_telemetry::init(gs_telemetry::Config {
         profile,
         app_version: "bench".into(),
         build: "bench".into(),
-        bundle_id: Some("com.powermove.native.dev.bench".into()),
+        bundle_id: Some("io.goml.gostudio.native.dev.bench".into()),
         headless: false,
         development: true,
         debug_build: cfg!(debug_assertions),
         displays: (1, 2.),
         metal_bytes: None,
     });
-    assert_eq!(mode, pm_telemetry::Mode::Internal, "build the bench with --features telemetry");
-    assert!(pm_telemetry::enabled() && !pm_telemetry::sharing());
-    pm_telemetry::main_thread::install();
-    gpui_macos::feel::observe(pm_telemetry::frame, pm_telemetry::note_input);
+    assert_eq!(mode, gs_telemetry::Mode::Internal, "build the bench with --features telemetry");
+    assert!(gs_telemetry::enabled() && !gs_telemetry::sharing());
+    gs_telemetry::main_thread::install();
+    gpui_macos::feel::observe(gs_telemetry::frame, gs_telemetry::note_input);
     eprintln!("ui-latency: telemetry on (capturing, nothing leaves)");
 }
 
@@ -2007,11 +2007,11 @@ fn ui_latency_catalogue(cx: &mut TestAppContext) {
         appkit_cases(&mut cases);
     }
     print(&cases);
-    if let Some(path) = std::env::var_os("PM_UI_LATENCY_OUT") {
+    if let Some(path) = std::env::var_os("GS_UI_LATENCY_OUT") {
         let text = serde_json::to_string_pretty(&report(&cases)).unwrap();
-        std::fs::write(&path, text).expect("write PM_UI_LATENCY_OUT");
+        std::fs::write(&path, text).expect("write GS_UI_LATENCY_OUT");
     }
-    if std::env::var("PM_UI_LATENCY_BUDGET").as_deref() == Ok("1") {
+    if std::env::var("GS_UI_LATENCY_BUDGET").as_deref() == Ok("1") {
         let over: Vec<String> = cases
             .iter()
             .filter(|c| c.within_budget() == Some(false))

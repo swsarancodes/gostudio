@@ -1,10 +1,10 @@
-import { isProperty } from 'powermove';
-import type { Layer, PowermoveAPI, TimelineService } from 'powermove';
+import { isProperty } from 'gostudio';
+import type { Layer, GoStudioAPI, TimelineService } from 'gostudio';
 import type { InspectorRuntimeService } from './context';
 
 const integrals = new WeakMap<object, { version: number; step: number; sums: number[] }>();
 
-function sourceTime(api: PowermoveAPI, layer: Layer, time: number): number {
+function sourceTime(api: GoStudioAPI, layer: Layer, time: number): number {
   const content = api.anim.resolveContent(layer, time) as Record<string, any>;
   const durable = layer.d as Record<string, any>;
   const local = time - layer.from;
@@ -27,7 +27,7 @@ function sourceTime(api: PowermoveAPI, layer: Layer, time: number): number {
   return cached.sums[full]! + Number(api.anim.evP(layer, speed, layer.from + full * step + remainder / 2, 'c.speed')) * remainder + Number(content.trim || 0);
 }
 
-export function enableTimeRemap(api: PowermoveAPI, layer: Layer, mode: 'remap' | 'freeze' | 'reverse' = 'remap'): void {
+export function enableTimeRemap(api: GoStudioAPI, layer: Layer, mode: 'remap' | 'freeze' | 'reverse' = 'remap'): void {
   const project = api.project.get();
   const start = sourceTime(api, layer, layer.from);
   const end = sourceTime(api, layer, layer.from + Math.max(0, layer.dur - 1 / project.fps));

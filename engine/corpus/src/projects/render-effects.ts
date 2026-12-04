@@ -1,7 +1,7 @@
 /**
- * Render parity cases for pm-render's effects and transitions
+ * Render parity cases for gs-render's effects and transitions
  * (docs/engine/effects.md): every built-in effect and transition on content
- * pm-render draws (solids and the tested still classes), so the whole
+ * gs-render draws (solids and the tested still classes), so the whole
  * staged path is compared with today's compositor through the app: the
  * layer buffer, the effect passes with today's uniforms, `u_orig`, the
  * composite, transitions in and out, effect stacks, animated enables,

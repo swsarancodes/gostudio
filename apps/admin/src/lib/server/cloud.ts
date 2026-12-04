@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { ApiErrorBody } from '@powermove/registry/wire';
+import { ApiErrorBody } from '@gostudio/registry/wire';
 import type { z } from 'zod';
 
 export class CloudError extends Error {
@@ -14,7 +14,7 @@ export function apiOrigin(event: RequestEvent): string {
   return origin;
 }
 
-/** Calls the Powermove API as the signed-in admin. The browser never talks to the API directly. */
+/** Calls the goStudio API as the signed-in admin. The browser never talks to the API directly. */
 export async function cloud<S extends z.ZodType>(
   event: RequestEvent,
   path: string,

@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-PANIC): parallel tool
+// goStudio notice: modified from upstream fx (patch P-PANIC): parallel tool
 // workers start in their runtime's panic context (core/shared/panic_context.zig).
 const std = @import("std");
 const builtin = @import("builtin");

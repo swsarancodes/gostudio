@@ -1,10 +1,10 @@
 import { redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
-import { Admin, Me } from '@powermove/registry/wire';
+import { Admin, Me } from '@gostudio/registry/wire';
 import { cloud, CloudError } from './cloud';
 
 /* The session token lives in an httpOnly cookie on the admin origin only.
    `__Host-` pins it to this host over HTTPS; plain http://localhost can't use it. */
-const name = (url: URL) => (url.protocol === 'https:' ? '__Host-pm_admin' : 'pm_admin');
+const name = (url: URL) => (url.protocol === 'https:' ? '__Host-gs_admin' : 'gs_admin');
 const secure = (url: URL) => url.protocol === 'https:';
 
 export function readSession(event: RequestEvent): string | null {

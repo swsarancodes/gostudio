@@ -1,6 +1,6 @@
 use super::{controller::*, form::*, kernel, model::*};
 use crate::alert::{Alert, Key};
-use pm_services::ServiceErrorCode;
+use gs_services::ServiceErrorCode;
 use std::{
     collections::{BTreeSet, VecDeque},
     time::Duration,
@@ -221,7 +221,7 @@ fn context_menus_match_spec_and_file_backing_controls_reveal() {
             Some("Move to Trash…")
         ]
     );
-    r.file = Some(std::env::temp_dir().join("Film.pmv"));
+    r.file = Some(std::env::temp_dir().join("Film.gsv"));
     assert!(labels(&r).contains(&Some("Show in Finder")));
     r.trashed = true;
     assert_eq!(
@@ -285,7 +285,7 @@ fn delete_is_critical_archival_copy_and_cancel_is_default() {
     assert_eq!(prompt.message, "Delete “Unused” forever?");
     assert_eq!(
         prompt.informative,
-        "The project is archived in Powermove’s storage and can’t be opened from Home again."
+        "The project is archived in goStudio’s storage and can’t be opened from Home again."
     );
     assert_eq!(prompt.labels(), ["Cancel", "Delete Forever"]);
     assert!(prompt.buttons[0].default);
@@ -357,7 +357,7 @@ fn new_project_defaults_current_format_and_uniqued_untitled_name() {
 #[test]
 fn preset_copy_dimensions_and_manual_edits_switch_to_custom() {
     assert_eq!(
-        pm_builtins::RESOLUTIONS.map(|p| p.0),
+        gs_builtins::RESOLUTIONS.map(|p| p.0),
         [
             "4K UHD · 3840×2160",
             "HD 1080p · 1920×1080",
@@ -368,7 +368,7 @@ fn preset_copy_dimensions_and_manual_edits_switch_to_custom() {
         ]
     );
     let mut f = NewProjectForm::new("owner".into(), None, &format(), &[]);
-    for (index, (_, w, h)) in pm_builtins::RESOLUTIONS.iter().enumerate() {
+    for (index, (_, w, h)) in gs_builtins::RESOLUTIONS.iter().enumerate() {
         f.choose_preset(Some(index)).unwrap();
         assert_eq!(f.width, w.to_string());
         assert_eq!(f.height, h.to_string());
@@ -480,7 +480,7 @@ fn service_errors_use_spec_sentences_and_never_show_diagnostics() {
     let cases = [
         (
             ServiceErrorCode::Offline,
-            "Powermove can’t connect.",
+            "goStudio can’t connect.",
             "Check your internet connection and try again.",
         ),
         (
@@ -495,7 +495,7 @@ fn service_errors_use_spec_sentences_and_never_show_diagnostics() {
         ),
         (
             ServiceErrorCode::InvalidProject,
-            "“Launch Film” can’t be opened because it isn’t a Powermove project.",
+            "“Launch Film” can’t be opened because it isn’t a goStudio project.",
             "",
         ),
         (
@@ -586,17 +586,17 @@ fn kernel_failure_keeps_a_diagnostic_behind_the_existing_error_alert() {
 
 fn service() -> (
     tempfile::TempDir,
-    pm_kernel::KernelActor,
+    gs_kernel::KernelActor,
     kernel::KernelLibrary,
 ) {
     let dir = tempfile::tempdir().unwrap();
     let profile = dir.path().canonicalize().unwrap();
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let reply = actor
         .handle()
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: profile.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait()
@@ -604,7 +604,7 @@ fn service() -> (
         .unwrap();
     assert!(matches!(
         reply,
-        pm_kernel::session::ShellReply::Library(pm_kernel::locks::OpenDecision::Writable)
+        gs_kernel::session::ShellReply::Library(gs_kernel::locks::OpenDecision::Writable)
     ));
     let service = kernel::KernelLibrary {
         kernel: actor.handle(),
@@ -612,8 +612,8 @@ fn service() -> (
     };
     (dir, actor, service)
 }
-fn create_real(service: &mut kernel::KernelLibrary) -> pm_kernel::session::SessionHandle {
-    let Outcome::Opened(pm_kernel::session::ShellReply::Opened { session, .. }) = service
+fn create_real(service: &mut kernel::KernelLibrary) -> gs_kernel::session::SessionHandle {
+    let Outcome::Opened(gs_kernel::session::ShellReply::Opened { session, .. }) = service
         .execute(Command::Create(NewProject {
             name: "Launch Film".into(),
             format: format(),
@@ -669,7 +669,7 @@ fn real_kernel_trash_restore_keeps_document_bytes_and_archive_refuses_safely() {
     ));
     service
         .kernel
-        .shell(pm_kernel::session::ShellCall::Close(session.clone()))
+        .shell(gs_kernel::session::ShellCall::Close(session.clone()))
         .wait()
         .unwrap()
         .unwrap();
@@ -705,7 +705,7 @@ fn real_kernel_renames_a_closed_project_and_a_fresh_duplicate_without_opening_th
     let session = create_real(&mut service);
     service
         .kernel
-        .shell(pm_kernel::session::ShellCall::Close(session.clone()))
+        .shell(gs_kernel::session::ShellCall::Close(session.clone()))
         .wait()
         .unwrap()
         .unwrap();
@@ -831,20 +831,20 @@ fn real_kernel_rejects_invalid_colour_and_preserves_fractional_rate_and_backgrou
         output: ProjectOutput::Sdr,
         mastering_peak: DEFAULT_MASTERING_PEAK,
     };
-    let Outcome::Opened(pm_kernel::session::ShellReply::Opened { session, .. }) =
+    let Outcome::Opened(gs_kernel::session::ShellReply::Opened { session, .. }) =
         service.execute(Command::Create(input.clone())).unwrap()
     else {
         panic!("opened");
     };
     let published = service.kernel.published(&session.project).unwrap();
     let value =
-        pm_model::canonical::realize_project(published.snapshot.document.to_value().unwrap());
+        gs_model::canonical::realize_project(published.snapshot.document.to_value().unwrap());
     assert_eq!(
-        value.get("fps").and_then(pm_model::Value::as_f64),
+        value.get("fps").and_then(gs_model::Value::as_f64),
         Some(30000.0 / 1001.0)
     );
     assert_eq!(
-        value.get("bg").and_then(pm_model::Value::as_str),
+        value.get("bg").and_then(gs_model::Value::as_str),
         Some("#AaBbCcDD")
     );
     input.format.background = "invalid".into();
@@ -859,14 +859,14 @@ fn real_kernel_open_hands_a_closed_project_to_the_editor() {
     let session = create_real(&mut service);
     service
         .kernel
-        .shell(pm_kernel::session::ShellCall::Close(session.clone()))
+        .shell(gs_kernel::session::ShellCall::Close(session.clone()))
         .wait()
         .unwrap()
         .unwrap();
     let result = service
         .execute(Command::Open(session.project.clone()))
         .unwrap();
-    let Outcome::Opened(pm_kernel::session::ShellReply::Opened {
+    let Outcome::Opened(gs_kernel::session::ShellReply::Opened {
         session: opened, ..
     }) = result
     else {
@@ -1060,15 +1060,15 @@ fn card_facts_read_as_v1_date_file_and_size() {
     let mut r = row("a", "Launch Film", false);
     r.modified_ms = Some(now - 3 * MIN);
     assert_eq!(r.facts(now), "Edited 3 min ago · 1920×1080");
-    r.file = Some(std::path::PathBuf::from("/tmp/Launch Film.pmv"));
+    r.file = Some(std::path::PathBuf::from("/tmp/Launch Film.gsv"));
     assert_eq!(
         r.facts(now),
-        "Edited 3 min ago · Launch Film.pmv · 1920×1080"
+        "Edited 3 min ago · Launch Film.gsv · 1920×1080"
     );
     r.edited = true;
     assert_eq!(
         r.facts(now),
-        "Edited 3 min ago · Unsaved changes · Launch Film.pmv · 1920×1080"
+        "Edited 3 min ago · Unsaved changes · Launch Film.gsv · 1920×1080"
     );
     r.summary.as_mut().unwrap().width = Some(0);
     r.file = None;
@@ -1125,7 +1125,7 @@ fn sort_by_name_ignores_case_and_recent_puts_newest_first() {
 }
 #[test]
 fn open_in_new_window_asks_for_a_window_of_its_own() {
-    use pm_kernel::{locks::OpenDecision, session::ShellReply};
+    use gs_kernel::{locks::OpenDecision, session::ShellReply};
     for (action, new_window) in [(MenuAction::Open, false), (MenuAction::OpenNewWindow, true)] {
         let mut c = ready();
         c.menu("b", action).unwrap();
@@ -1179,7 +1179,7 @@ fn an_untitled_project_in_a_file_is_titled_by_the_file() {
     let mut r = row("a", "Untitled 2", false);
     r.modified_ms = Some(now - 3 * MIN);
     assert_eq!(r.title(), "Untitled 2");
-    r.file = Some(std::path::PathBuf::from("/tmp/Labels U3.pmv"));
+    r.file = Some(std::path::PathBuf::from("/tmp/Labels U3.gsv"));
     assert_eq!(r.title(), "Labels U3");
     // The file is in the title, so the facts do not repeat it.
     assert_eq!(r.facts(now), "Edited 3 min ago · 1920×1080");
@@ -1193,7 +1193,7 @@ fn an_untitled_project_in_a_file_is_titled_by_the_file() {
 }
 #[test]
 fn a_new_project_opens_under_the_name_typed_in_its_sheet() {
-    use pm_kernel::{locks::OpenDecision, session::ShellReply};
+    use gs_kernel::{locks::OpenDecision, session::ShellReply};
     let mut c = ready();
     c.begin_new("owner".into(), None, &format()).unwrap();
     c.form.as_mut().unwrap().name = "Launch Film".into();
@@ -1247,21 +1247,21 @@ fn new_project_creates_with_the_picked_output() {
         f.choose_output(index, 2).unwrap();
         let values = f.values().unwrap();
         assert_eq!((values.output, values.mastering_peak), (output, 2000));
-        let Outcome::Opened(pm_kernel::session::ShellReply::Opened { session, .. }) =
+        let Outcome::Opened(gs_kernel::session::ShellReply::Opened { session, .. }) =
             service.execute(Command::Create(values)).unwrap()
         else {
             panic!("opened");
         };
         let published = service.kernel.published(&session.project).unwrap();
         let root = published.snapshot.document.root().unwrap();
-        assert_eq!(pm_kernel::model::project_output(root), output);
+        assert_eq!(gs_kernel::model::project_output(root), output);
         let value =
-            pm_model::canonical::realize_project(published.snapshot.document.to_value().unwrap());
+            gs_model::canonical::realize_project(published.snapshot.document.to_value().unwrap());
         let peak = value
             .get("color")
             .and_then(|c| c.get("masteringPeak"))
-            .and_then(pm_model::Value::as_f64);
-        let depth = value.get("colorDepth").and_then(pm_model::Value::as_f64);
+            .and_then(gs_model::Value::as_f64);
+        let depth = value.get("colorDepth").and_then(gs_model::Value::as_f64);
         if output.hdr() {
             assert_eq!((peak, depth), (Some(2000.), Some(32.)));
         } else {

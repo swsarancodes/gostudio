@@ -3,10 +3,10 @@
   import { visualDrag } from './visual-drag';
   import { doc } from '../state/document.svelte';
   import { controlTime } from '../state/transport.svelte';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
   import type { FillStop } from './control-utils';
   let { api, get, edit, label = 'Gradient', selected = '', onSelect, midpoint, midpointEdit }:
-    { api: PowermoveAPI; get: () => FillStop[]; edit?: EditBinding; label?: string; selected?: string; onSelect?: (id:string)=>void; midpoint?: ()=>number; midpointEdit?: EditBinding } = $props();
+    { api: GoStudioAPI; get: () => FillStop[]; edit?: EditBinding; label?: string; selected?: string; onSelect?: (id:string)=>void; midpoint?: ()=>number; midpointEdit?: EditBinding } = $props();
   const stops = $derived((doc.tick.values, doc.proj, controlTime(), get()));
   const middle = $derived((doc.tick.values, doc.proj, controlTime(), midpoint?.() ?? 50));
   const background = $derived(`linear-gradient(90deg,${midpoint && stops.length===2 ? `${stops[0]!.color} 0%,${middle}%,${stops[1]!.color} 100%` : [...stops].sort((a,b)=>a.position-b.position).map(stop=>`${stop.color} ${stop.position}%`).join(',')})`);

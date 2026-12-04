@@ -1,5 +1,5 @@
 [package]
-name = "pm-runtime-v8"
+name = "gs-runtime-v8"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
@@ -9,8 +9,8 @@ publish = false
 macos-sandbox = ["v8/v8_enable_sandbox"]
 
 [dependencies]
-pm-perf = { path = "../../../../engine/crates/pm-perf" }
-pm-memory = { path = "../../../../engine/crates/pm-memory" }
+gs-perf = { path = "../../../../engine/crates/gs-perf" }
+gs-memory = { path = "../../../../engine/crates/gs-memory" }
 v8 = "=152.2.0"
 serde_json = "=1.0.150"
 sha2 = "=0.10.9"

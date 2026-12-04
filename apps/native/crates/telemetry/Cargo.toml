@@ -1,5 +1,5 @@
 [package]
-name = "pm-telemetry"
+name = "gs-telemetry"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

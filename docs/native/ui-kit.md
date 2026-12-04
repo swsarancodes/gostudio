@@ -41,29 +41,29 @@ Rust tests. No old control, extension, profile or built-in panel is removed.
 The new JSX entry is `apps/native/js/v4/src/components/index.ts`. It intentionally
 lives entirely inside this lane's owned directory. Existing `src/ui.ts`, package
 exports and compiler aliases are **unchanged**: the owning API/compiler lane must
-route `powermove/ui` to this entry, reconcile its compatible aliases and preserve
+route `gostudio/ui` to this entry, reconcile its compatible aliases and preserve
 the other existing exports. Until then, source-level consumers can import this
-entry directly. JSX still uses the existing `powermove-v4` adapter and six atomic
+entry directly. JSX still uses the existing `gostudio-v4` adapter and six atomic
 ops, without browser layout/style queries.
 
-`pm_surface::kit::Panel::prepare` runs on a worker with an accepted `Arc<Surface>`,
-current `pm_design::Tokens`, logical-point layout rectangles, focus and system
+`gs_surface::kit::Panel::prepare` runs on a worker with an accepted `Arc<Surface>`,
+current `gs_design::Tokens`, logical-point layout rectangles, focus and system
 glass availability. It resolves recipes, produces a complete AccessKit tree and
 returns diagnostics without changing authored data. `PanelHost::enqueue` is the
 nonblocking publication seam; `InspectPanelHost` is the Linux double. The real
 AppKit/GPUI adapter remains outside the owned paths. The host consumes semantic
-`data-pm-component` and `data-pm-slot` markers; these do not implement a CSS engine.
+`data-gs-component` and `data-gs-slot` markers; these do not implement a CSS engine.
 `InspectorRow.value_column` applies to the value slot, never to the full row.
 
 The adapter must use system controls first, give the label slot remaining width,
 keep field visuals separate from their padded hit rectangles, tint native focus
 with the app accent, and draw custom focus with the recipe's focus token. Glyph
-sizes use symbol tokens; fonts use `pm_design::TEXT_FONT`. Recipes expose neutral
+sizes use symbol tokens; fonts use `gs_design::TEXT_FONT`. Recipes expose neutral
 selection and hover colours and separate solid content from floating frame
 materials. A toolbar host owns its material once; it must not stack a second
 glass surface for each item. Accessibility notifications rebuild tokens and
 republish recipes: contrast colours/borders, solid transparency fallback, and
-reduced-motion cross-fades all come from pm-design.
+reduced-motion cross-fades all come from gs-design.
 
 Every descendant reaches `accessibility_tree`; labels resolve directly or through
 row IDs. Numeric values include units, native text observations are preserved,
@@ -137,11 +137,11 @@ also mounts without process, Buffer, window, document or Chromium.
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove/apps/native
-cargo test --locked -p pm-surface
+cd /workspace/gostudio/apps/native
+cargo test --locked -p gs-surface
 # The merged workspace lock resolves on Linux; standalone uses the same sources.
-cargo test --locked --manifest-path crates/surface/standalone/Cargo.toml -p pm-surface
-cargo clippy --locked --manifest-path crates/surface/standalone/Cargo.toml -p pm-surface --all-targets -- -D warnings
+cargo test --locked --manifest-path crates/surface/standalone/Cargo.toml -p gs-surface
+cargo clippy --locked --manifest-path crates/surface/standalone/Cargo.toml -p gs-surface --all-targets -- -D warnings
 cargo fmt --manifest-path crates/surface/standalone/Cargo.toml --check
 cargo build --locked --manifest-path crates/surface/standalone/Cargo.toml --examples
 cd js/v4
@@ -152,10 +152,10 @@ bun run format
 bun run build
 ```
 
-Linux result (2026-11-01): **73 pm-surface tests** (35 existing + 38 kit),
+Linux result (2026-11-01): **73 gs-surface tests** (35 existing + 38 kit),
 **81 Bun tests** (55 existing + 26 kit), no skipped tests; strict all-target
 Clippy, rustfmt, TypeScript, Prettier and browser builds pass. The unchanged
-**9 pm-design tests** pass in a disposable minimal workspace copy with the same
+**9 gs-design tests** pass in a disposable minimal workspace copy with the same
 design sources, token table, snapshot and theme target file. The requested shared
 workspace command stops at locked resolution; its unowned Cargo.lock remains
 unchanged. These counts do not establish native rendering or visual acceptance.
@@ -164,9 +164,9 @@ unchanged. These counts do not establish native rendering or visual acceptance.
 
 | Decision | Selecting rule |
 |---|---|
-| Consume pm-design; use system-owned/unspecified geometry where the spec has no value | Design ownership; N1: no lane-invented visual defaults |
+| Consume gs-design; use system-owned/unspecified geometry where the spec has no value | Design ownership; N1: no lane-invented visual defaults |
 | Keep diagnostics non-destructive and all previous UI/compatibility paths | N4/N6 and prune rule: no existing consumer has retired |
-| Separate accepted surface, worker recipe publication and native action queue | N7/N8; pm-kernel single writer: headless ID inspection/drive without UI-thread JS waits |
+| Separate accepted surface, worker recipe publication and native action queue | N7/N8; gs-kernel single writer: headless ID inspection/drive without UI-thread JS waits |
 | Follow tagged NumField's `dx - dy` and three-decimal drag rounding, correcting the scaffold's dominant-axis calculation | N3 and W073 B550/B580: exact authored two-axis behavior; diagonal cancellation is tested |
 | Evaluate a typed relative arithmetic draft before stepping it | N3 and quirk policy: arithmetic intent wins over legacy parseFloat prefix truncation; typing and scrub clamping remain distinct |
 | Validate actual hit geometry as well as token references; expose all descendants to AccessKit | N1/N2/N7: a token annotation alone does not prove usable targets or accessibility |
@@ -283,25 +283,25 @@ No event is captured while the rest/modifier gate is closed.
 
 ### Design-token dependency and neutral placeholders
 
-**Update (design lead, 2026-11-01, `feat/na-design-fix-kit2`):** pm-design now
+**Update (design lead, 2026-11-01, `feat/na-design-fix-kit2`):** gs-design now
 carries every panels/README §6 token (metrics, `motion.wheel_rest`,
 `motion.overlay_idle`, `colors.media_badge` + `metrics.media_badge_opacity`,
 light `colors.viewer` `#E4E4E4`), so `DesignTokenTable::from_design` resolves
 them and the missing-token path is exercised with an older host table. The
 paragraphs below describe the lane's state before that.
 
-At this lane's base, the pm-design struct/table does **not** yet contain the
+At this lane's base, the gs-design struct/table does **not** yet contain the
 README §6 additions. That crate and its token snapshot are outside this lane's
 owned paths. No production token values were duplicated into the kit.
 `DesignTokenTable::from_design` resolves available names;
 `prepare_with_token_table`/`prepare_with_palettes` accept a newer, host-owned
-pm-design serialization. New recipes expose unresolved names and
+gs-design serialization. New recipes expose unresolved names and
 `missingDesignToken` diagnostics instead of substituting geometry. NumericWheel
 and overlay timing refuse construction without their token. Synthetic test
 values exercise the exact specified 0.5-second rest, 16-point indentation and
 other approved measurements; they are not runtime defaults.
 
-**Required from the pm-design lane:** `motion.wheel_rest`, `metrics.tree_indent`,
+**Required from the gs-design lane:** `motion.wheel_rest`, `metrics.tree_indent`,
 `metrics.group_radius`, `metrics.form_row`, `metrics.gizmo_handle`,
 `metrics.gizmo_keyline`, `metrics.rotation_stem`, `metrics.anchor_mark`,
 `metrics.tangent_end`, `metrics.checker`, `motion.overlay_idle`; the containing
@@ -323,7 +323,7 @@ dependency, not a missing design spec. New `DESIGN-TODO(opus)` items: **none**.
 - Strengthen contrast, preserve active dark-theme patches, suppress accidental
   wheel edits while scrolling, and test failed queues/cancellation: N1/N2/N4.
 
-Linux validation: **129 pm-surface tests**, **242 Bun tests**, **28 snapshots**;
+Linux validation: **129 gs-surface tests**, **242 Bun tests**, **28 snapshots**;
 no skipped tests. New part-2 coverage includes 34 Rust tests and 16 Bun tests with
 10 wire snapshots. All JSX snapshots replay through the real Rust surface/panel
 validator; Rust tests assert AX roles/actions/redaction, token resolution,
@@ -333,10 +333,10 @@ was added, so neither Cargo lockfile needs a change. Commands:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove/apps/native
-cargo test --locked -p pm-surface
-cargo clippy --locked -p pm-surface --all-targets -- -D warnings
-cargo fmt -p pm-surface --check
+cd /workspace/gostudio/apps/native
+cargo test --locked -p gs-surface
+cargo clippy --locked -p gs-surface --all-targets -- -D warnings
+cargo fmt -p gs-surface --check
 cd js/v4
 bun install --frozen-lockfile
 bun test

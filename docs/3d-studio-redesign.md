@@ -1,4 +1,4 @@
-# 3D, redesigned: Powermove Studio
+# 3D, redesigned: goStudio Studio
 
 Status: proposal, 2026-10-29. Nothing here is built yet.
 
@@ -18,7 +18,7 @@ Three renderers draw the same scene:
 |---|---|---|
 | three.js r180 (WebGL, in the editor page) | Draft shading while you work | Looks like a game preview, not a product shot. It runs on the UI thread. Each material compiles its own shader, so a first frame can stall (196 ms cold in the native port). |
 | Blender 4.5 (separate process: EEVEE / Cycles) | Material Preview, Rendered, export | Slow (seconds per still frame). It is an extra install. Moving anything drops you back to draft. What you drag is not what you get. |
-| Native `pm-render` scene3d pass (wgpu/Metal, Rust) | The new engine's copy of three.js | It rebuilds three.js output to within a 1-code-value bar (bit-exact for programs and uniforms). That is good for migration, but it locks the new engine into three.js's 2014-era lighting model. |
+| Native `gs-render` scene3d pass (wgpu/Metal, Rust) | The new engine's copy of three.js | It rebuilds three.js output to within a 1-code-value bar (bit-exact for programs and uniforms). That is good for migration, but it locks the new engine into three.js's 2014-era lighting model. |
 
 The Blender branch fixed most of the **interaction** model: 3D layers are
 ordinary timeline layers, 2D and 3D share one space and one camera, and the
@@ -34,7 +34,7 @@ What still fails the brief (powerful, extremely fast, intuitive, realistic):
    set light positions with xyz numbers and keep two shading modes in their
    heads. Professional material work means editing a node graph.
 4. **The engine has no specialty.** three.js, EEVEE and Cycles are built for
-   any scene. Powermove's 3D is almost always *a few hero objects in a
+   any scene. goStudio's 3D is almost always *a few hero objects in a
    studio with a moving camera*, and nothing takes advantage of that.
 
 ## 2. The idea in one sentence
@@ -60,7 +60,7 @@ open worlds, crowds or terrain.
 
 The benchmark is Apple's "The new iPad mini: Thinner. Lighter.
 Ultraportable." (youtube.com/watch?v=3pQYJ_Um7YI, published 2026-10-26).
-The goal is that a film like it can be made **entirely in Powermove**.
+The goal is that a film like it can be made **entirely in goStudio**.
 
 ### What the film actually is
 
@@ -79,7 +79,7 @@ Rough share of screen time:
 | ~35% | **Kinetic type** on the flat background | Word-by-word reveals with blur and fade; key words in a blue-to-purple gradient; a handwritten wordmark that writes on; a hand-drawn underline that writes on; a line that shrinks and settles; legal fine print |
 | ~17% | **Graphic effects** | A radial light-streak burst out of the wallpaper; animated rainbow-gradient type on black; embossed metal chip lettering under a moving light; a chip with an iridescent glow that blurs away; a light-leak flash; a glowing orb, and a glowing pill where text types in with a caret |
 
-### What that means for Powermove
+### What that means for goStudio
 
 1. **The 3D is exactly the narrow product case.** It is one device on a clean
    background with soft studio light and a faint contact shadow, plus the
@@ -110,7 +110,7 @@ Rough share of screen time:
    composite a hand plate (footage or a still with a matte) and parent the
    3D device to it, with a shadow and contact pass. A CG hand is out of
    scope.
-5. **Kinetic type is a third of the film**, and it is 2D. Powermove's text
+5. **Kinetic type is a third of the film**, and it is 2D. goStudio's text
    animators (stagger, blur, opacity, offset) and stroke trim cover most of
    it. Check and fill these gaps:
    - gradient fill on single words;
@@ -130,12 +130,12 @@ Rough share of screen time:
 
 ### Acceptance test
 
-Rebuild this 59-second film in Powermove, shot for shot:
+Rebuild this 59-second film in goStudio, shot for shot:
 
 - a CAD-quality tablet model and a Pencil;
 - screen recordings and videos for the screen;
 - one hand plate;
-- type and effects made in Powermove.
+- type and effects made in goStudio.
 
 Include it in the corpus (4.6) and make it the Phase 3 gate. Judge the
 rebuild side by side with the reference.
@@ -277,7 +277,7 @@ what the export will show.
 
 ---
 
-## 4. The engine: `pm-studio`
+## 4. The engine: `gs-studio`
 
 ### 4.1 Where it lives
 
@@ -290,16 +290,16 @@ The 3D system on `main` and the Blender branch never shipped, so Studio
 - **Retired:** the three.js renderer in the editor, Blender as a renderer
   (EEVEE/Cycles previews and export), and the native engine's
   three.js-parity `scene3d/` pass. Pieces that are still useful move over:
-  - `pm-geom3d`: primitives, lathe, extrude, OBJ.
+  - `gs-geom3d`: primitives, lathe, extrude, OBJ.
   - Layer ordering and depth sets.
   - The depth and id surface.
-- **Where the code goes:** `engine/crates/pm-render/src/studio/`, plus a
-  `pm-studio` crate for scene prep. The same Rust code serves the viewer,
+- **Where the code goes:** `engine/crates/gs-render/src/studio/`, plus a
+  `gs-studio` crate for scene prep. The same Rust code serves the viewer,
   export and agent frames.
 - **No Blender, anywhere.** Blender is not used to render, model or import:
   - The procedural recipes (Rocket, Staircase, 3D Text) and their modifiers
     (Bevel, Array, Mirror, Subdivision, Solidify) are rebuilt in Rust next
-    to `pm-geom3d`'s lathe and extrude. They run instantly, with no install.
+    to `gs-geom3d`'s lathe and extrude. They run instantly, with no install.
   - Models come in as glTF/GLB, OBJ and USD (STEP for CAD in Phase 4).
     `.blend` files are not supported; Blender users export glTF, which
     Blender does natively.
@@ -307,13 +307,13 @@ The 3D system on `main` and the Blender branch never shipped, so Studio
     material (4.3).
   - Retired along with it: the Blender worker and IPC, the Blender schema
     and shader-node whitelist, Blender render surfaces, and the native
-    engine's `pm-blender` crate and RFC 11.
+    engine's `gs-blender` crate and RFC 11.
 - **Language and API:** Rust, wgpu, WGSL shaders, using the
-  `pm-gpu`/`pm-cache`/`pm-media` crates that already exist.
+  `gs-gpu`/`gs-cache`/`gs-media` crates that already exist.
 
 ### 4.1a Platforms and the GPUI rewrite
 
-Powermove ships on macOS only. Studio is built for the Mac first, but in a
+goStudio ships on macOS only. Studio is built for the Mac first, but in a
 way that keeps a Windows port cheap and lets it move from today's Electron
 shell to the planned GPUI interface without changes.
 
@@ -334,7 +334,7 @@ shell to the planned GPUI interface without changes.
 
   | Platform | Mechanism | Shown by |
   |---|---|---|
-  | macOS | IOSurface (already used by `pm-gpu`'s `bridge_out`) | Electron today; a GPUI surface element later |
+  | macOS | IOSurface (already used by `gs-gpu`'s `bridge_out`) | Electron today; a GPUI surface element later |
   | Windows | DXGI shared texture handle | GPUI's DirectX renderer |
 
 - **Platform-specific code is fenced off.** Everything goes through wgpu
@@ -353,7 +353,7 @@ shell to the planned GPUI interface without changes.
 
 ### 4.1b No web build
 
-Web animation export was removed from Powermove (2026-10-29), so Studio needs
+Web animation export was removed from goStudio (2026-10-29), so Studio needs
 no browser or WebAssembly build. Every output (viewer, video, image
 sequence, agent frames) goes through the native engine.
 
@@ -404,7 +404,7 @@ Each item below is aimed at product photography:
   - Hero-wavelength spectral sampling in Refine and Final handles dispersion
     and colored glass.
   - Output goes through **Khronos PBR Neutral** (true product color) or
-    **AgX** (filmic) into Powermove's existing color and HDR pipeline.
+    **AgX** (filmic) into goStudio's existing color and HDR pipeline.
 
 ### 4.3a Reflections
 
@@ -453,7 +453,7 @@ These assumptions only hold because the scene is a bounded studio stage
 (section 2's scene budget). A general engine can't make them.
 
 1. **Precompute per model, once, in the background**, cached on disk by
-   content hash (`pm-cache`). Each model is usable immediately and gets better
+   content hash (`gs-cache`). Each model is usable immediately and gets better
    as the steps finish:
    - A BVH (the ray-tracing acceleration structure) per model. A two-level
      scene BVH places the models; with tens of objects it is rebuilt every
@@ -484,7 +484,7 @@ These assumptions only hold because the scene is a bounded studio stage
 6. **Gizmos never wait for the renderer.** Selection, handles and the
    highlight-painting preview are drawn by the UI immediately. The render
    catches up a frame later, so interaction always feels instant.
-7. **Unchanged means not redrawn.** Content keys (already in `pm-render`) let
+7. **Unchanged means not redrawn.** Content keys (already in `gs-render`) let
    playback reuse a rendered 3D layer whenever its inputs did not change.
 8. **Hardware ray tracing when available** (Metal on M3 and newer, or ray
    query through wgpu). Otherwise a compute-shader BVH walk, which stays fast
@@ -546,9 +546,9 @@ not.
 | Phase | What | Gate |
 |---|---|---|
 | **0. Spike** | Standalone Rust binary: the bottle, headphones and Chrome room scenes, Studio rig, Live + Refine on a base M1 Air | 60 fps Live at 1080p with ray-traced reflections; Refine clean ≤ 2 s; side-by-side with the PBRT reference that a designer can't reliably tell apart |
-| **1. Engine core** | `pm-render/src/studio/`: OpenPBR materials, area lights, reflections, set, camera, color; recipes and modifiers in Rust; Blender code deleted; viewer via the existing bridge | Corpus within the quality bar against the PBRT reference; base-machine gates hold inside the app |
+| **1. Engine core** | `gs-render/src/studio/`: OpenPBR materials, area lights, reflections, set, camera, color; recipes and modifiers in Rust; Blender code deleted; viewer via the existing bridge | Corpus within the quality bar against the PBRT reference; base-machine gates hold inside the app |
 | **2. Studio UX** | Auto-studio on import, highlight painting, material shelf, Shots, no Draft/Rendered switch, agent ops | Usability: a first-time user gets a publishable shot in < 5 minutes unaided |
-| **3. Final output** | Export through Final tier, motion blur, DOF, denoise, temporal stability; live screen compositions; instances and variants | Export parity with viewer when paused; no flicker in the corpus turntables; the 2a reference film rebuilt shot for shot in Powermove |
+| **3. Final output** | Export through Final tier, motion blur, DOF, denoise, temporal stability; live screen compositions; instances and variants | Export parity with viewer when paused; no flicker in the corpus turntables; the 2a reference film rebuilt shot for shot in goStudio |
 | **4. Hard materials** | Glass dispersion, caustics on the floor, subsurface, exploded views, CAD (STEP) import, Gaussian-splat products | Per-feature gates |
 
 ## 6. Risks and open questions
@@ -558,7 +558,7 @@ not.
   Final only, with a guided or photon-cache path in Phase 4.
 - **Denoised animation can shimmer.** Final needs enough samples or temporal
   denoising. Measure it on the corpus turntables early.
-- **Only one GPU backend is turned on today.** `pm-gpu` enables wgpu's Metal
+- **Only one GPU backend is turned on today.** `gs-gpu` enables wgpu's Metal
   backend only. A future Windows build needs the DX12/Vulkan backends, DXGI
   output (section 4.1a) and testing on low-end PC GPUs.
 - **Native engine readiness.** The Phase 2 gate failed on latency and cadence

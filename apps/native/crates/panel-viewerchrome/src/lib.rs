@@ -10,12 +10,12 @@ pub mod v4;
 
 pub use geometry::*;
 pub use inspection::*;
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, CompCommand, KernelHandle, Published, QueryMirror, Request,
     SelectionCall, Snapshot, WriteBody, model,
     state::{StateOp, StateTransaction, UiState},
 };
-use pm_model::{Node, NodeKind, Value};
+use gs_model::{Node, NodeKind, Value};
 pub use source::*;
 pub use state::*;
 use std::sync::Arc;
@@ -26,7 +26,7 @@ pub enum Error {
     Invalid(&'static str),
     Closed,
     Stale,
-    Query(pm_kernel::QueryError),
+    Query(gs_kernel::QueryError),
     Unsupported(String),
 }
 impl std::fmt::Display for Error {
@@ -49,14 +49,14 @@ pub struct Stamp {
     pub document: u64,
     pub revision: u64,
     pub state_revision: u64,
-    pub selection: pm_kernel::Selection,
+    pub selection: gs_kernel::Selection,
 }
 #[derive(Clone, Debug)]
 pub struct ViewModel {
     pub stamp: Stamp,
     pub chrome: Chrome,
     pub transport: Transport,
-    pub selection: pm_kernel::Selection,
+    pub selection: gs_kernel::Selection,
     pub composition: Option<String>,
     pub size: Size,
     ui: UiState,
@@ -424,7 +424,7 @@ impl ViewModel {
                         }
                         let root = self.snapshot.root().ok_or(Error::Closed)?;
                         let layers =
-                            pm_kernel::model::list_layers(root, self.composition.as_deref());
+                            gs_kernel::model::list_layers(root, self.composition.as_deref());
                         if !layers.iter().any(|l| l.id == id && l.kind == "group") {
                             return Err(Error::Invalid("group id"));
                         }
@@ -531,7 +531,7 @@ impl ViewModel {
                 point.x,
                 point.y,
                 self.transport.time,
-                &pm_kernel::PickOptions {
+                &gs_kernel::PickOptions {
                     include_locked: context_menu,
                     focus_group: self
                         .ui
@@ -774,8 +774,8 @@ pub struct Controller {
     project: String,
 }
 pub enum Submission {
-    State(pm_kernel::Pending<Result<pm_kernel::state::StateAck, pm_kernel::KernelFailure>>),
-    Document(pm_kernel::Pending<Result<pm_kernel::Ack, pm_kernel::KernelFailure>>),
+    State(gs_kernel::Pending<Result<gs_kernel::state::StateAck, gs_kernel::KernelFailure>>),
+    Document(gs_kernel::Pending<Result<gs_kernel::Ack, gs_kernel::KernelFailure>>),
     Enqueued,
 }
 impl Controller {

@@ -1,4 +1,4 @@
-//! Powermove P-CHILD: an app's transient and panel windows (popovers, the
+//! goStudio P-CHILD: an app's transient and panel windows (popovers, the
 //! command palette and field menu, the Agent window) belong to their app.
 //! They sit at the normal level, above their own editor window as its child
 //! window and nowhere else, never on every Space, and hide whenever the app
@@ -110,7 +110,7 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-/// Whether the person hid the app (Hide Powermove, or another app's Hide
+/// Whether the person hid the app (Hide goStudio, or another app's Hide
 /// Others). Ordering any of its windows in then (`orderFront`, `orderBack`,
 /// a tab group's selection) unhides the whole app: its windows come back over
 /// whatever the person moved on to, unasked (PM-401).
@@ -201,7 +201,7 @@ fn observe_activation() {
     });
 }
 
-/// A development build launched for a review (`PM_NATIVE_REVIEW_OPEN`)
+/// A development build launched for a review (`GS_NATIVE_REVIEW_OPEN`)
 /// stands a child window just above its own parent while the app is in the
 /// background, so a capture can see it. It is ordered relative to its
 /// parent, never front, so it cannot come above another app's window.
@@ -211,7 +211,7 @@ pub fn review_show(window: &NSWindow, parent: &NSWindow) {
         return;
     };
     if NSApplication::sharedApplication(mtm).isActive()
-        || std::env::var_os("PM_NATIVE_REVIEW_OPEN").is_none()
+        || std::env::var_os("GS_NATIVE_REVIEW_OPEN").is_none()
     {
         return;
     }
@@ -341,7 +341,7 @@ pub fn sheet(
 ) -> bool {
     #[cfg(debug_assertions)]
     if would_hold() {
-        eprintln!("powermove: a sheet waits for the app to become active (lane launch)");
+        eprintln!("gostudio: a sheet waits for the app to become active (lane launch)");
         held::push(parent, sheet, Box::new(begin), Box::new(cancel));
         return false;
     }

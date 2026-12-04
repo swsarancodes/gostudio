@@ -5,7 +5,7 @@
 //! beyond the reader it is handed. Tool selection, history checks, and limits
 //! follow the Chat Completions codec (`chat_completions_protocol.zig`).
 //!
-//! Powermove notice: modified from upstream fx (patch P-HOST-MESSAGES): a reply
+//! goStudio notice: modified from upstream fx (patch P-HOST-MESSAGES): a reply
 //! that says it finished with a block still open, or with unsigned thinking,
 //! fails instead of completing, so no half-sent tool call runs.
 const std = @import("std");
@@ -902,7 +902,7 @@ const Reducer = struct {
         }
         const stop = self.stop orelse return error.InvalidFinishReason;
         var reason = stop.reason;
-        // Powermove (P-HOST-MESSAGES): a reply that says it finished must have
+        // goStudio (P-HOST-MESSAGES): a reply that says it finished must have
         // closed every block and signed its thinking; otherwise a half-sent
         // tool call could run and unsigned thinking be sent back. A reply cut
         // at the output limit keeps the partial handling below.

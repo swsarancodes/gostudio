@@ -2,14 +2,14 @@
 //! the pinned sources. Every case goes through `execute`, undo and redo.
 use std::sync::Arc;
 
-use pm_kernel::commands::comps::PrecomposeMode;
-use pm_kernel::commands::text::{SplitMode, TextCommand};
-use pm_kernel::commands::transform::TransformCommand;
-use pm_kernel::text_host::{SharedTextHost, TextHost};
-use pm_kernel::{
+use gs_kernel::commands::comps::PrecomposeMode;
+use gs_kernel::commands::text::{SplitMode, TextCommand};
+use gs_kernel::commands::transform::TransformCommand;
+use gs_kernel::text_host::{SharedTextHost, TextHost};
+use gs_kernel::{
     Command, CompCommand, DocumentStore, LayerCommand, MediaCommand, Origin, PropertyCommand,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 
 fn layer(id: &str, kind: &str, extra: &str) -> String {
     format!(
@@ -607,22 +607,22 @@ fn animators_and_styles_append_and_remove_as_structured_content() {
 /// Ten units per character, one line per paragraph.
 struct Mono;
 struct MonoContext;
-impl pm_text::compat::Measure for MonoContext {
+impl gs_text::compat::Measure for MonoContext {
     fn width(&mut self, text: &[u16]) -> f64 {
         text.len() as f64 * 10.
     }
 }
-impl pm_eval::text_geom::TextMeasure for Mono {
+impl gs_eval::text_geom::TextMeasure for Mono {
     fn measure_lines(
         &mut self,
-        d: &pm_text::compat::TextContent,
-    ) -> Vec<pm_eval::text_geom::MeasuredLine> {
-        pm_text::compat::text_source_lines(d, &mut MonoContext, d.line_height())
+        d: &gs_text::compat::TextContent,
+    ) -> Vec<gs_eval::text_geom::MeasuredLine> {
+        gs_text::compat::text_source_lines(d, &mut MonoContext, d.line_height())
             .into_iter()
             .map(|line| {
                 let width = line.text.len() as f64 * 10.;
                 let ink = [0., -15., width, 5.];
-                pm_eval::text_geom::MeasuredLine {
+                gs_eval::text_geom::MeasuredLine {
                     ink,
                     anchor_ink: ink,
                     text: String::from_utf16_lossy(&line.text),
@@ -631,19 +631,19 @@ impl pm_eval::text_geom::TextMeasure for Mono {
             })
             .collect()
     }
-    fn plain_width(&mut self, _: &pm_text::compat::TextContent, text: &str) -> f64 {
+    fn plain_width(&mut self, _: &gs_text::compat::TextContent, text: &str) -> f64 {
         text.encode_utf16().count() as f64 * 10.
     }
-    fn glyph_layout(&mut self, d: &pm_text::compat::TextContent) -> pm_text::compat::GlyphLayout {
-        pm_text::compat::glyph_layout(d, &mut MonoContext)
+    fn glyph_layout(&mut self, d: &gs_text::compat::TextContent) -> gs_text::compat::GlyphLayout {
+        gs_text::compat::glyph_layout(d, &mut MonoContext)
     }
-    fn spaced_width(&mut self, _: &pm_text::compat::TextContent, text: &str) -> f64 {
+    fn spaced_width(&mut self, _: &gs_text::compat::TextContent, text: &str) -> f64 {
         text.encode_utf16().count() as f64 * 10.
     }
 }
 struct MonoHost;
 impl TextHost for MonoHost {
-    fn measure(&self) -> Box<dyn pm_eval::text_geom::TextMeasure> {
+    fn measure(&self) -> Box<dyn gs_eval::text_geom::TextMeasure> {
         Box::new(Mono)
     }
     fn take_failure(&self) -> Option<String> {
@@ -655,7 +655,7 @@ impl TextHost for MonoHost {
 fn split_text_makes_grouped_pieces_beside_the_hidden_source() {
     let mut s = store(&[text_layer("t", "Hi yo"), layer("under", "solid", "")]);
     s.set_runtime_state(
-        pm_kernel::state::StateSnapshot::seeded(),
+        gs_kernel::state::StateSnapshot::seeded(),
         Some(SharedTextHost(Arc::new(MonoHost))),
     );
     apply(

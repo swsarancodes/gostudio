@@ -149,7 +149,7 @@ test("native surface adoption preserves render/raster canvas identity without re
   expect(canvas).toBeInstanceOf(RecorderCanvas);
   // A layer's base raster on the same surface is the same canvas.
   expect(canvas).toBe(api.render.raster({ id: "layer" }).cv);
-  expect(canvas).toBe(realm.PM.renderFrameTo());
+  expect(canvas).toBe(realm.GS.renderFrameTo());
   expect(canvas.width).toBe(16);
   expect(recorder.surfaces.size).toBe(1);
   const context = canvas.getContext("2d");

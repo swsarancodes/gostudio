@@ -59,7 +59,7 @@ fn slider_right_click_restores_the_start_and_suppresses_release() {
 define_class!(
     #[unsafe(super(NSSlider))]
     #[thread_kind = MainThreadOnly]
-    #[name = "PMV4Slider"]
+    #[name = "GSV4Slider"]
     #[ivars = ()]
     struct Slider;
 
@@ -168,7 +168,7 @@ define_class!(
         fn review_variants(&self, index: &objc2_foundation::NSNumber) {
             let index = index.integerValue();
             if let (Some(menu), Some(rect)) = (self.menuForSegment(index), self.segment_frame(index)) {
-                let seconds = std::env::var("PM_REVIEW_MENU_SECONDS")
+                let seconds = std::env::var("GS_REVIEW_MENU_SECONDS")
                     .ok()
                     .and_then(|s| s.parse::<f64>().ok())
                     .unwrap_or(3.);
@@ -523,7 +523,7 @@ struct TargetState {
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind=MainThreadOnly]
-    #[name="PMV4ControlTarget"]
+    #[name="GSV4ControlTarget"]
     #[ivars=TargetState]
     struct Target;
     unsafe impl NSObjectProtocol for Target{}
@@ -1069,7 +1069,7 @@ pub struct FormControl {
 impl FormControl {
     pub fn new(
         spec: &ControlSpec<'_>,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         sender: async_channel::Sender<Value>,
     ) -> Self {
         let (control, target) = make_control(spec, tokens, None, true, sender);
@@ -1125,7 +1125,7 @@ impl FormControl {
 
 fn make_control(
     spec: &ControlSpec<'_>,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
     content: Option<Retained<NSView>>,
     form: bool,
     sender: async_channel::Sender<Value>,
@@ -1439,7 +1439,7 @@ fn make_control(
 impl NativeControl {
     pub fn new(
         spec: ControlSpec<'_>,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -1581,7 +1581,7 @@ impl NativeControl {
         label: &str,
         id: &str,
         value: &str,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -1594,7 +1594,7 @@ impl NativeControl {
         id: &str,
         value: &str,
         shortcut: &str,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -2078,7 +2078,7 @@ impl Render for NativeControl {
                             }
                             let captured = pixels.borrow().image.is_some();
                             let (_, live) =
-                                pm_design::dots::snapshot_visibility(captured, build.ready);
+                                gs_design::dots::snapshot_visibility(captured, build.ready);
                             slot.stage_alpha(live as f64);
                         } else {
                             slot.stage_alpha(alpha as f64);
@@ -2462,7 +2462,7 @@ mod scroll_reveal_tests {
         // The same boundary wraps the live control and its snapshot.
         assert_eq!(reveal_paint(Some(build)), (vec![filter], 1.));
         assert_eq!(
-            pm_design::dots::snapshot_visibility(true, build.ready).1,
+            gs_design::dots::snapshot_visibility(true, build.ready).1,
             0.
         );
     }

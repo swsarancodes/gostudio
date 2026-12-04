@@ -104,7 +104,7 @@ pub struct CacheKey {
     /// request's composition density and origin.
     pub scale: u64,
     /// The resampler the frame was drawn with.
-    pub sampling: pm_render::sampling::Sampling,
+    pub sampling: gs_render::sampling::Sampling,
     /// The final picture (`FrameSpec::final_picture`), not its preview at
     /// the same size.
     pub finished: bool,
@@ -180,7 +180,7 @@ pub const SCRUB_SETTLE_SECONDS: f64 = 0.1;
 pub const SETTLE_IDLE_SECONDS: f64 = 0.3;
 /// The GPU time a slice of a settled picture is sized to: how many units
 /// (layers, effect passes) share a slice. Not a bound: a single unit takes
-/// what it takes (see `pm_render::slices`).
+/// what it takes (see `gs_render::slices`).
 pub const SETTLE_SLICE_SECONDS: f64 = 0.006;
 /// The longest a slice waits for the worker's pictures (a viewer being
 /// drawn, a playing viewer's next frame) at one slice point: past it the

@@ -8,7 +8,7 @@ use crate::{
 #[cfg(test)]
 use ::core::prelude::v1::test;
 use gpui::{prelude::*, *};
-use pm_design::Tokens;
+use gs_design::Tokens;
 use std::{
     cell::{OnceCell, RefCell},
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -257,15 +257,15 @@ fn dock_label(id: &str) -> String {
         None => "Dock".into(),
     }
 }
-/// The window session file. `PM_NATIVE_SHELL_STATE` names an isolated state
+/// The window session file. `GS_NATIVE_SHELL_STATE` names an isolated state
 /// file; its directory then holds the session.
 pub fn session_path() -> Option<PathBuf> {
-    let state = std::env::var_os("PM_NATIVE_SHELL_STATE")
+    let state = std::env::var_os("GS_NATIVE_SHELL_STATE")
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME").map(|h| {
                 PathBuf::from(h)
-                    .join("Library/Application Support/Powermove Native/Shell/layouts.json")
+                    .join("Library/Application Support/goStudio Native/Shell/layouts.json")
             })
         })?;
     Some(state.with_file_name("session.json"))
@@ -441,13 +441,13 @@ impl Editor {
         self.show_record(self.workspaces.active(self.preferred.as_deref()));
     }
     pub fn follow_appearance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if std::env::var_os("PM_NATIVE_APPEARANCE").is_none() {
+        if std::env::var_os("GS_NATIVE_APPEARANCE").is_none() {
             let tokens = crate::theme::tokens(
                 match window.appearance() {
                     WindowAppearance::Dark | WindowAppearance::VibrantDark => {
-                        pm_design::Scheme::Dark
+                        gs_design::Scheme::Dark
                     }
-                    _ => pm_design::Scheme::Light,
+                    _ => gs_design::Scheme::Light,
                 },
                 crate::native::settings(),
             );
@@ -599,7 +599,7 @@ impl Editor {
         let id = &self.layout.docks[dock].id;
         let offset = self.dock_scroll.get(id).copied().unwrap_or(0.);
         let maximum = self.dock_scroll_max.get(id).copied().unwrap_or(0.);
-        let depth = pm_design::DOCK_SCROLL_FADE;
+        let depth = gs_design::DOCK_SCROLL_FADE;
         // The fade grows with what has gone past the edge: a column a point
         // from its end fades a point, never the whole ramp at once (the top
         // header blinked between crisp and faded as a scroll crossed 0).
@@ -1249,7 +1249,7 @@ impl Editor {
                 }
             }
             ("panel", "close") => {
-                // The frame that shows it closed: its feel line (`PM_FEEL_TRACE`).
+                // The frame that shows it closed: its feel line (`GS_FEEL_TRACE`).
                 gpui_macos::feel::note_now("panel.close");
                 self.layout.close_panel(rest).map(|_| {
                     self.parked.remove(rest);
@@ -1644,7 +1644,7 @@ impl Editor {
         }
         #[cfg(debug_assertions)]
         if cmd.name == "reviewViews" {
-            if let (Some(host), Ok(dir)) = (&self.host, std::env::var("PM_NATIVE_REVIEW_SAVE_DIR"))
+            if let (Some(host), Ok(dir)) = (&self.host, std::env::var("GS_NATIVE_REVIEW_SAVE_DIR"))
             {
                 let _ = std::fs::write(
                     std::path::Path::new(&dir).join("views.txt"),
@@ -2497,10 +2497,10 @@ impl Editor {
         });
     }
 
-    /// Test-driver commands (`PM_PERF_GATE=1` runs only): drag a tab to a point,
+    /// Test-driver commands (`GS_PERF_GATE=1` runs only): drag a tab to a point,
     /// drop it, open a tab's context menu, close transients.
     fn test_command(&mut self, cmd: &Command, cx: &mut Context<Self>) {
-        if std::env::var("PM_PERF_GATE").as_deref() != Ok("1") {
+        if std::env::var("GS_PERF_GATE").as_deref() != Ok("1") {
             return;
         }
         let s = |i: usize| {
@@ -2541,7 +2541,7 @@ impl Editor {
             None => {
                 let solid = Tokens::new(
                     self.tokens.scheme,
-                    pm_design::Accessibility {
+                    gs_design::Accessibility {
                         reduce_transparency: true,
                         ..self.tokens.accessibility
                     },
@@ -2819,9 +2819,9 @@ impl Editor {
 }
 /// A token colour at an alpha (`translucency.*`, `Tokens::edge`, `Tokens::line`).
 /// Space between neighbouring tab pills.
-const TAB_SPACING: f32 = pm_design::tab::GAP;
+const TAB_SPACING: f32 = gs_design::tab::GAP;
 const TAB_EDGE_FADE: f32 = 16.;
-const TAB_PADDING: f32 = pm_design::tab::PAD;
+const TAB_PADDING: f32 = gs_design::tab::PAD;
 
 /// The tabs any part of which shows at `offset`: the first index and how many.
 fn visible_tabs(widths: &[f32], offset: f32, viewport: f32) -> (usize, usize) {
@@ -2846,7 +2846,7 @@ fn measure_tab_text(text: &str, size: f32, weight: FontWeight, window: &Window) 
     let run = TextRun {
         len: text.len(),
         font: Font {
-            family: pm_design::TEXT_FONT.into(),
+            family: gs_design::TEXT_FONT.into(),
             weight,
             ..window.text_style().font()
         },
@@ -2863,7 +2863,7 @@ fn measure_tab_text(text: &str, size: f32, weight: FontWeight, window: &Window) 
 }
 // The docked trigger has a label, a chevron and two insets. Round up for the
 // native text layout.
-fn agent_header_width(label: f32, m: &pm_design::Metrics) -> f32 {
+fn agent_header_width(label: f32, m: &gs_design::Metrics) -> f32 {
     label.ceil() + m.symbol_inline + 4. * m.pill_inset
 }
 
@@ -2923,8 +2923,8 @@ pub struct PanelSlides {
     /// Where each panel was last drawn (its rect at rest).
     last: HashMap<String, Rect>,
     /// Offsets still travelling, by panel.
-    moving: HashMap<String, pm_design::motion::Animated<2>>,
-    clock: pm_design::motion::Clock,
+    moving: HashMap<String, gs_design::motion::Animated<2>>,
+    clock: gs_design::motion::Clock,
     /// The next placement is a discrete change: panels that moved slide.
     pub armed: bool,
 }
@@ -2951,10 +2951,10 @@ impl PanelSlides {
                 if offset[0].abs() < 1. && offset[1].abs() < 1. {
                     continue;
                 }
-                let mut slide = pm_design::motion::Animated::new(
+                let mut slide = gs_design::motion::Animated::new(
                     offset,
-                    pm_design::motion::Spring::SNAP,
-                    pm_design::motion::POINT_PRECISION,
+                    gs_design::motion::Spring::SNAP,
+                    gs_design::motion::POINT_PRECISION,
                 );
                 let spring = crate::drag::move_spring(t);
                 if spring.snaps() {
@@ -3115,7 +3115,7 @@ impl Editor {
             .id("editor")
             .role(Role::Group)
             .accessibility_id("shell.editor")
-            .aria_label("Powermove editor")
+            .aria_label("goStudio editor")
             .size_full()
             .relative()
             .child(Self::titlebar_band(top))
@@ -3201,7 +3201,7 @@ impl Editor {
         // Development builds: a frame as slow as asked, to check that input
         // keeps its order behind it (PM-465).
         #[cfg(debug_assertions)]
-        if let Some(ms) = std::env::var("PM_NATIVE_SLOW_FRAME_MS")
+        if let Some(ms) = std::env::var("GS_NATIVE_SLOW_FRAME_MS")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
         {
@@ -3595,9 +3595,9 @@ impl Editor {
             )
             .role(Role::Group)
             .accessibility_id("shell.editor")
-            .aria_label("Powermove editor")
+            .aria_label("goStudio editor")
             .size_full()
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .text_size(px(t.typography.body))
             .text_color(rgb(c.text))
             .track_focus(&self.focus)
@@ -3654,7 +3654,7 @@ impl Editor {
                         // ground gradient over any faded aperture edge so the
                         // native mask blends into the dock ground rather than
                         // exposing raw behind-window vibrancy as a grey band.
-                        let fade_depth = pm_design::DOCK_SCROLL_FADE.max(1.);
+                        let fade_depth = gs_design::DOCK_SCROLL_FADE.max(1.);
                         for (id, clip) in &panels.clips {
                             if clip.w <= 0. || clip.h <= 0. {
                                 continue;
@@ -3979,7 +3979,7 @@ impl Editor {
                     .filter(|b| !b.is_empty());
                 (icon, badge)
             };
-            // A stack's tabs are the window's tabs (`pm_design::tab`): a
+            // A stack's tabs are the window's tabs (`gs_design::tab`): a
             // regular title. A lone panel's title is its header's.
             let label_size = t.typography.title;
             let label_weight = if multi {
@@ -4036,7 +4036,7 @@ impl Editor {
                 // A panel is a borderless surface: its edge is the elevation's
                 // hairline, its corner continuous.
                 .corner(&t, m.panel_radius)
-                .elevated(&t, pm_design::Elevation::Panel)
+                .elevated(&t, gs_design::Elevation::Panel)
                 // During push-off a header can extend into the dock gap.
                 // Its body clips separately; the dock still clips both.
                 .when(header_offset <= 0., |p| p.overflow_hidden());
@@ -4280,7 +4280,7 @@ impl Editor {
                     viewport - track.widths.iter().sum::<f32>() - gaps
                 };
                 let close_room =
-                    pm_design::tab::CLOSE_PAD + pm_design::tab::CLOSE + pm_design::tab::GAP
+                    gs_design::tab::CLOSE_PAD + gs_design::tab::CLOSE + gs_design::tab::GAP
                         - TAB_PADDING;
                 for (ti, tab) in tabs.iter().enumerate() {
                     let closable = layout::closable(tab) && multi;
@@ -4337,9 +4337,9 @@ impl Editor {
                     let fill = if !multi {
                         0.
                     } else if selected {
-                        pm_design::tab::FILL
+                        gs_design::tab::FILL
                     } else {
-                        pm_design::tab::FILL_HOVER * hovered
+                        gs_design::tab::FILL_HOVER * hovered
                     };
                     let mut cell = div()
                         .id(format!("tab-{tab}"))
@@ -4370,7 +4370,7 @@ impl Editor {
                         .h(px(if multi { m.control } else { m.hit }))
                         .when(multi, |s| {
                             s.rounded(px(tab_radius)).when(fill > 0.004, |s| {
-                                s.bg(tint(pm_design::tab::ink(t.scheme), fill))
+                                s.bg(tint(gs_design::tab::ink(t.scheme), fill))
                             })
                         })
                         .when(slide != 0., |s| s.left(px(slide)))
@@ -4382,7 +4382,7 @@ impl Editor {
                             tint(c.secondary, 1.)
                         })
                         .text_size(px(label_size))
-                        .font_family(pm_design::TEXT_FONT)
+                        .font_family(gs_design::TEXT_FONT)
                         .font_weight(label_weight)
                         .whitespace_nowrap();
                     if multi {
@@ -4395,7 +4395,7 @@ impl Editor {
                     // strip does the button stand over the title's end, which
                     // fades out under it (the window's tabs); the title itself
                     // is never cut again.
-                    let close_lead = pm_design::tab::CLOSE_PAD + pm_design::tab::CLOSE;
+                    let close_lead = gs_design::tab::CLOSE_PAD + gs_design::tab::CLOSE;
                     let label_right = if grows {
                         TAB_PADDING
                     } else {
@@ -4448,7 +4448,7 @@ impl Editor {
                                         |d| {
                                             d.overflow_fade(Edges::<AbsoluteLength> {
                                                 left: px(0.).into(),
-                                                right: px(pm_design::tab::FADE * reveal).into(),
+                                                right: px(gs_design::tab::FADE * reveal).into(),
                                                 top: px(0.).into(),
                                                 bottom: px(0.).into(),
                                             })
@@ -4462,7 +4462,7 @@ impl Editor {
                     // Always there for the keyboard (Tab reaches it, and it
                     // shows while focused); seen only with the hover.
                     if closable && !dragging {
-                        let slide = pm_design::tab::CLOSE_SLIDE * (1. - reveal);
+                        let slide = gs_design::tab::CLOSE_SLIDE * (1. - reveal);
                         cell = cell.child(
                             div()
                                 .id(format!("close-{tab}"))
@@ -4470,19 +4470,19 @@ impl Editor {
                                 .role(Role::Button)
                                 .tab_index(0)
                                 .absolute()
-                                .top(px((m.control - pm_design::tab::CLOSE) / 2.))
-                                .right(px(pm_design::tab::CLOSE_PAD - slide))
-                                .size(px(pm_design::tab::CLOSE))
+                                .top(px((m.control - gs_design::tab::CLOSE) / 2.))
+                                .right(px(gs_design::tab::CLOSE_PAD - slide))
+                                .size(px(gs_design::tab::CLOSE))
                                 .rounded(px(t
                                     .radius
-                                    .nested(tab_radius, (m.control - pm_design::tab::CLOSE) / 2.)))
+                                    .nested(tab_radius, (m.control - gs_design::tab::CLOSE) / 2.)))
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .opacity(reveal)
                                 .focus_style(|s| s.opacity(1.))
                                 .hover_style(|s| {
-                                    s.bg(tint(pm_design::tab::ink(t.scheme), pm_design::tab::FILL))
+                                    s.bg(tint(gs_design::tab::ink(t.scheme), gs_design::tab::FILL))
                                 })
                                 .child(crate::symbol::symbol(
                                     "xmark",
@@ -4501,7 +4501,7 @@ impl Editor {
                     if ghost {
                         // The opaque light separator can match the tinted
                         // panel behind it; use tertiary ink over that surface.
-                        let outline = if t.scheme == pm_design::Scheme::Light {
+                        let outline = if t.scheme == gs_design::Scheme::Light {
                             tint(c.muted, 0.4)
                         } else {
                             tint(c.separator, 1.)
@@ -4741,7 +4741,7 @@ impl Editor {
                         btn = btn.child(
                             div()
                                 .text_size(px(t.typography.label))
-                                .font_family(pm_design::TEXT_FONT)
+                                .font_family(gs_design::TEXT_FONT)
                                 .font_weight(FontWeight::MEDIUM)
                                 .whitespace_nowrap()
                                 .child(label.clone()),
@@ -4852,7 +4852,7 @@ impl Editor {
             if !dragging && let Some((highlighted, start)) = &self.header_wash {
                 let progress = start.elapsed().as_secs_f32() / 1.2;
                 if highlighted == &id && progress < 1. && !t.accessibility.reduce_motion {
-                    header = header.bg(rgb(pm_design::color::mix(
+                    header = header.bg(rgb(gs_design::color::mix(
                         c.selected_fill,
                         c.panel,
                         progress,
@@ -5669,7 +5669,7 @@ fn fill_rounded_off(
     [left, right]: [bool; 2],
     color: impl Into<Background> + Copy,
 ) {
-    use pm_design::corner::{continuous_corner, fit};
+    use gs_design::corner::{continuous_corner, fit};
     let radius = fit(radius as f64, r.w as f64, r.h as f64);
     if radius <= 0. {
         return;
@@ -5721,7 +5721,7 @@ mod keyboard_tests {
     fn closing_any_panel_then_moving_the_pointer_never_panics(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| {
             Editor::new(
-                Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 None,
                 cx,
             )
@@ -5773,7 +5773,7 @@ mod keyboard_tests {
     fn area_corners_capture_pointer_and_escape_restores_layout(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| {
             Editor::new(
-                Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 None,
                 cx,
             )
@@ -5805,7 +5805,7 @@ mod keyboard_tests {
     /// panel's rounded shape. Both schemes, every panel, every corner.
     #[::core::prelude::v1::test]
     fn panel_corners_change_only_inside_the_panel_and_only_for_the_grip() {
-        for scheme in [pm_design::Scheme::Dark, pm_design::Scheme::Light] {
+        for scheme in [gs_design::Scheme::Dark, gs_design::Scheme::Light] {
             let t = Tokens::new(scheme, Default::default());
             // The renderer's continuous corner (normalized superellipse).
             let (radius, smoothing) = (t.metrics.panel_radius, t.radius.smoothing);
@@ -5920,14 +5920,14 @@ mod keyboard_tests {
     }
     #[::core::prelude::v1::test]
     fn area_corners_headless_capture() {
-        let Some(dir) = std::env::var_os("PM_PANEL_CORNERS_CAPTURE_DIR") else {
+        let Some(dir) = std::env::var_os("GS_PANEL_CORNERS_CAPTURE_DIR") else {
             return;
         };
-        // `PM_PANEL_CORNERS_LIGHT=1` captures the light scheme.
-        let scheme = if std::env::var_os("PM_PANEL_CORNERS_LIGHT").is_some() {
-            pm_design::Scheme::Light
+        // `GS_PANEL_CORNERS_LIGHT=1` captures the light scheme.
+        let scheme = if std::env::var_os("GS_PANEL_CORNERS_LIGHT").is_some() {
+            gs_design::Scheme::Light
         } else {
-            pm_design::Scheme::Dark
+            gs_design::Scheme::Dark
         };
         objc2::rc::autoreleasepool(|_| {
             let mut cx = HeadlessAppContext::with_platform(
@@ -6022,7 +6022,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6059,8 +6059,8 @@ mod keyboard_tests {
                     cx.new(|cx| {
                         Editor::new(
                             Tokens::new(
-                                pm_design::Scheme::Dark,
-                                pm_design::Accessibility {
+                                gs_design::Scheme::Dark,
+                                gs_design::Accessibility {
                                     reduce_motion: reduced,
                                     ..Default::default()
                                 },
@@ -6115,7 +6115,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6152,7 +6152,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6179,7 +6179,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6259,7 +6259,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6322,7 +6322,7 @@ mod keyboard_tests {
     fn late_panels_keep_separate_groups_sizes_and_active_tabs() {
         let mut cx = app();
         let window = cx.open_window(size(px(1440.), px(900.)), |_, cx| {
-            cx.new(|cx| Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx))
+            cx.new(|cx| Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx))
         }).unwrap();
         window.update(&mut cx, |v, _, cx| {
             v.integration = Some(Rc::new(Contributions(vec![
@@ -6364,7 +6364,7 @@ mod keyboard_tests {
     fn native_dock_bodies_fade_from_the_visible_aperture_edges() {
         let mut cx = app();
         let window = cx.open_window(size(px(1000.), px(800.)), |_, cx| {
-            cx.new(|cx| Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx))
+            cx.new(|cx| Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx))
         }).unwrap();
         window.update(&mut cx, |v, _, _| {
             let dock = v.layout.docks.iter().position(|dock| dock.id == "right").unwrap();
@@ -6389,7 +6389,7 @@ mod keyboard_tests {
     fn extension_teardown_keeps_the_persons_dismissal_choice() {
         let mut cx = app();
         let window = cx.open_window(size(px(1000.), px(800.)), |_, cx| {
-            cx.new(|cx| Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx))
+            cx.new(|cx| Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx))
         }).unwrap();
         window.update(&mut cx, |v, _, cx| {
             let contributions = Rc::new(Contributions(vec![
@@ -6434,7 +6434,7 @@ mod keyboard_tests {
     fn dismissed_extension_panels_survive_workspace_reload_until_explicitly_opened() {
         let mut cx = app();
         let window = cx.open_window(size(px(1000.), px(800.)), |_, cx| {
-            cx.new(|cx| Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx))
+            cx.new(|cx| Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx))
         }).unwrap();
         window.update(&mut cx, |v, _, cx| {
             let contributions = Rc::new(Contributions(vec![
@@ -6480,7 +6480,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6524,7 +6524,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6571,7 +6571,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6625,7 +6625,7 @@ mod keyboard_tests {
             .open_window(size(px(1440.), px(900.)), |_, cx| {
                 cx.new(|cx| {
                     Editor::new(
-                        Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                        Tokens::new(gs_design::Scheme::Dark, Default::default()),
                         None,
                         cx,
                     )
@@ -6762,7 +6762,7 @@ mod tests {
             project_id: Some("p".into()),
             trashed: vec![],
         });
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -6803,7 +6803,7 @@ mod tests {
     fn save_workspace_needs_a_project(cx: &mut TestAppContext) {
         let kernel = Rc::new(Kernel::default());
         kernel.home.set(true);
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -6849,7 +6849,7 @@ mod tests {
             trashed: vec![],
         };
         *kernel.store.borrow_mut() = Rc::new(home.clone());
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -6940,7 +6940,7 @@ mod tests {
             project_id: Some("old".into()),
             trashed: vec![],
         });
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -6988,7 +6988,7 @@ mod tests {
         });
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
-            let mut e = Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx);
+            let mut e = Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx);
             e.preferred = Some("review".into());
             e.preferred_for = Some("old-project".into());
             e.integration = Some(Rc::new(Stub(stub)));
@@ -7031,7 +7031,7 @@ mod tests {
             project_id: Some("p".into()),
             trashed: vec![],
         });
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let stub = kernel.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -7067,7 +7067,7 @@ mod tests {
     #[gpui::test]
     fn invalid_outside_drop_does_not_save_a_fallback_group(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(
-            Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx));
+            Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx));
         view.update(cx, |v, cx| {
             let before = v.layout.clone();
             let at = gpui::point(gpui::px(0.), gpui::px(0.));
@@ -7091,7 +7091,7 @@ mod tests {
     /// shows; over the middle it stays floating; a cancel changes nothing.
     #[gpui::test]
     fn a_panel_dragged_in_from_outside_docks_where_its_preview_shows(cx: &mut TestAppContext) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         view.update(cx, |v, _| {
@@ -7524,7 +7524,7 @@ mod tests {
 
     #[gpui::test]
     fn panel_calm_drag_leaves_the_source_layout_intact_until_release(cx: &mut TestAppContext) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility {
+        let tokens = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility {
             reduce_motion: true,
             ..Default::default()
         });
@@ -7544,8 +7544,8 @@ mod tests {
     fn away_fixture(cx: &mut gpui::Context<Editor>, kernel: Rc<Kernel>) -> Editor {
         let mut v = Editor::new(
             Tokens::new(
-                pm_design::Scheme::Dark,
-                pm_design::Accessibility { reduce_motion: true, ..Default::default() },
+                gs_design::Scheme::Dark,
+                gs_design::Accessibility { reduce_motion: true, ..Default::default() },
             ),
             None,
             cx,
@@ -7751,7 +7751,7 @@ mod tests {
 
     #[gpui::test]
     fn dock_tabs_keep_all_tabs_through_divider_motion(cx: &mut TestAppContext) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         view.update(cx, |v, cx| {
             v.layout = Layout::preset("design");
@@ -7844,7 +7844,7 @@ mod tests {
         });
         *kernel.project.borrow_mut() = Some("p".into());
         let (view, cx) = cx.add_window_view(|_, cx| {
-            let mut e = Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx);
+            let mut e = Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx);
             e.project = "p".into();
             e.integration = Some(Rc::new(Stub(kernel.clone())));
             e
@@ -7889,7 +7889,7 @@ mod tests {
     ) {
         use gpui::{Modifiers, MouseButton, point, px};
         // Exercise input recovery at rest, independently of layout animation.
-        let tokens = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility {
+        let tokens = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility {
             reduce_motion: true,
             ..Default::default()
         });
@@ -8032,7 +8032,7 @@ mod tests {
     #[gpui::test]
     fn maximize_panel_falls_back_to_the_viewer(cx: &mut TestAppContext) {
         use gpui::{Modifiers, point, px};
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         // Over the window's title band: no panel there.
@@ -8066,7 +8066,7 @@ mod tests {
     #[gpui::test]
     fn every_divider_grabs_along_its_whole_length_in_every_workspace(cx: &mut TestAppContext) {
         use gpui::{CursorStyle, Modifiers, point, px, size};
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let m = tokens.metrics;
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.update(|window, _| window.activate());
@@ -8205,7 +8205,7 @@ mod tests {
     #[gpui::test]
     fn splitters_show_the_resize_cursor_and_keep_it_while_dragging(cx: &mut TestAppContext) {
         use gpui::{CursorStyle, Modifiers, MouseButton, point, px};
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         // The headless window owns the cursor once it is active (as on macOS).
         cx.update(|window, _| window.activate());
@@ -8274,7 +8274,7 @@ mod tests {
     fn deleting_the_active_workspace_moves_to_the_fallback_and_never_refiles_it(
         cx: &mut TestAppContext,
     ) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let window = cx.add_window(|_, cx| Editor::new(tokens, None, cx));
         window
             .update(cx, |v, _, cx| {
@@ -8360,7 +8360,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         let frames = Rc::new(RefCell::new(vec![]));
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let record = frames.clone();
         let window = cx.add_window(|_, cx| {
             let mut e = Editor::new(tokens, None, cx);
@@ -8393,15 +8393,15 @@ mod tests {
         assert_eq!(last(), [other]);
     }
     /// Review capture: a folded timeline with its unfold button, dark and
-    /// light (`PM_FOLD_CAPTURE=<folder>`; ignored by default).
+    /// light (`GS_FOLD_CAPTURE=<folder>`; ignored by default).
     #[test]
     #[ignore = "writes review captures"]
     fn capture_folded_timeline() {
         use gpui::AppContext as _;
-        let Some(dir) = std::env::var_os("PM_FOLD_CAPTURE") else { return };
+        let Some(dir) = std::env::var_os("GS_FOLD_CAPTURE") else { return };
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
-        for (name, scheme) in [("dark", pm_design::Scheme::Dark), ("light", pm_design::Scheme::Light)] {
+        for (name, scheme) in [("dark", gs_design::Scheme::Dark), ("light", gs_design::Scheme::Light)] {
             objc2::rc::autoreleasepool(|_| {
                 let mut cx = gpui::HeadlessAppContext::with_platform(
                     std::sync::Arc::new(gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load)),
@@ -8433,7 +8433,7 @@ mod tests {
     #[gpui::test]
     fn a_folded_panel_shows_an_unfold_button_that_opens_it(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| {
-            Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx)
+            Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx)
         });
         cx.run_until_parked();
         assert!(cx.debug_bounds("unfold-timeline").is_none(), "open: no button");
@@ -8468,7 +8468,7 @@ mod tests {
         let record = frames.clone();
         let (view, cx) = cx.add_window_view(|_, cx| {
             let mut e = Editor::new(
-                Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 None,
                 cx,
             );
@@ -8534,7 +8534,7 @@ mod tests {
     fn the_agent_launcher_follows_the_active_workspace_tab(cx: &mut TestAppContext) {
         let frames = Rc::new(RefCell::new(vec![]));
         let record = frames.clone();
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let window = cx.add_window(|_, cx| {
             let mut editor = Editor::new(tokens, None, cx);
             editor.integration = Some(Rc::new(Shown(record)));
@@ -8624,7 +8624,7 @@ mod tests {
     /// chip, the layout as it was. Past it the panel is in the hand.
     #[gpui::test]
     fn a_click_never_starts_a_drag_and_five_points_do(cx: &mut TestAppContext) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         let from = view.read_with(cx, |v, _| tab_middle(v, "inspector"));
@@ -8655,7 +8655,7 @@ mod tests {
     fn right_click_cancels_a_dock_tab_drag_and_a_splitter_resize(cx: &mut TestAppContext) {
         use gpui::MouseButton;
 
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         let before = view.read_with(cx, |v, _| v.layout.clone());
@@ -8705,7 +8705,7 @@ mod tests {
     #[gpui::test]
     fn a_drag_previews_the_destination_and_lands_as_one_change(cx: &mut TestAppContext) {
         use crate::layout::DropTarget;
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         crate::drag::set_frame_time(Some(std::time::Instant::now()));
@@ -8848,7 +8848,7 @@ mod tests {
     #[gpui::test]
     fn a_drag_target_holds_at_a_boundary(cx: &mut TestAppContext) {
         use crate::layout::DropTarget;
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         let m = view.read_with(cx, |v, _| v.tokens.metrics);
@@ -8887,7 +8887,7 @@ mod tests {
     /// shows (not where it will rest), lifts that panel.
     #[gpui::test]
     fn a_press_on_a_sliding_panel_lifts_that_panel(cx: &mut TestAppContext) {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let (view, cx) = cx.add_window_view(|_, cx| Editor::new(tokens, None, cx));
         cx.run_until_parked();
         crate::drag::set_frame_time(Some(std::time::Instant::now()));
@@ -8967,7 +8967,7 @@ mod tests {
     #[gpui::test]
     fn panel_calm_native_slot_is_published_once_per_body(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| {
-            let mut e = Editor::new(Tokens::new(pm_design::Scheme::Dark, Default::default()), None, cx);
+            let mut e = Editor::new(Tokens::new(gs_design::Scheme::Dark, Default::default()), None, cx);
             e.integration = Some(Rc::new(NativeBody { aliases: true }));
             e
         });
@@ -8985,8 +8985,8 @@ mod tests {
     ) {
         for reduced in [false, true] {
             let tokens = Tokens::new(
-                pm_design::Scheme::Dark,
-                pm_design::Accessibility {
+                gs_design::Scheme::Dark,
+                gs_design::Accessibility {
                     reduce_motion: reduced,
                     ..Default::default()
                 },
@@ -9049,7 +9049,7 @@ mod tests {
     fn native_body_clip_stays_above_the_status_bar(cx: &mut TestAppContext) {
         let (view, cx) = cx.add_window_view(|_, cx| {
             let mut e = Editor::new(
-                Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 None,
                 cx,
             );
@@ -9180,8 +9180,8 @@ mod tests {
 
         let mut failures = Vec::new();
         for (theme, scheme) in [
-            ("dark", pm_design::Scheme::Dark),
-            ("light", pm_design::Scheme::Light),
+            ("dark", gs_design::Scheme::Dark),
+            ("light", gs_design::Scheme::Light),
         ] {
             let mut cx = gpui::HeadlessAppContext::with_platform(
                 Arc::new(gpui_parley::ParleyTextSystem::new(
@@ -9241,7 +9241,7 @@ mod tests {
                     .unwrap();
                 cx.run_until_parked();
                 if matches!(step, 0 | 5 | 10 | 15 | 20)
-                    && let Some(dir) = std::env::var_os("PM_DOCK_RENDER_CAPTURE")
+                    && let Some(dir) = std::env::var_os("GS_DOCK_RENDER_CAPTURE")
                 {
                     let image = cx.capture_screenshot(window.into()).unwrap();
                     let dir = PathBuf::from(dir);
@@ -9315,7 +9315,7 @@ mod slide_tests {
     /// spring; a live change (a splitter, the window) places it at once.
     #[::core::prelude::v1::test]
     fn a_moved_panel_slides_and_a_live_change_does_not() {
-        let t = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
         let mut s = PanelSlides::default();
         s.place(&[("project".into(), r(8., 52.))], &t);
         // Dropped on the other side: it starts where it was.
@@ -9340,18 +9340,18 @@ mod dock_tab_capture_tests {
     use std::sync::Arc;
     #[::core::prelude::v1::test]
     fn dock_tabs_review_captures() {
-        let Some(dir) = std::env::var_os("PM_DOCK_TABS_CAPTURE") else {
+        let Some(dir) = std::env::var_os("GS_DOCK_TABS_CAPTURE") else {
             return;
         };
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).unwrap();
-        for (scheme, name) in [(pm_design::Scheme::Light, "light"), (pm_design::Scheme::Dark, "dark")] {
+        for (scheme, name) in [(gs_design::Scheme::Light, "light"), (gs_design::Scheme::Dark, "dark")] {
             let mut cx = HeadlessAppContext::with_platform(
                 Arc::new(gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load)),
                 Arc::new(()),
                 || Some(Box::new(gpui_apple::metal_renderer::MetalHeadlessRenderer::new())),
             );
-            let tokens = Tokens::new(scheme, pm_design::Accessibility {
+            let tokens = Tokens::new(scheme, gs_design::Accessibility {
                 reduce_motion: true,
                 ..Default::default()
             });
@@ -9442,7 +9442,7 @@ mod dock_tab_capture_tests {
 
     #[::core::prelude::v1::test]
     fn dock_tabs_capture() {
-        let Ok(dir) = std::env::var("PM_DOCK_CAPTURE") else {
+        let Ok(dir) = std::env::var("GS_DOCK_CAPTURE") else {
             return;
         };
         objc2::rc::autoreleasepool(|_| {
@@ -9457,7 +9457,7 @@ mod dock_tab_capture_tests {
                     ))
                 },
             );
-            let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+            let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
             let window = cx
                 .open_window(size(px(1100.), px(700.)), |_, cx| {
                     cx.new(|cx| {
@@ -9474,7 +9474,7 @@ mod dock_tab_capture_tests {
                 .unwrap()
                 .save(format!("{dir}/dock-tabs.png"))
                 .unwrap();
-            if std::env::var_os("PM_DOCK_BASELINE").is_none() {
+            if std::env::var_os("GS_DOCK_BASELINE").is_none() {
                 fn assert_strips(v: &Editor) {
                     for p in &v.geometry.panels {
                         let group = &v.layout.docks[p.dock].groups[p.group];
@@ -9513,13 +9513,13 @@ mod library_capture_tests {
     use std::sync::Arc;
 
     #[test]
-    #[ignore = "writes headless Library reveal proof; set PM_DOCK_CAPTURE_DIR"]
+    #[ignore = "writes headless Library reveal proof; set GS_DOCK_CAPTURE_DIR"]
     fn capture_library_reveal() {
-        let dir = std::env::var("PM_DOCK_CAPTURE_DIR").unwrap();
+        let dir = std::env::var("GS_DOCK_CAPTURE_DIR").unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         for (name, scheme) in [
-            ("light", pm_design::Scheme::Light),
-            ("dark", pm_design::Scheme::Dark),
+            ("light", gs_design::Scheme::Light),
+            ("dark", gs_design::Scheme::Dark),
         ] {
             for reduced in [false, true] {
                 objc2::rc::autoreleasepool(|_| {
@@ -9536,7 +9536,7 @@ mod library_capture_tests {
                     );
                     let tokens = Tokens::new(
                         scheme,
-                        pm_design::Accessibility {
+                        gs_design::Accessibility {
                             reduce_motion: reduced,
                             ..Default::default()
                         },

@@ -8,7 +8,7 @@ description: First cut of talking footage: take out fillers, false starts, retak
 Cuts only. Keep what the speaker meant and the order they said it in. Music, grading, captions, punch-ins and transitions wait for their own request.
 
 ## Read first
-- `pm.media.understand(asset, { dialogue: true })`: words (with the ones recovered from transcript holes), every gap measured as quiet or as sound no word explains, fillers by word and by sound, retakes with each delivery's level, and abandon cues ("let me start over"). Work from these, never from guessed seconds or silence thresholds. A gap with sound in it is not a pause.
+- `gs.media.understand(asset, { dialogue: true })`: words (with the ones recovered from transcript holes), every gap measured as quiet or as sound no word explains, fillers by word and by sound, retakes with each delivery's level, and abandon cues ("let me start over"). Work from these, never from guessed seconds or silence thresholds. A gap with sound in it is not a pause.
 - Read the whole transcript before cutting. A retake can sit a minute after the first try.
 
 ## What goes
@@ -27,15 +27,15 @@ Cuts only. Keep what the speaker meant and the order they said it in. Music, gra
 - Don't leave a piece under about 1 s stranded between two cuts: it plays as a stutter. Fold it into one cut or keep more around it.
 
 ## How
-- One script, one call, by words, not seconds: `pm.timeline.tighten(clip, { transcript: { words: dialogue.words }, cuts, leave: { withinSentence: 0.10, betweenSentences: 0.15 } })`. Each cut names word indices `{ from, to, kind, reason }` (kind: filler, retake, aside); dead air of 1 s or more comes down to `leave` on its own, and `pauses: [{ after, leave }]` sets a particular pause.
+- One script, one call, by words, not seconds: `gs.timeline.tighten(clip, { transcript: { words: dialogue.words }, cuts, leave: { withinSentence: 0.10, betweenSentences: 0.15 } })`. Each cut names word indices `{ from, to, kind, reason }` (kind: filler, retake, aside); dead air of 1 s or more comes down to `leave` on its own, and `pauses: [{ after, leave }]` sets a particular pause.
 - A retake: cut the earlier deliveries the dialogue read lists (`fromWord` to the word before the next delivery); the last one plays.
 - When you can't tell a deliberate rephrase from a stumble, cut it with `check: "unsure"` so it lands under Needs review; a taste call gets `check: "creative"`.
-- Every cut is recorded for the person's review: they keep it or put it back (`pm.cuts.list()`, `pm.cuts.restore(id)`).
+- Every cut is recorded for the person's review: they keep it or put it back (`gs.cuts.list()`, `gs.cuts.restore(id)`).
 - What tighten couldn't place safely comes back in `review` with the measurement: settle each one, or leave it and say so.
-- A range in seconds (a sound no word explains) goes through `pm.timeline.cut(clip, ranges, { words })`, described the same way.
+- A range in seconds (a sound no word explains) goes through `gs.timeline.cut(clip, ranges, { words })`, described the same way.
 
 ## Check
-- `pm.review()`: no cut inside a word, no flash frames, the composition ends where the content ends. Its `joins` are every join as heard: the pause across it, a word an edge cuts into, a word played twice. Fix any join with problems.
+- `gs.review()`: no cut inside a word, no flash frames, the composition ends where the content ends. Its `joins` are every join as heard: the pause across it, a word an edge cuts into, a word played twice. Fix any join with problems.
 - Read the transcript of the result: every sentence whole, no stray word, questions still meet their answers.
-- `pm.look.frames` at a few joins; listen to any join you doubt.
+- `gs.look.frames` at a few joins; listen to any join you doubt.
 - Report: seconds removed, cuts by kind, the longest pause left and why.

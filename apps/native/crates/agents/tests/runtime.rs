@@ -1,7 +1,7 @@
 mod support;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, write::GzEncoder};
-use pm_agents::runtime::{self, Arch, Pin, Probe, Registry, Runtime};
+use gs_agents::runtime::{self, Arch, Pin, Probe, Registry, Runtime};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha512};
 use std::{

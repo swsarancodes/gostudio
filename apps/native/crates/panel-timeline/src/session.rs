@@ -1,7 +1,7 @@
 //! Semantic UI session patches preserve opaque legacy/extension fields (N4).
 use crate::{Disclosure, GraphDisplay, GraphMode, TimelineMode, TimelineModel};
-use pm_kernel::state::UiState;
-use pm_model::Value;
+use gs_kernel::state::UiState;
+use gs_model::Value;
 /// The viewport and extension fields do not affect the model's rows.
 pub(crate) fn same_model_ui(a: &Value, b: &Value) -> bool {
     [
@@ -221,7 +221,7 @@ impl TimelineModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
 
     #[test]
     fn disclosure_of_300_children_rebuilds_once_and_viewport_persistence_shares_rows() {
@@ -239,7 +239,7 @@ mod tests {
             })
         }));
         let project = serde_json::json!({"id":"p","name":"Test","dur":5,"layers":layers});
-        let project = pm_model::json::parse(&project.to_string()).unwrap();
+        let project = gs_model::json::parse(&project.to_string()).unwrap();
         kernel
             .open("test", OpenSource::Untitled(project))
             .wait()

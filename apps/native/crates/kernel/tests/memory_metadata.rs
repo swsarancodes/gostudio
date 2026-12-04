@@ -1,10 +1,10 @@
 mod common;
 use common::TempDir;
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, Command, GestureCall, HistoryCall, Kernel, KernelConfig, MemoryCall,
     OpenSource, Origin, Reply, Request, WriteBody,
 };
-use pm_model::{Op, Value, json::parse, memory::Operation, patch::Patch};
+use gs_model::{Op, Value, json::parse, memory::Operation, patch::Patch};
 
 const SOURCE: &str = r#"{"id":"P","name":"Synthetic","w":320,"h":180,"fps":30,"dur":2,"layers":[{"id":"L","type":"shape","name":"Layer","from":0,"dur":2,"p":{"opacity":{"v":100,"kf":[]}}}],"comps":{},"assets":{}}"#;
 struct Fixture {
@@ -254,14 +254,14 @@ fn memory_requires_durable_admission_and_does_not_make_inflight_file_saves_clean
     let mut f = Fixture::new();
     f.note("first");
     let revision = f.revision();
-    let path = f._dir.path("saved.pmv");
+    let path = f._dir.path("saved.gsv");
     let plan = f
         .kernel
         .project_mut("P")
         .unwrap()
         .store_mut()
         .prepare_save(
-            pm_kernel::SaveTarget::SaveAs {
+            gs_kernel::SaveTarget::SaveAs {
                 path: path.clone(),
                 replace: false,
             },
@@ -275,7 +275,7 @@ fn memory_requires_durable_admission_and_does_not_make_inflight_file_saves_clean
     assert!(!store.is_dirty());
     assert!(store.has_pending_metadata());
     assert_eq!(store.revision(), revision);
-    let saved = pm_kernel::open_project(&path, Default::default()).unwrap();
+    let saved = gs_kernel::open_project(&path, Default::default()).unwrap();
     assert_eq!(
         saved
             .document
@@ -317,7 +317,7 @@ fn memory_requires_durable_admission_and_does_not_make_inflight_file_saves_clean
 #[test]
 fn journal_recovery_keeps_same_revision_notes_archive_and_complete_history() {
     let mut f = Fixture::new();
-    let base = pm_kernel::base_hash_of(&parse(SOURCE).unwrap());
+    let base = gs_kernel::base_hash_of(&parse(SOURCE).unwrap());
     f.call(Call::Transact {
         label: None,
         body: Fixture::rename("Committed"),
@@ -343,8 +343,8 @@ fn journal_recovery_keeps_same_revision_notes_archive_and_complete_history() {
         .to_saved();
     f.kernel.durability_barrier().unwrap();
     let journals = f._dir.path("journals/P");
-    let recovered = match pm_kernel::journal::recover(&journals, Some(&base), None) {
-        pm_kernel::Recovery::Recovered(r) => r,
+    let recovered = match gs_kernel::journal::recover(&journals, Some(&base), None) {
+        gs_kernel::Recovery::Recovered(r) => r,
         other => panic!("{other:?}"),
     };
     assert_eq!(recovered.revision, revision);
@@ -398,12 +398,12 @@ fn replacement_root_gesture_steps_cannot_restore_old_notes() {
     f.call(HistoryCall::Undo);
     assert_eq!(f.value().get("memory"), memory.as_ref());
     f.kernel.durability_barrier().unwrap();
-    let recovered = pm_kernel::journal::recover(
+    let recovered = gs_kernel::journal::recover(
         &f._dir.path("journals/P"),
-        Some(&pm_kernel::base_hash_of(&parse(SOURCE).unwrap())),
+        Some(&gs_kernel::base_hash_of(&parse(SOURCE).unwrap())),
         None,
     );
-    let pm_kernel::Recovery::Recovered(recovered) = recovered else {
+    let gs_kernel::Recovery::Recovered(recovered) = recovered else {
         panic!()
     };
     assert_eq!(recovered.document.to_value(), Some(f.value()));
@@ -445,7 +445,7 @@ fn ordinary_root_writes_preserve_notes_and_leaf_writes_require_metadata_admissio
 #[test]
 fn actor_metadata_publications_refresh_query_mirrors_without_composition_edits() {
     let dir = TempDir::new("metadata-query-mirror");
-    let actor = pm_kernel::KernelActor::spawn(KernelConfig {
+    let actor = gs_kernel::KernelActor::spawn(KernelConfig {
         journal_root: Some(dir.path("journals")),
         ..Default::default()
     });
@@ -456,7 +456,7 @@ fn actor_metadata_publications_refresh_query_mirrors_without_composition_edits()
         .unwrap()
         .unwrap();
     let before = handle.published("P").unwrap();
-    let mut mirror = pm_kernel::QueryMirror::new(&before);
+    let mut mirror = gs_kernel::QueryMirror::new(&before);
     let ack = handle
         .call(
             "P",
@@ -504,7 +504,7 @@ fn metadata_storage_failure_remains_visible_on_retry_and_lost_ack_query() {
     let mut kernel = Kernel::new(KernelConfig {
         journal_root: Some(dir.path("journals")),
         backup_root: None,
-        journal: pm_kernel::journal::JournalConfig {
+        journal: gs_kernel::journal::JournalConfig {
             max_segment_bytes: 1,
             ..Default::default()
         },
@@ -537,12 +537,12 @@ fn metadata_storage_failure_remains_visible_on_retry_and_lost_ack_query() {
     let ack = kernel.handle("P", request.clone()).unwrap().reply.unwrap();
     assert!(matches!(ack.reply, Reply::Memory { .. }), "{ack:?}");
     assert!(
-        matches!(ack.notice, Some(pm_kernel::Notice::NotDurable { .. })),
+        matches!(ack.notice, Some(gs_kernel::Notice::NotDurable { .. })),
         "{ack:?}"
     );
     let retried = kernel.handle("P", request).unwrap().reply.unwrap();
     assert!(
-        matches!(retried.notice, Some(pm_kernel::Notice::NotDurable { .. })),
+        matches!(retried.notice, Some(gs_kernel::Notice::NotDurable { .. })),
         "{retried:?}"
     );
     let query = Request::new(
@@ -556,7 +556,7 @@ fn metadata_storage_failure_remains_visible_on_retry_and_lost_ack_query() {
         panic!("missing lost acknowledgement")
     };
     assert!(
-        matches!(retained.notice, Some(pm_kernel::Notice::NotDurable { .. })),
+        matches!(retained.notice, Some(gs_kernel::Notice::NotDurable { .. })),
         "{retained:?}"
     );
     let notes = kernel

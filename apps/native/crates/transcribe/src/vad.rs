@@ -294,13 +294,13 @@ mod tests {
         // A short clip of one phrase.
         assert_eq!(classify(&talking(2., 14)), Verdict::Speech);
     }
-    /// Tuning aid: `PM_VAD_FILES=a.f32,b.f32` (16 kHz mono f32le, as
+    /// Tuning aid: `GS_VAD_FILES=a.f32,b.f32` (16 kHz mono f32le, as
     /// `ffmpeg -ac 1 -ar 16000 -f f32le` writes) prints each file's verdict
     /// and window features.
     #[test]
     #[ignore]
     fn print_files() {
-        for path in std::env::var("PM_VAD_FILES").unwrap_or_default().split(',') {
+        for path in std::env::var("GS_VAD_FILES").unwrap_or_default().split(',') {
             let Ok(bytes) = std::fs::read(path) else {
                 continue;
             };

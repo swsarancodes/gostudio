@@ -10,12 +10,12 @@ import time
 from resources import disk_ready
 
 def gui_unavailable():
-    return (Path('/tmp/pm-shots/PAUSE_LOCAL').exists()
-            or Path('/tmp/pm-shots/USER_ACTIVE').exists())
+    return (Path('/tmp/gs-shots/PAUSE_LOCAL').exists()
+            or Path('/tmp/gs-shots/USER_ACTIVE').exists())
 
 @contextmanager
 def gui_slot():
-    with open('/tmp/pm-shots/gui.lock', 'a') as lock:
+    with open('/tmp/gs-shots/gui.lock', 'a') as lock:
         while True:
             while gui_unavailable():
                 time.sleep(300)
@@ -24,7 +24,7 @@ def gui_slot():
             except BlockingIOError:
                 time.sleep(60)
                 continue
-            state = subprocess.check_output(['/tmp/pm-shots/is_locked.sh'], text=True).strip()
+            state = subprocess.check_output(['/tmp/gs-shots/is_locked.sh'], text=True).strip()
             if state == 'unlocked' and not gui_unavailable() and disk_ready():
                 break
             fcntl.lockf(lock, fcntl.LOCK_UN)

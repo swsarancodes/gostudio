@@ -5,7 +5,7 @@
 //! stored in layer-local seconds; command cue times are composition seconds.
 //! Styles fill in from their existing preset).
 
-use pm_model::Value;
+use gs_model::Value;
 
 use super::Cx;
 use crate::error::CommandError;
@@ -120,7 +120,7 @@ impl CaptionCommand {
                 let mut content = content(&layer)?;
                 content.language = language
                     .as_ref()
-                    .filter(|s| pm_captions::valid_language(s))
+                    .filter(|s| gs_captions::valid_language(s))
                     .cloned();
                 write_content(&mut layer, &content)?;
                 cx.put_layer(&loc, layer)
@@ -130,17 +130,17 @@ impl CaptionCommand {
 }
 
 use super::{layers, values};
-use pm_model::Map;
+use gs_model::Map;
 use serde_json::{Value as Json, json};
 
 fn json(value: &Value) -> Result<Json, CommandError> {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).map_err(|_| {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).map_err(|_| {
         CommandError::Invalid("Caption input cannot be represented by the caption service".into())
     })
 }
 fn model(value: &impl serde::Serialize) -> Result<Value, CommandError> {
     let text = serde_json::to_string(value).map_err(|e| CommandError::Invalid(e.to_string()))?;
-    pm_model::json::parse(&text).map_err(|e| CommandError::Invalid(e.to_string()))
+    gs_model::json::parse(&text).map_err(|e| CommandError::Invalid(e.to_string()))
 }
 const CUE_FIELDS: &[&str] = &["id", "start", "end", "text", "words"];
 const WORD_FIELDS: &[&str] = &["text", "start", "end"];
@@ -158,7 +158,7 @@ fn owned_fields(raw: &Value, keys: &[&str]) -> Value {
 fn style_fields() -> &'static [String] {
     static FIELDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     FIELDS.get_or_init(|| {
-        serde_json::to_value(pm_captions::CaptionStyle::default())
+        serde_json::to_value(gs_captions::CaptionStyle::default())
             .expect("shipped caption style")
             .as_object()
             .unwrap()
@@ -205,7 +205,7 @@ fn cue_inputs(raw: &Value) -> Value {
             .collect(),
     )
 }
-fn preserve_extras(target: &mut Value, old: &Value, owned: impl Fn(&pm_model::JsString) -> bool) {
+fn preserve_extras(target: &mut Value, old: &Value, owned: impl Fn(&gs_model::JsString) -> bool) {
     if let Some(old) = old.as_object() {
         for (key, value) in old.iter() {
             if !owned(key) {
@@ -398,11 +398,11 @@ fn source(source: &CueSource, shift: f64) -> Result<Json, CommandError> {
         } => {
             values::finite(*offset, "Caption offset")?;
             let format = match format {
-                CaptionFormat::Srt => Some(pm_captions::CaptionFormat::Srt),
-                CaptionFormat::Vtt => Some(pm_captions::CaptionFormat::Vtt),
+                CaptionFormat::Srt => Some(gs_captions::CaptionFormat::Srt),
+                CaptionFormat::Vtt => Some(gs_captions::CaptionFormat::Vtt),
                 CaptionFormat::Text => None,
             };
-            let parsed = pm_captions::parse_captions(text, format, "");
+            let parsed = gs_captions::parse_captions(text, format, "");
             if parsed.cues.is_empty() {
                 return Err(CommandError::Invalid(
                     "No captions could be read from that text. Use SRT or WebVTT.".into(),
@@ -419,7 +419,7 @@ pub fn materialize_source(input: &CueSource) -> Result<Value, CommandError> {
     model(&source(input, 0.)?)
 }
 
-fn content(layer: &Value) -> Result<pm_captions::CaptionsContent, CommandError> {
+fn content(layer: &Value) -> Result<gs_captions::CaptionsContent, CommandError> {
     // Unknown content remains in the authored model; only service-owned fields
     // are projected through the caption service's Unicode JSON representation.
     let d = layer.get("d");
@@ -436,14 +436,14 @@ fn content(layer: &Value) -> Result<pm_captions::CaptionsContent, CommandError> 
             );
         }
     }
-    Ok(pm_captions::normalize_captions_content(
+    Ok(gs_captions::normalize_captions_content(
         &json(&Value::Object(known))?,
         &mut cue_id,
     ))
 }
 fn write_content(
     layer: &mut Value,
-    content: &pm_captions::CaptionsContent,
+    content: &gs_captions::CaptionsContent,
 ) -> Result<(), CommandError> {
     let mut next = layer
         .get("d")
@@ -466,7 +466,7 @@ fn stack_placement(
     cx: &Cx<'_>,
     comp: Option<&str>,
     layer: &Value,
-    content: &mut pm_captions::CaptionsContent,
+    content: &mut gs_captions::CaptionsContent,
 ) {
     let from = values::num(layer, "from").unwrap_or(0.);
     let end = from + values::num(layer, "dur").unwrap_or(0.);
@@ -539,8 +539,8 @@ fn add(cx: &mut Cx<'_>, c: &AddCaptions) -> Result<(), CommandError> {
         .transpose()?
         .unwrap_or(json!({}));
     let preset = style["preset"].as_str().unwrap_or("classic");
-    let mut content = pm_captions::normalize_captions_content(
-        &json!({"cues":source(&c.source, from)?,"style":pm_captions::patch_style(&pm_captions::preset_style(preset,h),&style,h),"language":c.language}),
+    let mut content = gs_captions::normalize_captions_content(
+        &json!({"cues":source(&c.source, from)?,"style":gs_captions::patch_style(&gs_captions::preset_style(preset,h),&style,h),"language":c.language}),
         &mut cue_id,
     );
     let mut layer = layers::make_caption_layer(
@@ -560,7 +560,7 @@ fn add(cx: &mut Cx<'_>, c: &AddCaptions) -> Result<(), CommandError> {
         Some(v) => values::finite(v, "Caption duration")?.max(1. / cx.fps(comp)),
         None => (dur - from)
             .max(0.1)
-            .max(pm_captions::captions_end(&content.cues)),
+            .max(gs_captions::captions_end(&content.cues)),
     };
     values::obj(&mut layer).insert("dur", Value::Number(duration));
     if !explicit_placement(&style) {
@@ -587,11 +587,11 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
     let mut replace = false;
     match edit {
         CaptionEdit::Replace(input) => {
-            content.cues = pm_captions::normalize_cues(&source(input, shift)?, &mut cue_id);
+            content.cues = gs_captions::normalize_cues(&source(input, shift)?, &mut cue_id);
             replace = true;
         }
         CaptionEdit::Insert(cues) => {
-            content.cues = pm_captions::insert_cues(&before, &shifted(cues, shift)?, &mut cue_id)
+            content.cues = gs_captions::insert_cues(&before, &shifted(cues, shift)?, &mut cue_id)
         }
         CaptionEdit::Update(patches) => {
             let patches = shifted(patches, shift)?;
@@ -606,15 +606,15 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
                     )));
                 }
             }
-            content.cues = pm_captions::update_cues(&before, &patches);
+            content.cues = gs_captions::update_cues(&before, &patches);
         }
-        CaptionEdit::Delete(ids) => content.cues = pm_captions::delete_cues(&before, ids),
+        CaptionEdit::Delete(ids) => content.cues = gs_captions::delete_cues(&before, ids),
         CaptionEdit::Split { id, at } | CaptionEdit::SplitWithId { id, at, .. } => {
             let tail_id = match edit {
                 CaptionEdit::SplitWithId { tail_id, .. } => tail_id.clone(),
                 _ => cue_id(),
             };
-            let (cues, tail) = pm_captions::split_cue(
+            let (cues, tail) = gs_captions::split_cue(
                 &before,
                 id,
                 values::finite(*at, "Caption split")? - shift,
@@ -628,7 +628,7 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
             content.cues = cues;
         }
         CaptionEdit::Merge(ids) => {
-            let (cues, merged) = pm_captions::merge_cues(&before, ids);
+            let (cues, merged) = gs_captions::merge_cues(&before, ids);
             if merged.is_none() {
                 return Err(CommandError::Invalid(
                     "Merge needs at least two cues".into(),
@@ -638,12 +638,12 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
         }
         CaptionEdit::Move { ids, by } => {
             content.cues =
-                pm_captions::move_cues(&before, ids, values::finite(*by, "Caption move")?);
+                gs_captions::move_cues(&before, ids, values::finite(*by, "Caption move")?);
         }
         CaptionEdit::MoveAll { by } => {
             let ids = before.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
             content.cues =
-                pm_captions::move_cues(&before, &ids, values::finite(*by, "Caption move")?);
+                gs_captions::move_cues(&before, &ids, values::finite(*by, "Caption move")?);
         }
         CaptionEdit::Import {
             source: input,
@@ -651,9 +651,9 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
         } => {
             let cues = source(input, shift)?;
             content.cues = if *replacing {
-                pm_captions::normalize_cues(&cues, &mut cue_id)
+                gs_captions::normalize_cues(&cues, &mut cue_id)
             } else {
-                pm_captions::insert_cues(&before, &cues, &mut cue_id)
+                gs_captions::insert_cues(&before, &cues, &mut cue_id)
             };
             replace = *replacing;
         }
@@ -669,13 +669,13 @@ fn edit_layer(cx: &mut Cx<'_>, id: &str, edit: &CaptionEdit) -> Result<(), Comma
             }
             d.insert("style", raw);
             let old = content.style.placement.clone();
-            content.style = pm_captions::patch_style(
+            content.style = gs_captions::patch_style(
                 &content.style,
                 &patch,
                 height(cx, loc.comp_id.as_deref()),
             );
             if let Some(language) = language {
-                content.language = (!language.is_empty() && pm_captions::valid_language(language))
+                content.language = (!language.is_empty() && gs_captions::valid_language(language))
                     .then(|| language.clone());
             }
             if old != content.style.placement && !explicit_placement(&patch) {
@@ -780,14 +780,14 @@ pub(super) fn initial_content(raw: &Map, height: f64) -> Result<Value, CommandEr
         .get("preset")
         .and_then(Json::as_str)
         .unwrap_or("classic");
-    let mut merged = serde_json::to_value(pm_captions::preset_style(preset, height))
+    let mut merged = serde_json::to_value(gs_captions::preset_style(preset, height))
         .map_err(|e| CommandError::Invalid(e.to_string()))?;
     if let Some(fields) = style.as_object() {
         for (key, value) in fields {
             merged[key] = value.clone();
         }
     }
-    let normalized = pm_captions::normalize_captions_content(
+    let normalized = gs_captions::normalize_captions_content(
         &json!({"cues":raw.get("cues").map(|raw|json(&cue_inputs(raw))).transpose()?.unwrap_or(json!([])),"style":merged,"language":raw.get("language").map(json).transpose()?.unwrap_or(Json::Null)}),
         &mut cue_id,
     );

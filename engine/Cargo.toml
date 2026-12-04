@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "crates/pm-captions", "crates/pm-fx-defs"]
+members = ["crates/*", "crates/gs-captions", "crates/gs-fx-defs"]
 # Vendored crates patched below are not members (no workspace lints or tests).
 exclude = ["third_party/wgpu"]
 
@@ -8,7 +8,7 @@ exclude = ["third_party/wgpu"]
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/iterative-computer/powermove"
+repository = "https://github.com/goml/gostudio"
 publish = false
 
 [workspace.dependencies]
@@ -35,11 +35,11 @@ opt-level = 2
 
 # The gates' f64 references (supersampled coverage of whole frames, Gaussian
 # blurs at large sigma) run in debug test builds.
-[profile.dev.package.pm-reference]
+[profile.dev.package.gs-reference]
 opt-level = 3
 
 # wgpu 30.0.1's front crate with the engine's work counters added to its
-# resource creations, pass commands, uploads, and readbacks (pm-perf;
-# engine/third_party/wgpu/POWERMOVE.md, docs/engine/perfbench.md).
+# resource creations, pass commands, uploads, and readbacks (gs-perf;
+# engine/third_party/wgpu/GOSTUDIO.md, docs/engine/perfbench.md).
 [patch.crates-io]
 wgpu = { path = "third_party/wgpu" }

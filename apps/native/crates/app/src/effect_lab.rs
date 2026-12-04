@@ -12,15 +12,15 @@ use objc2_core_graphics::{
     CGBitmapContextCreate, CGColorSpace, CGImageAlphaInfo, CGImageByteOrderInfo,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSPoint, NSString};
-use pm_mcp::effect_lab::{Backdrop, Context, Request, Shape};
-use pm_mcp::services::ToolOutput;
-use pm_protocol::{
+use gs_mcp::effect_lab::{Backdrop, Context, Request, Shape};
+use gs_mcp::services::ToolOutput;
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
     definitions::{DefinitionOrigin, DefinitionSnapshot, ParamSpec},
     snapshot::SnapshotPixels,
 };
-use pm_render::{MapResolver, RenderRequest, Renderer};
+use gs_render::{MapResolver, RenderRequest, Renderer};
 use serde_json::{Map, Value, json};
 
 pub(crate) fn render(
@@ -63,14 +63,14 @@ pub(crate) fn render(
     renderer
         .effects_mut()
         .watchdog
-        .set_policy(pm_render::effects::watchdog::Policy::Job);
+        .set_policy(gs_render::effects::watchdog::Policy::Job);
     let mut capture = RenderRequest::sized(size, Precision::Float16);
     capture.export = true;
     let seconds = match request.backdrop {
         Backdrop::Composition { time, .. } => time,
         _ => 0.0,
     };
-    let ticks = Ticks::new(pm_time::ticks_from_seconds(seconds)?)?;
+    let ticks = Ticks::new(gs_time::ticks_from_seconds(seconds)?)?;
     let mut sheet = Sheet::new(size, parameter_sets.len(), reference.is_some());
     let mut cells = Vec::new();
     for (index, parameters) in parameter_sets.iter().enumerate() {
@@ -109,7 +109,7 @@ pub(crate) fn render(
             bail!("{reason}");
         }
         let rgba = renderer.read_rgba_reusing(&frame)?;
-        let pixels = pm_export::raster::encode_rgba8_f32(&rgba, SnapshotPixels::Straight);
+        let pixels = gs_export::raster::encode_rgba8_f32(&rgba, SnapshotPixels::Straight);
         renderer.give_rgba(rgba);
         renderer.recycle(frame);
         let scores = reference
@@ -138,7 +138,7 @@ pub(crate) fn render(
 /// Compare the installed registration with a bypass of the same reference
 /// frame. Measurements exclude compilation, PNG encoding and setup.
 pub(crate) fn probe(definition: &DefinitionSnapshot) -> Result<Value> {
-    use pm_protocol::definitions::DefinitionKind;
+    use gs_protocol::definitions::DefinitionKind;
     let size = Size::new(256, 144);
     let shape = Geometry::new(&Shape::Full, size);
     let scratch = tempfile::tempdir()?;
@@ -165,14 +165,14 @@ pub(crate) fn probe(definition: &DefinitionSnapshot) -> Result<Value> {
     let layers = root
         .as_object_mut()
         .and_then(|root| root.get_mut("layers"))
-        .and_then(pm_model::Value::as_array_mut)
+        .and_then(gs_model::Value::as_array_mut)
         .ok_or_else(|| anyhow!("Missing probe layers"))?;
     let subject = layers[0]
         .as_object_mut()
         .ok_or_else(|| anyhow!("Missing probe clip"))?;
-    subject.insert("fx", pm_model::Value::Array(vec![]));
+    subject.insert("fx", gs_model::Value::Array(vec![]));
     subject.remove("transitionIn");
-    let disabled = pm_model::Document::new(Some(root), 2);
+    let disabled = gs_model::Document::new(Some(root), 2);
     let mut renderer = Renderer::headless()?;
     let errors = renderer
         .set_document_effects(&enabled, std::slice::from_ref(definition))
@@ -188,8 +188,8 @@ pub(crate) fn probe(definition: &DefinitionSnapshot) -> Result<Value> {
     } else {
         0.0
     };
-    let ticks = Ticks::new(pm_time::ticks_from_seconds(seconds)?)?;
-    let mut render = |doc: &pm_model::Document| -> Result<(Vec<f32>, f64)> {
+    let ticks = Ticks::new(gs_time::ticks_from_seconds(seconds)?)?;
+    let mut render = |doc: &gs_model::Document| -> Result<(Vec<f32>, f64)> {
         let start = std::time::Instant::now();
         let frame = renderer.render(doc, "effect-lab-comp", ticks, &request, &assets)?;
         ensure!(
@@ -249,7 +249,7 @@ fn parameters(
                 (ParamSpec::Toggle { .. }, Some(v)) if v.is_boolean() => v.clone(),
                 // Effect snapshots normalize gradient stops to straight RGBA.
                 (ParamSpec::GradientStops { .. }, Some(v)) => {
-                    let stops: Vec<pm_protocol::definitions::GradientStop> =
+                    let stops: Vec<gs_protocol::definitions::GradientStop> =
                         serde_json::from_value(v.clone())
                             .map_err(|_| anyhow!("Invalid gradient stops for {key}."))?;
                     ensure!(
@@ -408,7 +408,7 @@ fn document(
     definition: &DefinitionSnapshot,
     params: &Map<String, Value>,
     revision: u64,
-) -> Result<pm_model::Document> {
+) -> Result<gs_model::Document> {
     let channel = |v: Value| json!({"v":v,"kf":[],"expr":null});
     let mut assets = Map::new();
     let mut layer = |id: &str, x: u32, y: u32, w: u32, h: u32| {
@@ -431,7 +431,7 @@ fn document(
     if matches!(definition.origin, DefinitionOrigin::BuiltIn) {
         effect["version"] = json!(definition.version);
     }
-    if definition.kind == pm_protocol::definitions::DefinitionKind::Transition {
+    if definition.kind == gs_protocol::definitions::DefinitionKind::Transition {
         subject["transitionIn"] = json!({"type":definition.id.as_str(),"dur":1,"p":effect["p"]});
     } else {
         subject["fx"] = json!([effect]);
@@ -439,8 +439,8 @@ fn document(
     let raw = json!({"id":"effect-lab","name":"Effect Lab","w":size.width,"h":size.height,
         "fps":30,"dur":86401,"compId":"effect-lab-comp","compName":"Effect Lab","bg":"#000000",
         "backgroundFill":{"type":"none"},"layers":[subject,backdrop],"assets":assets,"comps":{}});
-    let value = pm_model::json::parse(&raw.to_string()).map_err(|e| anyhow!("{e:?}"))?;
-    let mut document = pm_model::Document::new(Some(value), revision);
+    let value = gs_model::json::parse(&raw.to_string()).map_err(|e| anyhow!("{e:?}"))?;
+    let mut document = gs_model::Document::new(Some(value), revision);
     // This is a new composition. Resolve version-one effects against the
     // current catalog when their ID also existed in the older 1.2.0 file format.
     document.set_saving_app_version(Some("1.2.1".into()));
@@ -671,7 +671,7 @@ fn paint_label(
 mod tests {
     use super::*;
     use base64::{Engine, engine::general_purpose::STANDARD};
-    use pm_mcp::{Automation, McpSession};
+    use gs_mcp::{Automation, McpSession};
     use std::{
         fs,
         path::PathBuf,
@@ -684,14 +684,14 @@ mod tests {
         workspace: PathBuf,
         stage: PathBuf,
         profile: tempfile::TempDir,
-        _actor: pm_kernel::KernelActor,
+        _actor: gs_kernel::KernelActor,
     }
 
     impl Fixture {
         fn new() -> Self {
             let profile = tempfile::tempdir().unwrap();
             let path = profile.path().to_owned();
-            let actor = pm_kernel::KernelActor::spawn(Default::default());
+            let actor = gs_kernel::KernelActor::spawn(Default::default());
             let engine = crate::mcp_services::EngineJobs::new(
                 actor.handle(),
                 std::env::current_exe().unwrap(),
@@ -858,7 +858,7 @@ mod tests {
 
     #[test]
     fn effect_lab_example_and_twelve_cell_timing() {
-        let Some(path) = std::env::var_os("PM_EFFECT_LAB_EXAMPLE") else {
+        let Some(path) = std::env::var_os("GS_EFFECT_LAB_EXAMPLE") else {
             return;
         };
         let mut fixture = Fixture::new();

@@ -6,15 +6,15 @@ import type {
   EditResult,
   InspectorService,
   Layer,
-  PowermoveAPI,
+  GoStudioAPI,
   TimelineService,
   ToolService,
   ViewerService
-} from 'powermove';
+} from 'gostudio';
 import { createInspectorEdit, inspectorMixed } from './multi-edit';
 import { createInspectorSignal } from './api-signal.svelte.js';
 
-const INSPECTOR_CONTEXT = Symbol('powermove.inspector');
+const INSPECTOR_CONTEXT = Symbol('gostudio.inspector');
 
 export type EditBinding = ControlEditBinding;
 export type SelectOption = string | { v: unknown; label: string };
@@ -22,7 +22,7 @@ export type SelectOption = string | { v: unknown; label: string };
 type TickKind = 'values' | 'structure' | 'project' | 'assets' | 'library' | 'history';
 
 export interface InspectorDocumentState {
-  readonly proj: ReturnType<PowermoveAPI['project']['get']>;
+  readonly proj: ReturnType<GoStudioAPI['project']['get']>;
   readonly tick: Record<TickKind, number>;
   bump(...scopes: TickKind[]): void;
 }
@@ -71,7 +71,7 @@ export interface InspectorEditAPI {
 type InspectorTimelineService = TimelineService & { focusGraph?(layer: Layer, channel: string): void };
 
 export interface InspectorContext {
-  api: PowermoveAPI;
+  api: GoStudioAPI;
   doc: InspectorDocumentState;
   sel: InspectorSelectionState;
   transport: InspectorTransportState;
@@ -84,7 +84,7 @@ export interface InspectorContext {
   viewer(): InspectorViewerState | null;
 }
 
-function createReactiveState(api: PowermoveAPI): Pick<InspectorContext, 'doc' | 'sel' | 'transport' | 'syncTime'> {
+function createReactiveState(api: GoStudioAPI): Pick<InspectorContext, 'doc' | 'sel' | 'transport' | 'syncTime'> {
   const counts: Record<TickKind, number> = {
     values: 0,
     structure: 0,
@@ -149,7 +149,7 @@ function createReactiveState(api: PowermoveAPI): Pick<InspectorContext, 'doc' | 
   };
 }
 
-export function provideInspectorContext(api: PowermoveAPI): InspectorContext {
+export function provideInspectorContext(api: GoStudioAPI): InspectorContext {
   const state = createReactiveState(api);
   const edit = createInspectorEdit(api);
   /*
@@ -158,7 +158,7 @@ export function provideInspectorContext(api: PowermoveAPI): InspectorContext {
    * selection. Without this every field would write to the primary layer alone
    * while still rendering "Mixed" for the rest.
    */
-  const editingApi: PowermoveAPI = { ...api, edit };
+  const editingApi: GoStudioAPI = { ...api, edit };
   const context: InspectorContext = {
     api: editingApi,
     ...state,

@@ -1,7 +1,7 @@
 //! Headless reproduction of an eleven-group bar drag. No app/GPUI harness.
-use pm_kernel::*;
-use pm_model::Value;
-use pm_panel_timeline::{render::*, *};
+use gs_kernel::*;
+use gs_model::Value;
+use gs_panel_timeline::{render::*, *};
 use std::{
     future::Future,
     pin::pin,
@@ -39,7 +39,7 @@ fn project() -> Value {
             .collect();
         layers.push(serde_json::json!({"id":format!("l{n}"),"name":format!("Layer {n}"),"type":if n%3 == 0 {"text"} else {"shape"},"group":format!("g{}",n%11),"from":(n%17) as f64/30.0+0.125,"dur":10,"on":true,"p":{"opacity":{"v":100,"kf":keys,"expr":null}},"d":{"shape":"rect","w":80,"h":40,"color":"#ffffff"}}));
     }
-    pm_model::json::parse(&serde_json::json!({"id":"drag","compId":"C","name":"Group drag","w":1920,"h":1080,"fps":30,"dur":60,"work":[0,60],"assets":{},"comps":{},"layers":layers}).to_string()).unwrap()
+    gs_model::json::parse(&serde_json::json!({"id":"drag","compId":"C","name":"Group drag","w":1920,"h":1080,"fps":30,"dur":60,"work":[0,60],"assets":{},"comps":{},"layers":layers}).to_string()).unwrap()
 }
 struct Presenter;
 impl ModelPresenter for Presenter {
@@ -52,7 +52,7 @@ impl ModelPresenter for Presenter {
     fn media(&self, _: &Layer) -> Media {
         Media::Ready
     }
-    fn interpolation(&self, _: &pm_panel_timeline::Key) -> Interpolation {
+    fn interpolation(&self, _: &gs_panel_timeline::Key) -> Interpolation {
         Interpolation::Linear
     }
     fn track_accessibility_label(&self, _: tracks::Area, _: usize) -> Option<String> {
@@ -138,7 +138,7 @@ fn run(legacy: bool, snapping: bool) -> Value {
         0
     };
     let tokens =
-        pm_design::Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        gs_design::Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
     let mut total = vec![];
     let mut kernel_times = vec![];
     let mut scene_times = vec![];
@@ -268,7 +268,7 @@ fn group_drag_matches_original_commit_undo_and_escape() {
 
 #[test]
 fn scalar_start_planner_preserves_validation_and_leaf_operations() {
-    use pm_kernel::commands::layers::LayerPatch;
+    use gs_kernel::commands::layers::LayerPatch;
     let doc = DocumentStore::new_untitled(project());
     let snapshot = doc.snapshot();
     for id in ["l0", "g0", "missing"] {
@@ -296,10 +296,10 @@ fn scalar_start_planner_preserves_validation_and_leaf_operations() {
 
 #[test]
 fn batch_start_planner_matches_original_locks_cycles_and_duplicate_targets() {
-    use pm_kernel::commands::layers::LayerPatch;
+    use gs_kernel::commands::layers::LayerPatch;
     for locked in [false, true] {
         for cycle in [false, true] {
-            let value=pm_model::json::parse(&serde_json::json!({"id":"batch","compId":"C","fps":30,"dur":20,"assets":{},"comps":{},"layers":[
+            let value=gs_model::json::parse(&serde_json::json!({"id":"batch","compId":"C","fps":30,"dur":20,"assets":{},"comps":{},"layers":[
                 {"id":"g0","type":"group","from":0,"dur":20,"lock":locked,"group":if cycle {"g1"}else{""},"p":{}},
                 {"id":"g1","type":"group","from":0,"dur":20,"group":"g0","p":{}},
                 {"id":"l","type":"shape","from":0,"dur":20,"group":"g1","p":{}}
@@ -347,7 +347,7 @@ fn preview_shares_unmoved_rows_and_cancel_keeps_foreign_edits() {
         .unwrap();
     let mut c = TimelineClient::new(kernel, "drag", Caller::native()).unwrap();
     let tokens =
-        pm_design::Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        gs_design::Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
     let scene = Scene::from_model(&c.model, &Presenter, &tokens, 0.).unwrap();
     let mut moved = scene.clone();
     c.begin_preview_drag(DragKind::Layers {
@@ -360,7 +360,7 @@ fn preview_shares_unmoved_rows_and_cancel_keeps_foreign_edits() {
     }))
     .unwrap();
     moved.preview_times(&c.model, &c.layer_preview().unwrap().starts);
-    let row = |id: &str| pm_panel_timeline::v4::row_id(&RowId::Layer(id.into()));
+    let row = |id: &str| gs_panel_timeline::v4::row_id(&RowId::Layer(id.into()));
     assert!(std::ptr::eq(
         scene.row(&row("g1")).unwrap(),
         moved.row(&row("g1")).unwrap()
@@ -407,7 +407,7 @@ fn large_group_trim_samples_locally() {
         .unwrap()
         .unwrap();
     let mut client = TimelineClient::new(kernel, "drag", Caller::native()).unwrap();
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let base = client.kernel.published("drag").unwrap();
     let (base_from, base_dur) = client
         .model
@@ -443,7 +443,7 @@ fn large_group_trim_samples_locally() {
             let mut model = client.model.clone();
             model.sync(&published);
             let scene = Scene::from_model(&model, &Presenter, &tokens, 0.).unwrap();
-            let row = pm_panel_timeline::v4::row_id(&RowId::Layer("g0".into()));
+            let row = gs_panel_timeline::v4::row_id(&RowId::Layer("g0".into()));
             let RowContent::Layer {
                 clip: Some(clip), ..
             } = &scene.row(&row).unwrap().content

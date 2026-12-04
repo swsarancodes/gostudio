@@ -1,6 +1,6 @@
-use pm_kernel::state::{StateOp, StateTransaction, UiState};
-use pm_kernel::{Kernel, KernelConfig, OpenSource};
-use pm_model::{Value, json::parse};
+use gs_kernel::state::{StateOp, StateTransaction, UiState};
+use gs_kernel::{Kernel, KernelConfig, OpenSource};
+use gs_model::{Value, json::parse};
 #[test]
 fn delayed_ui_publication_cannot_write_a_replacement_document_or_other_transaction_slots() {
     let source =

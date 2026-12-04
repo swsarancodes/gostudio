@@ -810,7 +810,7 @@ impl Realm {
             })
     }
     /// Fenced by execution id; an old Stop cannot terminate a later task.
-    /// The extension (`pmext://<id>/…` module) the watchdog found running
+    /// The extension (`gsext://<id>/…` module) the watchdog found running
     /// `execution` when it prompted, if any.
     pub fn culprit(&self, execution: u64) -> Option<String> {
         self.inner.control.culprit.get(execution)
@@ -1152,7 +1152,7 @@ impl RuntimePool {
         config.limits = limits;
         let worker_kind = kind.clone();
         thread::Builder::new()
-            .name("pm-v8-owner".into())
+            .name("gs-v8-owner".into())
             .spawn(move || worker(mailbox, control, name, worker_kind, config))
             .map_err(|e| Error::Host(e.to_string()))?;
         realms.insert(kind.clone(), Arc::downgrade(&inner));
@@ -1569,7 +1569,7 @@ impl Live {
         Ok(())
     }
     fn update_schedule(&mut self) -> Result<()> {
-        let delay = self.vm.text("__pm.nextDelay(__now())")?;
+        let delay = self.vm.text("__gs.nextDelay(__now())")?;
         let delay = delay
             .parse::<f64>()
             .ok()
@@ -1643,7 +1643,7 @@ fn worker(
     // that wrappers hold growing through a long export. See `PressureTrims`.
     let trims = Arc::new(std::sync::Mutex::new(PressureTrims::default()));
     let serviced = trims.clone();
-    let memory = pm_memory::Registration::pressure_only(move |_, level| {
+    let memory = gs_memory::Registration::pressure_only(move |_, level| {
         let mut trims = trims.lock().unwrap_or_else(|e| e.into_inner());
         if trims.wanted(level, Instant::now())
             && let Some(tx) = pressure_sender.upgrade()
@@ -1689,7 +1689,7 @@ fn worker(
             .chain(retained.values().map(|live| live.vm.memory()))
             .map(|m| m.physical_heap_bytes as u64 + m.external_bytes as u64)
             .sum();
-        memory.report(pm_memory::other(held));
+        memory.report(gs_memory::other(held));
         let wake = current.as_ref().ok().and_then(|live| live.next_wake);
         let deadline = match (wake, trim_at) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -1697,7 +1697,7 @@ fn worker(
         };
         let command = match mailbox.receive(deadline) {
             Ok(Some(command)) => {
-                pm_perf::stall::stall(pm_perf::stall::Stage::V8);
+                gs_perf::stall::stall(gs_perf::stall::Stage::V8);
                 trim_at = Some(Instant::now() + IDLE_TRIM);
                 command
             }
@@ -1713,7 +1713,7 @@ fn worker(
                     }
                     // Native host replies are allocated on this owner too.
                     // UI/render collection cannot drain its remote frees.
-                    pm_memory::pressure_relief();
+                    gs_memory::pressure_relief();
                 }
                 if wake.is_none_or(|wake| wake > Instant::now()) {
                     continue;
@@ -1755,7 +1755,7 @@ fn worker(
                 for live in retained.values_mut() {
                     live.vm.trim();
                 }
-                pm_memory::pressure_relief();
+                gs_memory::pressure_relief();
             }
             Command::Wake => continue,
             Command::Measure { reply } => {
@@ -2015,12 +2015,12 @@ fn worker(
 const IDLE_TRIM: Duration = Duration::from_secs(5);
 /// How often a realm collects at most while memory pressure lasts.
 const SUSTAINED_TRIM: Duration = Duration::from_secs(5);
-/// Orders memory pressure levels (`pm_memory::Pressure` has no order).
-fn severity(level: pm_memory::Pressure) -> u8 {
+/// Orders memory pressure levels (`gs_memory::Pressure` has no order).
+fn severity(level: gs_memory::Pressure) -> u8 {
     match level {
-        pm_memory::Pressure::Normal => 0,
-        pm_memory::Pressure::Warning => 1,
-        pm_memory::Pressure::Critical => 2,
+        gs_memory::Pressure::Normal => 0,
+        gs_memory::Pressure::Warning => 1,
+        gs_memory::Pressure::Critical => 2,
     }
 }
 /// When a realm's worker is asked for a full collection at a governor
@@ -2030,14 +2030,14 @@ fn severity(level: pm_memory::Pressure) -> u8 {
 #[derive(Default)]
 pub(crate) struct PressureTrims {
     /// The level of the last request the mailbox took.
-    level: Option<pm_memory::Pressure>,
+    level: Option<gs_memory::Pressure>,
     asked_at: Option<Instant>,
     /// Asked and not yet run by the worker.
     pending: bool,
 }
 impl PressureTrims {
-    pub(crate) fn wanted(&mut self, level: pm_memory::Pressure, now: Instant) -> bool {
-        if level == pm_memory::Pressure::Normal {
+    pub(crate) fn wanted(&mut self, level: gs_memory::Pressure, now: Instant) -> bool {
+        if level == gs_memory::Pressure::Normal {
             self.level = None;
             return false;
         }
@@ -2050,7 +2050,7 @@ impl PressureTrims {
                 .is_none_or(|at| now.saturating_duration_since(at) >= SUSTAINED_TRIM);
         rose || due
     }
-    pub(crate) fn asked(&mut self, level: pm_memory::Pressure, now: Instant) {
+    pub(crate) fn asked(&mut self, level: gs_memory::Pressure, now: Instant) {
         self.level = Some(level);
         self.asked_at = Some(now);
         self.pending = true;

@@ -3,7 +3,7 @@ use crate::{
     Id, Surface,
     binding::{BindingSink, Bindings, Scrub, scrub},
 };
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq)]

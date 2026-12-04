@@ -21,10 +21,10 @@ for (const sample of manifest.samples) {
   const app = await launchLegacyApp();
   try {
     const row = await app.evaluate(async ({ doc, sample }) => {
-      const PM = (window as any).PM;
-      if (!PM?.GL?.gl) throw new Error('Legacy WebGL compositor unavailable');
-      const GL = PM.GL, gl = GL.gl;
-      const priorAgentCapture = PM.agentFrameCapture;
+      const GS = (window as any).GS;
+      if (!GS?.GL?.gl) throw new Error('Legacy WebGL compositor unavailable');
+      const GL = GS.GL, gl = GL.gl;
+      const priorAgentCapture = GS.agentFrameCapture;
       const priorFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
       const priorViewport = gl.getParameter(gl.VIEWPORT);
       const originals = new Map<string, (...args: any[]) => any>();
@@ -85,17 +85,17 @@ for (const sample of manifest.samples) {
         gl[name] = function (...args: any[]) { observe(args); return original.apply(this, args); };
       };
       try {
-        PM.pause();
+        GS.pause();
         // replaceProject can schedule a preview; block it before replacing the
         // document so the first measured render really owns the first targets.
-        PM.agentFrameCapture = true;
-        PM.replaceProject(doc);
-        PM.setTime(sample.time, { raw: true, force: true });
-        await PM.projectAssetsReady;
-        await PM.prepareFrame(sample.time);
+        GS.agentFrameCapture = true;
+        GS.replaceProject(doc);
+        GS.setTime(sample.time, { raw: true, force: true });
+        await GS.projectAssetsReady;
+        await GS.prepareFrame(sample.time);
         if (GL.gl !== gl) throw new Error('WebGL context changed during sample setup');
-        if (PM.proj?.colorDepth !== sample.depth || PM.proj?.w !== sample.width || PM.proj?.h !== sample.height)
-          throw new Error(`Wrong project depth/dimensions: ${PM.proj?.colorDepth}, ${PM.proj?.w}x${PM.proj?.h}`);
+        if (GS.proj?.colorDepth !== sample.depth || GS.proj?.w !== sample.width || GS.proj?.h !== sample.height)
+          throw new Error(`Wrong project depth/dimensions: ${GS.proj?.colorDepth}, ${GS.proj?.w}x${GS.proj?.h}`);
         const initialCache = {
           workingTargets: GL.pool.length,
           sourceTextures: GL.texes.size,
@@ -170,10 +170,10 @@ for (const sample of manifest.samples) {
 
         const draw = () => {
           let frame: any;
-          PM.beginEval(sample.time);
-          PM.scope.push(PM.proj);
+          GS.beginEval(sample.time);
+          GS.scope.push(GS.proj);
           try {
-            frame = GL.renderProject(PM.proj, sample.time, sample.width, sample.height,
+            frame = GL.renderProject(GS.proj, sample.time, sample.width, sample.height,
               { mblur: false, exporting: true });
             gl.finish();
             if (!frame || frame.w !== sample.width || frame.h !== sample.height || frame.colorDepth !== sample.depth)
@@ -181,7 +181,7 @@ for (const sample of manifest.samples) {
             if (GL.colorDepth !== sample.depth) throw new Error('Wrong actual WebGL working depth');
             if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGL error during composition');
           } finally {
-            PM.scope.pop();
+            GS.scope.pop();
             // Match renderToPixels' target recycle, without readback or presentation.
             if (frame) frame.busy = false;
           }
@@ -209,10 +209,10 @@ for (const sample of manifest.samples) {
           initialCache, cold, warm12, coldMs, p50Ms: timings[6] };
       } finally {
         for (const [name, original] of originals) gl[name] = original;
-        PM.agentFrameCapture = priorAgentCapture;
+        GS.agentFrameCapture = priorAgentCapture;
         gl.bindFramebuffer(gl.FRAMEBUFFER, priorFramebuffer);
         gl.viewport(...priorViewport);
-        PM.beginEval(PM.time);
+        GS.beginEval(GS.time);
       }
     }, { doc, sample });
     rows.push(row);

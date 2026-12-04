@@ -1,5 +1,5 @@
 //! S114 agent notifications and their authorization outcome (N007), over
-//! pm-services `surface_backing::authorization`. The agent panel's run loop
+//! gs-services `surface_backing::authorization`. The agent panel's run loop
 //! tells us a run was sent, finished or asked a question; the policy decides,
 //! `UNUserNotificationCenter` presents. Authorization is asked the first time
 //! a run is sent, never at launch, and a denial changes nothing in the app.
@@ -18,8 +18,8 @@ use objc2_user_notifications::{
     UNNotificationSettings, UNNotificationSound, UNUserNotificationCenter,
     UNUserNotificationCenterDelegate,
 };
-use pm_panel_agentpanel::runtime::Notice;
-use pm_services::{
+use gs_panel_agentpanel::runtime::Notice;
+use gs_services::{
     Result as ServiceResult,
     surface_backing::authorization::{
         Authorization, AuthorizationHost, AuthorizationRequest, Capability, CompletionNotice,
@@ -62,7 +62,7 @@ pub fn status() -> Authorization {
 }
 
 /// The sink one window's agent runtime reports to.
-pub fn sink(window_key: u64) -> Arc<pm_builtins::NoticeSink> {
+pub fn sink(window_key: u64) -> Arc<gs_builtins::NoticeSink> {
     Arc::new(move |notice| {
         if let Some(tx) = NOTICES.get() {
             let _ = tx.try_send((window_key, notice));
@@ -253,7 +253,7 @@ impl Center {
                 _ => Authorization::NotDetermined,
             };
             STATUS.store(encode(status), Ordering::Release);
-            pm_builtins::set_notification_status(status);
+            gs_builtins::set_notification_status(status);
         });
         self.center
             .getNotificationSettingsWithCompletionHandler(&done);
@@ -268,7 +268,7 @@ impl Center {
                 Authorization::Denied
             };
             STATUS.store(encode(status), Ordering::Release);
-            pm_builtins::set_notification_status(status);
+            gs_builtins::set_notification_status(status);
         });
         self.center
             .requestAuthorizationWithOptions_completionHandler(

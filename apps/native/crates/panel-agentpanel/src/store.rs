@@ -1,7 +1,7 @@
 //! Durable thread/attachment storage through the existing profile owner.
 //! Synchronous Store methods are worker-only; Pending::wait enforces that on Mac.
-use pm_agents::persistence::Store;
-use pm_kernel::{
+use gs_agents::persistence::Store;
+use gs_kernel::{
     KernelHandle,
     library::{StoreKey, parse_key},
     profile::{ProfileCall, ProfileReply},
@@ -31,7 +31,7 @@ impl KernelStore {
     pub fn bind(kernel: KernelHandle) -> io::Result<Self> {
         kernel
             .profile(ProfileCall::LocalStorageGet {
-                origin: "powermove:agents".into(),
+                origin: "gostudio:agents".into(),
                 key: "durable-store-probe".into(),
             })
             .wait()

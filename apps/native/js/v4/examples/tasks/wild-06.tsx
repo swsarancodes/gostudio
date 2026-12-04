@@ -1,7 +1,7 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { useState } from "powermove-v4/hooks";
-import { Menu } from "powermove-v4/ui";
+import { useState } from "gostudio-v4/hooks";
+import { Menu } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   function Popup() {

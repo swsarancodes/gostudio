@@ -69,7 +69,7 @@ photon-density approximation limits; this pass is not claimed to be unbiased.
 The product `caustics` foreground score measures glass/mirror appearance,
 **not** the physical caustic landing on the display-only floor. Its catcher
 comparison is separate. Use the physical-floor Mitsuba reference in
-`engine/crates/pm-studio/reference/compare.py` and analytic sheet test for photon
+`engine/crates/gs-studio/reference/compare.py` and analytic sheet test for photon
 energy; ordinary Cycles paths under small mesh emitters can have high caustic
 variance. MNEE/filter-glossy settings and supported emitter/object combinations
 must be verified before treating a Cycles caustic as ground truth.
@@ -138,7 +138,7 @@ are retained.
 `tolerances.json` now covers all eleven scenes at 128×72, 128 Studio samples
 and 256 Cycles samples. Mean color error, SSIM and fitted exposure are bounded
 separately. These are low-sample drift alarms with explicit margins, not the
-quality target or a claim of parity. Set `PM_STUDIO_YARDSTICK_OUT` when invoking
+quality target or a claim of parity. Set `GS_STUDIO_YARDSTICK_OUT` when invoking
 Cargo tests to direct every optional reference artifact to a chosen external
 directory. The runner rejects destinations inside the repository.
 
@@ -165,6 +165,6 @@ stale replay proof fails with a request to rerender Cycles; tests cover chained
 reuse and stale/missing mapping rejection.
 
 The 128×72 regression keeps a 5.5 GB disk reserve; larger diagnostic runs keep
-8 GB. `PM_STUDIO_YARDSTICK_BIN=/absolute/studio-yardstick` lets the Rust test
+8 GB. `GS_STUDIO_YARDSTICK_BIN=/absolute/studio-yardstick` lets the Rust test
 reuse a matching exporter built from the same checkout instead of retaining a
 second Cargo profile. All scenes and quality tolerances still run.

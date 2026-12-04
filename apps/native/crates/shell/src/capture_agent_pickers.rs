@@ -7,9 +7,9 @@ fn main() {}
 fn main() -> anyhow::Result<()> {
     use anyhow::{Context, ensure};
     use image::imageops::{FilterType, overlay, resize};
-    use pm_design::{Accessibility, Scheme, Tokens};
-    use pm_shell::layout::Rect;
-    use pm_shell::transient::COMPOSER_PICKER_MARGIN;
+    use gs_design::{Accessibility, Scheme, Tokens};
+    use gs_shell::layout::Rect;
+    use gs_shell::transient::COMPOSER_PICKER_MARGIN;
     use std::{fs, path::PathBuf};
 
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
@@ -64,7 +64,7 @@ fn main() -> anyhow::Result<()> {
                         ""
                     });
                 let (png, at, clipped) =
-                    pm_shell::capture_agent_picker(&tokens, &request, owner, anchor, query)
+                    gs_shell::capture_agent_picker(&tokens, &request, owner, anchor, query)
                         .context("paint detached AppKit menu")?;
                 let attached = at.x <= anchor.x
                     && at.x + at.w >= anchor.x

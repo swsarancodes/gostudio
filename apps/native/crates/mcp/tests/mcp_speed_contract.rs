@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     Automation, McpSession, Result,
     export_jobs::ExportJobs,
     services::{ExportChild, VideoDelivered, VideoExportRequest},
@@ -35,7 +35,7 @@ impl ExportChild for ExportGate {
                 .0;
         }
         if request.cancel.load(Ordering::Acquire) {
-            return Err(pm_mcp::Error {
+            return Err(gs_mcp::Error {
                 code: "export_cancelled".into(),
                 message: "Synthetic worker cancelled".into(),
                 backing: None,
@@ -58,7 +58,7 @@ struct Fixture {
 
 impl Fixture {
     fn new(wait: Duration) -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-speed-contract"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-speed-contract"));
         fs::create_dir(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let mut host = Automation::new(root.join("profile"), root.join("exports")).unwrap();
@@ -271,7 +271,7 @@ fn partial_batch_reports_failed_indices_and_commits_as_one_undo() {
         .host
         .lock()
         .unwrap()
-        .undo(&fixture.id, pm_kernel::Origin::Mcp, 5)
+        .undo(&fixture.id, gs_kernel::Origin::Mcp, 5)
         .unwrap();
     assert_eq!(fixture.layers(), json!([]));
 }

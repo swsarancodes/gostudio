@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, catalog, transport::Rpc};
+use gs_mcp::{Automation, McpSession, catalog, transport::Rpc};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -11,7 +11,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-wave4"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-wave4"));
         std::fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
@@ -59,7 +59,7 @@ fn external_session_gates_replay_captured_cases_with_app_editor_admission() {
             // replay every session gate and every other legacy body unchanged.
             if tag == "v1.2.0"
                 && test["tool"] == "project_memory"
-                && test["error"] == "Unknown Powermove tool: project_memory"
+                && test["error"] == "Unknown goStudio tool: project_memory"
             {
                 superseded_memory_cases += 1;
                 continue;
@@ -89,7 +89,7 @@ fn external_session_gates_replay_captured_cases_with_app_editor_admission() {
                 )
                 .unwrap();
                 assert_eq!(opened["access"], "editor");
-                assert_eq!(opened["projectId"], "powermove-global");
+                assert_eq!(opened["projectId"], "gostudio-global");
                 assert_eq!(session.call("get_project_state", json!({}))["isError"], true);
                 admitted_app_editor_cases += 1;
                 covered.insert(tool.to_owned());
@@ -133,11 +133,11 @@ fn rpc_preserves_plain_error_content_and_transport_argument_precedence() {
     for (args, expected) in [
         (
             json!({}),
-            json!({"isError":true,"content":[{"type":"text","text":"Call start_session before using Powermove tools."}]}),
+            json!({"isError":true,"content":[{"type":"text","text":"Call start_session before using goStudio tools."}]}),
         ),
         (
             Value::Null,
-            json!({"isError":true,"content":[{"type":"text","text":"Call start_session before using Powermove tools."}]}),
+            json!({"isError":true,"content":[{"type":"text","text":"Call start_session before using goStudio tools."}]}),
         ),
     ] {
         assert_eq!(rpc.handle(json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"apply_commands","arguments":args}})).unwrap()["result"],expected);
@@ -225,7 +225,7 @@ fn whole_batch_cleaning_matches_tag_before_any_semantics_or_revision_admission()
         (11, "add_layer at index 0 has no field ignored. No commands were applied."),
     ];
     for (index, raw) in cases.into_iter().enumerate() {
-        let cleaned = pm_mcp::commands::clean_commands(raw.as_array().unwrap());
+        let cleaned = gs_mcp::commands::clean_commands(raw.as_array().unwrap());
         if let Some((_, start)) = named.iter().find(|(i, _)| *i == index) {
             let message = cleaned.err().expect("refused").message;
             assert!(message.starts_with(start), "{message}");
@@ -279,7 +279,7 @@ fn whole_batch_cleaning_matches_tag_before_any_semantics_or_revision_admission()
 
 #[test]
 fn explicit_file_ingress_save_reopen_keeps_original_audio_memory_and_history() {
-    use pm_kernel::{
+    use gs_kernel::{
         DocumentStore,
         project_io::{MediaEntry, MediaSource, OpenOptions, SaveOptions, SaveTarget, open_project},
     };
@@ -309,15 +309,15 @@ fn explicit_file_ingress_save_reopen_keeps_original_audio_memory_and_history() {
     let memory = json!({"goal":"Synthetic goal","rules":["Keep source"],"openItems":["Synthetic pending"],"decisions":[{"reason":"Synthetic authored intent"}],"unknown":{"keep":true}});
     let project = json!({"id":"file-memory-fixture","name":"Synthetic original","w":320,"h":180,"dur":1,"fps":30,"layers":[],"assets":{"tone":{"id":"tone","kind":"audio","name":"Synthetic tone","persisted":true}},"memory":memory,"unknownFutureField":{"retained":true}});
     let mut store =
-        DocumentStore::new_untitled(pm_model::json::parse(&project.to_string()).unwrap());
+        DocumentStore::new_untitled(gs_model::json::parse(&project.to_string()).unwrap());
     store.media_mut().insert(MediaEntry {
         id: "tone".into(),
         media_type: "audio/wav".into(),
         revision: MediaEntry::fresh_revision(),
         source: MediaSource::Memory(wav.clone().into()),
     });
-    let original = f.root.join("original.pmv");
-    let working = f.root.join("working.pmv");
+    let original = f.root.join("original.gsv");
+    let working = f.root.join("working.gsv");
     store
         .prepare_save(
             SaveTarget::SaveAs {
@@ -335,7 +335,7 @@ fn explicit_file_ingress_save_reopen_keeps_original_audio_memory_and_history() {
     let mut host =
         Automation::new(f.root.join("file-profile"), f.root.join("file-exports")).unwrap();
     assert!(
-        host.open_file("bad-relative", "relative.pmv".into())
+        host.open_file("bad-relative", "relative.gsv".into())
             .is_err()
     );
     host.open_file("file-memory-fixture", working.clone())
@@ -391,10 +391,10 @@ fn explicit_file_ingress_save_reopen_keeps_original_audio_memory_and_history() {
     assert_eq!(
         store.history().len(),
         1,
-        "MCP edits retain actual native Undo history in the PMV"
+        "MCP edits retain actual native Undo history in the GSV"
     );
-    let saved = pm_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
-    let saved: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&saved)).unwrap();
+    let saved = gs_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
+    let saved: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&saved)).unwrap();
     assert_eq!(saved["memory"], memory);
     assert_eq!(saved["unknownFutureField"], project["unknownFutureField"]);
     assert_eq!(saved["name"], "Synthetic edited");
@@ -565,7 +565,7 @@ fn replaced_document_retires_run_archives_authored_stage_and_allows_new_session(
         .unwrap();
     assert_eq!(
         s.call("get_project_state", json!({}))["content"][0]["text"],
-        "Call start_session before using Powermove tools."
+        "Call start_session before using goStudio tools."
     );
     let archive = f
         .root

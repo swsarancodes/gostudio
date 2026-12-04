@@ -1,6 +1,6 @@
 //! Composition targeting must never publish editor navigation.
-use pm_kernel::{CompCommand, Origin, commands::comps::NewComp};
-use pm_mcp::{Automation, CaptureRequest, EngineHook, McpSession, Result, services::FrozenProject};
+use gs_kernel::{CompCommand, Origin, commands::comps::NewComp};
+use gs_mcp::{Automation, CaptureRequest, EngineHook, McpSession, Result, services::FrozenProject};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -20,17 +20,17 @@ struct Fixture {
     root: std::path::PathBuf,
     host: Arc<Mutex<Automation>>,
     id: String,
-    actor: Option<pm_kernel::KernelActor>,
+    actor: Option<gs_kernel::KernelActor>,
 }
 impl Fixture {
     fn new() -> Self {
         Self::with_actor(false)
     }
     fn with_actor(attached: bool) -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("composition-test"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("composition-test"));
         std::fs::create_dir_all(&root).unwrap();
         let actor = attached.then(|| {
-            pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig {
+            gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig {
                 journal_root: Some(root.join("journals")),
                 backup_root: Some(root.join("backups")),
                 ..Default::default()
@@ -39,17 +39,17 @@ impl Fixture {
         let mut host = if let Some(actor) = &actor {
             let reply = actor
                 .handle()
-                .shell(pm_kernel::session::ShellCall::AttachLibrary {
+                .shell(gs_kernel::session::ShellCall::AttachLibrary {
                     profile: root.clone(),
-                    format: pm_kernel::persistence::DiskFormat::V1_2,
+                    format: gs_kernel::persistence::DiskFormat::V1_2,
                     electron_profile: None,
                 })
                 .wait()
                 .unwrap()
                 .unwrap();
-            assert!(matches!(reply, pm_kernel::session::ShellReply::Library(_)));
+            assert!(matches!(reply, gs_kernel::session::ShellReply::Library(_)));
             Automation::attached(
-                pm_mcp::app_host::Host::new(actor.handle(), root.clone()),
+                gs_mcp::app_host::Host::new(actor.handle(), root.clone()),
                 root.join("exports"),
             )
         } else {
@@ -82,13 +82,13 @@ impl Fixture {
         )
         .unwrap();
         if let Some(actor) = &actor {
-            let mut ui = pm_kernel::state::UiState::default();
-            ui.transport = pm_model::json::parse(r#"{"time":3.25,"playing":false}"#).unwrap();
-            ui.timeline = pm_model::json::parse(r#"{"pps":75,"scrollY":125,"scrollT":2}"#).unwrap();
+            let mut ui = gs_kernel::state::UiState::default();
+            ui.transport = gs_model::json::parse(r#"{"time":3.25,"playing":false}"#).unwrap();
+            ui.timeline = gs_model::json::parse(r#"{"pps":75,"scrollY":125,"scrollT":2}"#).unwrap();
             actor
                 .handle()
-                .state_transaction(pm_kernel::state::StateTransaction {
-                    ops: vec![pm_kernel::state::StateOp::Ui {
+                .state_transaction(gs_kernel::state::StateTransaction {
+                    ops: vec![gs_kernel::state::StateOp::Ui {
                         project: id.clone(),
                         next: ui,
                     }],
@@ -221,9 +221,9 @@ fn invalid_target_never_falls_back_and_scope_clears_on_error() {
     let read = s.dispatch("get_project_state", &json!({})).unwrap();
     assert_eq!(read["composition"]["id"], f.document()["compId"]);
     assert_eq!(read["projectId"], f.document()["id"]);
-    for name in pm_mcp::catalog::COMPOSITION_TOOLS {
+    for name in gs_mcp::catalog::COMPOSITION_TOOLS {
         assert_eq!(
-            pm_mcp::catalog::spec(name).unwrap()["inputSchema"]["properties"]["compositionId"]["type"],
+            gs_mcp::catalog::spec(name).unwrap()["inputSchema"]["properties"]["compositionId"]["type"],
             "string"
         );
     }
@@ -249,14 +249,14 @@ fn targeted_edits_save_and_remain_visible_after_navigation() {
     s.dispatch("finish_session", &json!({"commit":true}))
         .unwrap();
     let saved = f.host.lock().unwrap().save_project(&f.id).unwrap();
-    let opened = pm_kernel::project_io::open_project(
+    let opened = gs_kernel::project_io::open_project(
         std::path::Path::new(saved["path"].as_str().unwrap()),
         Default::default(),
     )
     .unwrap();
-    let reopened = pm_kernel::DocumentStore::open(opened);
+    let reopened = gs_kernel::DocumentStore::open(opened);
     let value = reopened.snapshot().document.to_value().unwrap();
-    let value: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&value)).unwrap();
+    let value: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&value)).unwrap();
     assert_eq!(value["comps"]["pre"]["layers"][0]["id"], "inside");
     // The canonical stored project contains the precomp edits, and opening the
     // comp through the ordinary kernel path reveals those exact layers.

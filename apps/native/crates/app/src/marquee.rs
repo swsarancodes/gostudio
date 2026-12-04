@@ -3,7 +3,7 @@
 //! them in the selection instead.
 use super::{GizmoSurface, project_box};
 use gpui::{prelude::*, *};
-use pm_kernel::{Caller, QueryMirror, Request, SelectionCall};
+use gs_kernel::{Caller, QueryMirror, Request, SelectionCall};
 
 pub struct Marquee {
     pub origin: Point<Pixels>,
@@ -12,13 +12,13 @@ pub struct Marquee {
     pub shape: Option<crate::shape_tool::ShapeBox>,
 }
 /// Layers whose composition-space bounds sit inside the box.
-fn enclosed(p: &pm_kernel::Published, b: crate::shape_tool::ShapeBox, time: f64) -> Vec<String> {
+fn enclosed(p: &gs_kernel::Published, b: crate::shape_tool::ShapeBox, time: f64) -> Vec<String> {
     let Some(root) = p.snapshot.root() else {
         return vec![];
     };
     let mut mirror = QueryMirror::new(p);
     let mut out = vec![];
-    for layer in pm_kernel::model::list_layers(root, None) {
+    for layer in gs_kernel::model::list_layers(root, None) {
         if matches!(layer.kind.as_str(), "audio" | "camera") {
             continue;
         }

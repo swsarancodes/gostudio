@@ -5,11 +5,11 @@ use crate::{
     KernelStoreAdapter, KernelStoreDispatch, StoreAuthority, StoreCompatRunner, StoreRuntimeHost,
     compile::ModuleGraph, discovery::Discovered, store_method_policy, store_runtime::StoreViews,
 };
-use pm_compat_host::{AdmittedDomBatch, RemoteDomPanel};
-use pm_kernel::tx::Writer;
-use pm_remote_dom::{TrySink, protocol::Session};
-use pm_runtime_v8::{Error, Result};
-use pm_store_host::{
+use gs_compat_host::{AdmittedDomBatch, RemoteDomPanel};
+use gs_kernel::tx::Writer;
+use gs_remote_dom::{TrySink, protocol::Session};
+use gs_runtime_v8::{Error, Result};
+use gs_store_host::{
     adapter::StoreSession,
     artifact::{PublisherIdentity, ReleaseStatement, SignedRelease},
     identity::{DataStoreIdentity, ExtensionId},
@@ -23,15 +23,15 @@ use std::{
     sync::Arc,
 };
 
-pub const STORE_MARKER: &str = ".powermove-store.json";
-const LEGACY_PUBLISHER: &str = "powermove-store-v1";
+pub const STORE_MARKER: &str = ".gostudio-store.json";
+const LEGACY_PUBLISHER: &str = "gostudio-store-v1";
 /// The one panel of a Store extension's dedicated WebKit document.
 pub const VIEW_PANEL: u64 = 1;
 pub const VIEW_GENERATION: u32 = 1;
 
 /// Next to the app in a build, or named by the environment in a test.
 fn helper() -> PathBuf {
-    std::env::var_os("PM_STORE_HELPER_BIN")
+    std::env::var_os("GS_STORE_HELPER_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             let exe = std::env::current_exe().unwrap_or_default();
@@ -39,7 +39,7 @@ fn helper() -> PathBuf {
             if directory.ends_with("deps") {
                 directory.pop();
             }
-            directory.join("pm-store-helper")
+            directory.join("gs-store-helper")
         })
 }
 
@@ -263,20 +263,20 @@ impl StoreExtension {
         &mut self,
         batch: Value,
         sink: &mut impl TrySink<AdmittedDomBatch>,
-    ) -> pm_compat_host::Result<()> {
+    ) -> gs_compat_host::Result<()> {
         self.router.enqueue(batch, sink)
     }
     /// Page feedback into this helper's closures, through the same router checks.
     pub fn page(&mut self, message: Value) {
         struct Delivered(Vec<Value>);
-        impl TrySink<pm_remote_dom::protocol::PageMessage> for Delivered {
+        impl TrySink<gs_remote_dom::protocol::PageMessage> for Delivered {
             fn try_send(
                 &mut self,
-                message: pm_remote_dom::protocol::PageMessage,
-            ) -> std::result::Result<(), pm_remote_dom::Error> {
+                message: gs_remote_dom::protocol::PageMessage,
+            ) -> std::result::Result<(), gs_remote_dom::Error> {
                 self.0.push(
                     serde_json::to_value(message)
-                        .map_err(|_| pm_remote_dom::Error::Invalid("page message"))?,
+                        .map_err(|_| gs_remote_dom::Error::Invalid("page message"))?,
                 );
                 Ok(())
             }

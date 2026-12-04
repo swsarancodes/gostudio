@@ -37,7 +37,7 @@ pub fn space(root: &Path, needed: u64) -> Result<()> {
 /// source, so they cost nothing up front; each file that falls back to a
 /// streamed copy still checks space before writing (see [`copy`]).
 pub fn copy_cost(source: &Path, destination: &Path, bytes: u64) -> u64 {
-    if pm_native_migrate::snapshot::clone_volume(source, destination) {
+    if gs_native_migrate::snapshot::clone_volume(source, destination) {
         0
     } else {
         bytes
@@ -75,7 +75,7 @@ pub fn regular(path: &Path) -> Result<File> {
             "source is a dataless file; explicit source availability is required"
         );
     }
-    let f = pm_native_migrate::source_access::open(
+    let f = gs_native_migrate::source_access::open(
         path,
         OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW),
     )?;
@@ -87,7 +87,7 @@ pub fn hash(path: &Path) -> Result<(String, u64)> {
 }
 /// The pass whose bytes the running step counts: one per file it moves.
 pub fn hash_counted(path: &Path) -> Result<(String, u64)> {
-    hash_with(path, pm_native_migrate::source_access::add_bytes)
+    hash_with(path, gs_native_migrate::source_access::add_bytes)
 }
 fn hash_with(path: &Path, mut read: impl FnMut(u64)) -> Result<(String, u64)> {
     let mut f = regular(path)?;

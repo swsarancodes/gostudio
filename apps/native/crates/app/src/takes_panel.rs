@@ -1,4 +1,4 @@
-//! Window ▸ Panels ▸ Takes (S103) over pm-services `surface_backing::projects`:
+//! Window ▸ Panels ▸ Takes (S103) over gs-services `surface_backing::projects`:
 //! named versions of the open project, newest first. Save Take records the
 //! project as it stands; clicking a take restores it as one Undo step;
 //! right-click offers Restore and Delete. Takes live in the library's `takes`
@@ -7,11 +7,11 @@
 //! thread.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_kernel::{
+use gs_kernel::{
     Call, KernelHandle, Published,
     session::{ShellCall, ShellReply},
 };
-use pm_services::surface_backing::{
+use gs_services::surface_backing::{
     RecordHost, Records, Session,
     projects::{self, TakeRestoreHost},
 };
@@ -39,7 +39,7 @@ pub struct State {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
     (id == "takes").then(|| render(v, bounds, cx))
@@ -50,7 +50,7 @@ pub fn panel(
 pub fn document_id(p: &Published) -> Option<String> {
     let root = p.snapshot.root()?;
     match root.get("id")?.kind() {
-        pm_model::NodeKind::String(s) => Some(s.to_string_lossy()),
+        gs_model::NodeKind::String(s) => Some(s.to_string_lossy()),
         _ => None,
     }
 }
@@ -79,11 +79,11 @@ pub fn rows_for(all: &[Value], project: &str) -> Vec<Row> {
         .collect()
 }
 
-fn kernel_value(value: &pm_model::Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).unwrap_or(Value::Null)
+fn kernel_value(value: &gs_model::Value) -> Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).unwrap_or(Value::Null)
 }
-fn model_value(value: &Value) -> Option<pm_model::Value> {
-    pm_model::json::parse(&value.to_string()).ok()
+fn model_value(value: &Value) -> Option<gs_model::Value> {
+    gs_model::json::parse(&value.to_string()).ok()
 }
 /// Route Save Take independently of native window construction.
 pub(crate) fn dispatch(command: &str, save: impl FnOnce()) -> bool {
@@ -96,7 +96,7 @@ pub(crate) fn dispatch(command: &str, save: impl FnOnce()) -> bool {
 /// Records the project as it stands as a new take named `label`.
 pub fn save(kernel: &KernelHandle, p: &Published, label: String) -> Result<String, String> {
     let root = p.snapshot.root().ok_or("No project is open.")?;
-    let snapshot = pm_model::json::to_canonical_string(&root.to_value());
+    let snapshot = gs_model::json::to_canonical_string(&root.to_value());
     let before = Records {
         revision: 0,
         entries: read(kernel)?,
@@ -162,10 +162,10 @@ impl RecordHost for Store<'_> {
         _: &str,
         before: &Records,
         after: &[Value],
-    ) -> pm_services::Result<u64> {
+    ) -> gs_services::Result<u64> {
         let convert = |values: &[Value]| values.iter().filter_map(model_value).collect::<Vec<_>>();
         let failed = |why: &str| {
-            pm_services::ServiceError::message(pm_services::ServiceErrorCode::Unavailable, why)
+            gs_services::ServiceError::message(gs_services::ServiceErrorCode::Unavailable, why)
         };
         match self
             .0
@@ -198,13 +198,13 @@ impl TakeRestoreHost for Restorer<'_> {
         session: &Session,
         revision: u64,
         snapshot: &str,
-    ) -> pm_services::Result<u64> {
+    ) -> gs_services::Result<u64> {
         let failed = |why: String| {
-            pm_services::ServiceError::message(pm_services::ServiceErrorCode::InvalidData, why)
+            gs_services::ServiceError::message(gs_services::ServiceErrorCode::InvalidData, why)
         };
-        let project = pm_model::json::parse(snapshot)
+        let project = gs_model::json::parse(snapshot)
             .map_err(|_| failed("This take can't be read.".into()))?;
-        if project.get("id").and_then(pm_model::Value::as_str) != Some(self.document.as_str()) {
+        if project.get("id").and_then(gs_model::Value::as_str) != Some(self.document.as_str()) {
             return Err(failed("This take belongs to another project.".into()));
         }
         let call = Call::Restore {
@@ -217,12 +217,12 @@ impl TakeRestoreHost for Restorer<'_> {
             .kernel
             .call(
                 &session.project,
-                pm_kernel::Request::new(pm_kernel::Caller::native(), call),
+                gs_kernel::Request::new(gs_kernel::Caller::native(), call),
             )
             .wait()
         {
             Some(Ok(ack)) => match ack.reply {
-                pm_kernel::Reply::Throw(e) => Err(failed(e.to_string())),
+                gs_kernel::Reply::Throw(e) => Err(failed(e.to_string())),
                 _ => Ok(revision + 1),
             },
             Some(Err(e)) => Err(failed(e.to_string())),
@@ -357,12 +357,12 @@ fn when(at: f64) -> (String, String) {
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
     let t = v.host.borrow().tokens.clone();
     let Some(project) = v.published.as_deref().and_then(document_id) else {
-        return pm_shell::view::empty_state(&t, "No Takes", "Open a project to save takes.")
+        return gs_shell::view::empty_state(&t, "No Takes", "Open a project to save takes.")
             .size_full()
             .into_any_element();
     };
@@ -402,7 +402,7 @@ fn render(
         .text_size(px(ty.body));
     if v.takes.rows.is_empty() && !v.takes.loading {
         body = body.child(
-            pm_shell::view::empty_state(
+            gs_shell::view::empty_state(
                 &t,
                 "No Takes",
                 "Save a take before exploring a new motion direction.",
@@ -434,7 +434,7 @@ fn render(
                     .px(px(m.gap))
                     .rounded(px(m.inner_radius))
                     .hover_style(|s| s.bg(rgb(c.hover)))
-                    .tooltip(pm_shell::view::tooltip(&t, tip))
+                    .tooltip(gs_shell::view::tooltip(&t, tip))
                     .child(
                         div()
                             .flex_1()
@@ -455,8 +455,8 @@ fn render(
                         MouseButton::Right,
                         cx.listener(move |v, e: &MouseDownEvent, _, _| {
                             let entries = [
-                                pm_shell::MenuEntry::item("Restore", format!("takeRestore:{menu}")),
-                                pm_shell::MenuEntry::item(
+                                gs_shell::MenuEntry::item("Restore", format!("takeRestore:{menu}")),
+                                gs_shell::MenuEntry::item(
                                     "Delete Take",
                                     format!("takeDelete:{menu}"),
                                 ),

@@ -223,7 +223,7 @@ mod tests {
             serde_json::json!(["recovery", "browser", "sources", "cleanup", "future"]),
         ] {
             let mut invalid = raw.clone();
-            invalid["origins"]["app://powermove"]["steps"] = steps;
+            invalid["origins"]["app://gostudio"]["steps"] = steps;
             assert!(Journal::decode(&serde_json::to_vec(&invalid).unwrap()).is_err());
         }
     }
@@ -232,7 +232,7 @@ mod tests {
         let mut upgrade = Upgrade::new(Journal::default()).unwrap();
         let mut store = Store::default();
         let lease = upgrade
-            .start(1, "app://powermove", 100.0, &mut store)
+            .start(1, "app://gostudio", 100.0, &mut store)
             .unwrap()
             .unwrap();
         assert!(
@@ -255,7 +255,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!(store.bytes, before);
-        assert_eq!(upgrade.journal.origins["app://powermove"].steps.len(), 1);
+        assert_eq!(upgrade.journal.origins["app://gostudio"].steps.len(), 1);
         store.fail = false;
         upgrade.release(1);
         assert!(
@@ -265,7 +265,7 @@ mod tests {
         );
         let mut resumed = Upgrade::new(Journal::decode(&store.bytes).unwrap()).unwrap();
         let lease = resumed
-            .start(2, "app://powermove", 100.0, &mut store)
+            .start(2, "app://gostudio", 100.0, &mut store)
             .unwrap()
             .unwrap();
         assert!(!resumed.next(&lease, &mut store, |_| Ok(None)).unwrap());
@@ -279,7 +279,7 @@ mod tests {
         }
         resumed.acknowledge(&lease, &mut store).unwrap();
         assert_eq!(
-            Journal::decode(&store.bytes).unwrap().origins["app://powermove"].notified,
+            Journal::decode(&store.bytes).unwrap().origins["app://gostudio"].notified,
             Some(true)
         );
         resumed

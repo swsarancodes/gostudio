@@ -241,7 +241,7 @@ impl Queue {
     }
 
     fn snapshot_path(&self, id: u64) -> PathBuf {
-        self.snapshot_dir().join(format!("{id}.pmv-snapshot"))
+        self.snapshot_dir().join(format!("{id}.gsv-snapshot"))
     }
 
     fn write_snapshot(&self, id: u64, input: &Value) -> Result<(), String> {
@@ -275,7 +275,7 @@ impl Queue {
             if let Some(id) = entry
                 .file_name()
                 .to_str()
-                .and_then(|name| name.strip_suffix(".pmv-snapshot"))
+                .and_then(|name| name.strip_suffix(".gsv-snapshot"))
                 .and_then(|id| id.parse::<u64>().ok())
                 && !live.contains(&id)
             {
@@ -613,7 +613,7 @@ mod tests {
         let snapshot = dir
             .path()
             .join("render-jobs")
-            .join(format!("{id}.pmv-snapshot"));
+            .join(format!("{id}.gsv-snapshot"));
         assert!(
             std::fs::read_to_string(&snapshot)
                 .unwrap()

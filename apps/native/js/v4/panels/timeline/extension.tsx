@@ -15,7 +15,7 @@ export const timelinePanel = Object.freeze({
 
 /** Worker entry for the built-in v4 panel. The application registers this entry
  * in its existing panel slot; it supplies native bindings and accepted-op queue.
- * No guessed PM registration method, document store or compatibility replacement.
+ * No guessed GS registration method, document store or compatibility replacement.
  */
 export async function mountTimeline(options: {
   transport: Transport;

@@ -7,7 +7,7 @@
 //! own on its own thread, on the viewer's device and queue:
 //!
 //! - decoding, planning and encoding never hold the worker;
-//! - its GPU work is submitted in time slices (`pm_render::slices`), one on
+//! - its GPU work is submitted in time slices (`gs_render::slices`), one on
 //!   the GPU at a time, each admitted by a gate: a picture someone waits
 //!   for goes first, and a playing viewer's next frame is left its room
 //!   ([`Traffic`]): a slice that would still run when that frame is
@@ -31,8 +31,8 @@
 
 use crate::render::{FrameSpec, Scene};
 use anyhow::Result;
-use pm_gpu::bridge_out::surface::ExportedSurface;
-use pm_render::slices::{Gate, Slices};
+use gs_gpu::bridge_out::surface::ExportedSurface;
+use gs_render::slices::{Gate, Slices};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -101,25 +101,25 @@ pub(crate) struct Job {
     pub key: crate::policy::CacheKey,
     pub scene: Scene,
     pub spec: FrameSpec,
-    pub request: pm_render::RenderRequest,
+    pub request: gs_render::RenderRequest,
     /// Where it is drawn: the viewer engine's surface, on the shared device.
     pub surface: Arc<ExportedSurface>,
     pub resources: Arc<crate::resources::ResourceSnapshot>,
     pub compat: Option<Arc<crate::compat::CompatStore>>,
-    pub fonts: Option<pm_render::text::host::RenderFonts>,
+    pub fonts: Option<gs_render::text::host::RenderFonts>,
     pub gate: Gate,
 }
 
 pub(crate) enum Outcome {
     /// The surface holds the picture. `exact`: no stand-in, no font failure.
     Drawn {
-        failures: Vec<pm_render::LayerFailure>,
+        failures: Vec<gs_render::LayerFailure>,
         exact: bool,
     },
     /// Its viewer asked for something newer first.
     GaveWay,
     /// Raster override answers it needs are not there yet.
-    Pending(Vec<pm_render::compat::CompatNeed>),
+    Pending(Vec<gs_render::compat::CompatNeed>),
     Failed(anyhow::Error),
 }
 
@@ -148,7 +148,7 @@ pub(crate) struct Settled {
     /// Every media file version the frame looked at.
     pub reads: Vec<(
         std::path::PathBuf,
-        Option<pm_text::file_version::FileVersion>,
+        Option<gs_text::file_version::FileVersion>,
     )>,
     pub timing: Timing,
 }
@@ -260,11 +260,11 @@ type Waker = Arc<Mutex<Option<std::sync::mpsc::SyncSender<()>>>>;
 
 impl Settler {
     /// `effects`: a definition set sharing the viewer renderer's translated
-    /// programs (`pm_render::Effects::sibling`), so nothing the viewer
+    /// programs (`gs_render::Effects::sibling`), so nothing the viewer
     /// translated is translated again here.
     pub(crate) fn spawn(
-        gpu: &pm_gpu::Gpu,
-        effects: pm_render::Effects,
+        gpu: &gs_gpu::Gpu,
+        effects: gs_render::Effects,
         waker: Waker,
         budget: u64,
     ) -> Result<Self> {
@@ -279,7 +279,7 @@ impl Settler {
         });
         let (device, queue, worker) = (gpu.device.clone(), gpu.queue.clone(), shared.clone());
         std::thread::Builder::new()
-            .name("pm-engine-settle".into())
+            .name("gs-engine-settle".into())
             .spawn(move || {
                 let (ended, waking) = (worker.clone(), waker.clone());
                 // A panic anywhere on this thread (a picture, making the
@@ -348,9 +348,9 @@ impl Settler {
 /// What the renderer keeps of a frame's work between settled pictures:
 /// its programs and text, never the stills or targets of one frame; its
 /// kept caches within `budget` bytes, its share of the engine's grant.
-fn configure(renderer: &mut pm_render::Renderer, budget: u64) {
+fn configure(renderer: &mut gs_render::Renderer, budget: u64) {
     let part = |percent: u64| budget * percent / 100;
-    renderer.apply_media_lease(pm_media::decode::service::MediaLease {
+    renderer.apply_media_lease(gs_media::decode::service::MediaLease {
         frame_cache: part(25) as usize,
         decoders: part(25) as usize,
     });
@@ -369,7 +369,7 @@ fn configure(renderer: &mut pm_render::Renderer, budget: u64) {
 fn run(
     device: wgpu::Device,
     queue: wgpu::Queue,
-    mut effects: pm_render::Effects,
+    mut effects: gs_render::Effects,
     inbox: std::sync::mpsc::Receiver<Message>,
     shared: Arc<Shared>,
     waker: Waker,
@@ -380,7 +380,7 @@ fn run(
     unsafe {
         libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INITIATED, 0);
     }
-    let mut renderer = pm_render::Renderer::new(device, queue);
+    let mut renderer = gs_render::Renderer::new(device, queue);
     // A document's effects (the built-in ones with them) are installed
     // with its first settled picture.
     renderer.swap_effects(&mut effects);
@@ -481,7 +481,7 @@ fn run(
     }
 }
 
-fn held(renderer: &pm_render::Renderer, budget: u64, shared: &Shared) -> Held {
+fn held(renderer: &gs_render::Renderer, budget: u64, shared: &Shared) -> Held {
     let media = renderer.media_usage();
     let resident = renderer.scene3d_resident();
     let peak = shared.held.lock().unwrap().peak;
@@ -504,7 +504,7 @@ fn held(renderer: &pm_render::Renderer, budget: u64, shared: &Shared) -> Held {
 type Installed = (usize, u64, usize, bool);
 
 fn draw(
-    renderer: &mut pm_render::Renderer,
+    renderer: &mut gs_render::Renderer,
     document: &mut Option<Installed>,
     fonts: &mut Option<u64>,
     job: Job,
@@ -565,9 +565,9 @@ fn draw(
         }
         renderer.set_compat_rasters(job.compat.clone().map(|store| {
             Arc::new(crate::compat::ExactAnswers(store))
-                as Arc<dyn pm_render::compat::CompatRasters>
+                as Arc<dyn gs_render::compat::CompatRasters>
         }));
-        let preview = pm_media::decode::diag::knob("PM_ABL_PREVIEW") != Some(0);
+        let preview = gs_media::decode::diag::knob("GS_ABL_PREVIEW") != Some(0);
         renderer.set_preview_media(
             preview && job.spec.preview_stills(scene),
             preview && job.spec.preview_video(),
@@ -581,17 +581,17 @@ fn draw(
             abort.load(Ordering::Acquire) || gate(expected)
         }));
         slices.reset_report();
-        pm_render::media::note_reads();
+        gs_render::media::note_reads();
         let rendered = renderer.render_into(
             &scene.doc,
             &scene.comp,
             job.spec.time,
             &job.request,
             scene.media.as_ref(),
-            &pm_gpu::Target::wrap(job.surface.texture.clone()),
+            &gs_gpu::Target::wrap(job.surface.texture.clone()),
             None,
         );
-        reads = pm_render::media::take_reads();
+        reads = gs_render::media::take_reads();
         // Its working set at its fullest: every original and target of the
         // picture still held.
         let working = held(renderer, 0, shared).total();
@@ -622,8 +622,8 @@ fn draw(
                     failures: rendered.failures,
                 }
             }
-            Err(pm_render::RenderError::Abandoned) => Outcome::GaveWay,
-            Err(pm_render::RenderError::CompatPending(needs)) => Outcome::Pending(needs),
+            Err(gs_render::RenderError::Abandoned) => Outcome::GaveWay,
+            Err(gs_render::RenderError::CompatPending(needs)) => Outcome::Pending(needs),
             Err(error) => Outcome::Failed(error.into()),
         })
     })()

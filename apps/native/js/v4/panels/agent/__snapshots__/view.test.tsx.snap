@@ -36,7 +36,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -310,7 +310,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -681,7 +681,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -782,7 +782,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -859,10 +859,10 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -1688,7 +1688,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -1729,7 +1729,7 @@ exports[`spec §4 empty: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -2100,7 +2100,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -2374,7 +2374,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -2745,7 +2745,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -2846,7 +2846,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -2923,10 +2923,10 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -3752,7 +3752,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -3793,7 +3793,7 @@ exports[`spec §4 empty-other-access: op-tree snapshot and Rust wire/accessibili
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -4164,7 +4164,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -4438,7 +4438,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -4809,7 +4809,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -4910,7 +4910,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -4987,10 +4987,10 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -5816,7 +5816,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -5857,7 +5857,7 @@ exports[`spec §4 empty-extension: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -6227,7 +6227,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -6501,7 +6501,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -6872,7 +6872,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -6973,7 +6973,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -7050,10 +7050,10 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": true,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -7879,7 +7879,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -7920,7 +7920,7 @@ exports[`spec §4 checking: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -8288,7 +8288,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -8465,7 +8465,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 14,
       "props": {
-        "data-pm-component": "segmented-control",
+        "data-gs-component": "segmented-control",
         "id": "agent-connect-provider",
         "label": "Connection provider",
         "role": "radiogroup",
@@ -8528,7 +8528,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       "parent": 15,
       "props": {
         "aria-checked": true,
-        "data-pm-component": "segment",
+        "data-gs-component": "segment",
         "id": "P0-0:chatgpt",
         "label": "ChatGPT",
         "preventDefault": {
@@ -8656,7 +8656,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -8760,12 +8760,12 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 23,
       "props": {
-        "data-pm-component": "push-button",
+        "data-gs-component": "push-button",
         "disabled": true,
         "id": "agent-connect-action",
         "label": "Waiting for sign-in…",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "buttonRole": "default",
           },
         },
@@ -8915,7 +8915,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -9065,7 +9065,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -9106,7 +9106,7 @@ exports[`spec §4 sign-in: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -9327,7 +9327,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -9504,7 +9504,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       "listeners": {},
       "parent": 14,
       "props": {
-        "data-pm-component": "segmented-control",
+        "data-gs-component": "segmented-control",
         "id": "agent-connect-provider",
         "label": "Connection provider",
         "role": "radiogroup",
@@ -9567,7 +9567,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       "parent": 15,
       "props": {
         "aria-checked": true,
-        "data-pm-component": "segment",
+        "data-gs-component": "segment",
         "id": "P0-0:chatgpt",
         "label": "ChatGPT",
         "preventDefault": {
@@ -9693,7 +9693,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -9878,11 +9878,11 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       },
       "parent": 26,
       "props": {
-        "data-pm-component": "push-button",
+        "data-gs-component": "push-button",
         "id": "agent-connect-error-retry",
         "label": "Try Again",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "buttonRole": "normal",
           },
         },
@@ -9952,7 +9952,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -10216,7 +10216,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -10257,7 +10257,7 @@ exports[`spec §4 unavailable: op-tree snapshot and Rust wire/accessibility vali
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -10496,7 +10496,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -10629,8 +10629,8 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 12,
       "props": {
-        "data-pm-component": "progress-row",
-        "data-pm-indeterminate": true,
+        "data-gs-component": "progress-row",
+        "data-gs-indeterminate": true,
         "label": "Loading earlier messages…",
         "role": "progressbar",
         "style": {
@@ -10839,7 +10839,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -11049,7 +11049,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -11126,10 +11126,10 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       "parent": 27,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -11228,7 +11228,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -12012,7 +12012,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -12053,7 +12053,7 @@ exports[`spec §4 loading: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -12409,7 +12409,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -12584,8 +12584,8 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 14,
       "props": {
-        "data-pm-component": "progress-row",
-        "data-pm-indeterminate": true,
+        "data-gs-component": "progress-row",
+        "data-gs-indeterminate": true,
         "label": "Working for 1m 2s",
         "role": "progressbar",
         "style": {
@@ -12668,7 +12668,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -12745,10 +12745,10 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       "parent": 18,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -12800,7 +12800,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -13254,7 +13254,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -13669,7 +13669,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -13710,7 +13710,7 @@ exports[`spec §4 working: op-tree snapshot and Rust wire/accessibility validato
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -14021,7 +14021,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -14196,8 +14196,8 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       "listeners": {},
       "parent": 14,
       "props": {
-        "data-pm-component": "progress-row",
-        "data-pm-indeterminate": true,
+        "data-gs-component": "progress-row",
+        "data-gs-indeterminate": true,
         "label": "Stopping…",
         "role": "progressbar",
         "style": {
@@ -14280,7 +14280,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -14357,10 +14357,10 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       "parent": 18,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -14412,7 +14412,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -14866,7 +14866,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -15281,7 +15281,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -15322,7 +15322,7 @@ exports[`spec §4 stopping: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -15637,7 +15637,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -15922,7 +15922,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -16236,7 +16236,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -16361,7 +16361,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "parent": 15,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "id": "live:q-q-other",
         "label": "Answer: Apply the same entrance to Kicker? It would start 0.2 s after…",
         "metadata": {
@@ -16435,11 +16435,11 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 34,
       "props": {
-        "data-pm-component": "push-button",
+        "data-gs-component": "push-button",
         "id": "live:q-skip",
         "label": "Skip",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "buttonRole": "normal",
           },
         },
@@ -16486,12 +16486,12 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "listeners": {},
       "parent": 34,
       "props": {
-        "data-pm-component": "push-button",
+        "data-gs-component": "push-button",
         "disabled": true,
         "id": "live:q-answer",
         "label": "Answer",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "buttonRole": "default",
           },
         },
@@ -16558,7 +16558,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -16663,10 +16663,10 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       "parent": 39,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -17464,7 +17464,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -17505,7 +17505,7 @@ exports[`spec §4 awaiting-answer: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -17914,7 +17914,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -18228,7 +18228,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -18307,7 +18307,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -18384,10 +18384,10 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 22,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -18716,7 +18716,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -19270,7 +19270,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -19311,7 +19311,7 @@ exports[`spec §4 hover: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -19640,7 +19640,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -19973,7 +19973,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -20153,7 +20153,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -20230,10 +20230,10 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 25,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -20431,7 +20431,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -21116,7 +21116,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -21157,7 +21157,7 @@ exports[`spec §4 focus: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -21504,7 +21504,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -21837,7 +21837,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -22017,7 +22017,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -22094,10 +22094,10 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       "parent": 25,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -22295,7 +22295,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -22980,7 +22980,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -23021,7 +23021,7 @@ exports[`spec §4 selected: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -23367,7 +23367,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -23641,7 +23641,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -24012,7 +24012,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Finish applying the current change to switch threads",
@@ -24113,7 +24113,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -24190,10 +24190,10 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": true,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -25019,7 +25019,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-new",
         "label": "New Thread",
@@ -25060,7 +25060,7 @@ exports[`spec §4 disabled: op-tree snapshot and Rust wire/accessibility validat
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -25429,7 +25429,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -25734,7 +25734,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -25919,12 +25919,12 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 26,
       "props": {
-        "data-pm-component": "push-button",
+        "data-gs-component": "push-button",
         "disabled": false,
         "id": "error-error-retry",
         "label": "Try Again",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "buttonRole": "normal",
           },
         },
@@ -25994,7 +25994,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -26174,7 +26174,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -26251,10 +26251,10 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       "parent": 36,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -27080,7 +27080,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -27121,7 +27121,7 @@ exports[`spec §4 error: op-tree snapshot and Rust wire/accessibility validator 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -27500,7 +27500,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -27774,7 +27774,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -28145,7 +28145,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -28247,7 +28247,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -28387,10 +28387,10 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -29216,7 +29216,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -29257,7 +29257,7 @@ exports[`spec §4 drag-drop: op-tree snapshot and Rust wire/accessibility valida
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -29636,7 +29636,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -29969,7 +29969,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -30149,7 +30149,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -30226,10 +30226,10 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       "parent": 25,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -30427,7 +30427,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -31112,7 +31112,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -31153,7 +31153,7 @@ exports[`spec §4 multi-select-na: op-tree snapshot and Rust wire/accessibility 
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -31500,7 +31500,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -31833,7 +31833,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -32013,7 +32013,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -32090,10 +32090,10 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       "parent": 25,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -32291,7 +32291,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -32976,7 +32976,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -33017,7 +33017,7 @@ exports[`spec §4 60k: op-tree snapshot and Rust wire/accessibility validator 1`
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -33363,7 +33363,7 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "docked",
         },
@@ -33655,7 +33655,7 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -33791,7 +33791,7 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -33868,10 +33868,10 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       "parent": 23,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -34175,7 +34175,7 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -34739,7 +34739,7 @@ exports[`spec §4 narrow: op-tree snapshot and Rust wire/accessibility validator
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -35148,7 +35148,7 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "docked",
         },
@@ -35440,7 +35440,7 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -35576,7 +35576,7 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -35653,10 +35653,10 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       "parent": 23,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -35960,7 +35960,7 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -36524,7 +36524,7 @@ exports[`spec §4 docked: op-tree snapshot and Rust wire/accessibility validator
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -36935,7 +36935,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -37209,7 +37209,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -37580,7 +37580,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -37681,7 +37681,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -37758,10 +37758,10 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -38587,7 +38587,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -38628,7 +38628,7 @@ exports[`spec §4 increase-contrast: op-tree snapshot and Rust wire/accessibilit
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -38999,7 +38999,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -39273,7 +39273,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -39644,7 +39644,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -39745,7 +39745,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -39822,10 +39822,10 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -40651,7 +40651,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -40692,7 +40692,7 @@ exports[`spec §4 reduce-transparency: op-tree snapshot and Rust wire/accessibil
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {
@@ -41063,7 +41063,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       "parent": 0,
       "props": {
         "id": "agent-panel",
-        "label": "Powermove agent",
+        "label": "goStudio agent",
         "metadata": {
           "presentation": "popover",
         },
@@ -41337,7 +41337,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "id": "agent-header",
         "label": "Agent threads",
         "role": "group",
@@ -41708,7 +41708,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       "parent": 2,
       "props": {
         "aria-haspopup": "menu",
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "agent-threads",
         "label": "Switch thread, New thread",
@@ -41809,7 +41809,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       },
       "parent": 1,
       "props": {
-        "data-pm-drop": "files",
+        "data-gs-drop": "files",
         "id": "agent-composer",
         "label": "Message composer",
         "metadata": {
@@ -41886,10 +41886,10 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       "parent": 32,
       "props": {
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "agent-composer-text",
-        "label": "Message Powermove agent",
+        "label": "Message goStudio agent",
         "metadata": {
           "attachmentProject": "synthetic-project",
           "attachmentThread": "thread",
@@ -42715,7 +42715,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "agent-new",
         "label": "New Thread",
@@ -42756,7 +42756,7 @@ exports[`spec §4 reduce-motion: op-tree snapshot and Rust wire/accessibility va
       },
       "parent": 2,
       "props": {
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "id": "agent-presentation",
         "label": "Pin to Workspace",
         "metadata": {

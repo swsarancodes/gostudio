@@ -1,0 +1,1047 @@
+/* Zero-specificity guards scope manifest opt-outs on macOS 14 WebKit,
+   where CSS @scope is unavailable. Unlayered author rules always win. */
+@layer gs-base {
+  html:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  body:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    margin: 0;
+    background: transparent;
+    color: var(--gs-text);
+    font: var(--gs-fs-body) / 1.35 var(--gs-font);
+    font-weight: var(--gs-weight-regular);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [data-gs-contribution]:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    background: transparent;
+  }
+
+  button:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-button:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-icon-button:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  /* Text fields only. Other inputs have their own control geometry. */
+  input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    ):where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  select:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  textarea:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-field:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-select:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    box-sizing: border-box;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    border-radius: var(--gs-r-control);
+    background: var(--gs-fill);
+    min-height: var(--gs-ctl-h);
+    padding: 0 var(--gs-gap);
+  }
+
+  /* The shared legacy Row expects the editor's label and value columns.
+     The label id identifies that control without styling arbitrary rows. */
+  .row.split:has(> .k[id^="gs-control-label-"]):where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: var(--gs-row-h);
+    gap: var(--gs-gap);
+    padding: 0 var(--gs-inset);
+
+    > .k {
+      flex: 0 1 auto;
+      min-width: 0;
+      width: 64px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    > .vwrap {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      gap: var(--gs-gap);
+
+      > * {
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      > .pair-group {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        flex: 1;
+      }
+    }
+  }
+
+  /* Keep the actual input for label clicks, keyboard, and accessibility.
+     Match the kit's 16px box, small corner, bezel and disabled opacity. */
+  input[type="checkbox"]:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    appearance: none;
+    box-sizing: border-box;
+    display: inline-block;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    vertical-align: middle;
+    border: 0;
+    border-radius: var(--gs-r-check);
+    background-color: var(--gs-fill);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 10px;
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--gs-text) 28%, transparent);
+
+    &:is(:checked, :indeterminate) {
+      background-color: var(--gs-accent);
+      box-shadow: none;
+    }
+
+    &:checked {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.75 5 4 7.25 8.25 2.75' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+
+    &:indeterminate {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5h6' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+
+  button:not(:disabled):hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  .gs-list-item:hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: var(--gs-hover);
+  }
+
+  .gs-button--primary:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    background: var(--gs-accent);
+    color: var(--gs-accent-text);
+  }
+
+  .gs-button--quiet:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-icon-button:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    background: transparent;
+  }
+  .gs-icon-button:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    width: var(--gs-ctl-h);
+    color: var(--gs-text-2);
+  }
+
+  button:disabled:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  input:disabled:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  select:disabled:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  textarea:disabled:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    color: var(--gs-text-3);
+    cursor: default;
+  }
+
+  input[type="search"].gs-search:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    appearance: searchfield;
+    padding-left: var(--gs-gap);
+  }
+  input[type="search"].gs-search:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    )::-webkit-search-decoration {
+    appearance: none;
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin-right: var(--gs-gap);
+    background: var(--gs-text-3);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4 4'/%3E%3C/g%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  select:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-select:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    appearance: none;
+    padding-right: var(--gs-ctl-h);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4 3 3 3-3' fill='none' stroke='%23808080' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-size: 12px;
+    background-position: right var(--gs-gap) center;
+    background-repeat: no-repeat;
+  }
+
+  :where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  )::placeholder {
+    color: var(--gs-text-3);
+  }
+
+  .gs-segmented:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  [role="group"]:has(> button[aria-pressed]):where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    display: flex;
+    background: var(--gs-fill);
+    border-radius: var(--gs-r-control);
+  }
+
+  .gs-segmented
+    > button:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  [role="group"]
+    > button[aria-pressed]:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    flex: 1;
+    background: transparent;
+  }
+
+  .gs-segmented
+    > :is([aria-pressed="true"], [aria-checked="true"], .is-selected):where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  [role="group"]
+    > button[aria-pressed="true"]:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: var(--gs-fill-strong);
+    color: var(--gs-text);
+    border: 0;
+  }
+
+  .gs-toolbar:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    align-items: center;
+    height: var(--gs-header-h);
+    box-sizing: border-box;
+    gap: var(--gs-gap);
+    padding: 0 var(--gs-inset);
+  }
+
+  .gs-section-header:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-caption:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-muted:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  .gs-card-meta:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    font-size: var(--gs-fs-caption);
+    color: var(--gs-text-2);
+  }
+
+  .gs-section-header:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    min-height: var(--gs-row-h);
+    font-weight: var(--gs-weight-medium);
+  }
+
+  .gs-row:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    min-height: var(--gs-row-h);
+  }
+  .gs-row-label:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    color: var(--gs-text-2);
+  }
+
+  .gs-list-item:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    min-height: var(--gs-row-h);
+  }
+  .gs-list-item:is([aria-selected="true"], .is-selected):where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: var(--gs-selected-fill);
+    color: var(--gs-selected-text);
+  }
+
+  .gs-grid:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--gs-thumb-min), 1fr));
+    gap: var(--gs-gap);
+  }
+
+  .gs-card:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+    text-align: left;
+  }
+  .gs-card-media:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    position: relative;
+    border-radius: var(--gs-r-card);
+    background: var(--gs-ground-2);
+    overflow: hidden;
+  }
+  .gs-card-media
+    img:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    width: 100%;
+    object-fit: contain;
+  }
+
+  .gs-card-title:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: block;
+    font-size: var(--gs-fs-body);
+    font-weight: var(--gs-weight-medium);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .gs-card:is(
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      .is-selected
+    ):where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    box-shadow: 0 0 0 2px var(--gs-selected-fill);
+  }
+
+  .gs-badge:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    background: var(--gs-media-badge);
+    color: var(--gs-selected-text);
+    font-size: var(--gs-fs-caption);
+    padding: 0 var(--gs-gap);
+    border-radius: var(--gs-r-capsule);
+  }
+
+  .gs-empty:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    text-align: center;
+    color: var(--gs-text-2);
+    padding: var(--gs-inset);
+  }
+  .gs-empty
+    h2:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  h3:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    font-size: var(--gs-fs-title);
+  }
+  h1:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ),
+  h2:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    font-size: var(--gs-fs-heading);
+  }
+  a:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    color: var(--gs-accent-text);
+  }
+  hr:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    border: 0;
+    border-top: 1px solid var(--gs-separator);
+  }
+
+  :focus-visible:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    outline: var(--gs-focus-width) solid var(--gs-focus);
+    outline-offset: var(--gs-focus-offset);
+  }
+
+  /* The one rule an extension's own CSS does not win (an important layered
+     declaration beats an unlayered one): a field's or a button's focus ring
+     is the neutral one the built-in fields draw, never the accent (owner
+     rule: no accent focus rings). Opted-out panels keep their own. */
+  :is(input, textarea, select, button, [contenteditable]):focus-visible:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    outline: var(--gs-focus-width) solid var(--gs-focus) !important;
+    outline-offset: var(--gs-focus-offset) !important;
+  }
+
+  :where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  )::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  :where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  )::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    background: transparent;
+    background-clip: padding-box;
+    border-radius: var(--gs-r-capsule);
+  }
+  :hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    )::-webkit-scrollbar-thumb,
+  .gs-scrolling:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    )::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--gs-text) 28%, transparent);
+  }
+  :where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  )::-webkit-scrollbar-track,
+  :where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  )::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  [data-gs-style="none"],
+  [data-gs-style="tokens-only"] {
+    font: initial;
+    color: initial;
+  }
+
+  .gs-segmented
+    > [role="radio"]:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--gs-ctl-h);
+    border-radius: var(--gs-r-control);
+  }
+  .gs-section:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gs-gap);
+  }
+  .gs-row-value:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    min-width: 0;
+  }
+
+
+  .gs-list:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .gs-list-item:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--gs-inset);
+  }
+  .gs-section-header:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    align-items: center;
+  }
+  .gs-empty:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gs-gap);
+    min-height: var(--gs-thumb-min);
+  }
+
+  button.gs-button--primary:not(:disabled):hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: var(--gs-accent);
+    color: var(--gs-accent-text);
+  }
+  .gs-segmented
+    > :is(
+      [aria-pressed="true"],
+      [aria-checked="true"],
+      .is-selected
+    ):hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ),
+  [role="group"]
+    > button[aria-pressed="true"]:hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: var(--gs-fill-strong);
+    color: var(--gs-text);
+  }
+  button.gs-card:hover:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    background: transparent;
+  }
+
+  .gs-card:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gs-space-xs);
+  }
+  .gs-card-media:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    width: 100%;
+    aspect-ratio: 16/9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .gs-card-media
+    img:where(
+      :not(
+        [data-gs-style="none"],
+        [data-gs-style="none"] *,
+        [data-gs-style="tokens-only"],
+        [data-gs-style="tokens-only"] *
+      )
+    ) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .gs-card-title:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    max-width: 100%;
+  }
+  .gs-card-meta:where(
+    :not(
+      [data-gs-style="none"],
+      [data-gs-style="none"] *,
+      [data-gs-style="tokens-only"],
+      [data-gs-style="tokens-only"] *
+    )
+  ) {
+    display: block;
+  }
+}
+
+/* Native panel frame: the shell owns its surface and elevation. These host
+   roots never add another box; controls inside keep their own decoration.
+   The body's padding stays the extension's, as in v1 (extensions pad their
+   own roots; a host inset would double it). */
+html,
+body,
+[data-gs-contribution],
+[data-gs-panel-body] {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* Panel documents keep native scrolling, without scrollbar chrome, including
+   nested extension scroll containers and style opt-outs (Electron v1.2). */
+html, body, body * {
+  scrollbar-width: none !important;
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar, body *::-webkit-scrollbar {
+  display: none !important;
+}
+
+/* The v1 dock fades only edges with hidden content. */
+@property --gs-scroll-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --gs-scroll-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:where([data-gs-scroll-edges]) {
+  mask-image: linear-gradient(to bottom, transparent 0,
+    #000 var(--gs-scroll-top), #000 calc(100% - var(--gs-scroll-bottom)), transparent 100%);
+  transition: --gs-scroll-top 100ms cubic-bezier(.22,1,.36,1),
+    --gs-scroll-bottom 100ms cubic-bezier(.22,1,.36,1);
+}
+:where([data-gs-scroll-edges^="1"]) { --gs-scroll-top: 28px; }
+:where([data-gs-scroll-edges$="1"]) { --gs-scroll-bottom: 28px; }
+@media (prefers-reduced-motion: reduce) {
+  :where([data-gs-scroll-edges]) { transition: none; }
+}

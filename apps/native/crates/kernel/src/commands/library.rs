@@ -2,7 +2,7 @@
 //!
 //! Ports `createSection` and `updateSection` of `legacy/core/editing.ts`.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::{Cx, values};
 use crate::error::CommandError;
@@ -37,7 +37,7 @@ impl LibraryCommand {
     }
 
     pub(super) fn plan(&self, cx: &mut Cx<'_>) -> Result<(), CommandError> {
-        let path: Vec<pm_model::PathPart> = vec!["library".into()];
+        let path: Vec<gs_model::PathPart> = vec!["library".into()];
         let mut library = cx
             .value_at(&path)
             .filter(|v| v.as_object().is_some())

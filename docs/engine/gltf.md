@@ -2,8 +2,8 @@
 
 The glTF lane (plan section 8 "3D layers", Materials and Animation;
 section 13 "3D models"; section 25's 3D class; amendment 11; spike S7).
-Code: `engine/crates/pm-geom3d/src/gltf/` (loading, mixer, posing,
-picks) and `engine/crates/pm-render/src/scene3d/gltf/` (assets, the
+Code: `engine/crates/gs-geom3d/src/gltf/` (loading, mixer, posing,
+picks) and `engine/crates/gs-render/src/scene3d/gltf/` (assets, the
 material rule, programs and uniforms, GPU resources), hooked into the
 scene pass of docs/engine/scene3d.md. The plan stays the authority.
 
@@ -32,22 +32,22 @@ Everything three.js r180's `GLTFLoader` builds, as today's importer
 | Render lists: opaque by `material.id` then depth, transmissive and transparent back to front (`reversePainterSortStable`), double-sided transparent back then front; editor looks on meshes only | Drawn | Every draw in three.js's order; `pbr-ext-wireframe`, `pbr-ext-xray` |
 | Shadows of glTF casters: the depth and distance materials with the caster's side, map, alpha test, skinning, morphs, instancing | Drawn | `pbr-ext-shadowed`, `models-in-a-set` |
 | Depth sets with scene objects, layer opacity, two model layers, a legacy scene layer with models (whole render) | Drawn | `models-in-a-set`, `legacy-scene-model` |
-| Picks on posed models (skinned, morphed, instanced, points, lines, material sides) | `pm-geom3d` API | 7,584 rays on 20 cases, all equal to three.js's raycast; not yet called by `pm-eval` (see Gaps) |
+| Picks on posed models (skinned, morphed, instanced, points, lines, material sides) | `gs-geom3d` API | 7,584 rays on 20 cases, all equal to three.js's raycast; not yet called by `gs-eval` (see Gaps) |
 
 Today's importer also refuses what three.js cannot load without extra
 loaders (Draco, required meshopt, required KTX2), external resources,
 and over-budget files; this engine refuses the same, and the static
-check (`pm_render::unsupported_with_media`) lists a model only when its
+check (`gs_render::unsupported_with_media`) lists a model only when its
 file loads in the importer but not here (`imported model the engine does
 not load (...)`) or, without a media resolver, conservatively.
 
 ## How a model draws
 
-1. **Load** (`pm_geom3d::gltf::load`, cached per file version in
+1. **Load** (`gs_geom3d::gltf::load`, cached per file version in
    `scene3d::gltf::asset`). The `gltf` crate reads the GLB container; the
    document is read as raw JSON in `GLTFLoader`'s order (the crate's typed
    schema refuses valid files, e.g. `KHR_animation_pointer` channels
-   without a node). Images are decoded once through `pm-media` from a
+   without a node). Images are decoded once through `gs-media` from a
    content-addressed temporary file, in the formats Chromium decodes; a
    texture whose image does not decode is absent (`loadTextureImage`
    returns `null`), which changes the program as it does in three.js.
@@ -74,7 +74,7 @@ not load (...)`) or, without a media resolver, conservatively.
    lacks, as WebGL), instance attributes per instance, `boneTexture` and
    `morphTargetsTexture` as RGBA f32 textures (the morph one as an array),
    glTF textures with their samplers, the transmission target per canvas
-   size; point programs keep Metal's point size (`pm_gpu::msl::write_with`).
+   size; point programs keep Metal's point size (`gs_gpu::msl::write_with`).
 
 ## Fidelity notes (today's behaviour reproduced)
 
@@ -131,7 +131,7 @@ outside the repository), 2026-10-17, load average about 9 to 10.
 | picks | Ray grids on 20 cases (skinned at a moved pose, the extension grid with points, lines, and instances, `MeshPrimitiveModes`, `SimpleInstancing`, animated Khronos models) against three.js's raycast with current-pose skinned bounds | 7,584 rays (1,490 hits): all agree (layer, object, face or point index, distance within 1e-6) |
 | content keys | Pose changes change the key; debug forms name images, bones, morphs, instances by key | Pass |
 | `tests/corpus.rs` | Corpus `3d/gltf` (source and override materials, skinning, two clips) at 5 times and `3d/gltf-materials` at 2 times, captured through the app | 7 frames within the 3D bar (max 2 CV), all 3D corpus frames and the full corpus pass |
-| `pm-geom3d` `tests/gltf_picks.rs` | A skinned strip: picks follow the pose; 1,000,000-vertex skinned model (S7's `bigSkinned`, release) | Load 55 ms, BVH 133 ms; first pick after a time change median 15.1 ms, max 15.9 ms (target 33); unchanged frame median 0.002 ms, max 0.013 ms (target 2) |
+| `gs-geom3d` `tests/gltf_picks.rs` | A skinned strip: picks follow the pose; 1,000,000-vertex skinned model (S7's `bigSkinned`, release) | Load 55 ms, BVH 133 ms; first pick after a time change median 15.1 ms, max 15.9 ms (target 33); unchanged frame median 0.002 ms, max 0.013 ms (target 2) |
 | `frame_time_gltf_at_1080p` (ignored, release) | Scene build and render of every output, 1920 × 1080, a new time per frame | `BrainStem` 7.9 ms median render (0.41 ms build), `ToyCar` 3.1 ms, extension grid 3.4 ms, transmission 3.4 ms, `Fox` 0.8 ms; not gated, loaded machine |
 | scene pass regressions | `tests/scene3d.rs` sweep and programs, `scene3d_document`, `scene3d_resources`, `scene3d_mesh`, `scene3d_layering`, `three_programs`, `headless` | Pass |
 
@@ -141,26 +141,26 @@ the scene3d lane): the sweep (165 outputs, worst ≤ 2 CV fraction 99.934%
 `CompareSheen`), programs and uniforms (3,527 draws, 386,969 values),
 poses (1,170 drawables, difference 0), picks (7,584 rays agree), the
 render corpus (235 frames, 0 failed; `3d/gltf` and `3d/gltf-materials`
-max 2 CV), the scene pass regressions, `pm-geom3d`'s tests, and clippy
-with `-D warnings` on `pm-geom3d`, `pm-gpu`, and `pm-render` all pass;
-`pm-geom3d` checks for wasm32-unknown-unknown.
+max 2 CV), the scene pass regressions, `gs-geom3d`'s tests, and clippy
+with `-D warnings` on `gs-geom3d`, `gs-gpu`, and `gs-render` all pass;
+`gs-geom3d` checks for wasm32-unknown-unknown.
 
 Khronos sample models are downloaded into the corpus directory
-(`Powermove Engine Corpus/khronos-gltf/`, 108 files), never into the
+(`goStudio Engine Corpus/khronos-gltf/`, 108 files), never into the
 repository.
 
 ## Gaps
 
 - Picks and bounds are wired (docs/engine/scene3d.md, "Phase 3c: 3D
-  questions"): `pm_eval::query3d` asks `pm_geom3d::gltf::pick` through
-  pm-wasm with the editor camera, measured against today's runtime in
+  questions"): `gs_eval::query3d` asks `gs_geom3d::gltf::pick` through
+  gs-wasm with the editor camera, measured against today's runtime in
   dual-answer mode on skinned, morphed, and instanced Khronos models. The S7 lazy skinned pick (joint-bounded BVH
   nodes) is not ported; the full re-pose meets the targets natively.
-  `pm-geom3d` with the glTF code builds for wasm32-unknown-unknown. Picks
+  `gs-geom3d` with the glTF code builds for wasm32-unknown-unknown. Picks
   in wasm (V8) on 7 Khronos models plus a random composition, a new time
   per pick, editor view: p50 2.15 ms, p95 2.27 ms, max 3.73 ms
   (docs/engine/scene3d.md, "Phase 3c"). Since round 6 a model
-  `pm_geom3d::gltf::load` rejects is the missing-model box for every 3D
+  `gs_geom3d::gltf::load` rejects is the missing-model box for every 3D
   question and draw, as today's asset without a scene (see
   "Acceptance").
 - Round 3: the 3D cursor's surface point uses the same kernel
@@ -192,8 +192,8 @@ repository.
 
 ## Changes outside the lane
 
-- `pm-gpu/src/msl.rs`: `write_with` (point size for point programs).
-- `pm-render/src/scene3d/`: `model.rs` (`MaterialKind` classes,
+- `gs-gpu/src/msl.rs`: `write_with` (point size for point programs).
+- `gs-render/src/scene3d/`: `model.rs` (`MaterialKind` classes,
   `Material3d::ext`, `Geometry3d::extra`, `Mesh3d::gltf`,
   `ModelLookup::Gltf` and `Unloadable`, mixer times on `SceneBuilder`,
   instantiation and embedded light order in `build`, looks skip points and
@@ -203,21 +203,21 @@ repository.
   instance steps, topologies, the half-float target, array and data
   textures, the transmission pass), `textures.rs` (`upload_rgba`),
   `layers.rs` (model lookup, static check, mixer times), `mod.rs`.
-- `pm-render/tests/scene3d.rs` (the transmission pass in its draw list),
+- `gs-render/tests/scene3d.rs` (the transmission pass in its draw list),
   `tests/scene3d_document.rs` (an offline imported model now draws the
   missing-model box instead of failing).
-- `pm-render/tools/three-ref/scene-page.ts`: models through `loadGltf`,
+- `gs-render/tools/three-ref/scene-page.ts`: models through `loadGltf`,
   `sync`'s time and per-object mixer times, instanced draws recorded,
   pose and pick dumps.
-- `engine/Cargo.lock`: the `gltf` crate in `pm-geom3d`.
-- `pm-render/tests/motion.rs`: the wave 4 motion merge moved the
+- `engine/Cargo.lock`: the `gltf` crate in `gs-geom3d`.
+- `gs-render/tests/motion.rs`: the wave 4 motion merge moved the
   request before cloning it; the unblurred render now clones it, so the
   test target compiles again.
 
 ## Phase 3c round 4: Blender snapshot integration
 
 The Blender snapshot builder now consumes imported glTF geometry through
-pm-geom3d's pose kernel (morphs and skins), source material factors/maps,
+gs-geom3d's pose kernel (morphs and skins), source material factors/maps,
 and the material-completion order used by today's async snapshot. All 23
 retained imported-model snapshots now build and compare equal; the full
 Blender run still fails six external AVIF map snapshots. See blender.md
@@ -227,10 +227,10 @@ and remain required work.
 
 ## Phase 3c round 5: engine import and the compatibility object
 
-With "Use New Engine" on, `pm_geom3d::model_import::import` checks and
-normalizes the selected glTF/GLB and `pm_model_import` exposes its scene
+With "Use New Engine" on, `gs_geom3d::model_import::import` checks and
+normalizes the selected glTF/GLB and `gs_model_import` exposes its scene
 graph, attributes, indices, morph targets, skins, materials, embedded
-images, cameras, lights, and animation through `pm-wasm`. The renderer's
+images, cameras, lights, and animation through `gs-wasm`. The renderer's
 `object3dFromEngine` builds a traversable, cloneable three.js `Object3D`
 from that data, sharing repeated primitive geometry and material variants
 as the loader does. It carries glTF extras and unhandled extensions into
@@ -241,7 +241,7 @@ deprecated and an agent warning is emitted once per asset. The flag-on
 import path does not invoke `GLTFLoader`.
 
 `Scene3D.prepareImport` sends the selected OBJ, MTL, and image files to
-`pm_prepare_model_import`. For a bundle that produces a GLB, the renderer
+`gs_prepare_model_import`. For a bundle that produces a GLB, the renderer
 imports that GLB through the engine adapter and runs the existing
 `GLTFExporter` with Chromium image encoding for the final asset bytes.
 The original OBJ name and MTL numeric factors are restored before export.
@@ -256,7 +256,7 @@ Khronos model comparisons pass against a test-only `GLTFLoader` reference.
 Those comparisons cover hierarchy, attributes and indices, material
 factors and sharing identity, `userData`, skin inverses, morphs, bounds,
 clip interpolants, and animated world and bone transforms at multiple
-times. The native `pm-wasm` check passes. In Electron, all eight
+times. The native `gs-wasm` check passes. In Electron, all eight
 `prepareImport` fixtures produce GLBs byte-for-byte equal to the flag-off
 importer: plain OBJ, PNG/JPEG/WebP color maps, texture transform,
 multi-material, normal-size bump, and >2048-pixel bump resize. Six
@@ -275,8 +275,8 @@ today's importer (`loadGltf`: three.js r180's GLTFLoader plus the import
 budget) loads. `gltf-acceptance.test.ts` builds 53 boundary cases, each as
 `.gltf` (data-URI buffer) and `.glb`, and runs today's `loadGltf` in Node
 against both engine readers in wasm: the importer behind
-`assets.get().object3d` (`importModel`, `pm_geom3d::model_import`) and the
-renderer's and picks' reader (`setModel`, `pm_geom3d::gltf`). 106 files:
+`assets.get().object3d` (`importModel`, `gs_geom3d::model_import`) and the
+renderer's and picks' reader (`setModel`, `gs_geom3d::gltf`). 106 files:
 52 load and 54 are refused, identically by all three, and no reader traps.
 
 Round 6 made the readers follow GLTFLoader where they did not:
@@ -299,7 +299,7 @@ Round 6 made the readers follow GLTFLoader where they did not:
 
 The importer no longer parses with the `gltf` crate's typed schema; it
 reads the raw JSON through the renderer reader's container, and its
-acceptance is `pm_geom3d::gltf::load`'s (`scene::import` calls it first),
+acceptance is `gs_geom3d::gltf::load`'s (`scene::import` calls it first),
 so `object3d` exists exactly when the engine draws the model.
 
 **Round 6 known gap, closed in round 7: two-parent nodes.** GLTFLoader attaches a node two parents
@@ -334,7 +334,7 @@ target inside that loop stores NaNs. This supersedes the combined
 short-attribute/morph entry in the round 6 table, which describes its
 dated checkpoint.
 
-For a node listed by two parents, `pm_geom3d::gltf::promise_order`
+For a node listed by two parents, `gs_geom3d::gltf::promise_order`
 simulates r180's cached `loadNode`, `_loadNodeShallow`, mesh, geometry,
 accessor, buffer, skin, and scene Promise dependencies and runs their
 attachment callbacks in microtask order. It also processes all scenes:
@@ -410,7 +410,7 @@ Evidence: the Chromium probe (`e2e/scene3d-short-attributes.spec.ts`) has
 env-mapped Basic, flat and skinned-flat Standard, and `overlay.ts`'s mask
 override on unskinned short, skinned short and skinned full normals. Every
 short case that binds `normal` gave `INVALID_OPERATION` and black; the
-others drew red. `pm-render`'s `viewport_chrome` test renders the color
+others drew red. `gs-render`'s `viewport_chrome` test renders the color
 frame and all three chrome planes for skinned and unskinned, unlit and
 Standard short-normal GLBs (complete-normal controls draw everywhere), and
 fails against the round 7 rule.
@@ -436,7 +436,7 @@ constructs MeshBasicMaterial, so imported unlit models cannot reach that
 unsupported mutation. All combinations without that mutation are proven.
 
 The synthetic program-reflection oracle lives in
-`pm-render/tests/fixtures/short-normal-programs.json`; the native test checks
+`gs-render/tests/fixtures/short-normal-programs.json`; the native test checks
 NORMAL, TANGENT and TEXCOORD_0 against all 272 valid programs and separately
 counts the 48 invalid controls. Vertex tangents remain active only with a
 normal map and without flat shading. No import-wide NORMAL refusal was

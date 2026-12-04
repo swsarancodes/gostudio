@@ -1,11 +1,11 @@
 //! The intro's picture at a time:
-//! 1. Starts zoomed right into the top crown of the sculpted Powermove playhead
-//!    and zooms smoothly out while rotating +36° into a live Powermove agent cursor.
+//! 1. Starts zoomed right into the top crown of the sculpted goStudio playhead
+//!    and zooms smoothly out while rotating +36° into a live goStudio agent cursor.
 //! 2. Roams organically across the user's dimmed desktop like an agent cursor,
 //!    with subtle luminous tap ripples and a soft trailing glow.
 //! 3. Docks cleanly onto the wordmark's horizontal playhead rail, rotates -36°
 //!    back to upright 0°, drops the orange vertical stem, and scrubs STRICTLY
-//!    HORIZONTALLY left-to-right across the wordmark to reveal "Powermove" and
+//!    HORIZONTALLY left-to-right across the wordmark to reveal "goStudio" and
 //!    lock into the official wordmark (wordmark only — no app icon, and
 //!    `Light.mark` fades to 0 as the crisp vector head settles so there is no
 //!    white fringe around the playhead).
@@ -13,15 +13,15 @@ use super::cue::{CueSheet, smooth};
 use super::light::Light;
 use crate::brand::{PLAYHEAD_HEAD_CX, PLAYHEAD_HEAD_CY, PLAYHEAD_HEAD_H, WORDMARK_VB_H, WORDMARK_VB_W};
 use gpui::{prelude::*, *};
-use pm_design::Tokens;
-use pm_wave::bezier_ease;
+use gs_design::Tokens;
+use gs_wave::bezier_ease;
 
 /// The resting wordmark's viewBox height as a fraction of the stage's height.
 pub const WORDMARK_HEIGHT: f64 = 0.21;
-/// Optical vertical centre of the "Powermove" letterforms on the stage.
+/// Optical vertical centre of the "goStudio" letterforms on the stage.
 const WORDMARK_OPTICAL_Y: f64 = 0.52;
 /// Optical vertical centre of the letters inside `wordmark.svg`'s 115.20 viewBox.
-const LETTERS_CY_VB: f64 = 68.5;
+const LETTERS_CY_VB: f64 = 57.6;
 /// Resting playhead-head height as a fraction of stage height (exact ratio of
 /// the playhead head inside `wordmark.svg`).
 pub const REST_HEIGHT: f64 = WORDMARK_HEIGHT * (PLAYHEAD_HEAD_H as f64 / WORDMARK_VB_H as f64);
@@ -33,26 +33,26 @@ const LAUNCH_SCALE: f64 = 32.0;
 /// Cursor scale multiplier relative to the resting playhead head while roaming
 /// across the desktop (slightly bolder so it reads heroically on a dark stage).
 const CURSOR_SCALE: f64 = 1.06;
-/// Clockwise rotation (radians) that turns the sculpted playhead head into an
-/// up-left pointing agent cursor (+36° aligns its left spine dead vertical,
-/// points the sculpted apex at ~11 o'clock, and places the concave notch at the
-/// bottom-right tail).
-const CURSOR_ANGLE: f64 = 36.0_f64.to_radians();
+/// Clockwise rotation (radians) that turns the goML mark into an agent cursor:
+/// its arrow points right when upright, so -135° points it up and to the left
+/// like a pointer; it turns back upright as it docks into the wordmark.
+const CURSOR_ANGLE: f64 = -135.0_f64.to_radians();
 /// Top edge of the zoomed-in playhead head before creep and at launch
-/// (stays clear below the credit while "Iterative Computer presents" holds).
+/// (stays clear below the credit while "goML presents" holds).
 const CREEP_TOP: f64 = 1.04;
 const LAUNCH_TOP: f64 = 0.62;
 /// While white-hot the outline is softened in mark units so the bloom leads
 /// the silhouette before resolving cleanly to the playhead head.
 const HOT_SOFTNESS: f64 = 4.0;
-/// Top and bottom of the playhead head in mark units from its origin.
+/// Top and bottom of the goML disc in mark units from its origin.
 const TOP: f64 = -56.0;
 const BOTTOM: f64 = 56.0;
-/// Pointed cursor apex in mark units (from SVG upper-left corner `(302, 166)`
-/// centred on `(495, 334)` — becomes the 11 o'clock pointer tip at +36°).
-const TIP_LX: f64 = (302.0 - 495.0) * (112.0 / 368.0);
-const TIP_LY: f64 = (166.0 - 334.0) * (112.0 / 368.0);
-/// Starting viewBox X of the playhead head on the horizontal rail (just left of 'P').
+/// The cursor's point in mark units: the goML arrow's tip (`wordmark.svg`
+/// (64.776, 57.6) from the disc's centre (38.674, 57.6), 112 units across),
+/// up and to the left once turned by `CURSOR_ANGLE`.
+const TIP_LX: f64 = (64.776 - 38.674) * (112.0 / 67.36);
+const TIP_LY: f64 = 0.0;
+/// Starting viewBox X of the mark on the horizontal rail (the wordmark's left edge).
 const RAIL_START_VB: f64 = 4.0;
 /// Horizontal offset from `PLAYHEAD_HEAD_CX` to the vertical stem's centre in `wordmark.svg`.
 const STEM_OFFSET_VB: f64 = 1.83;
@@ -286,7 +286,7 @@ pub fn mark_at(t: f64, s: &CueSheet, motion: bool) -> MarkAt {
     mark_at_aspect(t, s, motion, 16. / 10.)
 }
 
-/// Alpha of the crisp `#F0580A` vector playhead head (`wordmark_head`).
+/// Alpha of the crisp goML orange vector playhead head (`wordmark_head`).
 fn vector_head_alpha(t: f64, s: &CueSheet, motion: bool) -> f64 {
     if motion {
         smooth(((t - T_STEM_START) / 0.20).clamp(0., 1.))
@@ -326,7 +326,7 @@ pub fn light_at(t: f64, s: &CueSheet, motion: bool, size: (f32, f32), density: f
     } else {
         0.
     };
-    // Fade the Metal mark body cleanly to 0 as the crisp `#F0580A` vector
+    // Fade the Metal mark body cleanly to 0 as the crisp goML orange vector
     // `wordmark_head` takes over so no white rim peeks out around the playhead.
     let mark_in = if motion {
         smooth(creep / 0.16) * (1. - head_a)
@@ -356,7 +356,7 @@ pub fn light_at(t: f64, s: &CueSheet, motion: bool, size: (f32, f32), density: f
     }
 }
 
-/// The credit: Iterative Computer's own wordmark, "presents" under it in
+/// The credit: goML's own wordmark, "presents" under it in
 /// Fraunces Italic, holding clearly over the dimmed desktop before fading out
 /// as the agent cursor launches across the screen.
 pub fn credit(t: f64, _s: &CueSheet, area: Size<Pixels>, scale: f32) -> AnyElement {
@@ -409,7 +409,7 @@ enum Credit {
 impl Credit {
     fn svg(self) -> &'static str {
         match self {
-            Self::Wordmark => include_str!("../../assets/credit/iterative-computer.svg"),
+            Self::Wordmark => include_str!("../../assets/credit/goml.svg"),
             Self::Presents => include_str!("../../assets/credit/presents.svg"),
         }
     }
@@ -456,7 +456,7 @@ fn credit_image(svg: Credit, h: u32, w: u32) -> Option<std::sync::Arc<RenderImag
 
 /// Subtle agent-cursor visual cues (delicate luminous waypoint ripples at the
 /// cursor tip and a faint trailing glow) while the cursor roams across the
-/// dimmed desktop, plus the official Powermove wordmark reveal as the upright
+/// dimmed desktop, plus the official goStudio wordmark reveal as the upright
 /// full playhead scrubs strictly horizontally into lockup.
 pub fn words(
     t: f64,
@@ -537,8 +537,8 @@ pub fn words(
         }
     }
 
-    // 2. Full playhead (upright `#F0580A` vector head + dropping vertical stem)
-    //    scrubbing STRICTLY HORIZONTALLY to reveal "Powermove" (`t >= T_STEM_START`).
+    // 2. Full playhead (upright goML orange vector head + dropping vertical stem)
+    //    scrubbing STRICTLY HORIZONTALLY to reveal "goStudio" (`t >= T_STEM_START`).
     let head_a = vector_head_alpha(t, s, motion);
     let (stem_p, playhead_x_vb, right_text_a) = if motion {
         let stem = smooth(((t - T_STEM_START) / (T_STEM_END - T_STEM_START)).clamp(0., 1.));
@@ -597,7 +597,7 @@ pub fn words(
                     ),
             )
         })
-        // Remaining right half of "Powermove" (`stem_x_px .. wm_w`) illuminating cleanly
+        // Remaining right half of "goStudio" (`stem_x_px .. wm_w`) illuminating cleanly
         // as the playhead glides into its lockup on 'm' — disjoint clip avoids double alpha.
         .when(right_text_a > 0. && wm_w - stem_x_px > 0.5, |d| {
             d.child(
@@ -634,7 +634,7 @@ pub fn words(
                     .child(crate::brand::wordmark_stem(wm_h, scale)),
             )
         })
-        // Crisp `#F0580A` vector playhead head riding strictly horizontally (`dx_px`, `top = 0`).
+        // Crisp goML orange vector playhead head riding strictly horizontally (`dx_px`, `top = 0`).
         // With `Light.mark == 0` once settled, there is zero white rim around the head.
         .when(head_a > 0., |d| {
             d.child(
@@ -753,9 +753,12 @@ mod tests {
                 let i = ((y * t.width() + x) * 4) as usize;
                 [px[i + 2], px[i + 1], px[i], px[i + 3]]
             };
+            // The goML disc's body, clear of the G cut out of its middle: 40
+            // mark units from the centre stays on the disc at any rotation.
+            let body = (l.centre[1] - 40. * l.scale).max(0.);
             let (top, centre) = (
                 at(151, 5),
-                at(l.centre[0].round() as u64, l.centre[1].round() as u64),
+                at(l.centre[0].round() as u64, body.round() as u64),
             );
             // Away from the mark: no ground, only a little of its light.
             assert_eq!(top[3], 0, "{motion}: clear around the mark: {top:?}");
@@ -763,7 +766,7 @@ mod tests {
                 top[..3].iter().all(|v| *v < 90),
                 "{motion}: only light around the mark: {top:?}"
             );
-            // The mark: lit vibrant Powermove orange and opaque.
+            // The mark: lit vibrant goML orange and opaque.
             assert_eq!(centre[3], 255, "{motion}: the mark covers: {centre:?}");
             assert!(
                 centre[0] > 200 && centre[1] > 110 && centre[2] > 40,

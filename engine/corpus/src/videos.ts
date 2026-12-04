@@ -19,11 +19,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const FFMPEG = process.env.PM_CORPUS_FFMPEG ?? '/opt/homebrew/bin/ffmpeg';
+const FFMPEG = process.env.GS_CORPUS_FFMPEG ?? '/opt/homebrew/bin/ffmpeg';
 
 function testsrc(fps: number, seconds: number): Uint8Array {
-  if (!existsSync(FFMPEG)) throw new Error(`The corpus needs an FFmpeg with libx264 at ${FFMPEG} (brew install ffmpeg, or set PM_CORPUS_FFMPEG) to generate its frame-counter videos`);
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'pm-corpus-video-'));
+  if (!existsSync(FFMPEG)) throw new Error(`The corpus needs an FFmpeg with libx264 at ${FFMPEG} (brew install ffmpeg, or set GS_CORPUS_FFMPEG) to generate its frame-counter videos`);
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gs-corpus-video-'));
   try {
     const out = path.join(dir, 'out.mp4');
     execFileSync(FFMPEG, [

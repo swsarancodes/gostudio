@@ -1,7 +1,7 @@
 /** Legacy-app reference frames for the video and 3D color-depth gate.
  * Build apps/desktop outside the lock, prepare the generated clip, then run:
  *   bun engine/corpus/src/color-depth-media.ts /external/output --prepare
- *   pm-electron-lock bun engine/corpus/src/color-depth-media.ts /external/output
+ *   gs-electron-lock bun engine/corpus/src/color-depth-media.ts /external/output
  * The fixture is read from the repository at runtime. Only the supplied
  * external directory receives captures; launchLegacyApp removes its profile.
  */
@@ -22,7 +22,7 @@ if (!existsSync(fixture)) throw new Error(`Missing repository video fixture: ${f
 mkdirSync(out, { recursive: true });
 const detailFixture = path.join(out, 'detail.mp4');
 if (process.argv[3] === '--prepare') {
-  const ffmpeg = path.join(process.env.PM_FFMPEG_DIR ?? path.join(os.homedir(), 'Library/Caches/powermove-engine/ffmpeg/out'), 'bin/ffmpeg');
+  const ffmpeg = path.join(process.env.GS_FFMPEG_DIR ?? path.join(os.homedir(), 'Library/Caches/gostudio-engine/ffmpeg/out'), 'bin/ffmpeg');
   if (!existsSync(ffmpeg)) throw new Error(`Missing pinned FFmpeg: ${ffmpeg}`);
   const temporary = path.join(out, 'detail.tmp.mp4');
   try {
@@ -44,14 +44,14 @@ const samples: Array<Record<string, unknown>> = [];
 try {
   for (const kind of ['video', 'video-detail', 'scene3d'] as const) for (const depth of kind === 'scene3d' ? [16, 32, 8] : [8, 16, 32]) {
     const created = await app.evaluate(({ kind, depth }) => {
-      const PM = (window as any).PM;
-      const project = PM.mkProject({ name: `Depth media ${kind}`, w: 320, h: 180, fps: 30, dur: 2,
+      const GS = (window as any).GS;
+      const project = GS.mkProject({ name: `Depth media ${kind}`, w: 320, h: 180, fps: 30, dur: 2,
         backgroundFill: { type: 'solid', angle: 0, stops: [{ id: 'bg', color: '#283346', position: 0 }] } });
       project.colorDepth = depth;
-      PM.replaceProject(project); PM.pause();
-      PM.setTime(0, { raw: true, force: true });
+      GS.replaceProject(project); GS.pause();
+      GS.setTime(0, { raw: true, force: true });
       if (kind === 'scene3d') {
-        const api = PM.Kernel.api('color-depth-media').scene3d;
+        const api = GS.Kernel.api('color-depth-media').scene3d;
         for (const edit of [
           { operation: 'add_camera', id: 'camera', camera: { p: { x: 0, y: 0, z: 5 } } },
           { operation: 'add_light', light: { id: 'light', type: 'point', p: { x: -2, y: 3, z: 4, intensity: 25 } } },
@@ -61,7 +61,7 @@ try {
           if (!result.ok) throw new Error(`3D fixture edit: ${result.message}`);
         }
       }
-      return { id: PM.proj.id };
+      return { id: GS.proj.id };
     }, { kind, depth });
     let media: { assetId: string; path: string }[] = [];
     if (kind === 'video' || kind === 'video-detail') {
@@ -73,49 +73,49 @@ try {
       try {
         await app.setInputFiles('#color-depth-media-input', [source]);
         const assetId = await app.evaluate(async ({ kind }) => {
-          const PM = (window as any).PM;
+          const GS = (window as any).GS;
           const input = document.querySelector('#color-depth-media-input') as HTMLInputElement;
           const file = input.files?.[0]; if (!file) throw new Error('Video fixture input is empty');
-          const asset = await PM.assets.add(file, { newAsset: true, silent: true });
+          const asset = await GS.assets.add(file, { newAsset: true, silent: true });
           const detail = kind === 'video-detail';
-          const layer = PM.mkLayer('video', { name: detail ? 'Detailed clip' : 'Fixture clip',
+          const layer = GS.mkLayer('video', { name: detail ? 'Detailed clip' : 'Fixture clip',
             d: { asset: asset.id, fit: 'contain', w: detail ? 240 : 320, h: detail ? 135 : 180 },
-            p: { 'position.x': 160, 'position.y': 90, ...(detail ? { rotation: 14, 'scale.x': 92, 'scale.y': 83, opacity: 67 } : {}) } }, PM.proj);
-          PM.proj.layers.unshift(layer); PM.touch(); PM.invalidate();
+            p: { 'position.x': 160, 'position.y': 90, ...(detail ? { rotation: 14, 'scale.x': 92, 'scale.y': 83, opacity: 67 } : {}) } }, GS.proj);
+          GS.proj.layers.unshift(layer); GS.touch(); GS.invalidate();
           return asset.id as string;
         }, { kind });
         media = [{ assetId, path: source }];
       } finally {
         await app.evaluate(() => document.querySelector('#color-depth-media-input')?.remove());
       }
-      await app.evaluate(async () => { await (window as any).PM.projectAssetsReady; });
+      await app.evaluate(async () => { await (window as any).GS.projectAssetsReady; });
     } else {
       await app.evaluate(() => {
-        const PM = (window as any).PM;
-        const overlay = PM.mkLayer('solid', { name: '2D overlay', d: { color: '#E1A46AA3', w: 130, h: 54 },
-          p: { 'position.x': 36, 'position.y': 106, rotation: -8 } }, PM.proj);
-        PM.proj.layers.unshift(overlay); PM.touch(); PM.invalidate();
+        const GS = (window as any).GS;
+        const overlay = GS.mkLayer('solid', { name: '2D overlay', d: { color: '#E1A46AA3', w: 130, h: 54 },
+          p: { 'position.x': 36, 'position.y': 106, rotation: -8 } }, GS.proj);
+        GS.proj.layers.unshift(overlay); GS.touch(); GS.invalidate();
       });
     }
     const times = kind === 'scene3d' ? [0.5] : [0.5, 1.5];
     for (const time of times) {
       const capture = await app.evaluate(async ({ time, depth, kind }) => {
-        const PM = (window as any).PM;
-        PM.setTime(time, { raw: true, force: true });
-        await PM.prepareFrame(time);
+        const GS = (window as any).GS;
+        GS.setTime(time, { raw: true, force: true });
+        await GS.prepareFrame(time);
         // prepareFrame publishes the canvas that the compositor passes to
         // texFor. Save its decoded pixels before the layer transform/blend so
         // a parity mismatch can be located on either side of that upload.
         let source: { width: number; height: number; layer: string; asset: string; pixels: number[] } | undefined;
         if (kind === 'video-detail') {
-          const layer = PM.proj.layers.find((item: any) => item.type === 'video');
+          const layer = GS.proj.layers.find((item: any) => item.type === 'video');
           if (!layer) throw new Error('Detailed video layer is missing');
-          const canvas = PM.preparedVideoFrames?.get(layer.id + '@' + time) as HTMLCanvasElement | undefined;
+          const canvas = GS.preparedVideoFrames?.get(layer.id + '@' + time) as HTMLCanvasElement | undefined;
           if (!canvas?.width || !canvas.height) throw new Error('Detailed video has no prepared source canvas');
           const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
           source = { width: canvas.width, height: canvas.height, layer: layer.id, asset: layer.d.asset, pixels: Array.from(data) };
         }
-        const gl = PM.GL.gl;
+        const gl = GS.GL.gl;
         let previous: Float32Array | null = null;
         for (let attempt = 0; attempt < 12; attempt++) {
           for (let n = 0; n < 32 && gl.getError(); n++);
@@ -127,10 +127,10 @@ try {
             return result;
           };
           let bytes: Uint8Array;
-          try { bytes = PM.GL.renderToPixels(time, 320, 180, { mblur: false, exporting: true }); }
+          try { bytes = GS.GL.renderToPixels(time, 320, 180, { mblur: false, exporting: true }); }
           finally { gl.readPixels = original; }
           const error = gl.getError();
-          if (error || PM.GL.colorDepth !== depth) throw new Error(`Depth ${depth}, actual ${PM.GL.colorDepth}, GL error ${error}`);
+          if (error || GS.GL.colorDepth !== depth) throw new Error(`Depth ${depth}, actual ${GS.GL.colorDepth}, GL error ${error}`);
           const pixels = new Float32Array(320 * 180 * 4);
           for (let y = 0; y < 180; y++) for (let x = 0; x < 320 * 4; x++) {
             const source = (179 - y) * 320 * 4 + x;
@@ -162,8 +162,8 @@ try {
             : kind === 'video-detail' ? colors.size > 64 && detailNonbackgroundPixels > 7200 && detailMidtonePixels > 7200
               : visibleVideoPixels > 320 * 180 / 2;
           if (complete && previous && previous.every((value, i) => value === pixels[i]))
-            return { doc: JSON.parse(JSON.stringify(PM.proj)), pixels: Array.from(pixels), source,
-              dither: gl.isEnabled(gl.DITHER), supported: PM.GL.supportedColorDepths, attempts: attempt + 1,
+            return { doc: JSON.parse(JSON.stringify(GS.proj)), pixels: Array.from(pixels), source,
+              dither: gl.isEnabled(gl.DITHER), supported: GS.GL.supportedColorDepths, attempts: attempt + 1,
               colors: colors.size, visibleVideoPixels, detailNonbackgroundPixels, detailMidtonePixels };
           previous = complete ? pixels : null;
           await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));

@@ -264,12 +264,12 @@ pub async fn dispatch(
                     client.model.key_selection_active = false;
                     client.model.graph_focus = Some((layer_id.clone(), channel.clone()));
                     vec![
-                        pm_kernel::SelectionCall::Batch(vec![
-                            pm_kernel::SelectionCall::Layers {
+                        gs_kernel::SelectionCall::Batch(vec![
+                            gs_kernel::SelectionCall::Layers {
                                 ids: vec![layer_id],
                                 add: m.command() || m.shift,
                             },
-                            pm_kernel::SelectionCall::Channel(Some(channel)),
+                            gs_kernel::SelectionCall::Channel(Some(channel)),
                         ])
                         .user()
                         .into(),
@@ -385,7 +385,7 @@ pub async fn dispatch(
                 persist = true;
                 Plan {
                     calls: vec![
-                        pm_kernel::SelectionCall::Layers {
+                        gs_kernel::SelectionCall::Layers {
                             ids: Vec::new(),
                             add: false,
                         }
@@ -405,7 +405,7 @@ pub async fn dispatch(
                 persist = true;
                 Plan {
                     calls: vec![
-                        pm_kernel::SelectionCall::Layers {
+                        gs_kernel::SelectionCall::Layers {
                             ids: Vec::new(),
                             add: false,
                         }
@@ -420,7 +420,7 @@ pub async fn dispatch(
                     client.model.set_focused_group(None)?;
                     persist = true;
                     calls.push(
-                        pm_kernel::SelectionCall::Layers {
+                        gs_kernel::SelectionCall::Layers {
                             ids: Vec::new(),
                             add: false,
                         }
@@ -458,7 +458,7 @@ pub async fn dispatch(
             persist = true;
             Plan {
                 calls: vec![
-                    pm_kernel::SelectionCall::Layers {
+                    gs_kernel::SelectionCall::Layers {
                         ids: Vec::new(),
                         add: false,
                     }
@@ -480,11 +480,11 @@ pub async fn dispatch(
                 .kernel
                 .published(&client.project)
                 .ok_or(Error::MissingHost("project"))?;
-            let mut mirror = pm_kernel::QueryMirror::new(&published);
+            let mut mirror = gs_kernel::QueryMirror::new(&published);
             let mut commands = Vec::new();
             for (layer, path) in targets {
                 let evaluated =
-                    |mirror: &mut pm_kernel::QueryMirror, path: &str| -> Result<f64, Error> {
+                    |mirror: &mut gs_kernel::QueryMirror, path: &str| -> Result<f64, Error> {
                         mirror
                             .queries()
                             .evaluate(
@@ -519,8 +519,8 @@ pub async fn dispatch(
                         .scale_values(&layer, &path, value, context.time, baseline, &peers)?
                         .calls
                     {
-                        if let pm_kernel::Call::Transact {
-                            body: pm_kernel::WriteBody::Commands(c),
+                        if let gs_kernel::Call::Transact {
+                            body: gs_kernel::WriteBody::Commands(c),
                             ..
                         } = call
                         {
@@ -528,14 +528,14 @@ pub async fn dispatch(
                         }
                     }
                 } else {
-                    let mut set = pm_kernel::commands::properties::SetProperty::new(
+                    let mut set = gs_kernel::commands::properties::SetProperty::new(
                         &layer,
                         &path,
-                        pm_model::Value::Number(value),
+                        gs_model::Value::Number(value),
                         context.time,
                     );
                     set.preserve_hand_edits = false;
-                    commands.push(pm_kernel::PropertyCommand::Set(set).into());
+                    commands.push(gs_kernel::PropertyCommand::Set(set).into());
                 }
             }
             Plan::edit(commands, client.model.index.revision)
@@ -1016,18 +1016,18 @@ fn frame_facts(
 /// as a press on the row does (v1's gutterDown): the graph plots its track,
 /// it becomes the selected channel and its layer is selected. The buttons
 /// keep the click from the row, so they do it themselves.
-fn focus_property(client: &mut TimelineClient, layer: &str, path: &str) -> Vec<pm_kernel::Call> {
+fn focus_property(client: &mut TimelineClient, layer: &str, path: &str) -> Vec<gs_kernel::Call> {
     client.model.graph_focus = Some((layer.into(), path.into()));
-    let mut calls: Vec<pm_kernel::Call> = vec![];
+    let mut calls: Vec<gs_kernel::Call> = vec![];
     if !client.model.selection.contains(layer) {
         calls.push(
-            pm_kernel::SelectionCall::Layers {
+            gs_kernel::SelectionCall::Layers {
                 ids: vec![layer.into()],
                 add: false,
             }
             .into(),
         );
     }
-    calls.push(pm_kernel::SelectionCall::Channel(Some(path.into())).into());
+    calls.push(gs_kernel::SelectionCall::Channel(Some(path.into())).into());
     calls
 }

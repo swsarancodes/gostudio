@@ -1,9 +1,9 @@
 //! Permissioned IPC boundary for the confined Store helper. Invoke on workers;
 //! AppKit never waits for this runtime or for the kernel owner.
 use crate::{KernelStoreAdapter, StoreAuthority};
-use pm_kernel::state::StateOp;
-use pm_runtime_v8::*;
-use pm_store_host::{
+use gs_kernel::state::StateOp;
+use gs_runtime_v8::*;
+use gs_store_host::{
     adapter::StoreSession,
     install::StoreKernel,
     permission::{MethodPolicy, Permission},
@@ -110,7 +110,7 @@ impl StoreRuntimeHost {
         let source = &kernel.state().extensions[self.session.data_store.extension.as_str()].source;
         source
             .get("storeRuntimeStorageV1")
-            .map(|value| serde_json::from_str(&pm_model::json::to_canonical_string(value)))
+            .map(|value| serde_json::from_str(&gs_model::json::to_canonical_string(value)))
             .transpose()
             .map(|value| value.unwrap_or_else(|| json!({})))
             .map_err(|_| Error::Invalid("Store runtime storage"))
@@ -146,7 +146,7 @@ impl StoreRuntimeHost {
                 .project(&self.project)
                 .ok_or(Error::Invalid("Store project is not open"))?;
             return Ok(Some(json!({"value":{"generation":generation,
-                "json":pm_model::json::to_canonical_string(&document)}})));
+                "json":gs_model::json::to_canonical_string(&document)}})));
         }
         if method != "invoke" || args[0] != "storage" {
             return Ok(None);
@@ -178,10 +178,10 @@ impl StoreRuntimeHost {
             let reply = snapshot.extensions[id]
                 .source
                 .get("storePrivateStorageV1")
-                .and_then(pm_model::Value::as_object)
+                .and_then(gs_model::Value::as_object)
                 .and_then(|values| values.get(key))
                 .map(|value| {
-                    serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(value))
+                    serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(value))
                 })
                 .transpose()
                 .map_err(|_| Error::Invalid("Store storage value"))?;
@@ -200,7 +200,7 @@ impl StoreRuntimeHost {
                 .ok_or(StorageFailure(Error::Invalid("Store source")))?;
             let mut values = source
                 .get("storePrivateStorageV1")
-                .and_then(pm_model::Value::as_object)
+                .and_then(gs_model::Value::as_object)
                 .cloned()
                 .unwrap_or_default();
             match member {
@@ -211,7 +211,7 @@ impl StoreRuntimeHost {
                         .ok_or(StorageFailure(Error::Invalid("Store storage value")))?;
                     values.insert(
                         key,
-                        pm_model::json::parse(&value.to_string()).map_err(|_| invalid)?,
+                        gs_model::json::parse(&value.to_string()).map_err(|_| invalid)?,
                     );
                 }
                 "delete" => {
@@ -219,13 +219,13 @@ impl StoreRuntimeHost {
                 }
                 _ => return Err(StorageFailure(Error::Invalid("Store storage method"))),
             }
-            if pm_model::json::to_canonical_string(&pm_model::Value::Object(values.clone())).len()
+            if gs_model::json::to_canonical_string(&gs_model::Value::Object(values.clone())).len()
                 > 256 * 1024
             {
                 return Err(StorageFailure(Error::Quota("Store private storage")));
             }
-            source.insert("storePrivateStorageV1", pm_model::Value::Object(values));
-            entry.source = pm_model::Value::Object(source);
+            source.insert("storePrivateStorageV1", gs_model::Value::Object(values));
+            entry.source = gs_model::Value::Object(source);
             Ok(Some(vec![StateOp::Extension(entry)]))
         })
         .map_err(|failure| failure.0)?;
@@ -363,10 +363,10 @@ impl KernelHooks for StoreRuntimeHost {
                 .ok_or(StorageFailure(Error::Invalid("Store source")))?;
             source.insert(
                 "storeRuntimeStorageV1",
-                pm_model::json::parse(&storage.to_string())
+                gs_model::json::parse(&storage.to_string())
                     .map_err(|_| StorageFailure(Error::Invalid("Store storage")))?,
             );
-            entry.source = pm_model::Value::Object(source);
+            entry.source = gs_model::Value::Object(source);
             Ok(Some(vec![StateOp::Extension(entry)]))
         })
         .map_err(|failure: StorageFailure| failure.0)
@@ -442,7 +442,7 @@ impl StoreCompatRunner {
                 .active
                 .ok_or(Error::Invalid("Store release"))?
                 .manifest;
-            let provided: pm_store_host::permission::Manifest =
+            let provided: gs_store_host::permission::Manifest =
                 serde_json::from_value(init["manifest"].clone())
                     .map_err(|_| Error::Invalid("Store facade manifest"))?;
             if provided != manifest
@@ -518,7 +518,7 @@ impl Drop for StoreCompatRunner {
 
 /// Explicit native capability table. Resource implementations still validate
 /// schemas, owner namespaces, resource ids and user activation independently.
-pub fn store_method_policy() -> pm_store_host::Result<MethodPolicy> {
+pub fn store_method_policy() -> gs_store_host::Result<MethodPolicy> {
     let mut policy = MethodPolicy::default();
     for name in [
         "register",
@@ -560,8 +560,8 @@ pub fn store_method_policy() -> pm_store_host::Result<MethodPolicy> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{Kernel, KernelConfig, OpenSource};
-    use pm_store_host::{
+    use gs_kernel::{Kernel, KernelConfig, OpenSource};
+    use gs_store_host::{
         artifact::{PublisherIdentity, ReleaseStatement, SignedRelease},
         identity::{DataStoreIdentity, ExtensionId},
         install::{DataStoreStatus, ExtensionState, InstalledRelease},
@@ -607,7 +607,7 @@ mod tests {
             .open(
                 "synthetic-project",
                 OpenSource::Untitled(
-                    pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap(),
+                    gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap(),
                 ),
             )
             .unwrap();
@@ -774,7 +774,7 @@ mod tests {
         let (kernel, original, _, init) = fixture();
         let dispatch = Arc::new(
             crate::KernelStoreDispatch::new(
-                pm_kernel::tx::Writer {
+                gs_kernel::tx::Writer {
                     realm: 71,
                     generation: 1,
                 },
@@ -789,7 +789,7 @@ mod tests {
             store_method_policy().unwrap(),
             dispatch.clone(),
         ));
-        let executable = std::env::var_os("PM_STORE_HELPER_BIN")
+        let executable = std::env::var_os("GS_STORE_HELPER_BIN")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| {
                 std::env::current_exe()
@@ -798,7 +798,7 @@ mod tests {
                     .unwrap()
                     .parent()
                     .unwrap()
-                    .join("pm-store-helper")
+                    .join("gs-store-helper")
             });
         let runner =
             StoreCompatRunner::new(&executable, host.clone(), crate::STORE_BUNDLE, &init).unwrap();
@@ -849,7 +849,7 @@ mod tests {
     {
         let (_kernel, host, _dispatch, init) = fixture();
         let bundle = crate::STORE_BUNDLE;
-        let executable = std::env::var_os("PM_STORE_HELPER_BIN")
+        let executable = std::env::var_os("GS_STORE_HELPER_BIN")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| {
                 std::env::current_exe()
@@ -858,11 +858,11 @@ mod tests {
                     .unwrap()
                     .parent()
                     .unwrap()
-                    .join("pm-store-helper")
+                    .join("gs-store-helper")
             });
         assert!(
             executable.is_file(),
-            "build pm-runtime-v8's pm-store-helper before this suite"
+            "build gs-runtime-v8's gs-store-helper before this suite"
         );
         let fixture = include_str!("../../../../../tools/extcheck/clock-fixture.mjs").replacen(
             "export function installClockFixture",
@@ -894,7 +894,7 @@ mod tests {
                     let disposals = 0;
                     api.onDispose(() => api.storage.set('disposed', ++disposals));
                     const project = await api.project.get();
-                    globalThis.observed = [typeof PM, project.name,
+                    globalThis.observed = [typeof GS, project.name,
                         await api.storage.get('synthetic-value'),
                         await api.storage.get('nullable'),
                         await api.storage.get('missing') === undefined];

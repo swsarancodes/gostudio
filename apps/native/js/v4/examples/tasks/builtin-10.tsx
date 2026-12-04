@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { ToolbarItem, Glass } from "powermove-v4/ui";
+import { ToolbarItem, Glass } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   let calls = 0;

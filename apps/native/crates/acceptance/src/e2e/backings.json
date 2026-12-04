@@ -144,7 +144,7 @@
     "evidence": "docs/native/w1-workflows.md:1113"
   },
   "W040": {
-    "missing": "Unchanged v1\u20133 activation/PM/live services and contribution lifecycle wired through the V8 realm and remote DOM, including synchronous callbacks and native recorder-canvas raster.",
+    "missing": "Unchanged v1\u20133 activation/GS/live services and contribution lifecycle wired through the V8 realm and remote DOM, including synchronous callbacks and native recorder-canvas raster.",
     "evidence": "docs/native/w1-workflows.md:1153"
   },
   "W041": {
@@ -288,7 +288,7 @@
     "evidence": "docs/native/w1-workflows.md:2392"
   },
   "W076": {
-    "missing": "Real pm-engine-service/Metal render/readback backing and independent decoded pixel/geometry/color oracle, GPU loss/recovery and cache generation/resource assertions; EngineHook doubles provide no pixels.",
+    "missing": "Real gs-engine-service/Metal render/readback backing and independent decoded pixel/geometry/color oracle, GPU loss/recovery and cache generation/resource assertions; EngineHook doubles provide no pixels.",
     "evidence": "docs/native/w1-workflows.md:2422"
   },
   "W077": {

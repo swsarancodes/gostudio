@@ -6,8 +6,8 @@ use crate::{
     Result, invalid,
     view::{self, node_bool, node_str},
 };
-use pm_kernel::{Command, Published, Scene3dCommand};
-use pm_scene3d::{
+use gs_kernel::{Command, Published, Scene3dCommand};
+use gs_scene3d::{
     extrusion::{self, SURFACES},
     from_model,
     schema,
@@ -133,7 +133,7 @@ pub fn has_override(layer: &Value, surface: &str, key: &str) -> bool {
 pub fn sources(p: &Published, receiver: &str) -> Result<Vec<Value>> {
     let comp = view::composition(p)?;
     let mut out = vec![];
-    for l in pm_kernel::model::layers_of(comp) {
+    for l in gs_kernel::model::layers_of(comp) {
         let text = |key| l.get(key).and_then(node_str);
         let id = text("id").unwrap_or("");
         let kind = text("type").unwrap_or("");
@@ -144,7 +144,7 @@ pub fn sources(p: &Published, receiver: &str) -> Result<Vec<Value>> {
                 .and_then(node_bool)
                 == Some(true);
         if id == receiver
-            || pm_scene3d::layer_role(l).is_some()
+            || gs_scene3d::layer_role(l).is_some()
             || matches!(kind, "audio" | "camera" | "light" | "null" | "adjustment")
             || extruded
         {
@@ -202,17 +202,17 @@ pub(crate) fn commands(
     let comp = view::composition(p)?;
     let (_, layer) = view::layer_by_id(comp, &p.selection.layers()[0])
         .ok_or_else(|| invalid("Layer disappeared"))?;
-    let mut fields = pm_scene3d::node_fields(layer, &["id", "type", "lock"]);
+    let mut fields = gs_scene3d::node_fields(layer, &["id", "type", "lock"]);
     if let Some(d) = layer.get("d") {
         fields.insert(
             "d",
-            pm_model::Value::Object(pm_scene3d::node_fields(
+            gs_model::Value::Object(gs_scene3d::node_fields(
                 d,
                 &["color", "fill", "size", "w", "h", "extrusion"],
             )),
         );
     }
-    let layer = &from_model(&pm_model::Value::Object(fields))?;
+    let layer = &from_model(&gs_model::Value::Object(fields))?;
     if !extrusion::eligible(layer) {
         return Err(invalid("Only text and shape layers can be extruded"));
     }

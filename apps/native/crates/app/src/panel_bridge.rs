@@ -5,8 +5,8 @@
 //! reply, the main thread never waits for the worker.
 use crate::session::Controller;
 use gpui::*;
-use pm_mcp::{Error, Result, SurfaceHook};
-use pm_shell::{layout, view::Editor};
+use gs_mcp::{Error, Result, SurfaceHook};
+use gs_shell::{layout, view::Editor};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -37,7 +37,7 @@ impl Call {
     }
 }
 const TIMED_OUT: &str =
-    "Powermove stopped this call after the tool timed out. Inspect before retrying.";
+    "goStudio stopped this call after the tool timed out. Inspect before retrying.";
 /// The worker's end, installed as `Automation::surfaces`.
 pub struct Bridge(async_channel::Sender<Call>);
 impl SurfaceHook for Bridge {
@@ -61,7 +61,7 @@ impl SurfaceHook for Bridge {
         };
         answer.recv_timeout(Duration::from_secs(limit)).map_err(|_| {
             cancelled.store(true, Ordering::Release);
-            Error::invalid(format!("Powermove timed out while running {tool}. Inspect get_workspace_state or capture_panel before retrying; an edit may already have completed."))
+            Error::invalid(format!("goStudio timed out while running {tool}. Inspect get_workspace_state or capture_panel before retrying; an edit may already have completed."))
         })?
     }
 }
@@ -80,7 +80,7 @@ pub struct Windows {
 }
 struct Read {
     stamp: Stamp,
-    refs: HashMap<String, pm_surface::Id>,
+    refs: HashMap<String, gs_surface::Id>,
 }
 pub type Shared = Rc<RefCell<Windows>>;
 pub fn register(windows: &Shared, controller: &Entity<Controller>, window: AnyWindowHandle) {
@@ -168,8 +168,8 @@ fn target(windows: &Shared, project: Option<&str>, cx: &mut AsyncApp) -> Result<
     });
     found.ok_or_else(|| {
         Error::invalid(match project {
-            Some(_) => "Open this project in a Powermove window before using its panels.",
-            None => "Open the Powermove window (the project library) before using app panels.",
+            Some(_) => "Open this project in a goStudio window before using its panels.",
+            None => "Open the goStudio window (the project library) before using app panels.",
         })
     })
 }
@@ -339,7 +339,7 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
                 // As its menu row or palette row runs it: through the shell.
                 editor.update(cx, |e, cx| {
                     e.command(
-                        pm_shell::Command {
+                        gs_shell::Command {
                             name: command.clone(),
                             args: run_args,
                             token: None,
@@ -363,14 +363,14 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
             Ok(workspace(windows, c, editor, window, cx))
         }),
         "panel_begin" => target.with(cx, |c, editor, _, cx| {
-            let lease = args["_panel_session"].as_str().filter(|id| pm_mcp::panel_lease::live(id))
+            let lease = args["_panel_session"].as_str().filter(|id| gs_mcp::panel_lease::live(id))
                 .ok_or_else(|| Error::invalid("Panel session has ended."))?;
-            if args["_panel_owner"].as_str().is_some_and(|run| !pm_agents::launch::grants::run_live(run)) {
+            if args["_panel_owner"].as_str().is_some_and(|run| !gs_agents::launch::grants::run_live(run)) {
                 return Err(Error::invalid("Panel agent run has ended."));
             }
             let title = args["title"].as_str().unwrap_or_default().trim();
             if title.is_empty() || title.chars().count() > 80 { return Err(Error::invalid("Give the panel a title up to 80 characters.")); }
-            let id = format!("panel-build-{}", pm_shell::workspace::new_id());
+            let id = format!("panel-build-{}", gs_shell::workspace::new_id());
             let planned = args["planned"].as_array().cloned().unwrap_or_default();
             let height = args["size_hint"].as_f64().unwrap_or(300.) as f32;
             let used = editor.update(cx, |e, _| e.reserve_agent_panel(&id, &args["placement"], height));
@@ -626,9 +626,9 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
                 let (body, ground) = target.with(cx, |c, editor, _, cx| {
                     let body = native_body(c, &panel, cx).unwrap_or_default();
                     visible_rect(c, editor, &panel, cx)?;
-                    let ground = pm_design::Tokens::new(
+                    let ground = gs_design::Tokens::new(
                         c.read(cx).host.borrow().tokens.scheme,
-                        pm_design::Accessibility {
+                        gs_design::Accessibility {
                             reduce_transparency: true,
                             ..Default::default()
                         },
@@ -720,7 +720,7 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
                                 }
                                 _ => {}
                             }
-                            // The feel probe (`PM_FEEL_TRACE`): this input's
+                            // The feel probe (`GS_FEEL_TRACE`): this input's
                             // time, for the next frame that paints it.
                             let kind = match &event {
                                 PlatformInput::MouseDown(_) => "down",
@@ -731,7 +731,7 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
                             };
                             // Untraced, nothing reads the clock here.
                             let feel = gpui_macos::feel::enabled();
-                            let now = if feel || pm_engine_service::trace::enabled() {
+                            let now = if feel || gs_engine_service::trace::enabled() {
                                 gpui_macos::feel::now()
                             } else {
                                 0.
@@ -794,7 +794,7 @@ async fn handle(call: &Call, windows: &Shared, cx: &mut AsyncApp) -> Result<Valu
             }
             Ok(out)
         }
-        other => Err(Error::invalid(format!("Unknown Powermove tool: {other}"))),
+        other => Err(Error::invalid(format!("Unknown goStudio tool: {other}"))),
     }
 }
 
@@ -804,7 +804,7 @@ const HANDLED: Duration = Duration::from_secs(2);
 /// The menus an agent's panel action opens on its window (`agent_menu`): never
 /// shown, the named item chosen or the items returned.
 struct MenuWatch {
-    scope: pm_shell::agent_menu::Scope,
+    scope: gs_shell::agent_menu::Scope,
     named: bool,
     late: Option<Value>,
     /// The waiting `until_with`'s wake, run when the menu is resolved.
@@ -813,11 +813,11 @@ struct MenuWatch {
 impl MenuWatch {
     fn new(c: &Entity<Controller>, want: Option<String>, cx: &App) -> Self {
         let key = &*c.read(cx).host.borrow().window as *const _ as usize;
-        let late = pm_shell::agent_menu::take_late(key);
+        let late = gs_shell::agent_menu::take_late(key);
         let named = want.as_deref().is_some_and(|w| !w.trim().is_empty());
         let wake: Rc<RefCell<Option<async_channel::Sender<()>>>> = Rc::default();
         let waiter = wake.clone();
-        let scope = pm_shell::agent_menu::begin(key, want, move || {
+        let scope = gs_shell::agent_menu::begin(key, want, move || {
             if let Some(tx) = waiter.borrow().as_ref() {
                 let _ = tx.try_send(());
             }
@@ -909,7 +909,7 @@ fn check_points(
 
 /// The Agent popover is a child window of the editor, not a docked panel. The
 /// panel tools reach it by this id: open_panel shows it (presented like any
-/// child window, so never forward while Powermove is inactive),
+/// child window, so never forward while goStudio is inactive),
 /// get_panel_state and interact_panel read and act on its view, capture_panel
 /// draws its window.
 const AGENT: &str = "agent";
@@ -1112,7 +1112,7 @@ pub(crate) fn extension_layout_plan(
 
 fn validate_dock_panel(id: &str, available: impl FnOnce(&str) -> bool) -> anyhow::Result<()> {
     anyhow::ensure!(
-        !id.eq_ignore_ascii_case("toolbar") && !pm_builtins::is_protected_surface(id),
+        !id.eq_ignore_ascii_case("toolbar") && !gs_builtins::is_protected_surface(id),
         "Settings and the toolbar cannot be placed in docks."
     );
     anyhow::ensure!(
@@ -1268,7 +1268,7 @@ fn observed(
     panel: &str,
     args: &Value,
     cx: &App,
-) -> Result<(Entity<crate::v4_view::SurfaceView>, pm_surface::Id)> {
+) -> Result<(Entity<crate::v4_view::SurfaceView>, gs_surface::Id)> {
     visible_rect(c, editor, panel, cx)?;
     let view = c
         .read(cx)
@@ -1309,10 +1309,10 @@ fn web_panel<T>(
     panel: &str,
     cx: &mut AsyncApp,
     ask: impl FnOnce(
-        &pm_compat_host::MacDomHost,
-        pm_compat_host::Rect,
-    ) -> pm_compat_host::Result<pm_compat_host::CaptureTicket<T>>,
-) -> Result<Option<pm_compat_host::CaptureTicket<T>>> {
+        &gs_compat_host::MacDomHost,
+        gs_compat_host::Rect,
+    ) -> gs_compat_host::Result<gs_compat_host::CaptureTicket<T>>,
+) -> Result<Option<gs_compat_host::CaptureTicket<T>>> {
     target.with(cx, |c, editor, _, cx| {
         if c.read(cx).builtins.views.contains_key(panel) {
             return Ok(None);
@@ -1325,7 +1325,7 @@ fn web_panel<T>(
             .filter(|r| r.w > 0. && r.h > 0.)
             .ok_or_else(|| Error::invalid("Open this panel with open_panel first."))?;
         let body =
-            pm_compat_host::Rect::new(body.x as f64, body.y as f64, body.w as f64, body.h as f64);
+            gs_compat_host::Rect::new(body.x as f64, body.y as f64, body.w as f64, body.h as f64);
         let page = page.borrow();
         ask(&page, body)
             .map(Some)
@@ -1357,7 +1357,7 @@ async fn settle_web_panel(
                 native_body(c, panel, cx)
                     .filter(|r| r.w > 0. && r.h > 0.)
                     .is_some_and(|body| {
-                        let rect = pm_compat_host::Rect::new(
+                        let rect = gs_compat_host::Rect::new(
                             body.x as f64,
                             body.y as f64,
                             body.w as f64,
@@ -1417,7 +1417,7 @@ fn composite_web_png(png: &[u8], ground: u32) -> Result<(Vec<u8>, u32, u32)> {
 /// Waits for WebKit to answer (its completion lands on the main thread).
 async fn completed<T>(
     call: &Call,
-    ticket: pm_compat_host::CaptureTicket<T>,
+    ticket: gs_compat_host::CaptureTicket<T>,
     cx: &mut AsyncApp,
 ) -> Result<T> {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -1491,9 +1491,9 @@ fn grab(
             (frame, window.scale_factor())
         };
     let frame = frame.map_err(|e| Error::unavailable(format!("panel pixels: {e}")))?;
-    let ground = pm_design::Tokens::new(
+    let ground = gs_design::Tokens::new(
         c.read(cx).host.borrow().tokens.scheme,
-        pm_design::Accessibility {
+        gs_design::Accessibility {
             reduce_transparency: true,
             ..Default::default()
         },
@@ -1875,7 +1875,7 @@ mod lease_tests {
     use super::*;
     #[::core::prelude::v1::test]
     fn panel_bridge_rechecks_owner_after_async_handoff_wait() {
-        let lease = pm_mcp::panel_lease::Lease::new();
+        let lease = gs_mcp::panel_lease::Lease::new();
         let args = json!({"_panel_session":lease.id()});
         let b = crate::generated_panel::AgentBuild {
             title: "Synthetic".into(),
@@ -1925,7 +1925,7 @@ fn extension_workspace_layout_validates_docks_and_reserved_panels() {
         );
     }
     let panels = layout::Panels::new(vec![]);
-    let current = layout::Layout::preset(pm_shell::workspace::FALLBACK);
+    let current = layout::Layout::preset(gs_shell::workspace::FALLBACK);
     let snapshot =
         json!({"openPanels":["viewer","timeline","inspector"], "shownPanels":["inspector"]});
     let (docks, _) = extension_layout_plan(&snapshot, &current, &panels).unwrap();

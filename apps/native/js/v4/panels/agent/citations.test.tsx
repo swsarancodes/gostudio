@@ -56,9 +56,9 @@ test("select, cite, comment, jump, remove and sent history", async () => {
     return n;
   };
   const capture = async (name: string) => {
-    if (process.env.PM_CITE_STATES)
+    if (process.env.GS_CITE_STATES)
       await Bun.write(
-        `${process.env.PM_CITE_STATES}/${name}.json`,
+        `${process.env.GS_CITE_STATES}/${name}.json`,
         JSON.stringify(commits),
       );
   };

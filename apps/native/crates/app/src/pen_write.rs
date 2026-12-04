@@ -1,7 +1,7 @@
 //! Typed vector transactions, including the undo record for a point that
 //! finishes an open drawing when the first point is clicked.
 use super::{Mirroring, PointChange, Vertex};
-use pm_kernel::{
+use gs_kernel::{
     Ack, ActorHistoryMark, Call, Caller, Command, HistoryCall, KernelHandle, PropertyCommand,
     Reply, Request, SelectionCall, WriteBody,
     commands::{
@@ -9,7 +9,7 @@ use pm_kernel::{
         vector::{PathEdit, PointEdit, VectorCommand, VectorStylePatch},
     },
 };
-use pm_model::{
+use gs_model::{
     Value,
     schema::{Codec, PathPoint, PointMirroring, Prop, VectorPaint, VectorPaintKind, VectorStroke},
 };
@@ -95,12 +95,12 @@ fn constant_prop<T: Codec>(prop: Option<Prop<T>>) -> Option<Prop<T>> {
 }
 
 pub(super) fn last_stroke(
-    published: &pm_kernel::Published,
+    published: &gs_kernel::Published,
     layer: &str,
     path: &str,
 ) -> Option<VectorStylePatch> {
     let root = published.snapshot.root()?;
-    let layer = pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, layer)?)?;
+    let layer = gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, layer)?)?;
     let value = layer.to_value();
     let node = value
         .get("d")?
@@ -253,11 +253,11 @@ pub(in crate::gizmo) async fn write_vector(
     (result, history)
 }
 
-pub(super) fn path_name(p: &pm_kernel::Published) -> String {
+pub(super) fn path_name(p: &gs_kernel::Published) -> String {
     let used = p
         .snapshot
         .root()
-        .map(|root| pm_kernel::model::layer_names(root, None))
+        .map(|root| gs_kernel::model::layer_names(root, None))
         .unwrap_or_default();
     let highest = used
         .iter()

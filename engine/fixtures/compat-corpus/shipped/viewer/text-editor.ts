@@ -1,4 +1,4 @@
-import type { AffineMatrix, Point, PowermoveAPI, TextCaretLayout } from 'powermove';
+import type { AffineMatrix, Point, GoStudioAPI, TextCaretLayout } from 'gostudio';
 
 import { caretAt, indexAtPoint, paragraphRangeAt, selectionRects, textFrame, verticalMove, wordRangeAt, type Rect } from './text-geometry';
 
@@ -78,7 +78,7 @@ function firstLine(text: string): string {
   return trimmed.length > 40 ? trimmed.slice(0, 39).trimEnd() + '…' : trimmed;
 }
 
-export function beginTextEdit(api: PowermoveAPI, V: TextEditorHost, layer: any, options: TextEditOptions = {}): TextEditSession | null {
+export function beginTextEdit(api: GoStudioAPI, V: TextEditorHost, layer: any, options: TextEditOptions = {}): TextEditSession | null {
   if (!layer || layer.lock) return null;
   V.finishCanvasText?.();
   api.selection.select([layer.id]);

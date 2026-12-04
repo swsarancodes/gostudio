@@ -24,11 +24,11 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use pm_model::canonical::canonicalize_patches;
-use pm_model::json::JsonSlice;
-use pm_model::ops::{Op, ops_to_value};
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{JsString, Map, Value};
+use gs_model::canonical::canonicalize_patches;
+use gs_model::json::JsonSlice;
+use gs_model::ops::{Op, ops_to_value};
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{JsString, Map, Value};
 
 use crate::commands::Origin;
 
@@ -72,7 +72,7 @@ enum CompactParts {
 }
 impl CompactJson {
     pub fn new(value: &Value) -> Self {
-        let mut stored = Self::text(pm_model::json::to_canonical_string(value));
+        let mut stored = Self::text(gs_model::json::to_canonical_string(value));
         // Runtime edits can contain non-finite numbers or signed zero. JSON
         // normalizes those, so retain their exact form in this rare case.
         if needs_exact(value) {
@@ -92,7 +92,7 @@ impl CompactJson {
                 metadata.insert(key.clone(), value.clone());
             }
         }
-        let entries = pm_model::parallel::map(entries.len(), |i| Self::new(&entries[i]));
+        let entries = gs_model::parallel::map(entries.len(), |i| Self::new(&entries[i]));
         let mut stored = Self::new(&Value::Object(metadata));
         stored.attach(vec![("entries".into(), Self::array(entries))]);
         stored
@@ -109,7 +109,7 @@ impl CompactJson {
     }
 
     fn text(text: String) -> Self {
-        let old_3d = text.contains("powermove.3d.");
+        let old_3d = text.contains("gostudio.3d.");
         let media = text.contains("\"storageKey\"") || text.contains("\"fingerprint\"");
         Self::store(text.as_bytes(), old_3d, media)
     }
@@ -149,9 +149,9 @@ impl CompactJson {
         } else if self.compressed {
             let bytes =
                 zstd::bulk::decompress(&self.data, self.len).expect("internal history bytes");
-            pm_model::json::parse_file_text(&bytes).expect("internal history JSON")
+            gs_model::json::parse_file_text(&bytes).expect("internal history JSON")
         } else {
-            pm_model::json::parse_file_text(&self.data).expect("internal history JSON")
+            gs_model::json::parse_file_text(&self.data).expect("internal history JSON")
         };
         if let Some(CompactParts::Object(members)) = &self.parts {
             for (key, member) in members.iter() {
@@ -197,7 +197,7 @@ impl StoredOps {
         self.0.media
     }
     pub fn to_vec(&self) -> Vec<Op> {
-        pm_model::ops::ops_from_value(&self.value()).expect("validated history operations")
+        gs_model::ops::ops_from_value(&self.value()).expect("validated history operations")
     }
     fn value(&self) -> Value {
         self.0.value()
@@ -343,7 +343,7 @@ impl HistoryRecord {
                 None => (self.forward.value(), self.inverse.value()),
             };
             let form = Value::Array(vec![forward, backward]);
-            pm_model::hash::sha256_hex(pm_model::json::to_canonical_string(&form).as_bytes())
+            gs_model::hash::sha256_hex(gs_model::json::to_canonical_string(&form).as_bytes())
         })
     }
 
@@ -475,7 +475,7 @@ impl HistoryRecord {
 
 /// A step's saved entry as text (less its label) and what importing it finds.
 fn saved_form_text(label: &str, forward: Value, backward: Value) -> SavedText {
-    use pm_model::json::write::write_canonical;
+    use gs_model::json::write::write_canonical;
     let mut entry = Map::new();
     entry.insert("label", Value::from(label));
     entry.insert("forward", forward);
@@ -511,7 +511,7 @@ fn saved_form_text(label: &str, forward: Value, backward: Value) -> SavedText {
 /// A step's entry as `pack` reads it: each patch whole, or a record array's
 /// metadata and its items.
 fn packed_form(forward: &Value, backward: &Value) -> PackedText {
-    use pm_model::json::write::write_canonical;
+    use gs_model::json::write::write_canonical;
     fn put(text: &mut String, value: &Value) -> std::ops::Range<usize> {
         let start = text.len();
         write_canonical(value, text);
@@ -560,12 +560,12 @@ fn packed_form(forward: &Value, backward: &Value) -> PackedText {
 }
 
 pub(crate) fn ops_bytes(ops: &[Op]) -> usize {
-    pm_model::json::to_canonical_string(&ops_to_value(ops)).len()
+    gs_model::json::to_canonical_string(&ops_to_value(ops)).len()
 }
 
 fn patches_bytes(patches: &[Patch]) -> usize {
     let value = Value::Array(patches.iter().map(Patch::to_value).collect());
-    pm_model::json::to_canonical_string(&value).len()
+    gs_model::json::to_canonical_string(&value).len()
 }
 
 /// Process-unique ids for records and document states.
@@ -575,7 +575,7 @@ pub(crate) fn next_token() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// What a [`History`] holds, for menus and diagnostics (`PM.hist.stats()`).
+/// What a [`History`] holds, for menus and diagnostics (`GS.hist.stats()`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryStats {
     pub entries: usize,
@@ -621,7 +621,7 @@ impl Default for History {
     }
 }
 
-/// A position to squash back to ([`History::mark`]; `PM.hist.mark()`).
+/// A position to squash back to ([`History::mark`]; `GS.hist.mark()`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HistoryMark {
     top_id: Option<u64>,
@@ -672,7 +672,7 @@ impl History {
         self.entries.get(self.cursor)
     }
 
-    /// Label of the step undo would revert (`PM.hist.label()`).
+    /// Label of the step undo would revert (`GS.hist.label()`).
     pub fn undo_label(&self) -> Option<&str> {
         self.peek_undo().map(|r| r.label.as_str())
     }
@@ -681,7 +681,7 @@ impl History {
         self.peek_redo().map(|r| r.label.as_str())
     }
 
-    /// Labels, oldest first (`PM.hist.list()`).
+    /// Labels, oldest first (`GS.hist.list()`).
     pub fn labels(&self) -> Vec<&str> {
         self.entries.iter().map(|r| r.label.as_str()).collect()
     }
@@ -756,7 +756,7 @@ impl History {
         std::mem::take(&mut self.retired)
     }
 
-    /// `PM.hist.clear()`: drops every entry (cleanups retire).
+    /// `GS.hist.clear()`: drops every entry (cleanups retire).
     pub fn clear(&mut self) {
         let entries = std::mem::take(&mut self.entries);
         for r in &entries {
@@ -992,7 +992,7 @@ impl History {
         self.cursor += 1;
     }
 
-    /// A position to squash back to later (`PM.hist.mark()`).
+    /// A position to squash back to later (`GS.hist.mark()`).
     pub fn mark(&self) -> HistoryMark {
         HistoryMark {
             top_id: self.peek_undo().map(|r| r.id),
@@ -1214,11 +1214,11 @@ fn history_identity(records: &[HistoryRecord], cursor: usize) -> String {
     for r in records.iter().filter(|r| r.is_document()) {
         text.push('\n');
         text.push_str(r.digest());
-        text.push_str(&pm_model::json::to_canonical_string(&Value::from(
+        text.push_str(&gs_model::json::to_canonical_string(&Value::from(
             r.label.as_str(),
         )));
     }
-    pm_model::hash::sha256_hex(text.as_bytes())
+    gs_model::hash::sha256_hex(text.as_bytes())
 }
 
 fn history_steps(records: &[HistoryRecord], cursor: usize) -> SavedSteps {
@@ -1234,7 +1234,7 @@ fn history_steps(records: &[HistoryRecord], cursor: usize) -> SavedSteps {
 
 // ── the saved format ────────────────────────────────────────────────────────
 
-const DICTIONARY_FORMAT: &str = "powermove-history-dictionary";
+const DICTIONARY_FORMAT: &str = "gostudio-history-dictionary";
 
 fn forbidden(key: &JsString) -> bool {
     matches!(
@@ -1324,7 +1324,7 @@ fn unpack_entry(mut entry: Value, record: impl Fn(usize) -> Option<Value>) -> Op
 }
 
 impl History {
-    /// `PM.hist.import(saved)`: the envelope's `history` member. `None` for
+    /// `GS.hist.import(saved)`: the envelope's `history` member. `None` for
     /// anything the old app would also refuse (not version 1, too many
     /// entries, a bad index, an invalid patch). Histories saved before
     /// compositions (`paths` other than `"composition"`) are canonicalized
@@ -1353,7 +1353,7 @@ impl History {
         let import = SavedImport::new(map, entries.map(<[Value]>::len))?;
         let entries = entries.expect("validated entries");
         let parsed =
-            pm_model::parallel::map(entries.len(), |i| import.entry(&entries[i], open_comp));
+            gs_model::parallel::map(entries.len(), |i| import.entry(&entries[i], open_comp));
         Self::assemble_saved(import.cursor, parsed)
     }
 
@@ -1514,7 +1514,7 @@ fn load_saved_entries(
     let mut retained = CompactJson::new(&Value::Object(metadata));
     let mut history = None;
     if let Some(entries) = entries {
-        let (compact, imported) = pm_model::parallel::join(
+        let (compact, imported) = gs_model::parallel::join(
             || {
                 entries
                     .iter()
@@ -1641,14 +1641,14 @@ fn entry_operations_text(e: &Map, side: &str) -> Result<String, String> {
             if j > 0 {
                 text.push(',');
             }
-            pm_model::json::write_canonical(&Value::String(key.clone()), &mut text);
+            gs_model::json::write_canonical(&Value::String(key.clone()), &mut text);
             text.push(':');
             let value = if key.as_str() == Some("value") {
                 restored.as_ref().or(source.get("value")).unwrap_or(value)
             } else {
                 value
             };
-            pm_model::json::write_canonical(value, &mut text);
+            gs_model::json::write_canonical(value, &mut text);
         }
         text.push('}');
     }
@@ -1738,7 +1738,7 @@ fn import_entry(
 }
 
 impl HistorySnapshot {
-    /// `PM.hist.export()`: `{ version: 1, paths: "composition", index,
+    /// `GS.hist.export()`: `{ version: 1, paths: "composition", index,
     /// entries: [{ label, forward, backward }] }`.
     pub fn to_saved(&self) -> Value {
         let mut out = Map::new();
@@ -1779,8 +1779,8 @@ impl HistorySnapshot {
     /// Writes exactly `write_canonical(&self.to_saved())`, each step from
     /// the entry text it made once ([`HistoryRecord::saved_text`]) rather
     /// than rebuilding the whole history as values on every save.
-    pub fn write_saved<S: pm_model::json::write::Sink>(&self, sink: &mut S) {
-        use pm_model::json::write::write_canonical;
+    pub fn write_saved<S: gs_model::json::write::Sink>(&self, sink: &mut S) {
+        use gs_model::json::write::write_canonical;
         let applied = self.records[..self.cursor]
             .iter()
             .filter(|r| r.is_document())
@@ -1810,8 +1810,8 @@ impl HistorySnapshot {
     /// file reads (`unpackHistory`, `History::import`). Each distinct item of
     /// a layer or edit-log array is written once, in the order `pack` meets
     /// it, from the text each step made once ([`HistoryRecord::packed_text`]).
-    pub fn write_saved_packed<S: pm_model::json::write::Sink>(&self, sink: &mut S) {
-        use pm_model::json::write::write_canonical;
+    pub fn write_saved_packed<S: gs_model::json::write::Sink>(&self, sink: &mut S) {
+        use gs_model::json::write::write_canonical;
         let documents: Vec<&HistoryRecord> =
             self.records.iter().filter(|r| r.is_document()).collect();
         // `pack` keeps the plain form when nothing is packable.
@@ -1981,7 +1981,7 @@ pub fn pack(saved: Value) -> Value {
             .expect("checked")
             .iter()
             .map(|item| {
-                let key = pm_model::json::to_canonical_string(item);
+                let key = gs_model::json::to_canonical_string(item);
                 let n = *ids.entry(key).or_insert_with(|| {
                     records.push(item.clone());
                     records.len() - 1
@@ -2024,14 +2024,14 @@ pub fn pack(saved: Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_model::json::parse;
+    use gs_model::json::parse;
 
     /// Stored operations say whether they may hold a media record, so an
     /// open's scan for media decodes only those (PM-384, open time).
     #[test]
     fn stored_operations_that_name_no_media_key_are_passed_over() {
         let leaf = |value: &str| {
-            StoredOps::from(vec![Op::Leaf(pm_model::patch::Patch {
+            StoredOps::from(vec![Op::Leaf(gs_model::patch::Patch {
                 path: vec![PathPart::Key("assets".into()), PathPart::Key("a".into())],
                 exists: true,
                 value: Some(parse(value).unwrap()),
@@ -2071,7 +2071,7 @@ mod tests {
             .unwrap();
             let history = History::import(&saved, Some("C")).unwrap();
             let mut store = crate::DocumentStore::adopt(
-                pm_model::Document::new(Some(crate::model::to_canonical(project.clone())), 1),
+                gs_model::Document::new(Some(crate::model::to_canonical(project.clone())), 1),
                 history,
             );
             let reading = |store: &crate::DocumentStore, id: &str| {
@@ -2138,10 +2138,10 @@ mod tests {
         let mut h = History::import(&saved, None).unwrap();
         assert_eq!(identity, h.identity());
         assert_eq!(
-            pm_model::json::to_canonical_string(&saved),
-            pm_model::json::to_canonical_string(&h.snapshot().to_saved())
+            gs_model::json::to_canonical_string(&saved),
+            gs_model::json::to_canonical_string(&h.snapshot().to_saved())
         );
-        let mut doc = pm_model::Document::new(Some(parse(r#"{"x":4}"#).unwrap()), 1);
+        let mut doc = gs_model::Document::new(Some(parse(r#"{"x":4}"#).unwrap()), 1);
         for expected in (0..4).rev() {
             doc.apply_ops_at(&h.peek_undo().unwrap().inverse.to_vec(), doc.revision() + 1)
                 .unwrap();
@@ -2240,7 +2240,7 @@ mod tests {
         assert_eq!(h.labels(), ["Rename Layer"]);
         assert_eq!(h.applied(), 1);
         assert_eq!(
-            pm_model::json::to_canonical_string(&h.snapshot().to_saved()),
+            gs_model::json::to_canonical_string(&h.snapshot().to_saved()),
             text
         );
     }
@@ -2264,7 +2264,7 @@ mod tests {
         assert_eq!(h.labels(), labels);
         assert!(h.records().windows(2).all(|w| w[0].id < w[1].id));
         assert_eq!(
-            pm_model::json::to_canonical_string(&h.snapshot().to_saved()),
+            gs_model::json::to_canonical_string(&h.snapshot().to_saved()),
             text
         );
         let mut bad = entries.clone();
@@ -2284,7 +2284,7 @@ mod tests {
     fn canonicalizes_root_relative_histories() {
         let text = r#"{"entries":[{"backward":[{"exists":true,"path":["layers",0,"name"],"value":"a"}],"forward":[{"exists":true,"path":["layers",0,"name"],"value":"b"}],"label":"x"}],"index":0,"version":1}"#;
         let h = History::from_saved(&parse(text).unwrap(), Some("C1")).unwrap();
-        let saved = pm_model::json::to_canonical_string(&h.snapshot().to_saved());
+        let saved = gs_model::json::to_canonical_string(&h.snapshot().to_saved());
         assert!(
             saved.contains(r#""path":["comps","C1","layers",0,"name"]"#),
             "{saved}"
@@ -2316,9 +2316,9 @@ mod tests {
 
     #[test]
     fn unpacks_dictionary_histories() {
-        let text = r#"{"format":"powermove-history-dictionary","version":1,"records":[{"id":"a"}],"history":{"version":1,"paths":"composition","index":0,"entries":[{"label":"x","forward":[{"patch":{"path":["comps","C1","layers"],"exists":true},"refs":[0]}],"backward":[{"patch":{"path":["comps","C1","layers"],"exists":true,"value":[]}}]}]}}"#;
+        let text = r#"{"format":"gostudio-history-dictionary","version":1,"records":[{"id":"a"}],"history":{"version":1,"paths":"composition","index":0,"entries":[{"label":"x","forward":[{"patch":{"path":["comps","C1","layers"],"exists":true},"refs":[0]}],"backward":[{"patch":{"path":["comps","C1","layers"],"exists":true,"value":[]}}]}]}}"#;
         let h = History::from_saved(&parse(text).unwrap(), Some("C1")).unwrap();
-        let saved = pm_model::json::to_canonical_string(&h.snapshot().to_saved());
+        let saved = gs_model::json::to_canonical_string(&h.snapshot().to_saved());
         assert!(saved.contains(r#""value":[{"id":"a"}]"#), "{saved}");
     }
 }

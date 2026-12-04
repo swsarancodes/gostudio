@@ -85,22 +85,22 @@ pub(crate) fn save_store_values(
     static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = WRITES
         .lock()
-        .map_err(|_| "Powermove couldn’t save extension settings.")?;
+        .map_err(|_| "goStudio couldn’t save extension settings.")?;
     let service = own_service();
     let account = store_account(profile, id);
     let read = crate::cloud::keychain::read(&service, &account)
-        .map_err(|_| "Powermove couldn’t open extension settings in Keychain.")?;
+        .map_err(|_| "goStudio couldn’t open extension settings in Keychain.")?;
     let mut saved: BTreeMap<String, String> = match read {
         Some(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|_| "Powermove couldn’t read extension settings.")?,
+            .map_err(|_| "goStudio couldn’t read extension settings.")?,
         None => BTreeMap::new(),
     };
     saved.extend(values);
     let bytes =
-        serde_json::to_vec(&saved).map_err(|_| "Powermove couldn’t read extension settings.")?;
+        serde_json::to_vec(&saved).map_err(|_| "goStudio couldn’t read extension settings.")?;
     crate::cloud::keychain::write(&service, &account, &bytes)
-        .map_err(|_| "Powermove couldn’t save extension settings in Keychain.")?;
-    pm_compat_runner::host::reload_all(id);
+        .map_err(|_| "goStudio couldn’t save extension settings in Keychain.")?;
+    gs_compat_runner::host::reload_all(id);
     Ok(())
 }
 
@@ -192,7 +192,7 @@ fn sealed(
         .ok()?;
     let version = blake3::hash(&ciphertext).to_hex().to_string();
     let locators =
-        pm_kernel::profile::registered_secrets(profile, &format!("env/{file}/{key}")).ok()?;
+        gs_kernel::profile::registered_secrets(profile, &format!("env/{file}/{key}")).ok()?;
     let locator = locators
         .into_iter()
         .find(|l| l.version == version && l.service == service)?;

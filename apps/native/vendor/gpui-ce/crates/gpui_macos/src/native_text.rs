@@ -1,4 +1,4 @@
-//! Powermove P-TEXT. Real AppKit editors; never translate marked text into GPUI input.
+//! goStudio P-TEXT. Real AppKit editors; never translate marked text into GPUI input.
 //! Geometry is staged during GPUI paint and applied in the composition transaction.
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send,
@@ -120,7 +120,7 @@ struct State {
     /// A composer takes the keyboard only when the person asked for it: a
     /// press on it, Tab to it, or the host beginning to edit it (an explicit
     /// open). Never AppKit handing a window's keyboard to the first text
-    /// view it finds (Powermove: Space then typed instead of playing).
+    /// view it finds (goStudio: Space then typed instead of playing).
     armed: Cell<bool>,
     /// The key a composer is handling now (`keyDown:`). Its commands read
     /// Shift, Option and repeat from it, never from the app's current
@@ -597,7 +597,7 @@ define_class!(
             }
         }
         /// A spelling guess chosen from the canvas context menu.
-        #[unsafe(method(pmUseGuess:))]
+        #[unsafe(method(gsUseGuess:))]
         fn use_guess(&self, item: &NSMenuItem) {
             if let Editor::Multiline(v) = &self.ivars().editor {
                 let range: NSRange = unsafe { msg_send![&**v, selectedRange] };
@@ -610,7 +610,7 @@ define_class!(
         /// The canvas context menu, a run-loop turn after its click: menu
         /// tracking runs GPUI's tasks, so it never nests inside GPUI's
         /// event dispatch.
-        #[unsafe(method(pmShowMenu:))]
+        #[unsafe(method(gsShowMenu:))]
         fn show_menu(&self, _: Option<&AnyObject>) {
             let s = self.ivars();
             let pending = s.menu.borrow_mut().take();
@@ -1369,7 +1369,7 @@ impl NativeTextSlot {
     }
     /// Canvas: the editor's own context menu on `word` (selected first), with
     /// spelling guesses on top when it is misspelled and AppKit lists none.
-    /// Shown on the next run-loop turn (`pmShowMenu:`).
+    /// Shown on the next run-loop turn (`gsShowMenu:`).
     pub fn context_menu(&self, word: (usize, usize)) {
         let Editor::Multiline(v) = &self.state.editor else {
             return;
@@ -1415,7 +1415,7 @@ impl NativeTextSlot {
                     let item = NSMenuItem::initWithTitle_action_keyEquivalent(
                         NSMenuItem::alloc(mtm),
                         guess,
-                        Some(objc2::sel!(pmUseGuess:)),
+                        Some(objc2::sel!(gsUseGuess:)),
                         &NSString::new(),
                     );
                     item.setTarget(Some(&*self._delegate));
@@ -1427,7 +1427,7 @@ impl NativeTextSlot {
         unsafe {
             let _: () = msg_send![
                 &*self._delegate,
-                performSelector: objc2::sel!(pmShowMenu:),
+                performSelector: objc2::sel!(gsShowMenu:),
                 withObject: std::ptr::null::<AnyObject>(),
                 afterDelay: 0.0f64
             ];
@@ -1549,7 +1549,7 @@ fn place(key: usize, apply: bool) -> bool {
             || visible.size.width <= 0.
             || visible.size.height <= 0.
             || (state.kind.dense() && !state.editing.get());
-        // Powermove P-HIDDEN-MOVES: a wrapper hidden before and after (a dense
+        // goStudio P-HIDDEN-MOVES: a wrapper hidden before and after (a dense
         // field at rest, a field scrolled out) still follows its row, but
         // nothing on screen moved, so the frame needs no synchronous
         // present: a panel of number fields made every frame of its scroll
@@ -1802,7 +1802,7 @@ mod tests {
     use super::*;
     use objc2::rc::autoreleasepool;
 
-    const APPKIT_TEST: &str = "PM_CANVAS_TEXT_APPKIT_TEST";
+    const APPKIT_TEST: &str = "GS_CANVAS_TEXT_APPKIT_TEST";
 
     #[test]
     fn canvas_text_has_no_appkit_completions() {

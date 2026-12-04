@@ -1,4 +1,4 @@
-//! Powermove Preview end to end, through the real app executable: the
+//! goStudio Preview end to end, through the real app executable: the
 //! shipping app makes a library (a project file in the person's folder with
 //! media from another folder, and a library project); Preview copies it,
 //! opens the cloned project, edits, saves, leaves unsaved work, makes an
@@ -24,11 +24,11 @@ struct Client {
 }
 impl Client {
     fn new(profile: &Path, project: Option<&Path>, env: &[(&str, &Path)]) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_powermove-native"));
-        command.args(["--powermove-mcp", "--profile"]).arg(profile);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_gostudio-native"));
+        command.args(["--gostudio-mcp", "--profile"]).arg(profile);
         command
-            .env_remove("PM_NATIVE_PREVIEW")
-            .env_remove("PM_PREVIEW_MAIN_PROFILE");
+            .env_remove("GS_NATIVE_PREVIEW")
+            .env_remove("GS_PREVIEW_MAIN_PROFILE");
         command.envs(env.iter().copied());
         if let Some(project) = project {
             command.arg(project);
@@ -130,13 +130,13 @@ fn layers(client: &mut Client) -> u64 {
 }
 /// A Preview process's verdict on writing `path`: 0 written, 77 refused.
 fn probe(home: &Path, main: &Path, preview: &Path, path: &Path) -> i32 {
-    Command::new(env!("CARGO_BIN_EXE_powermove-native"))
-        .args(["--powermove-mcp", "--profile"])
+    Command::new(env!("CARGO_BIN_EXE_gostudio-native"))
+        .args(["--gostudio-mcp", "--profile"])
         .arg(preview)
         .env("HOME", home)
-        .env("PM_NATIVE_PREVIEW", "1")
-        .env("PM_PREVIEW_MAIN_PROFILE", main)
-        .env("PM_PREVIEW_WRITE_PROBE", path)
+        .env("GS_NATIVE_PREVIEW", "1")
+        .env("GS_PREVIEW_MAIN_PROFILE", main)
+        .env("GS_PREVIEW_WRITE_PROBE", path)
         .stdin(Stdio::null())
         .status()
         .unwrap()
@@ -162,7 +162,7 @@ fn preview_copies_from_the_main_app_and_never_writes_to_it() {
         &clip,
     )
     .unwrap();
-    let cut = owner.join("Cut.pmv");
+    let cut = owner.join("Cut.gsv");
     let project = json!({"id":"P","name":"Synthetic cut","compId":"C","compName":"Main","w":64,"h":36,"fps":30,"dur":2,"layers":[],"assets":{},"comps":{}});
     std::fs::write(&cut, serde_json::to_vec(&project).unwrap()).unwrap();
 
@@ -203,10 +203,10 @@ fn preview_copies_from_the_main_app_and_never_writes_to_it() {
     // Preview's first launch copies; the project opens from its clone.
     let env = [
         ("HOME", home.as_path()),
-        ("PM_NATIVE_PREVIEW", Path::new("1")),
-        ("PM_PREVIEW_MAIN_PROFILE", main.as_path()),
+        ("GS_NATIVE_PREVIEW", Path::new("1")),
+        ("GS_PREVIEW_MAIN_PROFILE", main.as_path()),
     ];
-    let clone = preview.join("Projects/Cut.pmv");
+    let clone = preview.join("Projects/Cut.gsv");
     let mut first = Client::new(&preview, None, &env);
     assert_eq!(std::fs::read(&clone).unwrap(), std::fs::read(&cut).unwrap());
     let listed = first.tool("list_projects", json!({})).to_string();
@@ -284,10 +284,10 @@ fn preview_copies_from_the_main_app_and_never_writes_to_it() {
     second.tool("finish_session", json!({"commit":true}));
     second.finish();
 
-    // Copy Library from Powermove…: the next launch replaces Preview's work.
-    pm_first_launch::preview::request(&preview).unwrap();
+    // Copy Library from goStudio…: the next launch replaces Preview's work.
+    gs_first_launch::preview::request(&preview).unwrap();
     let mut third = Client::new(&preview, None, &env);
-    assert!(!pm_first_launch::preview::requested(&preview));
+    assert!(!gs_first_launch::preview::requested(&preview));
     assert_eq!(std::fs::read(&clone).unwrap(), std::fs::read(&cut).unwrap());
     third.tool("open_project", json!({"projectId":cut_id}));
     third.tool("start_session", json!({"prompt":"Synthetic after copy"}));
@@ -300,7 +300,7 @@ fn preview_copies_from_the_main_app_and_never_writes_to_it() {
         main.join("store/synthetic.json"),
         main.join("synthetic.json"),
         cut.clone(),
-        owner.join(".Cut.pmv.0b7c2c2e-2f0e-4c39-9d5b-1d8d4c3b2a10.tmp"),
+        owner.join(".Cut.gsv.0b7c2c2e-2f0e-4c39-9d5b-1d8d4c3b2a10.tmp"),
     ] {
         assert_eq!(probe(&home, &main, &preview, &path), 77, "{path:?}");
     }

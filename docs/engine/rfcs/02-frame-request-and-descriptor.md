@@ -1,6 +1,6 @@
 # RFC 02: `FrameRequest` and `FrameDescriptor`
 
-Status: draft, version 0. Module: `pm_protocol::frame`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::frame`. Gates Phase 2;
 freezes when Phase 2 starts. Owners: Engine and platform (bridge side),
 Viewer and settings UI (viewer side).
 
@@ -76,7 +76,7 @@ field after the freeze costs bytes on every frame and is a version bump.
 Measured (M4 Max, release build, Rust codec with validation and the
 finite-float scan, 200,000 iterations, median of three runs while other
 builds loaded the machine (load average 8 to 12);
-`cargo test --release -p pm-protocol --test wire -- --ignored`):
+`cargo test --release -p gs-protocol --test wire -- --ignored`):
 
 | Message | Bytes | Encode | Decode |
 |---|---|---|---|
@@ -238,7 +238,7 @@ pub stand_in: bool, // #[serde(default)], TypeScript `standIn: boolean`
 
 `ViewerState.headless?: boolean | null` defaults to presentation when absent,
 false or null. True releases color/depth presentation pools and suppresses
-presentation draws while preserving the session, transport and pm-audio.
+presentation draws while preserving the session, transport and gs-audio.
 Headless clocks are revision-tagged and sent only when the composition/media
 are ready for commands. Normal viewer state reattaches to the same clock;
 there is no implicit seek, Play, epoch change or audio-device restart. Explicit

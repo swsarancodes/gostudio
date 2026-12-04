@@ -3,9 +3,9 @@
 //! (`extensions/inspector/retiming.ts`). What remains of an edited layer keeps
 //! its media and keys where they were in composition time.
 
-use pm_kernel::commands::timing::{RetimeMode, TimeEdge};
-use pm_kernel::{CommandError, DocumentStore, Origin, TimingCommand, TransactionError};
-use pm_model::json::{Value, parse};
+use gs_kernel::commands::timing::{RetimeMode, TimeEdge};
+use gs_kernel::{CommandError, DocumentStore, Origin, TimingCommand, TransactionError};
+use gs_model::json::{Value, parse};
 
 const FPS: f64 = 30.0;
 const FRAME: f64 = 1.0 / FPS;
@@ -36,8 +36,8 @@ fn store() -> DocumentStore {
 }
 fn layer(s: &DocumentStore, id: &str) -> Value {
     let root = s.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 fn num(v: &Value, path: &[&str]) -> f64 {
     let mut cur = v;

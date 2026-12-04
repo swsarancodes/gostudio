@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { ApiError, Auth } from '@powermove/registry/wire';
+import { ApiError, Auth } from '@gostudio/registry/wire';
 import { and, eq, isNull } from 'drizzle-orm';
 import { desktopAuth } from '../db/schema';
 import type { Env } from '../env';
@@ -113,8 +113,8 @@ async function inBrowser(c: Context<Env>, run: () => Promise<Response>): Promise
       nonce,
       body: `<div class="badge" data-tone="danger">${icons.alert}</div><h1>Sign-in didn’t finish</h1><p>${
         limited
-          ? 'Too many sign-in attempts. Wait a minute, then try again in Powermove.'
-          : 'This sign-in link has expired or was already used. Go back to Powermove and choose Continue with Google again.'
+          ? 'Too many sign-in attempts. Wait a minute, then try again in goStudio.'
+          : 'This sign-in link has expired or was already used. Go back to goStudio and choose Continue with Google again.'
       }</p>`,
       foot: 'You can close this tab.',
     }), error.status as 400);
@@ -218,7 +218,7 @@ export const desktop = new Hono<Env>()
     (c) => inBrowser(c, async () => {
       const { state } = c.req.valid('query');
       const token = await mint(c, state);
-      const link = `powermove://auth?state=${encodeURIComponent(state)}&token=${encodeURIComponent(token)}`;
+      const link = `gostudio://auth?state=${encodeURIComponent(state)}&token=${encodeURIComponent(token)}`;
       const nonce = crypto.randomUUID();
       c.header('Content-Security-Policy', `default-src 'none'; style-src 'nonce-${nonce}'`);
       c.header('Content-Type', 'text/html; charset=utf-8');
@@ -228,8 +228,8 @@ export const desktop = new Hono<Env>()
         title: 'Signed in',
         nonce,
         head: `<meta http-equiv="refresh" content="0;url=${escapeHtml(link)}">`,
-        body: `<div class="badge" data-tone="success">${icons.check}</div><h1>You’re signed in</h1><p>Powermove should open on its own. If it doesn’t, open it below.</p><a class="button" href="${escapeHtml(link)}">Open Powermove</a>`,
-        foot: 'You can close this tab once Powermove opens.',
+        body: `<div class="badge" data-tone="success">${icons.check}</div><h1>You’re signed in</h1><p>goStudio should open on its own. If it doesn’t, open it below.</p><a class="button" href="${escapeHtml(link)}">Open goStudio</a>`,
+        foot: 'You can close this tab once goStudio opens.',
       }));
     }),
   )

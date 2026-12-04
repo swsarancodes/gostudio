@@ -284,7 +284,7 @@ impl StorePool {
             cancellation: inner.cancellation.clone(),
         };
         thread::Builder::new()
-            .name("pm-store-ipc".into())
+            .name("gs-store-ipc".into())
             .spawn(move || store_worker(rx, worker))
             .map_err(io_error)?;
         helpers.insert(cluster.to_owned(), Arc::downgrade(&inner));

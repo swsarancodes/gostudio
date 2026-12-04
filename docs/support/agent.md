@@ -1,4 +1,4 @@
-# The agent: Aero, Claude Code and Codex
+# The agent: goStudio Agent, Claude Code and Codex
 
 ## What can the agent do?
 
@@ -10,39 +10,39 @@ The agent panel has three choices:
 
 | Agent | What it is | What you need |
 |---|---|---|
-| **Aero** | Powermove's own agent | A Powermove Account with the Aerolite plan |
-| **Claude Code** | Anthropic's coding agent, bundled with Powermove | Your own Claude sign-in or an Anthropic API key |
-| **Codex** | OpenAI's coding agent, bundled with Powermove | Your own ChatGPT sign-in or an OpenAI API key |
+| **goStudio Agent** | goStudio's own agent | A goStudio Account with the goStudio Agent Lite plan |
+| **Claude Code** | Anthropic's coding agent, bundled with goStudio | Your own Claude sign-in or an Anthropic API key |
+| **Codex** | OpenAI's coding agent, bundled with goStudio | Your own ChatGPT sign-in or an OpenAI API key |
 
 You switch between them in the agent panel's composer.
 
-## What is Aero?
+## What is goStudio Agent?
 
-Aero is Powermove's built-in agent. It runs on Powermove's own AI service (Powermove inference), and the Aerolite plan pays for it with 1,000 credits a month. You don't need an API key or another subscription.
+goStudio Agent is goStudio's built-in agent. It runs on goStudio's own AI service (goStudio inference), and the goStudio Agent Lite plan pays for it with 1,000 credits a month. You don't need an API key or another subscription.
 
-Aero lets you pick a model and an effort level. The model picker lists the models Powermove offers, from OpenAI and Anthropic. Bigger models and higher effort use more credits.
+goStudio Agent lets you pick a model and an effort level. The model picker lists the models goStudio offers, from OpenAI and Anthropic. Bigger models and higher effort use more credits.
 
-Note: the plan is called Aerolite, and the agent is called Aero. There is no separate "Aero" plan for sale.
+Note: the plan is called goStudio Agent Lite, and the agent is called goStudio Agent. There is no separate "goStudio Agent" plan for sale.
 
 ## How do I connect Claude Code or Codex?
 
 Open Settings › Providers. There are three groups:
 
-- **Powermove Account (Aero):** your Powermove sign-in, and how many Aerolite credits are left.
+- **goStudio Account (goStudio Agent):** your goStudio sign-in, and how many goStudio Agent Lite credits are left.
 - **OpenAI (Codex):** Sign in with ChatGPT, or add an API key. Used by Codex. Codex keeps one sign-in, so adding a key replaces the ChatGPT sign-in, and the other way round.
 - **Anthropic (Claude Code):** Sign in with Claude, or add an API key. The key is used by Claude Code while you are signed out of Claude.
 
-Signing in opens your browser. When you finish, Powermove shows "Signed in as" with your account.
+Signing in opens your browser. When you finish, goStudio shows "Signed in as" with your account.
 
-## Does Powermove see my Claude or ChatGPT login?
+## Does goStudio see my Claude or ChatGPT login?
 
-Claude Code and Codex keep their own sign-ins inside Powermove's bundled copies, in Powermove's own folder. Powermove does not read, copy or share the Claude Code or Codex logins you use elsewhere on your Mac, for example in Terminal. Signing in or out inside Powermove doesn't change those.
+Claude Code and Codex keep their own sign-ins inside goStudio's bundled copies, in goStudio's own folder. goStudio does not read, copy or share the Claude Code or Codex logins you use elsewhere on your Mac, for example in Terminal. Signing in or out inside goStudio doesn't change those.
 
 API keys you add are kept in your Mac's Keychain.
 
 ## What uses credits?
 
-Only Aero. Claude Code and Codex run on your own subscription or key, so their usage is billed by Anthropic or OpenAI under your account with them, not by Powermove. See "Plans and credits".
+Only goStudio Agent. Claude Code and Codex run on your own subscription or key, so their usage is billed by Anthropic or OpenAI under your account with them, not by goStudio. See "Plans and credits".
 
 ## What are the Approvals choices?
 
@@ -57,27 +57,27 @@ If you're unsure, start with Composition only or Supervised.
 
 ## Can I use my own API, Ollama, LM Studio or a local model?
 
-Not in Powermove 2 today. The agent panel offers Aero, Claude Code and Codex. Claude Code and Codex can use an Anthropic or OpenAI API key. If you need another provider, Mallo can pass the request to the team.
+Not in goStudio 2 today. The agent panel offers goStudio Agent, Claude Code and Codex. Claude Code and Codex can use an Anthropic or OpenAI API key. If you need another provider, Mallo can pass the request to the team.
 
 ## Will the agent tell me when it's done?
 
-Yes, if you allow notifications. The first time you send a run, macOS asks whether Powermove may send notifications. You can check this in Settings › Agents › Agent Notifications. If it says "Notifications are off for Powermove in System Settings.", choose Open System Settings… to turn them on.
+Yes, if you allow notifications. The first time you send a run, macOS asks whether goStudio may send notifications. You can check this in Settings › Agents › Agent Notifications. If it says "Notifications are off for goStudio in System Settings.", choose Open System Settings… to turn them on.
 
 ## Common agent messages
 
-- "Sign in to Powermove to use Aero." Sign in from Settings › Providers or Settings › Account.
-- "Your Powermove session ended. Sign in to Powermove again to use Aero." Sign in again.
-- "Subscribe to Aerolite." You are on Free. Aero needs Aerolite. Or switch to Claude Code or Codex.
-- "You're out of Aerolite credits and extra usage." The month's credits and your extra usage are both used up. Add more in Settings › Account › Add Extra Usage…, or wait for your plan to reset. See "Plans and credits". (Earlier versions of the app say "You're out of Aerolite credits. They come back when your plan resets.")
+- "Sign in to goStudio to use goStudio Agent." Sign in from Settings › Providers or Settings › Account.
+- "Your goStudio session ended. Sign in to goStudio again to use goStudio Agent." Sign in again.
+- "Subscribe to goStudio Agent Lite." You are on Free. goStudio Agent needs goStudio Agent Lite. Or switch to Claude Code or Codex.
+- "You're out of goStudio Agent Lite credits and extra usage." The month's credits and your extra usage are both used up. Add more in Settings › Account › Add Extra Usage…, or wait for your plan to reset. See "Plans and credits". (Earlier versions of the app say "You're out of goStudio Agent Lite credits. They come back when your plan resets.")
 - "Extra usage is paused while we look at a payment. Contact support." Your month's credits are used up and your extra usage is paused after a refund or dispute of an extra usage payment. Mallo hands this to the team.
-- "Your Aerolite payment didn't go through, so Aero can't run." Update your card in Settings › Account › Manage Billing…. See "Billing".
+- "Your goStudio Agent Lite payment didn't go through, so goStudio Agent can't run." Update your card in Settings › Account › Manage Billing…. See "Billing".
 - "Sign in to Claude in Settings › Providers" or "Sign in to ChatGPT in Settings › Providers." Connect that agent first.
-- "Powermove needs to install Claude Code first" (or Codex). Choose the Install button. This needs an internet connection.
+- "goStudio needs to install Claude Code first" (or Codex). Choose the Install button. This needs an internet connection.
 - "The model is overloaded right now. Try again in a moment." The AI provider is busy. Wait and try again.
 - "The provider's rate limit was reached. Wait a moment and try again."
 - "Sign-in needs attention." Reconnect your agent account in Settings, then send your request again.
 - "Agent is temporarily unavailable." Try again. With Claude Code or Codex, check whether you've reached a usage limit on that account.
-- "Agent session couldn't reopen." Restart Powermove to reconnect the agent.
+- "Agent session couldn't reopen." Restart goStudio to reconnect the agent.
 
 If an agent problem keeps happening, Mallo can file it for the team. It helps to say which agent and model you used and what you asked.
 

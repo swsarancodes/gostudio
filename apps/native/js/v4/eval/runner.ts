@@ -28,7 +28,7 @@ export async function runTask(
         stdin: Buffer.from(
           commits.map((c) => JSON.stringify(c)).join("\n") + "\n",
         ),
-        env: { ...process.env, PM_SURFACE_WEBVIEW: "1" },
+        env: { ...process.env, GS_SURFACE_WEBVIEW: "1" },
       });
       if (child.exitCode !== 0) throw Error(child.stderr.toString());
       const rows = child.stdout

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one host at a time; private logs remain in /tmp, never in Git."""
 import json, os, pathlib, subprocess, sys, time
-binary = pathlib.Path.home() / 'Developer/pm-target/debug/pm-native-s5-spike'
+binary = pathlib.Path.home() / 'Developer/gs-target/debug/gs-native-s5-spike'
 failed=False
 for case in sys.argv[1:] or ['http', 'scheme', 'prompt', 'app']:
     env = dict(os.environ, S5_CASE=case)

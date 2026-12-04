@@ -3,17 +3,17 @@
 #[path = "../src/text_host.rs"]
 mod text_host;
 
-use pm_kernel::commands::text::{SplitMode, TextCommand};
-use pm_kernel::commands::transform::{AlignMode, TransformCommand};
-use pm_kernel::{Call, Caller, Command, KernelActor, KernelConfig, OpenSource, Reply, Request};
-use pm_kernel::{SelectionCall, WriteBody};
-use pm_model::Value;
-use pm_render::text::host::RenderFonts;
-use pm_text::host::{FontBroker, FontService, serve};
+use gs_kernel::commands::text::{SplitMode, TextCommand};
+use gs_kernel::commands::transform::{AlignMode, TransformCommand};
+use gs_kernel::{Call, Caller, Command, KernelActor, KernelConfig, OpenSource, Reply, Request};
+use gs_kernel::{SelectionCall, WriteBody};
+use gs_model::Value;
+use gs_render::text::host::RenderFonts;
+use gs_text::host::{FontBroker, FontService, serve};
 use std::{sync::mpsc, time::Duration};
 
 fn project(text: &str) -> Value {
-    pm_model::json::parse(&format!(
+    gs_model::json::parse(&format!(
         r##"{{"id":"synthetic","name":"Text","compId":"root","w":640,"h":360,"fps":30,"dur":3,
         "bg":"#000000","assets":{{}},"comps":{{}},"layers":[
         {{"id":"t","type":"text","name":"Title","from":0,"dur":3,"on":true,"lock":false,

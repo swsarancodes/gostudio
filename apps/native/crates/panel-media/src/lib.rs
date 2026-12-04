@@ -27,27 +27,27 @@ pub enum Error {
     Kernel(String),
 }
 
-pub(crate) fn text<'a>(v: &'a pm_model::Value, key: &str) -> Option<&'a str> {
-    v.get(key).and_then(pm_model::Value::as_str)
+pub(crate) fn text<'a>(v: &'a gs_model::Value, key: &str) -> Option<&'a str> {
+    v.get(key).and_then(gs_model::Value::as_str)
 }
-pub(crate) fn number(v: &pm_model::Value, key: &str) -> Option<f64> {
+pub(crate) fn number(v: &gs_model::Value, key: &str) -> Option<f64> {
     v.get(key)
-        .and_then(pm_model::Value::as_f64)
+        .and_then(gs_model::Value::as_f64)
         .filter(|v| v.is_finite())
 }
-pub(crate) fn object<'a>(v: &'a pm_model::Value, key: &str) -> Vec<(&'a str, &'a pm_model::Value)> {
+pub(crate) fn object<'a>(v: &'a gs_model::Value, key: &str) -> Vec<(&'a str, &'a gs_model::Value)> {
     v.get(key)
-        .and_then(pm_model::Value::as_object)
+        .and_then(gs_model::Value::as_object)
         .into_iter()
         .flat_map(|m| m.iter())
         .filter_map(|(k, v)| k.as_str().map(|k| (k, v)))
         .collect()
 }
 pub(crate) trait ValueMut {
-    fn get_mut(&mut self, key: &str) -> Option<&mut pm_model::Value>;
+    fn get_mut(&mut self, key: &str) -> Option<&mut gs_model::Value>;
 }
-impl ValueMut for pm_model::Value {
-    fn get_mut(&mut self, key: &str) -> Option<&mut pm_model::Value> {
+impl ValueMut for gs_model::Value {
+    fn get_mut(&mut self, key: &str) -> Option<&mut gs_model::Value> {
         self.as_object_mut()?.get_mut(key)
     }
 }

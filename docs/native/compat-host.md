@@ -1,6 +1,6 @@
 # Compat WebKit host
 
-`apps/native/crates/compat-host` supplies the Mac-only `pm-compat-host` library.
+`apps/native/crates/compat-host` supplies the Mac-only `gs-compat-host` library.
 It renders DOM panels for the V8-owned v1–3 realm. Extension logic, synchronous
 service objects, recorder canvases and authoritative project state belong to the
 V8/kernel/engine lanes. This follows orchestrator decision 5 in
@@ -94,7 +94,7 @@ host and re-admit its session, so passive-resource CSP never outlives the grant
 snapshot.
 
 Trusted pages present `ui.modal` roots as sheets: the page opens
-`about:blank#pm-modal=<frame>` and the host makes a native sheet around that
+`about:blank#gs-modal=<frame>` and the host makes a native sheet around that
 child web view, at most eight per document, closed on drop. Store pages open no
 child windows. Unexpected WebContent termination is reported as
 `ProcessTerminated`; crash policy is the app's.
@@ -123,7 +123,7 @@ activity assertion or silent-media trick is installed.
 ## Routing worker
 
 Own `RemoteDomPanel` on the routing worker. Its `enqueue` validates a production
-batch through `pm-remote-dom::Router` before admitting an `AdmittedDomBatch` to a
+batch through `gs-remote-dom::Router` before admitting an `AdmittedDomBatch` to a
 bounded UI queue. AppKit calls `present` on the admitted value and retains it at
 the queue front on `Backpressure`. The routing worker calls `receive` to
 validate page feedback and admit it to the realm-owner queue. Queue admission is

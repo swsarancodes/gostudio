@@ -1,13 +1,13 @@
 use super::*;
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 #[test]
 fn golden_stylesheet() {
     let l = Tokens::new(Scheme::Light, Accessibility::default());
     let d = Tokens::new(Scheme::Dark, Accessibility::default());
     let css = stylesheet(&l, &d);
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../design/tests/pm-native.snapshot.css");
-    if std::env::var_os("PM_UPDATE_NATIVE_CSS_SNAPSHOT").is_some() {
+        .join("../design/tests/gs-native.snapshot.css");
+    if std::env::var_os("GS_UPDATE_NATIVE_CSS_SNAPSHOT").is_some() {
         std::fs::write(&path, &css).unwrap();
     }
     assert_eq!(css, std::fs::read_to_string(path).unwrap());
@@ -17,214 +17,214 @@ fn every_token_matches_each_resolved_scheme() {
     let l = Tokens::new(Scheme::Light, Accessibility::default());
     let d = Tokens::new(Scheme::Dark, Accessibility::default());
     let css = stylesheet(&l, &d);
-    let (light, dark) = css.split_once(":root[data-pm-scheme=dark]").unwrap();
+    let (light, dark) = css.split_once(":root[data-gs-scheme=dark]").unwrap();
     for (sheet, t) in [
         (light, &l),
-        (dark.split_once("[data-pm-style=none]").unwrap().0, &d),
+        (dark.split_once("[data-gs-style=none]").unwrap().0, &d),
     ] {
         assert!(
-            sheet.contains(&format!("--pm-ground:#{:06x};", t.colors.panel)),
+            sheet.contains(&format!("--gs-ground:#{:06x};", t.colors.panel)),
             "colors.panel"
         );
         assert!(
-            sheet.contains(&format!("--pm-ground-2:#{:06x};", t.colors.panel_secondary)),
+            sheet.contains(&format!("--gs-ground-2:#{:06x};", t.colors.panel_secondary)),
             "colors.panel_secondary"
         );
         assert!(
-            sheet.contains(&format!("--pm-window:#{:06x};", t.colors.window)),
+            sheet.contains(&format!("--gs-window:#{:06x};", t.colors.window)),
             "colors.window"
         );
         assert!(
-            sheet.contains(&format!("--pm-fill:#{:06x};", t.colors.fill)),
+            sheet.contains(&format!("--gs-fill:#{:06x};", t.colors.fill)),
             "colors.fill"
         );
         assert!(
-            sheet.contains(&format!("--pm-fill-strong:#{:06x};", t.colors.fill_strong)),
+            sheet.contains(&format!("--gs-fill-strong:#{:06x};", t.colors.fill_strong)),
             "colors.fill_strong"
         );
         assert!(
-            sheet.contains(&format!("--pm-hover:#{:06x};", t.colors.hover)),
+            sheet.contains(&format!("--gs-hover:#{:06x};", t.colors.hover)),
             "colors.hover"
         );
         assert!(
-            sheet.contains(&format!("--pm-hairline:#{:06x};", t.colors.hairline)),
+            sheet.contains(&format!("--gs-hairline:#{:06x};", t.colors.hairline)),
             "colors.hairline"
         );
         assert!(
-            sheet.contains(&format!("--pm-separator:#{:06x};", t.colors.separator)),
+            sheet.contains(&format!("--gs-separator:#{:06x};", t.colors.separator)),
             "colors.separator"
         );
         assert!(
-            sheet.contains(&format!("--pm-text:#{:06x};", t.colors.text)),
+            sheet.contains(&format!("--gs-text:#{:06x};", t.colors.text)),
             "colors.text"
         );
         assert!(
-            sheet.contains(&format!("--pm-text-2:#{:06x};", t.colors.secondary)),
+            sheet.contains(&format!("--gs-text-2:#{:06x};", t.colors.secondary)),
             "colors.secondary"
         );
         assert!(
-            sheet.contains(&format!("--pm-text-3:#{:06x};", t.colors.muted)),
+            sheet.contains(&format!("--gs-text-3:#{:06x};", t.colors.muted)),
             "colors.muted"
         );
         assert!(
-            sheet.contains(&format!("--pm-accent:#{:06x};", t.colors.accent)),
+            sheet.contains(&format!("--gs-accent:#{:06x};", t.colors.accent)),
             "colors.accent"
         );
         assert!(
-            sheet.contains(&format!("--pm-accent-text:#{:06x};", t.colors.accent_text)),
+            sheet.contains(&format!("--gs-accent-text:#{:06x};", t.colors.accent_text)),
             "colors.accent_text"
         );
         assert!(
-            sheet.contains(&format!("--pm-accent-wash:#{:06x};", t.colors.accent_wash)),
+            sheet.contains(&format!("--gs-accent-wash:#{:06x};", t.colors.accent_wash)),
             "colors.accent_wash"
         );
         assert!(
             sheet.contains(&format!(
-                "--pm-selected-fill:#{:06x};",
+                "--gs-selected-fill:#{:06x};",
                 t.colors.selected_fill
             )),
             "colors.selected_fill"
         );
         assert!(
             sheet.contains(&format!(
-                "--pm-selected-text:#{:06x};",
+                "--gs-selected-text:#{:06x};",
                 t.colors.selected_text
             )),
             "colors.selected_text"
         );
         assert!(
-            sheet.contains(&format!("--pm-focus:#{:06x};", t.colors.focus)),
+            sheet.contains(&format!("--gs-focus:#{:06x};", t.colors.focus)),
             "colors.focus"
         );
         assert!(
-            sheet.contains(&format!("--pm-danger:#{:06x};", t.colors.danger)),
+            sheet.contains(&format!("--gs-danger:#{:06x};", t.colors.danger)),
             "colors.danger"
         );
         assert!(
-            sheet.contains(&format!("--pm-warning:#{:06x};", t.colors.warning)),
+            sheet.contains(&format!("--gs-warning:#{:06x};", t.colors.warning)),
             "colors.warning"
         );
         assert!(
-            sheet.contains(&format!("--pm-success:#{:06x};", t.colors.success)),
+            sheet.contains(&format!("--gs-success:#{:06x};", t.colors.success)),
             "colors.success"
         );
         assert!(
-            sheet.contains(&format!("--pm-fs-caption:{}px;", t.typography.minimum)),
+            sheet.contains(&format!("--gs-fs-caption:{}px;", t.typography.minimum)),
             "typography.minimum"
         );
         assert!(
-            sheet.contains(&format!("--pm-fs-body:{}px;", t.typography.body)),
+            sheet.contains(&format!("--gs-fs-body:{}px;", t.typography.body)),
             "typography.body"
         );
         assert!(
-            sheet.contains(&format!("--pm-fs-title:{}px;", t.typography.title)),
+            sheet.contains(&format!("--gs-fs-title:{}px;", t.typography.title)),
             "typography.title"
         );
         assert!(
-            sheet.contains(&format!("--pm-fs-heading:{}px;", t.typography.heading)),
+            sheet.contains(&format!("--gs-fs-heading:{}px;", t.typography.heading)),
             "typography.heading"
         );
         assert!(
-            sheet.contains(&format!("--pm-r-control:{}px;", t.metrics.control_radius)),
+            sheet.contains(&format!("--gs-r-control:{}px;", t.metrics.control_radius)),
             "metrics.control_radius"
         );
         assert!(
-            sheet.contains(&format!("--pm-r-check:{}px;", t.radius.xs)),
+            sheet.contains(&format!("--gs-r-check:{}px;", t.radius.xs)),
             "radius.xs"
         );
         assert!(
-            sheet.contains(&format!("--pm-r-card:{}px;", t.radius.md)),
+            sheet.contains(&format!("--gs-r-card:{}px;", t.radius.md)),
             "radius.md"
         );
         assert!(
-            sheet.contains(&format!("--pm-r-capsule:{}px;", t.metrics.capsule_radius)),
+            sheet.contains(&format!("--gs-r-capsule:{}px;", t.metrics.capsule_radius)),
             "metrics.capsule_radius"
         );
         assert!(
-            sheet.contains(&format!("--pm-row-h:{}px;", t.metrics.row)),
+            sheet.contains(&format!("--gs-row-h:{}px;", t.metrics.row)),
             "metrics.row"
         );
         assert!(
-            sheet.contains(&format!("--pm-ctl-h:{}px;", t.metrics.control)),
+            sheet.contains(&format!("--gs-ctl-h:{}px;", t.metrics.control)),
             "metrics.control"
         );
         assert!(
-            sheet.contains(&format!("--pm-header-h:{}px;", t.metrics.header)),
+            sheet.contains(&format!("--gs-header-h:{}px;", t.metrics.header)),
             "metrics.header"
         );
         assert!(
-            sheet.contains(&format!("--pm-thumb-min:{}px;", t.metrics.thumbnail_min)),
+            sheet.contains(&format!("--gs-thumb-min:{}px;", t.metrics.thumbnail_min)),
             "metrics.thumbnail_min"
         );
         assert!(
-            sheet.contains(&format!("--pm-gap:{}px;", t.metrics.gap)),
+            sheet.contains(&format!("--gs-gap:{}px;", t.metrics.gap)),
             "metrics.gap"
         );
         assert!(
-            sheet.contains(&format!("--pm-inset:{}px;", t.metrics.inset)),
+            sheet.contains(&format!("--gs-inset:{}px;", t.metrics.inset)),
             "metrics.inset"
         );
         assert!(
-            sheet.contains(&format!("--pm-space-xs:{}px;", t.space.xs)),
+            sheet.contains(&format!("--gs-space-xs:{}px;", t.space.xs)),
             "space.xs"
         );
         assert!(
-            sheet.contains(&format!("--pm-space-sm:{}px;", t.space.sm)),
+            sheet.contains(&format!("--gs-space-sm:{}px;", t.space.sm)),
             "space.sm"
         );
         assert!(
-            sheet.contains(&format!("--pm-space-md:{}px;", t.space.md)),
+            sheet.contains(&format!("--gs-space-md:{}px;", t.space.md)),
             "space.md"
         );
         assert!(
-            sheet.contains(&format!("--pm-space-lg:{}px;", t.space.lg)),
+            sheet.contains(&format!("--gs-space-lg:{}px;", t.space.lg)),
             "space.lg"
         );
         assert!(
-            sheet.contains(&format!("--pm-space-xl:{}px;", t.space.xl)),
+            sheet.contains(&format!("--gs-space-xl:{}px;", t.space.xl)),
             "space.xl"
         );
         assert!(
             sheet.contains(&format!(
-                "--pm-weight-regular:{};",
+                "--gs-weight-regular:{};",
                 t.typography.regular_weight
             )),
             "typography.regular_weight"
         );
         assert!(
             sheet.contains(&format!(
-                "--pm-weight-medium:{};",
+                "--gs-weight-medium:{};",
                 t.typography.medium_weight
             )),
             "typography.medium_weight"
         );
         assert!(
             sheet.contains(&format!(
-                "--pm-weight-semibold:{};",
+                "--gs-weight-semibold:{};",
                 t.typography.semibold_weight
             )),
             "typography.semibold_weight"
         );
         let (_, width, offset) = t.focus_ring();
         assert!(sheet.contains(&format!(
-            "--pm-focus-width:{width}px;--pm-focus-offset:{offset}px;"
+            "--gs-focus-width:{width}px;--gs-focus-offset:{offset}px;"
         )));
-        assert!(sheet.contains(&format!("--pm-dur:{}ms;", t.motion.interaction * 1000.)));
+        assert!(sheet.contains(&format!("--gs-dur:{}ms;", t.motion.interaction * 1000.)));
         assert!(sheet.contains(&format!(
-            "--pm-media-badge:rgb({} {} {} / {});",
+            "--gs-media-badge:rgb({} {} {} / {});",
             (t.colors.media_badge >> 16) & 255,
             (t.colors.media_badge >> 8) & 255,
             t.colors.media_badge & 255,
             t.metrics.media_badge_opacity
         )));
         for name in [
-            "pm-font",
-            "pm-font-mono",
-            "pm-media-badge",
-            "pm-dur",
-            "pm-ease",
-            "pm-focus-width",
-            "pm-focus-offset",
+            "gs-font",
+            "gs-font-mono",
+            "gs-media-badge",
+            "gs-dur",
+            "gs-ease",
+            "gs-focus-width",
+            "gs-focus-offset",
             "bg-panel",
             "bg-panel-2",
             "bg-field",
@@ -250,8 +250,8 @@ fn patched_theme_and_accessibility() {
         .apply_patch([("colors.panel", 0x123456 as f64), ("metrics.gap", 9.)])
         .unwrap();
     let css = stylesheet(&patched, &patched);
-    assert!(css.contains("--pm-ground:#123456;"));
-    assert!(css.contains("--pm-gap:9px;"));
+    assert!(css.contains("--gs-ground:#123456;"));
+    assert!(css.contains("--gs-gap:9px;"));
     let accessible = Tokens::new(
         Scheme::Dark,
         Accessibility {
@@ -262,9 +262,9 @@ fn patched_theme_and_accessibility() {
     );
     let css = stylesheet(&accessible, &accessible);
     assert_ne!(css, stylesheet(&base, &base));
-    assert!(css.contains("--pm-dur:0ms;"));
+    assert!(css.contains("--gs-dur:0ms;"));
     assert!(css.contains(&format!(
-        "--pm-separator:#{:06x};",
+        "--gs-separator:#{:06x};",
         accessible.colors.separator
     )));
 }
@@ -274,7 +274,7 @@ fn opt_out_reset_has_only_valid_unique_custom_properties() {
     let t = Tokens::new(Scheme::Dark, Accessibility::default());
     let css = stylesheet(&t, &t);
     let reset = css
-        .split_once(":where([data-pm-style=none]){")
+        .split_once(":where([data-gs-style=none]){")
         .unwrap()
         .1
         .split('}')
@@ -333,7 +333,7 @@ fn system_toggles_and_sliders_never_take_the_field_look() {
     let l = Tokens::new(Scheme::Light, Accessibility::default());
     let d = Tokens::new(Scheme::Dark, Accessibility::default());
     let css = stylesheet(&l, &d);
-    let field = css.find("min-height: var(--pm-ctl-h);").unwrap();
+    let field = css.find("min-height: var(--gs-ctl-h);").unwrap();
     let rule = &css[css[..field].rfind('}').unwrap()..field];
     let input = rule
         .find("input:not(")
@@ -357,8 +357,8 @@ fn v1_extension_tokens_resolve() {
     let l = Tokens::new(Scheme::Light, Accessibility::default());
     let d = Tokens::new(Scheme::Dark, Accessibility::default());
     let css = stylesheet(&l, &d);
-    let dark = css.find(":root[data-pm-scheme=dark]{").unwrap();
-    let none = css.find(":where([data-pm-style=none]){").unwrap();
+    let dark = css.find(":root[data-gs-scheme=dark]{").unwrap();
+    let none = css.find(":where([data-gs-style=none]){").unwrap();
     for name in [
         "--bg-panel",
         "--bg-panel-2",
@@ -398,7 +398,7 @@ fn v1_extension_tokens_resolve() {
 
 #[test]
 fn panel_descendants_hide_scrollbars_without_disabling_scrolling() {
-    let css = include_str!("pm-native.css");
+    let css = include_str!("gs-native.css");
     let rule = css.split("/* Panel documents").nth(1).unwrap();
     assert!(rule.contains("body *"));
     assert!(rule.contains("scrollbar-width: none !important"));

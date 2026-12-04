@@ -5,8 +5,8 @@
 <script lang="ts">
   import { animateSelection, toggleSelectionKey } from './selection-animation';
   import Icon from './Icon.svelte';
-  import { expressionDiagnostic, EXPRESSION_NAMES } from 'powermove';
-  import type { ChannelDefinition, EditCommand, MenuContribution } from 'powermove';
+  import { expressionDiagnostic, EXPRESSION_NAMES } from 'gostudio';
+  import type { ChannelDefinition, EditCommand, MenuContribution } from 'gostudio';
   import { inspectorContext, type EditBinding } from './context';
 
   const { api, doc, transport, mixed, edit: inspectorEdit, inspector, timeline } = inspectorContext();

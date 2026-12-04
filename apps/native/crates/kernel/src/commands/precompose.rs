@@ -7,7 +7,7 @@
 //! layer's source and keeps its transforms, effects and timing outside.
 use std::collections::{HashMap, HashSet};
 
-use pm_model::{Map, Node, NodeKind, Value};
+use gs_model::{Map, Node, NodeKind, Value};
 
 use super::comps::{NewComp, PrecomposeMode, create, new_id_for, unique_name};
 use super::{Cx, layers, track, values};
@@ -305,7 +305,7 @@ fn move_all(
                 let studio = item
                     .get("d")
                     .and_then(|d| values::text(d, "definition"))
-                    .is_some_and(|id| id.starts_with("powermove.3d."));
+                    .is_some_and(|id| id.starts_with("gostudio.3d."));
                 if item.get("threeD").and_then(Value::as_bool) == Some(true) || studio {
                     return Err(CommandError::Invalid(
                         "Size to selection currently supports 2D layers.".into(),
@@ -350,14 +350,14 @@ fn move_all(
                         .get("threeD")
                         .is_some_and(|n| matches!(n.kind(), NodeKind::Bool(true)))
                     {
-                        return Err(pm_eval::js_sem::JsThrow::type_error(
+                        return Err(gs_eval::js_sem::JsThrow::type_error(
                             "Size to selection currently supports 2D layers.",
                         ));
                     }
                     let b = s
-                        .bounds(layer, r.time, &mut *measure, &mut pm_eval::bounds::NoHost)?
+                        .bounds(layer, r.time, &mut *measure, &mut gs_eval::bounds::NoHost)?
                         .ok_or_else(|| {
-                            pm_eval::js_sem::JsThrow::type_error(
+                            gs_eval::js_sem::JsThrow::type_error(
                                 "Could not measure the selected layer.",
                             )
                         })?;
@@ -366,7 +366,7 @@ fn move_all(
                         for y in [b.y0, b.y1] {
                             let (px, py) = (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
                             if !px.is_finite() || !py.is_finite() {
-                                return Err(pm_eval::js_sem::JsThrow::type_error(
+                                return Err(gs_eval::js_sem::JsThrow::type_error(
                                     "The selection has invalid bounds.",
                                 ));
                             }
@@ -378,7 +378,7 @@ fn move_all(
                     }
                 }
                 if !bounds[0].is_finite() {
-                    return Err(pm_eval::js_sem::JsThrow::type_error(
+                    return Err(gs_eval::js_sem::JsThrow::type_error(
                         "Select a visual layer to size the pre-comp.",
                     ));
                 }
@@ -565,12 +565,12 @@ fn leave_attributes(
     let index = loc.index;
     let mut measure = cx.measure(false)?;
     let bounds = cx.kernel(None, |edit| {
-        pm_edit::comp_bounds::leave_attributes(
+        gs_edit::comp_bounds::leave_attributes(
             edit,
             index,
             r.time,
             &mut *measure,
-            &mut pm_eval::bounds::NoHost,
+            &mut gs_eval::bounds::NoHost,
         )
     })?;
     let comp = cx.comp_node(None)?.to_value();

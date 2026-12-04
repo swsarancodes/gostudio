@@ -10,7 +10,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use fs2::FileExt;
-use pm_kernel::{
+use gs_kernel::{
     History, LibraryStore,
     library::LibraryProject,
     locks::older_electron_running,
@@ -18,8 +18,8 @@ use pm_kernel::{
     profile::{LocalStorageEntry, ProfileStorage},
     state::{StateOp, is_setting},
 };
-use pm_model::json::{Value as KernelValue, parse};
-use pm_native_migrate::{local_storage, migration::ClosureInput, snapshot::Snapshot};
+use gs_model::json::{Value as KernelValue, parse};
+use gs_native_migrate::{local_storage, migration::ClosureInput, snapshot::Snapshot};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -62,28 +62,28 @@ pub(crate) struct ProjectCopy {
 }
 fn fingerprint(project: &KernelValue, history: Option<&KernelValue>) -> String {
     struct HashSink<'a>(&'a mut blake3::Hasher);
-    impl pm_model::json::write::Sink for HashSink<'_> {
+    impl gs_model::json::write::Sink for HashSink<'_> {
         fn push_str(&mut self, text: &str) {
             self.0.update(text.as_bytes());
         }
     }
     let mut hasher = blake3::Hasher::new();
-    pm_model::json::write_canonical(project, &mut HashSink(&mut hasher));
+    gs_model::json::write_canonical(project, &mut HashSink(&mut hasher));
     hasher.update(b"\0");
     if let Some(history) = history {
-        pm_model::json::write_canonical(history, &mut HashSink(&mut hasher));
+        gs_model::json::write_canonical(history, &mut HashSink(&mut hasher));
     }
     hasher.finalize().to_hex().to_string()
 }
 fn canonical_bytes(value: &KernelValue) -> u64 {
     struct Count(u64);
-    impl pm_model::json::write::Sink for Count {
+    impl gs_model::json::write::Sink for Count {
         fn push_str(&mut self, text: &str) {
             self.0 += text.len() as u64;
         }
     }
     let mut count = Count(0);
-    pm_model::json::write_canonical(value, &mut count);
+    gs_model::json::write_canonical(value, &mut count);
     count.0
 }
 /// The native form of a source project. Its authored name stays exactly as it was.
@@ -117,7 +117,7 @@ pub(crate) fn project_copy(p: &LibraryProject, id: &str) -> Result<ProjectCopy> 
     let workspace = p
         .workspace
         .as_ref()
-        .map(|v| to_kernel(&pm_native_migrate::workspace::migrate(&as_json(v)?)))
+        .map(|v| to_kernel(&gs_native_migrate::workspace::migrate(&as_json(v)?)))
         .transpose()?
         .unwrap_or_else(|| parse("{}").unwrap());
     Ok(ProjectCopy {
@@ -818,7 +818,7 @@ pub fn allow_folders(
 #[cfg(test)]
 mod streaming_tests {
     use super::*;
-    use pm_model::json::to_canonical_string;
+    use gs_model::json::to_canonical_string;
     #[test]
     fn streamed_fingerprints_and_sizes_keep_the_existing_canonical_bytes() {
         let project = parse(r#"{"name":"é 🚀 \ud800","numbers":[-0,1e21,1e-8],"assets":{"a":{"id":"a","storageKey":"media:a"}}}"#).unwrap();

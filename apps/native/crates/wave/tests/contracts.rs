@@ -1,4 +1,4 @@
-use pm_wave::*;
+use gs_wave::*;
 #[test]
 fn defaults_and_validation() {
     for kind in [WaveType::Vertical, WaveType::Horizontal, WaveType::Center] {

@@ -1,6 +1,6 @@
 //! Presentation shared by vector inspectors and their model tests.
 
-use pm_model::schema::{Channel, ChannelValue, Keyframe, PathGeometry, PathPoint};
+use gs_model::schema::{Channel, ChannelValue, Keyframe, PathGeometry, PathPoint};
 
 /// Path keys are stored in layer seconds and the inspector seeks in composition
 /// seconds. A key selection wins when the playhead is outside its outgoing pair.
@@ -109,7 +109,7 @@ pub fn path_point(matrix: [f64; 6], [x, y]: [f64; 2]) -> Option<[f64; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_model::{json::parse, schema::Codec};
+    use gs_model::{json::parse, schema::Codec};
 
     #[test]
     fn point_motion_does_not_open_morph_controls() {

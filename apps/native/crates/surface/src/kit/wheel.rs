@@ -4,7 +4,7 @@ use crate::{
     Id, Surface,
     binding::{BindingSink, Bindings},
 };
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::{Value, json};
 use std::time::Duration;
 

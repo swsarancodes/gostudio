@@ -1,5 +1,5 @@
 use crate::{Automation, Error, Result, json_value, model};
-use pm_kernel::DocumentStore;
+use gs_kernel::DocumentStore;
 use serde_json::{Value, json};
 fn count(a: &Value, k: &str, default: usize) -> usize {
     a[k].as_u64().map(|n| n as usize).unwrap_or(default)
@@ -55,8 +55,8 @@ fn at_path<'a>(root: &'a Value, path: &Value) -> Option<&'a Value> {
 }
 
 pub(crate) fn session_summary(view: &crate::automation::ProjectView) -> Result<Value> {
-    use pm_kernel::model::layers_of;
-    use pm_model::{Node, NodeKind};
+    use gs_kernel::model::layers_of;
+    use gs_model::{Node, NodeKind};
 
     // Budget for JSON embedded in MCP text, where quotes and escapes cost twice.
     fn fits(budget: &mut usize, value: &Value) -> bool {
@@ -148,9 +148,9 @@ pub fn open_composition(host: &Automation, id: &str) -> Result<(String, String)>
         .snapshot
         .root()
         .ok_or_else(|| Error::invalid("Missing document"))?;
-    let text = |node: Option<&pm_model::Node>| {
+    let text = |node: Option<&gs_model::Node>| {
         node.and_then(|n| match n.kind() {
-            pm_model::NodeKind::String(text) => text.as_str().map(str::to_owned),
+            gs_model::NodeKind::String(text) => text.as_str().map(str::to_owned),
             _ => None,
         })
     };
@@ -175,7 +175,7 @@ pub fn composition_change(
     let (id, name) = now;
     Some(
         json!({"from":{"id":was,"name":was_name},"to":{"id":id,"name":name},
-        "message":format!("The open composition is now “{name}” ({id}); at your last read it was “{was_name}” ({was}). The person opened it (or a command did): nothing was lost, and “{was_name}” is unchanged. Reads and edits without a compositionId now target “{name}”; pass compositionId \"{was}\" (pm.compositions.with in a script) to keep working in “{was_name}”.")}),
+        "message":format!("The open composition is now “{name}” ({id}); at your last read it was “{was_name}” ({was}). The person opened it (or a command did): nothing was lost, and “{was_name}” is unchanged. Reads and edits without a compositionId now target “{name}”; pass compositionId \"{was}\" (gs.compositions.with in a script) to keep working in “{was_name}”.")}),
     )
 }
 
@@ -249,8 +249,8 @@ pub fn project_state_data(
     revision: u64,
     a: &Value,
 ) -> Result<Value> {
-    let document = pm_model::Document::new(
-        Some(pm_model::canonical::canonical_project(model(&p))),
+    let document = gs_model::Document::new(
+        Some(gs_model::canonical::canonical_project(model(&p))),
         revision,
     );
     project_state_with_document(p, selection, time, revision, a, &document)
@@ -261,10 +261,10 @@ fn project_state_with_document(
     time: f64,
     revision: u64,
     a: &Value,
-    document: &pm_model::Document,
+    document: &gs_model::Document,
 ) -> Result<Value> {
     let mut queries =
-        (a["indexOnly"] != true).then(|| pm_kernel::queries::QueryContext::new(document));
+        (a["indexOnly"] != true).then(|| gs_kernel::queries::QueryContext::new(document));
     let comp = p["compId"]
         .as_str()
         .map(str::to_owned)
@@ -390,7 +390,7 @@ fn project_state_with_document(
         assets.iter().filter(|a|a["kind"]=="video"||a["kind"]=="audio").map(|a|{let mut v=json!({"id":a["id"],"name":a["name"],"kind":a["kind"],"duration":a["dur"],"available":false,"hasAudio":false});for k in ["w","h"]{if let Some(n)=a.get(k){v[if k=="w"{"width"}else{"height"}]=n.clone();}}v}).collect()
     };
     Ok(
-        json!({"projectId":p["id"],"projectName":p["name"],"composition":{"id":p.get("compId").filter(|v| v.is_string()).unwrap_or(&p["id"]),"name":p.get("compName").filter(|v| v.is_string()).unwrap_or(&p["name"]),"width":p["w"],"height":p["h"],"fps":p["fps"],"duration":p["dur"],"workArea":p["work"],"background":p.get("backgroundFill").unwrap_or(&p["bg"]),"playhead":round(time),"revision":revision},"layerCount":layers.len(),"mediaAssets":media,"videoEditingTool":"edit_video","threeDEditingTool":"edit_3d","modelAssets":if index_only{vec![]}else{assets.iter().filter(|a|a["kind"]=="model"||a["kind"]=="image").map(|a|{let mut o=json!({"id":a["id"],"name":a["name"],"kind":a["kind"]});if let Some(f)=a.get("format"){o["format"]=f.clone();}o}).collect::<Vec<_>>()},"selection":selection,"memory":if crate::memory::enabled(&p){crate::memory::index(&p["memory"])}else{json!({"enabled":false})},"layers":page,"parameters":if index_only{json!({})}else{p.get("params").cloned().unwrap_or(json!({}))},"markers":if index_only{json!([])}else{p.get("markers").cloned().unwrap_or(json!([]))},"availableOperations":crate::commands::OPERATIONS,"availableCapabilities":null,"pagination":{"layerOffset":offset,"layerLimit":limit,"matchingLayerCount":matching.len(),"nextLayerOffset":if offset.saturating_add(page.len())<matching.len(){Some(offset+page.len())}else{None},"indexOnly":index_only,"keyframeOffset":key_offset,"propertyOffset":prop_offset,"propertyLimit":prop_limit,"note":"This page is not the whole composition. Discover all targets with indexOnly=true and follow nextLayerOffset until null, or search with layerSearch. Then read layerId and nextPropertyOffset/keyframeOffset for complete target properties. Omitted layers and channels still exist. inputs/powermove-project.json is only the run-start snapshot."}}),
+        json!({"projectId":p["id"],"projectName":p["name"],"composition":{"id":p.get("compId").filter(|v| v.is_string()).unwrap_or(&p["id"]),"name":p.get("compName").filter(|v| v.is_string()).unwrap_or(&p["name"]),"width":p["w"],"height":p["h"],"fps":p["fps"],"duration":p["dur"],"workArea":p["work"],"background":p.get("backgroundFill").unwrap_or(&p["bg"]),"playhead":round(time),"revision":revision},"layerCount":layers.len(),"mediaAssets":media,"videoEditingTool":"edit_video","threeDEditingTool":"edit_3d","modelAssets":if index_only{vec![]}else{assets.iter().filter(|a|a["kind"]=="model"||a["kind"]=="image").map(|a|{let mut o=json!({"id":a["id"],"name":a["name"],"kind":a["kind"]});if let Some(f)=a.get("format"){o["format"]=f.clone();}o}).collect::<Vec<_>>()},"selection":selection,"memory":if crate::memory::enabled(&p){crate::memory::index(&p["memory"])}else{json!({"enabled":false})},"layers":page,"parameters":if index_only{json!({})}else{p.get("params").cloned().unwrap_or(json!({}))},"markers":if index_only{json!([])}else{p.get("markers").cloned().unwrap_or(json!([]))},"availableOperations":crate::commands::OPERATIONS,"availableCapabilities":null,"pagination":{"layerOffset":offset,"layerLimit":limit,"matchingLayerCount":matching.len(),"nextLayerOffset":if offset.saturating_add(page.len())<matching.len(){Some(offset+page.len())}else{None},"indexOnly":index_only,"keyframeOffset":key_offset,"propertyOffset":prop_offset,"propertyLimit":prop_limit,"note":"This page is not the whole composition. Discover all targets with indexOnly=true and follow nextLayerOffset until null, or search with layerSearch. Then read layerId and nextPropertyOffset/keyframeOffset for complete target properties. Omitted layers and channels still exist. inputs/gostudio-project.json is only the run-start snapshot."}}),
     )
 }
 fn caption_digest(l: &Value, a: &Value) -> Value {

@@ -2,8 +2,8 @@
 #[path = "../tests/support/render_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
-use pm_design::{Accessibility, Scheme, Tokens, dots};
-use pm_panel_timeline::{
+use gs_design::{Accessibility, Scheme, Tokens, dots};
+use gs_panel_timeline::{
     RowId,
     agent_ink::{AgentInk, Event, Kind},
     render::*,
@@ -179,7 +179,7 @@ fn main() {
                         dot.radius as f64 * 2.,
                         dot.radius as f64 * 2.,
                     );
-                    op.color = pm_design::color::mix(dot.color, t.colors.accent, 0.4);
+                    op.color = gs_design::color::mix(dot.color, t.colors.accent, 0.4);
                     op.opacity = dot.alpha as f64 * (1. - group.resolve as f64);
                     op.text = None;
                     op.detail = serde_json::Value::Null;

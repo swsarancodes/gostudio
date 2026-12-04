@@ -1,6 +1,6 @@
 use crate::{Error, Result, json_value, model};
-use pm_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
-use pm_kernel::{
+use gs_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
+use gs_kernel::{
     Ack, ActorHistoryMark, Call, Caller, Command, Kernel, KernelConfig, KernelEvent, KernelHandle,
     Origin, Published, Reply, Request, Selection, Snapshot, WriteBody, state::StateSnapshot,
 };
@@ -62,8 +62,8 @@ pub trait EngineHook: Send + Sync {
     fn scene3d_assets(
         &self,
         _snapshot: &crate::services::FrozenProject,
-    ) -> Result<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
-        Ok(Arc::new(pm_scene3d::geometry::NoAssets))
+    ) -> Result<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
+        Ok(Arc::new(gs_scene3d::geometry::NoAssets))
     }
     fn resolve_media(
         &self,
@@ -139,7 +139,7 @@ pub struct ProjectView {
     pub revision: u64,
     pub snapshot: Snapshot,
     pub selection: Selection,
-    pub workspace: pm_model::Value,
+    pub workspace: gs_model::Value,
     pub path: Option<PathBuf>,
 }
 pub enum StateRead<'a> {
@@ -216,7 +216,7 @@ pub struct Automation {
     pub threads: Option<Arc<dyn crate::services::ThreadArchive>>,
     pub export_jobs: Arc<crate::export_jobs::ExportJobs>,
     /// Loaded 3D geometry from the native import/engine worker, for snapshot-bound placement and exploded views.
-    pub scene3d_assets: Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>>,
+    pub scene3d_assets: Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>>,
     pub export_child: Arc<dyn crate::services::ExportChild>,
     pub store_reads: Option<Arc<dyn crate::store::StoreRead>>,
     pub creative: Arc<dyn crate::creative::CreativeInspection>,
@@ -247,12 +247,12 @@ impl Automation {
         match kernel
             .shell(ShellCall::AttachLibrary {
                 profile: profile.clone(),
-                format: pm_kernel::persistence::DiskFormat::V1_2,
+                format: gs_kernel::persistence::DiskFormat::V1_2,
                 electron_profile: None,
             })
             .map_err(Error::kernel)?
         {
-            ShellReply::Library(pm_kernel::locks::OpenDecision::Writable) => {}
+            ShellReply::Library(gs_kernel::locks::OpenDecision::Writable) => {}
             other => return Err(Error::kernel(other)),
         }
         Ok(Self::with_backend(
@@ -465,13 +465,13 @@ impl Automation {
     pub(crate) fn scene_geometry(
         &self,
         id: &str,
-    ) -> Result<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
+    ) -> Result<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
         if let Some(assets) = &self.scene3d_assets {
             return Ok(assets.clone());
         }
         match &self.engine {
             Some(engine) => engine.scene3d_assets(&self.freeze(id)?),
-            None => Ok(Arc::new(pm_scene3d::geometry::NoAssets)),
+            None => Ok(Arc::new(gs_scene3d::geometry::NoAssets)),
         }
     }
     fn shell(&mut self, call: ShellCall) -> Result<ShellReply> {
@@ -550,7 +550,7 @@ impl Automation {
         Ok(self.view(id)?.revision)
     }
     /// The owned store, for headless harnesses. Production paths read `view`.
-    pub fn store(&self, id: &str) -> Result<&pm_kernel::DocumentStore> {
+    pub fn store(&self, id: &str) -> Result<&gs_kernel::DocumentStore> {
         self.kernel()
             .ok_or_else(|| Error::unavailable("an owned kernel store"))?
             .project(id)
@@ -559,11 +559,11 @@ impl Automation {
     }
     /// The authored model stays in JavaScript's UTF-16 domain. File ingress,
     /// portable export and snapshots must not round-trip it through serde JSON.
-    pub fn read_document_model(&self, id: &str) -> Result<pm_model::Value> {
+    pub fn read_document_model(&self, id: &str) -> Result<gs_model::Value> {
         let view = self.view(id)?;
-        let mut project = pm_model::canonical::realize_project(working_document(&view.snapshot)?);
+        let mut project = gs_model::canonical::realize_project(working_document(&view.snapshot)?);
         if let Some(object) = project.as_object_mut() {
-            object.insert("revision", pm_model::Value::Number(view.revision as f64));
+            object.insert("revision", gs_model::Value::Number(view.revision as f64));
         }
         Ok(project)
     }
@@ -576,7 +576,7 @@ impl Automation {
             .root()
             .and_then(|root| root.get("name"))
             .and_then(|node| match node.kind() {
-                pm_model::NodeKind::String(text) => text.as_str(),
+                gs_model::NodeKind::String(text) => text.as_str(),
                 _ => None,
             });
         let mut identity = json!({"projectId": id, "name": name});
@@ -594,7 +594,7 @@ impl Automation {
         id: &str,
         args: &Value,
         writer: u32,
-    ) -> Result<pm_model::Value> {
+    ) -> Result<gs_model::Value> {
         let view = self.view(id)?;
         let document = view.document;
         let prepared = crate::memory_admission::prepare(
@@ -657,7 +657,7 @@ impl Automation {
         let (identity, selection) = match project {
             Some(id) => {
                 let view = self.view(id)?;
-                let document = json_value(&pm_model::canonical::realize_project(
+                let document = json_value(&gs_model::canonical::realize_project(
                     view.snapshot
                         .document
                         .to_value()
@@ -687,7 +687,7 @@ impl Automation {
             .ui
             .get(id)
             .and_then(|ui| ui.transport.get("time"))
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
             .unwrap_or(0.0)
     }
     pub fn apply_commands(
@@ -782,12 +782,12 @@ impl Automation {
         let body = match (self.composition.as_ref(), body) {
             (Some(_), WriteBody::Commands(commands)) => {
                 let snapshot = self.view(id)?.snapshot;
-                let mut scratch = pm_kernel::DocumentStore::scratch(&snapshot);
+                let mut scratch = gs_kernel::DocumentStore::scratch(&snapshot);
                 scratch.set_runtime_state(self.state().for_project(id), None);
                 scratch
                     .transact(label, origin, &commands)
                     .map_err(Error::kernel)?;
-                WriteBody::Ops(pm_model::ops::diff_node_ops(
+                WriteBody::Ops(gs_model::ops::diff_node_ops(
                     snapshot.root(),
                     scratch.snapshot().root(),
                 ))
@@ -859,7 +859,7 @@ impl Automation {
             id,
             Request::new(
                 Caller::realm(writer, 1, Origin::Mcp),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: ids.to_vec(),
                     add,
                 },
@@ -872,7 +872,7 @@ impl Automation {
             id,
             Request::new(
                 Caller::realm(writer, 1, Origin::Mcp),
-                pm_kernel::HistoryCall::AgentTurn { active },
+                gs_kernel::HistoryCall::AgentTurn { active },
             ),
         )?;
         Ok(())
@@ -883,15 +883,15 @@ impl Automation {
     pub(crate) fn restore_snapshot(
         &mut self,
         id: &str,
-        snapshot: &pm_kernel::Snapshot,
+        snapshot: &gs_kernel::Snapshot,
         expected: u64,
         writer: u32,
     ) -> Result<u64> {
         let mut project =
-            pm_model::canonical::realize_project(crate::automation::working_document(snapshot)?);
+            gs_model::canonical::realize_project(crate::automation::working_document(snapshot)?);
         let view = self.view(id)?;
         let current = crate::automation::working_document(&view.snapshot)?;
-        if let (pm_model::Value::Object(target), pm_model::Value::Object(current)) =
+        if let (gs_model::Value::Object(target), gs_model::Value::Object(current)) =
             (&mut project, &current)
         {
             for key in ["memory", "memoryEnabled"] {
@@ -928,7 +928,7 @@ impl Automation {
                 id,
                 Request::new(
                     Caller::realm(writer, 1, Origin::Mcp),
-                    pm_kernel::HistoryCall::Mark,
+                    gs_kernel::HistoryCall::Mark,
                 ),
             )?
             .reply
@@ -950,7 +950,7 @@ impl Automation {
                 id,
                 Request::new(
                     Caller::realm(writer.realm, writer.generation, Origin::Mcp),
-                    pm_kernel::HistoryCall::Squash {
+                    gs_kernel::HistoryCall::Squash {
                         mark: mark.clone(),
                         label: label.into(),
                         expected_revision: revision,
@@ -976,7 +976,7 @@ impl Automation {
                 id,
                 Request::new(
                     Caller::realm(writer.realm, writer.generation, Origin::Mcp),
-                    pm_kernel::HistoryCall::SquashSegments {
+                    gs_kernel::HistoryCall::SquashSegments {
                         mark: mark.clone(),
                         label: label.into(),
                         expected_revision: revision,
@@ -1030,7 +1030,7 @@ impl Automation {
             id,
             Request::new(
                 Caller::realm(writer, 1, origin),
-                pm_kernel::HistoryCall::Undo,
+                gs_kernel::HistoryCall::Undo,
             ),
         )
     }
@@ -1124,7 +1124,7 @@ impl Automation {
         Ok(result)
     }
     pub fn create_project(&mut self, args: &Value) -> Result<Value> {
-        let id = pm_kernel::new_id("P");
+        let id = gs_kernel::new_id("P");
         let name = args["name"].as_str().unwrap_or("Untitled").trim();
         if name.is_empty() {
             return Err(Error::invalid("name is required"));
@@ -1135,15 +1135,15 @@ impl Automation {
         let dur = args["duration"].as_f64().unwrap_or(10.0);
         // Settings › Project › Color › Output: SDR unless asked.
         let output = match args.get("output") {
-            None | Some(Value::Null) => pm_kernel::commands::comps::ProjectOutput::Sdr,
+            None | Some(Value::Null) => gs_kernel::commands::comps::ProjectOutput::Sdr,
             Some(o) => o
                 .as_str()
-                .and_then(pm_kernel::commands::comps::ProjectOutput::parse)
+                .and_then(gs_kernel::commands::comps::ProjectOutput::parse)
                 .ok_or_else(|| Error::invalid("output must be sdr, pq or hlg"))?,
         };
         let peak = args["masteringPeak"].as_f64().unwrap_or(1000.0);
-        let mut value = json!({"id":id,"compId":pm_kernel::new_id("C"),"compName":"Main","comps":{},"name":name,"w":w,"h":h,"fps":fps,"dur":dur,"work":[0,dur],"bg":"#000000","layers":[],"assets":{},"params":{},"markers":[]});
-        pm_kernel::model::set_new_project_output(&mut value, output, peak)
+        let mut value = json!({"id":id,"compId":gs_kernel::new_id("C"),"compName":"Main","comps":{},"name":name,"w":w,"h":h,"fps":fps,"dur":dur,"work":[0,dur],"bg":"#000000","layers":[],"assets":{},"params":{},"markers":[]});
+        gs_kernel::model::set_new_project_output(&mut value, output, peak)
             .map_err(Error::invalid)?;
         if let Some(host) = self.app() {
             host.open(id.clone(), SessionSource::New(model(&value)))?;
@@ -1166,10 +1166,10 @@ impl Automation {
         match reply {
             ShellReply::Opened {
                 session,
-                decision: pm_kernel::locks::OpenDecision::Writable,
+                decision: gs_kernel::locks::OpenDecision::Writable,
                 recovery:
-                    pm_kernel::session::RecoveryResult::None
-                    | pm_kernel::session::RecoveryResult::Recovered { .. },
+                    gs_kernel::session::RecoveryResult::None
+                    | gs_kernel::session::RecoveryResult::Recovered { .. },
                 ..
             } => {
                 let id = session.project.clone();
@@ -1354,7 +1354,7 @@ impl Automation {
         // session's destination or marking edits clean.
         let path = self
             .exports
-            .join(format!("{}-{}.pmv", name, pm_kernel::new_id("export")));
+            .join(format!("{}-{}.gsv", name, gs_kernel::new_id("export")));
         let session = self.session(id)?;
         let mut plan = match &self.backend {
             Backend::Owned(kernel) => {
@@ -1409,8 +1409,8 @@ mod tests {
     fn project_extensions_mcp_portable_export_lists_extensions_and_open_never_installs() {
         use crate::project_extensions::{Bundle, STORE_MARKER, Status};
         use std::{fs, path::PathBuf};
-        let model_value = |v: Value| pm_model::json::parse(&v.to_string());
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pmv-bundle-test"));
+        let model_value = |v: Value| gs_model::json::parse(&v.to_string());
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gsv-bundle-test"));
         fs::create_dir(&root).unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
@@ -1441,9 +1441,9 @@ mod tests {
         }
         let mut writer = crate::Automation::new(source, exports.clone()).unwrap();
         let reply = writer
-            .library_action(pm_kernel::session::ShellCall::PrepareOpen {
+            .library_action(gs_kernel::session::ShellCall::PrepareOpen {
                 id: "demo".into(),
-                source: pm_kernel::session::SessionSource::New(
+                source: gs_kernel::session::SessionSource::New(
                     model_value(json!({
                         "name":"Synthetic", "id":"demo", "compId":"root",
                         "w":32,"h":32,"dur":1,"fps":30,"layers":[
@@ -1462,7 +1462,7 @@ mod tests {
         writer.adopt(reply).unwrap();
         let exported = writer.export_project("demo").unwrap();
         let path = PathBuf::from(exported["path"].as_str().unwrap());
-        let project = pm_kernel::project_io::open_project(&path, Default::default()).unwrap();
+        let project = gs_kernel::project_io::open_project(&path, Default::default()).unwrap();
         let bundle = Bundle::read(&project.file.envelope.extra).unwrap();
         assert_eq!(bundle.entries.len(), 2);
         assert_eq!(bundle.entries[0].status, Status::StoreOnly);
@@ -1484,7 +1484,7 @@ mod tests {
 
     #[test]
     fn open_foreign_entry_prevents_snapshot_restore_and_squash() {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-open-entry"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-open-entry"));
         {
             let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
             let id = host
@@ -1504,7 +1504,7 @@ mod tests {
                     &id,
                     Request::new(
                         Caller::realm(22, 1, Origin::Interface),
-                        pm_kernel::HistoryCall::Begin {
+                        gs_kernel::HistoryCall::Begin {
                             label: "Foreign edit".into(),
                         },
                     ),
@@ -1551,7 +1551,7 @@ impl ActorAutomation {
             export_child: Arc::new(crate::services::NativeExportChild),
         }
     }
-    pub fn for_actor(&self, caller: Caller) -> pm_kernel::ActorHandle {
+    pub fn for_actor(&self, caller: Caller) -> gs_kernel::ActorHandle {
         self.kernel.for_actor(caller)
     }
     async fn actor_call(&self, id: &str, caller: Caller, call: impl Into<Call>) -> Result<Ack> {
@@ -1573,12 +1573,12 @@ impl ActorAutomation {
         ids: Vec<String>,
         add: bool,
     ) -> Result<Ack> {
-        self.actor_call(id, caller, pm_kernel::SelectionCall::Layers { ids, add })
+        self.actor_call(id, caller, gs_kernel::SelectionCall::Layers { ids, add })
             .await
     }
     pub async fn history_mark(&self, id: &str, caller: Caller) -> Result<ActorHistoryMark> {
         match self
-            .actor_call(id, caller, pm_kernel::HistoryCall::Mark)
+            .actor_call(id, caller, gs_kernel::HistoryCall::Mark)
             .await?
             .reply
         {
@@ -1597,7 +1597,7 @@ impl ActorAutomation {
         self.actor_call(
             id,
             caller,
-            pm_kernel::HistoryCall::Squash {
+            gs_kernel::HistoryCall::Squash {
                 mark,
                 label,
                 expected_revision,
@@ -1630,7 +1630,7 @@ impl ActorAutomation {
         &self,
         session: SessionHandle,
         path: Option<PathBuf>,
-    ) -> Result<pm_kernel::session::SessionSave> {
+    ) -> Result<gs_kernel::session::SessionSave> {
         self.kernel
             .prepare_save(session, path)
             .await
@@ -1639,7 +1639,7 @@ impl ActorAutomation {
     }
     pub async fn finish_save(
         &self,
-        completion: pm_kernel::session::SessionSaveCompletion,
+        completion: gs_kernel::session::SessionSaveCompletion,
     ) -> Result<ShellReply> {
         self.kernel
             .finish_save(completion)
@@ -1654,7 +1654,7 @@ impl ActorAutomation {
     }
     pub fn read_document(&self, id: &str) -> Result<Value> {
         let p = self.inspect_project(id)?;
-        let mut value = json_value(&pm_model::canonical::realize_project(
+        let mut value = json_value(&gs_model::canonical::realize_project(
             p.snapshot
                 .document
                 .to_value()
@@ -1738,8 +1738,8 @@ mod layout_tests;
 
 /// A published document as the realized project JSON tools read, with its
 /// revision.
-pub(crate) fn document_json(snapshot: &pm_kernel::Snapshot) -> Result<Value> {
-    let mut project = json_value(&pm_model::canonical::realize_project(working_document(
+pub(crate) fn document_json(snapshot: &gs_kernel::Snapshot) -> Result<Value> {
+    let mut project = json_value(&gs_model::canonical::realize_project(working_document(
         snapshot,
     )?));
     project["revision"] = json!(snapshot.revision);
@@ -1748,31 +1748,31 @@ pub(crate) fn document_json(snapshot: &pm_kernel::Snapshot) -> Result<Value> {
 
 // Also exclude the retired field from snapshots supplied in memory, before
 // converting any nodes to owned values (file ingress already skips it).
-pub(crate) fn working_document(snapshot: &pm_kernel::Snapshot) -> Result<pm_model::Value> {
+pub(crate) fn working_document(snapshot: &gs_kernel::Snapshot) -> Result<gs_model::Value> {
     let root = snapshot
         .root()
         .ok_or_else(|| Error::invalid("Missing document"))?;
-    let pm_model::NodeKind::Object(members) = root.kind() else {
+    let gs_model::NodeKind::Object(members) = root.kind() else {
         return Err(Error::invalid("Invalid project"));
     };
-    let mut project = pm_model::Map::new();
+    let mut project = gs_model::Map::new();
     for (key, node) in members.iter() {
         if key.as_str() != Some("native3dHistoryArchive") {
             project.insert(key.clone(), node.to_value());
         }
     }
-    Ok(pm_model::Value::Object(project))
+    Ok(gs_model::Value::Object(project))
 }
 
 #[cfg(test)]
 mod retired_archive_projection_tests {
     #[test]
     fn an_in_memory_snapshot_does_not_expose_the_recovery_archive() {
-        let value = pm_model::json::parse(r#"{"id":"P","w":640,"h":360,"layers":[],"native3dHistoryArchive":{"obsolete":true},"scene":{"keep":42}}"#).unwrap();
-        let snapshot = pm_kernel::Snapshot {
+        let value = gs_model::json::parse(r#"{"id":"P","w":640,"h":360,"layers":[],"native3dHistoryArchive":{"obsolete":true},"scene":{"keep":42}}"#).unwrap();
+        let snapshot = gs_kernel::Snapshot {
             doc_id: 0,
             revision: 0,
-            document: std::sync::Arc::new(pm_model::Document::new(Some(value), 0)),
+            document: std::sync::Arc::new(gs_model::Document::new(Some(value), 0)),
         };
         let p = super::document_json(&snapshot).unwrap();
         assert!(p.get("native3dHistoryArchive").is_none());
@@ -1788,20 +1788,20 @@ pub fn composition_snapshot(snapshot: &Snapshot, comp: &str) -> Result<Snapshot>
     if snapshot.open_comp().is_none() && snapshot.render_comp() == comp {
         return Ok(snapshot.clone());
     }
-    if pm_kernel::model::comp_node(root, Some(comp)).is_none() {
+    if gs_kernel::model::comp_node(root, Some(comp)).is_none() {
         return Err(Error::invalid(format!("Unknown compositionId: {comp}")));
     }
     let mut document = (*snapshot.document).clone();
     document
-        .apply_ops(&[pm_model::Op::Leaf(pm_model::patch::Patch::set(
+        .apply_ops(&[gs_model::Op::Leaf(gs_model::patch::Patch::set(
             vec!["compId".into()],
-            pm_model::Value::from(comp),
+            gs_model::Value::from(comp),
         ))])
         .map_err(Error::kernel)?;
     Ok(Snapshot {
         // A projection retains the publication's revision; navigation is not
         // an authored edit and must not look like a newer engine document.
-        document: Arc::new(pm_model::Document::from_root(
+        document: Arc::new(gs_model::Document::from_root(
             document.root().cloned(),
             snapshot.revision,
         )),

@@ -1,11 +1,11 @@
 //! Test-only JSON-lines bridge: public HostClient -> HostRouter/HostDataService
 //! -> real Agent Panel -> six-op view. Synthetic Store/native facts, no runtime IO.
-use pm_agents::persistence::Store;
-use pm_panel_agentpanel::{
+use gs_agents::persistence::Store;
+use gs_panel_agentpanel::{
     model::{Effect, Panel},
     v4::{self, Context, Window},
 };
-use pm_surface::{
+use gs_surface::{
     host_api::{HostAck, HostOperation, HostRequest, HostRouter, Identity, Query},
     host_data::{HostDataService, KernelData, QuerySnapshot},
 };
@@ -120,7 +120,7 @@ fn main() {
         effects: vec![],
     }));
     let mut router = None;
-    let mut surface = pm_surface::Surface::default();
+    let mut surface = gs_surface::Surface::default();
     for line in io::stdin().lock().lines() {
         let result = (|| -> Result<Value, String> {
             let input: Value = serde_json::from_str(&line.map_err(|e| e.to_string())?)
@@ -129,9 +129,9 @@ fn main() {
                 let diagnostics = surface
                     .apply_json(&commit.to_string())
                     .map_err(|e| format!("{e:?}"))?;
-                let ax = pm_surface::kit::accessibility_tree(
+                let ax = gs_surface::kit::accessibility_tree(
                     &surface,
-                    &pm_surface::kit::Layout::new(),
+                    &gs_surface::kit::Layout::new(),
                     None,
                 );
                 let nodes: Vec<_> = ax.nodes.iter().map(|(id,node)|json!({"id":id.0,"role":format!("{:?}",node.role()),"label":node.label(),"value":node.value(),"rowCount":node.row_count(),"disabled":node.is_disabled()})).collect();

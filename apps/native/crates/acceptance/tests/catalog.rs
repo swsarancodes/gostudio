@@ -1,4 +1,4 @@
-use pm_acceptance::catalog::{Catalog, csv_rows};
+use gs_acceptance::catalog::{Catalog, csv_rows};
 #[test]
 fn inventory_is_complete_and_appendix_is_not_promoted() {
     let c = Catalog::embedded().unwrap();

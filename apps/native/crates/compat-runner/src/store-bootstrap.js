@@ -1,5 +1,5 @@
 // Host-installed transport for the unchanged frozen asynchronous Store facade.
-// No PM global or trusted extension API is installed in this helper.
+// No GS global or trusted extension API is installed in this helper.
 globalThis.__storeCheck = {
   create(init) {
     if (this.api) throw Error("Store helper already initialized");
@@ -72,7 +72,7 @@ globalThis.__storeCheck = {
       globalThis.crypto = Object.freeze({
         randomUUID: () => runtime.engine("store.uuid"),
       });
-    globalThis.__powermove_runtime = StoreCompat.runtimeModules;
+    globalThis.__gostudio_runtime = StoreCompat.runtimeModules;
     StoreCompat.report = StoreCompat.sandboxReporter(rpc);
     this.nativeStyle = ["tokens-only", "none"].includes(
       init.manifest?.nativeStyle,
@@ -111,15 +111,15 @@ globalThis.__storeCheck = {
     const definition = this.control.panel(id) ?? this.control.panel(short);
     if (!definition) return;
     const root = this.dom.document.createElement("section");
-    root.setAttribute("data-pm-contribution", id);
+    root.setAttribute("data-gs-contribution", id);
     if (this.nativeStyle !== "full")
-      root.setAttribute("data-pm-style", this.nativeStyle);
+      root.setAttribute("data-gs-style", this.nativeStyle);
     root.setAttribute(
       "style",
       StoreCompat.panelStyle(this.rects.get(id) ?? null),
     );
     const body = this.dom.document.createElement("div");
-    body.setAttribute("data-pm-panel-body", "");
+    body.setAttribute("data-gs-panel-body", "");
     body.setAttribute(
       "style",
       "position:relative;width:100%;height:100%;box-sizing:border-box;overflow:auto",
@@ -176,12 +176,12 @@ globalThis.__storeCheck = {
     const [done, namespace] = __linkModules(
       StoreCompat.linkRequest(
         JSON.parse(text),
-        "pmext://",
-        globalThis.__powermove_runtime,
+        "gsext://",
+        globalThis.__gostudio_runtime,
       ),
     );
     await done;
-    namespace.__powermoveAcquireStyles?.((css) => {
+    namespace.__gostudioAcquireStyles?.((css) => {
       const style = this.dom.document.createElement("style");
       style.textContent = css;
       this.dom.document.head.append(style);

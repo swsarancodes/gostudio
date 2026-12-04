@@ -1,15 +1,15 @@
 //! The Project Library under real input events, over a real kernel and library.
 use super::*;
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
-use pm_design::{Accessibility, Scheme};
-use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
+use gs_design::{Accessibility, Scheme};
+use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
 use std::{
     cell::RefCell,
     time::{Duration, Instant},
 };
 
-fn value(text: &str) -> pm_model::json::Value {
-    pm_model::json::parse(text).unwrap()
+fn value(text: &str) -> gs_model::json::Value {
+    gs_model::json::parse(text).unwrap()
 }
 struct Fixture {
     actor: KernelActor,
@@ -22,7 +22,7 @@ fn fixture() -> Fixture {
     let profile = temp.path().canonicalize().unwrap();
     {
         let writer =
-            pm_kernel::persistence::LibraryWriter::open(&profile, DiskFormat::V1_2, None).unwrap();
+            gs_kernel::persistence::LibraryWriter::open(&profile, DiskFormat::V1_2, None).unwrap();
         for (id, name) in [("first", "First Film"), ("second", "Second Film")] {
             let project = format!(
                 r##"{{"id":"{id}","name":"{name}","compId":"c","compName":"Main","comps":{{}},"w":1920,"h":1080,"fps":30,"dur":2,"work":[0,2],"bg":"#000000","assets":{{}},"layers":[],"params":{{}},"markers":[]}}"##
@@ -164,7 +164,7 @@ fn header_buttons_run_the_window_commands_and_sort_reorders() {
     // The choice is v1's `projectsSort`, written through the kernel.
     let start = Instant::now();
     while fixture.actor.handle().state().settings.get("projectsSort")
-        != Some(&pm_model::Value::String("name".into()))
+        != Some(&gs_model::Value::String("name".into()))
     {
         assert!(start.elapsed() < Duration::from_secs(10), "never stored");
         std::thread::sleep(Duration::from_millis(5));
@@ -314,7 +314,7 @@ fn create_opens_a_library_project_with_the_forms_format_and_saves_it() {
         form::NewProjectForm,
         kernel::KernelLibrary,
     };
-    use pm_kernel::session::ShellReply;
+    use gs_kernel::session::ShellReply;
     let temp = tempfile::tempdir().unwrap();
     let profile = temp.path().canonicalize().unwrap();
     let actor = KernelActor::spawn(KernelConfig {
@@ -381,7 +381,7 @@ fn create_opens_a_library_project_with_the_forms_format_and_saves_it() {
         .unwrap();
     actor.shutdown();
     assert!(
-        pm_kernel::LibraryStore::open(&profile)
+        gs_kernel::LibraryStore::open(&profile)
             .load(&session.project)
             .unwrap()
             .is_some(),
@@ -390,12 +390,12 @@ fn create_opens_a_library_project_with_the_forms_format_and_saves_it() {
 }
 
 /// Headless pictures of Home with and without the newer-work line. Run on
-/// demand: `PM_WELCOME_CAPTURE=<dir> cargo test -p pm-native-app capture_home_recent_work -- --ignored`
+/// demand: `GS_WELCOME_CAPTURE=<dir> cargo test -p gs-native-app capture_home_recent_work -- --ignored`
 #[::core::prelude::v1::test]
-#[ignore = "writes PNGs; set PM_WELCOME_CAPTURE"]
+#[ignore = "writes PNGs; set GS_WELCOME_CAPTURE"]
 fn capture_home_recent_work() {
     use gpui::{HeadlessAppContext, px, size};
-    let dir = std::env::var("PM_WELCOME_CAPTURE").unwrap();
+    let dir = std::env::var("GS_WELCOME_CAPTURE").unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     for (name, newer) in [
         ("home-without-line", false),
@@ -449,12 +449,12 @@ fn capture_home_recent_work() {
     }
 }
 #[::core::prelude::v1::test]
-fn dismissing_the_aerolite_offer_persists_across_reopens() {
+fn dismissing_the_goagentlite_offer_persists_across_reopens() {
     let fixture = fixture();
     let mut cx = TestAppContext::single();
     let (view, cx, _) = open(&mut cx, &fixture);
     assert!(!view.read_with(cx, |v, _| v.offer_closed));
-    view.update(cx, |v, cx| v.dismiss_aero_offer(cx));
+    view.update(cx, |v, cx| v.dismiss_goagent_offer(cx));
     assert!(view.read_with(cx, |v, _| v.offer_closed));
     let start = Instant::now();
     while fixture
@@ -462,8 +462,8 @@ fn dismissing_the_aerolite_offer_persists_across_reopens() {
         .handle()
         .state()
         .settings
-        .get("homeAeroliteOfferDismissed")
-        != Some(&pm_model::Value::Bool(true))
+        .get("homeGoAgentLiteOfferDismissed")
+        != Some(&gs_model::Value::Bool(true))
     {
         assert!(start.elapsed() < Duration::from_secs(10), "never stored");
         std::thread::sleep(Duration::from_millis(5));
@@ -486,7 +486,7 @@ impl gpui::Render for Backed {
         gpui::div()
             .size_full()
             .bg(gpui::rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.view.clone())
     }
 }

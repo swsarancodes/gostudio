@@ -43,7 +43,7 @@ read when its stamp changes and its table uploads once. Input and Output Space
 say what the table expects. Working passes values through, which suits a vendor LUT on
 uninterpreted log. Saved revision 1 effects keep main's trilinear shader.
 
-**Scopes** are a panel: Window ▸ Panels ▸ Scopes. `pm_render::scopes` bins the viewer's frame
+**Scopes** are a panel: Window ▸ Panels ▸ Scopes. `gs_render::scopes` bins the viewer's frame
 in a compute pass ten times a second at most, only while the panel paints. The standard range
 reads display code values. The extended range, an HDR project's default, reads BT.2100 PQ, so
 its axis is cd/m² with `SDR White` at 203. The stage is always Output.

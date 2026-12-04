@@ -1,11 +1,11 @@
 //! Panel-owned AX enrichment; the shared UI kit remains unchanged.
 use accesskit::{Action, ActionData, ActionRequest, CustomAction, Role, TreeId, TreeUpdate};
-use pm_panel_media::v4::Projection;
-use pm_panel_media::{
+use gs_panel_media::v4::Projection;
+use gs_panel_media::{
     Availability, Download, Input, ItemId, MenuCommand, Modifiers, PointerPhase, Row, RowData,
     Stamp,
 };
-use pm_surface::{
+use gs_surface::{
     Surface,
     kit::{Layout, accessibility_tree},
 };

@@ -1,8 +1,8 @@
-//! GPUI side of the motion system (`pm_design::motion`): hover washes and a
+//! GPUI side of the motion system (`gs_design::motion`): hover washes and a
 //! gliding selection. Owners call [`Motion::frame`] once per render; it steps
 //! every value and requests the next frame only while something still moves.
 use gpui::{Bounds, Pixels, Window, px};
-use pm_design::{
+use gs_design::{
     Tokens,
     motion::{Animated, Clock, POINT_PRECISION, Preset, Spring},
 };
@@ -211,7 +211,7 @@ mod tests {
     }
     #[test]
     fn a_surface_springs_in_when_it_appears_and_out_while_closing() {
-        let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let mut m = Motion::<u32>::default();
         // First seen: starts hidden, then springs in.
         assert_eq!(m.presence(7, true, &t), 0.);

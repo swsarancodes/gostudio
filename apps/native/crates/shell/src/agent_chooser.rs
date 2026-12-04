@@ -4,7 +4,7 @@
 //! The model picker, on Capy's layout (the owner's reference): a rail of
 //! harness marks with a tile on the chosen one, attached to the card of the
 //! models that harness runs, searchable and scrolling, under their account
-//! headings, with ⌘1…⌘9 local to the picker and Aero's usage monitor at the
+//! headings, with ⌘1…⌘9 local to the picker and goStudio Agent's usage monitor at the
 //! card's foot. The reasoning menu: the model's levels in order, one short
 //! list on the same card, row and type, ✓ on the current level. The panel's
 //! TypeScript sends the rows (`kind` says where each stands) and gets the
@@ -81,7 +81,7 @@ pub enum Menu {
 pub struct Spec {
     pub rows: Vec<Row>,
     pub menu: Menu,
-    /// The usage monitor at the model card's foot (Aero's credits, plan and
+    /// The usage monitor at the model card's foot (goStudio Agent's credits, plan and
     /// reset day), as (label, value); none until the backend reports them.
     pub usage: Vec<(String, String)>,
     pub placeholder: String,
@@ -744,7 +744,7 @@ fn surface(frame: NSRect, t: &Tokens, shape: &Shape, mtm: MainThreadMarker) -> R
     surface.setBorderColor(&native_color(t.colors.separator));
     surface.setWantsLayer(true);
     let drop = t
-        .elevation(pm_design::Elevation::Menu)
+        .elevation(gs_design::Elevation::Menu)
         .into_iter()
         .find(|s| s.blur > 0. && !s.inset);
     if let (Some(layer), Some(drop)) = (surface.layer(), drop) {
@@ -906,7 +906,7 @@ fn build_effort(state: &Rc<RefCell<State>>, root: &ChooserView, mtm: MainThreadM
 /// The model picker: the rail attached to the card. The rail: a mark per
 /// harness and "+" (Providers…) at its foot. The card: search over the
 /// rows, always the picker's height (it never jumps), scrolling
-/// between fades; Aero's usage monitor at its foot. Signed out or a harness
+/// between fades; goStudio Agent's usage monitor at its foot. Signed out or a harness
 /// that couldn't start: the card holds only the harness, a status line and
 /// its one button, at its top.
 fn build_models(state: &Rc<RefCell<State>>, root: &ChooserView, mtm: MainThreadMarker) -> NSSize {
@@ -961,7 +961,7 @@ fn build_models(state: &Rc<RefCell<State>>, root: &ChooserView, mtm: MainThreadM
                 push(&mut views, &image);
                 lead += shape.title_mark + shape.gap;
             }
-            let title = t.text(pm_design::Text::Title);
+            let title = t.text(gs_design::Text::Title);
             let name = label(&harness.label, title.size, t.colors.text, mtm);
             name.setFont(Some(&NSFont::systemFontOfSize_weight(
                 title.size as f64,
@@ -1080,7 +1080,7 @@ fn build_models(state: &Rc<RefCell<State>>, root: &ChooserView, mtm: MainThreadM
         }
         search = Some(field);
     }
-    // The usage monitor's height (Aero's credits), under a hairline.
+    // The usage monitor's height (goStudio Agent's credits), under a hairline.
     let footer = if spec.usage.is_empty() {
         0.
     } else {
@@ -1240,7 +1240,7 @@ fn build_list(state: &Rc<RefCell<State>>) -> f64 {
         (s.spec.clone(), s.tokens.clone(), s.query.clone(), s.width)
     };
     let shape = Shape::new(&t);
-    let caption = t.text(pm_design::Text::Caption).size;
+    let caption = t.text(gs_design::Text::Caption).size;
     let caption_h = fitting(&label("Ag", caption, 0, mtm)).height;
     let body_h = body_height(&t, mtm);
     let x = shape.inset;
@@ -1478,7 +1478,13 @@ impl Host {
         let owner = owner.unwrap_or_else(|| self.window.clone());
         let mtm = self.window.mtm();
         let window: Retained<PopupWindow> = unsafe {
-            msg_send![PopupWindow::alloc(mtm),initWithContentRect:NSRect::new(NSPoint::ZERO, NSSize::new(1., 1.)),styleMask:NSWindowStyleMask::Borderless,backing:NSBackingStoreType::Buffered,defer:false]
+            // Set the window's state before `init`: AppKit asks
+            // `canBecomeKeyWindow` as soon as it is ordered front, and an
+            // uninitialised state aborts the app there.
+            msg_send![super(PopupWindow::alloc(mtm).set_ivars(PopupWindowState {
+                accepts_keys: Cell::new(true),
+                popup: RefCell::new(std::rc::Weak::new()),
+            })),initWithContentRect:NSRect::new(NSPoint::ZERO, NSSize::new(1., 1.)),styleMask:NSWindowStyleMask::Borderless,backing:NSBackingStoreType::Buffered,defer:false]
         };
         unsafe { window.setReleasedWhenClosed(false) };
         gpui_macos::child_window::apply(&window);
@@ -1701,7 +1707,7 @@ mod tests {
     fn the_list_heads_only_matching_rows_and_numbers_the_first_nine_models() {
         let mut spec = Spec {
             rows: vec![
-                row(Part::Harness, "Aero"),
+                row(Part::Harness, "goStudio Agent"),
                 row(Part::Heading, "ChatGPT"),
                 row(Part::Model, "GPT Sol"),
                 row(Part::Model, "GPT Luna"),
@@ -1710,7 +1716,7 @@ mod tests {
                 Row {
                     disabled: true,
                     detail: "Coming later".into(),
-                    ..row(Part::Heading, "Aerolite")
+                    ..row(Part::Heading, "goStudio Agent Lite")
                 },
                 row(Part::Effort, "High"),
             ],
@@ -1728,7 +1734,7 @@ mod tests {
     #[test]
     fn a_choice_in_the_same_harness_keeps_the_list_place_and_a_harness_switch_does_not() {
         let spec = |harness: &str, model: usize| Spec {
-            rows: ["Aero", "Codex"]
+            rows: ["goStudio Agent", "Codex"]
                 .iter()
                 .map(|h| Row {
                     checked: *h == harness,
@@ -1743,10 +1749,10 @@ mod tests {
         };
         // Twenty 28 pt rows overflow the 360 pt list; choosing the 18th
         // (below the fold) keeps the place, switching harness starts over.
-        assert!(spec("Aero", 0).keeps_place(&spec("Aero", 17)));
-        assert!(!spec("Aero", 0).keeps_place(&spec("Codex", 0)));
+        assert!(spec("goStudio Agent", 0).keeps_place(&spec("goStudio Agent", 17)));
+        assert!(!spec("goStudio Agent", 0).keeps_place(&spec("Codex", 0)));
         assert!(!Spec::default().keeps_place(&Spec::default()));
-        let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
         let shape = Shape::new(&t);
         assert!(shape.search + 20. * shape.row > shape.most);
     }
@@ -1839,7 +1845,7 @@ mod tests {
     fn a_request_becomes_rows_and_the_usage_monitor() {
         let spec = Spec::from_request(&serde_json::json!({
             "placeholder": "Search models…",
-            "usage": [["Credits", "812 of 1,000 left"], ["Plan", "Aerolite"]],
+            "usage": [["Credits", "812 of 1,000 left"], ["Plan", "goStudio Agent Lite"]],
             "options": [
                 {"kind": "harness", "label": "Codex", "icon": "provider.chatgpt", "checked": true, "stays": true},
                 {"kind": "model", "label": "GPT Sol", "checked": true},
@@ -1852,7 +1858,7 @@ mod tests {
             spec.usage,
             vec![
                 ("Credits".to_owned(), "812 of 1,000 left".to_owned()),
-                ("Plan".to_owned(), "Aerolite".to_owned())
+                ("Plan".to_owned(), "goStudio Agent Lite".to_owned())
             ]
         );
         assert_eq!(spec.rows[0].part, Some(Part::Harness));

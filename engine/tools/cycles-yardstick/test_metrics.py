@@ -42,13 +42,13 @@ class MetricsTests(unittest.TestCase):
     def test_energy_constants_match_quadrature(self):
         from pathlib import Path
         from generate_energy_lut import text
-        shader = Path(__file__).resolve().parents[2]/'crates/pm-studio/src/shaders/trace.wgsl'
+        shader = Path(__file__).resolve().parents[2]/'crates/gs-studio/src/shaders/trace.wgsl'
         self.assertIn(text(),shader.read_text())
 
     def test_film_quadrature_matches_generator_and_preserves_neutral_spectra(self):
         from pathlib import Path
         from generate_film_response import text, response
-        shader = Path(__file__).resolve().parents[2]/'crates/pm-studio/src/shaders/trace.wgsl'
+        shader = Path(__file__).resolve().parents[2]/'crates/gs-studio/src/shaders/trace.wgsl'
         self.assertIn(text(),shader.read_text())
         np.testing.assert_allclose(response().sum(axis=0),[1,1,1],atol=1e-12)
 
@@ -80,7 +80,7 @@ class MetricsTests(unittest.TestCase):
     def test_sheen_energy_matches_quadrature_and_is_bounded(self):
         from pathlib import Path
         from generate_sheen_lut import text,tables
-        shader = Path(__file__).resolve().parents[2]/'crates/pm-studio/src/shaders/trace.wgsl'
+        shader = Path(__file__).resolve().parents[2]/'crates/gs-studio/src/shaders/trace.wgsl'
         self.assertIn(text(),shader.read_text())
         values,average = tables()
         normalized = values/np.maximum(1,values.max(axis=1))[:,None]

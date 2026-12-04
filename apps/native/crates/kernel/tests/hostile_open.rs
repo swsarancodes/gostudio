@@ -13,17 +13,17 @@
 //! does: it calls a call hung only after [`HANG`], long enough that a loaded
 //! machine and a debug build cannot be taken for a hang. The other holds
 //! every answer to [`DEADLINE`] and is run by name on an unloaded machine
-//! (`cargo test -p pm-kernel --test hostile_open -- --ignored
+//! (`cargo test -p gs-kernel --test hostile_open -- --ignored
 //! hostile_projects_answer_within_the_deadline`).
 
 mod hostile;
 
-use pm_kernel::session::{SessionSource, ShellCall, ShellReply};
-use pm_kernel::{
+use gs_kernel::session::{SessionSource, ShellCall, ShellReply};
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, KernelConfig, KernelHandle, Pending,
     QueryMirror, Request, WriteBody,
 };
-use pm_model::NodeKind;
+use gs_model::NodeKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -40,9 +40,9 @@ thread_local! {
 }
 
 /// How long one kernel answer may take in the running test
-/// (`PM_HOSTILE_ANSWER_S` overrides).
+/// (`GS_HOSTILE_ANSWER_S` overrides).
 fn answer_limit() -> Duration {
-    std::env::var("PM_HOSTILE_ANSWER_S")
+    std::env::var("GS_HOSTILE_ANSWER_S")
         .ok()
         .and_then(|s| s.parse().ok())
         .map_or(LIMIT.get(), Duration::from_secs)
@@ -79,9 +79,9 @@ fn spawn(profile: &Path) -> KernelActor {
 }
 
 /// Every `p` channel of every layer in every composition.
-fn channels(root: &pm_model::Node) -> Vec<(Option<String>, String, String)> {
+fn channels(root: &gs_model::Node) -> Vec<(Option<String>, String, String)> {
     let mut out = vec![];
-    let mut visit = |comp: Option<String>, layers: Option<&pm_model::Node>| {
+    let mut visit = |comp: Option<String>, layers: Option<&gs_model::Node>| {
         let Some(NodeKind::Array(layers)) = layers.map(|l| l.kind()) else {
             return;
         };
@@ -111,7 +111,7 @@ fn channels(root: &pm_model::Node) -> Vec<(Option<String>, String, String)> {
 fn exercise(kernel: &KernelHandle, path: &Path, out_dir: &Path) -> Outcome {
     let t = std::time::Instant::now();
     let stage = |name: &str| {
-        if std::env::var_os("PM_HOSTILE_STAGES").is_some() {
+        if std::env::var_os("GS_HOSTILE_STAGES").is_some() {
             eprintln!("  {name} at {:?}", t.elapsed());
         }
     };
@@ -189,7 +189,7 @@ fn exercise(kernel: &KernelHandle, path: &Path, out_dir: &Path) -> Outcome {
     stage("edited");
     let save = kernel.shell(ShellCall::SaveAs {
         session: session.clone(),
-        path: out_dir.join("saved.pmv"),
+        path: out_dir.join("saved.gsv"),
         replace: true,
     });
     if let Err(o) = answer(save, "save as") {
@@ -209,7 +209,7 @@ fn exercise(kernel: &KernelHandle, path: &Path, out_dir: &Path) -> Outcome {
 }
 
 fn good_project(dir: &Path) -> PathBuf {
-    let path = dir.join("good.pmv");
+    let path = dir.join("good.gsv");
     let seed = &hostile::seeds()[0].1;
     std::fs::write(&path, serde_json::to_vec(seed).unwrap()).unwrap();
     path
@@ -239,13 +239,13 @@ fn hostile_projects_answer_within_the_deadline() {
 
 fn hostile_projects(limit: Duration) {
     LIMIT.set(limit);
-    // `PM_HOSTILE_ONLY=<substring>` runs the matching cases only.
-    let only = std::env::var("PM_HOSTILE_ONLY").ok();
+    // `GS_HOSTILE_ONLY=<substring>` runs the matching cases only.
+    let only = std::env::var("GS_HOSTILE_ONLY").ok();
     let cases: Vec<_> = hostile::cases(12)
         .into_iter()
         .filter(|c| only.as_ref().is_none_or(|o| c.name.contains(o.as_str())))
         .collect();
-    let root = std::env::temp_dir().join(format!("pm-hostile-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("gs-hostile-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let mut failures = vec![];
@@ -306,11 +306,11 @@ fn hostile_projects(limit: Duration) {
 }
 
 /// Writes the corpus for the real-app pass. Opt-in:
-/// `PM_HOSTILE_OUT=<dir> cargo test -p pm-kernel --test hostile_open write_corpus -- --ignored`
+/// `GS_HOSTILE_OUT=<dir> cargo test -p gs-kernel --test hostile_open write_corpus -- --ignored`
 #[test]
 #[ignore]
 fn write_corpus() {
-    let out = PathBuf::from(std::env::var("PM_HOSTILE_OUT").expect("PM_HOSTILE_OUT"));
+    let out = PathBuf::from(std::env::var("GS_HOSTILE_OUT").expect("GS_HOSTILE_OUT"));
     std::fs::create_dir_all(&out).unwrap();
     let cases = hostile::cases(12);
     for case in &cases {

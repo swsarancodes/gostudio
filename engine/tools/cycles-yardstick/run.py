@@ -222,7 +222,7 @@ def report(out, results, before=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, default=Path('/tmp/pm-shots/studio3d/laneE/baseline'))
+    parser.add_argument('--out', type=Path, default=Path('/tmp/gs-shots/studio3d/laneE/baseline'))
     parser.add_argument('--scenes')
     parser.add_argument('--size')
     parser.add_argument('--samples', type=int)
@@ -273,13 +273,13 @@ def main():
     else:
         parser.error('render artifacts must be outside the public repository')
     args.out.mkdir(parents=True,exist_ok=True)
-    target = Path(os.environ.get('CARGO_TARGET_DIR', '~/Developer/pm-target')).expanduser()
+    target = Path(os.environ.get('CARGO_TARGET_DIR', '~/Developer/gs-target')).expanduser()
     studio = args.studio or target/'release/studio-yardstick'
     if not (args.score_only or args.cycles_only) and not args.studio:
         cargo = shutil.which('cargo') or str(Path.home()/'.cargo/bin/cargo')
         env = dict(os.environ,CARGO_TARGET_DIR=str(target),CARGO_BUILD_JOBS='2')
         subprocess.run(['nice','-n','10',cargo,'build','--manifest-path',str(ROOT/'engine/Cargo.toml'),
-                        '-p','pm-studio','--bin','studio-yardstick','--features','yardstick','--release'],env=env,check=True)
+                        '-p','gs-studio','--bin','studio-yardstick','--features','yardstick','--release'],env=env,check=True)
     results = []
     for name in names:
         print(f'{name}: rendering/scoring',flush=True)

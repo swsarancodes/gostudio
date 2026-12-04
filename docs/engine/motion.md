@@ -1,9 +1,9 @@
 # Motion blur, 2.5D, retiming, level 2 sampling, scopes
 
 The time and space features of Phase 3a in the native renderer (plan sections 5, 8,
-10, and 25; amendment 16). Code: `engine/crates/pm-render/src/motion/`,
+10, and 25; amendment 16). Code: `engine/crates/gs-render/src/motion/`,
 `src/space25d/`, `src/sampling/` (with `shaders/resample.wgsl` and
-`shaders/mips.wgsl`), `src/retime.rs`, and `engine/crates/pm-cli/src/scope.rs`. The
+`shaders/mips.wgsl`), `src/retime.rs`, and `engine/crates/gs-cli/src/scope.rs`. The
 plan stays the authority; this file records what was built, how it matches today's
 look, what was measured, and what is left.
 
@@ -33,7 +33,7 @@ Rules carried over, each checked against the captures below:
 |---|---|---|
 | Sample count | `opt.mbSamples \|\| 10` | `RenderRequest::motion_blur`: `MotionBlur::Kind(kind)` reads the root composition's `motionBlurSamples[kind]`, else today's count; `MotionBlur::Samples(n)`; `Off` |
 | Counts by output | opaque export 16 (`renderOpaqueFrame`), alpha and WebM export 20, viewer 6 playing and 12 paused | `export` 16, `alphaExport` 20, `previewPlaying` 6, `previewPaused` 12; WebM exports pass `alphaExport` (contract 2 has no WebM kind) |
-| Shutter | `PM.proj.shutter \|\| .5` frames of the open composition; 0 means half a frame | `composition.shutter \|\| 0.5` of the rendered root, kept for nested compositions |
+| Shutter | `GS.proj.shutter \|\| .5` frames of the open composition; 0 means half a frame | `composition.shutter \|\| 0.5` of the rendered root, kept for nested compositions |
 | Rate | `proj.fps` of the composition at each nesting level | the same (`motion::level_fps`) |
 | Offsets | `((s + .5) / n − .5) × shutter / fps`, in that order | bit-identical expression (`motion::sample_offset`), equal to contract 1's `Shutter::from_frames(0.5)` within 1e-15 |
 | Opacity, active range | evaluated at the center time; samples do not re-check the layer's range | the same |
@@ -44,7 +44,7 @@ Rules carried over, each checked against the captures below:
 Every layer type is blurred (on the layer, inside a blurred group, inside a
 blurred precomp): shapes, paths, and text re-rasterize at each sample's density
 and content time; a blurred 3D object layer draws the composition's scene rebuilt
-at each sample time (`Pass3d::at_time`: today's `compositionRuntime(PM, T + dt)`
+at each sample time (`Pass3d::at_time`: today's `compositionRuntime(GS, T + dt)`
 syncs objects, lights, and camera at the sample time, and `compositionDepthIds`
 reads activity and opacity then, over the pass ordered at the center time); a
 blurred layer that also needs its own target (masks, effects, matte, blend mode,
@@ -67,8 +67,8 @@ exact; `composite/path-masks-more` (a blurred path-masked layer) bit-exact.
 invalid key keeps today's count.
 
 Wiring: `RenderRequest::from_frame_request` maps contract 2's `motion_blur`;
-`pm-export` passes `Export` or `AlphaExport` when the export's motion-blur setting is
-on; the native viewer (`pm-engine-service` `render.rs`) passes `PreviewPlaying`
+`gs-export` passes `Export` or `AlphaExport` when the export's motion-blur setting is
+on; the native viewer (`gs-engine-service` `render.rs`) passes `PreviewPlaying`
 while playing and `PreviewPaused` otherwise.
 
 ### Video in blurred samples (a legacy defect)
@@ -86,7 +86,7 @@ both blurred clips (the moving one on `corpus-frames-30.mp4` and the static one 
 the unblurred clip shows the correct frames (00:00:00.500 / 12 and 00:00:01.167 /
 28). `tests/motion.rs` checks this: the capture's blurred static clip matches the
 engine's unblurred frame 0 within 2 CV over 8969 interior pixels at both times,
-and differs from the center frame by 255. `PM.prepareFrame(t)` does seek `a.el` to the center time before the render;
+and differs from the center frame by 255. `GS.prepareFrame(t)` does seek `a.el` to the center time before the render;
 the texture for that element is versioned by its presented-frame count
 (`videoTextureVersion`), not by its time, which is the likely reason the seek is not
 picked up (inferred, not traced further). Each sample also calls
@@ -99,7 +99,7 @@ a blurred group): `prepareFrame` visits nested precomps and stores their video
 frames at the child center time only (`frame-preparation.ts`), while the child
 renders at each sample's child time with the same `L.id + '@' + T` lookup, so this
 deviation applies there too. Video and image are
-compared types, so such layers are not routed by `pm_render::unsupported`; no
+compared types, so such layers are not routed by `gs_render::unsupported`; no
 corpus case covers them yet (`motion/blur-precomps` holds only solids).
 The engine draws the frame selected at the center time (what the viewer shows at
 the playhead) with the transform sampled across the shutter.
@@ -142,7 +142,7 @@ historical stale-frame diagnostic continues reading the original PNG.
 
 ## 2.5D
 
-`space25d::projected` folds `pm_eval`'s `planeMatrix` (3D switch, Z position,
+`space25d::projected` folds `gs_eval`'s `planeMatrix` (3D switch, Z position,
 anchor and scale with their Z components, X and Y rotation, orientation, skew, the
 lens of the outermost 3D group or the layer's own `perspective`) with today's
 output scale and the content quad's size and anchor, in `drawContent`'s expression
@@ -185,9 +185,9 @@ shader and a blurred extension in a 3D group) within 1 CV opaque and 0.25 CV
 float; `space25d/captions` (captions oriented in Y, captions in a 3D group)
 within the text class, every other pixel exact.
 
-**Bounds and picks against the display** (`tests/space25d_picks.rs`): pm-eval's
+**Bounds and picks against the display** (`tests/space25d_picks.rs`): gs-eval's
 `bounds` and `pick` are ports of `GL.bounds` and `GL.pick` checked against the
-TypeScript (pm-eval's layer parity vectors, 3D layers of every type among them).
+TypeScript (gs-eval's layer parity vectors, 3D layers of every type among them).
 The test closes the loop with what the engine draws: for every 2.5D layer of
 `space25d/vector`, `text`, `captions`, and `generated` at every captured time,
 each pixel the layer draws (its frame against the frame with the layer at
@@ -206,10 +206,10 @@ plane and out through the flat layer's world matrix, onto the flat layer's ink
 
 ## Retiming
 
-- **Amendment 16** (`pm-eval/src/retime.rs`, outside this lane, the Phase 1 gate's
+- **Amendment 16** (`gs-eval/src/retime.rs`, outside this lane, the Phase 1 gate's
   T3 patch): variable speed integrates with the midpoint rule at
   `1 / (max(30, fps) × 2)` seconds, `fps` the owning composition's (`comp.fps ||
-  PM.proj.fps`). At the root this is today's step, and the engine matches
+  GS.proj.fps`). At the root this is today's step, and the engine matches
   `retiming.ts` bit for bit at 23.976, 24, 29.97, 30, 59.94, 60, and 120 fps over
   400 times each (`engine_retiming_matches_today_at_the_root`). A nested composition
   keeps its own rate whichever composition is open (the allowed difference).
@@ -220,7 +220,7 @@ plane and out through the flat layer's world matrix, onto the flat layer's ink
   den]` or a number snapped like composition rates): frame n is shown at n / rate;
   the frame is ⌊t · rate + 1/8⌋ (rule 7 on the overridden grid), clamped to the
   file's last frame (`retime::override_frame`). The interpretation lane owns the
-  sheet that writes the field; audio follows in pm-audio.
+  sheet that writes the field; audio follows in gs-audio.
 - **Keep frame rate when nested** (`d.keepFrameRate`): the child composition's time
   is quantized down to the start of its own frame (`n / fps`, amendment 1) before it
   renders (`retime::keep_frame_rate`).
@@ -233,7 +233,7 @@ renderers) is drawn by `sampling::gpu`, so the sampler's bars apply to all of it
 (gate-policy.md). Level 2 shader
 and extension fragment layers render at the density they are drawn at, without
 today's 4,096 px cap (level 1 keeps it), up to 16,384 px. Every layer type is
-drawn at level 2; level 2 text that `pm-text` does not lay out yet (animators,
+drawn at level 2; level 2 text that `gs-text` does not lay out yet (animators,
 range styles, typography anchoring) is a named text reason, not a level 2 route.
 
 - **Geometry.** The draw covers the pixel bounds of the content polygon: the
@@ -294,18 +294,18 @@ interpolator keeps). The plan owner may want a stricter quality reading.
 
 ## Scopes
 
-`pm-cli scope <project.pmv|.json> -o <dir> [--time S] [--composition ID] [--size
+`gs-cli scope <project.gsv|.json> -o <dir> [--time S] [--composition ID] [--size
 WxH | --scale S] [--media ASSET=FILE] [--motion-blur off|export|N] [--transparent]
 [--columns N]` renders the frame at 32-bit precision and writes `waveform.png`
 (luma, levels −0.1 to 1.1), `parade.png` (R′G′B′), `vectorscope.png` (Cb right, Cr
 up, ±0.6, with the 75% and 100% bar targets and the skin-tone line), and
 `scope.json` (per-channel and luma minimum, maximum, mean, 0.1/50/99.9 percentiles,
 counts below 0 and above 1, NaN counts, the largest chroma and its hue, a 256-bin
-luma histogram). `pm-cli scope --frame <capture.rgba32f|frame.png> -o <dir>` measures
+luma histogram). `gs-cli scope --frame <capture.rgba32f|frame.png> -o <dir>` measures
 a captured frame instead, so the QA lane can compare engine and legacy frames.
 Values are working values (premultiplied, E, Rec.709 primaries, unclamped) with
 BT.709 coefficients; a transparent frame is measured over black. Exit status as
-`pm-cli render` (0, 1, 2 usage, 3 routed).
+`gs-cli render` (0, 1, 2 usage, 3 routed).
 
 ## Parity corpus and measurements
 
@@ -318,9 +318,9 @@ libx264, untagged, 30 and 24 fps) so the selected frame is visible in its pixels
 
 ```sh
 bun run --cwd apps/desktop build
-~/Library/Caches/powermove-engine/bin/pm-electron-lock \
+~/Library/Caches/gostudio-engine/bin/gs-electron-lock \
   bun engine/corpus/src/capture.ts --only motion/,space25d/,retime/ --label motion --skip-scenarios --skip-real
-cargo test -p pm-render --test motion          # PM_MOTION_CORPUS=<capture> to pick one
+cargo test -p gs-render --test motion          # GS_MOTION_CORPUS=<capture> to pick one
 ```
 
 Measured 2026-10-16 against capture `motion-20261016-085932-b52905bb` (Chromium 152,
@@ -352,7 +352,7 @@ Sampling today's 8-bit texture makes `motion/blur-solids` bit-exact at every
 captured sample count (1, 3, 6, 12, 20), and `tests/motion.rs` holds it to the
 alpha class.
 
-The existing corpus test (`tests/corpus.rs`, v1 and render captures) and `pm-cli
+The existing corpus test (`tests/corpus.rs`, v1 and render captures) and `gs-cli
 parity render` now request the captures' 16 and 20 samples; 70 frames, 0 failures.
 The v1 projects with motion blur or 2.5D stay routed only by their shape and text
 layers.
@@ -368,15 +368,15 @@ unchanged, continuous precomp rasterization, level 2 routing.
 
 ## Changes outside the lane
 
-- `engine/crates/pm-eval/src/retime.rs` and `tests/layers_unit.rs`: amendment 16
+- `engine/crates/gs-eval/src/retime.rs` and `tests/layers_unit.rs`: amendment 16
   (the Phase 1 gate's T3 patch) and its root-parity test.
-- `engine/crates/pm-export/src/render.rs`: the export request's motion blur
+- `engine/crates/gs-export/src/render.rs`: the export request's motion blur
   (`Export` or `AlphaExport` when the setting is on) and resampler (final).
-- `engine/crates/pm-node/src/present/compose.rs`, `render.rs`: the viewer's
+- `engine/crates/gs-node/src/present/compose.rs`, `render.rs`: the viewer's
   playing state chooses today's preview counts and the playback resampler.
-- `engine/crates/pm-cli/src/render_parity.rs`, `render.rs` (shared loader),
-  `main.rs`: capture sample counts in parity; `pm-cli scope`.
-- `engine/crates/pm-render/src/{plan,exec,pipelines,renderer,request,media,capability}.rs`,
+- `engine/crates/gs-cli/src/render_parity.rs`, `render.rs` (shared loader),
+  `main.rs`: capture sample counts in parity; `gs-cli scope`.
+- `engine/crates/gs-render/src/{plan,exec,pipelines,renderer,request,media,capability}.rs`,
   `tests/{corpus,headless}.rs`, `tests/support/mod.rs`: small hooks (new `Content`
   and `Source` variants, the request's `motion_blur` and `sampling`, accumulation and
   level 2 draws, the frame-rate override in `MediaCache::video`, routing).

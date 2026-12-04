@@ -7,5 +7,5 @@
   "description": "Imports images from a replaceable media source and drops them onto the timeline.",
   "entry": "index.ts",
   "contributes": ["panels", "commands"],
-  "author": "powermove"
+  "author": "gostudio"
 }

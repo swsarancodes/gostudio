@@ -1,4 +1,4 @@
-//! Powermove P-LAUNCH-TRACE: opt-in launch timing (`PM_LAUNCH_TRACE=<file>`).
+//! goStudio P-LAUNCH-TRACE: opt-in launch timing (`GS_LAUNCH_TRACE=<file>`).
 //!
 //! Appends one NDJSON line per milestone, `{"m":name,"w":wall_ms}` (Unix
 //! milliseconds, the clock of the process start the platform writes first),
@@ -16,7 +16,7 @@ use std::{
 
 fn path() -> Option<&'static std::ffi::OsStr> {
     static PATH: OnceLock<Option<std::ffi::OsString>> = OnceLock::new();
-    PATH.get_or_init(|| std::env::var_os("PM_LAUNCH_TRACE").filter(|p| !p.is_empty()))
+    PATH.get_or_init(|| std::env::var_os("GS_LAUNCH_TRACE").filter(|p| !p.is_empty()))
         .as_deref()
 }
 

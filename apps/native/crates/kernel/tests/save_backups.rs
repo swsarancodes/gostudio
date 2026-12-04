@@ -1,11 +1,11 @@
 //! Every user save keeps the file it replaces (`ProjectFiles.commit`).
 mod common;
 use common::*;
-use pm_kernel::project_io::{BackupPolicy, list_backups};
-use pm_kernel::session::*;
-use pm_kernel::*;
-use pm_model::container::{ContainerFormat, ReadOptions, read_container};
-use pm_model::json::{Map, Value};
+use gs_kernel::project_io::{BackupPolicy, list_backups};
+use gs_kernel::session::*;
+use gs_kernel::*;
+use gs_model::container::{ContainerFormat, ReadOptions, read_container};
+use gs_model::json::{Map, Value};
 use std::path::Path;
 
 fn kernel(root: &Path) -> Kernel {
@@ -71,14 +71,14 @@ fn format(path: &Path) -> ContainerFormat {
 }
 
 #[test]
-fn upgrading_pmv3_and_json_preserves_the_original_bytes_in_a_backup() {
+fn upgrading_gsv3_and_json_preserves_the_original_bytes_in_a_backup() {
     for (name, expected) in [
-        ("pmv3.pmv", ContainerFormat::Pmv3),
-        ("pmv3-no-media.pmv", ContainerFormat::Pmv3),
-        ("json-plain.pmv", ContainerFormat::Json),
+        ("gsv3.gsv", ContainerFormat::Gsv3),
+        ("gsv3-no-media.gsv", ContainerFormat::Gsv3),
+        ("json-plain.gsv", ContainerFormat::Json),
     ] {
         let root = TempDir::new("backups");
-        let path = root.path("project.pmv");
+        let path = root.path("project.gsv");
         let original = read(&engine_fixture(&format!("containers/{name}")));
         std::fs::write(&path, &original).unwrap();
         assert_eq!(format(&path), expected, "{name}");
@@ -86,7 +86,7 @@ fn upgrading_pmv3_and_json_preserves_the_original_bytes_in_a_backup() {
         let session = open(&mut k, "file-a", &path);
         edit(&mut k, "file-a", "first");
         k.shell(ShellCall::Save(session.clone())).unwrap();
-        assert_eq!(format(&path), ContainerFormat::Pmv4, "{name}");
+        assert_eq!(format(&path), ContainerFormat::Gsv4, "{name}");
         let saved = backups(&root.0, "file-a");
         assert_eq!(saved.len(), 1, "{name}");
         assert_eq!(read(&saved[0]), original, "{name}: the original format");
@@ -102,8 +102,8 @@ fn upgrading_pmv3_and_json_preserves_the_original_bytes_in_a_backup() {
 #[test]
 fn a_failed_backup_fails_the_save_and_leaves_the_file_alone() {
     let root = TempDir::new("backups");
-    let path = root.path("project.pmv");
-    let original = read(&engine_fixture("containers/pmv4.pmv"));
+    let path = root.path("project.gsv");
+    let original = read(&engine_fixture("containers/gsv4.gsv"));
     std::fs::write(&path, &original).unwrap();
     std::fs::write(root.path("backups"), b"not a directory").unwrap();
     let mut k = kernel(&root.0);
@@ -117,9 +117,9 @@ fn a_failed_backup_fails_the_save_and_leaves_the_file_alone() {
 #[test]
 fn save_as_replaces_an_existing_file_only_with_consent_and_keeps_it() {
     let root = TempDir::new("backups");
-    let source = root.path("source.pmv");
-    let other = root.path("other.pmv");
-    std::fs::write(&source, read(&engine_fixture("containers/pmv4.pmv"))).unwrap();
+    let source = root.path("source.gsv");
+    let other = root.path("other.gsv");
+    std::fs::write(&source, read(&engine_fixture("containers/gsv4.gsv"))).unwrap();
     std::fs::write(&other, b"someone else's bytes").unwrap();
     let mut k = kernel(&root.0);
     let session = open(&mut k, "file-a", &source);
@@ -139,7 +139,7 @@ fn save_as_replaces_an_existing_file_only_with_consent_and_keeps_it() {
         replace: true,
     })
     .unwrap();
-    assert_eq!(format(&other), ContainerFormat::Pmv4);
+    assert_eq!(format(&other), ContainerFormat::Gsv4);
     let saved = backups(&root.0, "file-a");
     assert_eq!(saved.len(), 1);
     assert_eq!(read(&saved[0]), b"someone else's bytes");

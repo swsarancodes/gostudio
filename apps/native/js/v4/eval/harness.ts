@@ -6,7 +6,7 @@ import {
   type Json,
   type ListenerFlags,
   type SurfaceEvent,
-} from "powermove-v4";
+} from "gostudio-v4";
 import { nativeWire } from "./native-wire";
 
 export interface SnapshotNode {
@@ -68,7 +68,7 @@ export class Evaluation {
       stdin: new TextEncoder().encode(
         commits.map((commit) => JSON.stringify(commit)).join("\n") + "\n",
       ),
-      env: { ...process.env, PM_SURFACE_WEBVIEW: allowWebview ? "1" : "0" },
+      env: { ...process.env, GS_SURFACE_WEBVIEW: allowWebview ? "1" : "0" },
     });
     deepStrictEqual(child.exitCode, 0, new TextDecoder().decode(child.stderr));
     const rows = new TextDecoder()

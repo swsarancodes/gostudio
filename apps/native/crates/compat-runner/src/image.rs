@@ -3,7 +3,7 @@
 //! oriented the way WebKit shows the file. SVG stays vector: it is rasterized by
 //! resvg at the size it is drawn, never stretched from its intrinsic size.
 use crate::{Error, Result};
-use pm_recorder::ImageData;
+use gs_recorder::ImageData;
 use resvg::{tiny_skia, usvg};
 use std::sync::{Arc, OnceLock};
 

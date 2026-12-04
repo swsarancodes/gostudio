@@ -17,7 +17,7 @@ function recorder() {
   return { root, commits };
 }
 function replay(commits: Commit[]) {
-  const result = Bun.spawnSync([process.env.PM_UI_KIT_WIRE!], {
+  const result = Bun.spawnSync([process.env.GS_UI_KIT_WIRE!], {
     stdin: Buffer.from(commits.map((c) => JSON.stringify(c)).join("\n") + "\n"),
   });
   expect(result.exitCode).toBe(0);
@@ -41,7 +41,7 @@ function opTree(row: ReturnType<typeof replay>) {
     const p = node.props;
     const descriptor = [
       node.type,
-      p["data-pm-component"],
+      p["data-gs-component"],
       p.role,
       p.id,
       p.label && `label=${JSON.stringify(p.label)}`,
@@ -218,8 +218,8 @@ const stateCases: [string, (model: SettingsModel) => void | Promise<void>][] = [
             row("extendEdit", "Extend Edit to Playhead", ["E"], {
               recording: true,
             }),
-            row("quit", "Quit Powermove", ["⌘Q"], {
-              menu: "Powermove",
+            row("quit", "Quit goStudio", ["⌘Q"], {
+              menu: "goStudio",
               fixed: true,
             }),
             row("prevEdge", "Previous Edge", [], { menu: "Playback" }),
@@ -313,7 +313,7 @@ function find(
     .nodes.find(
       (n) =>
         n.props.label === label &&
-        (!component || n.props["data-pm-component"] === component),
+        (!component || n.props["data-gs-component"] === component),
     );
   if (!n) throw new Error(`Missing fixture node ${label}`);
   return n;
@@ -502,7 +502,7 @@ test("AX contract has labelled groups, native sidebar, search/list first focus a
   expect(row.focusOrder.length).toBeGreaterThan(0);
   expect(
     nodes
-      .filter((n) => n.props["data-pm-component"] === "text-field")
+      .filter((n) => n.props["data-gs-component"] === "text-field")
       .some((n) => n.props.label === "API Key"),
   ).toBe(false);
   expect(
@@ -669,7 +669,7 @@ test("AX help/count requirements remain declared for the native projection", asy
   f.model.dispose();
 });
 
-test("view visual values are pm-design tokens, never lane-authored numbers or colors", async () => {
+test("view visual values are gs-design tokens, never lane-authored numbers or colors", async () => {
   const source = await Bun.file(new URL("./index.tsx", import.meta.url)).text();
   const ast = ts.createSourceFile(
     "settings.tsx",

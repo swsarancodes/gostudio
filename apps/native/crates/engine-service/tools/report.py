@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize PM_ENGINE_TRACE. Local bounds only; never certifies paired §5 gates."""
+"""Summarize GS_ENGINE_TRACE. Local bounds only; never certifies paired §5 gates."""
 import argparse, json, math
 from pathlib import Path
 p=argparse.ArgumentParser(description=__doc__)

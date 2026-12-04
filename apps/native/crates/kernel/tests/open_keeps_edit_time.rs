@@ -3,14 +3,14 @@
 //! as it was, so Home does not call a project restored at launch "Edited just
 //! now"; a save after an edit moves it.
 mod common;
-use pm_kernel::{
+use gs_kernel::{
     commands::comps::CompPatch,
     library::LibraryStore,
     persistence::{DiskFormat, encode_disk_value},
     session::{SessionSource, ShellCall, ShellReply},
     *,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 use std::fs;
 
 const EDITED: f64 = 1_000_000.0;
@@ -33,7 +33,7 @@ fn an_open_keeps_the_edit_time_and_a_save_after_an_edit_moves_it() {
             r##"{"id":"P","name":"Kept","compId":"C","compName":"Main","w":640,"h":360,"fps":30,"dur":5,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
         )
         .unwrap();
-        let mut slot = pm_model::Map::new();
+        let mut slot = gs_model::Map::new();
         slot.insert("v", Value::from("1.2.0"));
         slot.insert("proj", project);
         fs::write(
@@ -128,7 +128,7 @@ fn a_library_project_closed_untouched_is_not_written_again() {
         r##"{"id":"P","name":"Kept","compId":"C","compName":"Main","w":640,"h":360,"fps":30,"dur":5,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
     )
     .unwrap();
-    let mut slot = pm_model::Map::new();
+    let mut slot = gs_model::Map::new();
     slot.insert("v", Value::from("1.2.0"));
     slot.insert("proj", project);
     fs::write(
@@ -173,7 +173,7 @@ fn a_library_project_closed_untouched_is_not_written_again() {
     assert_eq!(body(), before, "closed untouched: the body is as it was");
     assert_eq!(modified(), at, "closed untouched: not written");
     assert!(
-        pm_kernel::journal::sessions(&dir.path("journals").join("P")).is_empty(),
+        gs_kernel::journal::sessions(&dir.path("journals").join("P")).is_empty(),
         "its journal is gone"
     );
     // An unsaved edit is written at close as before.
@@ -216,7 +216,7 @@ fn a_layout_change_alone_survives_a_clean_close() {
         r##"{"id":"P","name":"Kept","compId":"C","compName":"Main","w":640,"h":360,"fps":30,"dur":5,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
     )
     .unwrap();
-    let mut slot = pm_model::Map::new();
+    let mut slot = gs_model::Map::new();
     slot.insert("v", Value::from("1.2.0"));
     slot.insert("proj", project);
     fs::write(
@@ -300,7 +300,7 @@ fn a_layout_change_alone_survives_a_clean_close() {
     let expected = workspace(&mut k);
     let mut next = match &expected {
         Value::Object(map) => map.clone(),
-        _ => pm_model::Map::new(),
+        _ => gs_model::Map::new(),
     };
     next.insert("rearranged", Value::from(true));
     k.handle(

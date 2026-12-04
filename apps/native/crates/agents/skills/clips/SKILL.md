@@ -6,7 +6,7 @@ description: Find the most clippable moments in a finished video and make each i
 # Clips from a finished video
 
 ## Leave the source alone
-- Never trim or reframe the finished composition. Each clip is its own composition: `pm.compositions.variant({ name })` copies the edit (with `width`/`height` for another shape), and `pm.compositions.with(id, fn)` cuts it down to the moment. Name it so it reads in a list: "Clip 1 – Why the render was slow".
+- Never trim or reframe the finished composition. Each clip is its own composition: `gs.compositions.variant({ name })` copies the edit (with `width`/`height` for another shape), and `gs.compositions.with(id, fn)` cuts it down to the moment. Name it so it reads in a list: "Clip 1 – Why the render was slow".
 
 ## How many and how long
 - 3–5 clips by default, or the number asked for. Two strong ones beat five weak ones.
@@ -22,7 +22,7 @@ Read the whole transcript first, then rank:
 - **Clean payoff:** it ends on the answer or the punchline.
 - **Standalone:** a stranger follows it with no setup.
 
-Snap each to whole sentences with `pm.media.snapToSentences([start, end], words)`.
+Snap each to whole sentences with `gs.media.snapToSentences([start, end], words)`.
 
 ## Each clip
 - Keep the moment's own cuts, graphics, grade and mix; keep its rhythm, cutting only dead air and fillers inside it.
@@ -30,6 +30,6 @@ Snap each to whole sentences with `pm.media.snapToSentences([start, end], words)
 - Same shape as the source unless asked for 9:16, 1:1 or 4:5; then follow the reels skill's framing.
 
 ## Check
-- First word starts clean, last word decays naturally: `pm.review()` finds no cut in a word.
-- `pm.look.frames` on each clip's first and last frame and one caption.
+- First word starts clean, last word decays naturally: `gs.review()` finds no cut in a word.
+- `gs.look.frames` on each clip's first and last frame and one caption.
 - Reply in a sentence what you found; each clip's name says what it is.

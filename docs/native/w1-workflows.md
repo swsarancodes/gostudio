@@ -10,7 +10,7 @@ Decisions follow the execution baseline v6: pro editor expectations first (N1); 
 
 **Plan/source discrepancies are explicit, not waived.** J/K/L shuttle is absent from the tag and exists on the later engine branch. Persistent linked A/V and ripple delete are also absent as editing workflows in the tag. They remain named cutover requirements, with new acceptance groups below. Ordinary trim, a method named slide that moves a strip, transform “Parent/Link Layers”, and an animation named spatial ripple are not evidence of pro slide, linked A/V or ripple editing. Source slip does exist through `edit_video`; no dedicated slip pointer tool ships.
 
-The shipped standalone web-animation export exists at the tag and was later deleted on main. **Disposition (owner decision, 2026-10-29): removed from the product; not a cutover requirement.** The @powermove/player package stays for the website. It stays listed in W1 for traceability. Existing remote browser/serve workflows are inventoried, with the native plan’s explicit out-of-scope boundary recorded. This is an explicit scope decision, not an assertion that those features did not ship.
+The shipped standalone web-animation export exists at the tag and was later deleted on main. **Disposition (owner decision, 2026-10-29): removed from the product; not a cutover requirement.** The @gostudio/player package stays for the website. It stays listed in W1 for traceability. Existing remote browser/serve workflows are inventoried, with the native plan’s explicit out-of-scope boundary recorded. This is an explicit scope decision, not an assertion that those features did not ship.
 
 ## How to execute these acceptance contracts
 
@@ -51,7 +51,7 @@ The negative verdicts are bounded by the complete shipped keymap, source-preview
 
 ### Relink identity and migration cases
 
-The tag fingerprint uses up to 64 KiB from each unique offset: 0, floor((size−sample)/2), size−sample, with sample=min(64 KiB,size). Hash the UTF-8 header `powermove-media-v2\n<size>\n` followed by those samples in order with SHA-256; store `v2:<size>:<hex>`. Filename/MIME are not in the hash, so a rename or picker MIME change must still match. For legacy records without fingerprint only, matching requires media kind and normalized name plus same positive size or duration within 0.05 seconds. Candidate priority favors live assets, then references, then exact fingerprint. This is sampled identity, not a full-file collision guarantee.
+The tag fingerprint uses up to 64 KiB from each unique offset: 0, floor((size−sample)/2), size−sample, with sample=min(64 KiB,size). Hash the UTF-8 header `gostudio-media-v2\n<size>\n` followed by those samples in order with SHA-256; store `v2:<size>:<hex>`. Filename/MIME are not in the hash, so a rename or picker MIME change must still match. For legacy records without fingerprint only, matching requires media kind and normalized name plus same positive size or duration within 0.05 seconds. Candidate priority favors live assets, then references, then exact fingerprint. This is sampled identity, not a full-file collision guarantee.
 
 Acceptance variants: renamed matching file accepted; changed sampled bytes rejected for automatic recovery; same basename with wrong fingerprint rejected; explicit Replace intentionally substitutes compatible content and remains undoable; partial sample collision is not presented as full identity. Import fingerprint is computed from the original selected file before conversion. For unplayable video, the persisted blob can be a playback proxy; preserve original fingerprint/sourcePath separately. Native migration records BLAKE3 after resolving/verifying the available original; if absent, retain proxy-only/offline state and warning, never relabel proxy pixels as originals. Already-offline and undo-only references survive migration. See `v1.2.0:apps/desktop/src/renderer/src/legacy/core/media.ts:L153` and `v1.2.0:apps/desktop/src/renderer/src/legacy/gl/raster.ts:L868`.
 
@@ -173,10 +173,10 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A006 | Restore migration: Read window-tab sessions, older one-project windows, then legacy open tabs; deduplicate known IDs with 12-window/40-tab bounds. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
 | A007 | Launch restoration: Default to reopening only the last active project from the last focused window; retain other projects in Recents. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
 | A008 | Restoration opt-out: Start on Projects when restoreWindows is false. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
-| A012 | Single instance: Request an application lock; route .pmv arguments and deep links from later processes into the first process. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
+| A012 | Single instance: Request an application lock; route .gsv arguments and deep links from later processes into the first process. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
 | A013 | Quiet duplicate launch: A macOS second launch with no project or link must not steal focus. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
-| A014 | Finder/Dock documents: Queue open-file events before readiness so opening a .pmv during startup is not lost. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
-| A015 | Deep links: Queue powermove:// open-url before ready; packaged builds claim the scheme, development builds only with explicit opt-in. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
+| A014 | Finder/Dock documents: Queue open-file events before readiness so opening a .gsv during startup is not lost. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
+| A015 | Deep links: Queue gostudio:// open-url before ready; packaged builds claim the scheme, development builds only with explicit opt-in. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
 | A016 | External links: Route supported external HTTP(S) navigation through the system browser rather than arbitrary editor windows. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/windows.ts` |
 | A032 | Acceptance project-startup: Restart opens only the previously active project tab. | `v1.2.0:apps/desktop/e2e/project-startup.spec.ts:L6` |
 | A033 | Acceptance project-startup: Restart restores one project from the last focused window. | `v1.2.0:apps/desktop/e2e/project-startup.spec.ts:L29` |
@@ -279,7 +279,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 ### W006 — Create, open, rename, duplicate and trash projects
 
 **Status:** EXISTS in shipped tag (with the scope/corrections stated below).
-**Preconditions:** A project library, an editable .pmv, supported media and an unsupported drop.
+**Preconditions:** A project library, an editable .gsv, supported media and an unsupported drop.
 **Steps:** Create with name, dimensions, rate, duration and background; cancel another creation; open/import/drop; rename; duplicate; trash and restore a closed project.
 **Expected:** Independent projects and Recents; unsupported/cancelled opens preserve the current document; trash is recoverable.
 **Exact registered keymap entries:** K045 cmd+o → open; K046 ctrl+o → open; K047 cmd+shift+o → open; K048 ctrl+shift+o → open; K053 cmd+p → projects; K054 ctrl+p → projects; K057 cmd+alt+n → newProject; K058 ctrl+alt+n → newProject.
@@ -315,16 +315,16 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 |---|---|---|
 | A167 | Cmd/Ctrl+s: Run &#96;save&#96; in editor context; priority 100; field/repeat/loose-modifier exceptions are listed below. | `v1.2.0:apps/desktop/src/extensions/keymap-default/keymap.ts` |
 | A168 | Cmd/Ctrl+shift+s: Run &#96;saveAs&#96; in editor context; priority 100; field/repeat/loose-modifier exceptions are listed below. | `v1.2.0:apps/desktop/src/extensions/keymap-default/keymap.ts` |
-| A265 | Save destination: Save writes editable .pmv, reuses its destination, and Save As changes the tracked destination. | `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/projects.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/project-settings.ts` |
+| A265 | Save destination: Save writes editable .gsv, reuses its destination, and Save As changes the tracked destination. | `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/projects.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/project-settings.ts` |
 | A266 | Save safety: Cancellation, failed writes and external modification conflicts retain unsaved state; inactive project saves preserve live edits. | `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/projects.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/project-settings.ts` |
 | A267 | Portable document: Save/open preserve editable source, media, history and project layout; large media are streamed with bounded memory. | `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/projects.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/project-settings.ts` |
-| A292 | Acceptance menu-save: Routes both the renderer accelerator and native menu item to PM.cmd. | `v1.2.0:apps/desktop/e2e/menu-save.spec.ts:L6` |
+| A292 | Acceptance menu-save: Routes both the renderer accelerator and native menu item to GS.cmd. | `v1.2.0:apps/desktop/e2e/menu-save.spec.ts:L6` |
 | A295 | Acceptance persistence: Keeps an imported project and its edits when closed immediately. | `v1.2.0:apps/desktop/e2e/persistence.spec.ts:L8` |
 | A296 | Acceptance persistence: Saves a project and restores it after relaunch. | `v1.2.0:apps/desktop/e2e/persistence.spec.ts:L26` |
 | A301 | Acceptance project-file-media: Saved project files restore imported video without the original session media. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L9` |
 | A302 | Acceptance project-file-media: Saved project files restore imported audio without the original session media. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L77` |
 | A303 | Acceptance project-file-media: Leaving a local project for another and coming back keeps imported audio. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L132` |
-| A304 | Acceptance project-file-media: Local recovery keeps imported audio after closing and relaunching Powermove. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L170` |
+| A304 | Acceptance project-file-media: Local recovery keeps imported audio after closing and relaunching goStudio. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L170` |
 | A305 | Acceptance project-file-media: Media library items reveal their original file in Finder. | `v1.2.0:apps/desktop/e2e/project-file-media.spec.ts:L198` |
 | A314 | Acceptance project-save-inactive: Saving an inactive tab preserves live edits after a local recovery write fails. | `v1.2.0:apps/desktop/e2e/project-save-inactive.spec.ts:L6` |
 | A315 | Acceptance project-save-large-history: Large undo history survives autosave, native Save, and relaunch. | `v1.2.0:apps/desktop/e2e/project-save-large-history.spec.ts:L6` |
@@ -431,7 +431,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A059 | View › Actual Size: CommandOrControl+1; dispatch &#96;actualSize&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A060 | View › Fit Composition: CommandOrControl+0; dispatch &#96;fitComposition&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A061 | View › Show/Hide Layer Controls: CommandOrControl+Shift+H; dispatch &#96;toggleLayerControls&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
-| A062 | Powermove › Settings…: CommandOrControl+,; dispatch &#96;settings&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
+| A062 | goStudio › Settings…: CommandOrControl+,; dispatch &#96;settings&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A063 | File › New Project: CommandOrControl+Alt+N; dispatch &#96;newProject&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A064 | File › Open Project…: CommandOrControl+O; dispatch &#96;open&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A065 | File › Close Tab: CommandOrControl+W; dispatch &#96;closeTab&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
@@ -457,9 +457,9 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A085 | Window › Show Next Tab: Control+Tab; dispatch &#96;nextTab&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A086 | Window › Show Previous Tab: Control+Shift+Tab; dispatch &#96;previousTab&#96; to the editor (context* commands target the focused window); template has no per-document enabled predicate. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A087 | Native About role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
-| A088 | Powermove › Services: system role; system Services submenu. | `v1.2.0:apps/desktop/src/main/menu.ts` |
-| A089 | Powermove › Hide: ⌘H; native hide role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
-| A090 | Powermove › Hide Others: ⌥⌘H; native hideOthers role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
+| A088 | goStudio › Services: system role; system Services submenu. | `v1.2.0:apps/desktop/src/main/menu.ts` |
+| A089 | goStudio › Hide: ⌘H; native hide role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
+| A090 | goStudio › Hide Others: ⌥⌘H; native hideOthers role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A091 | No explicit Show All/unhide row exists in tag menu; do not invent a shipped entry. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A092 | Command-Q uses native quit and existing close preparation. | `v1.2.0:apps/desktop/src/main/index.ts`, `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A093 | File › New Window: ⇧⌘N; enabled only when window actions exist. | `v1.2.0:apps/desktop/src/main/menu.ts` |
@@ -473,7 +473,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A110 | Window › Bring All to Front: system role; native front role. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A112 | Menu routing: Do not let displayed native equivalents preempt renderer-owned field and repeat policy; gate matching Cmd/Ctrl chords before native dispatch. | `v1.2.0:apps/desktop/src/main/menu.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/shortcuts.ts` |
 | A113 | Command availability: Native command items generally remain enabled in the template; actual selection/project/field availability is enforced by renderer command handling. | `v1.2.0:apps/desktop/src/main/menu.ts`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/shortcuts.ts` |
-| A114 | Tag top-level menu order is Powermove, File, Edit, Composition, View, Window. Layer and Help are later. | `v1.2.0:apps/desktop/src/main/menu.ts` |
+| A114 | Tag top-level menu order is goStudio, File, Edit, Composition, View, Window. Layer and Help are later. | `v1.2.0:apps/desktop/src/main/menu.ts` |
 | A115 | Shipped panel menu offers Pop out to window, Close panel except viewer, and extension contributions; maximize, add-as-tab and close-others are later. | `v1.2.0:apps/desktop/src/renderer/src/layout/menu.ts` |
 | A117 | Panel menu extensions: Gather panel:context asynchronously with panelId/dockId and preserve clicked target through delayed results. | `v1.2.0:apps/desktop/src/renderer/src/layout/menu.ts` |
 | A120 | Recent project context: Open, Open in New Window, Save, Save As…, Rename…, Duplicate, Move to Trash…; current project Open is disabled. | `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/projects.ts` |
@@ -555,7 +555,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 
 **Status:** EXISTS in shipped tag (with the scope/corrections stated below).
 **Preconditions:** Several registered panels, saved workspaces and one playing composition.
-**Steps:** Drag panels between docks; resize splitters; cancel a drag; close/restore; apply/save workspace; relaunch and reopen .pmv.
+**Steps:** Drag panels between docks; resize splitters; cancel a drag; close/restore; apply/save workspace; relaunch and reopen .gsv.
 **Expected:** Document and live hosts survive; minimum usable areas; explicit visibility and per-project layout persist. Shipped dock arrangement is the reference, not later panel-tab/maximize additions.
 **Exact registered keymap entries:** None assigned; use the listed menu/pointer/API route and the local-key table in w1-keymap.md.
 **v1.2.0 implementation/contracts:** `v1.2.0:apps/desktop/src/renderer/src/layout/model.ts`, `v1.2.0:apps/desktop/src/renderer/src/layout/Dock.svelte`, `v1.2.0:apps/desktop/src/renderer/src/legacy/core/workspace.ts`, `v1.2.0:apps/desktop/src/renderer/src/layout/DockLayout.svelte`, `v1.2.0:apps/desktop/src/renderer/src/layout/Splitter.svelte`, `v1.2.0:apps/desktop/src/renderer/src/legacy/ui/library.ts`, `v1.2.0:apps/desktop/src/renderer/src/library/LibraryScreen.svelte`, `v1.2.0:apps/desktop/src/renderer/src/layout/install.ts`.
@@ -1018,8 +1018,8 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | Case | Rebased expected result / variant | Tag source or existing contract |
 |---|---|---|
 | A488 | Agent media: List/import/replace/manage assets directly with durable verification, locks, normal Undo and explicit rollback limits. | `v1.2.0:apps/desktop/src/renderer/src/panels/AgentPanel.svelte`, `v1.2.0:apps/desktop/src/renderer/src/panels/agent/Composer.svelte`, `v1.2.0:apps/desktop/src/renderer/src/shell/AgentLauncher.svelte` |
-| A500 | MCP &#96;import_media_to_timeline&#96;: Import a host-local video, audio, image or model file through Powermove's media importer. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L12` |
-| A506 | MCP &#96;save_project&#96;: Save the current composition as an editable .pmv using Powermove's project packer, including its media. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L59` |
+| A500 | MCP &#96;import_media_to_timeline&#96;: Import a host-local video, audio, image or model file through goStudio's media importer. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L12` |
+| A506 | MCP &#96;save_project&#96;: Save the current composition as an editable .gsv using goStudio's project packer, including its media. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L59` |
 | A513 | MCP &#96;list_media&#96;: List project media with stable asset IDs, missing/failed/loading/cloud status, durable storage status, original source paths, fingerprints, folders and layer references (including locks and nested compositions). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L87` |
 | A514 | MCP &#96;replace_media&#96;: Replace or relink one existing media asset from an absolute local file path. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L92` |
 | A516 | MCP &#96;manage_media&#96;: Manage project media with normal editor Undo: rename one asset, move assetIds to folderId (null = root), delete assets, create_folder/rename_folder/delete_folder, or move_folder with folderId and parentId (null = root). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L102` |
@@ -1050,9 +1050,9 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A388 | Acceptance workspace-import: Settings workspace transfer creates, loads and arranges an original extension without editing the project. | `v1.2.0:apps/desktop/e2e/workspace-import.spec.ts:L8` |
 | A389 | Acceptance workspace-import: Settings transfer from home keeps the request ready while the agent needs sign-in. | `v1.2.0:apps/desktop/e2e/workspace-import.spec.ts:L127` |
 | A390 | Acceptance workspace-import: Settings transfer stays retryable when the handoff is unavailable or fails. | `v1.2.0:apps/desktop/e2e/workspace-import.spec.ts:L146` |
-| A519 | MCP &#96;set_panel_layout&#96;: Save and activate a NEW named Powermove workspace with ordered panels in left, center, right and bottom docks. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L117` |
-| A520 | MCP &#96;get_panel_layout&#96;: Read the live Powermove dock and panel layout, including registered panel ids and titles. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L125` |
-| A522 | MCP &#96;open_panel&#96;: Open or expand a registered Powermove panel, restoring its saved position. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L135` |
+| A519 | MCP &#96;set_panel_layout&#96;: Save and activate a NEW named goStudio workspace with ordered panels in left, center, right and bottom docks. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L117` |
+| A520 | MCP &#96;get_panel_layout&#96;: Read the live goStudio dock and panel layout, including registered panel ids and titles. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L125` |
+| A522 | MCP &#96;open_panel&#96;: Open or expand a registered goStudio panel, restoring its saved position. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L135` |
 | A523 | MCP &#96;get_panel_state&#96;: Read visible panel text and semantic controls with fresh refs, labels, values and select options. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L140` |
 | A524 | MCP &#96;interact_panel&#96;: Use an observed panel control: click a button, fill a text field, select an option, or press a supported key. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L145` |
 | A526 | MCP &#96;computer_use_panel&#96;: Send real Chromium mouse, drag, wheel or keyboard input to an observed panel, including custom canvases, sliders and outline drawing. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L155` |
@@ -1074,13 +1074,13 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 
 | Case | Rebased expected result / variant | Tag source or existing contract |
 |---|---|---|
-| A489 | External MCP entry: --powermove-mcp runs fixed app-owned stdio entry without Electron RunAsNode or caller-supplied scripts. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
+| A489 | External MCP entry: --gostudio-mcp runs fixed app-owned stdio entry without Electron RunAsNode or caller-supplied scripts. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
 | A490 | External MCP discovery: Use loopback authenticated bridge and private connection descriptor; never place discovery credential in client configuration. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
 | A491 | External MCP sessions: Pin one project/session per connection; require finish before changing projects and drain children on close. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
 | A492 | External MCP finish: commit:true retains normal Undo edits; false/disconnect attempts guarded rollback, while published extensions/exported files remain. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
 | A493 | Hidden host: Allow headless editor and media imports without file pickers; tools requiring pixels still need render capability. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
-| A494 | MCP tool union: Expose EXTERNAL_MCP_TOOLS plus POWERMOVE_AGENT_TOOLS including orchestration tools; capabilities can depend on host configuration. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
-| A495 | MCP &#96;list_projects&#96;: List saved projects and the current project in this Powermove host. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L7` |
+| A494 | MCP tool union: Expose EXTERNAL_MCP_TOOLS plus GOSTUDIO_AGENT_TOOLS including orchestration tools; capabilities can depend on host configuration. | `v1.2.0:apps/desktop/src/main/agent-tools/external-entry.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-server.ts`, `v1.2.0:apps/desktop/src/main/agent-tools/external-session.ts` |
+| A495 | MCP &#96;list_projects&#96;: List saved projects and the current project in this goStudio host. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L7` |
 | A496 | MCP &#96;create_project&#96;: Create and open a new empty video project without a dialog. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L8` |
 | A497 | MCP &#96;open_project&#96;: Open a saved project by ID from list_projects. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L9` |
 | A498 | MCP &#96;start_session&#96;: Start a project or app tool session, pinned to the currently open project. | `v1.2.0:apps/desktop/src/main/agent-tools/external-spec.ts:L10` |
@@ -1092,7 +1092,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A529 | MCP &#96;apply_commands&#96;: simplify_keyframes {scope:project\|layers\|properties, targets?:layerIds, properties?:[{layerId,path}]} removes only verified redundant keys, returns before/after counts, and keeps locked layers and expressions. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L177` |
 | A530 | MCP &#96;edit_video&#96;: Edit real video/audio timeline clips. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L194` |
 | A531 | MCP &#96;rollback_changes&#96;: Roll back every live composition edit made by this agent run, without touching earlier project work. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L214` |
-| A533 | MCP &#96;stage_fork_rebase&#96;: Stage a stale user fork for a three-way rebase onto the built-in version shipped by this Powermove app. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L224` |
+| A533 | MCP &#96;stage_fork_rebase&#96;: Stage a stale user fork for a three-way rebase onto the built-in version shipped by this goStudio app. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L224` |
 | A616 | Acceptance agent-tool-runtime: The app-owned MCP entrypoint lists live tools without Electron Node mode. | `v1.2.0:apps/desktop/e2e/agent-tool-runtime.spec.ts:L7` |
 
 ### W034 — Use the existing browser-host/CLI workflows
@@ -1107,10 +1107,10 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 
 | Case | Rebased expected result / variant | Tag source or existing contract |
 |---|---|---|
-| A559 | CLI serve: Run browser-accessible host; default port 4747, bind 0.0.0.0, profile ~/.powermove and exports ~/Powermove. | `v1.2.0:apps/desktop/src/server/cli.ts` |
+| A559 | CLI serve: Run browser-accessible host; default port 4747, bind 0.0.0.0, profile ~/.gostudio and exports ~/goStudio. | `v1.2.0:apps/desktop/src/server/cli.ts` |
 | A560 | CLI lifecycle: install registers user launchd/systemd service, reinstall updates, status reports address, logs reads logs and uninstall removes service. | `v1.2.0:apps/desktop/src/server/cli.ts` |
 | A561 | CLI options: Support --port, --host, --user-data, --exports, --token and --http; default HTTPS self-signed with remembered access token. | `v1.2.0:apps/desktop/src/server/cli.ts` |
-| A562 | CLI MCP: mcp-install-browser prepares hidden browser; mcp runs stdio hidden host with ~/.powermove-headless default; --connect targets existing profile. | `v1.2.0:apps/desktop/src/server/cli.ts` |
+| A562 | CLI MCP: mcp-install-browser prepares hidden browser; mcp runs stdio hidden host with ~/.gostudio-headless default; --connect targets existing profile. | `v1.2.0:apps/desktop/src/server/cli.ts` |
 | A563 | Remote reconnect: Reconnect interrupted browser sessions, replay pending edits and resume agent streams. | `v1.2.0:apps/desktop/src/server/cli.ts` |
 | A564 | Remote documents: Host owns shared document/media/fonts, devices keep their own Undo, and host agent runs continue after browser closes. | `v1.2.0:apps/desktop/src/server/cli.ts` |
 | A565 | Remote exports: Write on host and download to browser; source/npx update paths may present a manual command. | `v1.2.0:apps/desktop/src/server/cli.ts` |
@@ -1144,7 +1144,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 
 | Case | Rebased expected result / variant | Tag source or existing contract |
 |---|---|---|
-| A540 | MCP &#96;store_search&#96;: Search the Powermove Store for published extensions (effects, transitions, panels, themes, commands, layers, tools). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L288` |
+| A540 | MCP &#96;store_search&#96;: Search the goStudio Store for published extensions (effects, transitions, panels, themes, commands, layers, tools). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L288` |
 | A541 | MCP &#96;store_extension&#96;: Read a Store extension's detail by handle and slug: description, declared permissions, verified publisher, install count, and its full release history (each with a releaseId and version). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L298` |
 | A542 | MCP &#96;store_source&#96;: Read a published release's source before installing it. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L303` |
 | A543 | MCP &#96;store_library&#96;: List the store extensions installed on this Mac: local id, name, version, permissions, whether enabled, any available update, and whether each is yours to publish. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L308` |
@@ -1152,7 +1152,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A545 | MCP &#96;store_update&#96;: Update an installed store extension to its latest release. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L318` |
 | A546 | MCP &#96;store_uninstall&#96;: Remove an installed store extension by its local id (from store_library). | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L323` |
 | A547 | MCP &#96;store_publish_prepare&#96;: Dry-run a publish of a local extension without publishing: returns the coordinate, suggested version, tree hash, file count/size, whether it is a first publish, and any blocking or waivable secret/permission findings. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L328` |
-| A548 | MCP &#96;store_publish&#96;: Publish a local extension to the Powermove Store. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L333` |
+| A548 | MCP &#96;store_publish&#96;: Publish a local extension to the goStudio Store. | `v1.2.0:apps/desktop/src/main/agent-tools/spec.ts:L333` |
 | A635 | Store browse: Browse/search extension catalog with artwork fallback and extension detail disclosures. | `v1.2.0:apps/desktop/src/renderer/src/cloud/account.ts`, `v1.2.0:apps/desktop/src/main/cloud/auth.ts`, `v1.2.0:apps/desktop/src/renderer/src/store/StoreScreen.svelte`, `v1.2.0:apps/desktop/src/renderer/src/store/PublishSheet.svelte` |
 | A636 | Store installation: Install/update extensions with declared permission/trust review; optionally remember installed list on account. | `v1.2.0:apps/desktop/src/renderer/src/cloud/account.ts`, `v1.2.0:apps/desktop/src/main/cloud/auth.ts`, `v1.2.0:apps/desktop/src/renderer/src/store/StoreScreen.svelte`, `v1.2.0:apps/desktop/src/renderer/src/store/PublishSheet.svelte` |
 | A637 | Store publication: Select extension and show full publish panel through preparation, icon crop, metadata, cancellation and reopening. | `v1.2.0:apps/desktop/src/renderer/src/cloud/account.ts`, `v1.2.0:apps/desktop/src/main/cloud/auth.ts`, `v1.2.0:apps/desktop/src/renderer/src/store/StoreScreen.svelte`, `v1.2.0:apps/desktop/src/renderer/src/store/PublishSheet.svelte` |
@@ -1248,7 +1248,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 ### W040 — Run legacy extension APIs and contributions unchanged
 
 **Status:** EXISTS in shipped tag (with the scope/corrections stated below).
-**Preconditions:** Trusted and sandboxed apiVersion 1–3 fixtures exercising each public API member and legacy PM/service access.
+**Preconditions:** Trusted and sandboxed apiVersion 1–3 fixtures exercising each public API member and legacy GS/service access.
 **Steps:** Register/run/dispose each original API; read after write; observe identities/events/errors; mutate through history/edit/workspace; replace service/provider; render/snapshot in sync and async calls.
 **Expected:** Frozen behavioral traces match calls/returns/identities/undo/errors. Authored geometry, text, timing, colors, shader coordinates and extension drawing remain correct. No silent compatibility exception.
 **Exact registered keymap entries:** None assigned; use the listed menu/pointer/API route and the local-key table in w1-keymap.md.
@@ -1294,14 +1294,14 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | A691 | EventsAPI: Preserve extension-facing contract: &#96;on&#96;, &#96;emit&#96;. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A692 | ExtensionsAPI: Preserve extension-facing contract: &#96;list&#96;, &#96;fork&#96;, &#96;setEnabled&#96;, &#96;remove&#96;, &#96;reload&#96;, &#96;reveal&#96;, &#96;requestFix&#96;, &#96;rebase&#96;, &#96;setUp&#96;. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A693 | VarsAPI: Preserve extension-facing contract: &#96;get&#96;, &#96;has&#96;, &#96;keys&#96;. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
-| A694 | HostAPI: Preserve extension-facing contract: &#96;pm&#96;, &#96;state&#96;, &#96;mount&#96;, &#96;haptic&#96;. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
+| A694 | HostAPI: Preserve extension-facing contract: &#96;gs&#96;, &#96;state&#96;, &#96;mount&#96;, &#96;haptic&#96;. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A695 | Contribution locations: titlebar:right, panel:context, layer:context, timeline:context and viewer:context accept synchronous or asynchronous menu contributions. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A696 | Inspector contribution: Register conditional sections after content/transform/effects with build and disposal lifecycle. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A697 | Panel metadata includes component/build/header, size/min, flush/noscroll/headless, move-handle/slot, icon/library metadata; fitContent is post-tag. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A698 | Status contribution: Register left/right computed text items with title and click handler. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A699 | Svelte compatibility: Retain Svelte 5 component mount/reactivity and DOM build contracts; a Rust-only reimplementation cannot execute third-party panels without a compatibility runtime. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | A700 | Services and hooks: Preserve owned service override registry and typed event subscriptions/emits; sandbox custom events are namespaced. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
-| A701 | Trusted host bridge: Existing trusted built-ins/forks can access host.pm, state, Svelte mount and alignment haptics; compatibility includes these escape hatches. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
+| A701 | Trusted host bridge: Existing trusted built-ins/forks can access host.gs, state, Svelte mount and alignment haptics; compatibility includes these escape hatches. | `v1.2.0:apps/desktop/src/renderer/src/kernel/api.ts` |
 | B084 | index contract: Reattaches the renderer canvas after a module update with a new service facade. | `v1.2.0:apps/desktop/src/extensions/viewer/index.test.ts:L81` |
 | B085 | index contract: Does not repeat hover hit testing while a viewer drag owns the cursor. | `v1.2.0:apps/desktop/src/extensions/viewer/index.test.ts:L234` |
 | B086 | index contract: Keeps the original WebGL host when a panel rebuild attempts to attach a second stage. | `v1.2.0:apps/desktop/src/extensions/viewer/index.test.ts:L250` |
@@ -1711,7 +1711,7 @@ All 396 legacy spec replacements remain blocked. See [acceptance.md](acceptance.
 | B243 | markers contract: Resolves a marker when its menu runs, including legacy markers without IDs. | `v1.2.0:apps/desktop/src/extensions/timeline/markers.test.ts:L26` |
 | B244 | markers contract: Hits only visible ruler pins, leaving work-area handles and track interactions alone. | `v1.2.0:apps/desktop/src/extensions/timeline/markers.test.ts:L41` |
 | B245 | markers contract: Draws only visible pins and neutral guides, restoring the canvas state. | `v1.2.0:apps/desktop/src/extensions/timeline/markers.test.ts:L53` |
-| B246 | markers contract: Adds and removes through the real edit boundary, persists in .pmv, and restores Undo/Redo. | `v1.2.0:apps/desktop/src/extensions/timeline/markers.test.ts:L63` |
+| B246 | markers contract: Adds and removes through the real edit boundary, persists in .gsv, and restores Undo/Redo. | `v1.2.0:apps/desktop/src/extensions/timeline/markers.test.ts:L63` |
 
 ### W054 — Snap playhead, clips and selected keys without changing spacing
 
@@ -2648,7 +2648,7 @@ These rows are removed from the shipped acceptance cases. Preserve the claim and
 | A103 | Layer › New › Light: none displayed; dispatch 3d.add-light. | Layer > New submenu added after tag. | `main:apps/desktop/src/main/menu.ts` |
 | A104 | Layer › Release Pre-comp: none; dispatch releasePrecomp. | Release Pre-comp command/menu is new. | `main:apps/desktop/src/main/menu.ts` |
 | A105 | Edit › Delete: none displayed; dispatch contextDelete. | Native Edit > Delete entry/contextDelete is new. | `main:apps/desktop/src/main/menu.ts` |
-| A111 | Help › Powermove Help: none; open https://trypowermove.com; Help role supplies system menu search. | Native Help menu/search entry is new. | `main:apps/desktop/src/main/menu.ts` |
+| A111 | Help › goStudio Help: none; open https://gostudio.goml.io; Help role supplies system menu search. | Native Help menu/search entry is new. | `main:apps/desktop/src/main/menu.ts` |
 | A116 | Panel menu eligibility: Exclude headless/viewer tabs, toolbar, library:false and popped-out panels from Add Panel as Tab; hide Close Panel for viewer and show Close Others only for groups. | Panel tab-adding/close-others eligibility is new. | `main:apps/desktop/src/renderer/src/layout/menu.ts` |
 | A118 | Project title menu: List checked open projects, New Project (⌥⌘N), All Projects… (⌘P), Rename Project… (F2), Move to New Window, Close Project (⌘W), Close Other Projects. | Single centered project title menu replaces per-project tabs. | `main:apps/desktop/src/renderer/src/shell/Titlebar.svelte` |
 | A119 | Title menu availability: Disable rename while opening; Move to New Window and Close Other Projects require at least two open projects. | New centered title-menu predicates. | `main:apps/desktop/src/renderer/src/shell/Titlebar.svelte` |
@@ -2681,7 +2681,7 @@ These rows are removed from the shipped acceptance cases. Preserve the claim and
 |---|---|
 | A084 | Pre-compose is in the Composition menu at the tag; later main adds Layer menu. |
 | A091 | No explicit Show All/unhide row exists in tag menu; do not invent a shipped entry. |
-| A114 | Tag top-level menu order is Powermove, File, Edit, Composition, View, Window. Layer and Help are later. |
+| A114 | Tag top-level menu order is goStudio, File, Edit, Composition, View, Window. Layer and Help are later. |
 | A115 | Shipped panel menu offers Pop out to window, Close panel except viewer, and extension contributions; maximize, add-as-tab and close-others are later. |
 | A133 | Duplicate, Group layers, Ungroup layers for groups, Pre-compose exist; Rename and Release Pre-comp rows are later. |
 | A135 | Parent… menu offers None and valid noncyclic candidates; main renames it Link Layers. This is transform parenting, not linked audio/video. |

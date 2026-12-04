@@ -1,8 +1,8 @@
 //! The v1–3 extension runtime: discovery, native compilation, the V8 realm and
 //! its production kernel channel. `CompatRunner` wraps the same realm around a
 //! disposable project for tests and the comparison harness.
-use pm_kernel::{KernelActor, KernelConfig, OpenSource};
-use pm_runtime_v8::*;
+use gs_kernel::{KernelActor, KernelConfig, OpenSource};
+use gs_runtime_v8::*;
 use serde_json::{Value, json};
 use std::{
     path::Path,
@@ -45,7 +45,7 @@ pub fn page_bundle(dark: bool, _increase_contrast: bool, _reduce_transparency: b
     )
 }
 
-/// The font families this Mac has, as `PM.Fonts.system` lists them (main's
+/// The font families this Mac has, as `GS.Fonts.system` lists them (main's
 /// `setSystemFamilies` list): CoreText's names without the hidden `.` ones.
 #[cfg(target_os = "macos")]
 pub(crate) fn font_families() -> Vec<String> {
@@ -174,16 +174,16 @@ pub struct FrameRequest<'a> {
     /// The project the asking realm holds (an export realm's frozen one, a
     /// window realm's last received): the frame is of it, so the realm can
     /// answer its overrides while it waits (`None`: the kernel's project now).
-    pub published: Option<Arc<pm_kernel::Published>>,
+    pub published: Option<Arc<gs_kernel::Published>>,
 }
-/// A layer's base raster (`render.raster`, today's `PM.raster` before any
+/// A layer's base raster (`render.raster`, today's `GS.raster` before any
 /// override): the layer by id, or the object an override passed.
 #[derive(Clone)]
 pub struct BaseRasterRequest {
-    pub document: Arc<pm_model::Document>,
+    pub document: Arc<gs_model::Document>,
     pub composition: String,
     pub layer: String,
-    pub content: Option<pm_model::Value>,
+    pub content: Option<gs_model::Value>,
     pub seconds: f64,
     pub scale: f64,
     /// Today's preview crop window `[x, y, w, h]` in raster pixels.
@@ -302,7 +302,7 @@ impl CompatRunner {
     pub fn with_prelude(initial: &Value, prelude: &str) -> Result<Self> {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&initial["document"].to_string())
+        let document = gs_model::json::parse(&initial["document"].to_string())
             .map_err(|_| Error::Invalid("initial document"))?;
         kernel
             .open(PROJECT, OpenSource::Untitled(document))
@@ -314,7 +314,7 @@ impl CompatRunner {
                 kernel,
                 PROJECT,
                 PROJECT,
-                pm_kernel::Writer {
+                gs_kernel::Writer {
                     realm: COMPAT_REALM,
                     generation: 1,
                 },
@@ -379,7 +379,7 @@ impl CompatRunner {
     }
     /// Called by the worker after flushing DOM and before queueing presentation.
     /// Immutable native resources are separate from the DOM JSON stream.
-    pub fn canvas_frames(&self) -> Result<Vec<pm_compat_host::CanvasFrame>> {
+    pub fn canvas_frames(&self) -> Result<Vec<gs_compat_host::CanvasFrame>> {
         self.eval("__compat.flushCanvases?.()")?;
         self.host.canvas_frames()
     }
@@ -418,19 +418,19 @@ mod tests {
         let runner = runner();
         assert_eq!(
             runner
-                .json("(()=>{PM.setTime(1.25);return [PM.time,PM.playing,PM.hist.canUndo()]})()")
+                .json("(()=>{GS.setTime(1.25);return [GS.time,GS.playing,GS.hist.canUndo()]})()")
                 .unwrap(),
             json!([1.2666666666666666, false, false])
         );
         assert_eq!(
             runner
-                .json("(()=>{PM.setTime(.123,{raw:true});PM.setTime(NaN);return PM.time})()")
+                .json("(()=>{GS.setTime(.123,{raw:true});GS.setTime(NaN);return GS.time})()")
                 .unwrap(),
             json!(0.123)
         );
         assert_eq!(
             runner
-                .json("(()=>{PM.step(-100);return PM.time})()")
+                .json("(()=>{GS.step(-100);return GS.time})()")
                 .unwrap(),
             json!(0)
         );
@@ -452,7 +452,7 @@ mod tests {
         let runner = runner();
         assert_eq!(
             runner
-                .json("[typeof process,typeof require,typeof PowermoveCompat.CompatRealm]")
+                .json("[typeof process,typeof require,typeof GoStudioCompat.CompatRealm]")
                 .unwrap(),
             json!(["undefined", "undefined", "function"])
         );
@@ -514,7 +514,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(result["ok"], true);
-        assert_eq!(runner.json("PM.hist.busy()").unwrap(), true);
+        assert_eq!(runner.json("GS.hist.busy()").unwrap(), true);
         assert!(
             runner.diagnostics()["missing"]
                 .as_array()
@@ -525,21 +525,21 @@ mod tests {
     #[test]
     fn native_kernel_history_round_trip_and_external_closures() {
         let runner = runner();
-        let value=runner.json("(()=>{const before=PM.proj.name;const result=__compat.realm.history.do('Synthetic',()=>{PM.proj.name='Edited';return 7});const edited=PM.proj.name;const undo=PM.hist.undo();const restored=PM.proj.name;const redo=PM.hist.redo();return [result,edited,undo,restored===before,redo,PM.proj.name]})()").unwrap();
+        let value=runner.json("(()=>{const before=GS.proj.name;const result=__compat.realm.history.do('Synthetic',()=>{GS.proj.name='Edited';return 7});const edited=GS.proj.name;const undo=GS.hist.undo();const restored=GS.proj.name;const redo=GS.hist.redo();return [result,edited,undo,restored===before,redo,GS.proj.name]})()").unwrap();
         assert_eq!(value, json!([7, "Edited", true, true, true, "Edited"]));
-        assert_eq!(runner.json("(()=>{let count=0;__compat.realm.history.external('Synthetic closure',()=>count--,()=>count++);return [PM.hist.undo(),count,PM.hist.redo(),count]})()").unwrap(),json!([true,-1,true,0]));
+        assert_eq!(runner.json("(()=>{let count=0;__compat.realm.history.external('Synthetic closure',()=>count--,()=>count++);return [GS.hist.undo(),count,GS.hist.redo(),count]})()").unwrap(),json!([true,-1,true,0]));
     }
     #[test]
     fn native_kernel_publication_exposes_the_legacy_open_composition() {
         let runner = runner();
-        assert_eq!(runner.json("PM.proj").unwrap(), initial()["document"]);
-        let result=runner.json("(()=>{__compat.realm.history.do('Synthetic marker',()=>PM.proj.markers.push({id:'synthetic-marker',t:0,name:'Synthetic'}));const count=PM.proj.markers.length;PM.hist.undo();return [count,PM.proj.markers.length,PM.proj.w,PM.proj.compId]})()").unwrap();
+        assert_eq!(runner.json("GS.proj").unwrap(), initial()["document"]);
+        let result=runner.json("(()=>{__compat.realm.history.do('Synthetic marker',()=>GS.proj.markers.push({id:'synthetic-marker',t:0,name:'Synthetic'}));const count=GS.proj.markers.length;GS.hist.undo();return [count,GS.proj.markers.length,GS.proj.w,GS.proj.compId]})()").unwrap();
         assert_eq!(result, json!([1, 0, 320, "synthetic-comp"]));
     }
     #[test]
     fn missing_kernel_method_is_acknowledged_without_poisoning_the_channel() {
         let runner = runner();
-        assert_eq!(runner.json("(()=>{try{__compat.realm.channel.call('synthetic.unavailable')}catch{}return [__compat.realm.channel.pending,PM.hist.canUndo()]})()").unwrap(),json!([false,false]));
+        assert_eq!(runner.json("(()=>{try{__compat.realm.channel.call('synthetic.unavailable')}catch{}return [__compat.realm.channel.pending,GS.hist.canUndo()]})()").unwrap(),json!([false,false]));
     }
     #[test]
     fn recorder_pixels_are_native_and_source_versions_survive_disposal() {
@@ -597,7 +597,7 @@ mod tests {
         let id = runner
             .json(
                 "(()=>{const d=__compat.dom.document;const root=d.createElement('section');
-                 root.setAttribute('data-pm-contribution','anchor-point');
+                 root.setAttribute('data-gs-contribution','anchor-point');
                  const title=d.createElement('h2');title.textContent='Anchor Point';
                  const button=d.createElement('button');button.textContent='Reset';
                  button.addEventListener('click',()=>{globalThis.clicked=(globalThis.clicked||0)+1});
@@ -926,7 +926,7 @@ mod tests {
         );
     }
     /// `<video>` as extensions read clips (rotoscoping): an asset's file (as
-    /// `PM.MediaStore.get` holds it) or downloaded bytes open natively; its
+    /// `GS.MediaStore.get` holds it) or downloaded bytes open natively; its
     /// duration and size are known, a seek lands on that time's frame, and
     /// `drawImage` draws it.
     #[test]
@@ -1213,7 +1213,7 @@ mod tests {
             .unwrap();
         assert_eq!(*producing.lock().unwrap(), vec![(true, 2)]);
         runner
-            .eval("__compat.realm.PM.proj.layers.push({id:'t1',type:'text',name:'T1',d:{text:'a'}},{id:'t2',type:'text',name:'T2',d:{text:'b'}})")
+            .eval("__compat.realm.GS.proj.layers.push({id:'t1',type:'text',name:'T1',d:{text:'a'}},{id:'t2',type:'text',name:'T2',d:{text:'b'}})")
             .unwrap();
         runner
             .eval("__compat.answerRasters(7,[{composition:'synthetic-comp',layer:'t1',seconds:0,scale:1},{composition:'synthetic-comp',layer:'t2',seconds:0,scale:1}])")
@@ -1240,14 +1240,14 @@ mod tests {
             vec![json!(["t1", "synthetic-comp", false, false])]
         );
         runner.eval("dropRaster()").unwrap();
-        // An extension that replaces PM.raster itself (variable-font-anchor) counts
+        // An extension that replaces GS.raster itself (variable-font-anchor) counts
         // too; each change is a new generation of wrappers.
         runner
             .eval(
-                "const PM=__compat.realm.PM;globalThis.kept=PM.raster;PM.raster=(...a)=>kept(...a)",
+                "const GS=__compat.realm.GS;globalThis.kept=GS.raster;GS.raster=(...a)=>kept(...a)",
             )
             .unwrap();
-        runner.eval("__compat.realm.PM.raster=kept").unwrap();
+        runner.eval("__compat.realm.GS.raster=kept").unwrap();
         assert_eq!(
             *producing.lock().unwrap(),
             vec![(true, 2), (false, 3), (true, 4), (false, 5)]
@@ -1276,8 +1276,8 @@ mod tests {
             )
             .unwrap();
         runner
-            .eval("for(const id of ['same','replaced','later','painted','moved','spread','gone','throws','odd'])__compat.realm.PM.proj.layers.push({id,type:'text',name:id,d:{text:id}});
-                   __compat.realm.PM.proj.comps.inner={id:'inner',name:'Inner',w:100,h:100,fps:30,dur:1,layers:[{id:'nested',type:'text',name:'n',d:{text:'n'}}]}")
+            .eval("for(const id of ['same','replaced','later','painted','moved','spread','gone','throws','odd'])__compat.realm.GS.proj.layers.push({id,type:'text',name:id,d:{text:id}});
+                   __compat.realm.GS.proj.comps.inner={id:'inner',name:'Inner',w:100,h:100,fps:30,dur:1,layers:[{id:'nested',type:'text',name:'n',d:{text:'n'}}]}")
             .unwrap();
         runner
             .eval("const ask=(layer,crop)=>({composition:'synthetic-comp',layer,seconds:0,scale:1,crop});
@@ -1329,12 +1329,12 @@ mod tests {
                 &manifest,
                 "export default function activate(api){const base=api.services.get('raster');
                  api.services.register('raster',(L,s,T,up,crop)=>{
-                   if(L.id==='adder')globalThis.__compat.realm.PM.proj.layers.push({id:'late',type:'text',name:'late',d:{text:'first'}});
+                   if(L.id==='adder')globalThis.__compat.realm.GS.proj.layers.push({id:'late',type:'text',name:'late',d:{text:'first'}});
                    return L.d.text==='first'?null:base(L,s,T,up,crop);});}",
             )
             .unwrap();
         runner
-            .eval("const P=__compat.realm.PM.proj;
+            .eval("const P=__compat.realm.GS.proj;
                    P.layers.push({id:'dup',type:'text',name:'top',d:{text:'top'}},{id:'adder',type:'text',name:'a',d:{text:'a'}},{id:'dup',type:'text',name:'second',d:{text:'first'}});
                    P.comps.inner={id:'inner',name:'Inner',w:100,h:100,fps:30,dur:1,layers:[{id:'dup',type:'text',name:'n',d:{text:'first'}}]}")
             .unwrap();
@@ -1383,7 +1383,7 @@ mod tests {
             )
             .unwrap();
         runner
-            .eval("for(const id of ['dropped','measured','read','forwarded'])__compat.realm.PM.proj.layers.push({id,type:'text',name:id,d:{}})")
+            .eval("for(const id of ['dropped','measured','read','forwarded'])__compat.realm.GS.proj.layers.push({id,type:'text',name:id,d:{}})")
             .unwrap();
         runner
             .eval("const ask=(layer,crop)=>({composition:'synthetic-comp',layer,seconds:0,scale:1,crop});
@@ -1418,7 +1418,7 @@ mod tests {
             )
             .unwrap();
         runner
-            .eval("__compat.realm.PM.proj.layers.push({id:'resized',type:'text',name:'Title',d:{}});
+            .eval("__compat.realm.GS.proj.layers.push({id:'resized',type:'text',name:'Title',d:{}});
                    __compat.answerRasters(1,[{composition:'synthetic-comp',layer:'resized',seconds:0,scale:1,
                                                crop:{x:0,y:0,width:1,height:1}}]);")
             .unwrap();
@@ -1494,7 +1494,7 @@ mod tests {
             )
             .unwrap();
         runner
-            .eval("for(const id of ['a','b'])__compat.realm.PM.proj.layers.push({id,type:'shape',name:id,d:{}})")
+            .eval("for(const id of ['a','b'])__compat.realm.GS.proj.layers.push({id,type:'shape',name:id,d:{}})")
             .unwrap();
         runner
             .eval("const crop={x:0,y:0,width:1,height:1};
@@ -1520,7 +1520,7 @@ mod tests {
             )
             .unwrap();
         runner
-            .eval("__compat.realm.PM.proj.layers.push({id:'a',type:'shape',name:'a',d:{}});
+            .eval("__compat.realm.GS.proj.layers.push({id:'a',type:'shape',name:'a',d:{}});
                    const realm=__compat.realm,flush=realm.flush.bind(realm);
                    realm.flush=()=>{flush();const b=globalThis.saved;if(b&&!globalThis.drawn){globalThis.drawn=true;const x=b.cv.getContext('2d');x.fillStyle='#00ff00';x.fillRect(0,0,1,1)}};")
             .unwrap();
@@ -1566,7 +1566,7 @@ mod tests {
             .unwrap();
         runner
             .eval(
-                "__compat.realm.PM.proj.layers.push({id:'t1',type:'text',name:'T1',d:{text:'a'}})",
+                "__compat.realm.GS.proj.layers.push({id:'t1',type:'text',name:'T1',d:{text:'a'}})",
             )
             .unwrap();
         // The capture's renderer (an export child, in the app) needs t1 drawn
@@ -1593,7 +1593,7 @@ mod tests {
             Ok(png)
         })));
         let frame = runner
-            .json("(()=>{const c=PM.renderFrameTo(0,1,1);return [...c.getContext('2d').getImageData(0,0,1,1).data]})()")
+            .json("(()=>{const c=GS.renderFrameTo(0,1,1);return [...c.getContext('2d').getImageData(0,0,1,1).data]})()")
             .unwrap();
         assert_eq!(frame, json!([0, 0, 255, 255]));
         let answered = answered.lock().unwrap();
@@ -1606,7 +1606,7 @@ mod tests {
     fn tool_and_viewer_services_follow_the_shell() {
         let runner = dom_runner();
         let value = runner
-            .json("(()=>{const s=__compat.realm.services;const t=s.get('tool'),v=s.get('viewer');let heard=null;__compat.realm.PM.bus.on('tool',x=>heard=x);
+            .json("(()=>{const s=__compat.realm.services;const t=s.get('tool'),v=s.get('viewer');let heard=null;__compat.realm.GS.bus.on('tool',x=>heard=x);
                 const before=[t.tool,v.zoom,v.fit,v.stage.id];__compat.shellState({tool:'hand'});__compat.shellState({zoom:2,fit:false,pan:[3,4]});
                 const shell=[t.tool,heard,v.zoom,v.fit,v.pan];
                 // As main: setZoom leaves fit, clamped, at once; setTool reads back at once.
@@ -1697,7 +1697,7 @@ mod tests {
                 __compat.shellState({timeline:{graph:true,pps:50,scrollT:1,scrollY:0,keySelectionActive:true,rect:[10,500,600,200],ruler:24,column:200,rows:[['a',524,550]]}});
                 const read=[t.graph,t.pps,t.scrollT,t.keySelectionActive,t.cv,redraws];
                 t.pps=1e6;t.scrollY=-5;const written=[t.pps,t.scrollY];
-                PM.setTime(.2);const early=[t.prevEdge(),t.nextEdge()];PM.setTime(1);const mid=[t.prevEdge(),t.nextEdge()];
+                GS.setTime(.2);const early=[t.prevEdge(),t.nextEdge()];GS.setTime(1);const mid=[t.prevEdge(),t.nextEdge()];
                 const hits=[t.layerAtPoint(100,530)?.id,t.layerAtPoint(100,505),t.layerAtPoint(5,530),t.layerAtPoint(100,560)];
                 return [read,written,early,mid,hits,typeof t.frameView,typeof t.reveal]})()"#)
             .unwrap();
@@ -1734,12 +1734,12 @@ mod tests {
                 ("paste", 4) => json!({"reason": "select"}),
                 ("paste", _) => {
                     // The app pastes through the kernel; the realm hears it now.
-                    let rename = pm_kernel::Call::Transact {
+                    let rename = gs_kernel::Call::Transact {
                         label: Some("Paste Effects".into()),
-                        body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Layer(
-                            pm_kernel::LayerCommand::Set {
+                        body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Layer(
+                            gs_kernel::LayerCommand::Set {
                                 layer_id: "sh".into(),
-                                patch: pm_kernel::commands::layers::LayerPatch {
+                                patch: gs_kernel::commands::layers::LayerPatch {
                                     name: Some("Pasted".into()),
                                     ..Default::default()
                                 },
@@ -1750,7 +1750,7 @@ mod tests {
                     kernel
                         .call_blocking(
                             PROJECT,
-                            pm_kernel::Request::new(pm_kernel::Caller::native(), rename),
+                            gs_kernel::Request::new(gs_kernel::Caller::native(), rename),
                         )
                         .map_err(|e| e.to_string())?;
                     json!({"pasted": 2})
@@ -1764,8 +1764,8 @@ mod tests {
         let value = runner
             .json(r#"(()=>{const api=__compat.realm.extension('probe',3).api;const h=api.services.get('shaderHooks'),i=api.services.get('inspector');
                 api.edit.apply([{type:'add_layer',id:'sh',layerType:'shader',from:0,duration:2}]);
-                const before=Object.keys(PM.L('sh').d.uniforms).sort();
-                api.history.do('Code',()=>{const L=PM.L('sh');L.d.code='uniform float uGain; // @param 2 0 4\nuniform vec3 uTint; // @param #ff0000\nvoid main(){}';h.syncShaderUniforms(L);});
+                const before=Object.keys(GS.L('sh').d.uniforms).sort();
+                api.history.do('Code',()=>{const L=GS.L('sh');L.d.code='uniform float uGain; // @param 2 0 4\nuniform vec3 uTint; // @param #ff0000\nvoid main(){}';h.syncShaderUniforms(L);});
                 const L=api.model.layer('sh');const after=Object.keys(L.d.uniforms).sort();
                 const clip=[i.copySelectedEffects(),i.copySelectedEffects(),i.pasteCopiedEffects(),i.pasteCopiedEffects(),i.pasteCopiedEffects(),api.model.layer('sh').name,i.clearEffectClipboard()];
                 return [before,after,L.d.uniforms.uGain.v,L.d.uniforms.uTint.v,i===api.services.get('inspector'),i.body,i.syncs.length,typeof i.refresh,clip]})()"#)
@@ -1824,7 +1824,7 @@ mod tests {
             .json(r#"(()=>{const api=__compat.realm.extension('probe',3).api;const gl=api.render.gl;
                 const canvas=document.createElement('canvas');canvas.width=4;canvas.height=2;
                 const px=(x)=>[...canvas.getContext('2d').getImageData(x,0,1,1).data];
-                const bound=[gl.init({}),gl.init(canvas),PM.GL.canvas===canvas,px(0),px(3)];
+                const bound=[gl.init({}),gl.init(canvas),GS.GL.canvas===canvas,px(0),px(3)];
                 const resized=[gl.resize(4,2),gl.resize(8,2),canvas.width];
                 let heard=null;api.events.on('frame:rendered',()=>{heard=px(7)});
                 const v=__compat.realm.revision;__compat.presented({time:0,version:v,quality:1});
@@ -1885,12 +1885,12 @@ mod tests {
     fn ui_modal_keeps_main_semantics_with_native_frame_data() {
         let runner = dom_runner();
         let value = runner
-            .json(r#"(async()=>{const PM=__compat.realm.PM;const ran=[];const input=document.createElement('input');
-                const m=PM.modal({title:'Curve',body:input,width:360,actions:[{label:'Stay',run:()=>{ran.push('stay');return false}},{label:'Done',pri:true,run:async()=>{ran.push('done')}}]});
-                const frame=JSON.parse(m.el.getAttribute('data-pm-modal-frame'));const open=()=>m.el.isConnected;
-                m.el.querySelector('[data-pm-modal-action="0"]').click();const afterStay=open();
-                m.el.querySelector('[data-pm-modal-action="1"]').click();await new Promise(r=>setTimeout(r,0));
-                let closes=0;const n=PM.modal({title:'Fixed',body:'Text',dismissible:false,onClose:()=>closes++});n.el.querySelector('[data-pm-modal-dismiss]').click();const fixed=n.el.isConnected;n.close();n.close();
+            .json(r#"(async()=>{const GS=__compat.realm.GS;const ran=[];const input=document.createElement('input');
+                const m=GS.modal({title:'Curve',body:input,width:360,actions:[{label:'Stay',run:()=>{ran.push('stay');return false}},{label:'Done',pri:true,run:async()=>{ran.push('done')}}]});
+                const frame=JSON.parse(m.el.getAttribute('data-gs-modal-frame'));const open=()=>m.el.isConnected;
+                m.el.querySelector('[data-gs-modal-action="0"]').click();const afterStay=open();
+                m.el.querySelector('[data-gs-modal-action="1"]').click();await new Promise(r=>setTimeout(r,0));
+                let closes=0;const n=GS.modal({title:'Fixed',body:'Text',dismissible:false,onClose:()=>closes++});n.el.querySelector('[data-gs-modal-dismiss]').click();const fixed=n.el.isConnected;n.close();n.close();
                 return [frame,m.body.contains(input),afterStay,open(),ran,fixed,n.el.isConnected,closes]})()"#)
             .unwrap();
         assert_eq!(
@@ -1924,15 +1924,15 @@ mod tests {
                 Ok(png)
             })));
         let frame = runner
-            .json("(()=>{const c=PM.renderFrameTo(1.5,4,2);const p=c.getContext('2d').getImageData(0,0,4,2).data;return [c.width,c.height,[p[0],p[1],p[2],p[3]]]})()")
+            .json("(()=>{const c=GS.renderFrameTo(1.5,4,2);const p=c.getContext('2d').getImageData(0,0,4,2).data;return [c.width,c.height,[p[0],p[1],p[2],p[3]]]})()")
             .unwrap();
         assert_eq!(frame, json!([4, 2, [0, 128, 255, 255]]));
         // Options reach the renderer; a target canvas receives the frame and is returned.
         let target = runner
-            .json("(()=>{const t=document.createElement('canvas');const r=PM.renderFrameTo(0,3,3,{mblur:false},t);return [r===t,t.width,t.height]})()")
+            .json("(()=>{const t=document.createElement('canvas');const r=GS.renderFrameTo(0,3,3,{mblur:false},t);return [r===t,t.width,t.height]})()")
             .unwrap();
         assert_eq!(target, json!([true, 3, 3]));
-        let snapshot = runner.json("PM.Export.snapshot(0, 96)").unwrap();
+        let snapshot = runner.json("GS.Export.snapshot(0, 96)").unwrap();
         assert!(
             snapshot
                 .as_str()
@@ -1961,12 +1961,12 @@ mod tests {
                 }
                 Err("Capture cancelled".into())
             })));
-        let mut ticket = runner.realm.eval("PM.renderFrameTo(0,2,2)").unwrap();
+        let mut ticket = runner.realm.eval("GS.renderFrameTo(0,2,2)").unwrap();
         thread::sleep(Duration::from_millis(50));
         runner.realm.stop(ticket.execution);
         let deadline = Instant::now() + Duration::from_secs(5);
         assert!(
-            pm_runtime_v8::wait_until(&mut ticket, deadline).is_some(),
+            gs_runtime_v8::wait_until(&mut ticket, deadline).is_some(),
             "the capture outlived Stop"
         );
     }

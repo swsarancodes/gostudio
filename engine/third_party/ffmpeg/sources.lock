@@ -1,4 +1,4 @@
-# Pinned sources for Powermove's FFmpeg build (read by build.sh).
+# Pinned sources for goStudio's FFmpeg build (read by build.sh).
 #
 # One source per line, whitespace separated:
 #   name  version  sha256  archive-top-dir  license(SPDX)  license-files  url

@@ -79,11 +79,11 @@
   ],
   "recorder": {
     "file": "apps/native/crates/agents/scripts/capture-oracle.cjs",
-    "sha256": "e1e966c2e8532c5d6bdeb5b391d13068d3584f8ab4a23720596b52045c76682a"
+    "sha256": "8622e8cf966a366ef977e4f8c40d4aed9627b02f130ab0f5c521064a0e60368b"
   },
   "capture": {
     "file": "apps/native/crates/agents/tests/replay/capture.cjs",
-    "sha256": "98c5277c453ac69e9a7c509c26ab19fb56281ef6006aae21bf083b910e5f23f5"
+    "sha256": "f055fffeb3bbd234607930362671f8dd6d4a58d8c170a62fb8329b1549d1cb14"
   },
   "dependencies": {
     "typescript": "5.9.3",
@@ -94,49 +94,49 @@
       "name": "codex-happy",
       "surface": "codex",
       "file": "providers/codex-happy.json",
-      "sha256": "2bf69a286f21e13097e85be7890cf0d65877f018a2c3e022f1360797da0222ef"
+      "sha256": "66bffa8be35b0025bbc773170b027f658443baa8a8ad6d6233b339278676e8ad"
     },
     {
       "name": "codex-question",
       "surface": "codex",
       "file": "providers/codex-question.json",
-      "sha256": "32d9a3bc1cd91910c7627d978597c65da43edbd39a6263b153d30aca3fd51d3f"
+      "sha256": "01849605ba6722702682e17c058f8bc651024c5b656ad6211b5cfd78209544b1"
     },
     {
       "name": "codex-steer",
       "surface": "codex",
       "file": "providers/codex-steer.json",
-      "sha256": "5b93f60d4bde83b68ed08f87b4d29a618ad8a14e54a16d57109b21667c245864"
+      "sha256": "5cfd5570a910c98818f6e54096f95d51f09c8cbc61554487649835645888b3bc"
     },
     {
       "name": "codex-cancel",
       "surface": "codex",
       "file": "providers/codex-cancel.json",
-      "sha256": "a8cd56ea199e9d2b1afd6135a1e74762a479fd19f1db98a3827875e4a230bb90"
+      "sha256": "2490c2a33247807fbf9c841d2c088999ade3f56b596d09d8c578c515207c2c8e"
     },
     {
       "name": "codex-compact",
       "surface": "codex",
       "file": "providers/codex-compact.json",
-      "sha256": "76685e4b5d0e145cf932683ffe7e6c27c026fa6aafb7776c301f5815fa75fa91"
+      "sha256": "41428924e54acc89e763c673ed5301bd92a698076b1f4d4705ea55b2a5044f06"
     },
     {
       "name": "codex-async-question",
       "surface": "codex",
       "file": "providers/codex-async-question.json",
-      "sha256": "400ec5fa669aa0087961b6f566826b256ca453a2ddb6f11bd5f04962b0bf4fd0"
+      "sha256": "46b41ba5347655d6f4b6939feec4dd367e4e6ce9e54be8000f3b18553dbf4eee"
     },
     {
       "name": "codex-tools",
       "surface": "codex",
       "file": "providers/codex-tools.json",
-      "sha256": "9cd0a362642f08dab8bfc2e560c46bae27a71ef469ad7fa2f2569fdc0db6549e"
+      "sha256": "8c038e0fb4a43eff74262ad3cdb35c4471aa1b485278114c04fb7a9d0b554371"
     },
     {
       "name": "codex-retry",
       "surface": "codex",
       "file": "providers/codex-retry.json",
-      "sha256": "bc175b5b83e61e764fceb0c3dc4ec4b034bced53517bb71f478c927304dd424a"
+      "sha256": "6b3d6abf167b9e07c1f4f35ddfe61bed93ee819ebe0c5443415ca062d78afff4"
     },
     {
       "name": "codex-exec",
@@ -148,7 +148,7 @@
       "name": "claude-control",
       "surface": "claude",
       "file": "providers/claude-control.json",
-      "sha256": "5d51776742a33af1088b77cb68d1c6f49347b05392c48ee824df737ca6314094"
+      "sha256": "fe80898e17cfce8d498c633d61ef40fff3fa853a31dd565a6eb0e31b7bd49881"
     },
     {
       "name": "claude-stream",
@@ -160,43 +160,43 @@
       "name": "codex-initialize-error",
       "surface": "codex",
       "file": "providers/codex-initialize-error.json",
-      "sha256": "01fc7e765cee4d06c39e3e5fcbd0067ac98f1b7bdb35c4588c0943a1cdd1944d"
+      "sha256": "c019ec57e28a047e5a995ccfd151d9d1985aa5444c04009ebe30f3ece86498d2"
     },
     {
       "name": "codex-thread-error",
       "surface": "codex",
       "file": "providers/codex-thread-error.json",
-      "sha256": "3fa8414d613c3633b5022b9f4f7eaef9a95dc23de55384ffb01675645e130ef5"
+      "sha256": "18b1b5045b01ae241fcd7420923ec5bc4d32330e599852c70377e2796c6df71c"
     },
     {
       "name": "codex-turn-error",
       "surface": "codex",
       "file": "providers/codex-turn-error.json",
-      "sha256": "fb486f9b271cb95cd6782e0f7221807202ce8f35c3fd48cc771b0f1a366882f0"
+      "sha256": "1f3f0a09ae80e93bcd6c68006e4de121408f1d246b9aab61d3ad991654b4849f"
     },
     {
       "name": "codex-missing-thread",
       "surface": "codex",
       "file": "providers/codex-missing-thread.json",
-      "sha256": "8f0e39f931f51af216b7243c2b318b32eb1b2541f85253261bcae1a6ff77aa19"
+      "sha256": "9a887b4d104ac2acc30fd47b7edf5af4eaa163b3bfb558600936e7c375496ad0"
     },
     {
       "name": "codex-missing-turn",
       "surface": "codex",
       "file": "providers/codex-missing-turn.json",
-      "sha256": "6d15bd5d0eedbc16ebd980b469b2024fbb67e79cd555d260a1de6bf1611cc3a5"
+      "sha256": "7994816715ec7e3829abb5d0e387f086cdb982d1b73fffb17dc2d7a5a072be6f"
     },
     {
       "name": "codex-turn-failed",
       "surface": "codex",
       "file": "providers/codex-turn-failed.json",
-      "sha256": "562113892e7cff5e13ed1b9fe4180f2c2c30cbe45d9cb2de7fe2d3f5d1b42af1"
+      "sha256": "7849ffe07df517fcc6d3f3c034fb01f210c5d22a1dfc34fe5ce25594c01a9702"
     },
     {
       "name": "codex-context-exhausted",
       "surface": "codex",
       "file": "providers/codex-context-exhausted.json",
-      "sha256": "6e92cffcb26935508ee86d68a3832e6e5c01dd04d938baa10a07b98de4746511"
+      "sha256": "fa4eb5af99681e3209356ad577923271c846cde642336bf216ce6e89bc65dbd5"
     },
     {
       "name": "claude-skipped-withdrawn",
@@ -220,13 +220,13 @@
       "name": "mcp-stdio",
       "surface": "mcp",
       "file": "mcp-stdio.json",
-      "sha256": "052de0558fc52d4314f3ba0153f3fc3eee2519b64068d38225f4aec27aeca04c"
+      "sha256": "e4f81faa1e8df16adff0e90b17da3fea0501509badb60ab67bb6760efec020f2"
     },
     {
       "name": "mcp-tool-errors",
       "surface": "mcp",
       "file": "mcp-tool-errors.json",
-      "sha256": "27a42f1004375d99f9a59a154570b3d442a6e7a79e52c1c23e477c1f394db605"
+      "sha256": "59a707824ad1035a9f2d2f550ff56722ad083de95c378c6fa62b4dcc935c5341"
     }
   ]
 }

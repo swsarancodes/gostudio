@@ -120,14 +120,14 @@ fn undo_feedback_hides_the_action_until_it_can_be_retried() {
 
 /// Compositor-independent 2x foregrounds, for placing onto real toolbar chrome.
 #[test]
-#[ignore = "writes PNGs; set PM_COEDIT_CHIP_CAPTURE"]
+#[ignore = "writes PNGs; set GS_COEDIT_CHIP_CAPTURE"]
 fn pm546_capture_coedit_chip_without_windows() {
     use super::*;
     use crate::agent_launcher::Tone;
     use objc2_foundation::{NSAffineTransform, NSDictionary};
 
     let dir = std::path::PathBuf::from(
-        std::env::var("PM_COEDIT_CHIP_CAPTURE").expect("capture directory"),
+        std::env::var("GS_COEDIT_CHIP_CAPTURE").expect("capture directory"),
     );
     std::fs::create_dir_all(&dir).unwrap();
     for (mode, scheme) in [("light", Scheme::Light), ("dark", Scheme::Dark)] {
@@ -255,7 +255,7 @@ fn pm546_capture_coedit_chip_without_windows() {
 
 /// Glyph only, system bezel not shown. No NSApplication or NSWindow.
 #[test]
-#[ignore = "writes glyph PNGs; set PM_AGENT_GLYPH_CAPTURE"]
+#[ignore = "writes glyph PNGs; set GS_AGENT_GLYPH_CAPTURE"]
 fn capture_agent_toolbar_glyphs_without_windows() {
     use super::*;
     use objc2::AnyThread;
@@ -264,7 +264,7 @@ fn capture_agent_toolbar_glyphs_without_windows() {
     };
     use objc2_foundation::NSDictionary;
     let dir = std::path::PathBuf::from(
-        std::env::var("PM_AGENT_GLYPH_CAPTURE").expect("capture directory"),
+        std::env::var("GS_AGENT_GLYPH_CAPTURE").expect("capture directory"),
     );
     std::fs::create_dir_all(&dir).unwrap();
     for (name, scheme) in [("light", Scheme::Light), ("dark", Scheme::Dark)] {

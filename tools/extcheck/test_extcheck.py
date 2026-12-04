@@ -8,7 +8,7 @@ import gui_capture
 
 
 def trace(name="services.get", result=1):
-    rows=[{"type":"header","format":"powermove.behavior","version":1},
+    rows=[{"type":"header","format":"gostudio.behavior","version":1},
           {"seq":1,"type":"call","call":1,"parent":None,"name":name,"args":[]},
           {"seq":2,"type":"return","call":1,"value":result},
           {"seq":3,"type":"end","valid":True,"calls":1}]
@@ -194,7 +194,7 @@ class HarnessTests(unittest.TestCase):
                 with self.assertRaises(run.Blocked):run.safe_file(root,value)
 
     def test_all_required_mismatch_families(self):
-        names=['PM.model.add','services.get','render.raster','canvas.fillRect','dom.input','lifecycle.dispose']
+        names=['GS.model.add','services.get','render.raster','canvas.fillRect','dom.input','lifecycle.dispose']
         self.assertEqual([run.family(name) for name in names],list(run.FAMILIES))
 
     def test_visual_oracle_decodes_pixels_instead_of_comparing_png_encoding(self):

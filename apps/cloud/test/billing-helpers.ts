@@ -13,7 +13,7 @@ export interface Stack {
   env: CloudflareBindings;
   stripe: FakeStripe;
   ai: Simulator;
-  /** The AERO_CALLS Durable Objects. */
+  /** The GOAGENT_CALLS Durable Objects. */
   calls: FakeCalls;
   user: Awaited<ReturnType<typeof seedSession>>;
   request(path: string, init?: RequestInit & { json?: unknown }, headers?: Record<string, string>): Promise<Response>;
@@ -21,7 +21,7 @@ export interface Stack {
 }
 
 /** The Worker on PGlite, with the fake Stripe delivering its webhooks straight to it, the AI simulator behind the AI
-    SDK, and the Aero calls' Durable Objects in process. `callData` is the connection the call objects get (a test
+    SDK, and the goStudio Agent calls' Durable Objects in process. `callData` is the connection the call objects get (a test
     can make it fail). */
 export async function stack(data: Data, email = 'jude@example.com', options: { callData?: (env: CloudflareBindings) => Data } = {}): Promise<Stack> {
   const app = createApp({ data: () => data });
@@ -32,13 +32,13 @@ export async function stack(data: Data, email = 'jude@example.com', options: { c
   const calls = new FakeCalls(() => env, options.callData ?? (() => data));
   env = {
     ...makeEnv(data),
-    AERO_CALLS: calls as unknown as DurableObjectNamespace,
+    GOAGENT_CALLS: calls as unknown as DurableObjectNamespace,
     STRIPE_SECRET_KEY: FAKE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: FAKE_WEBHOOK_SECRET, STRIPE_API_BASE: stripe.url,
     // The exact price ids, as production configures them (the Worker never resolves a plan by lookup key).
-    STRIPE_PRICE_AEROLITE: priceId(stripe, 'powermove_aerolite_monthly'), STRIPE_PRICE_AERO: priceId(stripe, 'powermove_aero_monthly'),
-    STRIPE_PRICE_EXTRA_USAGE: priceId(stripe, 'powermove_extra_usage_1000'),
+    STRIPE_PRICE_GOAGENTLITE: priceId(stripe, 'gostudio_goagentlite_monthly'), STRIPE_PRICE_GOAGENT: priceId(stripe, 'gostudio_goagent_monthly'),
+    STRIPE_PRICE_EXTRA_USAGE: priceId(stripe, 'gostudio_extra_usage_1000'),
     OPENAI_API_KEY: 'simulator', ANTHROPIC_API_KEY: 'simulator',
-    AERO_OPENAI_BASE_URL: `${ai.url}/openai/v1`, AERO_ANTHROPIC_BASE_URL: `${ai.url}/anthropic/v1`,
+    GOAGENT_OPENAI_BASE_URL: `${ai.url}/openai/v1`, GOAGENT_ANTHROPIC_BASE_URL: `${ai.url}/anthropic/v1`,
   };
   deliver = async (payload, signature) => (await app.request('/v2/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': signature }, body: payload }, env)).status;
   const user = await seedSession(data, env, email);
@@ -53,7 +53,7 @@ export async function stack(data: Data, email = 'jude@example.com', options: { c
 export const priceId = (stripe: FakeStripe, lookupKey: string) => [...stripe.state.prices.values()].find(price => price.lookup_key === lookupKey)!.id as string;
 
 /** Subscribes the stack's user through Checkout and the fake's Pay button. */
-export async function subscribe(s: Stack, plan: 'aerolite' | 'aero' = 'aerolite') {
+export async function subscribe(s: Stack, plan: 'goagentlite' | 'goagent' = 'goagentlite') {
   const r = await s.request('/v2/billing/checkout', { json: { plan } });
   if (r.status !== 200) throw new Error(`checkout ${r.status} ${await r.text()}`);
   const { url } = await r.json() as { url: string };

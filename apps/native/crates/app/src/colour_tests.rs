@@ -1,12 +1,12 @@
 //! The colour commands through a real kernel, down to rendered pixels.
 use super::*;
-use pm_kernel::{
+use gs_kernel::{
     KernelActor, KernelConfig, KernelHandle,
     session::{SessionHandle, SessionSource, ShellCall, ShellReply},
 };
-use pm_protocol::color::Precision;
-use pm_protocol::common::{Size, Ticks};
-use pm_render::{MapResolver, RenderRequest, Renderer};
+use gs_protocol::color::Precision;
+use gs_protocol::common::{Size, Ticks};
+use gs_render::{MapResolver, RenderRequest, Renderer};
 use serde_json::json;
 
 fn channel(value: f64) -> serde_json::Value {
@@ -68,7 +68,7 @@ fn fixture() -> (tempfile::TempDir, KernelActor, SessionHandle) {
     let ShellReply::Opened { session, .. } = k
         .shell(ShellCall::Open {
             id: "test".into(),
-            source: SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap()),
+            source: SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap()),
             electron_profile: None,
         })
         .wait()
@@ -109,7 +109,7 @@ fn panel_settings_choose_what_the_engine_counts() {
 fn every_camera_reading_is_one_the_engine_parses() {
     for log in CAMERA_LOGS {
         let member = serde_json::json!({ "transfer": log.transfer, "primaries": log.primaries });
-        let (reading, issues) = pm_media::interpret::Interpretation::from_json(&member);
+        let (reading, issues) = gs_media::interpret::Interpretation::from_json(&member);
         assert!(issues.is_empty(), "{}: {issues:?}", log.label);
         assert!(reading.transfer.is_some() && reading.primaries.is_some());
     }
@@ -140,8 +140,8 @@ fn camera_log_is_one_undoable_interpretation_that_keeps_other_overrides() {
         interpret.get("primaries").and_then(Value::as_str),
         Some("awgGen4")
     );
-    let reading = pm_render::footage::interpretation(assets.get("A").unwrap()).unwrap();
-    assert_eq!(reading.transfer, Some(pm_protocol::color::Transfer::LogC4));
+    let reading = gs_render::footage::interpretation(assets.get("A").unwrap()).unwrap();
+    assert_eq!(reading.transfer, Some(gs_protocol::color::Transfer::LogC4));
     let command = interpret_command(&p, "clip", None).unwrap();
     k.call_blocking("test", transact(&p, "Interpret Footage", vec![command]))
         .unwrap();
@@ -210,7 +210,7 @@ fn the_clean_aperture_switches_on_and_off_and_keeps_other_overrides() {
         let root = p.snapshot.root().unwrap();
         root.get("assets")
             .and_then(|assets| assets.get("A"))
-            .and_then(pm_render::footage::interpretation)
+            .and_then(gs_render::footage::interpretation)
             .unwrap_or_default()
     };
     apply(interpret_command(&published(&k), "clip", Some(CAMERA_LOGS[0])).unwrap());
@@ -226,7 +226,7 @@ fn the_clean_aperture_switches_on_and_off_and_keeps_other_overrides() {
 
 #[test]
 fn a_cube_fills_the_effects_browsers_empty_lut_effect() {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
     let (dir, actor, _session) = fixture();
     let k = actor.handle();
     let p = published(&k);
@@ -258,8 +258,8 @@ fn a_cube_fills_the_effects_browsers_empty_lut_effect() {
         .unwrap();
     let p = published(&k);
     let root = p.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, "solid").unwrap();
-    let effects = pm_kernel::model::layer_at(root, &at)
+    let at = gs_kernel::model::find_layer(root, "solid").unwrap();
+    let effects = gs_kernel::model::layer_at(root, &at)
         .unwrap()
         .get("fx")
         .unwrap()
@@ -279,13 +279,13 @@ fn none() -> std::collections::BTreeSet<String> {
 fn effects_of(k: &KernelHandle, layer: &str) -> Vec<serde_json::Value> {
     let p = published(k);
     let root = p.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, layer).unwrap();
-    let effects = pm_kernel::model::layer_at(root, &at)
+    let at = gs_kernel::model::find_layer(root, layer).unwrap();
+    let effects = gs_kernel::model::layer_at(root, &at)
         .unwrap()
         .get("fx")
         .unwrap()
         .to_value();
-    serde_json::from_str(&pm_model::json::to_canonical_string(&effects)).unwrap()
+    serde_json::from_str(&gs_model::json::to_canonical_string(&effects)).unwrap()
 }
 
 #[test]
@@ -329,7 +329,7 @@ fn a_cube_over_the_size_limit_is_refused_at_import() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("Huge.cube");
     let file = std::fs::File::create(&path).unwrap();
-    file.set_len(pm_color::lut::MAX_FILE_BYTES + 1).unwrap();
+    file.set_len(gs_color::lut::MAX_FILE_BYTES + 1).unwrap();
     assert_eq!(
         retain_lut(dir.path(), &path).unwrap_err(),
         "This LUT is too large."
@@ -351,7 +351,7 @@ fn a_malformed_cube_never_reaches_the_kernel() {
 fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
     let (_dir, actor, _session) = fixture();
     let k = actor.handle();
-    let cdl = pm_color::cdl::parse(
+    let cdl = gs_color::cdl::parse(
         r#"<ColorCorrection id="shot"><SOPNode><Slope>1.1 0.98 0.9</Slope>
         <Offset>-0.02 0 0.015</Offset><Power>0.95 1 1.05</Power></SOPNode>
         <SatNode><Saturation>1.2</Saturation></SatNode></ColorCorrection>"#,
@@ -363,12 +363,12 @@ fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
             .call_blocking("test", transact(&p, label, commands))
             .unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
     };
-    let same = |a: &pm_color::cdl::Cdl, b: &pm_color::cdl::Cdl| {
+    let same = |a: &gs_color::cdl::Cdl, b: &gs_color::cdl::Cdl| {
         for c in 0..3 {
             assert!((a.slope[c] - b.slope[c]).abs() < 1e-9, "{a:?} {b:?}");
             assert!((a.offset[c] - b.offset[c]).abs() < 1e-9, "{a:?} {b:?}");
@@ -393,7 +393,7 @@ fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
     same(&back, &cdl);
     assert!(back.id.is_some(), "named after the layer");
     // A second import sets the same Color Wheels.
-    let other = pm_color::cdl::Cdl {
+    let other = gs_color::cdl::Cdl {
         slope: [0.9, 1., 1.2],
         ..Default::default()
     };
@@ -409,14 +409,14 @@ fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
         .to_owned();
     // A keyed control is read at the playhead, between its keys.
     let key = |value: f64, time: f64| -> Command {
-        let mut set = pm_kernel::commands::properties::SetProperty::new(
+        let mut set = gs_kernel::commands::properties::SetProperty::new(
             "solid",
             &format!("{wheels}.gainRed"),
             Value::from(value),
             time,
         );
-        set.mode = pm_kernel::commands::properties::KeyMode::Keyframe;
-        pm_kernel::PropertyCommand::Set(set).into()
+        set.mode = gs_kernel::commands::properties::KeyMode::Keyframe;
+        gs_kernel::PropertyCommand::Set(set).into()
     };
     run("Key", vec![key(1., 0.), key(2., 1.)]);
     let between = layer_cdl(&published(&k), "solid", 0.5).unwrap();
@@ -425,7 +425,7 @@ fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
     run(
         "Exposure",
         vec![
-            pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+            gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
                 "solid",
                 &format!("{wheels}.exposure"),
                 Value::from(1.),
@@ -440,7 +440,7 @@ fn a_cdl_is_imported_onto_color_wheels_and_exported_back() {
     let error = cdl_commands(
         &published(&k),
         "solid",
-        &pm_color::cdl::Cdl {
+        &gs_color::cdl::Cdl {
             slope: [9., 1., 1.],
             ..Default::default()
         },
@@ -522,14 +522,14 @@ fn an_agent_reads_what_the_scopes_counted() {
     };
     let s = scope_summary(&pq);
     assert_eq!(s["luma"]["highestNits"], 10000.0);
-    let expected = (pm_color::tonemap::pq_eotf(2. / 7.) * 10.).round() / 10.;
+    let expected = (gs_color::tonemap::pq_eotf(2. / 7.) * 10.).round() / 10.;
     assert_eq!(s["waveformBands"][0]["lowNits"], expected);
 }
 
 #[test]
 fn the_viewer_opens_on_the_outputs_view_and_keeps_a_chosen_one() {
     use crate::viewer2::OutputMode;
-    use pm_protocol::color::ProjectOutput::{Hlg, Pq, Sdr};
+    use gs_protocol::color::ProjectOutput::{Hlg, Pq, Sdr};
     assert_eq!(super::default_view(Sdr), OutputMode::Sdr);
     assert_eq!(super::default_view(Pq), OutputMode::Pq);
     assert_eq!(super::default_view(Hlg), OutputMode::Hlg);
@@ -546,7 +546,7 @@ fn the_viewer_opens_on_the_outputs_view_and_keeps_a_chosen_one() {
 /// has a LUT with its file adds another block instead of replacing it.
 #[test]
 fn wheels_a_curve_and_luts_stack_on_one_clip() {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
     let (dir, actor, _session) = fixture();
     let k = actor.handle();
     for (id, kind, version) in [("w", "colorWheels", None), ("c", "colorCurves", None)] {
@@ -600,7 +600,7 @@ fn wheels_a_curve_and_luts_stack_on_one_clip() {
 /// A testsrc clip as FFmpeg writes it (MPEG-4, yuv420p), `w`×`h`, 2 s at 30 fps.
 fn testsrc(dir: &std::path::Path, w: u32, h: u32) -> std::path::PathBuf {
     let ffmpeg = std::path::PathBuf::from(
-        std::env::var_os("PM_FFMPEG_DIR").expect("source native-env.sh before this test"),
+        std::env::var_os("GS_FFMPEG_DIR").expect("source native-env.sh before this test"),
     )
     .join("bin/ffmpeg");
     let path = dir.join("clipA-testsrc.mp4");
@@ -625,17 +625,17 @@ fn export_frame(k: &KernelHandle, clip: &std::path::Path, size: (u32, u32), time
     let mut request =
         RenderRequest::sized(Size::new(size.0, size.1), Precision::Float16);
     request.export = true;
-    request.output_kind = pm_render::OutputKind::Final;
-    let mut media = pm_export::render::MediaPaths::default();
+    request.output_kind = gs_render::OutputKind::Final;
+    let mut media = gs_export::render::MediaPaths::default();
     media.insert("clip", clip.to_path_buf());
-    let frame = pm_export::render::render_frame(
+    let frame = gs_export::render::render_frame(
         &mut renderer,
         &p.snapshot.document,
         &p.snapshot.open_comp().unwrap(),
-        Ticks::new((time * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64).unwrap(),
+        Ticks::new((time * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64).unwrap(),
         &request,
         &media,
-        &pm_export::render::Unrestricted,
+        &gs_export::render::Unrestricted,
         1,
         &std::sync::atomic::AtomicBool::new(false),
     )
@@ -647,15 +647,15 @@ fn export_frame(k: &KernelHandle, clip: &std::path::Path, size: (u32, u32), time
 /// The picture at `time` as the viewer's engine draws it while paused,
 /// paused at rest (the settled picture), playing and captured, in that order.
 fn viewer_frames(
-    headless: &mut pm_engine_service::Headless,
+    headless: &mut gs_engine_service::Headless,
     k: &KernelHandle,
     clip: &std::path::Path,
     size: (u32, u32),
     time: f64,
 ) -> Vec<Vec<f32>> {
-    use pm_engine_service::{FrameSpec, Moment, Output, Scene};
+    use gs_engine_service::{FrameSpec, Moment, Output, Scene};
     let p = k.published("video").unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.insert("clip", clip.to_path_buf());
     let scene = Scene {
         doc: p.snapshot.document.clone(),
@@ -670,7 +670,7 @@ fn viewer_frames(
         headroom: 1.,
         crop: None,
     };
-    let at = Ticks::new((time * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64)
+    let at = Ticks::new((time * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64)
         .unwrap();
     let exact = FrameSpec::exact(at, output);
     let paused = FrameSpec {
@@ -716,8 +716,8 @@ fn changed_pixels(a: &[f32], b: &[f32]) -> f64 {
 /// imported video clip, whole or cut by a split, change the exported picture.
 #[test]
 fn a_colour_wheels_grade_changes_a_video_clips_picture() {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
-    use pm_kernel::commands::properties::SetProperty;
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
+    use gs_kernel::commands::properties::SetProperty;
     const W: u32 = 160;
     const H: u32 = 90;
     for split in [false, true] {
@@ -741,7 +741,7 @@ fn a_colour_wheels_grade_changes_a_video_clips_picture() {
         });
         k.open(
             "video",
-            pm_kernel::OpenSource::Untitled(pm_model::json::parse(&project.to_string()).unwrap()),
+            gs_kernel::OpenSource::Untitled(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .wait()
         .unwrap()
@@ -749,7 +749,7 @@ fn a_colour_wheels_grade_changes_a_video_clips_picture() {
         let at = 1.5;
         let target = if split {
             let p = k.published("video").unwrap();
-            let cut = pm_kernel::commands::timing::TimingCommand::Split {
+            let cut = gs_kernel::commands::timing::TimingCommand::Split {
                 layer_ids: vec!["v".into()],
                 time: 1.0,
                 new_ids: vec!["v2".into()],
@@ -761,7 +761,7 @@ fn a_colour_wheels_grade_changes_a_video_clips_picture() {
             "v"
         };
         let plain = export_frame(&k, &clip, (W, H), at);
-        let mut headless = pm_engine_service::Headless::new().unwrap();
+        let mut headless = gs_engine_service::Headless::new().unwrap();
         let plain_viewer = viewer_frames(&mut headless, &k, &clip, (W, H), at);
         let p = k.published("video").unwrap();
         let definition =
@@ -783,7 +783,7 @@ fn a_colour_wheels_grade_changes_a_video_clips_picture() {
         let gamma: Vec<Command> = [("gammaRed", 0.21), ("gammaGreen", -0.10), ("gammaBlue", 0.35)]
             .into_iter()
             .map(|(key, v)| {
-                pm_kernel::PropertyCommand::Set(SetProperty::new(
+                gs_kernel::PropertyCommand::Set(SetProperty::new(
                     target,
                     format!("wheels.{key}"),
                     Value::from(v),

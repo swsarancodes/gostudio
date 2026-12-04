@@ -165,9 +165,9 @@ fn blocked_original(c: &crate::catalog::Contract, workflow: &str) -> CaseResult 
         .expected
         .strip_prefix("MCP &#96;")
         .and_then(|s| s.split_once("&#96;").map(|(name, _)| name))
-        && pm_mcp::catalog::spec(name).is_some()
+        && gs_mcp::catalog::spec(name).is_some()
     {
-        let implemented = pm_mcp::catalog::IMPLEMENTED.contains(&name);
+        let implemented = gs_mcp::catalog::IMPLEMENTED.contains(&name);
         result.blocked_by = Some(format!("mcp:{name}"));
         result.needs_macos = matches!(
             name,
@@ -193,7 +193,7 @@ fn blocked_original(c: &crate::catalog::Contract, workflow: &str) -> CaseResult 
             } else {
                 "Public tool body unavailable"
             },
-            pm_mcp::catalog::backing(name),
+            gs_mcp::catalog::backing(name),
             c.expected
         );
         if let Some(note) = case_backings().tools.get(name) {
@@ -483,7 +483,7 @@ pub fn run_with_runtime(
     Ok(Report {
         reference: crate::main_reference::LEGACY_REFERENCE,
         purpose: "legacy-compatibility",
-        format: "powermove.acceptance".into(),
+        format: "gostudio.acceptance".into(),
         version: 1,
         platform: std::env::consts::OS.into(),
         scope: if filter.case.is_some() || filter.workflow.is_some() {

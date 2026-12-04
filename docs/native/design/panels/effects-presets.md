@@ -1,7 +1,7 @@
 # Effects
 
 Panel id `fxbrowser`, title **Effects** (owner decision 3 renamed "Effects & Presets" until a presets library exists), bottom of the right dock
-under Properties (default height `pm_design::workspace::DEFAULT_EFFECTS`).
+under Properties (default height `gs_design::workspace::DEFAULT_EFFECTS`).
 Shared rules: [README.md](README.md).
 
 Behaviour source: `v1.2.0:apps/desktop/src/renderer/src/panels/FxBrowserPanel.svelte`

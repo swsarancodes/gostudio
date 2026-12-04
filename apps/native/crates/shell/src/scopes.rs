@@ -3,7 +3,7 @@
 //! engine's GPU analysis; [`raster`] runs on a background thread and the view
 //! only places the finished picture.
 use gpui::{prelude::*, *};
-use pm_design::{Colors, Tokens};
+use gs_design::{Colors, Tokens};
 use std::sync::Arc;
 
 /// What the panel shows.
@@ -548,7 +548,7 @@ mod tests {
     use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, point};
 
     fn tokens() -> Tokens {
-        Tokens::new(pm_design::Scheme::Dark, Default::default())
+        Tokens::new(gs_design::Scheme::Dark, Default::default())
     }
 
     fn app() -> HeadlessAppContext {

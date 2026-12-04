@@ -1,5 +1,5 @@
 [package]
-name = "pm-panel-viewerchrome"
+name = "gs-panel-viewerchrome"
 description = "Headless viewer chrome model, input behaviours and kernel command plans"
 version.workspace = true
 edition.workspace = true
@@ -7,10 +7,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
-pm-kernel = { path = "../kernel" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-kernel = { path = "../kernel" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 
 [dev-dependencies]
-pm-design = { path = "../design" }
-pm-surface = { path = "../surface" }
+gs-design = { path = "../design" }
+gs-surface = { path = "../surface" }
 serde_json = "1"

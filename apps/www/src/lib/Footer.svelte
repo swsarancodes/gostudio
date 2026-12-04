@@ -1,6 +1,6 @@
 <script lang="ts">
   import BrandMark from '$lib/BrandMark.svelte';
-  import { DISCORD, GITHUB, HELP, RELEASES } from '$lib/links';
+  import { GITHUB, HELP, RELEASES } from '$lib/links';
   import { download, resolveDownload, stars } from '$lib/download.svelte';
 
   type Link = { label: string; href: string; external?: boolean };
@@ -29,9 +29,8 @@
       title: 'Company',
       links: [
         { label: 'Support', href: HELP, external: true },
-        { label: 'Iterative Computer', href: 'https://iterative.computer', external: true },
-        { label: 'Join our Discord', href: DISCORD, external: true },
-        { label: 'hello@iterative.computer', href: 'mailto:hello@iterative.computer' },
+        { label: 'goML', href: 'https://goml.io', external: true },
+        { label: 'hello@goml.io', href: 'mailto:hello@goml.io' },
         { label: 'Privacy', href: '/privacy' },
         { label: 'Terms', href: '/terms' },
       ],
@@ -45,10 +44,10 @@
   <div class="foot-dusk" aria-hidden="true"></div>
   <div class="foot-inner">
     <div class="foot-lead">
-      <a class="brand-link" href="/#top" aria-label="Powermove home">
-        <BrandMark variant="powermove" idPrefix="ftr" height={34} />
+      <a class="brand-link" href="/#top" aria-label="goStudio home">
+        <BrandMark variant="gostudio" idPrefix="ftr" height={34} />
       </a>
-      <p class="foot-line">Powermove is free and open source, for Macs with Apple silicon.</p>
+      <p class="foot-line">goStudio is free and open source, for Macs with Apple silicon.</p>
       <div class="foot-cta">
         <a class="pill light" href={download.href} data-sveltekit-reload>Download for Mac</a>
         <a class="pill glass" href={GITHUB} target="_blank" rel="noopener">
@@ -77,7 +76,7 @@
     </nav>
 
     <div class="foot-base">
-      <span>© <span class="tabular">{year}</span> Iterative Computer</span>
+      <span>© <span class="tabular">{year}</span> goML</span>
       <span class="foot-meta">
         {#if download.version}<a href={RELEASES} target="_blank" rel="noopener">Version <span class="tabular" data-release-version>{download.version}</span></a>{/if}
         <a href="{GITHUB}/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>

@@ -1,4 +1,4 @@
-//! Versioned worker -> pm-kernel adapter protocol. The adapter owns authorization,
+//! Versioned worker -> gs-kernel adapter protocol. The adapter owns authorization,
 //! command admission, durable settings and publications; this module owns no document.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

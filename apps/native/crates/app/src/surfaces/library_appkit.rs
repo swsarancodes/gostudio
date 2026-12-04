@@ -27,7 +27,7 @@ pub fn show_link(link: &objc2_app_kit::NSButton, form: &super::form::NewProjectF
 /// kit ColourPopover for the minimal native colour well's action.
 pub fn new_project_sheet(
     form: &super::form::NewProjectForm,
-    tokens: &pm_design::Tokens,
+    tokens: &gs_design::Tokens,
     mtm: MainThreadMarker,
 ) -> super::sheet_layout::native::Sheet {
     use super::{form::*, sheet_layout::native::Sheet};
@@ -43,7 +43,7 @@ pub fn new_project_sheet(
         objc2_foundation::NSRect::ZERO,
         false,
     );
-    for (label, _, _) in pm_builtins::RESOLUTIONS {
+    for (label, _, _) in gs_builtins::RESOLUTIONS {
         popup.addItemWithTitle(&NSString::from_str(label));
     }
     popup
@@ -51,7 +51,7 @@ pub fn new_project_sheet(
         .unwrap()
         .addItem(&NSMenuItem::separatorItem(mtm));
     popup.addItemWithTitle(&NSString::from_str(CUSTOM_PRESET));
-    popup.selectItemAtIndex(form.preset.unwrap_or(pm_builtins::RESOLUTIONS.len() + 1) as isize);
+    popup.selectItemAtIndex(form.preset.unwrap_or(gs_builtins::RESOLUTIONS.len() + 1) as isize);
     popup.setEnabled(!form.submitting);
     sheet.control("resolution", "Resolution", popup.into_super().into_super());
     // `1920 × 1080`, with the inspector Link in the unit column.
@@ -131,14 +131,14 @@ pub fn new_project_sheet(
             output.unwrap_or_default(),
         ),
     );
-    let peak = pm_builtins::MASTERING_PEAKS
+    let peak = gs_builtins::MASTERING_PEAKS
         .iter()
         .position(|p| *p == form.mastering_peak);
     sheet.control(
         "masteringPeak",
         "Mastering Peak",
         choice(
-            &mut pm_builtins::MASTERING_PEAKS
+            &mut gs_builtins::MASTERING_PEAKS
                 .iter()
                 .map(|p| format!("{p} nits")),
             peak.unwrap_or_default(),

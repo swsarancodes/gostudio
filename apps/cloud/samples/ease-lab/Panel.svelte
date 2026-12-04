@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { PanelProps } from 'powermove';
+  import type { PanelProps } from 'gostudio';
 
   let { api }: PanelProps = $props();
   let preset = $state('ease-in-out');

@@ -2,11 +2,11 @@
 //! Archive and publication share one CAS transaction. No localStorage fallback,
 //! invented preset defaults, synchronous actor wait or second store is used.
 use crate::data::{model, wire};
-use pm_kernel::{
+use gs_kernel::{
     KernelHandle,
     state::{StateOp, StateTransaction},
 };
-use pm_services::surfaces::easing::{Library, STORAGE_KEY};
+use gs_services::surfaces::easing::{Library, STORAGE_KEY};
 use serde_json::{Value, json};
 
 pub(crate) const STORAGE: &str = "ext.builtin-easing";
@@ -159,18 +159,18 @@ pub(crate) struct SelectedEase<'a> {
     pub segments: usize,
 }
 
-fn string(node: Option<&pm_model::Node>) -> Option<&str> {
+fn string(node: Option<&gs_model::Node>) -> Option<&str> {
     match node?.kind() {
-        pm_model::NodeKind::String(value) => value.as_str(),
+        gs_model::NodeKind::String(value) => value.as_str(),
         _ => None,
     }
 }
 
-fn interpolation(key: &pm_model::Node) -> &str {
+fn interpolation(key: &gs_model::Node) -> &str {
     let flag = |name| {
         matches!(
-            key.get(name).map(pm_model::Node::kind),
-            Some(pm_model::NodeKind::Bool(true))
+            key.get(name).map(gs_model::Node::kind),
+            Some(gs_model::NodeKind::Bool(true))
         )
     };
     if flag("autoBezier") {
@@ -186,17 +186,17 @@ fn interpolation(key: &pm_model::Node) -> &str {
 
 #[derive(Default)]
 struct LayerLookup {
-    layers: Option<pm_model::Node>,
-    indices: std::collections::HashMap<pm_model::JsString, usize>,
+    layers: Option<gs_model::Node>,
+    indices: std::collections::HashMap<gs_model::JsString, usize>,
 }
 
 impl LayerLookup {
     fn positions(
         &mut self,
-        stack: &pm_model::Node,
+        stack: &gs_model::Node,
         ids: &std::collections::HashSet<&str>,
     ) -> Vec<usize> {
-        use pm_model::NodeKind;
+        use gs_model::NodeKind;
         let NodeKind::Array(layers) = stack.kind() else {
             return Vec::new();
         };
@@ -207,7 +207,7 @@ impl LayerLookup {
             self.indices.clear();
             self.indices.reserve(layers.len());
             for (i, layer) in layers.iter().enumerate() {
-                if let Some(NodeKind::String(id)) = layer.get("id").map(pm_model::Node::kind) {
+                if let Some(NodeKind::String(id)) = layer.get("id").map(gs_model::Node::kind) {
                     self.indices.entry(id.clone()).or_insert(i);
                 }
             }
@@ -230,11 +230,11 @@ thread_local! {
 
 /// Read the selected keys directly from layers in the open composition.
 pub(crate) fn selected_ease<'a>(
-    root: &'a pm_model::Node,
-    selection: &pm_kernel::selection::Selection,
+    root: &'a gs_model::Node,
+    selection: &gs_kernel::selection::Selection,
 ) -> SelectedEase<'a> {
-    use pm_kernel::model::{comp_node, open_comp_id};
-    use pm_model::{Node, NodeKind};
+    use gs_kernel::model::{comp_node, open_comp_id};
+    use gs_model::{Node, NodeKind};
     use std::collections::{HashMap, HashSet};
 
     let mut selected = SelectedEase::default();
@@ -384,8 +384,8 @@ pub(crate) fn selected_ease<'a>(
 }
 
 /// Read the cubic easing curve of a single consecutive segment `(from -> to)`.
-fn segment_curve(keys: &[pm_model::Node], from: usize, to: usize) -> Option<[f64; 4]> {
-    use pm_eval::temporal::{Side, make_ease, unit_handle_from_ease};
+fn segment_curve(keys: &[gs_model::Node], from: usize, to: usize) -> Option<[f64; 4]> {
+    use gs_eval::temporal::{Side, make_ease, unit_handle_from_ease};
     let a = wire(&keys.get(from)?.to_value());
     let b = wire(&keys.get(to)?.to_value());
     let dt = b["t"].as_f64()? - a["t"].as_f64()?;
@@ -418,16 +418,16 @@ fn segment_curve(keys: &[pm_model::Node], from: usize, to: usize) -> Option<[f64
 }
 
 #[cfg(test)]
-fn selected_curve(root: &pm_model::Node, ids: &[String]) -> (Option<[f64; 4]>, bool) {
-    let selection = pm_kernel::selection::Selection::from_parts(vec![], ids.to_vec(), None);
+fn selected_curve(root: &gs_model::Node, ids: &[String]) -> (Option<[f64; 4]>, bool) {
+    let selection = gs_kernel::selection::Selection::from_parts(vec![], ids.to_vec(), None);
     let selected = selected_ease(root, &selection);
     (selected.curve, selected.mixed)
 }
 // A key owns both handles, measured against its previous/next spans, as
 // SetEasing writes them. Reading the next key's incoming handle would lose
 // the selected preset when just one key is selected.
-fn key_curve(keys: &[pm_model::Node], index: usize) -> Option<[f64; 4]> {
-    use pm_eval::temporal::{Side, make_ease, unit_handle_from_ease};
+fn key_curve(keys: &[gs_model::Node], index: usize) -> Option<[f64; 4]> {
+    use gs_eval::temporal::{Side, make_ease, unit_handle_from_ease};
     let key = wire(&keys.get(index)?.to_value());
     let next = keys.get(index + 1).map(|n| wire(&n.to_value()));
     let previous = index
@@ -497,14 +497,14 @@ mod panel_tests {
                 })
             })
             .collect();
-        let root = pm_model::Node::from_value(model(&json!({"layers":stack})).unwrap(), 1);
-        let empty = pm_kernel::selection::Selection::default();
-        let owner = pm_kernel::selection::Selection::from_parts(
+        let root = gs_model::Node::from_value(model(&json!({"layers":stack})).unwrap(), 1);
+        let empty = gs_kernel::selection::Selection::default();
+        let owner = gs_kernel::selection::Selection::from_parts(
             vec!["l638".into()],
             vec!["selected".into()],
             None,
         );
-        let time = |selection: &pm_kernel::selection::Selection, expected: Option<&str>, cold: bool| {
+        let time = |selection: &gs_kernel::selection::Selection, expected: Option<&str>, cold: bool| {
             let mut samples = Vec::new();
             for _ in 0..21 {
                 if cold {
@@ -539,7 +539,7 @@ mod panel_tests {
             {"i":"a","t":0,"v":0,"outInterp":"bezier","outEase":{"speed":0,"influence":42},"inInterp":"bezier","inEase":{"speed":0,"influence":42}},
             {"i":"b","t":1,"v":100,"inInterp":"bezier","inEase":{"speed":0,"influence":42}}
         ]},"y":{"kf":[{"i":"c","t":0,"v":0,"eo":[0,0]},{"i":"d","t":1,"v":1,"ei":[1,1]}]}}}]}));
-        let document = pm_model::Document::new(Some(project.unwrap()), 1);
+        let document = gs_model::Document::new(Some(project.unwrap()), 1);
         let root = document.lookup(&[]).unwrap();
         assert_eq!(selected_curve(root, &[]), (None, false));
         let (curve, mixed) = selected_curve(root, &["a".into()]);
@@ -565,10 +565,10 @@ mod panel_tests {
                 "other": {"layers":[{"id":"selected","p":{"x":{"kf":[{"i":"c","t":0,"v":0,"hold":true}]}}}]}
             }
         })).unwrap();
-        let document = pm_model::Document::new(Some(value), 1);
+        let document = gs_model::Document::new(Some(value), 1);
         let root = document.root().unwrap();
         let selection = |layers: &[&str], keys: &[&str]| {
-            pm_kernel::selection::Selection::from_parts(
+            gs_kernel::selection::Selection::from_parts(
                 layers.iter().map(|s| (*s).into()).collect(),
                 keys.iter().map(|s| (*s).into()).collect(),
                 None,
@@ -608,10 +608,10 @@ mod panel_tests {
             }]
         }))
         .unwrap();
-        let document = pm_model::Document::new(Some(value), 1);
+        let document = gs_model::Document::new(Some(value), 1);
         let root = document.root().unwrap();
         let sel = |keys: &[&str]| {
-            pm_kernel::selection::Selection::from_parts(
+            gs_kernel::selection::Selection::from_parts(
                 vec!["L1".into()],
                 keys.iter().map(|s| (*s).into()).collect(),
                 None,

@@ -1,11 +1,11 @@
 //! Frozen authored Glide curve oracle, independent of native preset tables.
 //! Both operation variants must preserve the complete authored curve.
 use crate::fixture::{Fixture, without_revision};
-use pm_kernel::DocumentStore;
+use gs_kernel::DocumentStore;
 use serde_json::{Value, json};
 type Check = Result<(), String>;
 fn evaluate(doc: Value, id: &str, path: &str, time: f64) -> f64 {
-    let mut store = DocumentStore::new_untitled(pm_model::json::parse(&doc.to_string()).unwrap());
+    let mut store = DocumentStore::new_untitled(gs_model::json::parse(&doc.to_string()).unwrap());
     store
         .queries()
         .evaluate(None, id, path, time)
@@ -44,7 +44,7 @@ pub fn easing(operation: &str) -> Check {
     };
     f.edit(commands)?;
     // Independent f64 inversion of the frozen glide [0.16, 0.84, 0.24, 1].
-    // Expected values never come from pm-eval or the native preset table.
+    // Expected values never come from gs-eval or the native preset table.
     let bezier = |a: f64, b: f64, u: f64| {
         3. * (1. - u).powi(2) * u * a + 3. * (1. - u) * u * u * b + u.powi(3)
     };

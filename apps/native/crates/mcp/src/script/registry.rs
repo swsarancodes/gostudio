@@ -2,9 +2,9 @@
 //! blend-mode and preset names as TypeScript unions, and each effect's typed
 //! parameters, generated from the running app's registries (installed
 //! extension effects included) and the catalog. The same data feeds
-//! `pm.effects.list/describe`, `pm.help` and Aero's docs, so declarations,
+//! `gs.effects.list/describe`, `gs.help` and goStudio Agent's docs, so declarations,
 //! docs and runtime can't disagree.
-use pm_kernel::state::StateSnapshot;
+use gs_kernel::state::StateSnapshot;
 use serde_json::{Map, Value, json};
 use std::fmt::Write;
 
@@ -33,7 +33,7 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     ("colorCurves", "RGB, per-channel and hue/saturation curves."),
     (
         "applyColorLut",
-        "Apply a .cube LUT (import the file first, or use pm.color.lut).",
+        "Apply a .cube LUT (import the file first, or use gs.color.lut).",
     ),
     (
         "colorSpaceTransform",
@@ -92,8 +92,8 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     ("zoom", "Zoom in or out."),
 ];
 
-/// The registry half of the declarations plus the data `pm.effects.list`,
-/// `pm.transitions.list` and `pm.presets.list` read at run time.
+/// The registry half of the declarations plus the data `gs.effects.list`,
+/// `gs.transitions.list` and `gs.presets.list` read at run time.
 pub struct Registry {
     pub declarations: String,
     pub data: Value,
@@ -262,7 +262,7 @@ pub fn generate(state: &StateSnapshot, project: Option<&str>) -> Registry {
     categories.dedup();
     let _ = writeln!(
         d,
-        "/** Every installed effect (built-in and extension). pm.effects.list() describes them. */\ntype EffectId = {};",
+        "/** Every installed effect (built-in and extension). gs.effects.list() describes them. */\ntype EffectId = {};",
         union(effects.iter().map(|(id, _, _)| id.as_str()))
     );
     let _ = writeln!(
@@ -292,7 +292,7 @@ pub fn generate(state: &StateSnapshot, project: Option<&str>) -> Registry {
     let _ = writeln!(d, "}}");
     let _ = writeln!(
         d,
-        "/** Every installed transition. pm.transitions.list() describes them. */\ntype TransitionId = {};",
+        "/** Every installed transition. gs.transitions.list() describes them. */\ntype TransitionId = {};",
         union(transitions.iter().map(|(id, _, _)| id.as_str()))
     );
     let mut transition_rows = vec![];
@@ -307,7 +307,7 @@ pub fn generate(state: &StateSnapshot, project: Option<&str>) -> Registry {
         );
     }
     let _ = writeln!(d, "}}");
-    let mut layer_types: Vec<String> = pm_kernel::commands::layers::LAYER_TYPES
+    let mut layer_types: Vec<String> = gs_kernel::commands::layers::LAYER_TYPES
         .iter()
         .map(|t| (*t).to_owned())
         .collect();
@@ -324,9 +324,9 @@ pub fn generate(state: &StateSnapshot, project: Option<&str>) -> Registry {
     let _ = writeln!(
         d,
         "type BlendMode = {};",
-        union(pm_kernel::commands::layers::BLEND_MODES)
+        union(gs_kernel::commands::layers::BLEND_MODES)
     );
-    let builtins = pm_fx_defs::builtins();
+    let builtins = gs_fx_defs::builtins();
     let mut paths: Vec<&str> = builtins
         .layer_defaults
         .values()
@@ -401,7 +401,7 @@ fn caption_styles() -> &'static Value {
     static STYLES: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
     STYLES.get_or_init(|| {
         serde_json::from_str(include_str!(
-            "../../../../../../engine/crates/pm-captions/src/styles.json"
+            "../../../../../../engine/crates/gs-captions/src/styles.json"
         ))
         .expect("caption styles")
     })

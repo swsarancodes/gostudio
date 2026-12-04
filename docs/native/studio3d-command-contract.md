@@ -18,7 +18,7 @@ scenes without World lighting keep their appearance.
 `auto_studio`, `drop_to_floor`, `place_on`, and `explode` request model
 geometry from the native media host at the command's immutable project
 snapshot. They use the same approved original files and
-`pm_scene3d::render::Resource::load` decoder as Studio rendering. Model poses
+`gs_scene3d::render::Resource::load` decoder as Studio rendering. Model poses
 are measured at the requested local time. No editor view or earlier render
 is needed, and a missing original remains an explicit error rather than a
 guessed box. Hosts can still inject `Automation::scene3d_assets` explicitly.

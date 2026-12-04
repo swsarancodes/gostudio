@@ -1,7 +1,7 @@
 //! Read-only estimate probe for a saved project. Run under the shared build
 //! lock. Extracted media and results must go to a new directory outside Git.
-use pm_engine_service::{EngineService, Output, ViewerConfig};
-use pm_protocol::common::{Size, Ticks};
+use gs_engine_service::{EngineService, Output, ViewerConfig};
+use gs_protocol::common::{Size, Ticks};
 use std::{
     path::PathBuf,
     time::{Duration, Instant},
@@ -10,7 +10,7 @@ pub(crate) fn run(args: &[std::ffi::OsString]) -> anyhow::Result<()> {
     use anyhow::Context;
     anyhow::ensure!(
         args.len() >= 2 && args.len() <= 5,
-        "usage: powermove-native --studio3d-estimate-probe PROJECT.pmv NEW_EVIDENCE_DIR [frames=30] [scale=1] [seconds=0]"
+        "usage: gostudio-native --studio3d-estimate-probe PROJECT.gsv NEW_EVIDENCE_DIR [frames=30] [scale=1] [seconds=0]"
     );
     let input = PathBuf::from(&args[0]);
     let requested = PathBuf::from(&args[1]);
@@ -19,11 +19,11 @@ pub(crate) fn run(args: &[std::ffi::OsString]) -> anyhow::Result<()> {
         .unwrap_or(std::path::Path::new("."))
         .canonicalize()?;
     let evidence = PathBuf::from(std::env::var_os("HOME").context("No home directory")?)
-        .join("Developer/pm-shots")
+        .join("Developer/gs-shots")
         .canonicalize()?;
     anyhow::ensure!(
         parent.starts_with(&evidence),
-        "Evidence belongs under ~/Developer/pm-shots"
+        "Evidence belongs under ~/Developer/gs-shots"
     );
     let out = parent.join(
         requested
@@ -44,12 +44,12 @@ pub(crate) fn run(args: &[std::ffi::OsString]) -> anyhow::Result<()> {
         seconds.is_finite() && seconds >= 0.,
         "invalid calibration time"
     );
-    let opened = pm_kernel::project_io::open_project(&input, Default::default())?;
+    let opened = gs_kernel::project_io::open_project(&input, Default::default())?;
     let composition = opened
         .open_comp
         .clone()
         .ok_or_else(|| anyhow::anyhow!("project has no open composition"))?;
-    let mut media = pm_engine_service::MediaCatalog::default();
+    let mut media = gs_engine_service::MediaCatalog::default();
     for (index, entry) in opened.file.media.iter().enumerate() {
         let extension = match entry.media_type.to_string().as_str() {
             "model/obj" | "text/plain" => "obj",
@@ -65,8 +65,8 @@ pub(crate) fn run(args: &[std::ffi::OsString]) -> anyhow::Result<()> {
         entry.copy_to(&path)?;
         media.originals.insert(entry.id.to_string(), path);
     }
-    let snapshot = pm_kernel::DocumentStore::open(opened).snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("Studio saved-project estimate probe")?)?;
+    let snapshot = gs_kernel::DocumentStore::open(opened).snapshot();
+    let service = EngineService::start(gs_gpu::Gpu::new("Studio saved-project estimate probe")?)?;
     let viewer = service.viewer(ViewerConfig {
         snapshot,
         composition,
@@ -79,7 +79,7 @@ pub(crate) fn run(args: &[std::ffi::OsString]) -> anyhow::Result<()> {
             crop: None,
         },
         layer: None,
-        rate: pm_time::Rate::FPS_30,
+        rate: gs_time::Rate::FPS_30,
         end: None,
         audio: false,
     })?;

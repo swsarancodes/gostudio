@@ -1,5 +1,5 @@
 mod common;
-use pm_kernel::pro_jobs::*;
+use gs_kernel::pro_jobs::*;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,

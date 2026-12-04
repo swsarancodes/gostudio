@@ -1,5 +1,5 @@
 //! The timeline playhead's CALayers, driven by the display link (S3: no GPUI
-//! repaint while playing): pm-design's `playhead` (v1's accent hairline with
+//! repaint while playing): gs-design's `playhead` (v1's accent hairline with
 //! a `panel` halo so it reads over strips of any hue, under a pin resting on
 //! the foot of the ruler, as the paused timeline draws it), plus a motion
 //! trail whose width
@@ -64,7 +64,7 @@ pub struct Playhead {
     spring: Trail,
     /// The graph's values on the head: a dot and a readout per curve.
     marks: Vec<(Retained<AnyObject>, Retained<AnyObject>)>,
-    shown: Vec<pm_panel_timeline::graph_render::Mark>,
+    shown: Vec<gs_panel_timeline::graph_render::Mark>,
 }
 impl Playhead {
     /// `line` is the shared playhead layer; the trail goes in under it.
@@ -79,7 +79,7 @@ impl Playhead {
         trail.setEndPoint(NSPoint::new(1., 0.5));
         trail.setHidden(true);
         let path = pin_path(
-            pm_design::Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default())
+            gs_design::Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default())
                 .playhead()
                 .head as f64,
         );
@@ -95,7 +95,7 @@ impl Playhead {
         }
     }
     /// Colours follow the tokens (a theme or appearance change).
-    pub fn style(&self, t: &pm_design::Tokens, scale: f64) {
+    pub fn style(&self, t: &gs_design::Tokens, scale: f64) {
         let p = t.playhead();
         let accent = colour(p.color, 1.);
         let panel = colour(p.halo.0, 1.);
@@ -130,7 +130,7 @@ impl Playhead {
         tall: f64,
         ruler: f64,
         moving: bool,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
     ) {
         // As the paused timeline: the pin's point rests `head_foot` above
         // the foot of the ruler and the line starts just inside the pin.
@@ -190,10 +190,10 @@ impl Playhead {
     /// down); `height` is the parent's, whose layers count y up.
     pub fn marks(
         &mut self,
-        marks: &[pm_panel_timeline::graph_render::Mark],
+        marks: &[gs_panel_timeline::graph_render::Mark],
         height: f64,
         scale: f64,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
     ) {
         if marks == self.shown.as_slice() {
             return;
@@ -311,7 +311,7 @@ pub struct Skimmer {
     code: Option<(String, f64)>,
 }
 impl Skimmer {
-    pub fn new(parent: &AnyObject, t: &pm_design::Tokens) -> Self {
+    pub fn new(parent: &AnyObject, t: &gs_design::Tokens) -> Self {
         let layer = |class: &objc2::runtime::AnyClass| -> Retained<AnyObject> {
             unsafe { Retained::from_raw(objc2::msg_send![class, new]) }.unwrap()
         };
@@ -355,7 +355,7 @@ impl Skimmer {
         code: &str,
         height: f64,
         scale: f64,
-        t: &pm_design::Tokens,
+        t: &gs_design::Tokens,
     ) {
         let m = t.metrics;
         let (border, size) = (m.border as f64, t.typography.minimum as f64);

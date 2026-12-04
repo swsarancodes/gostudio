@@ -259,8 +259,8 @@ export function createLoader(options: LoaderOptions) {
     const [done, namespace] = link(
       linkRequest(
         graph,
-        `pmext://${record.id}/${generation}/`,
-        realm.globals.__powermove_runtime,
+        `gsext://${record.id}/${generation}/`,
+        realm.globals.__gostudio_runtime,
       ),
     );
     await done;
@@ -309,13 +309,13 @@ export function createLoader(options: LoaderOptions) {
       const addStyle = (css: string) => {
         if (!options.document) throw new Error("Remote DOM is not attached");
         const style = options.document.createElement("style");
-        style.setAttribute("data-powermove-extension", id);
+        style.setAttribute("data-gostudio-extension", id);
         style.textContent = css;
         handle.api.onDispose(() => style.remove());
         options.document.head.append(style);
       };
-      if (module.__powermoveAcquireStyles)
-        handle.api.onDispose(module.__powermoveAcquireStyles(addStyle));
+      if (module.__gostudioAcquireStyles)
+        handle.api.onDispose(module.__gostudioAcquireStyles(addStyle));
       handle.setActivating(true);
       options.activating?.(id);
       const started = realm.task(() => {

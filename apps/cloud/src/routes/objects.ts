@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { and, eq, sql } from 'drizzle-orm';
-import { ApiError, Objects } from '@powermove/registry/wire';
-import { decodeLoose, GitCodecError, hashObject, isSha1Hex, parseCommit, parseTree, sha256Hex } from '@powermove/registry/git';
-import { REGISTRY_LIMITS, UPLOAD_ENVELOPE } from '@powermove/registry/limits';
+import { ApiError, Objects } from '@gostudio/registry/wire';
+import { decodeLoose, GitCodecError, hashObject, isSha1Hex, parseCommit, parseTree, sha256Hex } from '@gostudio/registry/git';
+import { REGISTRY_LIMITS, UPLOAD_ENVELOPE } from '@gostudio/registry/limits';
 import type { Env } from '../env';
 import { objectLeases, objects } from '../db/schema';
 import { hasReleaseReference } from '../objects/references';

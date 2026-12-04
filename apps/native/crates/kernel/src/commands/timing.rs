@@ -16,7 +16,7 @@
 
 use std::collections::HashSet;
 
-use pm_model::{Document, Map, Node, Value};
+use gs_model::{Document, Map, Node, Value};
 
 use super::{Cx, channels, comps, layers, new_id, track, values};
 use crate::error::CommandError;
@@ -56,7 +56,7 @@ pub enum TimingCommand {
     Slip { layer_id: String, source_in: f64 },
     /// Split at `time` (`splitLayers`, Cmd+Shift+D): each unlocked layer
     /// whose span strictly contains `time` becomes a head and a tail copy
-    /// inserted above it (`PM.cloneLayer`); the tail's keys are re-based so
+    /// inserted above it (`GS.cloneLayer`); the tail's keys are re-based so
     /// the animation is continuous, media continue at the matching source
     /// time, caption cues are split between the halves, the head loses its
     /// out transition and the tail its in transition (audio: the fades at
@@ -377,7 +377,7 @@ fn content_number(layer: &Value, key: &str) -> Option<f64> {
     Some(track::js_number(v))
 }
 
-/// `PM.MediaTiming.rate`.
+/// `GS.MediaTiming.rate`.
 fn rate(layer: &Value) -> f64 {
     if matches!(values::text(layer, "type"), Some("video" | "precomp")) {
         let s = content_number(layer, "speed")
@@ -704,7 +704,7 @@ fn cut_head(source: &Value, mut layer: Value, t: f64) -> Value {
     layer
 }
 
-/// `splitLayerClone(PM, layer, tail, time)`: edits the head in place and
+/// `splitLayerClone(GS, layer, tail, time)`: edits the head in place and
 /// returns the tail.
 fn split_pair(head: &mut Value, tail_id: &str, sibling_names: &[String], t: f64) -> Value {
     let mut tail = cut_head(
@@ -735,7 +735,7 @@ fn split_pair(head: &mut Value, tail_id: &str, sibling_names: &[String], t: f64)
     tail
 }
 
-/// `splitLayers(PM)` for explicit targets.
+/// `splitLayers(GS)` for explicit targets.
 fn split(
     cx: &mut Cx<'_>,
     layer_ids: &[String],
@@ -1846,7 +1846,7 @@ fn retime(
     Ok(())
 }
 
-/// `sourceTime(PM, layer, t)` at three times: the remapped channel when
+/// `sourceTime(GS, layer, t)` at three times: the remapped channel when
 /// remapping is on, else elapsed time through the (possibly animated) speed
 /// plus the trim.
 fn source_times(
@@ -1870,12 +1870,12 @@ fn source_times(
                     .is_some_and(|e| !e.is_empty()))
     });
     let fps = cx.fps(comp);
-    let node = pm_model::Node::from_value(layer.clone(), 0);
+    let node = gs_model::Node::from_value(layer.clone(), 0);
     let times = cx.kernel(comp, |edit| {
         edit.read_with(&node, |scope, layer| {
             let d = layer.get("d");
             let field = |key: &str| d.and_then(|d| d.get(key));
-            let mut one = |t: f64| -> pm_eval::JsResult<f64> {
+            let mut one = |t: f64| -> gs_eval::JsResult<f64> {
                 if remapped
                     && scope
                         .evaluated(layer, field("timeRemap"), t, "c.timeRemap")?
@@ -1892,7 +1892,7 @@ fn source_times(
                 if !varying {
                     let speed = scope.evaluated(layer, field("speed"), t, "c.speed")?;
                     let speed =
-                        if matches!(speed, pm_eval::JsValue::Undefined | pm_eval::JsValue::Null) {
+                        if matches!(speed, gs_eval::JsValue::Undefined | gs_eval::JsValue::Null) {
                             1.0
                         } else {
                             speed.to_number()

@@ -7,20 +7,20 @@ import {
 } from "./frozen/reference/legacy/core/vector-paths";
 const IMPORT_DEFAULTS_SERVICE = "media.importDefaults";
 
-function materializeSvgPaths(PM: any, imported: any) {
+function materializeSvgPaths(GS: any, imported: any) {
   return imported.paths.map((record: any) => {
-    const path = makeVectorPath(PM, record.name);
+    const path = makeVectorPath(GS, record.name);
     Object.assign(path.p, {
-      closed: PM.P(record.closed),
-      fill: PM.P(record.fill),
-      fillEnabled: PM.P(record.fillEnabled),
-      fillOpacity: PM.P(record.fillOpacity),
-      stroke: PM.P(record.stroke),
-      strokeWidth: PM.P(record.strokeWidth),
-      strokeOpacity: PM.P(record.strokeOpacity),
+      closed: GS.P(record.closed),
+      fill: GS.P(record.fill),
+      fillEnabled: GS.P(record.fillEnabled),
+      fillOpacity: GS.P(record.fillOpacity),
+      stroke: GS.P(record.stroke),
+      strokeWidth: GS.P(record.strokeWidth),
+      strokeOpacity: GS.P(record.strokeOpacity),
     });
     path.vertices = record.vertices.map((recordVertex: any) => {
-      const result = makeVertex(PM, recordVertex.x, recordVertex.y);
+      const result = makeVertex(GS, recordVertex.x, recordVertex.y);
       for (const key of ["inX", "inY", "outX", "outY"] as const)
         result.p[key].v = recordVertex[key];
       return result;
@@ -29,20 +29,20 @@ function materializeSvgPaths(PM: any, imported: any) {
   });
 }
 
-export function mediaCommand(PM: any, kernel: any) {
-  const nativeCommandForAsset = (id?: any, at: any = PM.time) => {
-    const meta: any = PM.proj.assets[id];
+export function mediaCommand(GS: any, kernel: any) {
+  const nativeCommandForAsset = (id?: any, at: any = GS.time) => {
+    const meta: any = GS.proj.assets[id];
     if (!meta) return;
-    const a: any = PM.assets?.get?.(id) || meta;
+    const a: any = GS.assets?.get?.(id) || meta;
     if (a.kind === "model") {
       const definition = a.layerDefinition || LAYER3D_DEFINITIONS.object;
-      if (!PM.layerDefinition?.(definition)) return;
+      if (!GS.layerDefinition?.(definition)) return;
       return {
         type: "add_layer",
         layerType: "extension",
         name: a.name,
-        from: Math.round(at * PM.proj.fps) / PM.proj.fps,
-        duration: Math.max(1 / PM.proj.fps, PM.proj.dur - at),
+        from: Math.round(at * GS.proj.fps) / GS.proj.fps,
+        duration: Math.max(1 / GS.proj.fps, GS.proj.dur - at),
         content:
           definition === LAYER3D_DEFINITIONS.object
             ? {
@@ -70,10 +70,10 @@ export function mediaCommand(PM: any, kernel: any) {
         type: "add_layer",
         layerType: "shape",
         name: String(a.name || "SVG").replace(/\.svg$/i, ""),
-        from: Math.round(at * PM.proj.fps) / PM.proj.fps,
-        duration: Math.max(1 / PM.proj.fps, PM.proj.dur - at),
+        from: Math.round(at * GS.proj.fps) / GS.proj.fps,
+        duration: Math.max(1 / GS.proj.fps, GS.proj.dur - at),
         content: {
-          paths: materializeSvgPaths(PM, a.svg),
+          paths: materializeSvgPaths(GS, a.svg),
           svgSourceAsset: id,
           svgWidth: a.svg.width,
           svgHeight: a.svg.height,
@@ -94,24 +94,24 @@ export function mediaCommand(PM: any, kernel: any) {
               trim: 0,
               speed: 1,
               embeddedAudio: a.hasAudio === true,
-              w: a.w || PM.proj.w,
-              h: a.h || PM.proj.h,
+              w: a.w || GS.proj.w,
+              h: a.h || GS.proj.h,
             }
-          : { asset: id, w: a.w || PM.proj.w, h: a.h || PM.proj.h };
+          : { asset: id, w: a.w || GS.proj.w, h: a.h || GS.proj.h };
     return {
       type: "add_layer",
       layerType: type,
       name: a.name,
-      from: Math.round(at * PM.proj.fps) / PM.proj.fps,
+      from: Math.round(at * GS.proj.fps) / GS.proj.fps,
       /* Keep the whole source even when it extends beyond the current comp. The
        composition still clips playback/export, but extending it later reveals
        the rest instead of permanently discarding the imported media. */
-      duration: a.dur || Math.max(1 / PM.proj.fps, PM.proj.dur - at),
+      duration: a.dur || Math.max(1 / GS.proj.fps, GS.proj.dur - at),
       content,
       select: true,
     };
   };
-  return (id?: any, at: any = PM.time) => {
+  return (id?: any, at: any = GS.time) => {
     const command = nativeCommandForAsset(id, at);
     const defaults = kernel.services.get(IMPORT_DEFAULTS_SERVICE);
     if (
@@ -122,7 +122,7 @@ export function mediaCommand(PM: any, kernel: any) {
       return command;
     // Source dimensions give the detached image/video/SVG bounds; the native
     // bounds query only accepts layers already in the document.
-    const layer = PM.mkLayer(command.layerType, { d: command.content });
+    const layer = GS.mkLayer(command.layerType, { d: command.content });
     const bounds = {
       x0: 0,
       y0: 0,

@@ -1,5 +1,5 @@
 use super::*;
-use pm_mcp::extensions::{ExtensionHost, fork};
+use gs_mcp::extensions::{ExtensionHost, fork};
 use serde_json::json;
 use std::{
     fs,
@@ -7,7 +7,7 @@ use std::{
 };
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(pm_kernel::new_id(name));
+    let dir = std::env::temp_dir().join(gs_kernel::new_id(name));
     fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -35,7 +35,7 @@ fn shipped_api_pack_includes_hand_editing_guidance() {
 
 #[test]
 fn the_shipped_sample_and_a_v3_extension_pass_and_broken_code_reports_why() {
-    let root = scratch("pm-authoring-check");
+    let root = scratch("gs-authoring-check");
     let sample = PACK
         .iter()
         .filter_map(|(n, t)| n.strip_prefix("samples/hello-panel/").map(|n| (n, *t)))
@@ -93,17 +93,17 @@ fn the_shipped_sample_and_a_v3_extension_pass_and_broken_code_reports_why() {
 /// Each replaceable built-in ships source that compiles in a panel isolate.
 #[test]
 fn supported_built_ins_fork_and_compile_but_settings_is_protected() {
-    let profile = scratch("pm-authoring-forks");
+    let profile = scratch("gs-authoring-forks");
     let host = AppExtensions::new(profile.clone());
     let stage = profile.join("stage");
     let builtins = host.builtins().unwrap();
-    for panel in pm_builtins::BUILTIN_PANELS.iter().map(|p| p.id.as_str()) {
+    for panel in gs_builtins::BUILTIN_PANELS.iter().map(|p| p.id.as_str()) {
         assert!(
             builtins.join(panel).join("manifest.json").exists(),
             "{panel}"
         );
         if panel == "settings" {
-            assert!(pm_builtins::is_protected_surface(panel));
+            assert!(gs_builtins::is_protected_surface(panel));
             assert!(fork(&host, panel, None, &stage).is_err());
             let manifest = json!({
                 "id": "synthetic-settings-fork",
@@ -138,18 +138,18 @@ fn drawn(live: &Path, id: &str) -> (String, Vec<String>) {
     let raw: Value =
         serde_json::from_slice(&fs::read(live.join(id).join("manifest.json")).unwrap()).unwrap();
     let parsed = manifest::parse(&raw).unwrap();
-    let runner = CompatRunner::new(&pm_compat_runner::initial()).unwrap();
+    let runner = CompatRunner::new(&gs_compat_runner::initial()).unwrap();
     let graph = runner
         .compile(&live.join(id), parsed["entry"].as_str().unwrap(), 4)
         .unwrap()
         .to_json();
     drop(runner);
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     actor
         .handle()
         .open(
             "synthetic",
-            pm_kernel::OpenSource::Untitled(pm_model::json::parse(PROJECT).unwrap()),
+            gs_kernel::OpenSource::Untitled(gs_model::json::parse(PROJECT).unwrap()),
         )
         .wait()
         .unwrap()
@@ -190,9 +190,9 @@ fn drawn(live: &Path, id: &str) -> (String, Vec<String>) {
 /// user undoes the last change. Each step is its own change set.
 #[test]
 fn an_agent_adds_a_panel_a_timeline_column_and_a_viewer_overlay_then_one_is_undone() {
-    use pm_mcp::{Automation, McpSession};
+    use gs_mcp::{Automation, McpSession};
     use std::sync::{Arc, Mutex};
-    let profile = scratch("pm-authoring-flow");
+    let profile = scratch("gs-authoring-flow");
     let live = profile.join("extensions");
     let mut automation = Automation::new(profile.clone(), profile.join("exports")).unwrap();
     automation
@@ -306,9 +306,9 @@ fn an_agent_adds_a_panel_a_timeline_column_and_a_viewer_overlay_then_one_is_undo
     };
     let project = host.lock().unwrap().active_project().unwrap();
     let newest =
-        pm_mcp::extensions::change_sets(&pm_mcp::extensions::history_for(&extensions, &project));
+        gs_mcp::extensions::change_sets(&gs_mcp::extensions::history_for(&extensions, &project));
     assert_eq!(newest[0]["id"], published["changeSetId"]);
-    pm_mcp::extensions::restore(&extensions, &project, newest[0]["id"].as_str().unwrap()).unwrap();
+    gs_mcp::extensions::restore(&extensions, &project, newest[0]["id"].as_str().unwrap()).unwrap();
     assert!(!live.join("viewer-fork").exists());
     assert!(live.join("timeline-fork").exists() && live.join("shot-notes").exists());
     let _ = fs::remove_dir_all(profile);
@@ -316,10 +316,10 @@ fn an_agent_adds_a_panel_a_timeline_column_and_a_viewer_overlay_then_one_is_undo
 
 #[test]
 fn pm555_unknown_fork_lists_builtin_ids() {
-    let profile = scratch("pm-effect-reference");
+    let profile = scratch("gs-effect-reference");
     let host = AppExtensions::new(profile.clone());
     let error = fork(&host, "effects", None, &profile.join("stage")).unwrap_err();
-    for panel in pm_builtins::BUILTIN_PANELS.iter() {
+    for panel in gs_builtins::BUILTIN_PANELS.iter() {
         assert!(
             error.message.contains(panel.id.as_str()),
             "{}",
@@ -331,10 +331,10 @@ fn pm555_unknown_fork_lists_builtin_ids() {
 
 #[test]
 fn pm555_builtin_effect_reference_is_in_the_working_api_pack() {
-    use pm_mcp::{Automation, McpSession};
+    use gs_mcp::{Automation, McpSession};
     use std::sync::{Arc, Mutex};
 
-    let profile = scratch("pm-effect-reference");
+    let profile = scratch("gs-effect-reference");
     let mut host = Automation::new(profile.clone(), profile.join("exports")).unwrap();
     host.create_project(&json!({"name":"Synthetic"})).unwrap();
     host.extensions = Some(Arc::new(AppExtensions::new(profile.clone())));
@@ -362,10 +362,10 @@ fn pm555_builtin_effect_reference_is_in_the_working_api_pack() {
 
 #[test]
 fn pm555_publishing_checks_compat_and_v4_effect_shaders() {
-    use pm_mcp::{Automation, McpSession};
+    use gs_mcp::{Automation, McpSession};
     use std::sync::{Arc, Mutex};
 
-    let profile = scratch("pm-effect-publish");
+    let profile = scratch("gs-effect-publish");
     let live = profile.join("extensions");
     let mut host = Automation::new(profile.clone(), profile.join("exports")).unwrap();
     host.create_project(&json!({"name":"Synthetic"})).unwrap();
@@ -431,7 +431,7 @@ fn words_starter_templates_are_complete_discoverable_and_loadable() {
     assert_eq!(effect, "a-starter-example-2");
     assert!(create(profile.path(), "   ", Kind::Effect).is_err());
 
-    let found = pm_compat_runner::discovery::scan(&[root]);
+    let found = gs_compat_runner::discovery::scan(&[root]);
     assert_eq!(found.len(), 2);
     for (item, entry, api) in [(&found[0], "index.tsx", 4), (&found[1], "index.ts", 3)] {
         let manifest = item.manifest.as_ref().unwrap();
@@ -474,7 +474,7 @@ fn words_new_extension_sheet_uses_the_standard_name_and_kind_fields() {
 
 #[test]
 fn words_file_new_menu_offers_extension_creation() {
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let file = menus.iter().find(|(name, _)| *name == "File").unwrap();
     assert!(
         file.1
@@ -482,7 +482,7 @@ fn words_file_new_menu_offers_extension_creation() {
             .any(|item| item.label == "New" && item.command == "newFile")
     );
     assert!(
-        pm_shell::menu::new_file()
+        gs_shell::menu::new_file()
             .iter()
             .any(|item| item.label == "Extension…" && item.command == "newExtension")
     );

@@ -1,4 +1,4 @@
-# pm-engine-service
+# gs-engine-service
 
 P1 package 6 implementation, macOS, pinned Rust 1.96.1. This is an in-process
 Rust service and a windowless export-child entrypoint. **The P1 performance and
@@ -10,12 +10,12 @@ physical playback continuity, scrub latency, or speaker/display synchronization.
 `apps/native/crates/engine-service` is a native-workspace member through the
 existing `crates/*` glob. It owns the viewer's audio link (`audio`), transport
 clock (`clock`), media catalog (`media`) and QoS (`qos`). Fonts come from
-`pm_text::host` (the main-thread `FontService` broker) and
-`pm_render::text::host::RenderFonts`.
+`gs_text::host` (the main-thread `FontService` broker) and
+`gs_render::text::host::RenderFonts`.
 
 - Create `Gpu` and `EngineService::start` on a worker. Inject
   `service.metal_device()` into GPUI (P-DEVICE). `start_with_fonts` accepts an
-  existing `pm_render::text::host::RenderFonts`; the main-thread host must keep
+  existing `gs_render::text::host::RenderFonts`; the main-thread host must keep
   servicing that broker. `fonts_changed()` invalidates paused viewers.
 - On main, `layers::configure_layer(MainThreadMarker, layer, device)` configures
   the caller's retained CAMetalLayer: RGBA16Float, EDR, extended-linear Display
@@ -55,17 +55,17 @@ clock (`clock`), media catalog (`media`) and QoS (`qos`). Fonts come from
 - Explicitly `retire()` viewers. Drop `EngineService` on a worker: it stops and
   joins rendering/audio and drains GPU work. Drop/join is not a UI event action.
 
-With the default `kernel` feature, `Snapshot` is the real pm-kernel snapshot.
+With the default `kernel` feature, `Snapshot` is the real gs-kernel snapshot.
 `--no-default-features` offers a small immutable snapshot struct for standalone
 CLI embedding, without a kernel dependency. `Headless::{new,with_fonts,frame}`
 uses exactly the same final Metal shader offscreen; `export_reference` independently
-calls `pm_export::render_frame`. Font-aware headless rendering belongs on a worker
+calls `gs_export::render_frame`. Font-aware headless rendering belongs on a worker
 while its main-thread broker is pumped.
 
 ## Rendering and overlays
 
-Working frames use `pm_render::Renderer::render_into` into retained
-`pm_gpu::bridge_out::ExportedSurface` textures. The final pass decodes signed,
+Working frames use `gs_render::Renderer::render_into` into retained
+`gs_gpu::bridge_out::ExportedSurface` textures. The final pass decodes signed,
 premultiplied engine E encoding, converts linear BT.709 to P3, premultiplies and
 writes RGBA16F. It preserves negative and extended values; transient display
 headroom is not used as a destructive highlight clamp.
@@ -96,7 +96,7 @@ unverified in this package.
 
 ## Audio and exports
 
-The service's `audio::AudioLink` (which owns `pm_audio::Playback`) and
+The service's `audio::AudioLink` (which owns `gs_audio::Playback`) and
 `clock::TransportClock` provide lazy device warm-up, 30 ms project-update
 throttle, asynchronous controls, output-latency timestamps, loop entry, epochs
 and host-clock fallback. An audible start holds picture time until a new audio
@@ -111,12 +111,12 @@ request)`: that executable starts itself with `--engine-job`. Integrators must
 handle that argument before GPUI startup by calling `jobs::run_child()`.
 The crate's own binary demonstrates this dispatch. Private payloads use inherited
 pipes, not command-line JSON or files. Status/progress uses the existing
-`pm_protocol::priority::JobStatus`. Explicit cancel signals the child, and
+`gs_protocol::priority::JobStatus`. Explicit cancel signals the child, and
 `wait()` reaps it. Dropping a live handle kills/reaps it; use explicit cancel/wait
 for graceful removal of temporary output.
 
 The child renders on its own worker while main services the reused CoreText font
-broker. It uses `pm-export` planning, encoding, verification and atomic no-clobber
+broker. It uses `gs-export` planning, encoding, verification and atomic no-clobber
 publication. Only `settings.draft_from_proxies=true` can select proxies; otherwise
 only catalogued originals resolve. Missing originals refuse export rather than
 silently substitute proxy pixels. The caller must correctly classify media
@@ -141,13 +141,13 @@ per-band child-pipe admission.
 ## Validation
 
 Run from the repository root with `source engine/env.sh`,
-`CARGO_TARGET_DIR=$HOME/Developer/pm-target`, and `cargo +1.96.1`:
+`CARGO_TARGET_DIR=$HOME/Developer/gs-target`, and `cargo +1.96.1`:
 
 ```sh
-cargo +1.96.1 test --manifest-path apps/native/Cargo.toml -p pm-engine-service -- --nocapture
-cargo +1.96.1 test --manifest-path apps/native/Cargo.toml -p pm-engine-service --no-default-features -- --nocapture
-cargo +1.96.1 clippy --manifest-path apps/native/Cargo.toml -p pm-engine-service --no-deps -- -D warnings
-cargo +1.96.1 fmt --manifest-path apps/native/crates/engine-service/Cargo.toml --package pm-engine-service --check
+cargo +1.96.1 test --manifest-path apps/native/Cargo.toml -p gs-engine-service -- --nocapture
+cargo +1.96.1 test --manifest-path apps/native/Cargo.toml -p gs-engine-service --no-default-features -- --nocapture
+cargo +1.96.1 clippy --manifest-path apps/native/Cargo.toml -p gs-engine-service --no-deps -- -D warnings
+cargo +1.96.1 fmt --manifest-path apps/native/crates/engine-service/Cargo.toml --package gs-engine-service --check
 ```
 
 The FFmpeg build's library directory is supplied as an rpath to the service/test
@@ -231,7 +231,7 @@ design review remain outstanding. No P1/colour/performance gate is declared pass
   whole frames. A submission already on the GPU cannot be preempted.
 - `scrub_at` preserves NSEvent input origin. Frame reports expose optional
   worker-to-completion cost, input origin and the audio presentation host time
-  matching that exact video media time. `PM_ENGINE_TRACE=/tmp/report.trace.json`
+  matching that exact video media time. `GS_ENGINE_TRACE=/tmp/report.trace.json`
   enables a bounded nonblocking diagnostic queue and a private worker that
   streams NDJSON as frames complete. It remains readable after AppKit termination;
   overflow/disconnection is an explicit status failure. Missing/zero
@@ -241,7 +241,7 @@ design review remain outstanding. No P1/colour/performance gate is declared pass
   `source_stand_ins` (the source presentation indices of stand-ins, in draw
   order; zero can also denote a still),
   the running `skipped_targets` and `held_frames`, the render's work counters
-  (`work`: GPU and cache counters, `pm-perf`) and `render_gpu_ms`: from when
+  (`work`: GPU and cache counters, `gs-perf`) and `render_gpu_ms`: from when
   the GPU was free for the render (its submission, or the frame before leaving
   the GPU; producer and presenter share one queue) to the start of its present
   pass. `gpu_start`/`gpu_done` are the present pass alone. Other rows:
@@ -252,15 +252,15 @@ design review remain outstanding. No P1/colour/performance gate is declared pass
   `sample_host_us` and `sample_media`), `commands`, `refused`.
   Before the first audible sample, the viewer keeps the run's starting
   picture instead of wrapping pre-start media to the end of the loop.
-  For a controlled output-latency test, `POWERMOVE_ENGINE_SIM_AUDIO=1`
+  For a controlled output-latency test, `GOSTUDIO_ENGINE_SIM_AUDIO=1`
   uses the simulated device, with no physical audio output or system-device
-  changes. `POWERMOVE_ENGINE_SIM_LATENCY_US` chooses its latency in µs
+  changes. `GOSTUDIO_ENGINE_SIM_LATENCY_US` chooses its latency in µs
   (0–1,000,000; default 10,000; invalid values use the default).
-  `PM_ABL_PLAY_START_FENCE=0` restores the old unfenced picture projection
+  `GS_ABL_PLAY_START_FENCE=0` restores the old unfenced picture projection
   for an A/B comparison; the shipped default keeps the start fence.
   Interactive software VP9 uses slice threading so a picture does not wait
   for later packets or keep the extra frame-thread reference buffers.
-  `PM_ABL_VP9_FRAME_THREADS=1` restores frame threading for an opt-in A/B run;
+  `GS_ABL_VP9_FRAME_THREADS=1` restores frame threading for an opt-in A/B run;
   export keeps FFmpeg's usual threading policy. The windowless `--bench`
   accepts `--media=FILE` for an asset-id/source-path map and `--playback-only`
   to report playback work and decoder counters without the seek/skim phases.
@@ -272,7 +272,7 @@ design review remain outstanding. No P1/colour/performance gate is declared pass
   counters; `[patch.crates-io]` in `apps/native/Cargo.toml`, as in
   `engine/Cargo.toml`), so the app and the engine's tests run one wgpu source
   and a traced viewer's rows carry the GPU counters. A wgpu update is made in
-  that folder for both workspaces (`engine/third_party/wgpu/POWERMOVE.md`).
+  that folder for both workspaces (`engine/third_party/wgpu/GOSTUDIO.md`).
 
 Minimal app wiring: `src/playback.rs` replaces the 16 ms polling loop with the
 notification/display-link feed, attaches `OutputBinding`, forwards peak levels,
@@ -308,8 +308,8 @@ lanes stopped:
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
-cargo +1.96.1 build --manifest-path apps/native/Cargo.toml -p pm-native-app
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
+cargo +1.96.1 build --manifest-path apps/native/Cargo.toml -p gs-native-app
 bun apps/native/crates/app/tools/prepare-corpus.ts /tmp/es2-corpus
 python3 tools/perf-gate/foreground.py \
   /tmp/es2-corpus/projects/shapes/primitives/document.json --hz 120 --seconds 60
@@ -318,15 +318,15 @@ python3 tools/perf-gate/foreground.py \
 # Do not count stdin seek commands as physical input.
 ```
 
-The script uses the opt-in `PM_PERF_GATE` stdin seam, refuses a non-temporary
+The script uses the opt-in `GS_PERF_GATE` stdin seam, refuses a non-temporary
 project, creates a fresh disposable profile, logs readiness, requires positive
 presentedTime, and bounds its acquired-lock batch to under ten minutes. It
-acquires `/tmp/pm-shots/gui.lock` exclusively as `engsvc2`, retries every 30 s,
+acquires `/tmp/gs-shots/gui.lock` exclusively as `engsvc2`, retries every 30 s,
 and releases only its own lock on every exit. It never unlocks the Mac. Repeat
 with a real audio clip and inspect matching non-null `audio_host`/`display`
 values; no audio samples means no A/V result. Human scrubs must retain the
 NSEvent-origin samples and separate exact cache hits. Screenshots, if needed,
-belong only at `/tmp/pm-shots/es2-*.png`. Full §5 certification still requires
+belong only at `/tmp/gs-shots/es2-*.png`. Full §5 certification still requires
 paired Electron measurements, the required machines/corpora and ≥30 runs.
 
 Analyze a real-app trace after graceful exit with:
@@ -374,10 +374,10 @@ Reproduce service diagnostics without a GUI lock or WindowServer:
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
-cargo +1.96.1 build --manifest-path apps/native/Cargo.toml -p pm-engine-service --no-default-features
-"$CARGO_TARGET_DIR/debug/pm-engine-service" --bench --hz=120 --seconds=60 --report=/tmp/es2-service-120.json
-"$CARGO_TARGET_DIR/debug/pm-engine-service" --bench --hz=60 --seconds=60 --report=/tmp/es2-service-60.json
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
+cargo +1.96.1 build --manifest-path apps/native/Cargo.toml -p gs-engine-service --no-default-features
+"$CARGO_TARGET_DIR/debug/gs-engine-service" --bench --hz=120 --seconds=60 --report=/tmp/es2-service-120.json
+"$CARGO_TARGET_DIR/debug/gs-engine-service" --bench --hz=60 --seconds=60 --report=/tmp/es2-service-60.json
 ```
 
 Still required: physical frame continuity/headroom under export, calibrated HDR
@@ -390,17 +390,17 @@ and all paired §5 gates. No release, tag or push was produced.
 
 **Gate P1 remains NOT PASSED.** These foreground observations supersede the
 earlier locked-session table only for the listed cases. Pinned native dev binary,
-real `powermove-native`, public shape composition, explicit disposable profiles,
+real `gostudio-native`, public shape composition, explicit disposable profiles,
 physical built-in Retina display modes 120/60 Hz, AC power. The source audio
 project was a disposable copy of the public corpus audio composition, with linked
 asset descriptors resolving the six shipped tone/AAC-video files; no personal
 media or installed profile was read.
 
 App set A, present and untouched: Finder, Aside, Grok Bot, Notion, Mail,
-Claude, T3 Code (Nightly), installed Powermove/helpers, RobloxPlayer,
+Claude, T3 Code (Nightly), installed goStudio/helpers, RobloxPlayer,
 RobloxMenuBar and figma_agent. Every result below retains this app-presence
 caveat; load is the observed one-minute average before → after the case.
-Existing Powermove process count changed from seven to five without this lane
+Existing goStudio process count changed from seven to five without this lane
 closing them. No owned benchmark instance remains. All projects and profiles
 were disposable public/synthetic fixtures under `/tmp`.
 
@@ -438,7 +438,7 @@ Only harness code changed. Native trace NDJSON now parses without promoting
 missing display timestamps to zero. Traces and window markers remain in `/tmp`.
 
 Window-specific screenshots (outside Git): `onscreen-engine-120.png`,
-`onscreen-engine-60.png` and `onscreen-engine-audio.png` under `/tmp/pm-shots`.
+`onscreen-engine-60.png` and `onscreen-engine-audio.png` under `/tmp/gs-shots`.
 They show the actual app and were taken before their playback windows. Remaining:
 paired/repeated physical gates, real service input scrub, resize/export-load
 protection, mixed-display alignment and calibrated HDR output.
@@ -507,7 +507,7 @@ session was locked, so there are no on-screen rows.
   upper-decile estimator it climbed one refresh at a time to 333–375 ms at 120 Hz
   and frames stopped reaching glass (see
   P1 fix pass). Traces record `requested`.
-- `PM_ENGINE_PRESENT=legacy` restores the previous schedule for same-build A/B only.
+- `GS_ENGINE_PRESENT=legacy` restores the previous schedule for same-build A/B only.
 
 Layer configuration is unchanged (3 drawables, display sync, no transaction present):
 a standalone probe found no latency difference across those settings.

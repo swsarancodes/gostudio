@@ -1,5 +1,5 @@
 /**
- * Compositing parity cases for pm-render's Phase 3a compositor
+ * Compositing parity cases for gs-render's Phase 3a compositor
  * (docs/engine/composite.md): every blend mode over opaque and transparent
  * stacks, parametric masks in every mode, shape, feather, rotation, and
  * animation, track mattes in the four modes with today's visibility rules,

@@ -1,7 +1,7 @@
 //! Recovery choices belong to the explicit open that produced them. MCP never
 //! accepts or discards interrupted work just because another client connected.
 use crate::{Error, Result};
-use pm_kernel::session::{RecoveryDecision, RecoveryResult};
+use gs_kernel::session::{RecoveryDecision, RecoveryResult};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -96,12 +96,12 @@ mod tests {
             "restored",
             "ticket".into(),
             RecoveryResult::FromOtherFile {
-                name: "original.pmv".into(),
+                name: "original.gsv".into(),
                 truncated: true,
             },
         );
         assert_eq!(offer["recovery"]["kind"], "from_other_file");
-        assert_eq!(offer["recovery"]["sourceName"], "original.pmv");
+        assert_eq!(offer["recovery"]["sourceName"], "original.gsv");
         assert_eq!(offer["recovery"]["truncated"], true);
         assert_eq!(offer["recovery"]["choices"], json!(["recover", "discard"]));
         for decision in ["open_as_copy", "open_saved_version"] {

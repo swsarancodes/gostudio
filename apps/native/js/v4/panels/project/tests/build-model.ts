@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 let cached: { model: string; inspect: string } | undefined;
 export function binaries() {
   if (cached) return cached;
-  if (process.env.PM_PROJECT_MODEL_HOST && process.env.PM_PROJECT_INSPECT_WIRE) {
+  if (process.env.GS_PROJECT_MODEL_HOST && process.env.GS_PROJECT_INSPECT_WIRE) {
     return (cached = {
-      model: process.env.PM_PROJECT_MODEL_HOST,
-      inspect: process.env.PM_PROJECT_INSPECT_WIRE,
+      model: process.env.GS_PROJECT_MODEL_HOST,
+      inspect: process.env.GS_PROJECT_INSPECT_WIRE,
     });
   }
   const manifest = fileURLToPath(

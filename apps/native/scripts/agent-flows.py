@@ -2,8 +2,8 @@
 """Agent flows through the running app's MCP connection: publish an extension,
 see its effect, revert it, see it gone. Synthetic extensions only.
 
-usage: agent-flows.py <powermove-native> <profile> [flow ...]
-       (pm-gui launch <lane> <project> first; the profile is the lane's)
+usage: agent-flows.py <gostudio-native> <profile> [flow ...]
+       (gs-gui launch <lane> <project> first; the profile is the lane's)
 Flows: v4-theme, v4-overlay, v1-timeline, v4-timeline, v4-layer-numbers, v4-painter, v1-theme (default: all). Exit status 1 on any failure.
 """
 import base64, json, os, shutil, subprocess, sys, tempfile, time, zlib
@@ -13,7 +13,7 @@ PURPLE = (0x5A, 0x1F, 0x8C)
 
 class Mcp:
     def __init__(self, binary, profile):
-        self.p = subprocess.Popen([binary, "--powermove-mcp", "--profile", profile],
+        self.p = subprocess.Popen([binary, "--gostudio-mcp", "--profile", profile],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.n = 0
         self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
@@ -112,7 +112,7 @@ def png_rows(data):
     return width, rows
 
 
-# The teal clip fill in dark and in light windows (pm-design `teal`).
+# The teal clip fill in dark and in light windows (gs-design `teal`).
 CLIPS = ((31, 75, 82), (194, 226, 227))
 
 
@@ -169,7 +169,7 @@ EXTENSIONS = {
     "v4-theme": ({"id": "agent-flow-v4-theme", "name": "Flow Theme", "version": "1.0.0",
                   "apiVersion": 4, "entry": "index.tsx", "author": "agent"},
                  "index.tsx",
-                 "import { jsx } from 'powermove/jsx-runtime';\n"
+                 "import { jsx } from 'gostudio/jsx-runtime';\n"
                  "export function activate({ themes }) {\n"
                  "  themes.register({ id: 'flow', title: 'Flow', tokens: { 'colors.panel': '#5a1f8c' } });\n"
                  "  themes.activate('flow');\n"
@@ -178,7 +178,7 @@ EXTENSIONS = {
     "v4-overlay": ({"id": "agent-flow-v4-overlay", "name": "Flow Overlay", "version": "1.0.0",
                     "apiVersion": 4, "entry": "index.tsx", "author": "agent"},
                    "index.tsx",
-                   "import { jsx } from 'powermove/jsx-runtime';\n"
+                   "import { jsx } from 'gostudio/jsx-runtime';\n"
                    "export function activate({ overlays }) {\n"
                    "  overlays.viewer(({ frame }) => jsx('div', { style: { position: 'absolute',\n"
                    "    left: frame.x, top: frame.y, width: frame.width, height: frame.height,\n"
@@ -197,19 +197,19 @@ EXTENSIONS = {
     "v4-timeline": ({"id": "agent-flow-v4-timeline", "name": "Flow Timeline v4", "version": "1.0.0",
                      "apiVersion": 4, "entry": "index.tsx", "author": "agent"},
                     "index.tsx",
-                    "import { jsx } from 'powermove/jsx-runtime';\n"
+                    "import { jsx } from 'gostudio/jsx-runtime';\n"
                     "export function activate({ timeline }) { timeline.chrome({ gutterWidth: 340 }); }\n"
                     "export function view() { return jsx('text', { children: 'Flow timeline' }); }\n"),
     "v4-layer-numbers": ({"id": "agent-flow-v4-layer-numbers", "name": "Flow Layer Numbers",
                           "version": "1.0.0", "apiVersion": 4, "entry": "index.tsx", "author": "agent"},
                          "index.tsx",
-                         "import { jsx } from 'powermove/jsx-runtime';\n"
+                         "import { jsx } from 'gostudio/jsx-runtime';\n"
                          "export function activate({ timeline }) { timeline.chrome({ showLayerNumbers: false }); }\n"
                          "export function view() { return jsx('text', { children: 'Flow numbers' }); }\n"),
     "v4-painter": ({"id": "agent-flow-v4-painter", "name": "Flow Painter", "version": "1.0.0",
                     "apiVersion": 4, "entry": "index.tsx", "author": "agent"},
                    "index.tsx",
-                   "import { jsx } from 'powermove/jsx-runtime';\n"
+                   "import { jsx } from 'gostudio/jsx-runtime';\n"
                    "export function activate({ timeline }) {\n"
                    "  timeline.paint((clips) => Object.fromEntries(clips.map((c) =>\n"
                    "    [c.id, [{ rect: [0, 0, c.width, c.height], color: '#5a1f8c' }]])));\n"

@@ -2,7 +2,7 @@
 
 ## A clip says "Media Offline" or "Missing"
 
-Powermove can't find the file. The viewer shows a Media Offline card, the timeline clip is hatched, and the status bar says how many files are offline.
+goStudio can't find the file. The viewer shows a Media Offline card, the timeline clip is hatched, and the status bar says how many files are offline.
 
 To fix it:
 
@@ -10,19 +10,19 @@ To fix it:
 2. Select one and choose Locate File….
 3. Pick the original file.
 
-If other missing files are in the same folder, Powermove relinks them too ("Relinked N more from the same folder"). If it says "The file chosen is not the one that went missing", pick the right file.
+If other missing files are in the same folder, goStudio relinks them too ("Relinked N more from the same folder"). If it says "The file chosen is not the one that went missing", pick the right file.
 
 Files on an unplugged drive come back when you plug the drive in. Files offloaded to iCloud or another cloud service can be downloaded with Retry Download, or turn on Settings › Media › Automatically Download Cloud Media.
 
-## Powermove isn't allowed to open a file or folder
+## goStudio isn't allowed to open a file or folder
 
-You may see "Powermove isn't allowed to open" a file, and "macOS refused access to the folder it's in."
+You may see "goStudio isn't allowed to open" a file, and "macOS refused access to the folder it's in."
 
-To allow it: Apple menu › System Settings › Privacy & Security › Files & Folders, turn on that folder for Powermove, then try again.
+To allow it: Apple menu › System Settings › Privacy & Security › Files & Folders, turn on that folder for goStudio, then try again.
 
-## Import says "Not a video, audio, image or 3D model file Powermove can read"
+## Import says "Not a video, audio, image or 3D model file goStudio can read"
 
-That file type isn't supported. See "What Powermove can do" for the formats it imports. Some specific cases:
+That file type isn't supported. See "What goStudio can do" for the formats it imports. Some specific cases:
 
 - **Camera raw:** "Camera raw files can't be imported yet". Export TIFF or EXR from your raw developer and import that.
 - **Blender, and some other 3D formats:** export as glTF (`.glb`) and import that.
@@ -44,7 +44,7 @@ That file type isn't supported. See "What Powermove can do" for the formats it i
 
 "The export stopped because the destination disk is almost full. Free some space and export again." Exports need about 2 GB free on the destination disk.
 
-If rendering stopped for the same reason, free space on the disk that holds rendered frames. You can clear generated media (proxies, optimized media, renders) in Settings › Storage. Powermove can make them again.
+If rendering stopped for the same reason, free space on the disk that holds rendered frames. You can clear generated media (proxies, optimized media, renders) in Settings › Storage. goStudio can make them again.
 
 "Kept rendered frames fill the Render Files Limit." Raise the limit in Settings › Media, or delete rendered frames.
 
@@ -56,7 +56,7 @@ If it says parts of the project "can't be rendered natively yet", that project u
 
 ## An effect "isn't installed" during export
 
-The project uses an extension's effect that this Mac doesn't have. Install that extension, or turn the effect off, then export again. If the effect "was saved by a newer Powermove", update Powermove. If it "is still loading", wait for the project's extensions to load and try again.
+The project uses an extension's effect that this Mac doesn't have. Install that extension, or turn the effect off, then export again. If the effect "was saved by a newer goStudio", update goStudio. If it "is still loading", wait for the project's extensions to load and try again.
 
 ## "The renderer stopped unexpectedly"
 
@@ -68,7 +68,7 @@ A font was added, removed or changed while rendering. Try again.
 
 ## Exported video looks lower quality
 
-- If the export used proxy-only media (for example media that came from Powermove 1 as a proxy only), relink the originals.
+- If the export used proxy-only media (for example media that came from goStudio 1 as a proxy only), relink the originals.
 - Check Use Proxies (Draft) is off in the export settings.
 - Check the Quality setting.
 
@@ -86,4 +86,4 @@ The export saves where you chose in the export settings. When it's done, the exp
 
 ## Do I get told when an export finishes?
 
-If Powermove is in the background, it sends a notification: "Export complete" or "Export failed". Exports also show in Window › Background Tasks (⌘9).
+If goStudio is in the background, it sends a notification: "Export complete" or "Export failed". Exports also show in Window › Background Tasks (⌘9).

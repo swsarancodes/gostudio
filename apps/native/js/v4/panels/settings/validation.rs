@@ -1,7 +1,7 @@
 //! Settings-only test executable: replay real six-op commits and inspect AccessKit.
 //! Compiled by the Bun tests against the locked shared validator build artifacts.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel},
 };
@@ -34,7 +34,7 @@ fn main() {
         println!(
             "{}",
             json!({"wireDiagnostics": wire, "diagnostics": panel.diagnostics,
-            "ax": ax, "focusOrder": pm_surface::kit::focus_order(&surface)})
+            "ax": ax, "focusOrder": gs_surface::kit::focus_order(&surface)})
         );
     }
 }

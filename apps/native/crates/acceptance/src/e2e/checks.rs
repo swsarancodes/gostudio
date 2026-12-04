@@ -1,9 +1,9 @@
 use crate::fixture::{Fixture, layer, tool_error, without_revision};
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, DocumentStore, HistoryCall, KernelActor, KernelConfig, OpenSource,
     Origin, Reply, Request, SelectionCall, WriteBody,
 };
-use pm_mcp::{ActorAutomation, CaptureRequest, EngineHook, SurfaceHook};
+use gs_mcp::{ActorAutomation, CaptureRequest, EngineHook, SurfaceHook};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -80,7 +80,7 @@ fn store(f: &mut Fixture) -> Result<DocumentStore, String> {
         .unwrap()
         .save_project(&f.id)
         .map_err(|e| e.to_string())?;
-    let opened = pm_kernel::project_io::open_project(
+    let opened = gs_kernel::project_io::open_project(
         std::path::Path::new(saved["path"].as_str().ok_or("missing path")?),
         Default::default(),
     )
@@ -93,11 +93,11 @@ fn verify_saved(f: &mut Fixture) -> Check {
     Ok(())
 }
 fn document(store: &DocumentStore) -> Value {
-    let value = pm_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
-    serde_json::from_str(&pm_model::json::to_canonical_string(&value)).unwrap()
+    let value = gs_model::canonical::realize_project(store.snapshot().document.to_value().unwrap());
+    serde_json::from_str(&gs_model::json::to_canonical_string(&value)).unwrap()
 }
 fn evaluate(doc: Value, id: &str, path: &str, time: f64) -> f64 {
-    let mut store = DocumentStore::new_untitled(pm_model::json::parse(&doc.to_string()).unwrap());
+    let mut store = DocumentStore::new_untitled(gs_model::json::parse(&doc.to_string()).unwrap());
     store
         .queries()
         .evaluate(None, id, path, time)
@@ -121,7 +121,7 @@ fn easing_set_batch() -> Check {
 fn revision_recovery() -> Check {
     let mut f = Fixture::new()?;
     // A different writer advances the project after this session's baseline.
-    let batch = pm_mcp::commands::plan(
+    let batch = gs_mcp::commands::plan(
         &f.document()?,
         &[],
         &[json!({"type":"add_layer","id":"user-layer","layerType":"text"})],
@@ -204,7 +204,7 @@ impl ActorFixture {
     fn new() -> Self {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        kernel.open("e2e",OpenSource::Untitled(pm_model::json::parse(&json!({
+        kernel.open("e2e",OpenSource::Untitled(gs_model::json::parse(&json!({
             "id":"e2e","name":"Synthetic","compId":"main","w":320,"h":180,"fps":30,"dur":12,"layers":[],"comps":{},"assets":{}
         }).to_string()).unwrap())).wait().unwrap().unwrap();
         Self {
@@ -212,7 +212,7 @@ impl ActorFixture {
             _actor: actor,
         }
     }
-    fn call(&self, call: impl Into<Call>) -> pm_kernel::Ack {
+    fn call(&self, call: impl Into<Call>) -> gs_kernel::Ack {
         let ack = self
             .host
             .kernel
@@ -225,7 +225,7 @@ impl ActorFixture {
     }
     fn edit(&self, commands: Vec<Value>) {
         let before = self.doc();
-        let batch = pm_mcp::commands::plan(&before, &[], &commands, 0.).unwrap();
+        let batch = gs_mcp::commands::plan(&before, &[], &commands, 0.).unwrap();
         self.call(Call::Transact {
             label: Some("Synthetic e2e".into()),
             body: WriteBody::Commands(batch.commands),
@@ -494,7 +494,7 @@ fn keyframe_drag_values() -> Check {
         foreign(
             &f,
             vec![
-                pm_kernel::KeyframeCommand::Move {
+                gs_kernel::KeyframeCommand::Move {
                     key_ids: ids,
                     delta: 1.,
                 }
@@ -543,7 +543,7 @@ fn live_drag(cancel: bool) -> Check {
     ]);
     let before = without_revision(a.doc());
     let Reply::Gesture(id) = a
-        .call(pm_kernel::GestureCall::Begin {
+        .call(gs_kernel::GestureCall::Begin {
             label: "Move clip".into(),
         })
         .reply
@@ -551,14 +551,14 @@ fn live_drag(cancel: bool) -> Check {
         panic!("gesture id")
     };
     for from in [4., 5.] {
-        let batch = pm_mcp::commands::plan(
+        let batch = gs_mcp::commands::plan(
             &a.doc(),
             &[],
             &[json!({"type":"set_layer","target":"drag","patch":{"from":from}})],
             0.,
         )
         .unwrap();
-        a.call(pm_kernel::GestureCall::Step {
+        a.call(gs_kernel::GestureCall::Step {
             gesture: id,
             body: WriteBody::Commands(batch.commands),
             replace: true,
@@ -566,10 +566,10 @@ fn live_drag(cancel: bool) -> Check {
         assert_eq!(layer(&a.doc(), "drag")["from"].as_f64(), Some(from));
     }
     if cancel {
-        a.call(pm_kernel::GestureCall::Cancel { gesture: id });
+        a.call(gs_kernel::GestureCall::Cancel { gesture: id });
         assert_eq!(without_revision(a.doc()), before);
     } else {
-        a.call(pm_kernel::GestureCall::Commit { gesture: id });
+        a.call(gs_kernel::GestureCall::Commit { gesture: id });
         a.call(HistoryCall::Undo);
         assert_eq!(without_revision(a.doc()), before);
         a.call(HistoryCall::Redo);
@@ -781,10 +781,10 @@ struct CaptureDouble {
     fail: bool,
 }
 impl EngineHook for CaptureDouble {
-    fn capture(&self, r: &CaptureRequest) -> pm_mcp::Result<Value> {
+    fn capture(&self, r: &CaptureRequest) -> gs_mcp::Result<Value> {
         self.calls.lock().unwrap().push(r.clone());
         if self.fail {
-            Err(pm_mcp::Error::unavailable("synthetic capture failure"))
+            Err(gs_mcp::Error::unavailable("synthetic capture failure"))
         } else {
             Ok(json!({"testDouble":true,"times":r.times,"revision":r.revision}))
         }
@@ -837,12 +837,12 @@ struct SurfaceDouble {
     actions: Mutex<Vec<Value>>,
 }
 impl SurfaceHook for SurfaceDouble {
-    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    fn call(&self, tool: &str, _: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
         if tool != "interact_panel"
             || args["panelId"] != "synthetic.panel"
             || args["ref"] != "stable.play"
         {
-            return Err(pm_mcp::Error::invalid("unknown stable id"));
+            return Err(gs_mcp::Error::invalid("unknown stable id"));
         }
         self.actions.lock().unwrap().push(args["action"].clone());
         Ok(json!({"testDouble":true}))
@@ -878,12 +878,12 @@ fn surface_unknown_ids() -> Check {
 }
 fn mcp_tool_contract() -> Check {
     let f = Fixture::new()?;
-    assert_eq!(f.session.tools(), json!(pm_mcp::catalog::served_tools()));
+    assert_eq!(f.session.tools(), json!(gs_mcp::catalog::served_tools()));
     assert_eq!(f.session.tools().as_array().unwrap().len(), 75);
-    assert!(pm_mcp::catalog::served_tools().iter().any(|tool| tool["name"] == "export_status"));
-    assert!(!pm_mcp::catalog::permits("app", "export_status"), "polling requires an attached project");
-    assert!(pm_mcp::catalog::permits("app", "render_effect_lab"));
-    assert!(pm_mcp::catalog::permits("inspection", "render_effect_lab"));
+    assert!(gs_mcp::catalog::served_tools().iter().any(|tool| tool["name"] == "export_status"));
+    assert!(!gs_mcp::catalog::permits("app", "export_status"), "polling requires an attached project");
+    assert!(gs_mcp::catalog::permits("app", "render_effect_lab"));
+    assert!(gs_mcp::catalog::permits("inspection", "render_effect_lab"));
     for name in ["panel_begin", "panel_build", "export_project"] {
         assert!(
             f.session
@@ -893,16 +893,16 @@ fn mcp_tool_contract() -> Check {
                 .iter()
                 .any(|tool| tool["name"] == name)
         );
-        assert!(pm_mcp::catalog::permits("app", name), "{name}");
-        assert!(!pm_mcp::catalog::permits("inspection", name));
+        assert!(gs_mcp::catalog::permits("app", name), "{name}");
+        assert!(!gs_mcp::catalog::permits("inspection", name));
     }
     assert_eq!(
-        pm_mcp::catalog::tools().len(),
+        gs_mcp::catalog::tools().len(),
         68,
         "the pinned main catalog"
     );
     assert_eq!(
-        pm_mcp::catalog::legacy_catalog()["tools"]
+        gs_mcp::catalog::legacy_catalog()["tools"]
             .as_array()
             .unwrap()
             .len(),
@@ -914,9 +914,9 @@ fn pending_tools_are_explicit() -> Check {
     let mut f = Fixture::new()?;
     let before = f.document()?;
     let revision = f.revision();
-    for spec in pm_mcp::catalog::tools() {
+    for spec in gs_mcp::catalog::tools() {
         let name = spec["name"].as_str().unwrap();
-        if pm_mcp::catalog::IMPLEMENTED.contains(&name) {
+        if gs_mcp::catalog::IMPLEMENTED.contains(&name) {
             continue;
         }
         let args = crate::scenarios::pending_arguments(&spec["inputSchema"])?;
@@ -938,7 +938,7 @@ fn pending_tools_are_explicit() -> Check {
         }
         let error = tool_error(&mut f.session, name, args)?;
         assert_eq!(error["code"], "not_available_in_this_build");
-        assert_eq!(error["backing"], pm_mcp::catalog::backing(name));
+        assert_eq!(error["backing"], gs_mcp::catalog::backing(name));
     }
     assert_eq!(f.document()?, before);
     assert_eq!(f.revision(), revision);

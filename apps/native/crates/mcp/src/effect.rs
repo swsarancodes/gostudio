@@ -85,11 +85,11 @@ pub fn validate(def: &Value) -> Result<Value> {
     }
     if def.get("viewerHandles").is_some() {
         let handle_params =
-            serde_json::from_value::<Vec<pm_fx_defs::Parameter>>(Value::Array(params.clone()))
+            serde_json::from_value::<Vec<gs_fx_defs::Parameter>>(Value::Array(params.clone()))
                 .map_err(|e| bad(format!("{what}: invalid handle parameters: {e}")))?;
-        pm_fx_defs::handles::parse(def.get("viewerHandles"), &handle_params).map_err(bad)?;
+        gs_fx_defs::handles::parse(def.get("viewerHandles"), &handle_params).map_err(bad)?;
     }
-    for p in params.iter().filter(|p|p["type"]=="gradientStops") { pm_fx_defs::handles::validate_stops(&p["def"]).map_err(bad)?; }
+    for p in params.iter().filter(|p|p["type"]=="gradientStops") { gs_fx_defs::handles::validate_stops(&p["def"]).map_err(bad)?; }
     let mut generated = HashSet::<String>::new();
     for param in params.iter().filter(|p| reference(p)) {
         for suffix in [
@@ -139,7 +139,7 @@ pub fn compile_program(
     source: &str,
     line_offset: u32,
 ) -> std::result::Result<(), String> {
-    let Err(failure) = pm_glsl::translate(source, line_offset) else {
+    let Err(failure) = gs_glsl::translate(source, line_offset) else {
         return Ok(());
     };
     let pass = if passes <= 1 {

@@ -2,9 +2,9 @@ mod common;
 #[path = "pro_fixture.rs"]
 mod fixture;
 use fixture::*;
-use pm_kernel::commands::pro_edit::TrackTarget;
-use pm_kernel::commands::pro_links::{ProLinkCommand, linked_selection, sync_badges};
-use pm_kernel::commands::pro_source::*;
+use gs_kernel::commands::pro_edit::TrackTarget;
+use gs_kernel::commands::pro_links::{ProLinkCommand, linked_selection, sync_badges};
+use gs_kernel::commands::pro_source::*;
 use serde_json::json;
 fn command(mode: SourceEditMode, start: f64, end: f64) -> ProSourceCommand {
     ProSourceCommand {
@@ -33,8 +33,8 @@ fn split(c: &mut ProSourceCommand, id: &str, tail: &str) {
         tail_link_id: None,
     });
 }
-fn has(s: &pm_kernel::DocumentStore, id: &str) -> bool {
-    pm_kernel::model::find_layer(s.root().unwrap(), id).is_some()
+fn has(s: &gs_kernel::DocumentStore, id: &str) -> bool {
+    gs_kernel::model::find_layer(s.root().unwrap(), id).is_some()
 }
 #[test]
 fn resolve_each_missing_point_and_consistent_four_points() {
@@ -290,13 +290,13 @@ fn source_edit_rejects_duplicate_tracks_or_unsupported_stream() {
     reject(&mut abc(), c);
     let p = json!({"id":"P","compId":"C1","fps":30,"dur":40,"w":100,"h":100,"assets":{"src":{"kind":"video","dur":100,"hasAudio":false}},"layers":[]});
     let mut s =
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&p.to_string()).unwrap());
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&p.to_string()).unwrap());
     let mut c = command(SourceEditMode::Insert, 4., 6.);
     c.targets[0].media = SourceMedia::Audio;
     reject(&mut s, c);
 }
 #[test]
-fn links_source_data_and_undo_survive_pmv_save_reopen() {
+fn links_source_data_and_undo_survive_gsv_save_reopen() {
     let dir = common::TempDir::new("pro-save");
     let mut s = store(vec![clip("b", 4., 4., 0), audio("sound", 4., 4., 1)]);
     run(
@@ -308,8 +308,8 @@ fn links_source_data_and_undo_survive_pmv_save_reopen() {
         },
     );
     let expected = root(&s);
-    common::save_as(&mut s, &dir.path("pro.pmv")).unwrap();
-    let mut reopened = common::open_store(&dir.path("pro.pmv"));
+    common::save_as(&mut s, &dir.path("pro.gsv")).unwrap();
+    let mut reopened = common::open_store(&dir.path("pro.gsv"));
     assert_eq!(root(&reopened), expected);
     assert_eq!(
         linked_selection(reopened.root().unwrap(), &ids(&["b"]), false).unwrap(),
@@ -336,7 +336,7 @@ fn group_headers_and_unchanged_nonmedia_strips_do_not_block_source_edits() {
 fn inserted_video_uses_real_layer_defaults_and_imported_dimensions() {
     let p = json!({"id":"P","compId":"C1","fps":30,"dur":40,"w":200,"h":100,"assets":{"src":{"kind":"video","dur":100,"hasAudio":true,"w":640,"h":480}},"layers":[]});
     let mut s =
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&p.to_string()).unwrap());
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&p.to_string()).unwrap());
     run(&mut s, command(SourceEditMode::Insert, 0., 2.));
     let c = layer(&s, "new");
     assert_eq!(n(&c, &["p", "position.x", "v"]), 100.);

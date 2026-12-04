@@ -6,7 +6,7 @@ use gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled, Window,
     div, px, rgb, size,
 };
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 use std::sync::Arc;
 
 const GROUND: u32 = 0x202020;
@@ -114,15 +114,15 @@ fn rounded_overflow_clips_children_to_the_corner() {
 /// extension's page) when `native`: the shell leaves only its body open.
 struct Native(bool);
 
-impl pm_shell::integration::Integration for Native {
-    fn observe(&self, _: &mut Context<pm_shell::view::Editor>) {}
-    fn command(&self, _: &pm_shell::Command, _: &mut Window, _: &mut gpui::App) -> bool {
+impl gs_shell::integration::Integration for Native {
+    fn observe(&self, _: &mut Context<gs_shell::view::Editor>) {}
+    fn command(&self, _: &gs_shell::Command, _: &mut Window, _: &mut gpui::App) -> bool {
         false
     }
     fn panel(
         &self,
         _: &str,
-        _: pm_shell::layout::Rect,
+        _: gs_shell::layout::Rect,
         _: &mut Window,
         _: &mut gpui::App,
     ) -> Option<gpui::AnyElement> {
@@ -140,7 +140,7 @@ impl pm_shell::integration::Integration for Native {
     fn drop_paths(&self, _: Vec<std::path::PathBuf>, _: &mut gpui::App) {}
 }
 
-fn editor(native: bool) -> (image::RgbaImage, f32, pm_shell::layout::Rect) {
+fn editor(native: bool) -> (image::RgbaImage, f32, gs_shell::layout::Rect) {
     let tokens = Tokens::new(Scheme::Light, Accessibility::default());
     let m = tokens.metrics;
     let mut cx = HeadlessAppContext::with_platform(
@@ -151,8 +151,8 @@ fn editor(native: bool) -> (image::RgbaImage, f32, pm_shell::layout::Rect) {
     let window = cx
         .open_window(size(px(m.window_width), px(m.window_height)), |_, cx| {
             cx.new(|cx| {
-                let mut v = pm_shell::view::Editor::new(tokens, None, cx);
-                v.layout = pm_shell::layout::Layout::preset("design");
+                let mut v = gs_shell::view::Editor::new(tokens, None, cx);
+                v.layout = gs_shell::layout::Layout::preset("design");
                 v.integration = Some(std::rc::Rc::new(Native(native)));
                 v
             })

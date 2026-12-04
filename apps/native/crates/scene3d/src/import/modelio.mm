@@ -330,7 +330,7 @@ static bool walk(MDLObject *object, matrix_float4x4 parent, matrix_float4x4 axis
     return true;
 }
 
-extern "C" bool pm_scene3d_modelio_supports(const char *extension) {
+extern "C" bool gs_scene3d_modelio_supports(const char *extension) {
     @autoreleasepool {
         NSString *text = [NSString stringWithUTF8String:extension];
         return text && [MDLAsset canImportFileExtension:text];
@@ -339,7 +339,7 @@ extern "C" bool pm_scene3d_modelio_supports(const char *extension) {
 
 using EmitImage = bool (*)(void *, const uint8_t *, uint32_t, uint32_t);
 
-extern "C" bool pm_scene3d_modelio_decode_image(const uint8_t *data, size_t len, bool color,
+extern "C" bool gs_scene3d_modelio_decode_image(const uint8_t *data, size_t len, bool color,
                                                 void *context, EmitImage emit) {
     if (!data || len == 0 || !emit) return false;
     @autoreleasepool {
@@ -406,7 +406,7 @@ extern "C" bool pm_scene3d_modelio_decode_image(const uint8_t *data, size_t len,
     }
 }
 
-extern "C" bool pm_scene3d_modelio_read_scene(const char *path, void *context,
+extern "C" bool gs_scene3d_modelio_read_scene(const char *path, void *context,
                                          EmitMaterial material, EmitMesh mesh, EmitNode node) {
     @autoreleasepool {
         @try {

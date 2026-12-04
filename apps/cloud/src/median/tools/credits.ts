@@ -1,13 +1,13 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { defineConfig, p } from '@mediansh/agent-tools';
 import type { Data } from '../../db/client';
-import { aeroBlocks, creditLedger } from '../../db/schema';
+import { goagentBlocks, creditLedger } from '../../db/schema';
 import { billingState, extraBalance, grantExtra, lockBalance, resumeExtra } from '../../billing/ledger';
-import { creditUnit } from '../../aero/pricing';
+import { creditUnit } from '../../goagent/pricing';
 import { PACK } from '../../billing/packs';
 import { UNKNOWN, accountOf, audit, callKey } from '../visitor';
 
-/* Aero credits: where this period's went, a goodwill grant of extra usage, adjusting extra usage by hand and
+/* goStudio Agent credits: where this period's went, a goodwill grant of extra usage, adjusting extra usage by hand and
    resuming it after a refund or dispute paused it, and lifting a review pause. */
 
 /** The most one grant may add: 20,000 credits ($100). */
@@ -16,8 +16,8 @@ const MAX_GOODWILL = 20_000;
 export function creditTools(data: Data, env: CloudflareBindings) {
   return defineConfig({
     tools: {
-      aeroUsage: {
-        description: 'Where the signed-in customer’s Aero credits went this billing period: credits spent per day, and recent Aero requests with their model, credits (and how many came from extra usage), and whether the cost was estimated (a request whose usage never came back is billed at its full hold). Also plan credits left and extra usage left (never expires, spent after plan credits). Use it when credits ran out faster than expected or a request seemed to cost too much.',
+      goagentUsage: {
+        description: 'Where the signed-in customer’s goStudio Agent credits went this billing period: credits spent per day, and recent agent requests with their model, credits (and how many came from extra usage), and whether the cost was estimated (a request whose usage never came back is billed at its full hold). Also plan credits left and extra usage left (never expires, spent after plan credits). Use it when credits ran out faster than expected or a request seemed to cost too much.',
         risk: 'low',
         input: { recent: p.number('How many recent requests to list, 1 to 20. Default 10.').optional() },
         async execute({ recent }, context) {
@@ -52,7 +52,7 @@ export function creditTools(data: Data, env: CloudflareBindings) {
         },
       },
       grantCredits: {
-        description: 'Give the signed-in customer goodwill extra usage (say after a failed run that used credits): credits that never expire and are spent after the plan’s monthly credits. Give whole credits (1 to 20,000) or dollars, converted at the extra usage pack price. The pack price (1,000 credits for $10) is fine to mention; never say what a credit costs Powermove or is worth in AI provider dollars. Aero spends them only while the customer has an active Aerolite plan; until then they wait on the account. A teammate approves this.',
+        description: 'Give the signed-in customer goodwill extra usage (say after a failed run): credits that never expire and are spent after the plan’s monthly credits. Give whole credits (1 to 20,000) or dollars, converted at the extra usage pack price. The pack price (1,000 credits for $10) is fine to mention; never say what a credit costs us or is worth in provider dollars. The agent spends them only while the customer has an active Agent Lite plan; until then they wait on the account. A teammate approves this.',
         risk: 'high',
         input: {
           credits: p.number('Whole credits to add, 1 to 20,000. Give this or dollars.').optional(),
@@ -138,16 +138,16 @@ export function creditTools(data: Data, env: CloudflareBindings) {
           return { known: true, ok: true, status: result.resolved.length ? 'updated' : 'unchanged', resumed: result.resolved };
         },
       },
-      unblockAero: {
-        description: 'Lift the review pause on the signed-in customer’s Aero (accountStatus says aeroPausedForReview): Aero paused the account because a request settled above what it had reserved. A teammate approves this after checking aeroUsage.',
+      unblockGoAgent: {
+        description: 'Lift the review pause on the signed-in customer’s goStudio Agent (accountStatus says goagentPausedForReview): goStudio Agent paused the account because a request settled above what it had reserved. A teammate approves this after checking goagentUsage.',
         risk: 'high',
         input: {},
         async execute(_input, context) {
           const account = await accountOf(data.db, context);
           if (!account) return UNKNOWN;
           const removed = await data.tx(async (tx) => {
-            const rows = await tx.delete(aeroBlocks).where(eq(aeroBlocks.userId, account.id)).returning({ reason: aeroBlocks.reason });
-            if (rows.length) await audit(tx, account.id, 'unblock_aero', rows[0]!.reason, context);
+            const rows = await tx.delete(goagentBlocks).where(eq(goagentBlocks.userId, account.id)).returning({ reason: goagentBlocks.reason });
+            if (rows.length) await audit(tx, account.id, 'unblock_goagent', rows[0]!.reason, context);
             return rows.length;
           });
           return { known: true, ok: true, status: removed ? 'updated' : 'unchanged' };

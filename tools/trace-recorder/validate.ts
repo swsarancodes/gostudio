@@ -2,7 +2,7 @@
 export function validateTrace(jsonl: string) {
   const rows=jsonl.trimEnd().split('\n').map(line=>JSON.parse(line));
   const header=rows[0], end=rows.at(-1);
-  if(header?.format!=='powermove.behavior'||header.version!==1||header.type!=='header') throw new Error('Unsupported trace header');
+  if(header?.format!=='gostudio.behavior'||header.version!==1||header.type!=='header') throw new Error('Unsupported trace header');
   if(end?.type!=='end'||end.valid!==true) throw new Error('Incomplete or invalid trace');
   const stack:number[]=[];let calls=0;
   for(let i=1;i<rows.length;i++) {

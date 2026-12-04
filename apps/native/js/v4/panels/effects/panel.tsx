@@ -91,7 +91,7 @@ export function EffectsPanel({
     >
       <text
         role="heading"
-        data-pm-slot="header"
+        data-gs-slot="header"
         style={{
           display: "flex",
           flexDirection: "row",
@@ -139,7 +139,7 @@ export function EffectsPanel({
         />
         <PopUpButton
           id={ids.scope}
-          data-pm-variant="quiet"
+          data-gs-variant="quiet"
           label={`Category, ${active.label}`}
           title="Show Category"
           binding={bindings.scope}

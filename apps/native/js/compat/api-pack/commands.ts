@@ -191,7 +191,7 @@ export interface ReorderLayerCommand extends LayerTargetedCommand {
 
 export interface AddEffectCommand extends LayerTargetedCommand {
   type: 'add_effect';
-  /** A registered effect id, not its label: Aero's project effects and MCP's
+  /** A registered effect id, not its label: goStudio Agent's project effects and MCP's
    * get_workspace_state list them (grading: colorWheels, colorCurves, levels,
    * exposure, applyColorLut, colorSpaceTransform). */
   effect: string;

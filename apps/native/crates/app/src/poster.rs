@@ -6,7 +6,7 @@
 //! of the open project, with the Media Offline card where media is missing.
 //! A project that was never saved or shown on Home from this app has none:
 //! there is no way yet to draw a project that is not open.
-use pm_compat_runner::{FrameRenderer, FrameRequest};
+use gs_compat_runner::{FrameRenderer, FrameRequest};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -78,25 +78,25 @@ const LAYERS: &str = "layers";
 const BLANK: &str = "blank";
 /// Whether `published` has any layer that can show: switched on and not
 /// sound, a null, a camera, a light or an adjustment, in any composition.
-pub(crate) fn shows_layers(published: &pm_kernel::Published) -> bool {
+pub(crate) fn shows_layers(published: &gs_kernel::Published) -> bool {
     let Some(root) = published.snapshot.root() else {
         return false;
     };
-    let shows = |layer: &pm_model::Node| {
-        let on = !matches!(layer.get("on").map(pm_model::Node::kind), Some(pm_model::NodeKind::Bool(false)));
-        let kind = match layer.get("type").map(pm_model::Node::kind) {
-            Some(pm_model::NodeKind::String(s)) => s.as_str(),
+    let shows = |layer: &gs_model::Node| {
+        let on = !matches!(layer.get("on").map(gs_model::Node::kind), Some(gs_model::NodeKind::Bool(false)));
+        let kind = match layer.get("type").map(gs_model::Node::kind) {
+            Some(gs_model::NodeKind::String(s)) => s.as_str(),
             _ => None,
         };
         on && !matches!(kind, Some("audio" | "null" | "camera" | "light" | "adjustment"))
     };
-    let comps: Vec<&pm_model::Node> = match root.get("comps").map(pm_model::Node::kind) {
-        Some(pm_model::NodeKind::Object(comps)) => comps.iter().map(|(_, comp)| comp).collect(),
+    let comps: Vec<&gs_model::Node> = match root.get("comps").map(gs_model::Node::kind) {
+        Some(gs_model::NodeKind::Object(comps)) => comps.iter().map(|(_, comp)| comp).collect(),
         _ => vec![],
     };
     std::iter::once(root)
         .chain(comps)
-        .any(|comp| pm_kernel::model::layers_of(comp).any(shows))
+        .any(|comp| gs_kernel::model::layers_of(comp).any(shows))
 }
 /// Whether the poster stamped in `stamp_file` is of a project with no layer
 /// that can show; `None` when the stamp does not say.
@@ -137,10 +137,10 @@ pub(crate) fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 /// The open composition's size and length.
-pub(crate) fn frame_of(published: &pm_kernel::Published) -> ((u32, u32), Option<f64>) {
+pub(crate) fn frame_of(published: &gs_kernel::Published) -> ((u32, u32), Option<f64>) {
     let comp = published.snapshot.root().map(|root| {
         let open = published.snapshot.open_comp();
-        pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root)
+        gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root)
     });
     let number = |key: &str| comp.and_then(|c| c.get(key)).and_then(crate::node_number);
     (
@@ -255,7 +255,7 @@ pub(crate) fn has_content(png: &[u8]) -> bool {
 /// that was stored.
 pub(crate) fn write(
     renderer: &FrameRenderer,
-    published: Option<Arc<pm_kernel::Published>>,
+    published: Option<Arc<gs_kernel::Published>>,
     dir: &Path,
     id: &str,
     stamp: i64,
@@ -450,7 +450,7 @@ pub(crate) fn last_frame_current(profile: &Path, id: &str, mark: &str) -> bool {
 /// `mark`: the engine's held picture read and written, no render. Blocking:
 /// call it off the main thread. Whether it was stored.
 pub(crate) fn write_last_frame(
-    picture: &pm_engine_service::Picture,
+    picture: &gs_engine_service::Picture,
     profile: &Path,
     id: &str,
     mark: &str,
@@ -543,7 +543,7 @@ mod tests {
     /// close or save with another one keeps it again (PM-384).
     #[test]
     fn a_last_frame_is_current_for_its_revision_and_time() {
-        let profile = std::env::temp_dir().join(format!("pm-last-frame-{}", std::process::id()));
+        let profile = std::env::temp_dir().join(format!("gs-last-frame-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&profile);
         let mark = last_frame_mark(7, 12.04);
         assert!(!last_frame_current(&profile, "file-1", &mark), "none stored yet");
@@ -674,10 +674,10 @@ mod tests {
         assert_eq!(times(Some(4.), Some(5.))[0], 0.);
     }
 
-    fn published(layers: serde_json::Value) -> pm_kernel::Published {
+    fn published(layers: serde_json::Value) -> gs_kernel::Published {
         let project = serde_json::json!({"id": "P1", "name": "P", "w": 1920, "h": 1080, "fps": 24, "dur": 60,
             "bg": "#232323", "layers": layers, "comps": {}, "assets": {}, "markers": [], "params": {}});
-        pm_kernel::detached_publication("P1", pm_model::json::parse(&project.to_string()).unwrap())
+        gs_kernel::detached_publication("P1", gs_model::json::parse(&project.to_string()).unwrap())
     }
 
     /// Blank is what the project holds, not what a frame looks like: a

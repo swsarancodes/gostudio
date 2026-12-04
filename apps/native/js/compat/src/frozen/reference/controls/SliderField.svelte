@@ -4,9 +4,9 @@
   import { visualDrag } from './visual-drag';
   import { doc } from '../state/document.svelte';
   import { controlTime } from '../state/transport.svelte';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
   let { api, get, edit, min = 0, max = 100, step = 1, unit = '', precision, label = 'Value', mixed, angle = false, link = false }:
-    { api: PowermoveAPI; get: () => unknown; edit: EditBinding; min?: number; max?: number; step?: number; unit?: string; precision?: number; label?: string; mixed?: (edit: EditBinding, value: unknown) => boolean; angle?: boolean; link?: boolean } = $props();
+    { api: GoStudioAPI; get: () => unknown; edit: EditBinding; min?: number; max?: number; step?: number; unit?: string; precision?: number; label?: string; mixed?: (edit: EditBinding, value: unknown) => boolean; angle?: boolean; link?: boolean } = $props();
   const value = $derived((doc.tick.values, doc.proj, controlTime(), Number(get())));
   let surface: HTMLDivElement;
   const dial = $derived(angle && max - min >= 360);

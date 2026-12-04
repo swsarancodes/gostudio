@@ -1,6 +1,6 @@
 //! Blender's default 3D view navigation steps (zoom notch, numpad orbit and
 //! the numpad views), as the viewer's wheel and keys use them.
-use pm_scene3d::navigation::*;
+use gs_scene3d::navigation::*;
 fn pose() -> Pose {
     Pose {
         ortho: false,

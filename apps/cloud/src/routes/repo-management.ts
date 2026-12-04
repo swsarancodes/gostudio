@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { ApiError, Publish, Store } from '@powermove/registry/wire';
+import { ApiError, Publish, Store } from '@gostudio/registry/wire';
 import { storeIcon } from '../objects/icon';
 import type { Env } from '../env';
 import { extensions, moderationLog, publishers, releases, repos, reports } from '../db/schema';

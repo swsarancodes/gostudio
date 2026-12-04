@@ -11,7 +11,7 @@
 //! cut) and `state` (null, or "kept" once a person kept it). A restored cut's
 //! record goes with the restore; Undo brings both back.
 use crate::{Error, Result, json_value, media, model};
-use pm_kernel::{
+use gs_kernel::{
     CompCommand, DocumentStore, LayerCommand, Origin, TimingCommand, commands::comps::CompPatch,
 };
 use serde_json::{Value, json};
@@ -211,7 +211,7 @@ pub(crate) fn describe_spans(a: &Value, spans: &[(f64, f64)], frame: f64, now: u
                 given.join(" ")
             };
             json!({
-                "id": pm_kernel::new_id("cut"),
+                "id": gs_kernel::new_id("cut"),
                 "kind": kind,
                 "reason": reasons.join("; "),
                 "words": words,
@@ -433,12 +433,12 @@ fn append_records(to: &mut Value, from: &Value) {
 pub(crate) fn restore(p: &Value, a: &Value, fps: f64, comp_dur: f64) -> Result<(Value, Value)> {
     let id = a["cutId"]
         .as_str()
-        .ok_or_else(|| Error::invalid("restore_cut needs cutId, from pm.cuts.list()."))?;
+        .ok_or_else(|| Error::invalid("restore_cut needs cutId, from gs.cuts.list()."))?;
     let layers = p["layers"].as_array().unwrap();
     let held = holders(p, id);
     if held.is_empty() {
         return Err(Error::invalid(format!(
-            "No cut \"{id}\" in this composition. pm.cuts.list() names the cuts that can be put back."
+            "No cut \"{id}\" in this composition. gs.cuts.list() names the cuts that can be put back."
         )));
     }
     let mut len = None::<f64>;
@@ -659,7 +659,7 @@ pub(crate) fn restore(p: &Value, a: &Value, fps: f64, comp_dur: f64) -> Result<(
     dur = dur.max(content_end);
     let mut scratch = DocumentStore::new_untitled(model(&next));
     let mut run =
-        |command: pm_kernel::Command| scratch.execute(command, Origin::Mcp).map_err(Error::kernel);
+        |command: gs_kernel::Command| scratch.execute(command, Origin::Mcp).map_err(Error::kernel);
     if dur > comp_dur + EPS {
         let work = p["work"]
             .as_array()
@@ -689,7 +689,7 @@ pub(crate) fn restore(p: &Value, a: &Value, fps: f64, comp_dur: f64) -> Result<(
         }
         .into())?;
     }
-    let after = json_value(&pm_model::canonical::realize_project(
+    let after = json_value(&gs_model::canonical::realize_project(
         scratch.snapshot().document.to_value().unwrap(),
     ));
     let survivor = merges
@@ -717,7 +717,7 @@ pub(crate) fn keep(p: &Value, a: &Value) -> Result<(Value, Value)> {
         .filter_map(Value::as_str)
         .collect();
     if ids.is_empty() {
-        return Err(Error::invalid("keep_cuts needs cutIds, from pm.cuts.list()."));
+        return Err(Error::invalid("keep_cuts needs cutIds, from gs.cuts.list()."));
     }
     let mut next = p.clone();
     let mut kept = HashSet::new();
@@ -738,6 +738,6 @@ pub(crate) fn keep(p: &Value, a: &Value) -> Result<(Value, Value)> {
 }
 
 /// The write that takes `p` to `after`.
-pub(crate) fn body(p: &Value, after: &Value) -> Result<pm_kernel::WriteBody> {
+pub(crate) fn body(p: &Value, after: &Value) -> Result<gs_kernel::WriteBody> {
     media::body(p, after)
 }

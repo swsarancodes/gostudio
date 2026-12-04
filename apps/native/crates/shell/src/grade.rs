@@ -7,7 +7,7 @@ use gpui::{
     App, Background, Bounds, BoxShadow, ContentMask, Corners, PaintQuad, PathBuilder, Pixels,
     Point, RenderImage, Window, linear_color_stop, linear_gradient, point, px, size,
 };
-use pm_design::Tokens;
+use gs_design::Tokens;
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 /// The channel offset at a wheel's rim: a full push moves each channel by
@@ -286,7 +286,7 @@ fn vertical(top: (u32, f32), bottom: (u32, f32)) -> Background {
 /// The ground a Colour panel section stands on: a machined plate, lit from
 /// its top edge.
 pub fn paint_plate(bounds: Bounds<Pixels>, t: &Tokens, window: &mut Window) {
-    let dark = t.scheme == pm_design::Scheme::Dark;
+    let dark = t.scheme == gs_design::Scheme::Dark;
     let radius = px(t.metrics.panel_radius);
     let corners = Corners::all(radius);
     let w = px(t.metrics.border);
@@ -438,7 +438,7 @@ pub fn paint_wheel(
     _cx: &mut App,
 ) {
     let c = &t.colors;
-    let dark = t.scheme == pm_design::Scheme::Dark;
+    let dark = t.scheme == gs_design::Scheme::Dark;
     let strong = if t.accessibility.increase_contrast {
         1.8
     } else {
@@ -743,7 +743,7 @@ pub fn paint_master(
     cx: &mut App,
 ) {
     let c = &t.colors;
-    let dark = t.scheme == pm_design::Scheme::Dark;
+    let dark = t.scheme == gs_design::Scheme::Dark;
     let alpha = if look.disabled { 0.4 } else { 1. };
     let w = t.metrics.border;
     let (from, to, figure) = master_layout(strip, d, t);
@@ -881,7 +881,7 @@ pub fn paint_master(
     let run = gpui::TextRun {
         len: text.len(),
         font: gpui::Font {
-            family: pm_design::TEXT_FONT.into(),
+            family: gs_design::TEXT_FONT.into(),
             ..window.text_style().font()
         },
         color: gpui::rgb_to_hsla(crate::kit::ink(c.secondary, alpha)),
@@ -954,7 +954,7 @@ pub fn paint_curve(
     window: &mut Window,
 ) {
     let c = &t.colors;
-    let dark = t.scheme == pm_design::Scheme::Dark;
+    let dark = t.scheme == gs_design::Scheme::Dark;
     let strong = if t.accessibility.increase_contrast {
         1.8
     } else {

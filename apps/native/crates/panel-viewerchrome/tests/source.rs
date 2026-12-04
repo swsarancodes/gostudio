@@ -1,4 +1,4 @@
-use pm_panel_viewerchrome::*;
+use gs_panel_viewerchrome::*;
 fn video(id: &str) -> Option<SourceAsset> {
     Some(SourceAsset {
         id: id.into(),

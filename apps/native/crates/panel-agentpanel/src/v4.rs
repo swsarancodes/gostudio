@@ -7,7 +7,7 @@ use crate::{
     interaction::Submission,
     model::{Effect, Panel, ShellAction},
 };
-use pm_agents::{Access, ApprovalMode, Provider};
+use gs_agents::{Access, ApprovalMode, Provider};
 use serde_json::{Value, json};
 use std::{borrow::Cow, ops::Range};
 
@@ -169,7 +169,7 @@ impl Window {
         value["result"] = session.result.clone().unwrap_or(Value::Null);
         let idle = session.run.is_none() && !session.applying && !session.archiving;
         value["resultActions"] = json!({
-            "apply":idle && !matches!(panel.project(),""|"builtin-application"|"powermove-global") && session.phase == crate::model::Phase::Preview && session.plan.is_some(),
+            "apply":idle && !matches!(panel.project(),""|"builtin-application"|"gostudio-global") && session.phase == crate::model::Phase::Preview && session.plan.is_some(),
             "keep":idle && session.phase == crate::model::Phase::Result && session.result.is_some(),
             "undo":idle && session.phase == crate::model::Phase::Result && session.result.is_some(),
         });
@@ -611,7 +611,7 @@ fn dispatch_composer(
                 "chatgpt" => Provider::Chatgpt,
                 "claude" => Provider::Claude,
                 "compatible" => Provider::Compatible,
-                "aero" => Provider::Aero,
+                "goagent" => Provider::GoAgent,
                 _ => return Err(Error::Invalid("provider")),
             };
             panel.set_provider(
@@ -723,7 +723,7 @@ mod tests {
         input::Catalog,
         model::{EffectKind, Update},
     };
-    use pm_agents::persistence::Store;
+    use gs_agents::persistence::Store;
     use std::{collections::BTreeMap, io};
     #[derive(Default)]
     struct Memory(BTreeMap<String, Value>);
@@ -1458,7 +1458,7 @@ mod tests {
 mod admission_tests {
     use super::*;
     use crate::model::EffectKind;
-    use pm_agents::persistence::Store;
+    use gs_agents::persistence::Store;
     use std::io;
     struct Empty;
     impl Store for Empty {
@@ -1605,7 +1605,7 @@ mod admission_tests {
     }
     #[test]
     fn a_provider_worker_that_cannot_start_restores_the_composer_draft() {
-        use pm_agents::{approvals::Authority, claude, transport};
+        use gs_agents::{approvals::Authority, claude, transport};
         use std::time::{Duration, Instant};
 
         let mut panel = Panel::load(&mut Empty, "p", "t", 0).unwrap();
@@ -1697,7 +1697,7 @@ mod admission_tests {
 mod scoped_tests {
     use super::*;
     use crate::{composer::Attachment, model::EffectKind};
-    use pm_agents::persistence::Store;
+    use gs_agents::persistence::Store;
     use std::{collections::BTreeMap, io};
     #[derive(Default)]
     struct Memory {
@@ -1759,7 +1759,7 @@ mod scoped_tests {
         let mut archived = open(&mut restored);
         assert_eq!(archived["payloadStored"], true);
         assert!(archived.get("dataUrl").is_none());
-        pm_agents::persistence::hydrate_attachment(&mut store, &mut archived).unwrap();
+        gs_agents::persistence::hydrate_attachment(&mut store, &mut archived).unwrap();
         assert_eq!(archived["dataUrl"], capture["dataUrl"]);
     }
 

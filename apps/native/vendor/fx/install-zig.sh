@@ -1,11 +1,11 @@
 #!/bin/sh
-# Powermove: installs the pinned Zig that build.rs uses to build the libfx core.
-# Run once by a person or CI; cargo never downloads anything (POWERMOVE.md).
+# goStudio: installs the pinned Zig that build.rs uses to build the libfx core.
+# Run once by a person or CI; cargo never downloads anything (GOSTUDIO.md).
 #
 #   apps/native/vendor/fx/install-zig.sh
 #
 # Downloads the tarball toolchain.toml pins for this machine, checks its
-# sha256, and unpacks it into $PM_ZIG_HOME (default ~/.cache/powermove/zig) as
+# sha256, and unpacks it into $GS_ZIG_HOME (default ~/.cache/gostudio/zig) as
 # zig-<target>-<version>/. Safe to run again: an existing install whose
 # `zig version` matches is left alone.
 set -eu
@@ -25,7 +25,7 @@ version=$(value zig version)
 url=$(value "zig.$target" tarball)
 sha=$(value "zig.$target" sha256)
 [ -n "$version" ] && [ -n "$url" ] && [ -n "$sha" ] || { echo "install-zig.sh: incomplete pin in $pin" >&2; exit 1; }
-home=${PM_ZIG_HOME:-$HOME/.cache/powermove/zig}
+home=${GS_ZIG_HOME:-$HOME/.cache/gostudio/zig}
 dest="$home/zig-$target-$version"
 if [ -x "$dest/zig" ] && [ "$("$dest/zig" version)" = "$version" ]; then
   echo "Zig $version is already installed at $dest"

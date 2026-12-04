@@ -1,5 +1,5 @@
 #![cfg(feature = "native-cad-tests")]
-use pm_scene3d::import::{
+use gs_scene3d::import::{
     self,
     cad::{Format, OpenCascade, Settings, Tessellator},
 };
@@ -12,7 +12,7 @@ impl Drop for Temp {
 }
 fn fixture() -> (Temp, OpenCascade) {
     let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
-        "pm-cad-{}-{}",
+        "gs-cad-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -20,10 +20,10 @@ fn fixture() -> (Temp, OpenCascade) {
             .as_nanos()
     ));
     std::fs::create_dir(&root).unwrap();
-    let helper = std::env::var_os("PM_SCENE3D_CAD_HELPER")
+    let helper = std::env::var_os("GS_SCENE3D_CAD_HELPER")
         .expect("Set the absolute built native CAD helper path")
         .into();
-    let generator = std::env::var_os("PM_SCENE3D_CAD_FIXTURES")
+    let generator = std::env::var_os("GS_SCENE3D_CAD_FIXTURES")
         .expect("Set the absolute built CAD fixture generator path");
     assert!(
         std::process::Command::new(generator)

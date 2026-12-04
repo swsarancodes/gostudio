@@ -1,18 +1,18 @@
 //! The first pictures of a looping text-and-audio composition. CoreText
 //! answers on the main run loop, as in the app; no native window opens.
-use pm_engine_service::{
+use gs_engine_service::{
     FrameSpec, Headless, Output, Scene, clock::TransportClock, policy::Moment,
 };
-use pm_protocol::{
+use gs_protocol::{
     clock::{ClockSample, TransportCommand, TransportState},
     common::{HostMicros, PlaybackRate, Seq, TICKS_PER_SECOND, TickRange, Ticks},
 };
 use std::{sync::Arc, time::Duration};
 
 fn main() {
-    let broker = pm_text::host::FontBroker::new();
+    let broker = gs_text::host::FontBroker::new();
     broker.set_wake(Arc::new(|| {}));
-    let mut fonts = pm_text::host::FontService::new().unwrap();
+    let mut fonts = gs_text::host::FontService::new().unwrap();
     let scenario = std::thread::spawn({
         let broker = broker.clone();
         move || {
@@ -24,7 +24,7 @@ fn main() {
     while !scenario.is_finished() {
         let until = objc2_foundation::NSDate::dateWithTimeIntervalSinceNow(0.005);
         objc2_foundation::NSRunLoop::mainRunLoop().runUntilDate(&until);
-        pm_text::host::serve(&mut fonts, broker.take_asks());
+        gs_text::host::serve(&mut fonts, broker.take_asks());
         std::thread::sleep(Duration::from_millis(1));
     }
     if scenario.join().is_err() {
@@ -34,7 +34,7 @@ fn main() {
 }
 
 fn scene() -> Scene {
-    let value = pm_model::json::parse(
+    let value = gs_model::json::parse(
         r##"{
         "id":"playback-start","name":"Playback start","compId":"C",
         "w":640,"h":360,"fps":30,"dur":3,"bg":"#000000",
@@ -45,7 +45,7 @@ fn scene() -> Scene {
                 "scale.x":{"v":100,"kf":[],"expr":null},
                 "scale.y":{"v":100,"kf":[],"expr":null},
                 "opacity":{"v":100,"kf":[],"expr":null}},
-           "d":{"text":"The new Powermove","font":"Arial","size":48,"color":"#FFFFFF"},
+           "d":{"text":"The new goStudio","font":"Arial","size":48,"color":"#FFFFFF"},
            "fx":[],"masks":[]},
           {"id":"sound","name":"Sound","type":"audio","from":0,"dur":3,"on":true,
            "p":{},"d":{"asset":"sound","gain":1,"trim":0},"fx":[],"masks":[]}
@@ -54,8 +54,8 @@ fn scene() -> Scene {
     )
     .unwrap();
     Scene {
-        doc: Arc::new(pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(value)),
+        doc: Arc::new(gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(value)),
             1,
         )),
         comp: "C".into(),
@@ -64,7 +64,7 @@ fn scene() -> Scene {
     }
 }
 
-fn first_pictures_keep_the_text(broker: pm_text::host::FontBroker) {
+fn first_pictures_keep_the_text(broker: gs_text::host::FontBroker) {
     let scene = scene();
     let output = Output {
         width: 640,
@@ -73,7 +73,7 @@ fn first_pictures_keep_the_text(broker: pm_text::host::FontBroker) {
         headroom: 1.,
         crop: None,
     };
-    let mut host = Headless::with_fonts(pm_render::text::host::RenderFonts::new(broker)).unwrap();
+    let mut host = Headless::with_fonts(gs_render::text::host::RenderFonts::new(broker)).unwrap();
     let frame = TICKS_PER_SECOND / 30;
     let range = TickRange {
         start: Ticks::ZERO,
@@ -125,9 +125,9 @@ fn first_pictures_keep_the_text(broker: pm_text::host::FontBroker) {
 // Fractional Fit sizes change CoreText hinting when playback and pause
 // choose different raster grids. Compare the actual shown RGB pixels,
 // including the immediate paused picture, its settled picture and capture.
-fn static_text_matches_across_stop(broker: pm_text::host::FontBroker) {
+fn static_text_matches_across_stop(broker: gs_text::host::FontBroker) {
     let scene = scene();
-    let mut host = Headless::with_fonts(pm_render::text::host::RenderFonts::new(broker)).unwrap();
+    let mut host = Headless::with_fonts(gs_render::text::host::RenderFonts::new(broker)).unwrap();
     for (width, height) in [(470, 264), (471, 265), (640, 360)] {
         let output = Output {
             width,
@@ -179,9 +179,9 @@ fn static_text_matches_across_stop(broker: pm_text::host::FontBroker) {
 
 // Layer spans are [in, out): a paused picture at exactly zero must draw
 // the title, as must its last content frame; the exact out point must not.
-fn paused_text_includes_zero_and_excludes_its_out_point(broker: pm_text::host::FontBroker) {
+fn paused_text_includes_zero_and_excludes_its_out_point(broker: gs_text::host::FontBroker) {
     let scene = scene();
-    let mut host = Headless::with_fonts(pm_render::text::host::RenderFonts::new(broker)).unwrap();
+    let mut host = Headless::with_fonts(gs_render::text::host::RenderFonts::new(broker)).unwrap();
     let output = Output {
         width: 470,
         height: 264,

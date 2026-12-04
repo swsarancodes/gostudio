@@ -1,6 +1,6 @@
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, SelectionCall};
-use pm_model::json::parse;
-use pm_panel_timeline::{v4, *};
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, SelectionCall};
+use gs_model::json::parse;
+use gs_panel_timeline::{v4, *};
 use serde_json::{Value, json};
 use std::{
     future::Future,
@@ -140,15 +140,15 @@ fn modes_view_and_snap_publish_ui_without_document_history_or_dirtying() {
     let state = c.kernel.state();
     let ui = &state.ui["P"].timeline;
     assert_eq!(
-        ui.get("mode").and_then(pm_model::Value::as_str),
+        ui.get("mode").and_then(gs_model::Value::as_str),
         Some("tracks")
     );
     assert_eq!(
-        ui.get("graphCombined").and_then(pm_model::Value::as_bool),
+        ui.get("graphCombined").and_then(gs_model::Value::as_bool),
         Some(true)
     );
     assert_eq!(
-        ui.get("trackSnap").and_then(pm_model::Value::as_bool),
+        ui.get("trackSnap").and_then(gs_model::Value::as_bool),
         Some(false)
     );
     assert_eq!(c.model.index.revision, revision);
@@ -178,7 +178,7 @@ fn visibility_switch_is_a_real_kernel_edit_with_undo() {
     )
     .unwrap();
     assert!(!c.model.index.layer("a:[]").unwrap().visible);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert!(c.model.index.layer("a:[]").unwrap().visible);
 }
 #[test]
@@ -190,7 +190,7 @@ fn diamond_uses_original_key_identity_and_native_undo_retains_opaque_fields() {
     )
     .unwrap();
     assert!(c.model.index.key("original").is_none());
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert_eq!(
         c.model
             .index
@@ -200,7 +200,7 @@ fn diamond_uses_original_key_identity_and_native_undo_retains_opaque_fields() {
             .stored
             .to_value()
             .get("custom")
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some("retained")
     );
 }
@@ -408,7 +408,7 @@ fn scale_link_is_undoable_through_the_actual_layer_command() {
     let (_actor, mut c) = client();
     dispatch(&mut c, json!({"type":"scaleLink","layer":"a:[]"})).unwrap();
     assert!(c.model.index.layer("a:[]").unwrap().scale_linked);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert!(!c.model.index.layer("a:[]").unwrap().scale_linked);
 }
 #[test]
@@ -434,7 +434,7 @@ fn window_refreshes_the_actual_kernel_publication_without_an_intervening_client_
     let (_actor, mut c) = client();
     block_on(c.kernel.call(
         "P",
-        pm_kernel::Request::new(
+        gs_kernel::Request::new(
             Caller::native(),
             SelectionCall::Layers {
                 ids: vec!["b".into()],
@@ -449,8 +449,8 @@ fn window_refreshes_the_actual_kernel_publication_without_an_intervening_client_
     assert_eq!(result["window"]["rows"][1]["selected"], true);
 }
 
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_panel_timeline::render as paint;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_panel_timeline::render as paint;
 struct Presentation;
 impl paint::ModelPresenter for Presentation {
     fn accessibility_label(&self, row: &RowId) -> String {
@@ -549,7 +549,7 @@ fn native_drag_steps_replace_from_start_and_commit_as_one_undo() {
     // Every sample is total displacement, not a repeated relative increment.
     assert!((moved - before - 2.).abs() < 1. / 30.);
     dispatch(&mut c, json!({"type":"endDrag"})).unwrap();
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert_eq!(c.model.index.layer("a:[]").unwrap().from, before);
 }
 
@@ -588,7 +588,7 @@ fn numeric_key_time_uses_composition_time_beyond_strip_and_refuses_collision() {
         k.stored
             .to_value()
             .get("custom")
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some("retained")
     );
     dispatch(
@@ -644,11 +644,11 @@ fn separate_dimensions_is_undoable_and_groups_only_exact_legacy_key_times() {
     .unwrap();
     assert_eq!(c.model.selection.keys(), &["x", "y"]);
     assert_eq!(c.model.index.key("subframe").unwrap().2.time, 0.125001);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     // The key click is its own selection-history step; undo it before the edit.
     assert!(c.model.selection.keys().is_empty());
     assert!(!c.model.index.layer("p").unwrap().separate_dimensions);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert!(c.model.index.layer("p").unwrap().separate_dimensions);
     assert!(
         c.model
@@ -758,11 +758,11 @@ fn native_graph_drag_and_easing_keep_ids_and_opaque_metadata_through_undo() {
             .stored
             .to_value()
             .get("custom")
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some("retained")
     );
     for _ in 0..3 {
-        block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+        block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     }
     assert_eq!(
         c.model.index.key("original").unwrap().2.value.as_f64(),
@@ -782,7 +782,7 @@ fn native_parent_pickwhip_uses_kernel_cycle_validation_and_undo() {
     let revision = c.model.index.revision;
     assert!(dispatch(&mut c, json!({"type":"parent","ids":["a:[]"],"parent":"b"})).is_err());
     assert_eq!(c.model.index.revision, revision);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert!(c.model.index.layer("b").unwrap().parent.is_none());
 }
 
@@ -818,7 +818,7 @@ fn media_client() -> (KernelActor, TimelineClient) {
     let c = TimelineClient::new(actor.handle(), "P", Caller::native()).unwrap();
     (actor, c)
 }
-fn document(c: &TimelineClient) -> pm_model::Value {
+fn document(c: &TimelineClient) -> gs_model::Value {
     c.kernel
         .published(&c.project)
         .unwrap()
@@ -864,7 +864,7 @@ fn all_scoped_pro_edit_actions_reach_the_real_kernel_and_undo_exactly() {
         dispatch(&mut c, input).unwrap();
         assert_eq!(c.model.index.layer(target).unwrap().from, from);
         assert_ne!(document(&c), before);
-        block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+        block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
         assert_eq!(document(&c), before);
     }
 }
@@ -979,7 +979,7 @@ fn graph_native_commands_persist_view_facts_without_document_edits() {
         state.ui["P"]
             .timeline
             .get("graphMode")
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some("speed")
     );
     assert_eq!(document(&c), before);
@@ -1103,8 +1103,8 @@ fn revealed_properties_can_be_hidden_by_the_twirl() {
 #[test]
 fn property_value_typing_updates_selected_keys_with_one_undo() {
     let (_actor, mut c) = client();
-    let command = pm_kernel::PropertyCommand::Set(
-        pm_kernel::commands::properties::SetProperty::new("a:[]", "opacity", 90., 1.),
+    let command = gs_kernel::PropertyCommand::Set(
+        gs_kernel::commands::properties::SetProperty::new("a:[]", "opacity", 90., 1.),
     );
     block_on(c.dispatch(Plan::edit(vec![command.into()], c.model.index.revision))).unwrap();
     let ids = c
@@ -1131,7 +1131,7 @@ fn property_value_typing_updates_selected_keys_with_one_undo() {
             .iter()
             .all(|k| k.value.as_f64() == Some(42.))
     );
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert_eq!(
         c.model.index.channel("a:[]", "opacity").unwrap().keys[1]
             .value
@@ -1310,7 +1310,7 @@ fn track_disclosure_persists_in_the_projects_ui_state() {
         .and_then(|v| v.get("trackDisclosure"))
         .and_then(|v| v.get("C"))
         .and_then(|v| v.get(&format!("Video:{lane}")))
-        .and_then(pm_model::Value::as_bool);
+        .and_then(gs_model::Value::as_bool);
     assert_eq!(stored, Some(true));
     let mut reopened = TimelineClient::new(c.kernel.clone(), "P", Caller::native()).unwrap();
     let rows = frame_rows(&mut reopened);
@@ -1394,7 +1394,7 @@ fn three_d_switch_updates_the_native_row_without_revealing_properties() {
             .as_f64(),
         Some(50.)
     );
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     assert!(!c.model.index.layer("a:[]").unwrap().three_d);
 }
 

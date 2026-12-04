@@ -1,4 +1,4 @@
-import type { AdminExtension } from '@powermove/registry/wire';
+import type { AdminExtension } from '@gostudio/registry/wire';
 
 // Server-rendered in UTC so the page reads the same wherever the Worker runs.
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -15,6 +15,6 @@ export function extensionState(e: AdminExtension): string {
 
 const ACTIONS: Record<string, string> = {
   hide: 'Hidden', unhide: 'Restored', remove: 'Removed', yank: 'Version withdrawn', tombstone: 'Deleted by owner',
-  verify: 'Verified', unverify: 'Unverified', grant_admin: 'Admin granted', revoke_admin: 'Admin revoked', unblock_aero: 'Aero unblocked',
+  verify: 'Verified', unverify: 'Unverified', grant_admin: 'Admin granted', revoke_admin: 'Admin revoked', unblock_goagent: 'goStudio Agent unblocked',
 };
 export const actionLabel = (action: string) => ACTIONS[action] ?? action;

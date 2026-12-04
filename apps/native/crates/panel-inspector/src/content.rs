@@ -2,9 +2,9 @@
 //! supply synthetic facts. Inspection never writes data.
 use crate::view::{number, object, text};
 use crate::{Binding, Inspector, InspectorError, PropertyId};
-use pm_kernel::commands::properties::{KeyMode, SetProperty};
-use pm_kernel::{Caller, ContentCommand, PropertyCommand, Request, TimingCommand};
-use pm_model::{Map, Value};
+use gs_kernel::commands::properties::{KeyMode, SetProperty};
+use gs_kernel::{Caller, ContentCommand, PropertyCommand, Request, TimingCommand};
+use gs_model::{Map, Value};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FontAxis {
@@ -34,7 +34,7 @@ pub struct AxisState {
     pub value: Value,
     pub saved: bool,
 }
-pub use pm_kernel::commands::timing::RetimeMode as RemapMode;
+pub use gs_kernel::commands::timing::RetimeMode as RemapMode;
 
 pub fn nearest_face(faces: &[FontFace], weight: f64, italic: bool) -> Option<&FontFace> {
     let same_slope = faces.iter().any(|f| f.italic == italic);
@@ -62,13 +62,13 @@ pub fn smoothing_detent(value: f64) -> Result<f64, InspectorError> {
 }
 /// Cycle-safe tag behavior, including the shipped maximum nesting depth.
 pub fn precomp_carries_audio(comp: &str, comps: &Value) -> bool {
-    let comps = pm_model::Node::from_value(comps.clone(), 0);
+    let comps = gs_model::Node::from_value(comps.clone(), 0);
     precomp_node_carries_audio(comp, Some(&comps))
 }
 
-pub(crate) fn precomp_node_carries_audio(comp: &str, comps: Option<&pm_model::Node>) -> bool {
+pub(crate) fn precomp_node_carries_audio(comp: &str, comps: Option<&gs_model::Node>) -> bool {
     use crate::view::{node_array, node_text};
-    use pm_model::{Node, NodeKind};
+    use gs_model::{Node, NodeKind};
 
     fn visit(id: &str, comps: &Node, depth: usize, ancestors: &mut Vec<String>) -> bool {
         if id.is_empty() || depth > 8 || ancestors.iter().any(|ancestor| ancestor == id) {

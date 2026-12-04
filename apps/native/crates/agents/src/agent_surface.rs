@@ -1,29 +1,29 @@
-//! The Powermove tools every agent sees, in one table. MCP agents (in-app
-//! Claude Code and Codex, external MCP clients) see the MCP names; Aero sees
-//! the same tools under its grouped names (tool + op). `pm_mcp`'s
-//! `AGENT_TOOLS` and Aero's tool list both come from here, so the two can't
-//! drift. Every other Powermove ability (editing, media, exports, panels,
-//! extensions, the Store) is a `pm` call inside one type-checked script: one
+//! The goStudio tools every agent sees, in one table. MCP agents (in-app
+//! Claude Code and Codex, external MCP clients) see the MCP names; goStudio Agent sees
+//! the same tools under its grouped names (tool + op). `gs_mcp`'s
+//! `AGENT_TOOLS` and goStudio Agent's tool list both come from here, so the two can't
+//! drift. Every other goStudio ability (editing, media, exports, panels,
+//! extensions, the Store) is a `gs` call inside one type-checked script: one
 //! Undo step that rolls back as a whole when it fails.
 
-/// What Aero has for one MCP agent tool.
+/// What goStudio Agent has for one MCP agent tool.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aero {
-    /// Aero's tool and op, which run the same tool body.
+pub enum GoAgent {
+    /// goStudio Agent's tool and op, which run the same tool body.
     Op(&'static str, &'static str),
-    /// Aero has none, and why.
+    /// goStudio Agent has none, and why.
     Without(&'static str),
 }
 
-use Aero::{Op, Without};
+use GoAgent::{Op, Without};
 
-const PROJECT_CHOICE: &str = "Aero works in the one project its turn is attached to; choosing, creating and packaging projects is the person's";
+const PROJECT_CHOICE: &str = "goStudio Agent works in the one project its turn is attached to; choosing, creating and packaging projects is the person's";
 const PROVIDER_THREADS: &str =
-    "threads and delegation are for provider runs; Aero has its own agent tool for sub-agents";
+    "threads and delegation are for provider runs; goStudio Agent has its own agent tool for sub-agents";
 
-/// Every Powermove tool an MCP agent sees, `run_script` first, with Aero's
+/// Every goStudio tool an MCP agent sees, `run_script` first, with goStudio Agent's
 /// counterpart.
-pub const MCP: &[(&str, Aero)] = &[
+pub const MCP: &[(&str, GoAgent)] = &[
     ("run_script", Op("script", "run")),
     // Seeing tools a script can't replace.
     ("render_frames", Op("look", "frames")),
@@ -32,11 +32,11 @@ pub const MCP: &[(&str, Aero)] = &[
     // Session and project lifecycle.
     (
         "start_session",
-        Without("the harness opens Aero's session on the attached project"),
+        Without("the harness opens goStudio Agent's session on the attached project"),
     ),
     (
         "finish_session",
-        Without("the harness ends Aero's session; each script is already one Undo step"),
+        Without("the harness ends goStudio Agent's session; each script is already one Undo step"),
     ),
     ("rollback_changes", Op("undo", "session")),
     ("list_projects", Without(PROJECT_CHOICE)),
@@ -45,7 +45,7 @@ pub const MCP: &[(&str, Aero)] = &[
     ("manage_project", Without(PROJECT_CHOICE)),
     (
         "save_project",
-        Without("saving is the person's; Aero's edits stay in Undo"),
+        Without("saving is the person's; goStudio Agent's edits stay in Undo"),
     ),
     // Background export polling.
     ("export_status", Op("export", "status")),
@@ -64,18 +64,18 @@ pub const MCP: &[(&str, Aero)] = &[
     ("thread_cancel", Without(PROVIDER_THREADS)),
     (
         "publish_visual_reply",
-        Without("the Agent panel shows Aero's captures itself"),
+        Without("the Agent panel shows goStudio Agent's captures itself"),
     ),
 ];
 
-/// Aero's own ops, which no MCP tool has, as (tool, op or "*" for every op,
+/// goStudio Agent's own ops, which no MCP tool has, as (tool, op or "*" for every op,
 /// what an MCP agent uses instead). None of them edits the project.
-pub const AERO_OWN: &[(&str, &str, &str)] = &[
+pub const GOAGENT_OWN: &[(&str, &str, &str)] = &[
     ("script", "types", "run_script's types argument"),
     (
         "look",
         "view",
-        "nothing: MCP results carry their images inline, Aero's come back as handles",
+        "nothing: MCP results carry their images inline, goStudio Agent's come back as handles",
     ),
     (
         "docs",
@@ -90,7 +90,7 @@ pub const AERO_OWN: &[(&str, &str, &str)] = &[
     (
         "undo",
         "extension",
-        "the person's extension History (Aero reverts a change set it published, with approval)",
+        "the person's extension History (goStudio Agent reverts a change set it published, with approval)",
     ),
     ("plan", "*", "its own plan tool (TodoWrite, update_plan)"),
     ("review", "*", "its own sub-agent"),
@@ -107,26 +107,26 @@ pub const AGENT_TOOLS: [&str; MCP.len() - 1] = {
     out
 };
 
-/// Whether Aero's model may call `tool`'s `op` directly. Every other op
-/// Aero knows runs only as a script's `pm` call.
-pub fn aero_lists(tool: &str, op: &str) -> bool {
+/// Whether goStudio Agent's model may call `tool`'s `op` directly. Every other op
+/// goStudio Agent knows runs only as a script's `gs` call.
+pub fn goagent_lists(tool: &str, op: &str) -> bool {
     MCP.iter()
-        .any(|(_, aero)| matches!(aero, Op(t, o) if *t == tool && *o == op))
-        || AERO_OWN
+        .any(|(_, goagent)| matches!(goagent, Op(t, o) if *t == tool && *o == op))
+        || GOAGENT_OWN
             .iter()
             .any(|(t, o, _)| *t == tool && (*o == "*" || *o == op))
 }
 
-/// Aero's Powermove tools, in the order the model sees them.
-pub fn aero_tools() -> Vec<&'static str> {
+/// goStudio Agent's goStudio tools, in the order the model sees them.
+pub fn goagent_tools() -> Vec<&'static str> {
     let mut out: Vec<&'static str> = vec![];
     let ops = MCP
         .iter()
-        .filter_map(|(_, aero)| match aero {
+        .filter_map(|(_, goagent)| match goagent {
             Op(tool, _) => Some(*tool),
             Without(_) => None,
         })
-        .chain(AERO_OWN.iter().map(|(tool, _, _)| *tool));
+        .chain(GOAGENT_OWN.iter().map(|(tool, _, _)| *tool));
     for tool in ops {
         if !out.contains(&tool) {
             out.push(tool);
@@ -135,15 +135,15 @@ pub fn aero_tools() -> Vec<&'static str> {
     out
 }
 
-/// The ops of Aero's `tool` its model may call ("*" for every op).
-pub fn aero_ops(tool: &str) -> Vec<&'static str> {
+/// The ops of goStudio Agent's `tool` its model may call ("*" for every op).
+pub fn goagent_ops(tool: &str) -> Vec<&'static str> {
     MCP.iter()
-        .filter_map(|(_, aero)| match aero {
+        .filter_map(|(_, goagent)| match goagent {
             Op(t, op) if *t == tool => Some(*op),
             _ => None,
         })
         .chain(
-            AERO_OWN
+            GOAGENT_OWN
                 .iter()
                 .filter(|(t, _, _)| *t == tool)
                 .map(|(_, op, _)| *op),
@@ -151,7 +151,7 @@ pub fn aero_ops(tool: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// What Aero answers when its model calls an op that runs only inside a
+/// What goStudio Agent answers when its model calls an op that runs only inside a
 /// script (an older thread's `edit`, `export video`, a panel or extension op).
 pub fn script_only(tool: &str, op: &str) -> String {
     let name = if op.is_empty() {
@@ -160,6 +160,6 @@ pub fn script_only(tool: &str, op: &str) -> String {
         format!("{tool} {op}")
     };
     format!(
-        "Aero has no {name} tool: every edit, import, export, panel and extension change is one TypeScript script against pm (script op run), one Undo step that rolls back if it fails. script op types lists the pm functions."
+        "goStudio Agent has no {name} tool: every edit, import, export, panel and extension change is one TypeScript script against gs (script op run), one Undo step that rolls back if it fails. script op types lists the gs functions."
     )
 }

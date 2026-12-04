@@ -1,8 +1,8 @@
 //! Panels move, dock and resize as in the original (Electron) app, which the
 //! owner asked for exactly (2026-11-14): its drop zones, edge strips, gap
 //! inserts, “already here”, fold-to-header, splitter limits and resets.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::layout::*;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::layout::*;
 
 fn tokens() -> Tokens {
     Tokens::new(Scheme::Dark, Accessibility::default())
@@ -164,8 +164,8 @@ fn a_header_double_click_folds_a_panel_to_its_header_and_it_is_remembered() {
     let (.., fx) = placed(&l, &g, "fxbrowser");
     assert!(fx.h > BOUNDS.h / 2.);
     // Saved with the workspace, as the original app's `collapsed`.
-    let record = pm_shell::workspace::write(&l, &serde_json::json!({"id": "design"}));
-    assert_eq!(pm_shell::workspace::layout(&record).docks, l.docks);
+    let record = gs_shell::workspace::write(&l, &serde_json::json!({"id": "design"}));
+    assert_eq!(gs_shell::workspace::layout(&record).docks, l.docks);
     // The viewer never folds.
     assert!(!l.toggle_collapsed("viewer"));
     // A splitter drag beside a folded panel opens it first.

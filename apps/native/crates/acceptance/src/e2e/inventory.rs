@@ -326,7 +326,7 @@ pub fn run(filter: Option<&str>) -> Result<Report, String> {
         })
         .collect();
     Ok(Report {
-        format: "powermove.native-e2e.v1",
+        format: "gostudio.native-e2e.v1",
         reference: REFERENCE,
         platform: std::env::consts::OS,
         scope: if filter.is_some() {

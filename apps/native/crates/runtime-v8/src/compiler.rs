@@ -26,7 +26,7 @@ impl SvelteUnit {
 pub struct SvelteOutput {
     /// Raw ESM including source maps and warnings. Never executes extension code.
     pub compiled: Value,
-    /// CSS acquisition matches v1.2.0's powermove:styles module contract.
+    /// CSS acquisition matches v1.2.0's gostudio:styles module contract.
     pub javascript: String,
     pub cache_hit: bool,
 }
@@ -105,7 +105,7 @@ impl SvelteTicket {
             .to_owned();
         if let Some(css) = compiled["css"]["code"].as_str().filter(|s| !s.is_empty()) {
             javascript.push_str(&format!(
-                "\nimport {{ add as __powermoveCss }} from 'powermove:styles'; __powermoveCss({});",
+                "\nimport {{ add as __gostudioCss }} from 'gostudio:styles'; __gostudioCss({});",
                 json!(css)
             ));
         }
@@ -302,9 +302,9 @@ fn transpile(source: &str, filename: &str, mapped: bool) -> Result<Transpiled> {
     let mut options =
         TransformOptions::from_target("es2022").map_err(|e| Error::JavaScript(e.to_string()))?;
     if jsx {
-        // v4 surfaces: the published `powermove` JSX aliases.
+        // v4 surfaces: the published `gostudio` JSX aliases.
         options.jsx.runtime = oxc_transformer::JsxRuntime::Automatic;
-        options.jsx.import_source = Some("powermove".into());
+        options.jsx.import_source = Some("gostudio".into());
     }
     let transformed = Transformer::new(&allocator, std::path::Path::new(filename), &options)
         .build_with_scoping(semantic.semantic.into_scoping(), &mut program);

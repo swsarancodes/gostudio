@@ -185,14 +185,14 @@ export function applyPanelSize(el, spec, def, dockId) {
   if (dockId && el.dataset.collapsed !== "1")
     el.style.minHeight = `${panelMinHeight(spec, def, dockId)}px`;
 }
-export function setPanelCollapsed(PM, id, collapsed, emit = true) {
+export function setPanelCollapsed(GS, id, collapsed, emit = true) {
   if (id === "viewer") return false;
-  const inst = PM.panelInst[id];
-  const current = PM.Layout.ws && findPanel(PM.Layout.ws, id);
+  const inst = GS.panelInst[id];
+  const current = GS.Layout.ws && findPanel(GS.Layout.ws, id);
   if (!inst?.el || !inst.body || !current?.spec) return false;
   // Headless panels keep their controls inside the body. Collapsing it hides
   // every way to reopen the panel; also repair saved states from older shells.
-  if ((PM.PANELS[id] ?? inst.def)?.headless) collapsed = false;
+  if ((GS.PANELS[id] ?? inst.def)?.headless) collapsed = false;
   current.spec.collapsed = !!collapsed;
   inst.el.dataset.collapsed = collapsed ? "1" : "0";
   inst.el.style.minHeight = collapsed
@@ -203,8 +203,8 @@ export function setPanelCollapsed(PM, id, collapsed, emit = true) {
     ? "0 0 var(--hdr-h)"
     : panelFlex(current.spec, inst.def, current.dock.id);
   if (emit) {
-    PM.WS.save();
-    PM.bus.emit("layout:applied");
+    GS.WS.save();
+    GS.bus.emit("layout:applied");
   }
   return true;
 }

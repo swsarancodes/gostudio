@@ -1,7 +1,7 @@
 //! Frozen media digests and metadata operations. Byte ownership stays with the
 //! durable media host; metadata edits never unlink or collect an object.
 use crate::{Error, Result, model};
-use pm_kernel::{DocumentStore, Origin, WriteBody};
+use gs_kernel::{DocumentStore, Origin, WriteBody};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -52,7 +52,7 @@ pub fn layer_for(
         "image" => ("image", json!({"asset":imported.asset,"w":w,"h":h})),
         _ => return None,
     };
-    let id = pm_kernel::new_id("layer");
+    let id = gs_kernel::new_id("layer");
     let command = json!({"type":"add_layer","id":id,"layerType":kind,"name":imported.name,
         "from":from,"duration":imported.duration.filter(|d| *d > 0.).unwrap_or(span),
         "content":content,"select":true});
@@ -140,7 +140,7 @@ pub fn body(before: &Value, after: &Value) -> Result<WriteBody> {
     scratch
         .restore_project(model(after), "MCP domain edit", Origin::Mcp)
         .map_err(Error::kernel)?;
-    Ok(WriteBody::Ops(pm_model::ops::diff_node_ops(
+    Ok(WriteBody::Ops(gs_model::ops::diff_node_ops(
         start.root(),
         scratch.snapshot().root(),
     )))
@@ -281,7 +281,7 @@ pub fn manage(p: &Value, a: &Value) -> Result<MediaPlan> {
         }
         "create_folder" => {
             let name = unique_name(p, title(a)?, folder);
-            let id = pm_kernel::new_id("f");
+            let id = gs_kernel::new_id("f");
             if !next["assetFolders"].is_object() {
                 next["assetFolders"] = json!({});
             }

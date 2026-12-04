@@ -1,9 +1,9 @@
 /*
- * Powermove kernel API — the surface every extension programs against.
+ * goStudio kernel API — the surface every extension programs against.
  * FROZEN for apiVersion 1. Additive changes only; breaking changes bump
  * EXTENSION_API_VERSION in src/shared/extensions.ts.
  *
- * Extensions import this as `import type { PowermoveAPI } from 'powermove'`.
+ * Extensions import this as `import type { GoStudioAPI } from 'gostudio'`.
  * `src/extensions/*` (built-ins) and user extensions get the same object.
  */
 
@@ -61,7 +61,7 @@ export interface PanelProps {
   panelId: string;
   spec: Record<string, unknown>;
   /** Present for panels registered by an extension: that extension's API. */
-  api?: PowermoveAPI;
+  api?: GoStudioAPI;
 }
 
 export interface PanelLibraryPreviewContext {
@@ -205,7 +205,7 @@ export type ViewerHandle =
  * Fragment shader body contract (GLSL ES 3.00). The kernel prepends the common
  * preamble (`v_uv`, `v_st`, `u_tex`, `u_res`, `u_texel`, `u_effectScale`, `u_time`, helpers) and
  * named scalar uniforms `u_<k>` (float for numbers/toggles, vec3 for colors).
- * Stop collections get `pm_<k>(t)` and their Count/P/C uniforms instead.
+ * Stop collections get `gs_<k>(t)` and their Count/P/C uniforms instead.
  * It also provides `u_pass` (int), `u_orig` when `keepOrig`, and
  * `u_backdrop` when `backdrop` is enabled. `u_backdrop` contains the pixels
  * accumulated beneath the layer before the effect is applied. It covers the
@@ -277,7 +277,7 @@ export interface TransitionsAPI {
 /* ── structured extension layers ────────────────────────── */
 
 /**
- * A programmable renderer paired with a structured `.pmv` layer instance.
+ * A programmable renderer paired with a structured `.gsv` layer instance.
  * Version 1 supports fragment renderers; future renderer kinds can be added
  * without changing the persisted layer shape.
  */
@@ -296,7 +296,7 @@ export interface ExtensionLayerDefinition {
   defaults?: JsonObject;
   renderer: {
     kind: 'fragment';
-    /** Full GLSL `void main()` body. Powermove supplies its standard layer preamble and `u_<param>` uniforms. */
+    /** Full GLSL `void main()` body. goStudio supplies its standard layer preamble and `u_<param>` uniforms. */
     fragment: string;
   } | {
     kind: 'mesh';
@@ -384,12 +384,12 @@ export interface AssetRecord {
 export interface AssetsAPI {
   /** Open the system file picker. A cancellation resolves to an empty array. */
   pick(options?: { accept?: string; multiple?: boolean }): Promise<File[]>;
-  /** Import into Powermove's durable project media store. The file remains after layer Undo. */
+  /** Import into goStudio's durable project media store. The file remains after layer Undo. */
   import(file: File, options?: { layerDefinition?: string }): Promise<AssetRecord>;
   /**
    * Download an https image, video or audio file (at most 512 MiB) and import it
    * like `import`; resolves to the new asset's id. Sandboxed, it needs `assets`
-   * and `network` and runs one download at a time. Powermove fetches it without
+   * and `network` and runs one download at a time. goStudio fetches it without
    * credentials or cookies, from public addresses only, following at most 5
    * https redirects, and imports it only if it decodes as media.
    */
@@ -1000,7 +1000,7 @@ export interface UtilAPI {
 export interface EaseAPI { nameOf(easeOut: number[], easeIn: number[]): string; readonly PRESETS: Readonly<Record<string, number[]>> }
 
 /**
- * Space3D computes bound-PM layer, parent and perspective transforms plus plane projection/containment. These helpers are read-only; the adapter supplies the legacy PM argument so extensions never receive or pass the registry.
+ * Space3D computes bound-PM layer, parent and perspective transforms plus plane projection/containment. These helpers are read-only; the adapter supplies the legacy GS argument so extensions never receive or pass the registry.
  */
 export interface Space3DAPI {
   readonly CHANNELS_3D: Readonly<Record<string, number>>;
@@ -1329,7 +1329,7 @@ export interface ExtensionsAPI {
  * written into the source blocks the change from being saved.
  *
  * Extensions share one renderer: a value delivered here is readable by any
- * running extension. Treat it as belonging to this Powermove profile, not to
+ * running extension. Treat it as belonging to this goStudio profile, not to
  * this extension alone.
  */
 export interface VarsAPI {
@@ -1347,11 +1347,11 @@ export interface HostAPI {
    * @deprecated Compatibility member (apiVersion 1 to 3). Use the typed namespaces
    * (`api.project`, `api.anim`, `api.model`, `api.transport`, …).
    *
-   * UNSTABLE. The legacy `PM` registry. Built-ins use it mid-migration; user
+   * UNSTABLE. The legacy `GS` registry. Built-ins use it mid-migration; user
    * extensions should prefer the typed surface. Shape may change between app
    * versions without an apiVersion bump.
    */
-  readonly pm: unknown;
+  readonly gs: unknown;
   /**
    * @deprecated Compatibility member (apiVersion 1 to 3). Use `api.project.latest()`,
    * `api.project.selection()`, `api.project.time()` and `api.project.playing()`
@@ -1373,7 +1373,7 @@ export interface HostAPI {
   readonly haptic: { alignment(): void };
 }
 
-export interface PowermoveAPI {
+export interface GoStudioAPI {
   readonly id: string; // extension id
   readonly apiVersion: 1 | 2 | 3;
   readonly manifest: ExtensionManifest;
@@ -1437,7 +1437,7 @@ export interface PowermoveAPI {
   onDispose(fn: () => void): void;
 }
 
-export type ActivateFn = (api: PowermoveAPI) => void | Disposable | Promise<void | Disposable>;
+export type ActivateFn = (api: GoStudioAPI) => void | Disposable | Promise<void | Disposable>;
 
 export interface ExtensionModule {
   default: ActivateFn;

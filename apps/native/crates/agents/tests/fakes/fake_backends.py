@@ -3,17 +3,17 @@
 network): the ChatGPT OAuth issuer Codex signs in with (/auth), the Codex
 backend (/chatgpt/backend-api/codex/responses), OpenAI (/openai/v1), Anthropic
 (/anthropic/v1), an OpenAI-compatible custom endpoint (/custom/v1) and the
-Powermove account's billing and Aero inference (/aero/v2/billing with checkout and
-portal, /aero/v2/aero: models, chat completions; the session must be AERO_SESSION).
+goStudio account's billing and goStudio Agent inference (/goagent/v2/billing with checkout and
+portal, /goagent/v2/goagent: models, chat completions; the session must be GOAGENT_SESSION).
 
 Usage: fake_backends.py PORT [ACCESS_TTL_SECONDS]. GET /stats answers what it
-saw. The model is a fake: asked with a Powermove project in its prompt, it
+saw. The model is a fake: asked with a goStudio project in its prompt, it
 renames the first layer through the `edit` tool, then says so.
 Refresh tokens rotate; a reused one answers `refresh_token_reused`.
 POST /control merges test knobs: refresh_barrier (hold refreshes until that many
 arrived, 3 s at most), refresh_delay (seconds before a refresh answers),
 hold_seconds (before a Codex reply), account (the account a sign-in gets),
-aero (the account's billing: plan (Aerolite mid-period), aero, free, cancelling, past_due (402 payment_failed on chat), out (no credits
+goagent (the account's billing: plan (goStudio Agent Lite mid-period), goagent, free, cancelling, past_due (402 payment_failed on chat), out (no credits
 left; 402 on chat), missing (404), error (500), rejected (401), echo (chat repeats the request's credential
 in its error)).
 Every request's headers and body are kept in /stats "raw" for leak checks."""
@@ -23,32 +23,32 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(sys.argv[1])
 TTL = int(sys.argv[2]) if len(sys.argv) > 2 else 3600
 OPENAI_KEY_PREFIX, ANTHROPIC_KEY_PREFIX, CUSTOM_KEY = "sk-fake-openai-", "sk-ant-fake-", "custom-fake-key"
-# PM_FAKE_RICH_MODELS=1: key model lists shaped like real ones (families with reasoning levels, enough rows to
+# GS_FAKE_RICH_MODELS=1: key model lists shaped like real ones (families with reasoning levels, enough rows to
 # overflow a picker, a context variant), for on-screen checks. Off by default: tests assert the short lists.
-RICH = os.environ.get("PM_FAKE_RICH_MODELS") == "1"
+RICH = os.environ.get("GS_FAKE_RICH_MODELS") == "1"
 RICH_OPENAI = ["gpt-6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-5.6", "gpt-5.5", "gpt-5.5-pro", "gpt-5.4", "gpt-5.4-pro",
                "gpt-5.3", "gpt-5.2", "o4-mini", "o3", "gpt-oss-120b", "text-embedding-fake"]
 RICH_ANTHROPIC = [{"id": "claude-opus-5-5", "display_name": "Claude Opus 5.5"},
                   {"id": "claude-opus-5-5-1m", "display_name": "Claude Opus 5.5 (1M context)"},
                   {"id": "claude-sonnet-5-5", "display_name": "Claude Sonnet 5.5"}]
 ACCOUNT = "acct-fake-1"
-# The development credential Aero sends a test endpoint (never the person's session).
-AERO_SESSION = os.environ.get("PM_FAKE_AERO_SESSION", "pm-aero-development")
-# On-screen runs: Aero's chat goes on to emulate at this base (its Chat Completions), the rest stays here.
-AERO_EMULATE = os.environ.get("PM_FAKE_AERO_EMULATE")
-AERO_MODELS = [{"id": "anthropic/claude-opus-5.5", "name": "Claude Opus 5.5", "efforts": ["low", "medium", "high", "xhigh", "max"],
+# The development credential goStudio Agent sends a test endpoint (never the person's session).
+GOAGENT_SESSION = os.environ.get("GS_FAKE_GOAGENT_SESSION", "gs-goagent-development")
+# On-screen runs: goStudio Agent's chat goes on to emulate at this base (its Chat Completions), the rest stays here.
+GOAGENT_EMULATE = os.environ.get("GS_FAKE_GOAGENT_EMULATE")
+GOAGENT_MODELS = [{"id": "anthropic/claude-opus-5.5", "name": "Claude Opus 5.5", "efforts": ["low", "medium", "high", "xhigh", "max"],
                 "defaultEffort": "high", "default": True, "provider": "anthropic", "context": 200000},
                {"id": "openai/gpt-6-sol", "name": "GPT-6 Sol", "efforts": ["none", "low", "medium", "high", "xhigh"]},
                {"id": "google/gemini-3-pro", "name": "Gemini 3 Pro", "efforts": ["low", "high"]}]
-AERO_RICH = AERO_MODELS + [{"id": "anthropic/claude-sonnet-5.5", "name": "Claude Sonnet 5.5", "efforts": ["low", "medium", "high"]},
+GOAGENT_RICH = GOAGENT_MODELS + [{"id": "anthropic/claude-sonnet-5.5", "name": "Claude Sonnet 5.5", "efforts": ["low", "medium", "high"]},
                            {"id": "openai/gpt-6-luna", "name": "GPT-6 Luna", "efforts": ["low", "medium", "high"]},
                            {"id": "google/gemini-3-flash", "name": "Gemini 3 Flash"},
                            {"id": "xai/grok-5", "name": "Grok 5"}]
-PLANS = [{"id": "aerolite", "name": "Aerolite", "priceCents": 999, "credits": 1000},
-         {"id": "aero", "name": "Aero", "priceCents": 1999, "credits": 2500}]
+PLANS = [{"id": "goagentlite", "name": "goStudio Agent Lite", "priceCents": 999, "credits": 1000},
+         {"id": "goagent", "name": "goStudio Agent", "priceCents": 1999, "credits": 2500}]
 # Credits spent each day of the period so far (Nov 25 to Dec 24; "today" is Dec 8).
 SPENT = [40, 12, 0, 66, 18, 0, 0, 24, 9, 5, 0, 14, 0, 0]
-RUNS_AERO = ("plan", "aero", "cancelling", "past_due", "out", "echo")
+RUNS_GOAGENT = ("plan", "goagent", "cancelling", "past_due", "out", "echo")
 
 
 def billing(state):
@@ -56,9 +56,9 @@ def billing(state):
     if state == "free":
         return {"plan": None, "status": None, "cancelAtPeriodEnd": False,
                 "credits": {"included": 0, "used": 0, "remaining": 0}, "period": None, "daily": [], "plans": PLANS}
-    offer = PLANS[1] if state == "aero" else PLANS[0]
+    offer = PLANS[1] if state == "goagent" else PLANS[0]
     included = offer["credits"]
-    spent = [c * 3 for c in SPENT] if state == "aero" else SPENT
+    spent = [c * 3 for c in SPENT] if state == "goagent" else SPENT
     used = included if state == "out" else sum(spent)
     if state == "out":
         spent = spent[:-1] + [included - sum(spent[:-1])]
@@ -72,7 +72,7 @@ def billing(state):
 lock = threading.Lock()
 codes, refresh, used, access = {}, {}, set(), {}
 stats = {"refreshes": 0, "reused": 0, "logins": 0, "requests": [], "raw": []}
-control = {"refresh_barrier": 0, "refresh_delay": 0, "hold_seconds": 0, "account": ACCOUNT, "aero": "plan"}
+control = {"refresh_barrier": 0, "refresh_delay": 0, "hold_seconds": 0, "account": ACCOUNT, "goagent": "plan"}
 arrivals = threading.Condition()
 arrived = [0]
 counter = [0]
@@ -118,16 +118,16 @@ def find_text(value, marker):
 def demo(body):
     """('text', str) or ('tool', name, args)."""
     text = body.decode("utf-8", "replace")
-    if "Aero demo edit" in text:
-        return ("text", "Renamed the first layer to Aero demo edit.")
+    if "goStudio Agent demo edit" in text:
+        return ("text", "Renamed the first layer to goStudio Agent demo edit.")
     request = json.loads(body or b"{}")
     header = find_text(request, "Project at session start\n") or find_text(request, "Project updates\n")
     if header:
         try:
             context = json.loads(header.splitlines()[0])
             revision, layer = context["composition"]["revision"], context["layers"][0]["id"]
-            return ("tool", "edit", {"op": "commands", "revision": revision, "args": {"label": "Aero demo edit",
-                    "commands": [{"type": "set_layer", "target": layer, "patch": {"name": "Aero demo edit"}}]}})
+            return ("tool", "edit", {"op": "commands", "revision": revision, "args": {"label": "goStudio Agent demo edit",
+                    "commands": [{"type": "set_layer", "target": layer, "patch": {"name": "goStudio Agent demo edit"}}]}})
         except (ValueError, KeyError, IndexError, TypeError):
             pass
     return ("text", "Hello from the fake provider.")
@@ -251,11 +251,11 @@ class Handler(BaseHTTPRequestHandler):
             if RICH:
                 return self.reply(200, {"data": RICH_ANTHROPIC, "has_more": False})
             return self.reply(200, {"data": [{"id": "claude-fake-opus", "display_name": "Claude Fake Opus"}], "has_more": False})
-        if url.path.startswith("/aero/v2/"):
-            if self.bearer() != AERO_SESSION:
+        if url.path.startswith("/goagent/v2/"):
+            if self.bearer() != GOAGENT_SESSION:
                 return self.reply(401, {"error": "unauthorized"})
-            state = control["aero"]
-            if url.path == "/aero/v2/billing":
+            state = control["goagent"]
+            if url.path == "/goagent/v2/billing":
                 if state == "rejected":
                     return self.reply(401, {"error": "unauthorized"})
                 if state == "error":
@@ -263,8 +263,8 @@ class Handler(BaseHTTPRequestHandler):
                 if state == "missing":
                     return self.reply(404, {"error": "not found"})
                 return self.reply(200, billing("plan" if state == "echo" else state))
-            if url.path == "/aero/v2/aero/models" and state in RUNS_AERO:
-                return self.reply(200, {"data": AERO_RICH if RICH else AERO_MODELS})
+            if url.path == "/goagent/v2/goagent/models" and state in RUNS_GOAGENT:
+                return self.reply(200, {"data": GOAGENT_RICH if RICH else GOAGENT_MODELS})
         if url.path == "/custom/v1/models":
             return self.reply(200, {"object": "list", "data": [{"id": "custom-fake-model"}]})
         self.reply(404, {"error": "not found"})
@@ -321,33 +321,33 @@ class Handler(BaseHTTPRequestHandler):
                     or not self.headers.get("anthropic-version")):
                 return self.reply(401, {"type": "error", "error": {"type": "authentication_error", "message": "bad key"}})
             return self.reply(200, messages_sse(demo(body), body), "text/event-stream")
-        if path in ("/aero/v2/billing/checkout", "/aero/v2/billing/portal"):
-            if self.bearer() != AERO_SESSION:
+        if path in ("/goagent/v2/billing/checkout", "/goagent/v2/billing/portal"):
+            if self.bearer() != GOAGENT_SESSION:
                 return self.reply(401, {"error": {"code": "unauthorized"}})
             if path.endswith("/portal"):
                 return self.reply(200, {"url": "https://billing.stripe.com/p/session/test_fake"})
-            if control["aero"] != "free":
+            if control["goagent"] != "free":
                 return self.reply(409, {"error": {"code": "has_plan"}})
             plan = json.loads(body or b"{}").get("plan")
-            if plan not in ("aerolite", "aero"):
+            if plan not in ("goagentlite", "goagent"):
                 return self.reply(400, {"error": {"code": "bad_plan"}})
             return self.reply(200, {"url": f"https://checkout.stripe.com/c/pay/cs_test_fake_{plan}"})
-        if path == "/aero/v2/aero/chat/completions":
-            if control["aero"] == "echo":
+        if path == "/goagent/v2/goagent/chat/completions":
+            if control["goagent"] == "echo":
                 # A careless backend that repeats the request's credential in its error.
                 return self.reply(400, {"error": {"message": f"bad request with {self.headers.get('Authorization')}",
                                                   "code": "invalid_request"}})
-            if self.bearer() != AERO_SESSION:
+            if self.bearer() != GOAGENT_SESSION:
                 return self.reply(401, {"error": {"code": "unauthorized"}})
-            if control["aero"] == "out":
+            if control["goagent"] == "out":
                 return self.reply(402, {"error": {"code": "credits_exhausted"}})
-            if control["aero"] == "past_due":
+            if control["goagent"] == "past_due":
                 return self.reply(402, {"error": {"code": "payment_failed"}})
-            if control["aero"] not in RUNS_AERO:
+            if control["goagent"] not in RUNS_GOAGENT:
                 return self.reply(403, {"error": {"code": "no_plan"}})
             time.sleep(control["hold_seconds"])
-            if AERO_EMULATE:
-                return self.forward(f"{AERO_EMULATE}/v1/chat/completions", body)
+            if GOAGENT_EMULATE:
+                return self.forward(f"{GOAGENT_EMULATE}/v1/chat/completions", body)
             return self.reply(200, chat_sse(demo(body), body), "text/event-stream")
         keys = {"/openai/v1/chat/completions": lambda: self.bearer().startswith(OPENAI_KEY_PREFIX),
                 "/custom/v1/chat/completions": lambda: self.bearer() == CUSTOM_KEY}

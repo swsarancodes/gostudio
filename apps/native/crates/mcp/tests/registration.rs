@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     Result,
     registration::{Action, ClaudeCli, Consent, Registration, RegistrationConsent, Review},
 };
@@ -13,7 +13,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
 };
-const EXE: &str = "/Applications/Powermove.app/Contents/MacOS/Powermove";
+const EXE: &str = "/Applications/goStudio.app/Contents/MacOS/goStudio";
 const CLIENTS: &[(&str, &str)] = &[
     ("claude-code", ".claude.json"),
     ("codex", ".codex/config.toml"),
@@ -34,7 +34,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("native-registration"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("native-registration"));
         for d in ["home", "profile", "applications"] {
             fs::create_dir_all(root.join(d)).unwrap();
         }
@@ -224,7 +224,7 @@ fn handwritten_entries_and_json_comments_are_preserved() {
             "mcpServers"
         };
         let before =
-            json!({key:{"powermove":{"command":"handwritten","args":["keep"]}}}).to_string();
+            json!({key:{"gostudio":{"command":"handwritten","args":["keep"]}}}).to_string();
         f.write(id, before.as_bytes());
         let result = f
             .service
@@ -272,9 +272,9 @@ fn codex_toml_retains_comments_other_tables_and_custom_server_ownership() {
         .unwrap();
     assert_eq!(fs::read(f.path("codex")).unwrap(), disconnected);
     for custom in [
-        "[mcp_servers.powermove]\ncommand = \"custom\"\nargs = []\n",
-        "mcp_servers.powermove.command = \"custom\"\n",
-        "[mcp_servers]\npowermove = { command = \"custom\" }\n",
+        "[mcp_servers.gostudio]\ncommand = \"custom\"\nargs = []\n",
+        "mcp_servers.gostudio.command = \"custom\"\n",
+        "[mcp_servers]\ngostudio = { command = \"custom\" }\n",
     ] {
         f.write("codex", custom.as_bytes());
         assert!(
@@ -329,10 +329,10 @@ fn cli_registration_uses_native_adapter_and_exact_scope_argv() {
                 if !value["mcpServers"].is_object() {
                     value["mcpServers"] = json!({});
                 }
-                value["mcpServers"]["powermove"] =
+                value["mcpServers"]["gostudio"] =
                     json!({"type":"stdio","command":args[5],"args":[args[6]]});
             } else if let Some(servers) = value["mcpServers"].as_object_mut() {
-                servers.remove("powermove");
+                servers.remove("gostudio");
             }
             fs::write(&self.1, value.to_string())?;
             Ok(())
@@ -424,7 +424,7 @@ fn native_bundle_executable_remains_owned_after_connect_and_can_disconnect() {
     f.service = Registration::new(
         f.root.join("home"),
         f.root.join("profile"),
-        "/Applications/Powermove Native.app/Contents/MacOS/powermove-native".into(),
+        "/Applications/goStudio Native.app/Contents/MacOS/gostudio-native".into(),
         f.root.join("applications"),
     )
     .unwrap();
@@ -447,5 +447,5 @@ fn native_bundle_executable_remains_owned_after_connect_and_can_disconnect() {
         )
         .unwrap();
     let after: Value = serde_json::from_slice(&fs::read(f.path("cursor")).unwrap()).unwrap();
-    assert!(after["mcpServers"].get("powermove").is_none());
+    assert!(after["mcpServers"].get("gostudio").is_none());
 }

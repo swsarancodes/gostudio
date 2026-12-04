@@ -3,7 +3,7 @@ mod memory_bench;
 // Match the app allocator so headless footprint comparisons measure the
 // same page-return policy, including project-close pressure relief.
 //
-// Benchmark switch: `PM_BENCH_SYSTEM_ALLOC=1` uses the system allocator, as
+// Benchmark switch: `GS_BENCH_SYSTEM_ALLOC=1` uses the system allocator, as
 // the app now does (run it with `MallocLargeCache=0`, as the bundle is).
 // Decided once, before the first allocation, from the raw environment.
 #[global_allocator]
@@ -22,7 +22,7 @@ fn system() -> bool {
             }
             // SAFETY: getenv reads the environment without allocating.
             let on = unsafe {
-                let v = getenv(c"PM_BENCH_SYSTEM_ALLOC".as_ptr());
+                let v = getenv(c"GS_BENCH_SYSTEM_ALLOC".as_ptr());
                 !v.is_null() && *v == b'1' as std::ffi::c_char
             };
             SYSTEM.store(if on { 1 } else { 2 }, Ordering::Relaxed);
@@ -84,16 +84,16 @@ fn main() -> anyhow::Result<()> {
     }
     if !system() {
         unsafe { mi_option_set(15, 0) }; // mi_option_purge_delay
-        pm_memory::set_allocator_relief(collect_allocator);
+        gs_memory::set_allocator_relief(collect_allocator);
     }
     if std::env::args().any(|a| a == "--memory-bench") {
         return memory_bench::run();
     }
     if std::env::args().nth(1).as_deref() == Some("--engine-job") {
-        return pm_engine_service::jobs::run_child();
+        return gs_engine_service::jobs::run_child();
     }
     if std::env::args().any(|a| a == "--bench") {
         return bench::run();
     }
-    anyhow::bail!("pm-engine-service is a library; this binary handles --engine-job")
+    anyhow::bail!("gs-engine-service is a library; this binary handles --engine-job")
 }

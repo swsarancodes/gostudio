@@ -1,4 +1,4 @@
-import type { PowermoveAPI, EffectParamDefinition } from 'powermove';
+import type { GoStudioAPI, EffectParamDefinition } from 'gostudio';
 import { installTypingRaster } from './raster';
 
 // Keep the contribution id and parameter keys: saved colors, expressions and
@@ -21,7 +21,7 @@ const params: EffectParamDefinition[] = [
   { k: 'gradCycle', label: 'Gradient Cycle', def: 0, min: -10, max: 10, step: 0.05, unit: 'Hz' }
 ];
 
-export default function activate(api: PowermoveAPI, options: { viewportSafe?: boolean } = {}): void {
+export default function activate(api: GoStudioAPI, options: { viewportSafe?: boolean } = {}): void {
   installTypingRaster(api, params);
   api.effects.register({
     id: 'typewriter', label: 'Typewriter', group: 'Text', params,

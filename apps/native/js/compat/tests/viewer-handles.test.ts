@@ -62,14 +62,14 @@ test("agent shader effects receive named stop uniforms and sampler", () => {
     label: "Agent ramp",
     group: "Test",
     params: [{ k: "ramp", label: "Ramp", type: "gradientStops", def: stops }],
-    frag: "o=pm_ramp(v_uv.x);",
+    frag: "o=gs_ramp(v_uv.x);",
   };
   const shader = toLegacyFx(
     definition,
     "#version 300 es\nprecision highp float;\nout vec4 o;\nin vec2 v_uv;",
   ).frag;
   expect(shader).toContain("uniform vec4 u_rampC15;");
-  expect(shader).toContain("vec4 pm_ramp(float t)");
+  expect(shader).toContain("vec4 gs_ramp(float t)");
   expect(shader).toContain("u_rampCount>15.5");
   expect(shader).not.toContain("uniform float u_ramp;");
   expect(gradientDeclarations("ramp")).toContain("uniform float u_rampP15");
@@ -97,12 +97,12 @@ test("agent viewer-handle shaders get a layer-coordinate mapping", () => {
         { k: "y", label: "Y", def: 0, min: 0, max: 100 },
       ],
       viewerHandles: [{ kind: "point", point: { x: "x", y: "y" } }],
-      frag: "o=vec4(pm_layerPoint(v_px),0.,1.);",
+      frag: "o=vec4(gs_layerPoint(v_px),0.,1.);",
     },
     "#version 300 es\nprecision highp float;\nin vec2 v_px;\nout vec4 o;",
   ).frag;
   expect(shader).toContain("uniform mat3 u_layerUV;");
-  expect(shader).toContain("vec2 pm_layerPoint(vec2 p)");
+  expect(shader).toContain("vec2 gs_layerPoint(vec2 p)");
   expect(shader).toContain("q.xy/q.z*u_layerRes");
 });
 import { extensionLayerFragment } from "../src/frozen/host/extension-layers";
@@ -114,14 +114,14 @@ test("agent fragment layers can declare stop collections and get the sampler", (
     params: [{ k: "stops", label: "Stops", type: "gradientStops", def: stops }],
     renderer: {
       kind: "fragment",
-      fragment: "void main(){fragColor=pm_stops(uv.x);} ",
+      fragment: "void main(){fragColor=gs_stops(uv.x);} ",
     },
   };
   const shader = extensionLayerFragment(
     definition,
     "#version 300 es\nprecision highp float;\nin vec2 v_uv;\n#define uv v_uv\nout vec4 fragColor;",
   );
-  expect(shader).toContain("vec4 pm_stops(float t)");
+  expect(shader).toContain("vec4 gs_stops(float t)");
   expect(shader).toContain("uniform vec4 u_stopsC15;");
 });
 test("unrelated registries can retain object-shaped params", () => {
@@ -146,7 +146,7 @@ test("generated viewer coordinates contain real GLSL line breaks", () => {
     group: "Test",
     params: [],
     viewerHandles: [{ kind: "point", point: { x: "x", y: "y" } }],
-    frag: "o=vec4(pm_layerPoint(v_px),0.,1.);",
+    frag: "o=vec4(gs_layerPoint(v_px),0.,1.);",
   };
   const source = toLegacyFx(
     def,

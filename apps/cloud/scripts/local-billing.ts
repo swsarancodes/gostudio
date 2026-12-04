@@ -1,11 +1,11 @@
 /* The whole local billing stack in one command: Postgres (Docker Compose), the fake Stripe, the AI simulator,
    the Stripe products (stripe:setup against the fake) and the Worker (wrangler dev), then seed data:
-   Jude on Free, Mara on Aerolite with a few days of usage, so the app's billing UI has something to show.
+   Jude on Free, Mara on goStudio Agent Lite with a few days of usage, so the app's billing UI has something to show.
    Nothing leaves this machine; no real keys are read. Ctrl-C stops the Worker and the fakes; Postgres keeps
    running until `bun run local:down`.
 
    bun run local:billing
-   PM_CLOUD_STACK=w113 PM_CLOUD_PORT_BASE=54410 bun run local:billing   (a second stack beside the usual one) */
+   GS_CLOUD_STACK=w113 GS_CLOUD_PORT_BASE=54410 bun run local:billing   (a second stack beside the usual one) */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
@@ -13,9 +13,9 @@ import { databaseUrl, ports, stack, workerUrl } from './lib/local-env';
 import { FAKE_SECRET_KEY, FAKE_WEBHOOK_SECRET, startFakeStripe } from './fake-stripe';
 import { startAiSimulator } from './ai-simulator';
 import { readFileSync } from 'node:fs';
-// The development pricing (production's is the AERO_PRICING secret).
-const AERO_PRICING = JSON.stringify(JSON.parse(readFileSync(new URL('../test/fixtures/pricing.json', import.meta.url), 'utf8')));
-const CREDIT_NANO_USD = (JSON.parse(AERO_PRICING) as { creditNanoUsd: number }).creditNanoUsd;
+// The development pricing (production's is the GOAGENT_PRICING secret).
+const GOAGENT_PRICING = JSON.stringify(JSON.parse(readFileSync(new URL('../test/fixtures/pricing.json', import.meta.url), 'utf8')));
+const CREDIT_NANO_USD = (JSON.parse(GOAGENT_PRICING) as { creditNanoUsd: number }).creditNanoUsd;
 
 const cloud = resolve(import.meta.dir, '..');
 const children: Array<ReturnType<typeof Bun.spawn>> = [];
@@ -32,7 +32,7 @@ process.stdout.write(await run(['bun', 'scripts/local-up.ts']));
 const stripe = startFakeStripe({ port: ports.stripe, webhookUrl: `${workerUrl}/v2/stripe/webhook` });
 const ai = startAiSimulator({ port: ports.ai });
 const billingVars: Record<string, string> = {
-  AERO_PRICING,
+  GOAGENT_PRICING,
   ENVIRONMENT: 'development',
   LOCAL_POSTGRES: '1',
   DATABASE_URL: databaseUrl,
@@ -42,13 +42,13 @@ const billingVars: Record<string, string> = {
   STRIPE_API_BASE: stripe.url,
   OPENAI_API_KEY: 'local-simulator',
   ANTHROPIC_API_KEY: 'local-simulator',
-  AERO_OPENAI_BASE_URL: `${ai.url}/openai/v1`,
-  AERO_ANTHROPIC_BASE_URL: `${ai.url}/anthropic/v1`,
+  GOAGENT_OPENAI_BASE_URL: `${ai.url}/openai/v1`,
+  GOAGENT_ANTHROPIC_BASE_URL: `${ai.url}/anthropic/v1`,
 };
 const setup = await run(['bun', 'scripts/stripe-setup.ts'], { STRIPE_SECRET_KEY: FAKE_SECRET_KEY, STRIPE_API_BASE: stripe.url });
 process.stdout.write(setup);
 // The Worker takes plans only by exact price id: hand it the ids stripe-setup printed.
-for (const match of setup.matchAll(/^(STRIPE_PRICE_AEROLITE|STRIPE_PRICE_AERO|STRIPE_PRICE_EXTRA_USAGE)=(price_\w+)/gm)) billingVars[match[1]!] = match[2]!;
+for (const match of setup.matchAll(/^(STRIPE_PRICE_GOAGENTLITE|STRIPE_PRICE_GOAGENT|STRIPE_PRICE_EXTRA_USAGE)=(price_\w+)/gm)) billingVars[match[1]!] = match[2]!;
 
 // .dev.vars plus this stack's values, in a file of its own (wrangler reads one env file).
 const base = await readFile(resolve(cloud, '.dev.vars'), 'utf8');
@@ -70,9 +70,9 @@ for (let i = 0; ; i++) {
   await Bun.sleep(500);
 }
 
-// Seed: Jude and Mara with sessions (local:seed), then Mara through Checkout and a few days of Aero use.
+// Seed: Jude and Mara with sessions (local:seed), then Mara through Checkout and a few days of goStudio Agent use.
 const seed = await run(['bun', 'scripts/local-seed.ts']);
-const judeToken = seed.match(/POWERMOVE_REGISTRY_TOKEN=(\S+)/)?.[1];
+const judeToken = seed.match(/GOSTUDIO_REGISTRY_TOKEN=(\S+)/)?.[1];
 const maraToken = seed.match(/MARA_REGISTRY_TOKEN=(\S+)/)?.[1];
 if (!judeToken || !maraToken) throw new Error('local:seed printed no tokens');
 const api = (token: string, path: string, body?: unknown) => fetch(`${workerUrl}${path}`, {
@@ -80,7 +80,7 @@ const api = (token: string, path: string, body?: unknown) => fetch(`${workerUrl}
 });
 let mara = await (await api(maraToken, '/v2/billing')).json() as any;
 if (!mara.plan) {
-  const { url } = await (await api(maraToken, '/v2/billing/checkout', { plan: 'aerolite' })).json() as { url: string };
+  const { url } = await (await api(maraToken, '/v2/billing/checkout', { plan: 'goagentlite' })).json() as { url: string };
   await stripe.pay(url.split('/').at(-1)!, 4);
   mara = await (await api(maraToken, '/v2/billing')).json() as any;
 }
@@ -99,7 +99,7 @@ if (mara.credits.used === 0) {
     }
   } finally { await pool.end(); }
   for (const model of ['openai/gpt-6.2-sol', 'anthropic/claude-sonnet-5-5']) {
-    const r = await api(maraToken, '/v2/aero/chat/completions', { model, stream: true, messages: [{ role: 'system', content: 'You are Aero.' }, { role: 'user', content: 'Hello from the seed.' }] });
+    const r = await api(maraToken, '/v2/goagent/chat/completions', { model, stream: true, messages: [{ role: 'system', content: 'You are goStudio Agent.' }, { role: 'user', content: 'Hello from the seed.' }] });
     await r.text();
   }
   mara = await (await api(maraToken, '/v2/billing')).json() as any;
@@ -111,6 +111,6 @@ Local billing stack ${stack} is up.
   fake Stripe   ${stripe.url}   (Checkout and Portal pages; POST /_fake/subscriptions/<id>/renew | fail-renewal | end)
   AI simulator  ${ai.url}
   Jude (Free)       ${judeToken}
-  Mara (Aerolite)   ${maraToken}   credits ${mara.credits.remaining} of ${mara.credits.included} left
+  Mara (goStudio Agent Lite)   ${maraToken}   credits ${mara.credits.remaining} of ${mara.credits.included} left
 Ctrl-C stops the Worker and the fakes; \`bun run local:down\` removes Postgres.`);
 await new Promise(() => {});

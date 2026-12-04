@@ -1,4 +1,4 @@
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 #[test]
 fn reviewed_panel_token_additions_patch_and_read_back() {
     for scheme in [Scheme::Light, Scheme::Dark] {

@@ -80,7 +80,7 @@ fn dominant_ink(image: &image::RgbaImage) -> [u8; 3] {
 
 #[test]
 fn launcher_paints_toolbar_sized_sparkles() {
-    let output = std::env::var_os("PM_AGENT_ICON_CAPTURE").map(std::path::PathBuf::from);
+    let output = std::env::var_os("GS_AGENT_ICON_CAPTURE").map(std::path::PathBuf::from);
     if let Some(dir) = &output {
         std::fs::create_dir_all(dir).unwrap();
     }

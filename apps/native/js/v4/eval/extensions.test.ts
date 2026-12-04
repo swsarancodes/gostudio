@@ -3,7 +3,7 @@ import { test, expect } from "bun:test";
 import { runExtension, consultations } from "./extensions";
 import { tasks } from "./tasks";
 import { Evaluation } from "./harness";
-const wire = process.env.PM_SURFACE_WIRE;
+const wire = process.env.GS_SURFACE_WIRE;
 const wireTest = test.skipIf(!wire);
 for (const task of tasks.filter((task) => task.group !== "owner")) {
   wireTest(`independent extension ${task.id}`, async () => {
@@ -76,7 +76,7 @@ wireTest(
       [
         process.execPath,
         "-e",
-        `import "powermove-v4/refresh"; import {runExtension} from "./eval/extensions"; const r=await runExtension("held-out-07",${JSON.stringify(wire)}); console.log(JSON.stringify(r)); process.exitCode=r.status==="pass"?0:1;`,
+        `import "gostudio-v4/refresh"; import {runExtension} from "./eval/extensions"; const r=await runExtension("held-out-07",${JSON.stringify(wire)}); console.log(JSON.stringify(r)); process.exitCode=r.status==="pass"?0:1;`,
       ],
       { cwd: fileURLToPath(new URL("..", import.meta.url)) },
     );

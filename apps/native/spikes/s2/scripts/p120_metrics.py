@@ -8,8 +8,8 @@ def metrics(path):
     content = path.read_text()
     cpu = [float(n)*{'ns': .000001, 'µs': .001, 'ms': 1, 's': 1000}[u]
            for n,u in re.findall(r'frame duration: ([\d.]+)(ns|µs|ms|s)', content)][30:]
-    thread_cpu = [float(n) for n in re.findall(r'PM_GPUI_MAIN_CPU_MS ([\d.]+)', content)][30:]
-    timestamps = [float(n) for n in re.findall(r'PM_GPUI_PRESENT ([\d.]+)', content)][30:]
+    thread_cpu = [float(n) for n in re.findall(r'GS_GPUI_MAIN_CPU_MS ([\d.]+)', content)][30:]
+    timestamps = [float(n) for n in re.findall(r'GS_GPUI_PRESENT ([\d.]+)', content)][30:]
     # Main-thread commit→waitUntilScheduled time; only transactional presents log it.
     waits = [float(n)*{'ns': .000001, 'µs': .001, 'ms': 1, 's': 1000}[u]
              for n,u in re.findall(r'GPUI scheduled: ([\d.]+)(ns|µs|ms|s)', content)][30:]
@@ -22,7 +22,7 @@ def metrics(path):
     dropped = sum(max(0, round(d*120)-1) for d in gaps)
     valid = (len(cpu) >= 6000 and len(times) >= len(cpu) and 0 not in timestamps
              and len(times) > 1 and times[-1]-times[0] >= 60 and all(d>0 for d in gaps))
-    return {'cpu_samples':len(cpu),'deadline_skips':content.count('PM_GPUI_SKIP_DEADLINE'),
+    return {'cpu_samples':len(cpu),'deadline_skips':content.count('GS_GPUI_SKIP_DEADLINE'),
             'main_thread_cpu_p50_ms':percentile(thread_cpu,.5) if thread_cpu else None,
             'main_thread_cpu_p95_ms':percentile(thread_cpu,.95) if thread_cpu else None, 'cpu_p50_ms':percentile(cpu,.5) if cpu else None,
             'cpu_p95_ms':percentile(cpu,.95) if cpu else None,

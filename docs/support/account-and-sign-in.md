@@ -1,12 +1,12 @@
-# Powermove Account and signing in
+# goStudio Account and signing in
 
-## Do I need an account to use Powermove?
+## Do I need an account to use goStudio?
 
 No. You can edit, import and export without an account.
 
-A Powermove Account is for:
+A goStudio Account is for:
 
-- using Aero, Powermove's own agent, with the Aerolite plan,
+- using goStudio Agent, goStudio's own agent, with the goStudio Agent Lite plan,
 - buying and managing a plan,
 - remembering the extensions you install from the Store,
 - publishing your own extensions to the Store.
@@ -15,8 +15,8 @@ A Powermove Account is for:
 
 Open Settings › Account and choose Sign In…. You can sign in two ways:
 
-- **Continue with Email.** Powermove sends a 6-digit code to your email address. Enter it in the app.
-- **Continue with Google.** Powermove opens Google in your browser. When you finish there, you come straight back to the app.
+- **Continue with Email.** goStudio sends a 6-digit code to your email address. Enter it in the app.
+- **Continue with Google.** goStudio opens Google in your browser. When you finish there, you come straight back to the app.
 
 There is no password. If you sign in with Google and with an email code using the same address, it is the same account.
 
@@ -32,9 +32,9 @@ The code is 6 digits and works for 5 minutes. Each code allows 3 tries. After th
 - "That code has expired. Send a new one." More than 5 minutes passed, or the code was used up. Choose Resend Code.
 - "Too many tries. Wait a minute, then try again." You hit a limit (see below). Wait, then try again.
 - "Couldn't send a code to this address." The address was refused or the email could not be sent. Check the spelling and try again.
-- "Can't reach Powermove. Try again in a moment." Your Mac is offline, or Powermove's service could not be reached.
-- "Update Powermove to sign in." Your version is too old for sign-in. Update Powermove.
-- "Sign-in didn't finish" in the browser, after Continue with Google: the link expired or was already used. Go back to Powermove and choose Continue with Google again.
+- "Can't reach goStudio. Try again in a moment." Your Mac is offline, or goStudio's service could not be reached.
+- "Update goStudio to sign in." Your version is too old for sign-in. Update goStudio.
+- "Sign-in didn't finish" in the browser, after Continue with Google: the link expired or was already used. Go back to goStudio and choose Continue with Google again.
 
 ## How many codes can I ask for?
 
@@ -51,7 +51,7 @@ If it still doesn't arrive, Mallo hands this to the team.
 
 ## How long do I stay signed in?
 
-A session lasts up to 90 days. If it ends, Settings shows "Your session ended. Sign in again." and Aero asks you to sign in again.
+A session lasts up to 90 days. If it ends, Settings shows "Your session ended. Sign in again." and goStudio Agent asks you to sign in again.
 
 ## What is a handle?
 
@@ -63,23 +63,23 @@ This switch in Settings › Account keeps a list of the extensions you install f
 
 ## How do I sign out?
 
-Open Settings › Account and choose Sign Out next to your account. Signing out of Powermove does not sign you out of Claude Code or Codex. Those have their own rows in Settings › Providers.
+Open Settings › Account and choose Sign Out next to your account. Signing out of goStudio does not sign you out of Claude Code or Codex. Those have their own rows in Settings › Providers.
 
 ## How do I delete my account?
 
-Open Settings › Account and choose Delete Account…. Powermove asks you to confirm. Deleting can't be undone.
+Open Settings › Account and choose Delete Account…. goStudio asks you to confirm. Deleting can't be undone.
 
 When you delete your account:
 
 - your account and its sign-ins end,
 - your list of installed extensions is deleted,
-- an Aerolite subscription is cancelled in Stripe right away, so you are not charged again,
-- your plan and credit records in Powermove are removed,
+- an goStudio Agent Lite subscription is cancelled in Stripe right away, so you are not charged again,
+- your plan and credit records in goStudio are removed,
 - extensions you published stay on the Store under your handle.
 
 Cancelling on delete ends the plan at once: the rest of the current period and its credits are gone, and nothing is refunded automatically. If you want to use the period you paid for, cancel with Manage Billing… first and delete your account after the period ends.
 
-If Powermove can't reach Stripe to cancel the subscription, it doesn't delete the account. Try again in a few minutes. If it keeps failing, Mallo hands this to the team.
+If goStudio can't reach Stripe to cancel the subscription, it doesn't delete the account. Try again in a few minutes. If it keeps failing, Mallo hands this to the team.
 
 ## Can I change my email address?
 
@@ -87,4 +87,4 @@ There is no way to change your email address in the app. Mallo hands this to the
 
 ## How do I sign in on the help center?
 
-On support.trypowermove.com, press Sign in and use your Powermove Account: Continue with Google, or an email code. In Powermove, Help › Contact Support… opens the help center for you; press Sign in there and it signs you in with the account Powermove uses, with no code. If more than half an hour has passed, open it from Powermove again. Signed in, your chat is the same on every device, and Mallo can look at your plan and billing. The help articles don't need you to sign in.
+On support.gostudio.goml.io, press Sign in and use your goStudio Account: Continue with Google, or an email code. In goStudio, Help › Contact Support… opens the help center for you; press Sign in there and it signs you in with the account goStudio uses, with no code. If more than half an hour has passed, open it from goStudio again. Signed in, your chat is the same on every device, and Mallo can look at your plan and billing. The help articles don't need you to sign in.

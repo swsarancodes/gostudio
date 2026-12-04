@@ -46,7 +46,7 @@ fn main() {
     let outer = document(rect(0., 0., width, page.contentSize().height + 300.));
     page.setAutomaticallyAdjustsContentInsets(false);
     page.setDocumentView(Some(&outer));
-    let list = pm_shell::settings_window::extension_list_scroll(mtm);
+    let list = gs_shell::settings_window::extension_list_scroll(mtm);
     let list_width = width - 60.;
     list.setFrame(rect(30., 50., list_width, 100.));
     list.setAutomaticallyAdjustsContentInsets(false);

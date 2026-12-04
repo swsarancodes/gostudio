@@ -1,6 +1,6 @@
 //! Timeline strip gestures, with the tag's explicit-target and sibling rules.
 use crate::{Error, Result, commands, json_value, model};
-use pm_kernel::{Command, DocumentStore, LayerCommand, Origin, TimingCommand, WriteBody};
+use gs_kernel::{Command, DocumentStore, LayerCommand, Origin, TimingCommand, WriteBody};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 pub struct Plan {
@@ -71,7 +71,7 @@ fn editable(layers: &[Value], ids: &HashSet<String>, hand: Hand) -> Result<()> {
     Ok(())
 }
 fn realize(s: &DocumentStore) -> Value {
-    json_value(&pm_model::canonical::realize_project(
+    json_value(&gs_model::canonical::realize_project(
         s.snapshot().document.to_value().unwrap(),
     ))
 }
@@ -195,7 +195,7 @@ pub fn plan(project: &Value, a: &Value, time: f64) -> Result<Plan> {
             } else {
                 let new_ids = affected
                     .iter()
-                    .map(|_| pm_kernel::new_id("L"))
+                    .map(|_| gs_kernel::new_id("L"))
                     .collect::<Vec<_>>();
                 let mapping = affected_ids
                     .iter()
@@ -278,7 +278,7 @@ pub fn plan(project: &Value, a: &Value, time: f64) -> Result<Plan> {
                 cmds.push(
                     LayerCommand::Set {
                         layer_id: id(l).into(),
-                        patch: pm_kernel::commands::layers::LayerPatch {
+                        patch: gs_kernel::commands::layers::LayerPatch {
                             from: Some(start),
                             ..Default::default()
                         },
@@ -309,7 +309,7 @@ pub fn plan(project: &Value, a: &Value, time: f64) -> Result<Plan> {
                     cmds.push(
                         LayerCommand::Set {
                             layer_id: id(l).into(),
-                            patch: pm_kernel::commands::layers::LayerPatch {
+                            patch: gs_kernel::commands::layers::LayerPatch {
                                 from: Some(from(l) - (end - start)),
                                 ..Default::default()
                             },
@@ -383,7 +383,7 @@ pub fn plan(project: &Value, a: &Value, time: f64) -> Result<Plan> {
             .map_err(Error::kernel)?;
     }
     let after = scratch.snapshot();
-    let ops = pm_model::ops::diff_node_ops(before.root(), after.root());
+    let ops = gs_model::ops::diff_node_ops(before.root(), after.root());
     Ok(Plan {
         body: WriteBody::Ops(ops),
         result,

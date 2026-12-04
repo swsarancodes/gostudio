@@ -4,27 +4,27 @@ import { resolveContent } from "./content-properties";
 import { clipCuesToEnd, rebaseCuesForStart } from "../../captions/model";
 import { timelineService } from "./services";
 import type { PMRegistry } from "../registry";
-export function selectLayers(PM: PMRegistry, ids: any, add = false): void {
-  const before = { ...PM.sel, layers: [...PM.sel.layers], keys: [...PM.sel.keys] };
+export function selectLayers(GS: PMRegistry, ids: any, add = false): void {
+  const before = { ...GS.sel, layers: [...GS.sel.layers], keys: [...GS.sel.keys] };
   ids = ([] as any[]).concat(ids).filter(Boolean);
-  const timeline = timelineService(PM);
+  const timeline = timelineService(GS);
   if (timeline) timeline.keySelectionActive = false;
-  PM.sel.layers = add ? [...new Set([...PM.sel.layers, ...ids])] : ids;
-  if (!add) PM.sel.keys = [];
-  PM.hist?.selection?.(before, PM.sel);
-  PM.bus.emit('sel');
-  PM.invalidate();
+  GS.sel.layers = add ? [...new Set([...GS.sel.layers, ...ids])] : ids;
+  if (!add) GS.sel.keys = [];
+  GS.hist?.selection?.(before, GS.sel);
+  GS.bus.emit('sel');
+  GS.invalidate();
 }
-export function installMediaTiming(PM: any): void {
-PM.MediaTiming = {
+export function installMediaTiming(GS: any): void {
+GS.MediaTiming = {
   isTimed(L: any) { return !!L && (L.type === 'audio' || L.type === 'video'); },
-  rate(L: any) { return L && L.type === 'video' ? Math.max(.0001, Number(resolveContent(PM, L, PM.time).speed) || 1) : 1; },
+  rate(L: any) { return L && L.type === 'video' ? Math.max(.0001, Number(resolveContent(GS, L, GS.time).speed) || 1) : 1; },
   trimAtStart(L: any, nextFrom: any) {
-    const trim: any = Math.max(0, Number(L ? resolveContent(PM, L, PM.time).trim : 0) || 0);
+    const trim: any = Math.max(0, Number(L ? resolveContent(GS, L, GS.time).trim : 0) || 0);
     return Math.max(0, trim + (Number(nextFrom) - Number(L.from || 0)) * this.rate(L));
   },
   earliestStart(L: any) {
-    const trim: any = Math.max(0, Number(L ? resolveContent(PM, L, PM.time).trim : 0) || 0);
+    const trim: any = Math.max(0, Number(L ? resolveContent(GS, L, GS.time).trim : 0) || 0);
     return Number(L.from || 0) - trim / this.rate(L);
   },
   /* Content patch that keeps a clip's content where it was in composition

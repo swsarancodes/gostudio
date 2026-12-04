@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, transport};
+use gs_mcp::{Automation, McpSession, transport};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -6,11 +6,11 @@ use std::{
 fn main() {
     let result = std::thread::spawn(run).join().expect("MCP worker panicked");
     if let Err(e) = result {
-        eprintln!("Powermove MCP: {e}");
+        eprintln!("goStudio MCP: {e}");
         std::process::exit(1);
     }
 }
-fn run() -> pm_mcp::Result<()> {
+fn run() -> gs_mcp::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let value = |flag: &str| {
         args.iter()
@@ -19,11 +19,11 @@ fn run() -> pm_mcp::Result<()> {
             .map(PathBuf::from)
     };
     let profile = value("--profile").ok_or_else(|| {
-        pm_mcp::Error::invalid(
+        gs_mcp::Error::invalid(
             "Supply --profile /absolute/isolated-native-profile; no user profile is discovered",
         )
     })?;
-    if args.iter().any(|a| a == "--powermove-mcp") {
+    if args.iter().any(|a| a == "--gostudio-mcp") {
         let run = value("--agent-run").map(|p| p.to_string_lossy().into_owned());
         return transport::proxy_stdio(&profile, run);
     }
@@ -38,7 +38,7 @@ fn run() -> pm_mcp::Result<()> {
         None
     };
     let result = if server.is_some() {
-        pm_mcp::aero_rpc::serve(
+        gs_mcp::goagent_rpc::serve(
             std::io::BufReader::new(std::io::stdin()),
             std::io::stdout().lock(),
             host.clone(),

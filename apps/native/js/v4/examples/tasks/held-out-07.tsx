@@ -1,9 +1,9 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { useState } from "powermove-v4/hooks";
+import { useState } from "gostudio-v4/hooks";
 
 export async function evaluate(e: Evaluation) {
-  const { register, signature, refresh } = await import("powermove-v4/refresh");
+  const { register, signature, refresh } = await import("gostudio-v4/refresh");
   function Before() {
     const [n, setN] = useState(0);
     return (

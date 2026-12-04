@@ -10,11 +10,11 @@ ms, and a playhead drag that showed 242 of 360 asked frames.
 
 Builds on: [media.md](media.md) (sessions, the decode service, the frame
 cache), tracer.md (the presenter, transport, the measurement
-spec), [pm-render.md](pm-render.md) (media into working textures).
+spec), [gs-render.md](gs-render.md) (media into working textures).
 
 ## Where the time went
 
-`engine/crates/pm-media/examples/seek_bench.rs` runs the measurement spec's
+`engine/crates/gs-media/examples/seek_bench.rs` runs the measurement spec's
 60 random seeks (the same seed and generator) through the decode service,
 then drags, on the 2160p clip, and prints per seek the samples fed, the
 time reading the file, submitting to the decoder, and waiting for its
@@ -70,7 +70,7 @@ Further rules in the session:
   unreferenced ones included (reverse scrubbing steps into them next).
 
 Exact random access stays exact: the random-access suite (`tests/random_access.rs`,
-`only` with `PM_MEDIA_ONLY` for a subset) compares every composition frame in
+`only` with `GS_MEDIA_ONLY` for a subset) compares every composition frame in
 shuffled order, in new and reused sessions, with the sequential decode and
 FFmpeg's framemd5; it ran on the H.264, HEVC (open GOP, B pyramid, Main10,
 4:2:2), UHD, 1/600 MOV, and 90 kHz TS corpus files with no mismatch.
@@ -78,7 +78,7 @@ FFmpeg's framemd5; it ran on the H.264, HEVC (open GOP, B pyramid, Main10,
 ### The viewer's decode worker (`decode/scrub.rs`)
 
 `ViewerDecode` runs one worker thread (user-interactive QoS) per source and
-viewer instance; pm-render's `MediaCache` sends every display frame through
+viewer instance; gs-render's `MediaCache` sends every display frame through
 it (export frames still decode on the caller's thread, with `DecodePurpose::Export`).
 
 - **Exact requests wait** (`Want::Exact`: playback, a paused frame after an
@@ -126,14 +126,14 @@ it (export frames still decode on the caller's thread, with `DecodePurpose::Expo
   speculation never delays the next seek. A request elsewhere stops
   look-ahead.
 - **Memory.** Every renderer starts with the 64 MiB frame cache it had
-  before (`pm_render::media::DEFAULT_FRAME_CACHE`): export jobs, `pm-cli`,
+  before (`gs_render::media::DEFAULT_FRAME_CACHE`): export jobs, `gs-cli`,
   and headless renders read each frame once and keep it there, as does the
   native viewer. Only the Electron viewer's renderer (the presenter's
   composer, removed with that app) took a share of the
   engine's lease: a quarter of the lease, between 64 and 512 MiB, never more than the lease has left
-  after the viewer's surface pools (`pm_node::present::viewer_frame_cache`).
+  after the viewer's surface pools (`gs_node::present::viewer_frame_cache`).
   The presenter reserves it in the lease ledger as `frameCache`, so usage
-  reports show it, and resizes it on every grant (pm-engine calls
+  reports show it, and resizes it on every grant (gs-engine calls
   `FramePresenter::lease_changed`. `Renderer::apply_media_lease` divides this
   share between decoded frames, converted whole-frame textures, and CPU/GPU
   still tiles; each cache evicts on a shrinking lease, and the media usage
@@ -144,7 +144,7 @@ it (export frames still decode on the caller's thread, with `DecodePurpose::Expo
   lease (60% of 4 GiB) gives 512 MiB. Idle workers exit after 30 s; a
   request that meets a worker exiting starts another.
 
-### Stand-ins on screen (`pm-render`, `pm-node`, contract 2)
+### Stand-ins on screen (`gs-render`, `gs-node`, contract 2)
 
 - `Renderer::set_scrub(true)` makes video layers use `Want::Scrub`;
   `Rendered::stand_ins` counts layers drawn with a stand-in, and
@@ -160,12 +160,12 @@ it (export frames still decode on the caller's thread, with `DecodePurpose::Expo
   `PresentedFrame.standIn`, so measurements and, later, the viewer label can
   tell a stand-in from the exact frame at the same `pts`.
 
-### Upload (`pm-gpu::decode_in`, `pm-render::media`)
+### Upload (`gs-gpu::decode_in`, `gs-render::media`)
 
 With frames decoded ahead, a drag through cached UHD frames still drew at
 most about 120 frames a second: drawing one cached UHD frame into a 1080p
-viewer frame cost p50 7.69 ms, p95 8.40 ms (`pm-render` test
-`drawing_cached_uhd_frames`, `PM_SCRUB_CLIP`). The CPU part was 0.15 ms;
+viewer frame cost p50 7.69 ms, p95 8.40 ms (`gs-render` test
+`drawing_cached_uhd_frames`, `GS_SCRUB_CLIP`). The CPU part was 0.15 ms;
 the rest was fresh GPU memory: every draw normalized into a new
 `rgba32float` luma and `rg32float` chroma texture (133 and 17 MB at UHD) and
 converted into a new `rgba16float` target (66 MB). The importer now hands
@@ -209,7 +209,7 @@ are measurements, not gate verdicts. Clips: `docs/engine/tracer.md`
 
 ### In the app (`e2e/native-engine-tracer-measure.spec.ts`, page timing)
 
-Seek to draw: from `PM.setTime` to the animation frame that drew the exact
+Seek to draw: from `GS.setTime` to the animation frame that drew the exact
 frame (60 random seeks, the spec's seed). First frame: the first frame drawn
 at that time (a stand-in when the exact one was not decoded). Drags: a seek at
 every animation frame for 3 s, 1 or 7 frames apart, forward and reverse;
@@ -300,7 +300,7 @@ and the no-output decoding (load 9.8), seek p95 194.9 ms, drags 363, 318,
 
 ## Tests
 
-- `pm-media`: `decode::skip` unit tests (H.264 `nal_ref_idc`, HEVC
+- `gs-media`: `decode::skip` unit tests (H.264 `nal_ref_idc`, HEVC
   sub-layer non-reference types and temporal layers, `hvcC` against the
   SPS, Annex B, malformed samples); `decode::scrub` unit tests (a worker
   that exited idle takes no requests); `tests/scrub.rs` (exact requests
@@ -308,45 +308,45 @@ and the no-output decoding (load 9.8), seek p95 194.9 ms, drags 363, 318,
   superseded targets, look-ahead, released workers and the live-worker
   count, requests racing idle exits; `--ignored`: long-GOP corpus drags in both directions
   stay equal to the sequential decode); the random-access suite with the new
-  `only` group (`PM_MEDIA_ONLY=h264,hevc,uhd-,mov-600,ts-90k`).
-- `pm-render`: `tests/scrub.rs` (a scrub render stands in until the exact
+  `only` group (`GS_MEDIA_ONLY=h264,hevc,uhd-,mov-600,ts-90k`).
+- `gs-render`: `tests/scrub.rs` (a scrub render stands in until the exact
   frame lands and then equals an exact render; exports never stand in;
   reused textures change no pixel; renderers start with the 64 MiB cache
   and follow a lease share; `--ignored`: the UHD drawing cost).
-- `pm-node`: `tests/scrub.rs` (the composer reports stand-ins after a scrub
+- `gs-node`: `tests/scrub.rs` (the composer reports stand-ins after a scrub
   and none once the video landed; exact seeks never stand in); `present`
   unit tests (the share's bounds; the viewer cache follows grants and
   shrinks, is reserved in the ledger, and a shrink is acknowledged once it
   fits).
-- `pm-engine`: `tests/present.rs` (every grant reaches the presenter after
+- `gs-engine`: `tests/present.rs` (every grant reaches the presenter after
   the ledger took it).
 - vitest: the viewer's presented frames carry `standIn`.
 - e2e: `native-engine-tracer.spec.ts` waits for an exact frame before
   reading colors after a scrub; `native-engine-tracer-measure.spec.ts` as
-  above (`--grep "scrub latency"`, opt-in `PM_TRACER_MEASURE=1`, under the
+  above (`--grep "scrub latency"`, opt-in `GS_TRACER_MEASURE=1`, under the
   Electron lock).
 
 ## Changes outside this lane
 
 Kept small; listed for the owning lanes.
 
-- `engine/crates/pm-protocol` (contract 2): `FrameQuality.stand_in`, the RFC
+- `engine/crates/gs-protocol` (contract 2): `FrameQuality.stand_in`, the RFC
   02 version note, regenerated TypeScript and wire fixtures; the build id
   moved to `protocol-2e87c1a0e6d5735f`.
-- `engine/crates/pm-render`: `media.rs` (display frames through the
+- `engine/crates/gs-render`: `media.rs` (display frames through the
   workers, texture reuse, `DEFAULT_FRAME_CACHE`, `apply_lease`,
   `media_usage`), `renderer.rs` (`set_scrub`, `media_landed`,
   `scrub_stats`, `Rendered::stand_ins`, `apply_media_lease`,
   `media_usage`).
-- `engine/crates/pm-engine`: `present.rs` (`FramePresenter::lease_changed`,
+- `engine/crates/gs-engine`: `present.rs` (`FramePresenter::lease_changed`,
   a default no-op; `PresentContext::granted`, `used`,
   `reserve_frame_cache`, `release_frame_cache`), `engine.rs` (both grant
   paths call `lease_changed` after the ledger took the grant),
   `tests/present.rs`.
-- `engine/crates/pm-gpu/src/decode_in/mod.rs`: `DecodeImporter::recycle`.
-- `engine/crates/pm-node/src/present/`: `compose.rs` (`Composed::stand_ins`),
+- `engine/crates/gs-gpu/src/decode_in/mod.rs`: `DecodeImporter::recycle`.
+- `engine/crates/gs-node/src/present/`: `compose.rs` (`Composed::stand_ins`),
   `render.rs` (scrub mode per view, stand-in redraws, report counters, the
-  stand-in log kept only with `POWERMOVE_ENGINE_STAND_IN_LOG=1`, the
+  stand-in log kept only with `GOSTUDIO_ENGINE_STAND_IN_LOG=1`, the
   composer's frame-cache share), `mod.rs` (the lease share and its
   reservation).
 - `apps/desktop/src/extensions/viewer/`: `engine-present/protocol.ts`,
@@ -374,9 +374,9 @@ Kept small; listed for the owning lanes.
   (session windows, decoder references, the reverse neighbourhood a seek
   keeps) is bounded by each session's window, not by the lease, and is not
   reported in `decoders`. Neither the job engine's per-job renderers nor
-  `pm-cli` take lease shares (they keep 64 MiB, as before this lane). No
+  `gs-cli` take lease shares (they keep 64 MiB, as before this lane). No
   other engine cache is charged to the ledger yet (no evictor is installed;
-  pm-engine's `NoEviction`), so the viewer's reservation is the only
+  gs-engine's `NoEviction`), so the viewer's reservation is the only
   `frameCache` usage the host sees.
 - **Exact waits block the render thread.** A paused or playback frame
   whose exact video is not decoded waits on the presenter's render thread,

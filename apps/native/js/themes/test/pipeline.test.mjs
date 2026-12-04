@@ -527,7 +527,7 @@ test("semantic document boundaries isolate legacy DOM descendants from shell rul
   assert.equal(result.surfaces["legacy-button"].base.style.color, undefined);
   assert.deepEqual(result.surfaces["legacy-button"].base.variables.values, {});
 });
-test("no theme leaves pm-design's native defaults alone (no v1.2.0 Stone dark, no 999 capsule)", () => {
+test("no theme leaves gs-design's native defaults alone (no v1.2.0 Stone dark, no 999 capsule)", () => {
   for (const scheme of ["light", "dark"]) {
     const result = evaluateTheme(
       translateTheme(definition(""), { preference: scheme, systemScheme: scheme }),

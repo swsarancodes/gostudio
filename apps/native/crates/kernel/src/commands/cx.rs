@@ -9,15 +9,15 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use pm_model::ops::diff_node_ops;
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{Document, JsString, Node, NodeKind, Op, Value};
+use gs_model::ops::diff_node_ops;
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{Document, JsString, Node, NodeKind, Op, Value};
 
 use super::Origin;
 use crate::error::CommandError;
 use crate::model::{self, LayerLoc, str_of};
 
-/// A fresh id with the old app's prefix and shape (`PM.uid`: the prefix and
+/// A fresh id with the old app's prefix and shape (`GS.uid`: the prefix and
 /// seven base-36 characters): `L` layers, `k` keyframes, `K` masks, `C`
 /// compositions, `marker` markers, `fx` effects.
 pub fn new_id(prefix: &str) -> String {
@@ -240,7 +240,7 @@ impl<'a> Cx<'a> {
     pub fn measure(
         &self,
         needs_fonts: bool,
-    ) -> Result<Box<dyn pm_eval::text_geom::TextMeasure>, CommandError> {
+    ) -> Result<Box<dyn gs_eval::text_geom::TextMeasure>, CommandError> {
         match self.text {
             Some(host) => Ok(host.0.measure()),
             None if needs_fonts => Err(CommandError::Invalid(
@@ -258,24 +258,24 @@ impl<'a> Cx<'a> {
         }
     }
 
-    /// Runs an engine edit kernel (`pm_edit`) over the scratch tree for
+    /// Runs an engine edit kernel (`gs_edit`) over the scratch tree for
     /// composition `comp` and writes the operations it returns. A kernel's
     /// legacy throw becomes [`CommandError::Invalid`] with its message.
     pub fn kernel<R>(
         &mut self,
         comp: Option<&str>,
-        f: impl FnOnce(&mut pm_edit::Edit<'_>) -> pm_eval::JsResult<R>,
+        f: impl FnOnce(&mut gs_edit::Edit<'_>) -> gs_eval::JsResult<R>,
     ) -> Result<R, CommandError> {
         let comp_id = self
             .comp_id(comp)
             .ok_or_else(|| CommandError::Malformed("the project has no compositions".into()))?;
         let open = model::open_comp_id(self.root()).unwrap_or_else(|| comp_id.clone());
         let doc = Document::from_root(Some(self.root().clone()), self.revision);
-        let ids = pm_edit::IdSource::new(new_id(""), 1);
-        let engine: std::sync::Arc<dyn pm_eval::ExpressionEngine> =
-            std::sync::Arc::new(pm_wasm::expr::PmExpressions);
+        let ids = gs_edit::IdSource::new(new_id(""), 1);
+        let engine: std::sync::Arc<dyn gs_eval::ExpressionEngine> =
+            std::sync::Arc::new(gs_wasm::expr::GsExpressions);
         let (result, ops) = {
-            let mut edit = pm_edit::Edit::new(&doc, &comp_id, &open, Some(engine), ids)
+            let mut edit = gs_edit::Edit::new(&doc, &comp_id, &open, Some(engine), ids)
                 .map_err(|e| CommandError::Invalid(e.message))?;
             let result = f(&mut edit).map_err(|e| CommandError::Invalid(e.message))?;
             (result, edit.finish())
@@ -311,7 +311,7 @@ impl<'a> Cx<'a> {
         model::comp_path(self.comp_id(comp).as_deref())
     }
 
-    /// The composition's frame rate (`PM.proj.fps`, 30 when unusable).
+    /// The composition's frame rate (`GS.proj.fps`, 30 when unusable).
     pub fn fps(&self, comp: Option<&str>) -> f64 {
         self.comp_node(comp)
             .ok()
@@ -321,7 +321,7 @@ impl<'a> Cx<'a> {
             .unwrap_or(30.0)
     }
 
-    /// The composition's duration (`PM.proj.dur`).
+    /// The composition's duration (`GS.proj.dur`).
     pub fn duration(&self, comp: Option<&str>) -> f64 {
         self.comp_node(comp)
             .ok()

@@ -1,4 +1,4 @@
-import type { EffectDefinition, PowermoveAPI } from 'powermove';
+import type { EffectDefinition, GoStudioAPI } from 'gostudio';
 
 // Keep the complete definition available for validate_effect before staging.
 export const definition: EffectDefinition = {
@@ -9,7 +9,7 @@ export const definition: EffectDefinition = {
     { k: 'angle', label: 'Angle', def: 0, min: -180, max: 180, unit: '°' },
     { k: 'amount', label: 'Amount', def: 1, min: 0, max: 1, step: 0.01 }
   ],
-  // Powermove supplies main(), uniforms and the output variable o.
+  // goStudio supplies main(), uniforms and the output variable o.
   // Preserve premultiplied alpha, including transparent pixels around text.
   frag: `
     vec4 source = texture(u_tex, v_st);
@@ -21,7 +21,7 @@ export const definition: EffectDefinition = {
   `
 };
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.effects.register(definition);
   // Registration supplies Effects & Presets and keyframeable Inspector rows.
   // Applying the effect is a separate user/agent project edit, not activation.

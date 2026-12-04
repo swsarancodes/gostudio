@@ -22,7 +22,7 @@ pub fn load(provider: Provider, access: Access, vars: &BTreeMap<String, String>)
         (
             Provider::Claude | Provider::Chatgpt,
             Access::Editor | Access::Project | Access::Computer
-        ) | (Provider::Aero, Access::Project | Access::Computer)
+        ) | (Provider::GoAgent, Access::Project | Access::Computer)
     ) {
         return out;
     }
@@ -39,7 +39,7 @@ pub fn load(provider: Provider, access: Access, vars: &BTreeMap<String, String>)
         Provider::Chatgpt => nonempty("CODEX_HOME")
             .or_else(|| nonempty("HOME").map(|p| p.join(".codex")))
             .map(|p| p.join("config.toml")),
-        Provider::Aero => nonempty("CLAUDE_CONFIG_DIR")
+        Provider::GoAgent => nonempty("CLAUDE_CONFIG_DIR")
             .or_else(|| nonempty("HOME"))
             .map(|p| p.join(".claude.json"))
             .filter(|p| p.is_file())
@@ -58,13 +58,13 @@ pub fn load(provider: Provider, access: Access, vars: &BTreeMap<String, String>)
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return out,
         Err(_) => {
             out.warnings.push(
-                "Cannot read user MCP configuration. Continuing with Powermove tools.".into(),
+                "Cannot read user MCP configuration. Continuing with goStudio tools.".into(),
             );
             return out;
         }
     };
     let (parse_provider, key) = if provider == Provider::Claude
-        || (provider == Provider::Aero && path.extension().and_then(|e| e.to_str()) == Some("json"))
+        || (provider == Provider::GoAgent && path.extension().and_then(|e| e.to_str()) == Some("json"))
     {
         (Provider::Claude, "mcpServers")
     } else {
@@ -74,7 +74,7 @@ pub fn load(provider: Provider, access: Access, vars: &BTreeMap<String, String>)
         Some(c) => c,
         None => {
             out.warnings
-                .push("Invalid user MCP configuration. Continuing with Powermove tools.".into());
+                .push("Invalid user MCP configuration. Continuing with goStudio tools.".into());
             return out;
         }
     };
@@ -83,11 +83,11 @@ pub fn load(provider: Provider, access: Access, vars: &BTreeMap<String, String>)
     };
     let Some(servers) = servers.as_object() else {
         out.warnings
-            .push("Invalid user MCP server list. Continuing with Powermove tools.".into());
+            .push("Invalid user MCP server list. Continuing with goStudio tools.".into());
         return out;
     };
     for (name, server) in servers {
-        if name == "powermove"
+        if name == "gostudio"
             || server["enabled"] == false
             || config["disabledMcpServers"]
                 .as_array()
@@ -321,7 +321,7 @@ impl StderrFailures {
             if let Some((_, rest)) = line.split_once(prefix)
                 && let Some((name, _)) = rest.split_once(suffix)
             {
-                return (name != "powermove").then(|| startup_message(name));
+                return (name != "gostudio").then(|| startup_message(name));
             }
         }
         (line.contains("MCP startup failed") || line.contains("MCP startup: incomplete"))
@@ -334,7 +334,7 @@ impl StderrFailures {
 pub fn startup_warnings(message: &Value) -> Vec<crate::Event> {
     let mut events = vec![];
     let mut failed = |name: &str| {
-        if name != "powermove" {
+        if name != "gostudio" {
             events.push(crate::Event::Warning(startup_message(name)));
         }
     };
@@ -386,7 +386,7 @@ mod tests {
         assert!(!messages[0].contains("sensitive"));
         assert!(
             reader
-                .push(b"MCP client for `powermove` failed to start: private\n")
+                .push(b"MCP client for `gostudio` failed to start: private\n")
                 .is_empty()
         );
         let generic =
@@ -410,7 +410,7 @@ mod tests {
         std::fs::write(root.join(".claude.json"),json!({"mcpServers":{
             "stdio":{"type":"stdio","command":"fixture","args":["x"],"env":{"MODE":"test"}},
             "remote":{"type":"http","url":"https://example.test/mcp","headers":{"X-Fixture":"fixture"}},
-            "disabled":{"command":"fixture"},"powermove":{"command":"wrong"}},
+            "disabled":{"command":"fixture"},"gostudio":{"command":"wrong"}},
             "disabledMcpServers":["disabled"],"projects":{"private":{"mcpServers":{"ignored":{"command":"fixture"}}}}}).to_string()).unwrap();
         for access in [Access::Editor, Access::Project, Access::Computer] {
             let loaded = load(Provider::Claude, access, &vars);
@@ -492,7 +492,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let vars = BTreeMap::from([("CODEX_HOME".into(), root.display().to_string())]);
         let file = root.join("config.toml");
-        std::fs::write(&file, "model='unrelated'\n[mcp_servers.'with.dots']\ncommand='fixture-server'\nargs=['--fixture']\nrequired=true\n[mcp_servers.remote]\nurl='https://example.test/mcp'\nbearer_token_env_var='FIXTURE_TOKEN'\nstartup_timeout_sec=90\ntool_timeout_sec=240\n[mcp_servers.off]\ncommand='off'\nenabled=false\n[mcp_servers.powermove]\ncommand='wrong'\n").unwrap();
+        std::fs::write(&file, "model='unrelated'\n[mcp_servers.'with.dots']\ncommand='fixture-server'\nargs=['--fixture']\nrequired=true\n[mcp_servers.remote]\nurl='https://example.test/mcp'\nbearer_token_env_var='FIXTURE_TOKEN'\nstartup_timeout_sec=90\ntool_timeout_sec=240\n[mcp_servers.off]\ncommand='off'\nenabled=false\n[mcp_servers.gostudio]\ncommand='wrong'\n").unwrap();
         let loaded = load(Provider::Chatgpt, Access::Editor, &vars);
         assert!(loaded.warnings.is_empty());
         assert_eq!(loaded.servers.len(), 2);

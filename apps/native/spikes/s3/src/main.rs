@@ -56,9 +56,9 @@ impl Render for Viewer {
                     .bg(rgb(0x17191d))
                     .p_3()
                     .child(if self.popout {
-                        "Powermove · Viewer popout"
+                        "goStudio · Viewer popout"
                     } else {
-                        "Powermove Native · S3 Viewer"
+                        "goStudio Native · S3 Viewer"
                     }),
             )
             .child(
@@ -115,7 +115,7 @@ fn main() -> anyhow::Result<()> {
     let synthetic_scrub = std::env::args().any(|a| a == "--synthetic-scrub");
     let cache = !std::env::args().any(|a| a == "--no-cache");
     let report = arg("report").unwrap_or("/tmp/s3-report.json".into());
-    let gpu = pm_gpu::Gpu::new("S3 engine-owned GPU")?;
+    let gpu = gs_gpu::Gpu::new("S3 engine-owned GPU")?;
     if offscreen {
         anyhow::ensure!(!exercise && !measure_overlays, "offscreen is timing-only");
         return worker::offscreen(
@@ -136,7 +136,7 @@ fn main() -> anyhow::Result<()> {
         );
     }
     anyhow::ensure!(
-        std::fs::read_to_string("/tmp/pm-shots/gui.lock")
+        std::fs::read_to_string("/tmp/gs-shots/gui.lock")
             .is_ok_and(|s| matches!(s.trim(), "s3" | "engsvc2")),
         "Acquire S3 GUI lock with run.sh before opening windows"
     );
@@ -145,7 +145,7 @@ fn main() -> anyhow::Result<()> {
         "S3 engine and GPUI share Metal registry {}",
         device.registry_id()
     );
-    let popout_gpu = exercise.then(|| pm_gpu::Gpu {
+    let popout_gpu = exercise.then(|| gs_gpu::Gpu {
         device: gpu.device.clone(),
         queue: gpu.queue.clone(),
         info: gpu.info.clone(),
@@ -172,7 +172,7 @@ fn main() -> anyhow::Result<()> {
                         size(px(688.), px(510.)),
                     )))),
                 move |window, cx| {
-                    window.set_window_title("Powermove Native S3 Viewer");
+                    window.set_window_title("goStudio Native S3 Viewer");
                     let native = native::Native::install(window, &device, hz);
                     // Initial placement is applied again at the first GPUI present hook.
                     native.borrow_mut().publish(688., 510.);
@@ -260,7 +260,7 @@ fn main() -> anyhow::Result<()> {
                         size(px(480.), px(420.)),
                     )))),
                 move |window, cx| {
-                    window.set_window_title("Powermove Native S3 Popout");
+                    window.set_window_title("goStudio Native S3 Popout");
                     let native = native::Native::install(window, &popout_device, hz);
                     native.borrow_mut().publish(480., 420.);
                     native.borrow_mut().place();

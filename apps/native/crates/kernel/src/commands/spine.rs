@@ -6,8 +6,8 @@
 //! `main:apps/desktop/src/renderer/src/legacy/core/editing.ts`, with
 //! `policyCommand`'s lock and origin rules.
 
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{JsString, Node, NodeKind, Op, Value};
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{JsString, Node, NodeKind, Op, Value};
 
 use super::{Command, cx::Cx};
 use crate::error::CommandError;

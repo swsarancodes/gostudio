@@ -87,7 +87,7 @@ test("a panel paints only where the shell placed it, even when placed before it 
   for (const id of ["early", "late"])
     realm.kernel.panels.register("owner", { id, build() {} });
   const root = (id: string) =>
-    h.page.window.document.querySelector(`[data-pm-contribution="${id}"]`)!;
+    h.page.window.document.querySelector(`[data-gs-contribution="${id}"]`)!;
   panels.place("early", [10, 20, 300, 400]);
   panels.open("early");
   panels.open("late");
@@ -147,7 +147,7 @@ test("an extension restyling its panel body keeps the shell's placement", async 
   panels.open("styled");
   await h.settle();
   const root = h.page.window.document.querySelector(
-    '[data-pm-contribution="styled"]',
+    '[data-gs-contribution="styled"]',
   )!;
   expect(root.getAttribute("style")).toBe("display:none");
   panels.place("styled", [5, 6, 7, 8]);
@@ -182,21 +182,21 @@ test("manifest nativeStyle is scoped to its own trusted panel", async () => {
     }
     await h.settle();
     const doc = h.page.window.document;
-    expect(doc.documentElement.hasAttribute("data-pm-style")).toBe(false);
+    expect(doc.documentElement.hasAttribute("data-gs-style")).toBe(false);
     expect(
       doc
-        .querySelector('[data-pm-contribution="full"]')
-        ?.getAttribute("data-pm-style"),
+        .querySelector('[data-gs-contribution="full"]')
+        ?.getAttribute("data-gs-style"),
     ).toBeNull();
     expect(
       doc
-        .querySelector('[data-pm-contribution="tokens-only"]')
-        ?.getAttribute("data-pm-style"),
+        .querySelector('[data-gs-contribution="tokens-only"]')
+        ?.getAttribute("data-gs-style"),
     ).toBe("tokens-only");
     expect(
       doc
-        .querySelector('[data-pm-contribution="none"]')
-        ?.getAttribute("data-pm-style"),
+        .querySelector('[data-gs-contribution="none"]')
+        ?.getAttribute("data-gs-style"),
     ).toBe("none");
   } finally {
     panels.dispose();

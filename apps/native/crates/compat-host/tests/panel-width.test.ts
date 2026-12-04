@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 
 test("extension cssText padding cannot increase the panel body's border box width", () => {
   const source = readFileSync(new URL("../src/transport.rs", import.meta.url), "utf8");
-  const css = source.match(/\[data-pm-contribution\]>div\{\{([^}]+)\}\}/)![1];
-  const dom = new JSDOM(`<style>[data-pm-contribution]>div{${css}}</style><section data-pm-contribution="logos" style="width:280px"><div></div></section>`);
+  const css = source.match(/\[data-gs-contribution\]>div\{\{([^}]+)\}\}/)![1];
+  const dom = new JSDOM(`<style>[data-gs-contribution]>div{${css}}</style><section data-gs-contribution="logos" style="width:280px"><div></div></section>`);
   const body = dom.window.document.querySelector("div")!;
   // Extensions replace cssText, removing the old host's inline box-sizing.
   body.style.cssText = "width:100%;padding:12px 16px";

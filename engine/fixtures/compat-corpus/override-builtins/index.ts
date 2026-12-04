@@ -1,4 +1,4 @@
-import type { Disposable, PowermoveAPI } from 'powermove';
+import type { Disposable, GoStudioAPI } from 'gostudio';
 
 /*
  * Overrides by id of every built-in contribution (owner amendment 24),
@@ -24,8 +24,8 @@ const swapped = (frag: string): string => {
   return `${frag.slice(0, end)}${MARK}\n${frag.slice(end)}`;
 };
 
-export default function activate(api: PowermoveAPI): void {
-  const K = (api.host.pm as any).Kernel;
+export default function activate(api: GoStudioAPI): void {
+  const K = (api.host.gs as any).Kernel;
   const builtinEntries = (registry: any) => (registry?.entries?.() ?? []).filter((e: any) => BUILTINS.includes(e.ownerId));
   const hits: Record<string, number> = {};
   let active: Disposable[] = [];

@@ -28,7 +28,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use pm_model::json::{Map, Value};
+use gs_model::json::{Map, Value};
 
 /// `STATIC_KEYS` at v1.2.0.
 pub const STATIC_KEYS: [&str; 42] = [
@@ -80,8 +80,8 @@ pub const STATIC_KEYS: [&str; 42] = [
 /// keymap (Settings › Shortcuts) and how projects open (Settings › General ›
 /// Open Projects In).
 /// Native-only settings (no v1 key). `shareUsageData`: Settings › Privacy.
-/// `homeAeroliteOfferDismissed`: Home sidebar's Aerolite offer card stays
-/// hidden once dismissed. `communityStarred`: the person starred Powermove on
+/// `homeGoAgentLiteOfferDismissed`: Home sidebar's goStudio Agent Lite offer card stays
+/// hidden once dismissed. `communityStarred`: the person starred goStudio on
 /// GitHub (onboarding or the star notice); `starNudge`: the star notice's
 /// export count and asks. `autoDownloadUpdates`: Settings › General ›
 /// Download Updates Automatically.
@@ -89,7 +89,7 @@ pub const NATIVE_KEYS: [&str; 7] = [
     "keymap",
     "openProjectsIn",
     "shareUsageData",
-    "homeAeroliteOfferDismissed",
+    "homeGoAgentLiteOfferDismissed",
     "communityStarred",
     "starNudge",
     "autoDownloadUpdates",
@@ -225,7 +225,7 @@ pub struct LibraryStore {
 }
 
 impl LibraryStore {
-    /// `path` is the profile (`…/Powermove`) or its `store` directory.
+    /// `path` is the profile (`…/goStudio`) or its `store` directory.
     pub fn open(path: &Path) -> LibraryStore {
         let store = path.join("store");
         LibraryStore {
@@ -262,7 +262,7 @@ impl LibraryStore {
         Ok(out)
     }
 
-    /// `PM.store.get(key)`: `None` when absent.
+    /// `GS.store.get(key)`: `None` when absent.
     pub fn read(&self, key: &str) -> Result<Option<Value>, LibraryError> {
         if parse_key(key).is_none() {
             return Err(LibraryError::InvalidKey(key.to_owned()));
@@ -275,7 +275,7 @@ impl LibraryStore {
         };
         // A project's body or history is up to hundreds of megabytes: parsed
         // on several threads.
-        let value = pm_model::json::parse_parallel(&text).map_err(|e| LibraryError::Json {
+        let value = gs_model::json::parse_parallel(&text).map_err(|e| LibraryError::Json {
             key: key.to_owned(),
             message: e.to_string(),
         })?;
@@ -504,7 +504,7 @@ pub(crate) fn value_limit(key: &str) -> usize {
 }
 
 /// `decodeStorageJSON` (v1.3.0+, `main/storage-codec.ts`): values of 32 KiB
-/// or more may be stored as `{__powermoveDiskValue: 1, encoding: "gzip",
+/// or more may be stored as `{__gostudioDiskValue: 1, encoding: "gzip",
 /// bytes, data: base64(gzip(json))}` under the same file name. Not in
 /// v1.2.0's D-STATE inventory, but present in real profiles; without it
 /// those histories and projects would not open (N4).
@@ -512,7 +512,7 @@ pub fn decode_disk_value(value: Value, limit: usize) -> Result<Value, String> {
     let Some(map) = value.as_object() else {
         return Ok(value);
     };
-    if map.get("__powermoveDiskValue").is_none() {
+    if map.get("__gostudioDiskValue").is_none() {
         return Ok(value);
     }
     let invalid = || "Invalid compressed recovery record.".to_owned();
@@ -520,7 +520,7 @@ pub fn decode_disk_value(value: Value, limit: usize) -> Result<Value, String> {
         .get("bytes")
         .and_then(Value::as_f64)
         .ok_or_else(invalid)?;
-    if map.get("__powermoveDiskValue") != Some(&Value::Number(1.0))
+    if map.get("__gostudioDiskValue") != Some(&Value::Number(1.0))
         || map.get("encoding").and_then(Value::as_str) != Some("gzip")
         || bytes.fract() != 0.0
         || bytes < 2.0
@@ -546,7 +546,7 @@ pub fn decode_disk_value(value: Value, limit: usize) -> Result<Value, String> {
         return Err("The compressed recovery record is incomplete.".into());
     }
     let text = String::from_utf8(out).map_err(|_| invalid())?;
-    pm_model::json::parse_parallel(&text).map_err(|e| e.to_string())
+    gs_model::json::parse_parallel(&text).map_err(|e| e.to_string())
 }
 
 /// `R.unwrap`: `{v, proj}`, a bare project, or a JSON string of either.
@@ -554,7 +554,7 @@ fn parse_project_envelope(raw: Value) -> Option<Value> {
     let raw = match raw {
         Value::String(s) => {
             let text = s.as_str()?;
-            let mut raw = pm_model::json::parse_parallel(text).ok()?;
+            let mut raw = gs_model::json::parse_parallel(text).ok()?;
             crate::asset_order::adopt_text(&mut raw, text);
             raw
         }
@@ -700,7 +700,7 @@ fn property_key(part: &Value) -> String {
                 format!("{n}")
             }
         }
-        other => pm_model::json::to_canonical_string(other),
+        other => gs_model::json::to_canonical_string(other),
     }
 }
 

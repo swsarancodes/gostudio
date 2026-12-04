@@ -306,7 +306,7 @@ pub fn renderer_csp<K: StoreKernel>(kernel: &K, id: &ExtensionId, nonce: &str) -
     } else {
         ""
     };
-    let local = format!("pm-store://{}", state.data_store.key);
+    let local = format!("gs-store://{}", state.data_store.key);
     Ok(format!(
         "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline' {local}/assets/{remote}; font-src {local}/assets/ data: blob:{remote}; img-src {local}/assets/ data: blob:{remote}; media-src {local}/assets/ data: blob:{remote}; connect-src {local}; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     ))

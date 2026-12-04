@@ -30,7 +30,7 @@ test('compat host envelope runs the production applier and returns real node eve
     }
   });
   window.PMRemoteDOM = { PageApplier };
-  window.PM_HOST_CONFIG = { base: 'pmcompat://host/synthetic/', generation: 1 };
+  window.GS_HOST_CONFIG = { base: 'gscompat://host/synthetic/', generation: 1 };
   window.XMLHttpRequest = class {
     url = '';
     responseText = '';

@@ -1,4 +1,4 @@
-//! The Powermove account's sign-in, one experience everywhere: the email,
+//! The goStudio account's sign-in, one experience everywhere: the email,
 //! the 6-digit code sent to it (paste, the sixth digit sends it, a wrong
 //! code shakes and clears, Resend after a cooldown, Change), then "You’re
 //! in". The first run's account step and the sign-in sheet (Settings, Home,
@@ -8,8 +8,8 @@
 use gpui::{AnyWindowHandle, App, AppContext as _, Bounds, Entity, WindowBounds, WindowKind};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use pm_shell::welcome::{Button, Frame, SignIn as SignInFrame, SignInStage};
-use pm_shell::welcome_view::{OnAction, WelcomeView, sheet_size};
+use gs_shell::welcome::{Button, Frame, SignIn as SignInFrame, SignInStage};
+use gs_shell::welcome_view::{OnAction, WelcomeView, sheet_size};
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -294,7 +294,7 @@ fn sheet_frame(flow: &SignInFlow) -> Frame {
     }
     let (title, line) = match flow.stage {
         SignInStage::Email => (
-            "Sign in to Powermove".to_owned(),
+            "Sign in to goStudio".to_owned(),
             "Use your email or Google account.".to_owned(),
         ),
         SignInStage::Code => (
@@ -304,7 +304,7 @@ fn sheet_frame(flow: &SignInFlow) -> Frame {
         ),
         SignInStage::Handle => (
             "Choose your handle".to_owned(),
-            "Your name on the Powermove Store.".to_owned(),
+            "Your name on the goStudio Store.".to_owned(),
         ),
         SignInStage::Browser => (
             "Continue in your browser".to_owned(),
@@ -393,7 +393,7 @@ pub fn open(parent: Retained<NSWindow>, cx: &mut App) {
         Rc::new(move |id, cx| act(&sheet, id, cx))
     };
     let frame = sheet_frame(&sheet.borrow().flow);
-    let tokens = pm_shell::tokens();
+    let tokens = gs_shell::tokens();
     let (w, h) = sheet_size();
     let mut options = gpui::WindowOptions::new().kind(WindowKind::Dialog);
     options.parent = Some(owner);
@@ -663,7 +663,7 @@ mod tests {
     fn the_sheet_names_each_step_and_its_actions() {
         let mut f = flow();
         let frame = sheet_frame(&f);
-        assert_eq!(frame.title, "Sign in to Powermove");
+        assert_eq!(frame.title, "Sign in to goStudio");
         let ids: Vec<_> = frame.buttons.iter().map(|b| b.id.as_str()).collect();
         assert_eq!(ids, ["continue", "google", "cancel"]);
         assert!(!frame.buttons[0].enabled, "Continue waits for an address");

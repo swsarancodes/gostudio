@@ -1,8 +1,8 @@
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, Kernel, OpenSource, Origin, Reply, Request, Selection,
     SelectionCall, WriteBody,
 };
-use pm_model::json::parse;
+use gs_model::json::parse;
 
 fn kernel() -> Kernel {
     let mut k = Kernel::new(Default::default());

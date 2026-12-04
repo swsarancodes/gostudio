@@ -5,7 +5,7 @@
 //! it back. Each field keeps a stack of owners: an extension leaving puts back
 //! the next owner's value, or what was there before any extension, unless
 //! someone else changed the field since.
-use pm_kernel::{Caller, KernelHandle, Reply, Request, WorkspaceCall};
+use gs_kernel::{Caller, KernelHandle, Reply, Request, WorkspaceCall};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -135,14 +135,14 @@ fn write(workspace: &mut Value, field: &str, value: Value) -> bool {
 pub(crate) fn spawn_writer(kernel: KernelHandle, project: String) -> Sender<ChromeEdit> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("pm-timeline-chrome".into())
+        .name("gs-timeline-chrome".into())
         .spawn(move || run(kernel, project, rx))
         .expect("chrome writer thread");
     tx
 }
 
 fn run(kernel: KernelHandle, project: String, rx: Receiver<ChromeEdit>) {
-    let call = |call: WorkspaceCall| -> Option<pm_model::Value> {
+    let call = |call: WorkspaceCall| -> Option<gs_model::Value> {
         let ack = kernel
             .call(&project, Request::new(Caller::native(), call))
             .wait()?
@@ -158,7 +158,7 @@ fn run(kernel: KernelHandle, project: String, rx: Receiver<ChromeEdit>) {
 /// Applies edits as they come: everything queued goes in one batch. A batch
 /// that kept losing its swap to other writers stays queued, with later edits
 /// joined to it, and is tried again shortly; each turn is bounded.
-fn drive(rx: &Receiver<ChromeEdit>, call: &dyn Fn(WorkspaceCall) -> Option<pm_model::Value>) {
+fn drive(rx: &Receiver<ChromeEdit>, call: &dyn Fn(WorkspaceCall) -> Option<gs_model::Value>) {
     let mut stacks = ChromeStacks::default();
     let mut pending: Vec<ChromeEdit> = Vec::new();
     loop {
@@ -209,14 +209,14 @@ enum Written {
 fn write_batch(
     stacks: &mut ChromeStacks,
     edits: &[ChromeEdit],
-    call: &dyn Fn(WorkspaceCall) -> Option<pm_model::Value>,
+    call: &dyn Fn(WorkspaceCall) -> Option<gs_model::Value>,
 ) -> Written {
     let Some(mut current) = call(WorkspaceCall::Get) else {
         return Written::Gone;
     };
     for _ in 0..MAX_SWAPS {
         let Ok(mut workspace) =
-            serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(&current))
+            serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(&current))
         else {
             return Written::Gone;
         };
@@ -228,7 +228,7 @@ fn write_batch(
         if !changed {
             return Written::Done;
         }
-        let Ok(next) = pm_model::json::parse(&workspace.to_string()) else {
+        let Ok(next) = gs_model::json::parse(&workspace.to_string()) else {
             *stacks = before;
             return Written::Gone;
         };
@@ -275,10 +275,10 @@ mod tests {
     #[test]
     fn a_writer_between_the_read_and_the_write_is_kept() {
         use std::cell::{Cell, RefCell};
-        let parse = |v: Value| pm_model::json::parse(&v.to_string()).unwrap();
+        let parse = |v: Value| gs_model::json::parse(&v.to_string()).unwrap();
         let store = RefCell::new(parse(json!({"chrome":{"timeline":{"rowHeight":26}}})));
         let raced = Cell::new(false);
-        let call = |call: WorkspaceCall| -> Option<pm_model::Value> {
+        let call = |call: WorkspaceCall| -> Option<gs_model::Value> {
             let mut w = store.borrow_mut();
             match call {
                 WorkspaceCall::Get => {}
@@ -301,7 +301,7 @@ mod tests {
         let mut stacks = ChromeStacks::default();
         write_batch(&mut stacks, &[set("a", json!({"gutterWidth":340}))], &call);
         let now: Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&*store.borrow())).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&*store.borrow())).unwrap();
         assert_eq!(
             now,
             json!({"chrome":{"timeline":{"rowHeight":26,"gutterWidth":340}},"docks":{"left":300}})
@@ -309,7 +309,7 @@ mod tests {
         // The stacks counted the edit once: leaving puts back the original.
         write_batch(&mut stacks, &[forget("a")], &call);
         let now: Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&*store.borrow())).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&*store.borrow())).unwrap();
         assert_eq!(
             now,
             json!({"chrome":{"timeline":{"rowHeight":26}},"docks":{"left":300}})
@@ -318,11 +318,11 @@ mod tests {
     #[test]
     fn a_batch_that_loses_every_swap_is_kept_and_lands_later() {
         use std::cell::{Cell, RefCell};
-        let parse = |v: Value| pm_model::json::parse(&v.to_string()).unwrap();
+        let parse = |v: Value| gs_model::json::parse(&v.to_string()).unwrap();
         let store = RefCell::new(parse(json!({"chrome":{"timeline":{"rowHeight":26}}})));
         // Another writer wins the first 20 swaps (more than one turn's worth).
         let losses = Cell::new(20);
-        let call = |call: WorkspaceCall| -> Option<pm_model::Value> {
+        let call = |call: WorkspaceCall| -> Option<gs_model::Value> {
             let mut w = store.borrow_mut();
             if let WorkspaceCall::Replace { expected, next } = call {
                 if losses.get() > 0 {
@@ -342,7 +342,7 @@ mod tests {
         drop(tx);
         drive(&rx, &call);
         let now: Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&*store.borrow())).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&*store.borrow())).unwrap();
         // Every edit landed (the Forget included) and the other writer's
         // last value is kept.
         assert_eq!(

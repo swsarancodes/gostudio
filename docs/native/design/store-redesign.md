@@ -2,7 +2,7 @@
 
 Status: approved direction (design owner review). Applies to the native Store window
 (`apps/native/crates/app/src/store_window.rs`) and the publish flow
-(`publish.rs`, the publish sheet). Follow `language.md` and `tokens.md`; reuse `pm-design`
+(`publish.rs`, the publish sheet). Follow `language.md` and `tokens.md`; reuse `gs-design`
 tokens and existing components. The frames referenced below are reference images, not
 pixel specs: match their structure, hierarchy and copy; take colours, type sizes, radii and
 spacing from tokens.

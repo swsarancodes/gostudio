@@ -84,7 +84,7 @@ class CensusTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('portable_fixture', path)
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
-        self.assertEqual(generator.generate(), path.with_name('portable-media.pmv').read_bytes())
+        self.assertEqual(generator.generate(), path.with_name('portable-media.gsv').read_bytes())
 
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@ use crate::{
     media_archive::Original,
     project_io::{MediaEntry, MediaSource, MediaTable},
 };
-use pm_model::{Map, Node, Value};
+use gs_model::{Map, Node, Value};
 use std::collections::HashSet;
 
 pub const FIELD: &str = "nativeMediaVersions";
@@ -581,9 +581,9 @@ pub(crate) fn redundant_active_original(
         })
 }
 
-fn object(node: &Node) -> Option<&pm_model::json::object_map::ObjectMap<Node>> {
+fn object(node: &Node) -> Option<&gs_model::json::object_map::ObjectMap<Node>> {
     match node.kind() {
-        pm_model::NodeKind::Object(m) => Some(m),
+        gs_model::NodeKind::Object(m) => Some(m),
         _ => None,
     }
 }

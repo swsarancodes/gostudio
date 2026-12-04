@@ -21,7 +21,7 @@ args = parser.parse_args()
 repo = Path(__file__).resolve().parents[5]
 native = repo / 'apps/native'
 spike = native / 'spikes/s2'
-target = Path.home() / 'Developer/pm-target'
+target = Path.home() / 'Developer/gs-target'
 os.environ['CARGO_TARGET_DIR'] = str(target)
 os.chdir(native)  # Select the pinned toolchain, even with a /tmp manifest.
 MIN_FREE = 6 * 1024**3
@@ -97,7 +97,7 @@ with tempfile.TemporaryFile(mode='w+') as log:
         if args.pid:
             pid = args.pid
         else:
-            process = subprocess.Popen([target / 'debug/pm-native-s2-spike'], stdout=log, stderr=log, env={**os.environ, 'S2_AX_DIAGNOSTICS': '1'})
+            process = subprocess.Popen([target / 'debug/gs-native-s2-spike'], stdout=log, stderr=log, env={**os.environ, 'S2_AX_DIAGNOSTICS': '1'})
             pid = process.pid
         result = subprocess.run([str(work / 'ax-walk'), str(pid)] + (['--exercise'] if args.exercise else []))
         if result.returncode == 2:

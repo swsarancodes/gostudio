@@ -1,5 +1,5 @@
 //! Electron text-stagger.ts: one editable timing band per stagger animator.
-use pm_kernel::{Command, PropertyCommand, commands::properties::SetProperty};
+use gs_kernel::{Command, PropertyCommand, commands::properties::SetProperty};
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Band {
     pub layer: String,

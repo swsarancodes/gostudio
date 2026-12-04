@@ -77,7 +77,7 @@ pub struct Choice {
     /// Welcome window without the stage).
     pub lines: Vec<String>,
     /// A mark beside the label: an SF Symbol or vendored glyph name, or
-    /// `powermove` for the Powermove mark.
+    /// `gostudio` for the goStudio mark.
     pub mark: Option<String>,
     /// A short tag beside the label ("Recommended").
     pub badge: Option<String>,
@@ -141,12 +141,12 @@ pub struct Frame {
     /// preview`): `welcome`, `home`, `workspace`, `timeline-layers`, `timeline-tracks`, `agent`
     /// or `speech`.
     pub preview: Option<String>,
-    /// The Powermove account's sign-in, in the window: an email, then the
+    /// The goStudio account's sign-in, in the window: an email, then the
     /// code sent to it.
     pub sign_in: Option<SignIn>,
     /// The primary action is at work: a spinner stands in its title.
     pub busy: bool,
-    /// A plan to buy under the step's choices (Aero's, on Free): the
+    /// A plan to buy under the step's choices (goStudio Agent's, on Free): the
     /// website's pricing card. Its button sends `offer:get`, Maybe Later
     /// `offer:later`.
     pub offer: Option<Offer>,
@@ -229,7 +229,7 @@ impl Frame {
 pub const ANIMATION_SECONDS: f64 = 9.766666666666667;
 const STAGE: [f64; 2] = [1920., 1080.];
 
-/// The Powermove mark: anchors with incoming and outgoing tangents, centred.
+/// The goStudio mark: anchors with incoming and outgoing tangents, centred.
 pub const MARK: [[f64; 6]; 12] = [
     [-37.1115, 48.544, 21.9931, -6.7673, 0., 0.],
     [-65.30264, 57.218, 0., 0., -3.92762, 1.208],

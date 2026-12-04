@@ -1,5 +1,5 @@
-//! Powermove P-LAYER/P-HIT: main-thread slot hooks at the Metal presentation boundary.
-//! See vendor POWERMOVE.md. The host owns and retains its AppKit slot views.
+//! goStudio P-LAYER/P-HIT: main-thread slot hooks at the Metal presentation boundary.
+//! See vendor GOSTUDIO.md. The host owns and retains its AppKit slot views.
 //!
 //! P-120: native geometry changes and AppKit synchronous paints remain atomic
 //! with GPUI in a CATransaction. Compositor-paced frames can present without

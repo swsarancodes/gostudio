@@ -2,7 +2,7 @@
 
 Row N006. Grammar: [README](README.md) §1–5. Contract:
 [pro-editing.md](../../pro-editing.md), W079–W083, model
-`pm-kernel::commands::{pro_transport, pro_edit, pro_source, pro_links}`. Drawing not
+`gs-kernel::commands::{pro_transport, pro_edit, pro_source, pro_links}`. Drawing not
 restated here stays in [timeline.md](../panels/timeline.md) and
 [viewer-chrome.md](../panels/viewer-chrome.md). These tools are native additions; v1.2.0
 has none.
@@ -11,7 +11,7 @@ has none.
 from W079. `I`, `O`, `,`, `.` are taken by shipped commands, so this file uses the free
 `⌥` chords below.
 
-Two new tokens for the pm-design lane:
+Two new tokens for the gs-design lane:
 
 | Token | Value | Role |
 |---|---|---|
@@ -72,7 +72,7 @@ are never quietly clamped.
 | Not adjacent | `Roll needs two clips that touch.` / `Slide needs a clip with a neighbour on each side.` |
 | Clip intersects interval, ambiguous gap | `Ripple Delete can’t work out what should move. Select clips next to each other.` |
 | Time remap or source keys | `This edit doesn’t work on a clip with time remapping or animated source time.` |
-| Unknown media length | `Powermove doesn’t know this clip’s media length yet.` |
+| Unknown media length | `goStudio doesn’t know this clip’s media length yet.` |
 | Broken link | `This clip’s link is damaged. Unlink it first.` |
 
 ## Linked audio and video
@@ -131,7 +131,7 @@ No fit-to-fill and no rate change, ever. Resolved edits are one undo step, `Inse
 
 Refusals, viewer banner, atomic: `Choose a track for this edit.`, `This video has no
 audio.`, `The target track is locked.`, `Linked clips on both tracks must be targeted.`,
-`Powermove doesn’t know this source’s length yet.`, `This would go past the end of the
+`goStudio doesn’t know this source’s length yet.`, `This would go past the end of the
 composition. Extend it first.`
 
 VoiceOver: marks announce `In set at {timecode}`; targets read as pop-ups; refusals `.high`.

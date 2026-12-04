@@ -110,7 +110,7 @@ const cases: [string, (s: ExportSnapshot) => void][] = [
     "project",
     (s) => {
       s.options.format = "json";
-      s.project!.summary = "Launch Film.pmv";
+      s.project!.summary = "Launch Film.gsv";
     },
   ],
   [
@@ -311,7 +311,7 @@ test("Project extensions start checked, show sizes, and can be left out", async 
       n.props.label === "Includes 1 extension needed to render" &&
       n.props["aria-expanded"] === false,
   )!;
-  expect(disclosure.props.metadata).toEqual({ pmKit: { alwaysShowChevron: true } });
+  expect(disclosure.props.metadata).toEqual({ gsKit: { alwaysShowChevron: true } });
   await event(f.root, disclosure.id, "click");
   await f.root.flush();
   expect(f.root.host.nodes.get(disclosure.id)?.props["aria-expanded"]).toBe(true);
@@ -422,10 +422,10 @@ test("accessibility exposes dialog, exact control labels, units and actual progr
   expect(progress.props.metadata).toMatchObject({
     export: { valueDescription: "40 percent, frame 120 of 300" },
   });
-  expect(progress.props.metadata).not.toHaveProperty("pmKit.queueProgress");
+  expect(progress.props.metadata).not.toHaveProperty("gsKit.queueProgress");
   const queueIndicator = named(g.root, "export.queue.indicator");
   expect(queueIndicator.props.metadata).toMatchObject({
-    pmKit: { queueProgress: "ring" },
+    gsKit: { queueProgress: "ring" },
   });
   expect(native.ax.find((n: any) => n.id === queueIndicator.id)).toMatchObject({
     role: "ProgressIndicator",
@@ -491,12 +491,12 @@ test("offline refusal offers Export Without Them; only the person's click sends 
   expect(
     (
       named(f.root, "export.retry").props.metadata as {
-        pmKit: { buttonRole: string };
+        gsKit: { buttonRole: string };
       }
-    ).pmKit.buttonRole,
+    ).gsKit.buttonRole,
   ).toBe("default");
   expect(
-    (without.props.metadata as { pmKit: { buttonRole: string } }).pmKit
+    (without.props.metadata as { gsKit: { buttonRole: string } }).gsKit
       .buttonRole,
   ).toBe("normal");
   expect(
@@ -839,10 +839,10 @@ test("settings open first with grouped output in order and actions outside the s
     flexShrink: 0,
   });
   expect(named(f.root, "export.start").props.metadata).toMatchObject({
-    pmKit: { buttonRole: "default" },
+    gsKit: { buttonRole: "default" },
   });
   expect(named(f.root, "export.queue.add").props.metadata).toMatchObject({
-    pmKit: { buttonRole: "normal" },
+    gsKit: { buttonRole: "normal" },
   });
   check(replay(f.commits));
   await f.root.dispose();

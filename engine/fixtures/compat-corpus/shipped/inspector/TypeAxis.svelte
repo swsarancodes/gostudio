@@ -1,6 +1,6 @@
 <script lang="ts">
   import { inspectorContext } from './context';
-  import { axisContentKey, axisPath, type ControlEditBinding, type FontAxis } from 'powermove';
+  import { axisContentKey, axisPath, type ControlEditBinding, type FontAxis } from 'gostudio';
   const { api, doc, transport, mixed, edit: inspectorEdit, timeline } = inspectorContext();
   const { NumField, Row } = api.ui.controls;
   let { layer, axis }: { layer: any; axis: Pick<FontAxis, 'tag' | 'label' | 'default'> & Partial<FontAxis> } = $props();

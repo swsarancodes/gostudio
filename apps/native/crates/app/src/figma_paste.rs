@@ -7,11 +7,11 @@ use crate::{
     session::Controller,
 };
 use gpui::Context;
-use pm_builtins::{
+use gs_builtins::{
     figma,
     media_import::{ImportRequest, PlacedAs},
 };
-use pm_kernel::{Command, LayerCommand};
+use gs_kernel::{Command, LayerCommand};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Choice {
@@ -43,7 +43,7 @@ impl Controller {
             return false;
         };
         let open = published.snapshot.open_comp();
-        let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+        let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
         let number = |key: &str, default: f64| {
             comp.get(key)
                 .and_then(|n| n.to_value().as_f64())
@@ -164,7 +164,7 @@ impl Controller {
                     return;
                 }
                 let staged = tempfile::Builder::new()
-                    .prefix("powermove-figma-")
+                    .prefix("gostudio-figma-")
                     .tempdir()
                     .and_then(|dir| {
                         let path = dir.path().join("Figma selection.png");

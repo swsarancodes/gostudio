@@ -1,12 +1,12 @@
-//! An external MCP client (the stock `--powermove-mcp` stdio proxy, as an
+//! An external MCP client (the stock `--gostudio-mcp` stdio proxy, as an
 //! agent in the person's own terminal starts it) never moves the person's
 //! playhead or playback: transport commands are private, like an in-app run's.
-use pm_kernel::{
+use gs_kernel::{
     KernelActor, KernelConfig, KernelHandle,
     session::{ShellCall, ShellReply},
     state::{StateOp, StateTransaction, UiState},
 };
-use pm_mcp::{
+use gs_mcp::{
     Automation, CaptureRequest, EngineHook, McpSession, Result, automation::SurfaceHook,
     services::FrozenProject, transport::LoopbackServer,
 };
@@ -30,7 +30,7 @@ impl Window {
         let (time, playing) = *self.transport.lock().unwrap();
         let mut ui = UiState::default();
         ui.transport =
-            pm_model::json::parse(&json!({"time":time,"playing":playing}).to_string()).unwrap();
+            gs_model::json::parse(&json!({"time":time,"playing":playing}).to_string()).unwrap();
         self.kernel
             .state_transaction(StateTransaction {
                 ops: vec![StateOp::Ui {
@@ -83,14 +83,14 @@ fn transport(host: &Mutex<Automation>, id: &str) -> (f64, bool) {
         .ui
         .get(id)
         .and_then(|ui| ui.transport.get("playing"))
-        .and_then(pm_model::Value::as_bool)
+        .and_then(gs_model::Value::as_bool)
         .unwrap_or(false);
     (host.playhead(id), playing)
 }
 
 #[test]
 fn external_scripts_and_renders_never_move_the_users_transport() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("external-transport"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("external-transport"));
     let library = root.join("library");
     let profile = root.join("profile");
     std::fs::create_dir_all(&library).unwrap();
@@ -105,7 +105,7 @@ fn external_scripts_and_renders_never_move_the_users_transport() {
         .handle()
         .shell(ShellCall::AttachLibrary {
             profile: library.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait()
@@ -113,7 +113,7 @@ fn external_scripts_and_renders_never_move_the_users_transport() {
         .unwrap();
     assert!(matches!(reply, ShellReply::Library(_)));
     let mut automation = Automation::attached(
-        pm_mcp::app_host::Host::new(actor.handle(), library.clone()),
+        gs_mcp::app_host::Host::new(actor.handle(), library.clone()),
         library.join("exports"),
     );
     let id = automation
@@ -139,10 +139,10 @@ fn external_scripts_and_renders_never_move_the_users_transport() {
     let shared = host.clone();
     let mut server =
         LoopbackServer::start_unix_with(&profile, move || McpSession::new(shared.clone())).unwrap();
-    let mut proxy = Command::new(env!("CARGO_BIN_EXE_powermove-mcp"))
+    let mut proxy = Command::new(env!("CARGO_BIN_EXE_gostudio-mcp"))
         .arg("--profile")
         .arg(&profile)
-        .arg("--powermove-mcp")
+        .arg("--gostudio-mcp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -178,11 +178,11 @@ fn external_scripts_and_renders_never_move_the_users_transport() {
 
     let ran = tool(
         "run_script",
-        json!({"script":"const play = await pm.commands.run('transport.play');\n\
-            const seek = await pm.commands.run('transport.seek', [7.5]);\n\
-            const pause = await pm.commands.run('transport.pause');\n\
-            const loop = await pm.commands.run('transport.loop');\n\
-            return { play, seek, pause, loop, playhead: (await pm.project.state()).playhead };"}),
+        json!({"script":"const play = await gs.commands.run('transport.play');\n\
+            const seek = await gs.commands.run('transport.seek', [7.5]);\n\
+            const pause = await gs.commands.run('transport.pause');\n\
+            const loop = await gs.commands.run('transport.loop');\n\
+            return { play, seek, pause, loop, playhead: (await gs.project.state()).playhead };"}),
     );
     let text = ran["content"][0]["text"].as_str().unwrap();
     let result: Value = serde_json::from_str(text).unwrap();

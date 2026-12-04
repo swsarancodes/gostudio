@@ -27,8 +27,8 @@
         "id": 1,
         "params": {
           "clientInfo": {
-            "name": "powermove_agent",
-            "title": "Powermove Agent",
+            "name": "gostudio_agent",
+            "title": "goStudio Agent",
             "version": "1.0.0"
           },
           "capabilities": {
@@ -66,7 +66,7 @@
             "mcp_servers": {}
           },
           "model": "gpt-6.1-sol",
-          "serviceName": "powermove"
+          "serviceName": "gostudio"
         }
       }
     },
@@ -310,7 +310,7 @@
           "item": {
             "id": "mcp",
             "type": "mcpToolCall",
-            "tool": "mcp__powermove__sample_media_frames",
+            "tool": "mcp__gostudio__sample_media_frames",
             "arguments": {
               "assetId": "asset-1",
               "times": [
@@ -337,9 +337,9 @@
       "value": {
         "kind": "tool-start",
         "itemId": "mcp",
-        "toolName": "mcp__powermove__sample_media_frames",
+        "toolName": "mcp__gostudio__sample_media_frames",
         "label": "Sample media frames",
-        "detail": "mcp__powermove__sample_media_frames",
+        "detail": "mcp__gostudio__sample_media_frames",
         "subject": {
           "assetId": "asset-1",
           "frames": 2,
@@ -357,7 +357,7 @@
           "item": {
             "id": "mcp",
             "type": "mcpToolCall",
-            "tool": "mcp__powermove__sample_media_frames",
+            "tool": "mcp__gostudio__sample_media_frames",
             "arguments": {
               "assetId": "asset-1",
               "times": [

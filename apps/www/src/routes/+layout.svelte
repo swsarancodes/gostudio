@@ -1,5 +1,5 @@
 <script lang="ts">
-  import '@powermove/tokens/tokens.css';
+  import '@gostudio/tokens/tokens.css';
   import '../app.css';
   import { startSupport } from '$lib/support';
 

@@ -180,7 +180,7 @@ fn percent_decode(text: &str) -> String {
 pub fn stage(bytes: &[u8], name: &str) -> Result<u64> {
     let token = token();
     let folder = std::env::temp_dir()
-        .join("powermove-extension-files")
+        .join("gostudio-extension-files")
         .join(format!("{token:016x}"));
     let write = |folder: &Path| -> std::io::Result<PathBuf> {
         std::fs::create_dir_all(folder)?;

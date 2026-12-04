@@ -43,7 +43,7 @@ final class Host: NSObject, WKScriptMessageHandler {
       contentRect: NSRect(x: 100, y: 100, width: 800, height: 500),
       styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
-    window.title = "Powermove S5c \(mode)"
+    window.title = "goStudio S5c \(mode)"
     window.contentView = web
     app.finishLaunching()
     window.makeKeyAndOrderFront(nil)
@@ -67,7 +67,7 @@ final class Host: NSObject, WKScriptMessageHandler {
       repeat {
         for i in 0..<5000 { sum += sin(Double(i) * 0.17) }
       } while ProcessInfo.processInfo.systemUptime - t < 0.001
-      self.window.title = "Powermove S5c \(self.mode) \(Int(sum)%10)"
+      self.window.title = "goStudio S5c \(self.mode) \(Int(sum)%10)"
       self.scrub.append((ProcessInfo.processInfo.systemUptime - t) * 1000)
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 140) {

@@ -5,11 +5,11 @@ import { billing, periodOf, stack, subscribe } from './billing-helpers';
 import { CREDIT_NANO_USD } from './pricing';
 import { creditLedger, stripeEvents, subscriptions } from '../src/db/schema';
 
-test('signed out: every v2 billing and Aero route answers 401 with a code only', async () =>
+test('signed out: every v2 billing and goStudio Agent route answers 401 with a code only', async () =>
   withData(async (data) => {
     const s = await stack(data);
     try {
-      for (const [method, path] of [['GET', '/v2/billing'], ['POST', '/v2/billing/checkout'], ['POST', '/v2/billing/portal'], ['GET', '/v2/aero/models'], ['POST', '/v2/aero/chat/completions']] as const) {
+      for (const [method, path] of [['GET', '/v2/billing'], ['POST', '/v2/billing/checkout'], ['POST', '/v2/billing/portal'], ['GET', '/v2/goagent/models'], ['POST', '/v2/goagent/chat/completions']] as const) {
         const r = await s.request(path, { method, ...(method === 'POST' && { body: '{}' }) }, {});
         expect(r.status).toBe(401);
         expect(await r.json() as unknown).toEqual({ error: { code: 'unauthorized' } });
@@ -25,14 +25,14 @@ test('a new account is Free: no plan, no credits, and the plans it can buy', asy
     try {
       expect(await billing(s)).toEqual({
         plan: null, status: null, cancelAtPeriodEnd: false, credits: { included: 0, used: 0, remaining: 0 }, period: null, daily: [],
-        plans: [{ id: 'aerolite', name: 'Aerolite', priceCents: 999, credits: 1000 }],
+        plans: [{ id: 'goagentlite', name: 'goStudio Agent Lite', priceCents: 999, credits: 1000 }],
         extra: { remaining: 0, usable: false, paused: false },
         extraUsagePack: { credits: 1000, priceCents: 1000, maxQuantity: 20 },
       });
-      // Aero isn't for sale yet: checkout refuses it.
-      const aero = await s.request('/v2/billing/checkout', { json: { plan: 'aero' } });
-      expect(aero.status).toBe(400);
-      expect(await aero.json() as unknown).toEqual({ error: { code: 'invalid_plan' } });
+      // goStudio Agent isn't for sale yet: checkout refuses it.
+      const goagent = await s.request('/v2/billing/checkout', { json: { plan: 'goagent' } });
+      expect(goagent.status).toBe(400);
+      expect(await goagent.json() as unknown).toEqual({ error: { code: 'invalid_plan' } });
     } finally { await s.stop(); }
   }));
 
@@ -41,7 +41,7 @@ test('checkout to active: the webhooks grant the period’s 1,000 credits; a sec
     const s = await stack(data);
     try {
       expect((await s.request('/v2/billing/checkout', { json: { plan: 'gold' } })).status).toBe(400);
-      const { url, sessionId, success } = await subscribe(s, 'aerolite');
+      const { url, sessionId, success } = await subscribe(s, 'goagentlite');
       expect(url).toBe(`${s.stripe.url}/checkout/${sessionId}`);
       const session = s.stripe.state.sessions.get(sessionId)!;
       // Stripe Tax on, billing address required, tax IDs collected, the user's customer reused, return pages set.
@@ -51,18 +51,18 @@ test('checkout to active: the webhooks grant the period’s 1,000 credits; a sec
       // Ownership is the Worker's own customer mapping: nothing in the session claims an account.
       expect(session.client_reference_id).toBeNull();
       expect(session.metadata).toEqual({});
-      expect(session.success_url).toBe('https://cloud.trypowermove.com/v2/billing/return?status=success');
-      expect(session.cancel_url).toBe('https://cloud.trypowermove.com/v2/billing/return?status=cancel');
+      expect(session.success_url).toBe('https://cloud.gostudio.goml.io/v2/billing/return?status=success');
+      expect(session.cancel_url).toBe('https://cloud.gostudio.goml.io/v2/billing/return?status=cancel');
       expect(success).toBe(session.success_url);
       expect(s.stripe.deliveries.map(d => [d.type, d.status])).toEqual([['customer.subscription.created', 200], ['invoice.paid', 200], ['checkout.session.completed', 200]]);
       const state = await billing(s);
-      expect(state.plan).toEqual({ id: 'aerolite', name: 'Aerolite', priceCents: 999, interval: 'month' });
+      expect(state.plan).toEqual({ id: 'goagentlite', name: 'goStudio Agent Lite', priceCents: 999, interval: 'month' });
       expect(state.status).toBe('active');
       expect(state.cancelAtPeriodEnd).toBe(false);
       expect(state.credits).toEqual({ included: 1000, used: 0, remaining: 1000 });
       expect(new Date(state.period.end).getTime()).toBeGreaterThan(new Date(state.period.start).getTime());
       expect(state.daily).toEqual([{ date: new Date().toISOString().slice(0, 10), credits: 0 }]);
-      const again = await s.request('/v2/billing/checkout', { json: { plan: 'aerolite' } });
+      const again = await s.request('/v2/billing/checkout', { json: { plan: 'goagentlite' } });
       expect(again.status).toBe(409);
       expect(await again.json() as unknown).toEqual({ error: { code: 'has_plan' } });
       expect(s.stripe.state.customers.size).toBe(1);
@@ -70,7 +70,7 @@ test('checkout to active: the webhooks grant the period’s 1,000 credits; a sec
       expect(portal.status).toBe(200);
       const portalUrl = (await portal.json() as any).url as string;
       expect(portalUrl.startsWith(`${s.stripe.url}/portal/`)).toBe(true);
-      expect(s.stripe.state.sessions.get(portalUrl.split('/').at(-1)!)!.return_url).toBe('https://cloud.trypowermove.com/v2/billing/return?status=portal');
+      expect(s.stripe.state.sessions.get(portalUrl.split('/').at(-1)!)!.return_url).toBe('https://cloud.gostudio.goml.io/v2/billing/return?status=portal');
     } finally { await s.stop(); }
   }));
 
@@ -82,11 +82,11 @@ test('the return page hands back to the app', async () =>
         const r = await s.request(`/v2/billing/return?status=${status}`, {}, {});
         expect(r.status).toBe(200);
         const html = await r.text();
-        expect(html).toContain('You can return to Powermove');
-        expect(html).toContain(`powermove://billing/return?status=${status}`);
+        expect(html).toContain('You can return to goStudio');
+        expect(html).toContain(`gostudio://billing/return?status=${status}`);
         expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");
       }
-      expect(await (await s.request('/v2/billing/return?status=<script>', {}, {})).text()).toContain('powermove://billing/return?status=portal');
+      expect(await (await s.request('/v2/billing/return?status=<script>', {}, {})).text()).toContain('gostudio://billing/return?status=portal');
     } finally { await s.stop(); }
   }));
 
@@ -123,21 +123,21 @@ test('a renewal resets credits to the plan’s grant; nothing rolls over', async
     } finally { await s.stop(); }
   }));
 
-test('only the configured Aerolite line grants (a switch to Aero, not sold, adds nothing); a failed renewal is past_due and cannot spend', async () =>
+test('only the configured goStudio Agent Lite line grants (a switch to goStudio Agent, not sold, adds nothing); a failed renewal is past_due and cannot spend', async () =>
   withData(async (data) => {
     const s = await stack(data);
     try {
       const { subscriptionId } = await subscribe(s);
-      await s.stripe.switchPlan(subscriptionId, 'powermove_aero_monthly');
+      await s.stripe.switchPlan(subscriptionId, 'gostudio_goagent_monthly');
       let state = await billing(s);
-      expect(state.plan.id).toBe('aero');
+      expect(state.plan.id).toBe('goagent');
       expect(state.credits.included).toBe(1000);
       await new Promise(resolve => setTimeout(resolve, 1100));
       await s.stripe.failRenewal(subscriptionId);
       state = await billing(s);
       expect(state.status).toBe('past_due');
       expect(state.credits).toEqual({ included: 0, used: 0, remaining: 0 });
-      const r = await s.request('/v2/aero/chat/completions', { json: { model: 'openai/gpt-6.2-sol', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
+      const r = await s.request('/v2/goagent/chat/completions', { json: { model: 'openai/gpt-6.2-sol', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
       expect(r.status).toBe(402);
     } finally { await s.stop(); }
   }));
@@ -163,6 +163,6 @@ test('cancel at period end keeps the plan to the end, then it ends', async () =>
       const [row] = await data.db.select().from(subscriptions).where(and(eq(subscriptions.id, subscriptionId)));
       expect(row!.status).toBe('canceled');
       // Ended: a new checkout is allowed again.
-      expect((await s.request('/v2/billing/checkout', { json: { plan: 'aerolite' } })).status).toBe(200);
+      expect((await s.request('/v2/billing/checkout', { json: { plan: 'goagentlite' } })).status).toBe(200);
     } finally { await s.stop(); }
   }));

@@ -1,4 +1,4 @@
-//! Window ▸ Panels ▸ Notes (S104) over pm-services `surface_backing::projects`
+//! Window ▸ Panels ▸ Notes (S104) over gs-services `surface_backing::projects`
 //! `Notes`: the project's direction notes (`notes`, v1's field), in a native
 //! multiline editor. Typing saves 250 ms after the last keystroke and at once
 //! when the editor loses focus or the project changes; a write lands only
@@ -6,12 +6,12 @@
 //! is not an Undo step (`DirectWrite`).
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_kernel::{Call, Caller, KernelHandle, Reply, Request};
-use pm_services::surface_backing::{
+use gs_kernel::{Call, Caller, KernelHandle, Reply, Request};
+use gs_services::surface_backing::{
     Session,
     projects::{NOTES_DEBOUNCE_MS, NoteWrite, Notes, NotesHost},
 };
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_shell::text::{TextEvent, TextField, TextKind};
 use std::time::Duration;
 
 #[derive(Default)]
@@ -27,17 +27,17 @@ pub struct State {
 }
 
 /// The `notes` the published project holds.
-pub fn published_notes(p: &pm_kernel::Published) -> String {
+pub fn published_notes(p: &gs_kernel::Published) -> String {
     p.snapshot
         .root()
         .and_then(|root| root.get("notes"))
         .and_then(|n| match n.kind() {
-            pm_model::NodeKind::String(s) => Some(s.to_string_lossy()),
+            gs_model::NodeKind::String(s) => Some(s.to_string_lossy()),
             _ => None,
         })
         .unwrap_or_default()
 }
-fn session(p: &pm_kernel::Published) -> Session {
+fn session(p: &gs_kernel::Published) -> Session {
     Session {
         project: p.project.clone(),
         incarnation: p.snapshot.doc_id,
@@ -46,9 +46,9 @@ fn session(p: &pm_kernel::Published) -> Session {
 /// The kernel write: held to the document and to the text the editor saw.
 pub struct Kernel<'a>(pub &'a KernelHandle);
 impl NotesHost for Kernel<'_> {
-    fn persist(&mut self, write: &NoteWrite) -> pm_services::Result<()> {
+    fn persist(&mut self, write: &NoteWrite) -> gs_services::Result<()> {
         let failed = |why: &str| {
-            pm_services::ServiceError::message(pm_services::ServiceErrorCode::Unavailable, why)
+            gs_services::ServiceError::message(gs_services::ServiceErrorCode::Unavailable, why)
         };
         let p = self
             .0
@@ -59,9 +59,9 @@ impl NotesHost for Kernel<'_> {
             return Err(failed("The notes changed elsewhere. Your text is kept."));
         }
         let call = Call::DirectWrite {
-            ops: vec![pm_model::ops::Op::Leaf(pm_model::patch::Patch::set(
+            ops: vec![gs_model::ops::Op::Leaf(gs_model::patch::Patch::set(
                 vec!["notes".into()],
-                pm_model::Value::from(write.text.as_str()),
+                gs_model::Value::from(write.text.as_str()),
             ))],
         };
         match self
@@ -90,7 +90,7 @@ fn now_ms() -> u64 {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -141,13 +141,13 @@ impl Controller {
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
     let t = v.host.borrow().tokens.clone();
     let Some(p) = v.published.clone() else {
-        return pm_shell::view::empty_state(&t, "No Notes", "Open a project to write its notes.")
+        return gs_shell::view::empty_state(&t, "No Notes", "Open a project to write its notes.")
             .size_full()
             .into_any_element();
     };

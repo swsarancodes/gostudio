@@ -8,14 +8,14 @@ only with a transition release that carries it.
 
 The owner's going-back decision replaces the earlier reverse-migration/Restore
 proposals: there is no reverse migration. Preserve original files and archives.
-This lane changes only the native external-PMV writer and this proposal. It does
+This lane changes only the native external-GSV writer and this proposal. It does
 not patch or merge `main` or `feat/tr-prep`, and authorizes no release.
 
 **Release blocker:** neither pinned Electron reader has a capability guard.
 A metadata marker cannot make those already-shipped binaries refuse a file.
 The writer below provides a transition-release contract, not retroactive
 protection. Do not advertise native-only files as safe to open in those builds.
-A new PMV magic/index version would force a generic parse/index failure, but
+A new GSV magic/index version would force a generic parse/index failure, but
 also requires a production native-reader change outside this lane's ownership;
 writing a file our own reader cannot reopen is not an acceptable workaround.
 
@@ -34,13 +34,13 @@ these four release references**. Their presence on native-engine is not shipped 
 
 | Input or operation | v1.2.0 | Pinned main |
 | --- | --- | --- |
-| PMV4 index `version != 4`, with valid checksums | Throws `The project index is invalid.` before document admission/association. | Same. |
-| Unknown magic, e.g. `PMV5\n` | Falls through to JSON parsing; binary PMV5 fails with a `SyntaxError` (engine wording varies). No explicit unsupported-version diagnosis. | Same. |
-| PMV3 header contains an unknown `version` member | No version-member check; PMV3 is selected by exact magic and validates document/media ranges. Extra header members are ignored. | Same. |
+| GSV4 index `version != 4`, with valid checksums | Throws `The project index is invalid.` before document admission/association. | Same. |
+| Unknown magic, e.g. `GSV5\n` | Falls through to JSON parsing; binary GSV5 fails with a `SyntaxError` (engine wording varies). No explicit unsupported-version diagnosis. | Same. |
+| GSV3 header contains an unknown `version` member | No version-member check; GSV3 is selected by exact magic and validates document/media ranges. Extra header members are ignored. | Same. |
 | Envelope `v` is a future app-version string | Not a container version or a reader gate; admitted if project shape passes. | Same. |
 | Unknown envelope field (`requiresEngine`, `minReaderVersion` included) | Ignored by shape validation and open; save rebuilds `{v,proj,history,ws}`, dropping the envelope field. | Same. |
 | Unknown project-root field | Accepted; hydration's `Object.assign(base,p)` preserves it and ordinary save serializes the project. Preservation does not mean its semantics are understood. | Same. |
-| Unknown non-null layer `type` absent from `PM.TYPE_META` | Hydration changes `L.type` to `null`, builds the null-layer defaults, and deletes `L.p` keys outside that schema. Open succeeds; later save can persist the changed type/channels. | Same. |
+| Unknown non-null layer `type` absent from `GS.TYPE_META` | Hydration changes `L.type` to `null`, builds the null-layer defaults, and deletes `L.p` keys outside that schema. Open succeeds; later save can persist the changed type/channels. | Same. |
 | Known `extension` layer with an unavailable definition | Not the unknown-layer-type case. Generic extension data is retained/sanitized; definition/render availability is a separate runtime dependency. | Same. |
 | Studio data newer than its strict 3D schema | No file guard; generic extension hydration can accept the file while later 3D parse/render/edit cannot represent it. No whole-file safe refusal guarantee. | Same, for the post-main Studio schema changes. |
 
@@ -71,7 +71,7 @@ The smallest requirement is one existing field, at the **save envelope** root:
 ```
 
 The empty project above illustrates field placement only, not a valid project.
-Container magic, PMV4 index version, media ranges/checksums and authored project
+Container magic, GSV4 index version, media ranges/checksums and authored project
 fields remain intact. `v` stays the existing writer value; it is not repurposed.
 The native production reader preserves the envelope field and reopens the file.
 Ordinary files retain the existing byte-for-byte TypeScript writer golden layout.
@@ -117,7 +117,7 @@ archives are separate integration boundaries outside this lane's ownership.
 
 | Decision | Selecting rule |
 | --- | --- |
-| Use one existing requirement field, conditional on content/history, keeping PMV4 and ordinary bytes compatible | N4 every old project remains readable; N3 exact authored intent; smallest contract. |
+| Use one existing requirement field, conditional on content/history, keeping GSV4 and ordinary bytes compatible | N4 every old project remains readable; N3 exact authored intent; smallest contract. |
 | Do not reproduce unknown-type coercion or strip new data to appease the old reader | N3 correctness/quirk policy; N4 no data loss. |
 | Inspect frozen worker state, never mutate the live document or call JS in production | Kernel single writer; N7 headless/id-driven; N8 no Node/Chromium or main-thread JS waits. |
 | Preserve foreign requirements and opaque extension-owned JSON; do not block standard extension definitions | N4 preservation and N6 v1–3 contract. |
@@ -129,11 +129,11 @@ archives are separate integration boundaries outside this lane's ownership.
 
 **Proposal only.** Apply to a reviewed transition release on its own branch.
 The following capture-free function is the executable part of the proposal;
-the native tests run it directly from this document against native PMV4 output.
+the native tests run it directly from this document against native GSV4 output.
 The strings are machine error codes. Map them to the existing alert design in
 [the migration spec](design/surfaces/migration.md#n003-outcomes),
 added by integration commit `78294c4c93cdb2a3a18aef8004fc42f9e5e420a9`:
-message `“{file}” needs a newer version of Powermove.`, informative text
+message `“{file}” needs a newer version of goStudio.`, informative text
 `This version can’t read it, so it wasn’t opened. The file wasn’t changed.`,
 and button `OK`. The alert belongs to the transition release. No UI is
 implemented by this lane and no design placeholder remains. Mac and design review
@@ -146,15 +146,15 @@ export function assertLegacyReadable(document) {
   const holders = record(document) ? [document, document.proj].filter(record) : [];
   for (const holder of holders) {
     if (Object.hasOwn(holder, 'requiresEngine') && holder.requiresEngine != null) {
-      const error = new Error('PMV_REQUIRES_NATIVE');
-      error.code = 'PMV_REQUIRES_NATIVE';
+      const error = new Error('GSV_REQUIRES_NATIVE');
+      error.code = 'GSV_REQUIRES_NATIVE';
       throw error;
     }
     if (Object.hasOwn(holder, 'minReaderVersion') && holder.minReaderVersion != null
         && (typeof holder.minReaderVersion !== 'number' || !Number.isFinite(holder.minReaderVersion)
           || holder.minReaderVersion > 1)) {
-      const error = new Error('PMV_READER_TOO_OLD');
-      error.code = 'PMV_READER_TOO_OLD';
+      const error = new Error('GSV_READER_TOO_OLD');
+      error.code = 'GSV_READER_TOO_OLD';
       throw error;
     }
   }
@@ -201,7 +201,7 @@ function alone is not that integrated patch and is not a release gate pass.
 
 ## Verification — 2026-11-04
 
-The sibling module's tests vendor the extracted PMV4 reader and shape validator
+The sibling module's tests vendor the extracted GSV4 reader and shape validator
 from all four immutable release references (identical source), plus the decisive hydration
 fragments. They execute in Node 22.18+ / Bun as **development-only** oracles;
 no JS runtime is linked into the app. No Git objects, desktop checkout, spikes,
@@ -236,14 +236,14 @@ Run from `apps/native` after sourcing `/workspace/.tools/activate.sh`:
 
 | Command | Result |
 | --- | --- |
-| `cargo test --locked -p pm-kernel -- --test-threads=1` | **283 passed, 0 failed, 1 existing ignored** real-store-copy smoke; no synthetic file-guard case skipped. |
-| `cargo test --locked -p pm-kernel --lib file_guard` | **10 passed**, including **59 native PMV4 fixtures / 236 release-reader comparisons** across the four audited versions. |
-| `cargo test --locked -p pm-kernel --test slice2 workspace_mutations_keep_partial_writes_without_document_undo_and_emit_events -- --exact` | **1 passed** on focused replay of the existing failure below. |
-| `cargo clippy --locked -p pm-kernel --all-targets --no-deps -- -D warnings` | Passed. |
-| `cargo fmt -p pm-kernel --check` | Passed. |
+| `cargo test --locked -p gs-kernel -- --test-threads=1` | **283 passed, 0 failed, 1 existing ignored** real-store-copy smoke; no synthetic file-guard case skipped. |
+| `cargo test --locked -p gs-kernel --lib file_guard` | **10 passed**, including **59 native GSV4 fixtures / 236 release-reader comparisons** across the four audited versions. |
+| `cargo test --locked -p gs-kernel --test slice2 workspace_mutations_keep_partial_writes_without_document_undo_and_emit_events -- --exact` | **1 passed** on focused replay of the existing failure below. |
+| `cargo clippy --locked -p gs-kernel --all-targets --no-deps -- -D warnings` | Passed. |
+| `cargo fmt -p gs-kernel --check` | Passed. |
 
 Keep the default-concurrency failure visible: the first post-merge
-`cargo test --locked -p pm-kernel` stopped with **230 passed, 1 failed,
+`cargo test --locked -p gs-kernel` stopped with **230 passed, 1 failed,
 1 existing ignored**, at `slice2.rs:801`,
 `workspace_mutations_keep_partial_writes_without_document_undo_and_emit_events`.
 It expected the next event to be `Published`. That test subscribes after an

@@ -14,7 +14,7 @@ use objc2_app_kit::{
     NSBackingStoreType, NSMenu, NSMenuDelegate, NSMenuItem, NSView, NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
-use pm_engine_service::{Channels, MediaMode, OverlayGeometry, OverlayLine, color::Mastering};
+use gs_engine_service::{Channels, MediaMode, OverlayGeometry, OverlayLine, color::Mastering};
 use std::{cell::RefCell, rc::Rc};
 
 /// The viewer's output transform. SDR keeps the default extended-linear P3
@@ -80,9 +80,9 @@ impl OutputMode {
             },
         }
     }
-    /// `PM_NATIVE_VIEWER_OUTPUT=sdr|pq|hlg` selects the launch mode (verification).
+    /// `GS_NATIVE_VIEWER_OUTPUT=sdr|pq|hlg` selects the launch mode (verification).
     pub fn from_env() -> Self {
-        std::env::var("PM_NATIVE_VIEWER_OUTPUT")
+        std::env::var("GS_NATIVE_VIEWER_OUTPUT")
             .ok()
             .and_then(|s| Self::parse(&s))
             .unwrap_or_default()
@@ -139,9 +139,9 @@ pub fn overlay_lines(safe: bool, guides: bool) -> Vec<OverlayLine> {
 }
 /// The Resolution pop-up (Preview Resolution), read from the same view state
 /// the panel writes. The engine renders at it; `Auto` adapts while playing.
-pub fn engine_quality(chosen: pm_panel_viewerchrome::state::Quality) -> pm_engine_service::Quality {
-    use pm_engine_service::Quality as Q;
-    use pm_panel_viewerchrome::state::Quality as Chosen;
+pub fn engine_quality(chosen: gs_panel_viewerchrome::state::Quality) -> gs_engine_service::Quality {
+    use gs_engine_service::Quality as Q;
+    use gs_panel_viewerchrome::state::Quality as Chosen;
     match chosen {
         Chosen::Auto => Q::Auto,
         Chosen::Full => Q::Full,
@@ -569,8 +569,8 @@ pub fn update_checks(
                     Action::ClearGuides => false,
                     Action::LockGuides | Action::Snapping => guide_checked(
                         *action,
-                        pm_shell::viewer_preference("PowermoveGuidesLocked", false),
-                        pm_shell::viewer_preference("PowermoveViewerSnapping", true),
+                        gs_shell::viewer_preference("GoStudioGuidesLocked", false),
+                        gs_shell::viewer_preference("GoStudioViewerSnapping", true),
                     ),
                     Action::ToggleProxies => proxies_checked(media),
                     Action::SafeAreas => safe,
@@ -713,10 +713,10 @@ pub struct Popout {
     pub window: Retained<NSWindow>,
     view: Retained<PopoutView>,
     pub layer: metal::MetalLayer,
-    pub viewer: Rc<RefCell<Option<pm_engine_service::Viewer>>>,
-    pub output: Rc<std::cell::Cell<Option<pm_engine_service::Output>>>,
-    binding: Option<pm_engine_service::layers::OutputBinding>,
-    link: Option<pm_engine_service::layers::DisplayLink>,
+    pub viewer: Rc<RefCell<Option<gs_engine_service::Viewer>>>,
+    pub output: Rc<std::cell::Cell<Option<gs_engine_service::Output>>>,
+    binding: Option<gs_engine_service::layers::OutputBinding>,
+    link: Option<gs_engine_service::layers::DisplayLink>,
     /// Last transport state mirrored from the editor: (playing, media ticks).
     pub mirrored: Option<(bool, i64)>,
     /// A pane inside the editor window (Studio 3D views), not a window.
@@ -734,7 +734,7 @@ impl Popout {
     ) -> anyhow::Result<(Self, async_channel::Receiver<()>)> {
         let mtm = MainThreadMarker::new().unwrap();
         let layer = metal::MetalLayer::new();
-        pm_engine_service::layers::configure_layer(mtm, &layer, device)?;
+        gs_engine_service::layers::configure_layer(mtm, &layer, device)?;
         // Points; the drawable is pixels (640 × 360 at 1×, 1280 × 720 at 2×).
         let content = NSRect::new(NSPoint::new(160., 160.), NSSize::new(640., 360.));
         let window = unsafe {
@@ -807,7 +807,7 @@ impl Popout {
     pub fn embed(device: &metal::DeviceRef, window: &NSWindow) -> anyhow::Result<Self> {
         let mtm = MainThreadMarker::new().unwrap();
         let layer = metal::MetalLayer::new();
-        pm_engine_service::layers::configure_layer(mtm, &layer, device)?;
+        gs_engine_service::layers::configure_layer(mtm, &layer, device)?;
         let (closed, _) = async_channel::bounded(1);
         let view: Retained<PopoutView> = unsafe {
             msg_send![super(PopoutView::alloc(mtm).set_ivars(ViewIvars {
@@ -828,8 +828,8 @@ impl Popout {
         let backdrop = NSView::initWithFrame(NSView::alloc(mtm), NSRect::ZERO);
         backdrop.setWantsLayer(true);
         if let Some(l) = backdrop.layer() {
-            let ground = pm_shell::native_color(
-                pm_design::Tokens::new(Default::default(), Default::default())
+            let ground = gs_shell::native_color(
+                gs_design::Tokens::new(Default::default(), Default::default())
                     .colors
                     .viewer,
             );
@@ -918,14 +918,14 @@ impl Popout {
     }
     /// Binds output/display-link feeds to the current viewer (call after
     /// creating or replacing it).
-    pub fn bind(&mut self, viewer: pm_engine_service::Viewer, hz: f64) {
+    pub fn bind(&mut self, viewer: gs_engine_service::Viewer, hz: f64) {
         if let Some(old) = self.viewer.borrow_mut().replace(viewer) {
             old.retire();
         }
         self.mirrored = None;
         let placed = self.viewer.clone();
         let output = self.output.clone();
-        let binding = pm_engine_service::layers::OutputBinding::new(
+        let binding = gs_engine_service::layers::OutputBinding::new(
             &self.window,
             self.layer.clone(),
             Rc::new(move |o| {
@@ -939,7 +939,7 @@ impl Popout {
         self.binding = Some(binding);
         if self.link.is_none() {
             let ticks = self.viewer.clone();
-            self.link = Some(pm_engine_service::layers::DisplayLink::new(
+            self.link = Some(gs_engine_service::layers::DisplayLink::new(
                 &self.view,
                 hz,
                 Rc::new(move |target, interval| {
@@ -950,9 +950,9 @@ impl Popout {
             ));
         }
     }
-    pub fn initial_output(&self) -> pm_engine_service::Output {
+    pub fn initial_output(&self) -> gs_engine_service::Output {
         let size = self.layer.drawable_size();
-        let base = pm_engine_service::Output {
+        let base = gs_engine_service::Output {
             width: size.width.round().max(1.) as u32,
             height: size.height.round().max(1.) as u32,
             display: 0,
@@ -962,7 +962,7 @@ impl Popout {
         self.window
             .screen()
             .and_then(|s| {
-                pm_engine_service::layers::screen_output(
+                gs_engine_service::layers::screen_output(
                     MainThreadMarker::new().unwrap(),
                     &s,
                     base.width,
@@ -1029,7 +1029,7 @@ pub fn screens() -> Vec<serde_json::Value> {
         .iter()
         .map(|s| {
             let f = s.frame();
-            let id = pm_engine_service::layers::screen_output(mtm, &s, 1, 1)
+            let id = gs_engine_service::layers::screen_output(mtm, &s, 1, 1)
                 .map(|(o, _)| o.display)
                 .unwrap_or(0);
             serde_json::json!({
@@ -1205,7 +1205,7 @@ impl Controller {
     /// The picture on screen finished: outlines waiting for it (or an
     /// earlier one) that its present didn't take show now; one waiting past
     /// `GIZMO_WAIT_AT_MOST` (a failed frame, a hidden viewer) shows anyway.
-    pub fn settle_gizmos(&self, frame: Option<&pm_engine_service::FrameReport>) {
+    pub fn settle_gizmos(&self, frame: Option<&gs_engine_service::FrameReport>) {
         if let Some(frame) = frame {
             self.gizmo_lock.retired(frame.stamp.revision);
         }
@@ -1298,14 +1298,14 @@ impl Controller {
             return;
         };
         let comp = p.snapshot.render_comp();
-        let hz = std::env::var("PM_NATIVE_VERIFY_HZ")
+        let hz = std::env::var("GS_NATIVE_VERIFY_HZ")
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(120.);
         // The popout follows the window's extensions from its first frame,
         // as the editor's viewer does.
         let fed = self.engine.viewer_fed(
-            pm_engine_service::ViewerConfig {
+            gs_engine_service::ViewerConfig {
                 snapshot: p.snapshot.clone(),
                 composition: comp,
                 media: self.media.clone(),
@@ -1314,7 +1314,7 @@ impl Controller {
                 rate: self.rate,
                 end: Some(
                     (crate::session::composition_duration(p)
-                        * pm_protocol::common::TICKS_PER_SECOND as f64) as i64,
+                        * gs_protocol::common::TICKS_PER_SECOND as f64) as i64,
                 ),
                 audio: false,
             },
@@ -1327,8 +1327,8 @@ impl Controller {
         self.apply_viewer_options();
     }
     /// Mirrors the editor transport: play/pause state and the paused frame.
-    pub fn sync_popout(&mut self, clock: &pm_protocol::clock::ClockSample) {
-        use pm_protocol::clock::{SeekMode, TransportCommand, TransportState};
+    pub fn sync_popout(&mut self, clock: &gs_protocol::clock::ClockSample) {
+        use gs_protocol::clock::{SeekMode, TransportCommand, TransportState};
         let Some(popout) = &mut self.popout else {
             return;
         };

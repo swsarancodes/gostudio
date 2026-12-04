@@ -1,8 +1,8 @@
 //! Publication-time compilation of accepted surfaces into immutable render facts.
 //! Runs on a worker. Render reads these facts; it never parses JSON or token paths.
 use gpui::{Styled, *};
-use pm_design::Tokens;
-use pm_surface::{
+use gs_design::Tokens;
+use gs_surface::{
     Id, Node, Surface,
     kit::{Component, Decoration, Panel},
 };
@@ -33,7 +33,7 @@ impl TokenTable {
         let mut values = HashMap::new();
         flatten(
             String::new(),
-            serde_json::to_value(&tokens).expect("finite pm-design tokens"),
+            serde_json::to_value(&tokens).expect("finite gs-design tokens"),
             &mut values,
         );
         Self { tokens, values }
@@ -59,8 +59,8 @@ impl TokenTable {
 /// (a field, a pop-up, a colour, a menu trigger) is one value on a
 /// translucent panel as on a solid one. An opaque `colors.field` nearly
 /// vanished on the panel's composite.
-pub fn well(t: &pm_design::Tokens) -> gpui::Rgba {
-    pm_shell::kit::ink(t.colors.text, t.translucency.hover)
+pub fn well(t: &gs_design::Tokens) -> gpui::Rgba {
+    gs_shell::kit::ink(t.colors.text, t.translucency.hover)
 }
 pub fn parse_hex(text: &str) -> Option<u32> {
     let hex = text.strip_prefix('#')?;
@@ -77,7 +77,7 @@ pub struct Events {
     pub pointer_up: bool,
     pub hover: bool,
     pub wheel: bool,
-    /// Takes files dropped from Finder (`data-pm-drop="files"`), and the
+    /// Takes files dropped from Finder (`data-gs-drop="files"`), and the
     /// panel's own items dragged onto it.
     pub file_drop: bool,
     /// Starts a drag of a panel item (`onDragStart`): onto the panel's own
@@ -98,7 +98,7 @@ impl Events {
             hover: has("pointerenter") || has("pointerleave"),
             wheel: has("wheel"),
             file_drop: (has("drop") || has("dragover"))
-                && node.props.get("data-pm-drop").and_then(Value::as_str) == Some("files"),
+                && node.props.get("data-gs-drop").and_then(Value::as_str) == Some("files"),
             key_down: has("keydown"),
             drag_start: has("dragstart"),
         }
@@ -231,7 +231,7 @@ pub struct NodeView {
     pub row_count: Option<usize>,
     pub native: Option<SharedString>,
     pub kit: Kit,
-    pub virtual_window: Option<pm_builtins::virtualization::Window>,
+    pub virtual_window: Option<gs_builtins::virtualization::Window>,
     /// What a dragged item is, for its drop targets (`metadata.item` as
     /// text: an Effects row's effect id).
     pub drag_item: Option<SharedString>,
@@ -257,7 +257,7 @@ pub struct NodeView {
     pub timeline_parent_pick: Option<SharedString>,
     /// A layer row switch (`threeD`, `visibility`, `lock`, `solo`, `shy`) that
     /// supports multi-select toggling and After Effects–style vertical drag painting.
-    pub timeline_switch: Option<(pm_panel_timeline::LayerSwitch, SharedString)>,
+    pub timeline_switch: Option<(gs_panel_timeline::LayerSwitch, SharedString)>,
     pub outline_column: bool,
     pub outline_first: Option<SharedString>,
     pub outline_window: Option<(usize, usize)>,
@@ -272,7 +272,7 @@ pub struct NodeView {
     /// horizontal padding and `metadata.fitsInsetToken`, its rows' indent),
     /// so none of a rail's names is cut (the Effects rail, PM-455).
     pub fits_labels: Option<(Arc<Vec<SharedString>>, f32)>,
-    /// `data-pm-slot="body"`: the part of a sheet between its title and its
+    /// `data-gs-slot="body"`: the part of a sheet between its title and its
     /// actions, which gives way while the sheet's height changes.
     pub sheet_body: bool,
     /// `metadata.hoverGroup`: the host keeps whether the pointer is over
@@ -286,8 +286,8 @@ pub struct NodeView {
     /// group holding it is hovered (a row's switch and the blank that keeps
     /// its column).
     pub hover_shows: Option<bool>,
-    /// `metadata.pill`: the composer pill's split hover (`pm_shell::pill`).
-    pub pill: Option<pm_shell::pill::Role>,
+    /// `metadata.pill`: the composer pill's split hover (`gs_shell::pill`).
+    pub pill: Option<gs_shell::pill::Role>,
     /// `metadata.turn`: a chevron that springs half a turn to point up
     /// while `true` (its menu is open) and back when `false`.
     pub turn: Option<bool>,
@@ -319,7 +319,7 @@ fn prose_links_only_open_web_and_mail_addresses() {
     for bad in [
         "file:///private/file",
         "javascript:alert(1)",
-        "powermove://run",
+        "gostudio://run",
         "relative/path",
     ] {
         assert!(!safe_prose_link(bad));
@@ -492,7 +492,7 @@ impl Prepared {
         self.nodes.get(&id)
     }
 }
-/// The root's child the panel declares as its header (`data-pm-slot="header"`):
+/// The root's child the panel declares as its header (`data-gs-slot="header"`):
 /// the shell shows it in the panel's header row.
 fn header(surface: &Surface) -> Option<Id> {
     let root = surface
@@ -502,13 +502,13 @@ fn header(surface: &Surface) -> Option<Id> {
         .and_then(|id| surface.node(*id))?;
     root.children.iter().copied().find(|id| {
         surface.node(*id).is_some_and(|node| {
-            node.props.get("data-pm-slot").and_then(Value::as_str) == Some("header")
+            node.props.get("data-gs-slot").and_then(Value::as_str) == Some("header")
         })
     })
 }
-/// How the host presents an element (`data-pm-variant`).
+/// How the host presents an element (`data-gs-variant`).
 pub fn variant(node: &Node) -> Option<&str> {
-    node.props.get("data-pm-variant").and_then(Value::as_str)
+    node.props.get("data-gs-variant").and_then(Value::as_str)
 }
 /// The variant of node `id` of `surface`.
 pub fn variant_of(surface: &Surface, id: Id) -> Option<&str> {
@@ -548,7 +548,7 @@ fn popup_title(node: &Node) -> Option<SharedString> {
     let display = node
         .props
         .get("metadata")
-        .and_then(|m| m.get("pmKit"))
+        .and_then(|m| m.get("gsKit"))
         .and_then(|k| k.get("display"))
         .and_then(Value::as_str);
     let value = node.props.get("value");
@@ -588,7 +588,7 @@ fn compile(
     native_panel_root(&mut style, node.id == 0 || node.parent == Some(0));
     let hidden = style.get("display").and_then(Value::as_str) == Some("none");
     let mut sheet = StyleRefinement::default().flex().flex_col().min_w(px(0.));
-    // `data-pm-variant="code"`: a command, a path, a tool's output, in the
+    // `data-gs-variant="code"`: a command, a path, a tool's output, in the
     // monospaced face the app's code editors draw. "SF Mono" is no installed
     // family (text resolution falls back to the proportional face); the
     // editors fall back to Menlo, so code reads the same everywhere.
@@ -728,7 +728,7 @@ fn compile(
     let in_value_slot = node
         .parent
         .and_then(|p| surface.node(p))
-        .is_some_and(|p| p.props.get("data-pm-slot").and_then(Value::as_str) == Some("value"));
+        .is_some_and(|p| p.props.get("data-gs-slot").and_then(Value::as_str) == Some("value"));
     let slot_control = in_value_slot
         && matches!(
             component,
@@ -759,7 +759,7 @@ fn compile(
         let kinds = siblings(of);
         kinds.contains(&Some(Component::ColourWell)) && kinds.contains(&Some(Component::TextField))
     };
-    let slot = node.props.get("data-pm-slot").and_then(Value::as_str);
+    let slot = node.props.get("data-gs-slot").and_then(Value::as_str);
     let in_colour = in_value_slot && joined(node.parent);
     // In an inspector value column a segmented control is a compact,
     // field-high track filling the column (above); its segments share it
@@ -767,7 +767,7 @@ fn compile(
     // concentric (language §9).
     let slot_of = |id: Option<Id>| {
         id.and_then(|p| surface.node(p))
-            .and_then(|p| p.props.get("data-pm-slot"))
+            .and_then(|p| p.props.get("data-gs-slot"))
             .and_then(Value::as_str)
             == Some("value")
     };
@@ -840,7 +840,7 @@ fn compile(
         row.children.iter().any(|c| {
             surface
                 .node(*c)
-                .is_some_and(|c| c.props.get("data-pm-slot").and_then(Value::as_str) == Some(name))
+                .is_some_and(|c| c.props.get("data-gs-slot").and_then(Value::as_str) == Some(name))
         })
     };
     // A row's keyframe mark hangs in the gutter: the mark's own leading
@@ -984,7 +984,7 @@ fn compile(
                         .flatten()
                         .map(f64::from)
                 })?;
-            pm_builtins::virtualization::Window::new(
+            gs_builtins::virtualization::Window::new(
                 count as usize,
                 (
                     range.first()?.as_u64()? as usize,
@@ -1028,7 +1028,7 @@ fn compile(
         pill: meta
             .and_then(|m| m.get("pill"))
             .and_then(Value::as_str)
-            .and_then(pm_shell::pill::Role::named),
+            .and_then(gs_shell::pill::Role::named),
         turn: meta.and_then(|m| m.get("turn")).and_then(Value::as_bool),
         disclose: meta
             .and_then(|m| m.get("disclose"))
@@ -1100,16 +1100,16 @@ fn compile(
             .map(|layer| SharedString::from(layer.to_owned())),
         timeline_switch: header_id.and_then(|semantic| {
             let (switch, rest) = [
-                ("timeline:threeD:", pm_panel_timeline::LayerSwitch::ThreeD),
-                ("timeline:visibility:", pm_panel_timeline::LayerSwitch::Visible),
-                ("timeline:lock:", pm_panel_timeline::LayerSwitch::Locked),
-                ("timeline:solo:", pm_panel_timeline::LayerSwitch::Solo),
-                ("timeline:shy:", pm_panel_timeline::LayerSwitch::Shy),
+                ("timeline:threeD:", gs_panel_timeline::LayerSwitch::ThreeD),
+                ("timeline:visibility:", gs_panel_timeline::LayerSwitch::Visible),
+                ("timeline:lock:", gs_panel_timeline::LayerSwitch::Locked),
+                ("timeline:solo:", gs_panel_timeline::LayerSwitch::Solo),
+                ("timeline:shy:", gs_panel_timeline::LayerSwitch::Shy),
             ]
             .into_iter()
             .find_map(|(prefix, sw)| semantic.strip_prefix(prefix).map(|rest| (sw, rest)))?;
-            let pm_panel_timeline::RowId::Layer(layer) =
-                pm_panel_timeline::v4::parse_row(rest).ok()?
+            let gs_panel_timeline::RowId::Layer(layer) =
+                gs_panel_timeline::v4::parse_row(rest).ok()?
             else {
                 return None;
             };
@@ -1122,8 +1122,8 @@ fn compile(
             let layer = if let Some(drag) = m.get("timelineLayerDrag") {
                 drag.get("layer")?.as_str()?.to_owned()
             } else {
-                match pm_panel_timeline::v4::parse_row(m.get("nativeRow")?.as_str()?).ok()? {
-                    pm_panel_timeline::RowId::Layer(id) => id,
+                match gs_panel_timeline::v4::parse_row(m.get("nativeRow")?.as_str()?).ok()? {
+                    gs_panel_timeline::RowId::Layer(id) => id,
                     _ => return None,
                 }
             };
@@ -1222,7 +1222,7 @@ fn compile(
             // units give way when any value and unit would not fit (the row names it).
             .filter(|u| {
                 let Some(slot) = node.parent.and_then(|p| surface.node(p)).filter(|slot| {
-                    slot.props.get("data-pm-slot").and_then(Value::as_str) == Some("value")
+                    slot.props.get("data-gs-slot").and_then(Value::as_str) == Some("value")
                 }) else {
                     return true;
                 };
@@ -1293,9 +1293,9 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             color: value.and_then(Value::as_str).and_then(parse_hex),
             keyline: t.colors.separator,
         },
-        Some(Component::ProgressRow) if node.props.get("metadata").and_then(|m|m.get("pmKit")).and_then(|m|m.get("queueProgress")).is_some() => Kit::QueueProgress {
+        Some(Component::ProgressRow) if node.props.get("metadata").and_then(|m|m.get("gsKit")).and_then(|m|m.get("queueProgress")).is_some() => Kit::QueueProgress {
             value: node.props.get("aria-valuenow").and_then(Value::as_f64).unwrap_or(0.).clamp(0.,1.) as f32,
-            ring: node.props["metadata"]["pmKit"]["queueProgress"] == "ring",
+            ring: node.props["metadata"]["gsKit"]["queueProgress"] == "ring",
         },
         Some(Component::ProgressRow) => Kit::Progress(
             node.props
@@ -1310,7 +1310,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
                 point: anchor.and_then(|a| {
                     Some((a.get("x")?.as_f64()? as f32, a.get("y")?.as_f64()? as f32))
                 }),
-                dismiss: node.props.get("data-pm-dismiss-outside") == Some(&Value::Bool(true)),
+                dismiss: node.props.get("data-gs-dismiss-outside") == Some(&Value::Bool(true)),
             }
         }
         Some(Component::ViewerGizmo) => match decoration {
@@ -1322,7 +1322,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
                 keyline: g.keyline.value.unwrap_or(t.metrics.border as f64) as f32,
                 round: matches!(
                     g.kind,
-                    pm_surface::kit::GizmoKind::Rotation | pm_surface::kit::GizmoKind::Anchor
+                    gs_surface::kit::GizmoKind::Rotation | gs_surface::kit::GizmoKind::Anchor
                 ),
             },
             _ => Kit::None,
@@ -1336,7 +1336,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
                 }) => node
                     .props
                     .get("metadata")
-                    .and_then(|m| m.get("pmKit").or(Some(m)))
+                    .and_then(|m| m.get("gsKit").or(Some(m)))
                     .and_then(|m| m.get("symbol"))
                     .and_then(Value::as_str)
                     .map(|s| {
@@ -1355,7 +1355,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             let option = |key: &str| {
                 node.props
                     .get("metadata")
-                    .and_then(|m| m.get("pmKit"))
+                    .and_then(|m| m.get("gsKit"))
                     .and_then(|k| k.get(key))
                     .and_then(Value::as_f64)
             };
@@ -1371,7 +1371,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             let master_strip = node
                 .props
                 .get("metadata")
-                .and_then(|m| m.get("pmKit"))
+                .and_then(|m| m.get("gsKit"))
                 .and_then(|k| k.get("masterBinding"))
                 .and_then(Value::as_str)
                 .zip(option("master"))
@@ -1397,7 +1397,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             let option = |key: &str| {
                 node.props
                     .get("metadata")
-                    .and_then(|m| m.get("pmKit"))
+                    .and_then(|m| m.get("gsKit"))
                     .and_then(|k| k.get(key))
             };
             let number =
@@ -1432,7 +1432,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             channel: node
                 .props
                 .get("metadata")
-                .and_then(|m| m.get("pmKit"))
+                .and_then(|m| m.get("gsKit"))
                 .and_then(|k| k.get("channel"))
                 .and_then(Value::as_u64)
                 .unwrap_or(0)
@@ -1452,7 +1452,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
                 preview: node
                     .props
                     .get("metadata")
-                    .and_then(|m| m.get("pmKit"))
+                    .and_then(|m| m.get("gsKit"))
                     .and_then(|m| m.get("preview"))
                     .and_then(|v| serde_json::from_value::<[f64; 4]>(v.clone()).ok())
                     .filter(|c| c.iter().all(|v| v.is_finite())),
@@ -1463,7 +1463,7 @@ fn kit(node: &Node, component: Option<Component>, panel: &Panel, table: &TokenTa
             always_show: node
                 .props
                 .get("metadata")
-                .and_then(|metadata| metadata.get("pmKit"))
+                .and_then(|metadata| metadata.get("gsKit"))
                 .and_then(|kit| kit.get("alwaysShowChevron"))
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
@@ -1523,7 +1523,7 @@ fn tracks(text: &str) -> Option<u16> {
     let count = text.split_whitespace().count();
     (count > 0).then_some(count as u16)
 }
-fn apply(mut e: StyleRefinement, style: &pm_surface::Props, table: &TokenTable) -> Compiled {
+fn apply(mut e: StyleRefinement, style: &gs_surface::Props, table: &TokenTable) -> Compiled {
     if style.get("display").and_then(Value::as_str) == Some("flex")
         && !style.contains_key("flexDirection")
     {
@@ -1808,7 +1808,7 @@ mod tests {
     fn agent_popup_titles_show_the_published_display_then_the_selected_option() {
         let mut node = Node {
             id: 1, r#type: "button".into(), parent: None, children: vec![],
-            props: json!({"value":"opus","options":[{"v":"opus","label":"Opus 5.5 (1M context)"}],"metadata":{"pmKit":{"display":"Opus 5.5"}}}).as_object().unwrap().clone(),
+            props: json!({"value":"opus","options":[{"v":"opus","label":"Opus 5.5 (1M context)"}],"metadata":{"gsKit":{"display":"Opus 5.5"}}}).as_object().unwrap().clone(),
             text: String::new(), listeners: Default::default(), input: None,
         };
         assert_eq!(popup_title(&node).as_deref(), Some("Opus 5.5"));
@@ -1830,7 +1830,7 @@ mod tests {
             props: json!({
                 "value": "All Types",
                 "options": [{"v": "All Types", "label": "All extension types"}],
-                "metadata": {"pmKit": {"display": "All types"}}
+                "metadata": {"gsKit": {"display": "All types"}}
             })
             .as_object()
             .unwrap()
@@ -1865,7 +1865,7 @@ mod tests {
     }
     #[::core::prelude::v1::test]
     fn tokens_resolve_through_one_flat_table() {
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let table = TokenTable::new(tokens.clone());
         assert_eq!(
             table.number(&json!({"token":"metrics.row"})),
@@ -1879,7 +1879,7 @@ mod tests {
     }
     #[::core::prelude::v1::test]
     fn grid_lengths_and_track_counts_compile() {
-        let table = TokenTable::new(Tokens::new(pm_design::Scheme::Light, Default::default()));
+        let table = TokenTable::new(Tokens::new(gs_design::Scheme::Light, Default::default()));
         assert_eq!(tracks("repeat(3, 1fr)"), Some(3));
         assert_eq!(tracks("80px 1fr"), Some(2));
         let style = json!({"display":"grid","gridTemplateColumns":"repeat(4, 1fr)","position":"absolute","left":3,"opacity":0.5,"lineHeight":1.25,"fontVariantNumeric":"tabular-nums","textOverflow":"ellipsis","borderWidth":1,"overflowY":"auto"});

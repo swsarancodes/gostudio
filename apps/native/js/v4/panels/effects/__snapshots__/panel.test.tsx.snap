@@ -226,7 +226,7 @@ exports[`Effects spec state: empty has a validated op-tree and native accessibil
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -337,7 +337,7 @@ exports[`Effects spec state: empty has a validated op-tree and native accessibil
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": true,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -404,13 +404,13 @@ exports[`Effects spec state: empty has a validated op-tree and native accessibil
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": true,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -493,7 +493,7 @@ exports[`Effects spec state: empty has a validated op-tree and native accessibil
         "attr": {
           "symbol": "wand.and.rays",
         },
-        "data-pm-component": "empty-state",
+        "data-gs-component": "empty-state",
         "label": "No Effects",
         "role": "group",
         "style": {
@@ -1186,7 +1186,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -1309,7 +1309,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -1445,7 +1445,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -1662,7 +1662,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -1921,7 +1921,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -1988,13 +1988,13 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -2125,7 +2125,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -2203,7 +2203,7 @@ exports[`Effects spec state: loading-N-A-synchronous-registry has a validated op
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -2910,7 +2910,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": true,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -3036,7 +3036,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -3156,7 +3156,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
         "attr": {
           "symbol": "plus",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "fxbrowser:add:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Add Gaussian Blur",
@@ -3226,7 +3226,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -3443,7 +3443,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -3702,7 +3702,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -3769,13 +3769,13 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -3906,7 +3906,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -3984,7 +3984,7 @@ exports[`Effects spec state: selected has a validated op-tree and native accessi
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -4691,7 +4691,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -4817,7 +4817,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -4937,7 +4937,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
         "attr": {
           "symbol": "plus",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "fxbrowser:add:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Add Gaussian Blur",
@@ -5007,7 +5007,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -5224,7 +5224,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -5483,7 +5483,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -5550,13 +5550,13 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -5687,7 +5687,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -5765,7 +5765,7 @@ exports[`Effects spec state: hover has a validated op-tree and native accessibil
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -6472,7 +6472,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -6595,7 +6595,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -6715,7 +6715,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
         "attr": {
           "symbol": "plus",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "fxbrowser:add:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Add Gaussian Blur",
@@ -6785,7 +6785,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -7002,7 +7002,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -7261,7 +7261,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -7328,13 +7328,13 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -7465,7 +7465,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -7543,7 +7543,7 @@ exports[`Effects spec state: focus has a validated op-tree and native accessibil
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -8247,7 +8247,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": true,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -8373,7 +8373,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -8493,7 +8493,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
         "attr": {
           "symbol": "plus",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "id": "fxbrowser:add:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Add Gaussian Blur",
@@ -8563,7 +8563,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -8780,7 +8780,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -9039,7 +9039,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -9106,13 +9106,13 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -9243,7 +9243,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -9321,7 +9321,7 @@ exports[`Effects spec state: disabled has a validated op-tree and native accessi
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -9852,7 +9852,7 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -9975,7 +9975,7 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -10179,7 +10179,7 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -10246,13 +10246,13 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -10372,7 +10372,7 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -10450,7 +10450,7 @@ exports[`Effects spec state: error has a validated op-tree and native accessibil
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -11144,7 +11144,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -11267,7 +11267,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -11403,7 +11403,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -11620,7 +11620,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -11879,7 +11879,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -11946,13 +11946,13 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -12083,7 +12083,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -12161,7 +12161,7 @@ exports[`Effects spec state: drag-source-model-payload-native-image-pending has 
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -12855,7 +12855,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -12978,7 +12978,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -13114,7 +13114,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -13331,7 +13331,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -13590,7 +13590,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -13657,13 +13657,13 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -13794,7 +13794,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -13872,7 +13872,7 @@ exports[`Effects spec state: drop-N-A-panel-does-not-accept has a validated op-t
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -14579,7 +14579,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -14702,7 +14702,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -14838,7 +14838,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -15055,7 +15055,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "parent": 8,
       "props": {
         "aria-selected": true,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -15297,7 +15297,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
         "attr": {
           "symbol": "plus",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": false,
         "id": "fxbrowser:add:item:group%3AStylize:glow",
         "label": "Add Glow",
@@ -15371,7 +15371,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -15438,13 +15438,13 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -15575,7 +15575,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -15653,7 +15653,7 @@ exports[`Effects spec state: multi-select-N-A-single-ID has a validated op-tree 
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -15860,7 +15860,7 @@ exports[`Effects spec state: no-search-results has a validated op-tree and nativ
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -15971,7 +15971,7 @@ exports[`Effects spec state: no-search-results has a validated op-tree and nativ
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -16038,13 +16038,13 @@ exports[`Effects spec state: no-search-results has a validated op-tree and nativ
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -16335,7 +16335,7 @@ exports[`Effects spec state: empty-scope has a validated op-tree and native acce
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -16446,7 +16446,7 @@ exports[`Effects spec state: empty-scope has a validated op-tree and native acce
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -16513,13 +16513,13 @@ exports[`Effects spec state: empty-scope has a validated op-tree and native acce
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, Empty",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": false,
@@ -17069,7 +17069,7 @@ exports[`Effects spec state: search-match has a validated op-tree and native acc
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -17180,7 +17180,7 @@ exports[`Effects spec state: search-match has a validated op-tree and native acc
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -17247,13 +17247,13 @@ exports[`Effects spec state: search-match has a validated op-tree and native acc
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -17381,7 +17381,7 @@ exports[`Effects spec state: search-match has a validated op-tree and native acc
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -17470,7 +17470,7 @@ exports[`Effects spec state: search-match has a validated op-tree and native acc
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:search:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -18041,7 +18041,7 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:recent-flat:blur",
         "label": "Gaussian Blur, effect, Blur & Sharpen",
         "metadata": {
@@ -18122,7 +18122,7 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -18342,7 +18342,7 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -18409,13 +18409,13 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, Recent",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": false,
@@ -18553,7 +18553,7 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -18642,7 +18642,7 @@ exports[`Effects spec state: recent-flat has a validated op-tree and native acce
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:recent-flat:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -19242,7 +19242,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Stylize",
         "label": "Stylize, 1 effects, expanded",
         "preventDefault": {
@@ -19364,7 +19364,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -19484,7 +19484,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3AStylize:glow",
         "label": "Glow, effect, Stylize",
         "metadata": {
@@ -19753,7 +19753,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -19820,13 +19820,13 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -19956,7 +19956,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -20034,7 +20034,7 @@ exports[`Effects spec state: collapsed has a validated op-tree and native access
       "props": {
         "aria-expanded": false,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, collapsed",
         "preventDefault": {
@@ -20571,7 +20571,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:blur",
         "label": "Gaussian Blur, preset, Blur & Sharpen",
         "metadata": {
@@ -20657,7 +20657,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
         "attr": {
           "symbol": "square.stack",
         },
-        "data-pm-component": "toolbar-item",
+        "data-gs-component": "toolbar-item",
         "disabled": true,
         "label": "Animation preset",
         "style": {
@@ -20716,7 +20716,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -20907,7 +20907,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -20974,13 +20974,13 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -21100,7 +21100,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -21178,7 +21178,7 @@ exports[`Effects spec state: preset-supplied-by-model has a validated op-tree an
       "props": {
         "aria-expanded": true,
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:group:Blur%20%26%20Sharpen",
         "label": "Blur & Sharpen, 1 effects, expanded",
         "preventDefault": {
@@ -22111,7 +22111,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-29998",
         "label": "Effect 29998, effect, Blur & Sharpen",
         "metadata": {
@@ -22195,7 +22195,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "listeners": {},
       "parent": 1,
       "props": {
-        "data-pm-slot": "header",
+        "data-gs-slot": "header",
         "role": "heading",
         "style": {
           "alignItems": "center",
@@ -22381,7 +22381,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-29999",
         "label": "Effect 29999, effect, Blur & Sharpen",
         "metadata": {
@@ -22626,7 +22626,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-30000",
         "label": "Effect 30000, effect, Blur & Sharpen",
         "metadata": {
@@ -22892,7 +22892,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-30001",
         "label": "Effect 30001, effect, Blur & Sharpen",
         "metadata": {
@@ -23068,7 +23068,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
         },
         "binding": "local:effects:search",
         "control": "text",
-        "data-pm-component": "text-field",
+        "data-gs-component": "text-field",
         "disabled": false,
         "id": "fxbrowser:search",
         "label": "Search effects",
@@ -23216,7 +23216,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-30002",
         "label": "Effect 30002, effect, Blur & Sharpen",
         "metadata": {
@@ -23380,13 +23380,13 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "props": {
         "binding": "local:effects:scope",
         "control": "select",
-        "data-pm-component": "pop-up-button",
-        "data-pm-variant": "quiet",
+        "data-gs-component": "pop-up-button",
+        "data-gs-variant": "quiet",
         "disabled": false,
         "id": "fxbrowser:scope",
         "label": "Category, All",
         "metadata": {
-          "pmKit": {
+          "gsKit": {
             "menu": [
               {
                 "checked": true,
@@ -23552,7 +23552,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       },
       "parent": 7,
       "props": {
-        "data-pm-component": "tree",
+        "data-gs-component": "tree",
         "id": "fxbrowser:list",
         "label": "Effects",
         "metadata": {
@@ -23641,7 +23641,7 @@ exports[`Effects spec state: 60k-rows has a validated op-tree and native accessi
       "parent": 8,
       "props": {
         "aria-selected": false,
-        "data-pm-component": "tree-item",
+        "data-gs-component": "tree-item",
         "id": "fxbrowser:row:item:group%3ABlur%2520%2526%2520Sharpen:fx-29997",
         "label": "Effect 29997, effect, Blur & Sharpen",
         "metadata": {

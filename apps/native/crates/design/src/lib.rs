@@ -1,9 +1,9 @@
-//! Powermove Native's only styling source. Theme translation targets these semantic names.
+//! goStudio Native's only styling source. Theme translation targets these semantic names.
 //!
 //! The system these values encode is `docs/native/design/language.md`; the
 //! generated table in `docs/native/design/tokens.md` is checked against this file
 //! by `tests/spec.rs`. Change a value here, then regenerate the table with
-//! `PM_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p pm-design`.
+//! `GS_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p gs-design`.
 //!
 //! One ink per appearance and a handful of OKLCH roles make every colour
 //! ([`Colors::of`]); sizes come from one spacing scale and one radius scale
@@ -407,7 +407,7 @@ pub struct Metrics {
     pub color_picker_plane_width: f32,
     pub color_picker_plane_height: f32,
     pub color_picker_track: f32,
-    /// Corner of floating popovers drawn by Powermove (the agent popover).
+    /// Corner of floating popovers drawn by goStudio (the agent popover).
     pub popover_radius: f32,
     pub sheet_width: f32,
     pub agent_width: f32,
@@ -760,7 +760,7 @@ impl Colors {
     ///
     /// Dark is warm stone (hue about 55°, chroma under 0.01): the grounds step
     /// up in lightness toward the viewer's surround, so elevation is tonal.
-    /// Light is a cool paper (hue 286°). The accent is Powermove orange; it
+    /// Light is a cool paper (hue 286°). The accent is goStudio orange; it
     /// marks one action or one state per view and is never a selected fill.
     pub fn of(scheme: Scheme) -> Self {
         let dark = scheme == Scheme::Dark;
@@ -808,15 +808,15 @@ impl Colors {
             faint: 0,
             raised: 0,
             accent: if dark {
-                // A step under v1's #FF6B1A so a white label on it clears 3:1.
-                oklch(0.685, 0.2, 42.5)
+                // goML orange (#FF8700) stepped down so a white label on it clears 3:1.
+                oklch(0.68, 0.17, 56.)
             } else {
-                oklch(0.656, 0.2, 40.5)
+                oklch(0.65, 0.17, 56.)
             },
             selected_text: 0xffffff,
             selected_fill,
-            timeline_selected: mix(panel, if dark { 0xff6b1a } else { 0xf0580a }, 0.18),
-            timeline_selected_hover: mix(panel, if dark { 0xff6b1a } else { 0xf0580a }, 0.24),
+            timeline_selected: mix(panel, if dark { 0xff8700 } else { 0xda6d00 }, 0.18),
+            timeline_selected_hover: mix(panel, if dark { 0xff8700 } else { 0xda6d00 }, 0.24),
             fill: 0,
             fill_strong: 0,
             hairline: 0,
@@ -825,13 +825,13 @@ impl Colors {
             selected_danger: if dark { 0xff8a80 } else { 0xa82319 },
             focus: mix(panel, ink, if dark { 0.58 } else { 0.5 }),
             accent_text: if dark {
-                oklch(0.753, 0.16, 47.)
+                oklch(0.76, 0.15, 58.)
             } else {
-                oklch(0.527, 0.1735, 37.8)
+                oklch(0.53, 0.13, 52.)
             },
             accent_wash: mix(
                 panel,
-                if dark { 0xff6b1a } else { 0xf0580a },
+                if dark { 0xff8700 } else { 0xda6d00 },
                 if dark { 0.16 } else { 0.1 },
             ),
             verified: if dark { 0x0a84ff } else { 0x007aff },
@@ -894,7 +894,7 @@ pub const MONO_FONT: &str = "SF Mono";
 /// AppKit text editors use this as the fallback for SF Mono.
 pub const CODE_FONT: &str = "Menlo";
 
-/// A theme patch named a field pm-design does not have, or gave it an unusable value.
+/// A theme patch named a field gs-design does not have, or gave it an unusable value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PatchError(pub String);
 

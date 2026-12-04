@@ -1,4 +1,4 @@
-import { useState } from "powermove-v4/hooks";
+import { useState } from "gostudio-v4/hooks";
 // DESIGN-TODO(opus): neutral behavior fixture; category/search/list composition
 // and focus interactions await design review. Labels come from synthetic data.
 export interface EffectItem {
@@ -50,7 +50,7 @@ export function browseEffects(
           })),
   };
 }
-/** Requests are test-only. No PM globals, private services or direct document writes. */
+/** Requests are test-only. No GS globals, private services or direct document writes. */
 export function EffectsBrowser(props: {
   items: EffectItem[];
   category: string;

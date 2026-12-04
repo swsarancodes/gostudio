@@ -33,9 +33,9 @@ pub mod layout;
 mod macos;
 /// The tokens that do not change with the appearance (sizes, text steps,
 /// ink steps, fixed art colours): readable on any thread, without AppKit.
-pub fn scale() -> &'static pm_design::Tokens {
-    static SCALE: std::sync::OnceLock<pm_design::Tokens> = std::sync::OnceLock::new();
-    SCALE.get_or_init(|| pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()))
+pub fn scale() -> &'static gs_design::Tokens {
+    static SCALE: std::sync::OnceLock<gs_design::Tokens> = std::sync::OnceLock::new();
+    SCALE.get_or_init(|| gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()))
 }
 pub mod menu;
 pub mod menu_input;
@@ -110,7 +110,7 @@ mod utility_capture_tests;
 // Keep pure model and headless dock regressions available under `cargo test --lib`.
 // The standalone native-window harnesses are intentionally separate.
 #[cfg(test)]
-extern crate self as pm_shell;
+extern crate self as gs_shell;
 #[cfg(test)]
 #[path = "../tests/models.rs"]
 mod regression_models;

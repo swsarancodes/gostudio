@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Alternate two fixed private projects in one native app process.
-Run under nice -n 10 flock /tmp/pm-build.lock; records RSS and Metal separately.
+Run under nice -n 10 flock /tmp/gs-build.lock; records RSS and Metal separately.
 """
 import argparse, importlib.util, json, os, pathlib, queue, shutil, subprocess, threading, time
 
@@ -29,10 +29,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
         raise RuntimeError('Use a new empty evidence directory')
-    copies = [out/'a.pmv', out/'b.pmv']
+    copies = [out/'a.gsv', out/'b.gsv']
     for source, target in zip([args.a,args.b],copies):
         shutil.copyfile(source,target)
-    env = dict(os.environ, PM_PERF_GATE='1', PM_NATIVE_STUDIO_TIER='live')
+    env = dict(os.environ, GS_PERF_GATE='1', GS_NATIVE_STUDIO_TIER='live')
     if args.library_dir:
         env['DYLD_LIBRARY_PATH'] = str(args.library_dir.resolve())
     stdout = (out/'stdout.log').open('w'); stderr = (out/'stderr.log').open('w')
@@ -41,7 +41,7 @@ def main():
     def read():
         for line in process.stdout:
             stdout.write(line); stdout.flush()
-            if line.startswith('PM_PERF '): replies.put(json.loads(line[8:]))
+            if line.startswith('GS_PERF '): replies.put(json.loads(line[8:]))
     reader = threading.Thread(target=read,daemon=True); reader.start()
     def command(op, **fields):
         process.stdin.write(json.dumps(dict(op=op,**fields))+'\n'); process.stdin.flush()
@@ -58,7 +58,7 @@ def main():
             if not status.get('opening') and status.get('viewer_id') != old and (frame.get('display_host_s') or 0) > request['accepted_host_s'] and frame.get('gpu_ok'):
                 break
             if time.monotonic() > deadline: raise RuntimeError('Project did not present: '+json.dumps(status))
-            if pathlib.Path('/tmp/pm-shots/USER_ACTIVE').exists(): raise RuntimeError('USER_ACTIVE')
+            if pathlib.Path('/tmp/gs-shots/USER_ACTIVE').exists(): raise RuntimeError('USER_ACTIVE')
             time.sleep(.1)
         time.sleep(1.5)
         return command('status')

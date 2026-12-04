@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { Section, NumField, TextField } from "powermove-v4/ui";
+import { Section, NumField, TextField } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   await e.render(

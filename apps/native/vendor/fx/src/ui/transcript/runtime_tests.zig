@@ -16853,7 +16853,7 @@ test "rewrite publication keeps the frozen prefix when a finished turn holds a h
     _ = try transcript_store.appendSemanticNoticeAtomic(&runtime, alloc, .{
         .topic = "model call",
         .tone = .neutral,
-        .body = "12:00:01 PM · model",
+        .body = "12:00:01 GS · model",
         .visibility = .full_only,
     });
     _ = try runtime.appendTurnSummaryEntry(alloc, .{ .turn_duration_ms = 1200 });

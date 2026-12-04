@@ -36,10 +36,10 @@ class CorpusSafety(unittest.TestCase):
         import sys
         with tempfile.TemporaryDirectory() as directory:
             base=Path(directory)
-            worker,helper=base/'worker',base/'pm-glsl-compiler'
+            worker,helper=base/'worker',base/'gs-glsl-compiler'
             helper.write_text('#!/usr/bin/env python3\nprint("synthetic compiler")\n')
             # Mimic a worker's export child inheriting the compiler environment.
-            child='import os,subprocess;subprocess.run([os.environ["POWERMOVE_GLSL_COMPILER"]],check=True)'
+            child='import os,subprocess;subprocess.run([os.environ["GOSTUDIO_GLSL_COMPILER"]],check=True)'
             worker.write_text('#!/usr/bin/env python3\nimport subprocess,sys\nsubprocess.run([sys.executable,"-c",'+repr(child)+'],check=True)\n')
             worker.chmod(0o700)
             helper.chmod(0o700)
@@ -184,7 +184,7 @@ class CorpusSafety(unittest.TestCase):
             base = Path(directory)
             source, target = base/'source', base/'snapshot'
             source.mkdir()
-            placeholder = source/'synthetic.pmv'
+            placeholder = source/'synthetic.gsv'
             args = SimpleNamespace(profile=source, projects_only=True, projects=[source], extra_files=None,
                 resume_snapshot=False, resume_results=False, report=base/'report.json',
                 retain_for_debug=False, batch_gib=1.5, only_ids=None, binary=base/'worker', compiler=base/'helper', timeout=5)

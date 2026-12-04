@@ -1,4 +1,4 @@
-use pm_acceptance::{
+use gs_acceptance::{
     catalog::Catalog,
     main_reference::{self, REFERENCE},
     runner::{Filter, Status},
@@ -142,7 +142,7 @@ fn active_reference_reports_actual_main_failures_and_keeps_compatibility_separat
         .collect::<Vec<_>>();
     assert_eq!(grouped.len(), blocked.len());
     assert_eq!(grouped.into_iter().collect::<BTreeSet<_>>(), blocked);
-    let rows = pm_acceptance::catalog::csv_rows(&r.blockers_csv()).unwrap();
+    let rows = gs_acceptance::catalog::csv_rows(&r.blockers_csv()).unwrap();
     assert_eq!(
         rows.iter()
             .skip(1)
@@ -165,11 +165,11 @@ fn active_reference_reports_actual_main_failures_and_keeps_compatibility_separat
         Status::BlockedBy
     );
     assert_eq!(
-        pm_acceptance::catalog::csv_rows(&r.e2e_csv()).unwrap(),
-        pm_acceptance::catalog::csv_rows(include_str!("../data/e2e-map.csv")).unwrap()
+        gs_acceptance::catalog::csv_rows(&r.e2e_csv()).unwrap(),
+        gs_acceptance::catalog::csv_rows(include_str!("../data/e2e-map.csv")).unwrap()
     );
     let expected_failures =
-        pm_acceptance::catalog::csv_rows(include_str!("../data/failures.csv")).unwrap();
+        gs_acceptance::catalog::csv_rows(include_str!("../data/failures.csv")).unwrap();
     let failure_ids = expected_failures
         .iter()
         .skip(1)
@@ -183,7 +183,7 @@ fn active_reference_reports_actual_main_failures_and_keeps_compatibility_separat
             .map(|c| c.id.as_str())
             .collect::<BTreeSet<_>>()
     );
-    let tracked = pm_acceptance::catalog::csv_rows(include_str!("../data/e2e-map.csv")).unwrap();
+    let tracked = gs_acceptance::catalog::csv_rows(include_str!("../data/e2e-map.csv")).unwrap();
     assert_eq!(tracked.len(), 398);
     for spec in &r.specs {
         assert!(tracked.iter().skip(1).any(|row| row[0] == spec.file));
@@ -215,7 +215,7 @@ fn main_filtered_pass_blocker_and_invalid_filters_are_distinct() {
 }
 #[test]
 fn cli_defaults_to_main_and_requires_explicit_legacy_selection() {
-    let binary = env!("CARGO_BIN_EXE_pm-acceptance");
+    let binary = env!("CARGO_BIN_EXE_gs-acceptance");
     let output = std::process::Command::new(binary)
         .args(["--case", "MAIN.MCP.project_memory.catalog", "--strict"])
         .output()
@@ -232,7 +232,7 @@ fn cli_defaults_to_main_and_requires_explicit_legacy_selection() {
 
 #[test]
 fn preexisting_id_consumers_still_run_with_explicit_compatibility_metadata() {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_pm-acceptance"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_gs-acceptance"))
         .args(["--case", "W071.fractional-rate"])
         .output()
         .unwrap();
@@ -255,7 +255,7 @@ fn old_ui_gates_stay_historical_while_required_legacy_inputs_gate_strict_mode() 
         None,
     )
     .unwrap();
-    let legacy = pm_acceptance::runner::run(
+    let legacy = gs_acceptance::runner::run(
         &catalog,
         &Filter {
             workflow: None,
@@ -270,7 +270,7 @@ fn old_ui_gates_stay_historical_while_required_legacy_inputs_gate_strict_mode() 
         0,
         "superseded UI gate must not restore the tag parity target"
     );
-    let legacy = pm_acceptance::runner::run(
+    let legacy = gs_acceptance::runner::run(
         &catalog,
         &Filter {
             workflow: None,
@@ -489,7 +489,7 @@ fn studio_overlays_preserve_all_main_operations_and_unrelated_contracts() {
         {
             let source = include_bytes!("../../mcp/fixtures/extension-session-native-catalog.json");
             assert_eq!(
-                pm_model::hash::sha256_hex(source),
+                gs_model::hash::sha256_hex(source),
                 "7d2bca96086ef06bc0807fb55e0fddfe79d295e66cd2f6f9772686d4519b1b06"
             );
             let overlay: serde_json::Value = serde_json::from_slice(source).unwrap();
@@ -506,8 +506,8 @@ fn studio_overlays_preserve_all_main_operations_and_unrelated_contracts() {
         } else if tool["name"] == "validate_effect" {
             let viewer = include_bytes!("../../mcp/fixtures/viewer-handles-native-catalog.json");
             assert_eq!(
-                pm_model::hash::sha256_hex(viewer),
-                "8a91a83136fe5583fdc864670e713f0233d1cf9025cc7a50357c0f58b68d6293"
+                gs_model::hash::sha256_hex(viewer),
+                "b4ffd2ac38dd450189d14a9f50c52030de7fa262dd5c92521bdbb5854cffa9d2"
             );
             let viewer: serde_json::Value = serde_json::from_slice(viewer).unwrap();
             assert_eq!(actual, &viewer["tools"][0]);

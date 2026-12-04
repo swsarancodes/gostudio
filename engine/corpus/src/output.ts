@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { encodePng } from './png';
 
-export const FLOAT_FORMAT = 'powermove-corpus-rgba32f';
+export const FLOAT_FORMAT = 'gostudio-corpus-rgba32f';
 
 export interface FileRecord { file: string; bytes: number; sha256: string }
 

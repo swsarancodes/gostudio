@@ -32,7 +32,7 @@ test("control read models follow authoritative publications and release subscrip
     ":root{--synthetic:1}",
   ]);
   try {
-    expect(project).toBe(realm.PM.proj);
+    expect(project).toBe(realm.GS.proj);
     const next = host.publication();
     next.document.name = "Synthetic replacement";
     next.selection = { layers: ["synthetic-layer"], keys: [], chan: null };
@@ -43,7 +43,7 @@ test("control read models follow authoritative publications and release subscrip
     expect(h.shim.document.head.querySelector("style")).not.toBeNull();
     connection.dispose();
     const previous = updates;
-    realm.PM.bus.emit("project:changed");
+    realm.GS.bus.emit("project:changed");
     expect(updates).toBe(previous);
     expect(h.shim.document.head.querySelector("style")).toBeNull();
   } finally {

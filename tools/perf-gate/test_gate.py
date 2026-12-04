@@ -261,7 +261,7 @@ class GateTests(unittest.TestCase):
 
     def test_diagnostic_exceptions_never_allow_locked_disk_power_or_build_failures(self):
         conditions = {'blockers': ['One-minute load is not below 12',
-            'Other Powermove/Electron instances are active; leave them untouched']}
+            'Other goStudio/Electron instances are active; leave them untouched']}
         self.assertEqual(driver.execution_blockers(conditions, True), [])
         self.assertEqual(driver.execution_blockers(conditions, False), conditions['blockers'])
         for reason in ['Mac session is locked', 'Less than 8 GiB free',
@@ -317,7 +317,7 @@ class GateTests(unittest.TestCase):
                 def action(op, **kwargs):
                     if op == 'open':
                         path=Path(kwargs['path']); paths.append(path)
-                        path.write_text('PMV4 mutated disposable app copy')
+                        path.write_text('GSV4 mutated disposable app copy')
                     return {'ms':1,'cache_hit':True}
                 app.action.side_effect = action
                 def request(op):

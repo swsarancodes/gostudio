@@ -2,7 +2,7 @@
 
 Status: **partial implementation; not application cutover or visual acceptance**.
 The supported chrome uses the existing UI-kit entry directly, as ui-kit.md permits
-until the compiler/export owner reconciles `powermove/ui`. No new component,
+until the compiler/export owner reconciles `gostudio/ui`. No new component,
 visual token, display string, shortcut registry, document store or compatibility
 provider is introduced. All visual output remains provisional until design review.
 The shared owner decisions (266 pt layer column, agent popover/pin, Effects,
@@ -22,7 +22,7 @@ Source: `docs/native/design/panels/viewer-chrome.md`, shared `panels/README.md`,
 | §4 Interactions                                 | Every zoom/resolution menu choice dispatches once to the existing Rust model; source Back and Open callbacks; real kernel ack path tested; native pop-up adapter normalizes Fit/Actual/action sentinels | Native NSMenu and gesture/drag/drop/tool/text routing; no new JS keymap or guessed gesture classifier                                                                                                |
 | §5 Keyboard/focus                               | Accepted-tree Tab order: Back (source), zoom, resolution, canvas; no hidden pop-up stops with no project or in Focus/FullScreen                                                                         | Application arbitration of all w1-keymap bindings; Escape drag/text/source/deselect order; system focus rings, Focus overlay focus restoration                                                       |
 | §6 VoiceOver                                    | Real AccessKit group/button/ComboBox roles, canvas value, labels and focus order asserted in light/dark                                                                                                 | Layer custom rotor, AXLayoutItem/custom nudge actions, source slider/time semantics, complete real-window AX graft                                                                                   |
-| §7 Appearance                                   | Existing pm-design references only, no literal visual measurements/colours/type/radii/motion; validator checks both schemes                                                                             | Token and recipe gaps below; native accessibility setting changes and design review                                                                                                                    |
+| §7 Appearance                                   | Existing gs-design references only, no literal visual measurements/colours/type/radii/motion; validator checks both schemes                                                                             | Token and recipe gaps below; native accessibility setting changes and design review                                                                                                                    |
 | §8 Copy                                         | Implemented empty, source-leading, zoom and resolution copy is exact; no new visible strings; continuous adaptive scale is never mislabelled Half/Quarter                                               | Auto subtitle, banners, recovery, locked-layer tooltip and source transport await their APIs                                                                                                         |
 | §9 Don't                                        | No viewer title, new guide/grid/safe-area toggles, custom AppKit control copies or animated menu zoom; no old consumers removed                                                                         | Visual compliance of native renderer requires macOS proof                                                                                                                                            |
 
@@ -35,7 +35,7 @@ the model documentation still records the kernel's quadratic selection guard.
 
 `mountViewer` creates a v4 surface and `ViewerService`, subscribes to project
 channel `viewer.chrome`, and renders validated `{model, host}` observations.
-`model` is produced by `pm_panel_viewerchrome::v4::Session::publish` on a native
+`model` is produced by `gs_panel_viewerchrome::v4::Session::publish` on a native
 worker using one coherent model and approved viewport. `host` contains observed
 presentation, renderer resource/status, source epoch/time/duration and interaction
 facts, as declared in `contract.ts`. Resource strings are generation-scoped host
@@ -55,7 +55,7 @@ The owning application's `KernelData` must register that channel and command.
 Create one Rust `Session` per panel/realm generation. Publish `{model:null,host}`
 when there is no project; opening a document creates a fresh host generation.
 Commands must authenticate that same generation/project, decode the args to
-`pm_model::Value`, read the current model, call `Session::drive`, then
+`gs_model::Value`, read the current model, call `Session::drive`, then
 `Controller::submit`. Preserve the pending actor ack and all Throw/folding/
 durability notices. An enqueued media/transport request is not execution success.
 The adapter introduces no JavaScript dependency in the production model crate.
@@ -98,7 +98,7 @@ provided diagnostic callback with no lane-authored user copy.
 3. Add viewer/frame/gizmo recipes, approved geometry/token references and a real
    generation-scoped engine image lease slot. Drawing cannot be implemented by
    pretending `metadata` is a native canvas API. Preserve the last good GPU frame
-   across reload/zoom/failure in pm-engine-service/shell.
+   across reload/zoom/failure in gs-engine-service/shell.
 4. Add dark-scheme-over-image ViewerOverlay/FloatingBar/banner/transport recipes,
    source slider/Play semantics, symbol support, Reduce Transparency fallback and
    token-based reveal/dismiss timers. The docked bar hides in Focus/FullScreen;
@@ -120,7 +120,7 @@ reviews/na-cloud-p-viewer.md
 (design lead); D2, D3 and D5 are implemented on `feat/na-design-fix-p-viewer`.
 The list below is kept for history.
 
-- **D1 — Token names:** provide pm-design names for the spec's viewer-only
+- **D1 — Token names:** provide gs-design names for the spec's viewer-only
   geometry/keylines/opacity/checkerboard, fixed-width/inset expressions and overlay
   reveal/dismiss durations. Correct light `colors.viewer` to the spec's neutral
   value in the design-owned crate. Existing tokens currently differ; this lane
@@ -156,9 +156,9 @@ The list below is kept for history.
 From `apps/native` using the repository's Rust toolchain and installed Bun:
 
 ```sh
-cargo test --locked -p pm-panel-viewerchrome
-cargo clippy --locked -p pm-panel-viewerchrome --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-panel-viewerchrome -- --check
+cargo test --locked -p gs-panel-viewerchrome
+cargo clippy --locked -p gs-panel-viewerchrome --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-panel-viewerchrome -- --check
 cd js/v4
 bun install --frozen-lockfile
 bun test
@@ -168,9 +168,9 @@ bun run typecheck
 bun run build
 ```
 
-Panel tests automatically build the **owned** `pm-panel-viewerchrome` wire
+Panel tests automatically build the **owned** `gs-panel-viewerchrome` wire
 examples with `cargo build --locked`, replay actual six-op batches through
-pm-surface, validate tokens and inspect the real AccessKit projection. No
+gs-surface, validate tokens and inspect the real AccessKit projection. No
 spike/test binary environment variable, ffmpeg build, user profile, screen,
 AppKit or Metal is required. Helpers resolve paths from their own module URLs.
 The data roundtrip invokes a synthetic real kernel actor, waits on its actual
@@ -201,11 +201,11 @@ Post-merge commands and results:
 
 ```sh
 # apps/native
-cargo test --locked -p pm-panel-viewerchrome -p pm-surface
+cargo test --locked -p gs-panel-viewerchrome -p gs-surface
 # 61 viewer-model tests (53 existing + 8 adapter), 95 surface tests;
 # 156 passed, 0 failed, 0 ignored.
-cargo clippy --locked -p pm-panel-viewerchrome --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-panel-viewerchrome -- --check
+cargo clippy --locked -p gs-panel-viewerchrome --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-panel-viewerchrome -- --check
 # Both pass.
 
 # apps/native/js/v4

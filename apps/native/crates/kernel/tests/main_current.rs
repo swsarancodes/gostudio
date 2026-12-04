@@ -7,16 +7,16 @@
 //! linked and owned media, and main's own undo history.
 mod common;
 use common::TempDir;
-use pm_kernel::commands::layers::LayerPatch;
-use pm_kernel::{DocumentStore, LayerCommand, OpenOptions, Origin, open_project};
-use pm_model::container::{ReadOptions, read_container};
-use pm_model::json::{Value, to_canonical_string};
+use gs_kernel::commands::layers::LayerPatch;
+use gs_kernel::{DocumentStore, LayerCommand, OpenOptions, Origin, open_project};
+use gs_model::container::{ReadOptions, read_container};
+use gs_model::json::{Value, to_canonical_string};
 use std::path::{Path, PathBuf};
 
-const FIXTURE: &str = "tests/fixtures/main-current/current.pmv";
+const FIXTURE: &str = "tests/fixtures/main-current/current.gsv";
 
 fn fixture(dir: &TempDir) -> PathBuf {
-    let path = dir.path("current.pmv");
+    let path = dir.path("current.gsv");
     std::fs::copy(common::crate_dir().join(FIXTURE), &path).unwrap();
     path
 }
@@ -166,7 +166,7 @@ fn main_saved_project_opens_and_an_untouched_save_keeps_every_document_value() {
         assert!(text.contains(needle), "fixture lacks {needle}");
     }
 
-    let output = dir.path("saved.pmv");
+    let output = dir.path("saved.gsv");
     save_as(&mut store, &output);
     let saved = document(&output);
     let opened = as_opened(&original);
@@ -213,7 +213,7 @@ fn an_edit_with_undo_and_redo_saves_and_reopens_changing_only_the_edited_field()
             Origin::Interface,
         )
         .unwrap();
-    let edited = dir.path("edited.pmv");
+    let edited = dir.path("edited.gsv");
     save_as(&mut store, &edited);
     let after = document(&edited);
     let mut changed = vec![];
@@ -248,7 +248,7 @@ fn an_edit_with_undo_and_redo_saves_and_reopens_changing_only_the_edited_field()
     // Reopen the V2 save: Undo returns main's exact project; Redo the edit.
     let mut reopened = DocumentStore::open(open_project(&edited, OpenOptions::default()).unwrap());
     reopened.undo().unwrap();
-    let undone = dir.path("undone.pmv");
+    let undone = dir.path("undone.gsv");
     save_as(&mut reopened, &undone);
     let back = document(&undone);
     let mut changed = vec![];
@@ -267,7 +267,7 @@ fn an_edit_with_undo_and_redo_saves_and_reopens_changing_only_the_edited_field()
         "Undo after reopen left {unexpected:?}"
     );
     reopened.redo().unwrap();
-    let redone = dir.path("redone.pmv");
+    let redone = dir.path("redone.gsv");
     save_as(&mut reopened, &redone);
     assert_eq!(
         to_canonical_string(
@@ -318,7 +318,7 @@ fn current_main_opens_v2_saves_and_undoes_the_v2_edit() {
     let dir = TempDir::new("main-current-reverse");
     let input = fixture(&dir);
     let mut store = DocumentStore::open(open_project(&input, OpenOptions::default()).unwrap());
-    let untouched = dir.path("untouched.pmv");
+    let untouched = dir.path("untouched.gsv");
     save_as(&mut store, &untouched);
     let id = store
         .layers()
@@ -339,7 +339,7 @@ fn current_main_opens_v2_saves_and_undoes_the_v2_edit() {
             Origin::Interface,
         )
         .unwrap();
-    let edited = dir.path("edited.pmv");
+    let edited = dir.path("edited.gsv");
     save_as(&mut store, &edited);
     let mut replay = DocumentStore::open(open_project(&input, OpenOptions::default()).unwrap());
     replay.redo().unwrap();
@@ -350,9 +350,9 @@ fn current_main_opens_v2_saves_and_undoes_the_v2_edit() {
         replay.redo().unwrap();
     }
     replay.undo().unwrap();
-    let replayed = dir.path("history.pmv");
+    let replayed = dir.path("history.gsv");
     save_as(&mut replay, &replayed);
-    let bun = std::env::var_os("PM_TEST_BUN").unwrap_or_else(|| "bun".into());
+    let bun = std::env::var_os("GS_TEST_BUN").unwrap_or_else(|| "bun".into());
     let result = std::process::Command::new(bun)
         .arg(common::crate_dir().join("tests/main_current/reopen.mjs"))
         .args([&input, &untouched, &edited, &replayed])

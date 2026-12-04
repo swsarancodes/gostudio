@@ -1,5 +1,5 @@
 {
-  "name": "pm-native-s1-js-probes",
+  "name": "gs-native-s1-js-probes",
   "private": true,
   "type": "module",
   "scripts": {"bundle": "node bundle.mjs"},

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import time
 
-scenario = os.environ["PM_TEST_SCENARIO"]
+scenario = os.environ["GS_TEST_SCENARIO"]
 
 def emit(value):
     print(json.dumps(value), flush=True)
@@ -63,8 +63,8 @@ for line in sys.stdin:
         else:
             assert params["approvalPolicy"] == "on-request"
             assert params["approvalsReviewer"] == "user"
-            assert params["config"]["default_permissions"] == "powermove"
-            assert params["permissions"] == "powermove" and "sandbox" not in params
+            assert params["config"]["default_permissions"] == "gostudio"
+            assert params["permissions"] == "gostudio" and "sandbox" not in params
         respond(request, {"thread": {"id": "thread"}})
     elif method == "turn/start":
         assert "Keep the original brief" in params["input"][0]["text"]

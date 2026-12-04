@@ -1,9 +1,9 @@
 use base64::Engine;
-use pm_recorder::{
+use gs_recorder::{
     Affine, Canvas, Cap, Direction, FillRule, Gradient, GradientKind, ImageData, Join, Paint,
     Pattern, Point, Rect, Repetition, Source, TextAlign, TextBaseline, TextProvider, Vec2,
 };
-use pm_runtime_v8::*;
+use gs_runtime_v8::*;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -102,7 +102,7 @@ pub struct NativeHost {
     /// Values for extensions' declared `vars`, staged by the owner for a
     /// load it is about to ask of the realm, by single-use token.
     vars: Mutex<Vec<(String, Value)>>,
-    /// The capture (`renderFrameTo`, `PM.Export.snapshot`) the realm waits for.
+    /// The capture (`renderFrameTo`, `GS.Export.snapshot`) the realm waits for.
     capture: Mutex<Option<Capture>>,
     /// While a capture runs, override asks for this realm come here: the
     /// waiting realm answers them inline (the capture draws its own project).
@@ -132,7 +132,7 @@ fn premultiply(straight: &[u8]) -> Vec<u8> {
     }
     out
 }
-pub(crate) fn host_error(error: pm_recorder::Error) -> Error {
+pub(crate) fn host_error(error: gs_recorder::Error) -> Error {
     Error::Host(format!("recorder: {error}"))
 }
 fn num(args: &[Value], index: usize) -> Result<f64> {
@@ -372,7 +372,7 @@ impl NativeHost {
         });
         let content = match &spec["content"] {
             Value::Object(_) => Some(
-                pm_model::json::parse(&spec["content"].to_string())
+                gs_model::json::parse(&spec["content"].to_string())
                     .map_err(|_| Error::Invalid("raster layer object"))?,
             ),
             _ => None,
@@ -486,7 +486,7 @@ impl NativeHost {
     pub fn set_frames(&self, frames: Option<crate::FrameRenderer>) {
         *self.frames.lock().unwrap() = frames;
     }
-    /// `render.renderFrameTo(time, width, height)` and `PM.Export.snapshot(time,
+    /// `render.renderFrameTo(time, width, height)` and `GS.Export.snapshot(time,
     /// maxWidth)`: an engine render of the open composition. The frame becomes a
     /// recorder canvas (pixels the extension can read) or a JPEG data URL.
     fn render_query(&self, method: &str, args: &Value, budget: &HostBudget) -> Result<Value> {
@@ -531,7 +531,7 @@ impl NativeHost {
         *self.nested.lock().unwrap() = Some(tx.clone());
         let published = self.kernel.lock().unwrap().capture_publication();
         std::thread::Builder::new()
-            .name("pm-compat-capture".into())
+            .name("gs-compat-capture".into())
             .spawn(move || {
                 let stop = || stopped.load(std::sync::atomic::Ordering::Acquire);
                 let png = renderer(&crate::FrameRequest {
@@ -655,7 +655,7 @@ impl NativeHost {
         &self.transport
     }
     /// Reply form of an external closure a native undo asked this realm to run.
-    pub fn continuation(&self, continuation: &pm_kernel::Continuation) -> Result<Value> {
+    pub fn continuation(&self, continuation: &gs_kernel::Continuation) -> Result<Value> {
         self.kernel.lock().unwrap().continuation(continuation)
     }
     pub fn handle_name(&self, handle: u64) -> Option<String> {
@@ -687,7 +687,7 @@ impl NativeHost {
     pub fn take_dom_batches(&self) -> Vec<Value> {
         std::mem::take(&mut self.state.lock().unwrap().dom)
     }
-    pub fn canvas_frames(&self) -> Result<Vec<pm_compat_host::CanvasFrame>> {
+    pub fn canvas_frames(&self) -> Result<Vec<gs_compat_host::CanvasFrame>> {
         self.changed_canvas_frames(&BTreeMap::new())
     }
     /// Bound canvases whose version differs from `known`. Pixels are read under
@@ -696,7 +696,7 @@ impl NativeHost {
     pub fn changed_canvas_frames(
         &self,
         known: &BTreeMap<(u64, String), u64>,
-    ) -> Result<Vec<pm_compat_host::CanvasFrame>> {
+    ) -> Result<Vec<gs_compat_host::CanvasFrame>> {
         let mut state = self.state.lock().unwrap();
         let bindings = state.bindings.clone();
         let sequence = state.dom_sequence;
@@ -708,7 +708,7 @@ impl NativeHost {
         for (node, id) in bindings {
             if let Some(image) = state.images.get(&id) {
                 if known.get(&(node, id.clone())) != Some(&1) {
-                    images.push(pm_compat_host::CanvasFrame {
+                    images.push(gs_compat_host::CanvasFrame {
                         generation: 1,
                         node,
                         dom_sequence: sequence,
@@ -746,7 +746,7 @@ impl NativeHost {
                     Some(source) => (source.key.version, encode_png(&source.pixels)?),
                     None => (version, Vec::new()),
                 };
-                Ok(pm_compat_host::CanvasFrame {
+                Ok(gs_compat_host::CanvasFrame {
                     generation: 1,
                     node,
                     dom_sequence: sequence,
@@ -866,7 +866,7 @@ impl NativeHost {
                 }
                 let number = id[id.find('-').map_or(0, |i| i + 1)..].parse().unwrap_or(0);
                 let source = Source {
-                    key: pm_recorder::SourceKey {
+                    key: gs_recorder::SourceKey {
                         id: number,
                         version,
                     },

@@ -589,7 +589,7 @@ export class RemoteDOM {
       cancelAnimationFrame: options.cancelAnimationFrame ?? (() => {}),
       MutationObserver: Observer,
       FormData: RemoteFormData,
-      navigator: { userAgent: 'Powermove Native Remote DOM' },
+      navigator: { userAgent: 'goStudio Native Remote DOM' },
       KeyboardEvent: RemoteEvent,
       MouseEvent: RemoteEvent,
       PointerEvent: RemoteEvent,

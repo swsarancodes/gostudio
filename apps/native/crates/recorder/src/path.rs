@@ -1,6 +1,6 @@
 use crate::{Error, Result};
 use kurbo::{Affine, BezPath, ParamCurveNearest, PathEl, Point, Shape, Vec2};
-use pm_vector::canvas::CanvasPath;
+use gs_vector::canvas::CanvasPath;
 
 /// Current default path in device space. Path construction captures the CTM;
 /// save/restore does not save this object (HTML drawing state model).

@@ -46,7 +46,7 @@ A linked SVG group can store its retained media ID in the existing
 
 ## Native commands
 
-Use `pm_kernel::commands::vector::VectorCommand` inside the existing transaction
+Use `gs_kernel::commands::vector::VectorCommand` inside the existing transaction
 registry. `MaskCommand::AddPath` creates a shape or mask path, then
 `VectorCommand::EditPath` edits it. The first click can put both commands in
 one transaction. Use `VectorCommand::SetStyle` with `VectorStylePatch` for
@@ -85,7 +85,7 @@ Style, animator, and follow-path fields that can hold keys use these addresses.
 | `followPath.progress`, `followPath.orient` | Follow animation and tangent orientation |
 
 
-## MCP and Aero
+## MCP and goStudio Agent
 
 Send an `edit_vector` operation to `apply_commands` with `target`, `action`,
 optional `time` (composition seconds), and the applicable `pathId`,

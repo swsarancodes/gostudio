@@ -24,8 +24,8 @@
 //!   0.005 at the worst pixel, 0.0006 on average (measured 0.0032, 0.00031);
 //! - scopes: at most 1 pixel in 200 counted in a different level than the
 //!   same scope of the PNG (measured 1 in 575 at worst, the waveform).
-use pm_engine_service::{jobs::*, *};
-use pm_protocol::{
+use gs_engine_service::{jobs::*, *};
+use gs_protocol::{
     clock::{SeekMode, TransportCommand as C},
     color::{OutputColor, Precision, QuickTimeTag},
     common::{FrameRate, PlaybackRate, SessionId, Size, TICKS_PER_SECOND, TickRange, Ticks},
@@ -52,7 +52,7 @@ fn clip_luma(n: usize) -> [u8; 4] {
 }
 
 fn ffmpeg_bin() -> PathBuf {
-    PathBuf::from(std::env::var_os("PM_FFMPEG_DIR").expect("source engine/env.sh before this test"))
+    PathBuf::from(std::env::var_os("GS_FFMPEG_DIR").expect("source engine/env.sh before this test"))
         .join("bin/ffmpeg")
 }
 
@@ -159,7 +159,7 @@ fn look() -> String {
     text
 }
 
-fn project() -> pm_model::Value {
+fn project() -> gs_model::Value {
     let solid = |id: &str, color: &str, w: u32, h: u32, x: f64, y: f64, opacity: f64| {
         layer(
             id,
@@ -205,7 +205,7 @@ fn project() -> pm_model::Value {
         },
         "comps": {}
     });
-    pm_model::json::parse(&value.to_string()).unwrap()
+    gs_model::json::parse(&value.to_string()).unwrap()
 }
 
 fn ffmpeg(args: &[&str], input: &Path, output: &Path) -> Vec<u8> {
@@ -250,7 +250,7 @@ fn export_sized(
     let settings = ExportSettings {
         format,
         alpha,
-        quality: pm_protocol::priority::QualityTier::High,
+        quality: gs_protocol::priority::QualityTier::High,
         size: Size::new(width, height),
         frame_rate: FrameRate::new(30, 1),
         range: TickRange {
@@ -278,7 +278,7 @@ fn export_sized(
         destination.to_owned(),
     )
     .unwrap();
-    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_pm-engine-service")), request)
+    let status = ExportHandle::start(Path::new(env!("CARGO_BIN_EXE_gs-engine-service")), request)
         .unwrap()
         .wait()
         .unwrap();
@@ -287,13 +287,13 @@ fn export_sized(
 
 /// The viewer's linear Display P3 pixels as display-encoded Rec.709.
 fn encoded_rec709(pixels: &[[f64; 3]]) -> Vec<[f64; 3]> {
-    use pm_protocol::color::{Primaries, Transfer};
-    let to_709 = pm_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt709).unwrap();
+    use gs_protocol::color::{Primaries, Transfer};
+    let to_709 = gs_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt709).unwrap();
     pixels
         .iter()
         .map(|p| {
-            pm_color::primaries::apply(&to_709, *p)
-                .map(|v| pm_color::transfer::from_linear(Transfer::DisplayE, v).unwrap())
+            gs_color::primaries::apply(&to_709, *p)
+                .map(|v| gs_color::transfer::from_linear(Transfer::DisplayE, v).unwrap())
         })
         .collect()
 }
@@ -343,13 +343,13 @@ fn a_graded_frame_is_the_same_in_the_viewer_the_cache_the_scopes_and_the_export(
     let dir = tempfile::tempdir().unwrap();
     let cube = dir.path().join("Look.cube");
     std::fs::write(&cube, look()).unwrap();
-    let snapshot = pm_kernel::document::DocumentStore::new_untitled(project()).snapshot();
+    let snapshot = gs_kernel::document::DocumentStore::new_untitled(project()).snapshot();
     let mut media = MediaCatalog::default();
     media.originals.insert("look".into(), cube);
     media
         .originals
         .insert("clip".into(), mistagged_clip(dir.path()));
-    let exe = Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     let at = Ticks::new(AT).unwrap();
 
     // The exported files.
@@ -435,7 +435,7 @@ fn a_graded_frame_is_the_same_in_the_viewer_the_cache_the_scopes_and_the_export(
     );
 
     // The viewer, paused then playing, at full quality.
-    let service = EngineService::start(pm_gpu::Gpu::new("grade-pipeline").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("grade-pipeline").unwrap()).unwrap();
     let disk = service.render_cache();
     let frames = dir.path().join("frames");
     disk.set_storage(Some((frames.clone(), 1 << 30))).unwrap();
@@ -452,7 +452,7 @@ fn a_graded_frame_is_the_same_in_the_viewer_the_cache_the_scopes_and_the_export(
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(3 * TICKS_PER_SECOND),
             audio: false,
         })
@@ -467,7 +467,7 @@ fn a_graded_frame_is_the_same_in_the_viewer_the_cache_the_scopes_and_the_export(
     wait(&viewer, "the playhead three frames in", |f| f.time == at);
     // The scopes count the frames drawn from here on: all at the playhead.
     let (taps, counted) = async_channel::bounded(1);
-    let config = pm_render::scopes::ScopeConfig::PANEL;
+    let config = gs_render::scopes::ScopeConfig::PANEL;
     viewer.scopes(Some((config, taps))).unwrap();
     viewer.capture_next().unwrap();
     let paused = wait(&viewer, "a paused frame", |f| {
@@ -491,11 +491,11 @@ fn a_graded_frame_is_the_same_in_the_viewer_the_cache_the_scopes_and_the_export(
             }
         }
     };
-    let reference = pm_color::scopes::compute(
+    let reference = gs_color::scopes::compute(
         &exported,
         W as usize,
         H as usize,
-        pm_color::scopes::ScopeConfig {
+        gs_color::scopes::ScopeConfig {
             columns: config.columns as usize,
             levels: config.levels as usize,
             vector_bins: config.vector_bins as usize,
@@ -688,7 +688,7 @@ fn a_corrected_range_is_read_the_same_in_the_viewer_and_the_export() {
     media
         .originals
         .insert("clip".into(), mistagged_clip(dir.path()));
-    let service = EngineService::start(pm_gpu::Gpu::new("range-pipeline").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("range-pipeline").unwrap()).unwrap();
     let at = Ticks::new(AT).unwrap();
     let (w, h) = CLIP;
     for (case, (interpret, full)) in [
@@ -706,8 +706,8 @@ fn a_corrected_range_is_read_the_same_in_the_viewer_and_the_export() {
             "assets": {"clip": clip_asset(interpret.clone())},
             "comps": {}
         });
-        let snapshot = pm_kernel::document::DocumentStore::new_untitled(
-            pm_model::json::parse(&value.to_string()).unwrap(),
+        let snapshot = gs_kernel::document::DocumentStore::new_untitled(
+            gs_model::json::parse(&value.to_string()).unwrap(),
         )
         .snapshot();
         let expected: Vec<f64> = clip_luma(CLIP_FRAME)
@@ -776,7 +776,7 @@ fn a_corrected_range_is_read_the_same_in_the_viewer_and_the_export() {
                     crop: None,
                 },
                 layer: None,
-                rate: pm_time::Rate::FPS_30,
+                rate: gs_time::Rate::FPS_30,
                 end: Some(3 * TICKS_PER_SECOND),
                 audio: false,
             })
@@ -856,7 +856,7 @@ fn v1_project(clip: &Path) -> Value {
 fn still_frame(
     engine: &mut Headless,
     snapshot: &Snapshot,
-    media: pm_export::render::MediaPaths,
+    media: gs_export::render::MediaPaths,
 ) -> Vec<[f64; 3]> {
     let (w, h) = V1;
     let scene = Scene {
@@ -883,11 +883,11 @@ fn still_frame(
 }
 
 /// A v1 project reads its video the same whether it is opened from the v1
-/// library or from a `.pmv` file it was saved to: both carry the v1 video
+/// library or from a `.gsv` file it was saved to: both carry the v1 video
 /// reading (`videoColor`), so a Save As and reopen never changes the picture.
 #[test]
 fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
-    use pm_kernel::{
+    use gs_kernel::{
         Kernel, KernelConfig,
         persistence::{DiskFormat, encode_disk_value},
         session::{SessionSource, ShellCall, ShellReply},
@@ -897,7 +897,7 @@ fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
     let store = dir.path().join("store");
     std::fs::create_dir(&store).unwrap();
     let slot = json!({"v": "1.2.0", "proj": v1_project(&clip)});
-    let slot = pm_model::json::parse(&slot.to_string()).unwrap();
+    let slot = gs_model::json::parse(&slot.to_string()).unwrap();
     std::fs::write(
         store.join("project.P.json"),
         encode_disk_value(&slot, DiskFormat::V1_2).unwrap(),
@@ -940,7 +940,7 @@ fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
         },
     );
     let from_library = k.project("P").unwrap().store().snapshot();
-    let file = dir.path().join("Saved.pmv");
+    let file = dir.path().join("Saved.gsv");
     k.shell(ShellCall::SaveAs {
         session: session.clone(),
         path: file.clone(),
@@ -961,7 +961,7 @@ fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
     let (worst, _) = difference(&library, &reopened);
     assert!(worst < 1e-6, "library against the saved file: {worst:e}");
     let marker = |s: &Snapshot| {
-        let doc = pm_model::canonical::realize_project(s.document.to_value().unwrap());
+        let doc = gs_model::canonical::realize_project(s.document.to_value().unwrap());
         doc.get("assets")
             .and_then(|a| a.get("clip"))
             .and_then(|c| c.get("videoColor"))
@@ -979,8 +979,8 @@ fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
     );
 
     // The reading that would have been shown natively is another picture.
-    let native = pm_kernel::document::DocumentStore::new_untitled(
-        pm_model::json::parse(
+    let native = gs_kernel::document::DocumentStore::new_untitled(
+        gs_model::json::parse(
             &{
                 let mut p = v1_project(&clip);
                 p["assets"]["clip"]["timing"] = json!(2);
@@ -1002,15 +1002,15 @@ fn a_v1_project_reads_its_video_the_same_from_the_library_and_from_its_file() {
 /// A proxy really made from `original` by the app's generator (ProRes Proxy
 /// at full size).
 fn proxy_of(dir: &Path, original: &Path) -> PathBuf {
-    use pm_protocol::priority::{ProxyFormat, ProxySize};
-    let codecs = PathBuf::from(std::env::var_os("PM_FFMPEG_DIR").unwrap()).join("bin");
-    let store = pm_proxy::ProxyStore::open(dir.join("proxies")).unwrap();
+    use gs_protocol::priority::{ProxyFormat, ProxySize};
+    let codecs = PathBuf::from(std::env::var_os("GS_FFMPEG_DIR").unwrap()).join("bin");
+    let store = gs_proxy::ProxyStore::open(dir.join("proxies")).unwrap();
     let cancel = std::sync::atomic::AtomicBool::new(false);
     let hash = blake3::hash(&std::fs::read(original).unwrap())
         .to_hex()
         .to_string();
-    pm_proxy::generate_with_disk_probe(
-        pm_proxy::GenerationRequest {
+    gs_proxy::generate_with_disk_probe(
+        gs_proxy::GenerationRequest {
             source: original,
             source_hash: &hash,
             format: ProxyFormat::ProResProxy,
@@ -1018,41 +1018,41 @@ fn proxy_of(dir: &Path, original: &Path) -> PathBuf {
             ffmpeg: &codecs.join("ffmpeg"),
             ffprobe: &codecs.join("ffprobe"),
             store: &store,
-            control: pm_proxy::GenerationControl {
+            control: gs_proxy::GenerationControl {
                 cancel: &cancel,
                 pause: &|| false,
                 on_pause: &|_| {},
                 on_progress: &|_| {},
             },
         },
-        &|_: &Path| -> pm_proxy::Result<(u64, u64)> { Ok((40 << 30, 100 << 30)) },
+        &|_: &Path| -> gs_proxy::Result<(u64, u64)> { Ok((40 << 30, 100 << 30)) },
     )
     .unwrap()
     .stored
     .path
 }
 
-/// A clip read as in Powermove 1 (`videoColor: "electron"`, the asset of a
+/// A clip read as in goStudio 1 (`videoColor: "electron"`, the asset of a
 /// loaded v1 project) shows one picture everywhere: the paused viewer, a
 /// playing frame, the frame the disk render cache stores, the clip drawn
 /// from its generated proxy (Proxy Preferred/Only) and the exported 16-bit
 /// PNG. Measured on 2026-11-13 (debug, Metal): see the eprintln lines.
 #[test]
-fn a_clip_read_as_in_powermove_1_is_the_same_in_the_viewer_the_cache_the_proxy_and_the_export() {
+fn a_clip_read_as_in_gostudio_1_is_the_same_in_the_viewer_the_cache_the_proxy_and_the_export() {
     let dir = tempfile::tempdir().unwrap();
     let clip = untagged_hd_clip(dir.path());
     let mut project = v1_project(&clip);
     project["assets"]["clip"]["videoColor"] = json!("electron");
     project["requiresEngine"] = json!("native");
-    let snapshot = pm_kernel::document::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let snapshot = gs_kernel::document::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot();
     let mut media = MediaCatalog::default();
     media.originals.insert("clip".into(), clip.clone());
     let (w, h) = V1;
     let at = Ticks::new(AT).unwrap();
-    let exe = Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
 
     let png = dir.path().join("v1.png");
     export_sized(
@@ -1083,8 +1083,8 @@ fn a_clip_read_as_in_powermove_1_is_the_same_in_the_viewer_the_cache_the_proxy_a
             .unwrap()
             .remove("videoColor");
         p["assets"]["clip"]["timing"] = json!(2);
-        pm_kernel::document::DocumentStore::new_untitled(
-            pm_model::json::parse(&p.to_string()).unwrap(),
+        gs_kernel::document::DocumentStore::new_untitled(
+            gs_model::json::parse(&p.to_string()).unwrap(),
         )
         .snapshot()
     };
@@ -1099,7 +1099,7 @@ fn a_clip_read_as_in_powermove_1_is_the_same_in_the_viewer_the_cache_the_proxy_a
             .collect()
     };
     // The paused viewer.
-    let service = EngineService::start(pm_gpu::Gpu::new("v1-reading").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("v1-reading").unwrap()).unwrap();
     let disk = service.render_cache();
     disk.set_storage(Some((dir.path().join("frames"), 1 << 30)))
         .unwrap();
@@ -1117,7 +1117,7 @@ fn a_clip_read_as_in_powermove_1_is_the_same_in_the_viewer_the_cache_the_proxy_a
             media: media.clone(),
             output,
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(3 * TICKS_PER_SECOND),
             audio: false,
         })
@@ -1242,8 +1242,8 @@ fn the_output_scopes_count_what_the_export_writes() {
         "requiresEngine": "native",
         "layers": [grade], "assets": {}, "comps": {}
     });
-    let snapshot = pm_kernel::document::DocumentStore::new_untitled(
-        pm_model::json::parse(&value.to_string()).unwrap(),
+    let snapshot = gs_kernel::document::DocumentStore::new_untitled(
+        gs_model::json::parse(&value.to_string()).unwrap(),
     )
     .snapshot();
     let media = MediaCatalog::default();
@@ -1275,7 +1275,7 @@ fn the_output_scopes_count_what_the_export_writes() {
         "the grade puts light above white: {white} pixels at white"
     );
 
-    let service = EngineService::start(pm_gpu::Gpu::new("scope-output").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("scope-output").unwrap()).unwrap();
     let viewer = service
         .viewer(ViewerConfig {
             composition: snapshot.open_comp().unwrap(),
@@ -1289,7 +1289,7 @@ fn the_output_scopes_count_what_the_export_writes() {
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(3 * TICKS_PER_SECOND),
             audio: false,
         })
@@ -1303,11 +1303,11 @@ fn the_output_scopes_count_what_the_export_writes() {
         })
         .unwrap();
     wait(&viewer, "the playhead", |f| f.time == at);
-    let read = |stage: pm_render::scopes::ScopeStage| {
+    let read = |stage: gs_render::scopes::ScopeStage| {
         let (taps, counted) = async_channel::bounded(1);
-        let config = pm_render::scopes::ScopeConfig {
+        let config = gs_render::scopes::ScopeConfig {
             stage,
-            ..pm_render::scopes::ScopeConfig::PANEL
+            ..gs_render::scopes::ScopeConfig::PANEL
         };
         viewer.scopes(Some((config, taps))).unwrap();
         viewer.capture_next().unwrap();
@@ -1325,16 +1325,16 @@ fn the_output_scopes_count_what_the_export_writes() {
             std::thread::sleep(Duration::from_millis(5));
         }
         viewer.scopes(None).unwrap();
-        let frame: pm_render::scopes::ScopeFrame = latest.unwrap();
+        let frame: gs_render::scopes::ScopeFrame = latest.unwrap();
         assert_eq!(frame.pixels, u64::from(W * H), "a full-size frame");
         frame
     };
-    let config = pm_render::scopes::ScopeConfig::PANEL;
-    let reference = pm_color::scopes::compute(
+    let config = gs_render::scopes::ScopeConfig::PANEL;
+    let reference = gs_color::scopes::compute(
         &exported,
         W as usize,
         H as usize,
-        pm_color::scopes::ScopeConfig {
+        gs_color::scopes::ScopeConfig {
             columns: config.columns as usize,
             levels: config.levels as usize,
             vector_bins: config.vector_bins as usize,
@@ -1343,7 +1343,7 @@ fn the_output_scopes_count_what_the_export_writes() {
     )
     .unwrap();
     let pixels = u64::from(W * H);
-    let output = read(pm_render::scopes::ScopeStage::Output);
+    let output = read(gs_render::scopes::ScopeStage::Output);
     assert_eq!((output.over, output.under), (0, 0));
     let luma = moved(
         &output.luma_histogram,
@@ -1364,7 +1364,7 @@ fn the_output_scopes_count_what_the_export_writes() {
             "channel {c}: {channel:.4} {parade:.4}"
         );
     }
-    let picture = read(pm_render::scopes::ScopeStage::Picture);
+    let picture = read(gs_render::scopes::ScopeStage::Picture);
     eprintln!("Picture over: {} of {pixels}", picture.over);
     assert!(
         u64::from(picture.over) > 100,

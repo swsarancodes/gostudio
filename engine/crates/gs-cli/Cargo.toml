@@ -1,0 +1,38 @@
+[package]
+name = "gs-cli"
+description = "Headless binary, parity runner, test sinks (section 22)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "gs-cli"
+path = "src/main.rs"
+# The parity runner measures text with the native font registry, which uses
+# AppKit's font manager and must stay on the main thread.
+test = true
+
+[dependencies]
+gs-audio = { path = "../gs-audio" }
+gs-export = { path = "../gs-export" }
+gs-render = { path = "../gs-render" }
+gs-model = { path = "../gs-model" }
+gs-eval = { path = "../gs-eval" }
+gs-text = { path = "../gs-text", features = ["system"] }
+# The renderer's mirror, run natively for the native/wasm32 identity check
+# and as the production expression engine.
+gs-wasm = { path = "../gs-wasm" }
+gs-protocol = { path = "../gs-protocol" }
+gs-time = { path = "../gs-time" }
+# Direct, for its FFmpeg location (DEP_GS_MEDIA_NATIVE_FFMPEG_LIB in build.rs).
+gs-media = { path = "../gs-media" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = { workspace = true, features = ["std"] }
+png = "0.18"
+libc = "0.2"
+
+[dev-dependencies]
+serde_json.workspace = true

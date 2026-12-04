@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ExtensionRecord } from 'powermove';
+  import type { ExtensionRecord } from 'gostudio';
 
   let {
     record,

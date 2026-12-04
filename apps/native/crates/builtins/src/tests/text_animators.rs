@@ -27,10 +27,10 @@ fn setup() -> KernelActor {
     select_layer(&actor.handle(), "t");
     actor
 }
-fn animators(kernel: &pm_kernel::KernelHandle) -> Vec<Value> {
+fn animators(kernel: &gs_kernel::KernelHandle) -> Vec<Value> {
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let layer = pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, "t").unwrap())
+    let layer = gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, "t").unwrap())
         .unwrap()
         .to_value();
     data::wire(&layer)["d"]["animators"]
@@ -109,7 +109,7 @@ fn properties_adds_a_preset_animator_with_font_sized_channels_and_removes_it() {
     assert_eq!(added["p"]["duration"]["v"], 0.8);
     // `round(size * 0.6)` at the text's size of 40.
     assert_eq!(added["p"]["y"]["v"], 24.);
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -151,7 +151,7 @@ fn properties_adds_a_preset_animator_with_font_sized_channels_and_removes_it() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     assert_eq!(animators(&kernel)[0]["p"]["y"]["v"], 42.);
     for (_, ticket) in panels.publish() {
         finish(ticket.unwrap());
@@ -271,7 +271,7 @@ fn properties_adds_and_removes_animator_properties_and_effect_controls() {
     assert_eq!(animators(&kernel)[0]["p"]["fx.fx1.amount"]["v"], 12.0);
 
     // Inspect rows in Properties snapshot and edit the added effect control channel.
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -307,7 +307,7 @@ fn properties_adds_and_removes_animator_properties_and_effect_controls() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", write_req).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     assert_eq!(animators(&kernel)[0]["p"]["fx.fx1.amount"]["v"], 36.0);
 
     // Remove the Scale X property via the trailing Remove button.
@@ -329,18 +329,18 @@ fn project_media_moves_are_a_plain_kernel_edit_with_undo() {
     let actor = setup();
     let kernel = actor.handle();
     let p = kernel.published("synthetic").unwrap();
-    let catalog = pm_panel_media::Catalog::published(&p).unwrap();
-    let edit = pm_panel_media::Edit::Move {
+    let catalog = gs_panel_media::Catalog::published(&p).unwrap();
+    let edit = gs_panel_media::Edit::Move {
         assets: vec!["a1".into()],
         folders: vec![],
         target: Some("f1".into()),
     };
     let prepared = catalog.prepare(edit.clone()).unwrap();
     let request = models::project_edit_request(edit, &prepared, Caller::native());
-    assert!(matches!(request.call, pm_kernel::Call::Transact { .. }));
+    assert!(matches!(request.call, gs_kernel::Call::Transact { .. }));
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
-    let folder = |kernel: &pm_kernel::KernelHandle| {
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
+    let folder = |kernel: &gs_kernel::KernelHandle| {
         let p = kernel.published("synthetic").unwrap();
         data::wire(&p.snapshot.root().unwrap().to_value())["assets"]["a1"]["folder"].clone()
     };
@@ -348,12 +348,12 @@ fn project_media_moves_are_a_plain_kernel_edit_with_undo() {
     let ack = kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     assert_eq!(folder(&kernel), Value::Null);
 }
 
@@ -384,13 +384,13 @@ fn text_size_control_resizes_each_selected_layer_about_its_anchor() {
         .wait()
         .unwrap()
         .unwrap();
-    let request = |call: pm_kernel::Call| {
+    let request = |call: gs_kernel::Call| {
         let ack = kernel
             .call("synthetic", Request::new(Caller::native(), call))
             .wait()
             .unwrap()
             .unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)), "{ack:?}");
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)), "{ack:?}");
     };
     request(
         SelectionCall::Layers {
@@ -414,8 +414,8 @@ fn text_size_control_resizes_each_selected_layer_about_its_anchor() {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
         ["point", "box"].map(|id| {
-            let loc = pm_kernel::model::find_layer(root, id).unwrap();
-            data::wire(&pm_kernel::model::layer_at(root, &loc).unwrap().to_value())
+            let loc = gs_kernel::model::find_layer(root, id).unwrap();
+            data::wire(&gs_kernel::model::layer_at(root, &loc).unwrap().to_value())
         })
     };
     let applied = || kernel.published("synthetic").unwrap().history.applied;
@@ -435,18 +435,18 @@ fn text_size_control_resizes_each_selected_layer_about_its_anchor() {
             assert_eq!(typed[i]["p"][axis], initial[i]["p"][axis]);
         }
     }
-    request(pm_kernel::HistoryCall::Undo.into());
+    request(gs_kernel::HistoryCall::Undo.into());
     assert_eq!(layers(), initial);
 
     let ack = |pending: Result<
-        pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>,
+        gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>,
     >| {
         let reply = pending.unwrap().wait().unwrap().unwrap().reply;
-        assert!(!matches!(reply, pm_kernel::Reply::Throw(_)), "{reply:?}");
+        assert!(!matches!(reply, gs_kernel::Reply::Throw(_)), "{reply:?}");
         reply
     };
     let begin = || match ack(panels.scrub_begin("inspector", Some("Size"))) {
-        pm_kernel::Reply::Gesture(id) => id,
+        gs_kernel::Reply::Gesture(id) => id,
         other => panic!("no gesture: {other:?}"),
     };
     let step = |gesture, value| {
@@ -470,7 +470,7 @@ fn text_size_control_resizes_each_selected_layer_about_its_anchor() {
     step(gesture, 120.);
     ack(panels.scrub_finish("inspector", gesture, true));
     assert_eq!(applied(), before + 1);
-    request(pm_kernel::HistoryCall::Undo.into());
+    request(gs_kernel::HistoryCall::Undo.into());
     assert_eq!(layers(), initial);
     panels.close();
 }

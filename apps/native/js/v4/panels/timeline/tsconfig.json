@@ -3,8 +3,8 @@
   "compilerOptions": {
     "baseUrl": "../..",
     "paths": {
-      "powermove/ui": ["./src/ui.ts"],
-      "powermove-v4/jsx-runtime": ["./src/jsx-runtime.ts"]
+      "gostudio/ui": ["./src/ui.ts"],
+      "gostudio-v4/jsx-runtime": ["./src/jsx-runtime.ts"]
     }
   },
   "include": ["./**/*.ts", "./**/*.tsx"]

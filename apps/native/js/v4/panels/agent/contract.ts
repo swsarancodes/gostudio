@@ -1,7 +1,7 @@
 import type { Citation } from "./citations";
 import type { Json, EventDetail } from "../../src/protocol";
 
-/** Wire facts emitted by pm-panel-agentpanel/src/v4.rs, not a JS document model. */
+/** Wire facts emitted by gs-panel-agentpanel/src/v4.rs, not a JS document model. */
 export interface Row {
   id: string;
   commandId: string;
@@ -138,13 +138,13 @@ export interface NativeFacts {
   /** The account each agent harness runs on, as the chooser heads its
    * models ("ChatGPT", "OpenAI API key", …). */
   accounts?: Record<string, string>;
-  /** Aero on the Powermove account: its usage monitor's lines (credits,
+  /** goStudio Agent on the goStudio account: its usage monitor's lines (credits,
    * plan, reset day; none until the backend answers), whether the account
    * is on Free, and when its credits are spent, the reset day and the
    * bigger plan. */
-  aero?: {
+  goagent?: {
     usage: [label: string, value: string][];
-    /** Signed in on Free: Aero needs Aerolite (quiet, never a fault). */
+    /** Signed in on Free: goStudio Agent needs goStudio Agent Lite (quiet, never a fault). */
     needsPlan?: boolean;
     /** Running low on credits this period (80%+ warning, 95%+ critical). */
     lowCredits?: {

@@ -1,8 +1,8 @@
 //! The layer list (`model::list_layers`) and the names-only walk
 //! (`model::layer_names`) against the per-layer queries they stand for.
-use pm_kernel::DocumentStore;
-use pm_kernel::model::{LayerLoc, is_locked, layer_names, list_layers};
-use pm_model::json::parse;
+use gs_kernel::DocumentStore;
+use gs_kernel::model::{LayerLoc, is_locked, layer_names, list_layers};
+use gs_model::json::parse;
 
 /// Nested groups, a locked outer group, a group cycle, a dangling group id,
 /// a duplicated group id (the first group with the id is the one followed)

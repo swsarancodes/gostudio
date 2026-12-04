@@ -20,7 +20,7 @@ export function emitter(env: CloudflareBindings, waitUntil?: (promise: Promise<u
       try {
         await fetcher(url, {
           method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(3000),
-          body: JSON.stringify({ api_key: env.POSTHOG_KEY, event, distinct_id: distinctId, timestamp: new Date().toISOString(), properties: { ...properties, $lib: 'powermove-cloud', $process_person_profile: false } }),
+          body: JSON.stringify({ api_key: env.POSTHOG_KEY, event, distinct_id: distinctId, timestamp: new Date().toISOString(), properties: { ...properties, $lib: 'gostudio-cloud', $process_person_profile: false } }),
         });
       } catch { /* best-effort */ }
     })();

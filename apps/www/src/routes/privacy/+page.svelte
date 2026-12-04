@@ -7,9 +7,9 @@
 </script>
 
 <svelte:head>
-  <title>Privacy Policy · Powermove</title>
-  <meta name="description" content="How Powermove handles your data. Short version: your projects stay on your Mac, and your prompts go only to the AI provider you choose." />
-  <link rel="canonical" href="https://trypowermove.com/privacy" />
+  <title>Privacy Policy · goStudio</title>
+  <meta name="description" content="How goStudio handles your data. Short version: your projects stay on your Mac, and your prompts go only to the AI provider you choose." />
+  <link rel="canonical" href="https://gostudio.goml.io/privacy" />
 </svelte:head>
 
 <Header />
@@ -18,14 +18,14 @@
   <h1>Privacy Policy</h1>
   <p class="meta">Last updated {updated}</p>
 
-  <h2>What Powermove processes</h2>
+  <h2>What goStudio processes</h2>
   <p>
-    Powermove opens and edits video projects on your computer. Project files, imported media, renders, and settings are stored locally. We never see them, and there is no Powermove server that receives them.
+    goStudio opens and edits video projects on your computer. Project files, imported media, renders, and settings are stored locally. We never see them, and there is no goStudio server that receives them.
   </p>
 
   <h2>AI providers</h2>
   <p>
-    The agent features are powered by Claude Code, Codex, or an OpenAI-compatible endpoint you configure. When you send a prompt, Powermove transmits that prompt and the files the agent needs to your chosen provider using your own credentials. We do not proxy, store, or log this traffic. How each provider retains and uses that data is governed by their terms:
+    The agent features are powered by Claude Code, Codex, or an OpenAI-compatible endpoint you configure. When you send a prompt, goStudio transmits that prompt and the files the agent needs to your chosen provider using your own credentials. We do not proxy, store, or log this traffic. How each provider retains and uses that data is governed by their terms:
     <a href="https://www.anthropic.com/privacy" target="_blank" rel="noopener">Anthropic</a>,
     <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener">OpenAI</a>.
     If you use a local model, nothing leaves your machine.
@@ -41,11 +41,11 @@
 
   <h2>This website</h2>
   <p>
-    trypowermove.com is a static site served by Cloudflare. We use <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener">Cloudflare Web Analytics</a> to count page views. It sets no cookies and does not track you across sites. Cloudflare may also log requests to operate the network. The download button links to GitHub Releases.
+    gostudio.goml.io is a static site served by Cloudflare. We use <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener">Cloudflare Web Analytics</a> to count page views. It sets no cookies and does not track you across sites. Cloudflare may also log requests to operate the network. The download button links to GitHub Releases.
   </p>
 
   <h2>Children</h2>
-  <p>Powermove is not directed at children under 13, and we do not knowingly collect information from them.</p>
+  <p>goStudio is not directed at children under 13, and we do not knowingly collect information from them.</p>
 
   <h2>Changes</h2>
   <p>
@@ -53,7 +53,7 @@
   </p>
 
   <h2>Contact</h2>
-  <p>Iterative Computer · <a href="mailto:hello@iterative.computer">hello@iterative.computer</a></p>
+  <p>goML · <a href="mailto:hello@goml.io">hello@goml.io</a></p>
 </main>
 
 <Footer />

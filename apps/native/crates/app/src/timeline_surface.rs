@@ -6,10 +6,10 @@
 mod audio;
 use crate::v4_view::{Outline, TimelineOutline};
 use gpui::{prelude::*, *};
-use pm_design::Tokens;
-use pm_engine_service::audio::GainPreview;
-use pm_kernel::{Call, Caller, KernelHandle, Published, QueryMirror, SelectionCall};
-use pm_panel_timeline::{
+use gs_design::Tokens;
+use gs_engine_service::audio::GainPreview;
+use gs_kernel::{Call, Caller, KernelHandle, Published, QueryMirror, SelectionCall};
+use gs_panel_timeline::{
     Context as MenuContext, DragKind, DragSample, EditTool, GraphDisplay, HostEffect,
     KeyMovePreview, MarqueeSession, Modifiers as Mods, Plan, PropertyFacts, RowId, Scrub,
     TimelineClient, TimelineMode, TimelineModel,
@@ -58,8 +58,8 @@ mod panel_id_tests {
     /// The Effects panel the drop targets listen for is a built-in panel.
     #[test]
     fn the_effects_panel_id_is_a_built_in_panel() {
-        assert!(pm_builtins::builtin_panel(super::EFFECTS_PANEL).is_some());
-        assert!(pm_builtins::builtin_panel(pm_builtins::PROJECT_PANEL).is_some());
+        assert!(gs_builtins::builtin_panel(super::EFFECTS_PANEL).is_some());
+        assert!(gs_builtins::builtin_panel(gs_builtins::PROJECT_PANEL).is_some());
     }
 }
 /// How far either side of a cut a dropped transition still goes across it.
@@ -74,7 +74,7 @@ pub struct EffectDrop {
     pub layer: Option<String>,
     /// A transition (`definition` reads `transition:<id>`): the clip edge it
     /// landed on, the nearer half (v1: left half In, right half Out).
-    pub edge: Option<pm_kernel::commands::effects::Edge>,
+    pub edge: Option<gs_kernel::commands::effects::Edge>,
     /// Tracks mode: the clip on the other side of that edge's cut, on the
     /// same track. The transition goes across the cut.
     pub across: Option<String>,
@@ -82,7 +82,7 @@ pub struct EffectDrop {
     pub at: Option<f64>,
 }
 pub trait Delegate: 'static {
-    fn timing_preview(&self, _snapshot: Option<pm_kernel::Snapshot>, _cx: &mut App) {}
+    fn timing_preview(&self, _snapshot: Option<gs_kernel::Snapshot>, _cx: &mut App) {}
     fn audio_gain_preview(&self, _message: GainPreview, _cx: &mut App) {}
     /// Latest output-mix peaks, media tick and playback flag. The timeline
     /// expires paused scrub taps from their media tick.
@@ -164,7 +164,7 @@ pub trait Delegate: 'static {
     }
 }
 /// Receives extension clip decorations, and whether every painter answered.
-pub type PaintDone = Box<dyn FnOnce(pm_panel_timeline::render::Decorations, bool, &mut App)>;
+pub type PaintDone = Box<dyn FnOnce(gs_panel_timeline::render::Decorations, bool, &mut App)>;
 /// Runs with the picked row index once a native menu closes.
 pub type Choose = Box<dyn FnOnce(Option<usize>, &mut App)>;
 #[derive(Clone, Debug)]
@@ -195,12 +195,12 @@ enum Spec {
     /// A key's direction handle in the Value Graph.
     Handle {
         key: String,
-        side: pm_kernel::commands::keyframes::EaseSide,
+        side: gs_kernel::commands::keyframes::EaseSide,
     },
     Property {
         layer: String,
         path: String,
-        motion: pm_surface::kit::NumericMotion,
+        motion: gs_surface::kit::NumericMotion,
     },
     WorkIn,
     WorkOut,
@@ -215,7 +215,7 @@ enum Spec {
     },
     QuickOffsetKeys,
     TextStagger {
-        band: pm_panel_timeline::stagger::Band,
+        band: gs_panel_timeline::stagger::Band,
         end: bool,
     },
 
@@ -300,7 +300,7 @@ enum Job {
     },
     SelectAll(Option<(u64, Option<String>, String)>),
     /// The transition selected on a clip's edge, or none.
-    SelectTransition(Option<(String, pm_panel_timeline::render::Edge)>),
+    SelectTransition(Option<(String, gs_panel_timeline::render::Edge)>),
     SelectKey {
         layer: String,
         channel: String,
@@ -313,9 +313,9 @@ enum Job {
     Finish(bool),
     SwitchBegin {
         label: String,
-        commands: Vec<pm_kernel::Command>,
+        commands: Vec<gs_kernel::Command>,
     },
-    SwitchStep(Vec<pm_kernel::Command>),
+    SwitchStep(Vec<gs_kernel::Command>),
     SwitchFinish(bool),
     Apply(Plan),
     FinishMarquee {
@@ -330,7 +330,7 @@ enum Job {
         frames: Option<i32>,
         shift: bool,
     },
-    PasteKeys(Vec<pm_panel_timeline::ClipboardTrack>, f64),
+    PasteKeys(Vec<gs_panel_timeline::ClipboardTrack>, f64),
     Menu {
         context: MenuContext,
         action: String,
@@ -420,7 +420,7 @@ enum Gesture {
     },
     /// Press-and-drag bulk toggle across a timeline switch column (After Effects style).
     SwitchPaint {
-        switch: pm_panel_timeline::LayerSwitch,
+        switch: gs_panel_timeline::LayerSwitch,
         target: bool,
         applied: BTreeSet<String>,
         last_row: Option<usize>,
@@ -433,12 +433,12 @@ enum Gesture {
         keys: bool,
         work: Option<WorkDragMapping>,
         marker_origin_time: Option<f64>,
-        property_motion: Option<pm_surface::kit::NumericMotion>,
+        property_motion: Option<gs_surface::kit::NumericMotion>,
         property_infinite: crate::infinite_drag::InfiniteDrag,
         quick: Option<(Point<Pixels>, f64, usize)>,
         quick_limits: Vec<(f64, f64)>,
         /// A handle drag: its key's `(layer_from, key_id, side)`.
-        handle: Option<(f64, String, pm_kernel::commands::keyframes::EaseSide)>,
+        handle: Option<(f64, String, gs_kernel::commands::keyframes::EaseSide)>,
     },
     /// A ruler scrub and the frame time it last sought.
     Scrub {
@@ -482,7 +482,7 @@ enum Gesture {
 #[derive(Clone, Debug)]
 struct LayerDrop {
     target: String,
-    mode: pm_panel_timeline::DropMode,
+    mode: gs_panel_timeline::DropMode,
     /// The insertion line (before/after) and its left end (the depth cue).
     line: f64,
     left: f64,
@@ -490,7 +490,7 @@ struct LayerDrop {
     name: String,
 }
 pub struct TimelineSurface {
-    agent_ink: pm_panel_timeline::agent_ink::AgentInk,
+    agent_ink: gs_panel_timeline::agent_ink::AgentInk,
     agent_drag_touch: Option<String>,
     agent_ink_clock: std::time::Instant,
     agent_ink_task: Option<Task<()>>,
@@ -510,7 +510,7 @@ pub struct TimelineSurface {
     viewer_previewing: bool,
     key_preview: Option<Arc<KeyMovePreview>>,
     gain_previewing: Option<u64>,
-    gain_picture: Option<pm_kernel::Snapshot>,
+    gain_picture: Option<gs_kernel::Snapshot>,
     /// Assets this editor's viewer cannot read: their clips show Media
     /// Offline (docs/native/design/media-offline.md).
     offline: Arc<BTreeSet<String>>,
@@ -523,7 +523,7 @@ pub struct TimelineSurface {
     pending_scene: Option<(Built, bool)>,
     pending_scene_fallback: Option<Task<()>>,
     seen_reveal_serial: u64,
-    outline_runtime: std::sync::Weak<pm_builtins::Builtins>,
+    outline_runtime: std::sync::Weak<gs_builtins::Builtins>,
     /// The timeline panel holds the keyboard (the shell says, as it lays
     /// the panel out): selected rows take the accent tint only then.
     focused: bool,
@@ -549,7 +549,7 @@ pub struct TimelineSurface {
     /// Graph element currently hovered under an idle pointer.
     graph_hover: Option<graph_render::GraphHit>,
     /// Graph Bézier handle currently pressed or being dragged.
-    graph_active_handle: Option<(String, pm_kernel::commands::keyframes::EaseSide)>,
+    graph_active_handle: Option<(String, gs_kernel::commands::keyframes::EaseSide)>,
     /// The drag readout's text and where the pointer is (surface points).
     readout: Option<(String, f64, f64)>,
     frame: Option<Arc<Frame>>,
@@ -608,7 +608,7 @@ pub struct TimelineSurface {
     fit_duration: f64,
     gesture: Gesture,
     gesture_view: Option<(Viewed, bool)>,
-    drag_scene: Option<(Arc<Scene>, Arc<pm_panel_timeline::TimelineIndex>)>,
+    drag_scene: Option<(Arc<Scene>, Arc<gs_panel_timeline::TimelineIndex>)>,
     suppress_left_up: bool,
     marquee_selection: Option<Arc<SceneSelection>>,
     cursor: CursorStyle,
@@ -621,7 +621,7 @@ pub struct TimelineSurface {
     /// Extension clip decorations by clip id (`timeline.paint`), and what
     /// they were asked for (painter revision, visible clips) and the request
     /// in flight; `late` is when a request some painter missed was asked.
-    decorations: Arc<pm_panel_timeline::render::Decorations>,
+    decorations: Arc<gs_panel_timeline::render::Decorations>,
     painted: Option<(u64, String)>,
     painting: bool,
     late: Option<std::time::Instant>,
@@ -868,7 +868,7 @@ impl TimelineSurface {
             return;
         };
         let ui = &p.ui_state.timeline;
-        let number = |key: &str| ui.get(key).and_then(pm_model::Value::as_f64);
+        let number = |key: &str| ui.get(key).and_then(gs_model::Value::as_f64);
         if let Some(pps) = number("nativePps").filter(|p| p.is_finite()) {
             self.view.pps = pps.clamp(PPS.0, PPS.1);
             self.fitted = true;
@@ -890,20 +890,20 @@ impl TimelineSurface {
     }
     pub fn agent_presence(
         &mut self,
-        events: Vec<pm_mcp::presence::Presence>,
+        events: Vec<gs_mcp::presence::Presence>,
         cx: &mut Context<Self>,
     ) {
-        use pm_panel_timeline::agent_ink::{Event, Kind};
+        use gs_panel_timeline::agent_ink::{Event, Kind};
         let now = self.agent_ink_clock.elapsed().as_millis() as u64;
         for event in events {
             let kind = match event.kind {
-                pm_mcp::presence::Kind::Focus => Kind::Focus,
-                pm_mcp::presence::Kind::Create => Kind::Create,
-                pm_mcp::presence::Kind::Key => Kind::Key,
-                pm_mcp::presence::Kind::Remove => Kind::Remove,
-                pm_mcp::presence::Kind::Held => Kind::Held,
-                pm_mcp::presence::Kind::Dropped => Kind::Dropped,
-                pm_mcp::presence::Kind::RunEnd => Kind::End,
+                gs_mcp::presence::Kind::Focus => Kind::Focus,
+                gs_mcp::presence::Kind::Create => Kind::Create,
+                gs_mcp::presence::Kind::Key => Kind::Key,
+                gs_mcp::presence::Kind::Remove => Kind::Remove,
+                gs_mcp::presence::Kind::Held => Kind::Held,
+                gs_mcp::presence::Kind::Dropped => Kind::Dropped,
+                gs_mcp::presence::Kind::RunEnd => Kind::End,
                 _ => Kind::Set,
             };
             self.agent_ink.receive(
@@ -958,7 +958,7 @@ impl TimelineSurface {
         serde_json::json!({"frames":self.agent_ink_frames,"paint_p95_ms":if n==0 {0.}else{samples[(n-1)*95/100]},"samples":self.agent_ink_sample_count})
     }
     /// A kernel publication landed: follow it on a worker.
-    pub fn set_outline_runtime(&mut self, runtime: &Arc<pm_builtins::Builtins>) {
+    pub fn set_outline_runtime(&mut self, runtime: &Arc<gs_builtins::Builtins>) {
         self.outline_runtime = Arc::downgrade(runtime);
     }
 
@@ -994,7 +994,7 @@ impl TimelineSurface {
 
     pub(crate) fn palette_select_layer(
         &mut self,
-        published: &pm_kernel::Published,
+        published: &gs_kernel::Published,
         args: &[serde_json::Value],
         cx: &mut Context<Self>,
     ) -> bool {
@@ -1076,7 +1076,7 @@ impl TimelineSurface {
         }
         // The time scale is this surface's own view, not the model's: the
         // keys zoom as the bottom bar's ends do.
-        use pm_panel_timeline::footer::ZOOM_STEP;
+        use gs_panel_timeline::footer::ZOOM_STEP;
         match id {
             // The playhead is the caller's: this runs inside the editor's own
             // command, where asking it for the time is not allowed.
@@ -1132,7 +1132,7 @@ impl TimelineSurface {
         )
     }
     /// The edit tool a clip drag uses (View menu checkmarks).
-    pub fn edit_tool(&self) -> pm_panel_timeline::EditTool {
+    pub fn edit_tool(&self) -> gs_panel_timeline::EditTool {
         self.tool.get()
     }
     /// The edit tool, for the editor to read while this surface may be
@@ -1145,13 +1145,13 @@ impl TimelineSurface {
         self.model.hide_shy
     }
     /// The keyframe clipboard payload, or nothing with no keys selected.
-    pub fn copied_keys(&self) -> Vec<pm_panel_timeline::ClipboardTrack> {
+    pub fn copied_keys(&self) -> Vec<gs_panel_timeline::ClipboardTrack> {
         self.model.copy_keys(self.model.selection.keys())
     }
     /// Pastes each copied track back on its own channel at the playhead.
     pub fn paste_keys(
         &mut self,
-        tracks: Vec<pm_panel_timeline::ClipboardTrack>,
+        tracks: Vec<gs_panel_timeline::ClipboardTrack>,
         time: f64,
         cx: &mut Context<Self>,
     ) {
@@ -1303,7 +1303,7 @@ impl TimelineSurface {
                             timeline.gesture,
                             Gesture::Idle | Gesture::Pan { .. }
                         )
-                        && !pm_shell::left_button_held()
+                        && !gs_shell::left_button_held()
                     {
                         timeline.on_up(cx);
                         return std::time::Duration::ZERO;
@@ -1405,13 +1405,13 @@ impl TimelineSurface {
         Bounds::new(body.origin, size(body.size.width, body.size.height - bar))
     }
     /// The bottom bar's layout for the view as it stands.
-    pub(crate) fn bar(&self) -> Option<pm_panel_timeline::footer::Layout> {
+    pub(crate) fn bar(&self) -> Option<gs_panel_timeline::footer::Layout> {
         let scene = self.scene.as_ref()?;
         let (top, height) = (
             f32::from(self.bounds.size.height) as f64,
             f32::from(self.body.size.height - self.bounds.size.height) as f64,
         );
-        (height > 0.).then_some(pm_panel_timeline::footer::Layout {
+        (height > 0.).then_some(gs_panel_timeline::footer::Layout {
             width: f32::from(self.bounds.size.width) as f64,
             top,
             height,
@@ -1438,14 +1438,14 @@ impl TimelineSurface {
     /// The bar's part at `(x, y)`. A strip's trim zone beside the row
     /// scroller's track wins over the track: a strip that runs to the view's
     /// end is trimmed there (the thumb itself still wins).
-    fn bar_part(&self, x: f64, y: f64) -> Option<pm_panel_timeline::footer::Part> {
+    fn bar_part(&self, x: f64, y: f64) -> Option<gs_panel_timeline::footer::Part> {
         let part = self.bar()?.hit(x, y, &self.tokens)?;
         let trims = self
             .frame
             .as_ref()
             .and_then(|f| f.hit_clip(x, y))
             .is_some_and(|(_, edge)| edge.is_some());
-        (!(trims && part == pm_panel_timeline::footer::Part::RowsTrack)).then_some(part)
+        (!(trims && part == gs_panel_timeline::footer::Part::RowsTrack)).then_some(part)
     }
     /// Lights the part of the bar under an idle pointer; true over the bar
     /// or the row thumb, where the tracks' hover and skimmer stand down.
@@ -1491,13 +1491,13 @@ impl TimelineSurface {
     fn press_bar(
         &mut self,
         part: Part,
-        bar: pm_panel_timeline::footer::Layout,
+        bar: gs_panel_timeline::footer::Layout,
         x: f64,
         y: f64,
         clicks: usize,
         cx: &mut Context<Self>,
     ) {
-        use pm_panel_timeline::footer::ZOOM_STEP;
+        use gs_panel_timeline::footer::ZOOM_STEP;
         self.start_pointer_gesture(cx);
         let t = &self.tokens;
         self.lit = Some(part);
@@ -1731,7 +1731,7 @@ impl TimelineSurface {
         }
     }
     /// The render bars as the ruler draws them now: state and whole points.
-    fn drawn_bars(&self, bars: &[pm_panel_timeline::render::Bar]) -> Vec<(BarState, i64, i64)> {
+    fn drawn_bars(&self, bars: &[gs_panel_timeline::render::Bar]) -> Vec<(BarState, i64, i64)> {
         let x = |t: f64| {
             (self.view.layer_column + (t - self.view.scroll_time) * self.view.pps).round() as i64
         };
@@ -1784,7 +1784,7 @@ impl TimelineSurface {
     fn pump(&mut self, cx: &mut Context<Self>) {
         if matches!(self.gesture, Gesture::Idle) && !self.busy && self.queue.is_empty() {
             if let Some(id) = self.agent_drag_touch.take() {
-                pm_mcp::coedit::touch_field(&self.project, &id, false);
+                gs_mcp::coedit::touch_field(&self.project, &id, false);
             }
         }
         if self.sample_scheduled && matches!(self.queue.front(), Some(Job::Sample(_))) {
@@ -2130,7 +2130,7 @@ impl TimelineSurface {
             .filter_map(|ordinal| {
                 let (row, top, bottom) = scene.span(ordinal)?;
                 let name = match &row.content {
-                    pm_panel_timeline::render::RowContent::Layer {
+                    gs_panel_timeline::render::RowContent::Layer {
                         clip: Some(clip), ..
                     } => &clip.name,
                     _ => &row.accessibility_label,
@@ -2152,7 +2152,7 @@ impl TimelineSurface {
                     ))
                     .overflow_hidden()
                     .child(SharedString::from(name.clone()));
-                Some(match pm_panel_timeline::v4::parse_row(&row.id) {
+                Some(match gs_panel_timeline::v4::parse_row(&row.id) {
                     Ok(RowId::Layer(layer)) => {
                         row_view.on_click(cx.listener(move |s, event: &ClickEvent, _, cx| {
                             s.queue.push_back(Job::SelectLayer(
@@ -2336,7 +2336,7 @@ impl TimelineSurface {
     }
 
     fn scroll_for_scene(&self, model: &TimelineModel, scene: &Scene, height: f64) -> f64 {
-        use pm_panel_timeline::RevealTarget;
+        use gs_panel_timeline::RevealTarget;
 
         let scroll = self.view.scroll_y;
         if height > 0. && model.reveal_serial != self.seen_reveal_serial {
@@ -2355,7 +2355,7 @@ impl TimelineSurface {
                 None => None,
             };
             if let Some(target) = target {
-                return scene.reveal_scroll(&pm_panel_timeline::v4::row_id(&target), scroll, height);
+                return scene.reveal_scroll(&gs_panel_timeline::v4::row_id(&target), scroll, height);
             }
         }
         scene.clamp_scroll(scroll, height)
@@ -2472,7 +2472,7 @@ impl TimelineSurface {
     fn rows_frame(
         &mut self,
         cx: &mut Context<Self>,
-    ) -> Option<(Arc<Frame>, f64, Vec<pm_panel_timeline::agent_ink::DotGroup>, f64)> {
+    ) -> Option<(Arc<Frame>, f64, Vec<gs_panel_timeline::agent_ink::DotGroup>, f64)> {
         let base = self.frame.clone()?;
         let v = base.viewport;
         let record = self.record_scroll_layers();
@@ -2533,13 +2533,13 @@ impl TimelineSurface {
             started.elapsed().as_secs_f64() * 1000.,
         ))
     }
-    fn row_dot_groups(&self, frame: &Frame) -> Vec<pm_panel_timeline::agent_ink::DotGroup> {
+    fn row_dot_groups(&self, frame: &Frame) -> Vec<gs_panel_timeline::agent_ink::DotGroup> {
         if self.agent_ink.empty() || !matches!(self.gesture, Gesture::Idle) { return Vec::new(); }
         self.scene.as_ref().map(|scene| self.agent_ink.groups(frame, scene, &self.tokens,
             self.agent_ink_clock.elapsed().as_millis() as u64)).unwrap_or_default()
     }
     fn service_facts(&self) -> serde_json::Value {
-        use pm_panel_timeline::{RowId, v4::parse_row};
+        use gs_panel_timeline::{RowId, v4::parse_row};
         let b = self.bounds;
         let (x, y) = (f32::from(b.origin.x) as f64, f32::from(b.origin.y) as f64);
         let (w, h) = (
@@ -2567,7 +2567,7 @@ impl TimelineSurface {
             }
         }
         serde_json::json!({
-            "graph": self.model.graph_display != pm_panel_timeline::GraphDisplay::DopeSheet,
+            "graph": self.model.graph_display != gs_panel_timeline::GraphDisplay::DopeSheet,
             "pps": self.view.pps,
             "scrollT": self.view.scroll_time,
             "scrollY": self.view.scroll_y,
@@ -2788,16 +2788,16 @@ impl TimelineSurface {
         let content = y.max(ruler) - ruler + self.view.scroll_y;
         let layers = self.model.index.layers.len();
         let (index, top) = match self.scene.as_ref().map(|s| (s.drop_before(content), s)) {
-            Some((pm_panel_timeline::render::DropSlot::Top, _)) | None => (Some(0), 0.),
-            Some((pm_panel_timeline::render::DropSlot::Before(Some(id)), scene)) => (
+            Some((gs_panel_timeline::render::DropSlot::Top, _)) | None => (Some(0), 0.),
+            Some((gs_panel_timeline::render::DropSlot::Before(Some(id)), scene)) => (
                 self.model.index.layer_ordinal(&id),
                 scene
-                    .scroll_for(&pm_panel_timeline::v4::row_id(
-                        &pm_panel_timeline::RowId::Layer(id),
+                    .scroll_for(&gs_panel_timeline::v4::row_id(
+                        &gs_panel_timeline::RowId::Layer(id),
                     ))
                     .unwrap_or(0.),
             ),
-            Some((pm_panel_timeline::render::DropSlot::Before(None), scene)) => {
+            Some((gs_panel_timeline::render::DropSlot::Before(None), scene)) => {
                 (Some(layers), scene.content_height())
             }
         };
@@ -2813,7 +2813,7 @@ impl TimelineSurface {
     /// The layer whose row is under `position` (a property row's layer) and
     /// that row's top in the view: where a dropped effect goes.
     fn layer_under(&self, position: Point<Pixels>) -> Option<(String, f64)> {
-        use pm_panel_timeline::{RowId, v4};
+        use gs_panel_timeline::{RowId, v4};
         let (_, y) = self.local(position);
         let ruler = self.tokens.metrics.ruler as f64;
         if y < ruler {
@@ -2838,10 +2838,10 @@ impl TimelineSurface {
         position: Point<Pixels>,
     ) -> (
         Option<String>,
-        Option<pm_kernel::commands::effects::Edge>,
+        Option<gs_kernel::commands::effects::Edge>,
         Option<String>,
     ) {
-        use pm_kernel::commands::effects::Edge as Side;
+        use gs_kernel::commands::effects::Edge as Side;
         let (x, y) = self.local(position);
         // Tracks: a drop within a few points either side of a cut on the
         // track under the pointer goes across it (the gap between the two
@@ -2923,7 +2923,7 @@ impl TimelineSurface {
         definition: Option<&str>,
         cx: &mut Context<Self>,
     ) {
-        use pm_kernel::commands::transition_edges::CUT_RETIMING_REASON;
+        use gs_kernel::commands::transition_edges::CUT_RETIMING_REASON;
         let over = bounds.contains(&at).then_some(at);
         let reason =
             over.and_then(|at| definition.and_then(|id| self.transition_drop_refusal(id, at)));
@@ -3114,7 +3114,7 @@ impl TimelineSurface {
             cx.defer(move |cx| {
                 let _ = timeline.update(cx, |surface, cx| {
                     let selected = target.as_ref().map(|(id, edge)| {
-                        use pm_panel_timeline::render::Edge;
+                        use gs_panel_timeline::render::Edge;
                         let edge = if edge == "in" { Edge::In } else { Edge::Out };
                         (id.clone(), edge)
                     });
@@ -3135,8 +3135,8 @@ impl TimelineSurface {
             }
             let facts = (|| {
                 let root = self.model.index.root()?;
-                let loc = pm_kernel::model::find_layer(root, &layer)?;
-                let clip = pm_kernel::model::layer_at(root, &loc)?.to_value();
+                let loc = gs_kernel::model::find_layer(root, &layer)?;
+                let clip = gs_kernel::model::layer_at(root, &loc)?.to_value();
                 let field = if edge == "in" {
                     "transitionIn"
                 } else {
@@ -3146,7 +3146,7 @@ impl TimelineSurface {
                 let duration = transition.get("dur")?.as_f64()?;
                 let offset = transition
                     .get("offset")
-                    .and_then(pm_model::Value::as_f64)
+                    .and_then(gs_model::Value::as_f64)
                     .unwrap_or(if edge == "in" { 0. } else { -duration });
                 let cut = clip.get("from")?.as_f64()?
                     + if edge == "out" {
@@ -3169,7 +3169,7 @@ impl TimelineSurface {
                 if part == 0
                     && transition
                         .get("paired")
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .is_none()
                 {
                     return None;
@@ -3280,7 +3280,7 @@ impl TimelineSurface {
         if x < column && !self.key_at(x, y) {
             return;
         }
-        if self.tool.get() == pm_panel_timeline::EditTool::Split
+        if self.tool.get() == gs_panel_timeline::EditTool::Split
             && y >= self.tokens.metrics.ruler as f64 {
             self.split_preview_hidden = true;
             cx.notify();
@@ -3350,7 +3350,7 @@ impl TimelineSurface {
         // in step with the Captions panel; the clip isn't dragged.
         if let Some((layer, cue)) = frame
             .hit_op("cue:", x, y, 0.)
-            .and_then(|o| pm_panel_timeline::render::parse_cue_op(&o.id))
+            .and_then(|o| gs_panel_timeline::render::parse_cue_op(&o.id))
         {
             let mode = if event.modifiers.shift {
                 "extend"
@@ -3423,7 +3423,7 @@ impl TimelineSurface {
                     && ((x - right).abs() < 5. || (op.bounds.x - 2. ..=right).contains(&x))
             })
         {
-            if let Ok(band) = serde_json::from_value::<pm_panel_timeline::stagger::Band>(
+            if let Ok(band) = serde_json::from_value::<gs_panel_timeline::stagger::Band>(
                 op.detail["band"].clone(),
             ) {
                 if op.detail["locked"] == true {
@@ -3509,8 +3509,8 @@ impl TimelineSurface {
                 _ if tool == EditTool::Slide => Spec::Slide,
                 Some(edge) => {
                     let edge = match edge {
-                        pm_panel_timeline::render::Edge::In => Edge::In,
-                        pm_panel_timeline::render::Edge::Out => Edge::Out,
+                        gs_panel_timeline::render::Edge::In => Edge::In,
+                        gs_panel_timeline::render::Edge::Out => Edge::Out,
                     };
                     if tool == EditTool::Roll || mods.alt {
                         Spec::Roll(edge)
@@ -3689,7 +3689,7 @@ impl TimelineSurface {
         self.focused
     }
 
-    pub(crate) fn selected_morph_key(&self) -> Option<pm_panel_timeline::vector::PathKeyTarget> {
+    pub(crate) fn selected_morph_key(&self) -> Option<gs_panel_timeline::vector::PathKeyTarget> {
         self.model.selected_path_key()
     }
 
@@ -3706,7 +3706,7 @@ impl TimelineSurface {
         &self,
         moving: &[String],
         position: Point<Pixels>,
-    ) -> Option<(pm_panel_timeline::vector::PathKeyTarget, Point<Pixels>)> {
+    ) -> Option<(gs_panel_timeline::vector::PathKeyTarget, Point<Pixels>)> {
         let [source] = moving else { return None };
         let (x, y) = self.local(position);
         if x < self.view.layer_column || self.covered(x, y) { return None; }
@@ -3719,7 +3719,7 @@ impl TimelineSurface {
         };
         let mark = frame.hit_op("key:", x, y, f64::from(self.tokens.metrics.gap))?;
         let (row, key) = frame.hit_key(x, y, f64::from(self.tokens.metrics.gap))?;
-        let row = pm_panel_timeline::v4::parse_row(&row).ok()?;
+        let row = gs_panel_timeline::v4::parse_row(&row).ok()?;
         let target = self.model.path_key_target(&row, &key)?;
         self.model.can_drop_morph(source, &target).then_some((target,
             point(px((mark.bounds.x + mark.bounds.width / 2.) as f32),
@@ -3740,7 +3740,7 @@ impl TimelineSurface {
     /// v1's `layerDrop` over the scene: the target layer, before / after /
     /// into a group (its middle half, past the disclosure), and the cue.
     fn layer_drop(&self, position: Point<Pixels>) -> Option<LayerDrop> {
-        use pm_panel_timeline::DropMode;
+        use gs_panel_timeline::DropMode;
         let Gesture::Reorder { moving, .. } = &self.gesture else {
             return None;
         };
@@ -3752,7 +3752,7 @@ impl TimelineSurface {
         // edge scrolling deliberately invalidates that frame before we get here.
         let scene = self.scene.as_ref()?;
         let at = scene.layer_row_at(self.viewport()?, &self.tokens, y)?;
-        let pm_panel_timeline::RowId::Layer(id) = pm_panel_timeline::v4::parse_row(&at.id).ok()?
+        let gs_panel_timeline::RowId::Layer(id) = gs_panel_timeline::v4::parse_row(&at.id).ok()?
         else {
             return None;
         };
@@ -3806,12 +3806,12 @@ impl TimelineSurface {
     }
     pub fn press_switch(
         &mut self,
-        switch: pm_panel_timeline::LayerSwitch,
+        switch: gs_panel_timeline::LayerSwitch,
         layer: String,
         _origin: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        use pm_panel_timeline::LayerSwitch;
+        use gs_panel_timeline::LayerSwitch;
         // Commit any prior switch-paint gesture that missed mouse-up instead of
         // cancelling (reverting) it when starting the next switch click.
         if matches!(self.gesture, Gesture::SwitchPaint { .. }) {
@@ -3866,7 +3866,7 @@ impl TimelineSurface {
             }
             applied.insert(id.clone());
             commands.push(
-                pm_kernel::LayerCommand::Set {
+                gs_kernel::LayerCommand::Set {
                     layer_id: id,
                     patch: patch.clone(),
                 }
@@ -3954,7 +3954,7 @@ impl TimelineSurface {
             .scene
             .as_ref()?
             .layer_row_at(viewport, &self.tokens, y)?;
-        let RowId::Layer(id) = pm_panel_timeline::v4::parse_row(&row.id).ok()? else {
+        let RowId::Layer(id) = gs_panel_timeline::v4::parse_row(&row.id).ok()? else {
             return None;
         };
         // v1 wouldCycle also rejects an ancestor group, and a group's descendants.
@@ -4038,7 +4038,7 @@ impl TimelineSurface {
             spec: Some(Spec::Property {
                 layer,
                 path,
-                motion: pm_surface::kit::NumericMotion::new(f64::from(origin.x), 0.),
+                motion: gs_surface::kit::NumericMotion::new(f64::from(origin.x), 0.),
             }),
             release: None,
         });
@@ -4231,7 +4231,7 @@ impl TimelineSurface {
     }
     /// Electron strip/scrub crossing radius in seconds, at any zoom.
     fn snap_radius(&self) -> f64 {
-        pm_panel_timeline::snap::tolerances(false, self.view.pps).1
+        gs_panel_timeline::snap::tolerances(false, self.view.pps).1
     }
     fn on_move(
         &mut self,
@@ -4245,7 +4245,7 @@ impl TimelineSurface {
         let button_up = event.pressed_button.is_none()
             || (!cfg!(test)
                 && !matches!(self.gesture, Gesture::Idle | Gesture::Pan { .. })
-                && !pm_shell::left_button_held());
+                && !gs_shell::left_button_held());
         if button_up {
             if !matches!(self.gesture, Gesture::Idle) {
                 // Button release must commit the gesture (`on_up`), never
@@ -4296,23 +4296,23 @@ impl TimelineSurface {
             let requested_offset = -fraction.clamp(0., 1.) * requested_duration;
             let fitted = (|| {
                 let root = self.model.index.root()?;
-                let loc = pm_kernel::model::find_layer(root, &drag.layer)?;
-                let clip = pm_kernel::model::layer_at(root, &loc)?;
+                let loc = gs_kernel::model::find_layer(root, &drag.layer)?;
+                let clip = gs_kernel::model::layer_at(root, &loc)?;
                 let transition = clip.get(if drag.edge == "in" {
                     "transitionIn"
                 } else {
                     "transitionOut"
                 })?;
-                let peer = transition.get("paired").map(pm_model::Node::to_value);
-                if let Some(peer) = peer.as_ref().and_then(pm_model::Value::as_str) {
-                    let loc = pm_kernel::model::find_layer(root, peer)?;
-                    let peer = pm_kernel::model::layer_at(root, &loc)?;
+                let peer = transition.get("paired").map(gs_model::Node::to_value);
+                if let Some(peer) = peer.as_ref().and_then(gs_model::Value::as_str) {
+                    let loc = gs_kernel::model::find_layer(root, peer)?;
+                    let peer = gs_kernel::model::layer_at(root, &loc)?;
                     let (left, right) = if drag.edge == "in" {
                         (peer, clip)
                     } else {
                         (clip, peer)
                     };
-                    pm_kernel::commands::transition_edges::fit_nodes(
+                    gs_kernel::commands::transition_edges::fit_nodes(
                         root,
                         left,
                         right,
@@ -4366,7 +4366,7 @@ impl TimelineSurface {
                 .as_ref()
                 .zip(self.viewport())
                 .and_then(|(scene, vp)| scene.layer_row_at(vp, &self.tokens, y))
-                .and_then(|row| match pm_panel_timeline::v4::parse_row(&row.id).ok()? {
+                .and_then(|row| match gs_panel_timeline::v4::parse_row(&row.id).ok()? {
                     RowId::Layer(id) => Some(id),
                     _ => None,
                 });
@@ -4404,7 +4404,7 @@ impl TimelineSurface {
                         && self.model.switch_value(&id, switch) != Some(target)
                     {
                         commands.push(
-                            pm_kernel::LayerCommand::Set {
+                            gs_kernel::LayerCommand::Set {
                                 layer_id: id,
                                 patch: patch.clone(),
                             }
@@ -4646,8 +4646,8 @@ impl TimelineSurface {
                 // Local bar previews intentionally have no kernel lease. Still
                 // keep bound agent writes outside this live user interaction.
                 if self.agent_drag_touch.is_none() {
-                    let id = pm_kernel::new_id("timeline-touch");
-                    pm_mcp::coedit::touch_field(&self.project, &id, true);
+                    let id = gs_kernel::new_id("timeline-touch");
+                    gs_mcp::coedit::touch_field(&self.project, &id, true);
                     self.agent_drag_touch = Some(id);
                 }
                 self.queue.push_back(Job::Begin(spec, time));
@@ -4734,7 +4734,7 @@ impl TimelineSurface {
                     sample.time_delta = self.time_at(lx) - origin_time;
                 }
                 (sample.acquire_tolerance, sample.release_tolerance) =
-                    pm_panel_timeline::snap::tolerances(keys, self.view.pps);
+                    gs_panel_timeline::snap::tolerances(keys, self.view.pps);
                 if let (Some((layer_from, handle_key, handle_side)), Some(area), Some(graph)) =
                     (handle.as_ref(), self.graph_area(), self.graph.as_ref())
                 {
@@ -4760,7 +4760,7 @@ impl TimelineSurface {
                         .and_then(|(_, ch, k)| {
                             let idx = ch.keys.iter().position(|x| x.id == k.id)?;
                             let n = match handle_side {
-                                pm_kernel::commands::keyframes::EaseSide::In => {
+                                gs_kernel::commands::keyframes::EaseSide::In => {
                                     idx.checked_sub(1).map(|i| &ch.keys[i])
                                 }
                                 _ => ch.keys.get(idx + 1),
@@ -4768,7 +4768,7 @@ impl TimelineSurface {
                             let dt = (n.time - k.time).abs();
                             (dt > 1e-6).then(|| {
                                 let reach = match handle_side {
-                                    pm_kernel::commands::keyframes::EaseSide::In => {
+                                    gs_kernel::commands::keyframes::EaseSide::In => {
                                         k.time - sample.handle_time
                                     }
                                     _ => sample.handle_time - k.time,
@@ -4876,7 +4876,7 @@ impl TimelineSurface {
                     (f32::from(at.x) as f64, 0.)
                 };
                 let time = self.view.scroll_time + (x - self.view.layer_column) / self.view.pps;
-                let radius = pm_panel_timeline::snap::tolerances(false, self.view.pps).1;
+                let radius = gs_panel_timeline::snap::tolerances(false, self.view.pps).1;
                 // Only a move to another frame seeks: zoomed in, many moves
                 // land in one frame, and each seek is the viewer's command,
                 // the app's tick and the extensions' time.
@@ -5042,7 +5042,7 @@ impl TimelineSurface {
                         &drop.target,
                         drop.mode,
                         time,
-                        pm_kernel::Origin::Interface,
+                        gs_kernel::Origin::Interface,
                     ) {
                         Ok(mut plan) => {
                             // Keep plain Selection adjacent: the selection-history
@@ -5056,7 +5056,7 @@ impl TimelineSurface {
                             );
                             self.queue.push_back(Job::Apply(plan));
                         }
-                        Err(pm_panel_timeline::ModelError::Locked(id)) => {
+                        Err(gs_panel_timeline::ModelError::Locked(id)) => {
                             self.notify_locked(&id, "reorder", false, cx);
                         }
                         Err(error) => self.delegate.report(error.to_string(), cx),
@@ -5068,9 +5068,9 @@ impl TimelineSurface {
                         .as_ref()
                         .zip(self.viewport())
                         .and_then(|(scene, vp)| scene.layer_row_at(vp, &self.tokens, y))
-                        .and_then(|row| pm_panel_timeline::v4::parse_row(&row.id).ok())
+                        .and_then(|row| gs_panel_timeline::v4::parse_row(&row.id).ok())
                         .and_then(|row| match row {
-                            pm_panel_timeline::RowId::Layer(id) => Some(id),
+                            gs_panel_timeline::RowId::Layer(id) => Some(id),
                             _ => None,
                         });
                     if let Some(target_id) = target
@@ -5090,7 +5090,7 @@ impl TimelineSurface {
                     Some(Spec::Property { layer, path, .. }) => {
                         // The value opens as a field: ⌘A, digits and Return typed
                         // from now on are its, never shortcuts on the layers.
-                        pm_shell::typing::expect();
+                        gs_shell::typing::expect();
                         self.delegate.run(
                             "timeline.propertyEdit",
                             vec![serde_json::json!({"type":"propertyEdit","layer":layer,"path":path})],
@@ -5266,7 +5266,7 @@ impl TimelineSurface {
                 .scene
                 .as_ref()
                 .and_then(|s| s.row_at(y - ruler + self.view.scroll_y))
-                .and_then(|r| pm_panel_timeline::v4::parse_row(&r.id).ok());
+                .and_then(|r| gs_panel_timeline::v4::parse_row(&r.id).ok());
             match row {
                 Some(RowId::Layer(id)) => {
                     self.layer_menu(id, window, cx);
@@ -5339,7 +5339,7 @@ impl TimelineSurface {
                 .scene
                 .as_ref()
                 .and_then(|s| s.row_at(y - ruler + self.view.scroll_y))
-                .and_then(|r| pm_panel_timeline::v4::parse_row(&r.id).ok());
+                .and_then(|r| gs_panel_timeline::v4::parse_row(&r.id).ok());
             match row {
                 Some(RowId::Property { layer_id, channel }) => MenuContext::Track {
                     layer: layer_id,
@@ -5352,7 +5352,7 @@ impl TimelineSurface {
         // `layer:context` too), `empty` on the ruler and between rows.
         let key_row = frame
             .hit_key_across(x, y, KEY_REACH, self.tokens.metrics.row as f64)
-            .and_then(|(row, _)| pm_panel_timeline::v4::parse_row(&row).ok());
+            .and_then(|(row, _)| gs_panel_timeline::v4::parse_row(&row).ok());
         let locations = match (&context, key_row) {
             (MenuContext::Keys { .. }, Some(RowId::Layer(id))) => {
                 let mut locations = vec![("layer:context", serde_json::json!({ "layerId": id }))];
@@ -5368,8 +5368,8 @@ impl TimelineSurface {
         let mut rows: Vec<serde_json::Value> = items
             .iter()
             .map(|i| match i.id {
-                pm_panel_timeline::MenuItem::SEPARATOR => serde_json::json!({"separator":true}),
-                pm_panel_timeline::MenuItem::HEADER => serde_json::json!({"header":true,"label":i.label}),
+                gs_panel_timeline::MenuItem::SEPARATOR => serde_json::json!({"separator":true}),
+                gs_panel_timeline::MenuItem::HEADER => serde_json::json!({"header":true,"label":i.label}),
                 id => serde_json::json!({"id":id,"label":i.label,"disabled":!i.enabled,"checked":i.checked}),
             })
             .collect();
@@ -5445,7 +5445,7 @@ impl TimelineSurface {
     }
     /// The shared layer menu runs ordinary commands on the row's selection.
     fn cut_transition_refusal(&self, layer: &str, edge: Edge) -> Option<String> {
-        use pm_kernel::commands::{effects::Edge as KernelEdge, transition_edges};
+        use gs_kernel::commands::{effects::Edge as KernelEdge, transition_edges};
         if self.model.mode != TimelineMode::Tracks {
             return None;
         }
@@ -5817,7 +5817,7 @@ impl TimelineSurface {
         if self.pointer != Some(position) { self.split_preview_hidden = false; }
         self.pointer = Some(position);
         let (x, y) = self.local(position);
-        if self.tool.get() == pm_panel_timeline::EditTool::Split {
+        if self.tool.get() == gs_panel_timeline::EditTool::Split {
             self.set_skimmer(None, cx);
             cx.notify();
         } else if moved {
@@ -5862,7 +5862,7 @@ impl TimelineSurface {
             cx.notify();
         }
         let m = self.tokens.metrics;
-        let cursor = if self.tool.get() == pm_panel_timeline::EditTool::Split && self.split_clip_at(x, y).is_some()
+        let cursor = if self.tool.get() == gs_panel_timeline::EditTool::Split && self.split_clip_at(x, y).is_some()
             && (x - self.view.layer_column).abs() > m.hit as f64 / 4. {
             CursorStyle::Split
         } else if let Some(cursor) = self.graph_cursor(x, y) {
@@ -5963,8 +5963,8 @@ impl TimelineSurface {
             .scene
             .as_ref()?
             .row_at(y - ruler + self.view.scroll_y)?;
-        match pm_panel_timeline::v4::parse_row(&row.id).ok()? {
-            pm_panel_timeline::RowId::Layer(id) => Some(id),
+        match gs_panel_timeline::v4::parse_row(&row.id).ok()? {
+            gs_panel_timeline::RowId::Layer(id) => Some(id),
             _ => None,
         }
     }
@@ -6169,7 +6169,7 @@ impl TimelineSurface {
         self.model
             .rows()
             .iter()
-            .any(|row| matches!(row.id, pm_panel_timeline::RowId::Property { .. }))
+            .any(|row| matches!(row.id, gs_panel_timeline::RowId::Property { .. }))
     }
     /// Shared flag kept in sync with [`Self::has_expanded_properties`] so
     /// re-entrant callers (such as ruler scrub seeks) can read it without
@@ -6214,7 +6214,7 @@ fn steady_graph(
     }
 }
 fn locked_strip_effect(
-    index: &pm_panel_timeline::TimelineIndex,
+    index: &gs_panel_timeline::TimelineIndex,
     layer_id: &str,
     action: &str,
     trim: bool,
@@ -6227,7 +6227,7 @@ fn locked_strip_effect(
 }
 
 fn locked_strip_effect_for(
-    index: &pm_panel_timeline::TimelineIndex,
+    index: &gs_panel_timeline::TimelineIndex,
     owner: &str,
     source: &str,
     action: &str,
@@ -6255,7 +6255,7 @@ fn frame_time(model: &TimelineModel, time: f64) -> f64 {
     frame(time, model.index.fps)
 }
 async fn run(client: &mut TimelineClient, job: Job) -> Result<Vec<HostEffect>, String> {
-    let text = |e: pm_panel_timeline::ClientError| e.to_string();
+    let text = |e: gs_panel_timeline::ClientError| e.to_string();
     match job {
         Job::Sync | Job::RebuildPresentation => {
             client.sync().map_err(text)?;
@@ -6382,8 +6382,8 @@ async fn run(client: &mut TimelineClient, job: Job) -> Result<Vec<HostEffect>, S
             } else {
                 client.begin_drag(kind).await
             };
-            if let Err(pm_panel_timeline::ClientError::Model(
-                pm_panel_timeline::ModelError::Locked(layer_id),
+            if let Err(gs_panel_timeline::ClientError::Model(
+                gs_panel_timeline::ModelError::Locked(layer_id),
             )) = result
             {
                 return Ok(vec![locked_strip_effect(
@@ -6403,8 +6403,8 @@ async fn run(client: &mut TimelineClient, job: Job) -> Result<Vec<HostEffect>, S
         Job::Sample(sample) => {
             if client.active_drag().is_some() {
                 let result = client.drag(sample).await;
-                if let Err(pm_panel_timeline::ClientError::Model(
-                    pm_panel_timeline::ModelError::Locked(layer_id),
+                if let Err(gs_panel_timeline::ClientError::Model(
+                    gs_panel_timeline::ModelError::Locked(layer_id),
                 )) = result
                 {
                     return Ok(vec![locked_strip_effect(
@@ -6535,22 +6535,22 @@ async fn run(client: &mut TimelineClient, job: Job) -> Result<Vec<HostEffect>, S
             Ok(vec![])
         }
         Job::Persist(view) => {
-            use pm_kernel::state::{StateOp, StateTransaction};
+            use gs_kernel::state::{StateOp, StateTransaction};
             let state = client.kernel.state();
             let mut ui = state.ui.get(&client.project).cloned().unwrap_or_default();
             let mut timeline = ui.timeline.as_object().cloned().unwrap_or_default();
-            timeline.insert("nativePps", pm_model::Value::from(view.pps));
-            timeline.insert("nativeScrollTime", pm_model::Value::from(view.scroll_time));
-            timeline.insert("nativeScrollY", pm_model::Value::from(view.scroll_y));
+            timeline.insert("nativePps", gs_model::Value::from(view.pps));
+            timeline.insert("nativeScrollTime", gs_model::Value::from(view.scroll_time));
+            timeline.insert("nativeScrollY", gs_model::Value::from(view.scroll_y));
             if view.column_chosen {
                 timeline.insert(
                     "nativeLayerColumn",
-                    pm_model::Value::from(view.layer_column),
+                    gs_model::Value::from(view.layer_column),
                 );
             } else {
                 timeline.remove("nativeLayerColumn");
             }
-            ui.timeline = pm_model::Value::Object(timeline);
+            ui.timeline = gs_model::Value::Object(timeline);
             let pending = client.kernel.state_transaction(StateTransaction {
                 ops: vec![StateOp::Ui {
                     project: client.project.clone(),
@@ -6574,7 +6574,7 @@ fn millis() -> u64 {
         .as_millis() as u64
 }
 fn drag_kind(model: &TimelineModel, spec: Spec, time: f64) -> Result<DragKind, String> {
-    use pm_kernel::commands::pro_edit::{Edge as ProEdge, ProEditCommand as Pro, TrackTarget};
+    use gs_kernel::commands::pro_edit::{Edge as ProEdge, ProEditCommand as Pro, TrackTarget};
     let ids = model.selection.layers().to_vec();
     let keys = model.expand_scale_keys(model.selection.keys());
     let primary = || ids.first().cloned().ok_or("Select a clip first");
@@ -6585,9 +6585,9 @@ fn drag_kind(model: &TimelineModel, spec: Spec, time: f64) -> Result<DragKind, S
     let lanes = std::cell::OnceCell::new();
     let neighbours = |id: &str| {
         let lanes =
-            lanes.get_or_init(|| pm_panel_timeline::tracks::layout(&model.index, &model.reveal));
+            lanes.get_or_init(|| gs_panel_timeline::tracks::layout(&model.index, &model.reveal));
         let item = lanes.item(id).ok_or("Clip is not on a track")?;
-        let same = |other: &&pm_panel_timeline::tracks::Item| {
+        let same = |other: &&gs_panel_timeline::tracks::Item| {
             other.id != id && other.area == item.area && other.lane == item.lane
         };
         let before = lanes
@@ -6614,10 +6614,10 @@ fn drag_kind(model: &TimelineModel, spec: Spec, time: f64) -> Result<DragKind, S
         })
     };
     let timing_edge = |edge: Edge| match edge {
-        Edge::In => pm_kernel::commands::timing::TimeEdge::In,
-        Edge::Out => pm_kernel::commands::timing::TimeEdge::Out,
+        Edge::In => gs_kernel::commands::timing::TimeEdge::In,
+        Edge::Out => gs_kernel::commands::timing::TimeEdge::Out,
     };
-    use pm_kernel::TimingCommand as Timing;
+    use gs_kernel::TimingCommand as Timing;
     // Roll and slide run the layer-level edits in both modes (any clip kind,
     // neighbours on its own track; in Tracks the shown lanes are pinned
     // first), as their keys do: the media-only edits refused a still or a
@@ -6662,7 +6662,7 @@ fn drag_kind(model: &TimelineModel, spec: Spec, time: f64) -> Result<DragKind, S
                 return Err("Select a layer first".into());
             }
             DragKind::DuplicateLayers {
-                new_ids: tops.iter().map(|_| pm_kernel::new_id("L")).collect(),
+                new_ids: tops.iter().map(|_| gs_kernel::new_id("L")).collect(),
                 ids: tops,
             }
         }
@@ -6764,7 +6764,7 @@ fn drag_kind(model: &TimelineModel, spec: Spec, time: f64) -> Result<DragKind, S
             let layer = model.index.layer(&id).ok_or("Unknown clip")?;
             // The track it shows on (its lane is written as its track ahead
             // of the edit), in its own area: V1 is not A1.
-            let lane = pm_panel_timeline::tracks::relative_lanes(&model.index, &model.reveal)
+            let lane = gs_panel_timeline::tracks::relative_lanes(&model.index, &model.reveal)
                 .into_iter()
                 .find(|(l, _)| *l == id)
                 .map_or(layer.preferred_track as i32, |(_, lane)| lane as i32);
@@ -6819,7 +6819,7 @@ struct Presenter<'a> {
     sources: Sources,
     wanted: RefCell<Vec<crate::waveforms::Key>>,
     published: &'a Published,
-    layers: std::collections::HashMap<String, &'a pm_model::Node>,
+    layers: std::collections::HashMap<String, &'a gs_model::Node>,
     composition: Option<&'a str>,
 }
 impl ModelPresenter for Presenter<'_> {
@@ -6831,10 +6831,10 @@ impl ModelPresenter for Presenter<'_> {
             RowId::Path { path, .. } => path.clone(),
         }
     }
-    fn layer_label(&self, layer: &pm_panel_timeline::Layer) -> Label {
+    fn layer_label(&self, layer: &gs_panel_timeline::Layer) -> Label {
         Label::for_layer(&layer.kind, layer.definition.as_deref())
     }
-    fn media(&self, layer: &pm_panel_timeline::Layer) -> Media {
+    fn media(&self, layer: &gs_panel_timeline::Layer) -> Media {
         if layer
             .asset
             .as_ref()
@@ -6847,8 +6847,8 @@ impl ModelPresenter for Presenter<'_> {
     }
     fn waveform(
         &self,
-        layer: &pm_panel_timeline::Layer,
-    ) -> Option<Option<pm_panel_timeline::render::Waveform>> {
+        layer: &gs_panel_timeline::Layer,
+    ) -> Option<Option<gs_panel_timeline::render::Waveform>> {
         if layer.kind != "audio" {
             return None;
         }
@@ -6867,7 +6867,7 @@ impl ModelPresenter for Presenter<'_> {
             .map_or(layer.trim, |trim| trim.max(0.));
         let key = crate::waveforms::Key::of(path.clone(), record);
         Some(match crate::waveforms::lookup(&key)? {
-            Some(levels) => Some(pm_panel_timeline::render::Waveform {
+            Some(levels) => Some(gs_panel_timeline::render::Waveform {
                 levels,
                 trim,
                 map: time_map(self.published, node, self.composition, layer.from, layer.duration),
@@ -6878,7 +6878,7 @@ impl ModelPresenter for Presenter<'_> {
             }
         })
     }
-    fn cues(&self, layer: &pm_panel_timeline::Layer) -> Vec<pm_panel_timeline::render::CueMark> {
+    fn cues(&self, layer: &gs_panel_timeline::Layer) -> Vec<gs_panel_timeline::render::CueMark> {
         if layer.kind != "captions" {
             return vec![];
         }
@@ -6888,11 +6888,11 @@ impl ModelPresenter for Presenter<'_> {
         let Some(cues) = node.get("d").and_then(|d| d.get("cues")) else {
             return vec![];
         };
-        let cues: Vec<pm_captions::CaptionCue> =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&cues.to_value()))
+        let cues: Vec<gs_captions::CaptionCue> =
+            serde_json::from_str(&gs_model::json::to_canonical_string(&cues.to_value()))
                 .unwrap_or_default();
         cues.into_iter()
-            .map(|c| pm_panel_timeline::render::CueMark {
+            .map(|c| gs_panel_timeline::render::CueMark {
                 id: c.id,
                 start: layer.from + c.start,
                 end: layer.from + c.end,
@@ -6902,9 +6902,9 @@ impl ModelPresenter for Presenter<'_> {
     }
     fn stagger_bands(
         &self,
-        layer: &pm_panel_timeline::Layer,
+        layer: &gs_panel_timeline::Layer,
         time: f64,
-    ) -> Vec<pm_panel_timeline::stagger::Band> {
+    ) -> Vec<gs_panel_timeline::stagger::Band> {
         if layer.kind != "text" {
             return vec![];
         }
@@ -6915,7 +6915,7 @@ impl ModelPresenter for Presenter<'_> {
             return vec![];
         };
         let raw: serde_json::Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&animators.to_value()))
+            serde_json::from_str(&gs_model::json::to_canonical_string(&animators.to_value()))
                 .unwrap_or_default();
         if !raw.as_array().into_iter().flatten().any(|animator| {
             animator["enabled"] != false
@@ -6926,14 +6926,14 @@ impl ModelPresenter for Presenter<'_> {
         }
         crate::text_host::query(self.published, |q| {
             let layout = q.text_layout(None, &layer.id, time)?;
-            let lines: Vec<pm_model::JsString> = layout
+            let lines: Vec<gs_model::JsString> = layout
                 .get("lines")
-                .and_then(pm_model::Value::as_array)
+                .and_then(gs_model::Value::as_array)
                 .into_iter()
                 .flatten()
                 .filter_map(|l| {
                     l.get("text")
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .map(Into::into)
                 })
                 .collect();
@@ -6949,15 +6949,15 @@ impl ModelPresenter for Presenter<'_> {
                     continue;
                 };
                 let unit = match animator["unit"].as_str() {
-                    Some("words") => pm_eval::text_anim::UnitKind::Words,
-                    Some("lines") => pm_eval::text_anim::UnitKind::Lines,
-                    _ => pm_eval::text_anim::UnitKind::Characters,
+                    Some("words") => gs_eval::text_anim::UnitKind::Words,
+                    Some("lines") => gs_eval::text_anim::UnitKind::Lines,
+                    _ => gs_eval::text_anim::UnitKind::Characters,
                 };
-                let count = (pm_eval::text_anim::count_text_units(&lines, unit).max(1) as f64
+                let count = (gs_eval::text_anim::count_text_units(&lines, unit).max(1) as f64
                     + animator["unitOffset"].as_f64().unwrap_or(0.))
                 .max(animator["unitTotal"].as_f64().unwrap_or(0.))
                 .max(1.);
-                let mut value = |key: &str| -> Result<f64, pm_kernel::QueryError> {
+                let mut value = |key: &str| -> Result<f64, gs_kernel::QueryError> {
                     if animator["p"].get(key).is_none() {
                         return Ok(0.);
                     }
@@ -6994,7 +6994,7 @@ impl ModelPresenter for Presenter<'_> {
                 } else {
                     delay
                 };
-                bands.push(pm_panel_timeline::stagger::Band {
+                bands.push(gs_panel_timeline::stagger::Band {
                     layer: layer.id.clone(),
                     animator: id.into(),
                     delay,
@@ -7014,7 +7014,7 @@ impl ModelPresenter for Presenter<'_> {
     }
     /// v1's marks (timeline.ts drawPropKeys): a hold key is a square, every
     /// other key a diamond, read from what the file stores.
-    fn interpolation(&self, key: &pm_panel_timeline::Key) -> Interpolation {
+    fn interpolation(&self, key: &gs_panel_timeline::Key) -> Interpolation {
         if key.held() {
             Interpolation::Hold
         } else {
@@ -7023,7 +7023,7 @@ impl ModelPresenter for Presenter<'_> {
     }
     fn track_accessibility_label(
         &self,
-        area: pm_panel_timeline::tracks::Area,
+        area: gs_panel_timeline::tracks::Area,
         lane: usize,
     ) -> Option<String> {
         Some(format!("{area:?} {}", lane + 1))
@@ -7053,8 +7053,8 @@ fn build_with(
     tokens: &Tokens,
     offline: Arc<BTreeSet<String>>,
     sources: Sources,
-    preview: Option<&pm_kernel::Snapshot>,
-    outline: Option<(&pm_builtins::Builtins, TimelineMode, bool)>,
+    preview: Option<&gs_kernel::Snapshot>,
+    outline: Option<(&gs_builtins::Builtins, TimelineMode, bool)>,
     previous: Option<&Scene>,
 ) -> Option<Built> {
     let mut published = client.kernel.published(&client.project)?;
@@ -7071,9 +7071,9 @@ fn build_with(
             && runtime.update_timeline_outline(model.clone(), true)
     });
     let layers = published.snapshot.root()
-        .and_then(|root| pm_kernel::model::comp_node(root, model.index.comp_id.as_deref()))
+        .and_then(|root| gs_kernel::model::comp_node(root, model.index.comp_id.as_deref()))
         .into_iter()
-        .flat_map(pm_kernel::model::layers_of)
+        .flat_map(gs_kernel::model::layers_of)
         .filter_map(|node| {
             let id = node.get("id")?.to_value().as_str()?.to_owned();
             Some((id, node))
@@ -7174,7 +7174,7 @@ impl Render for TimelineSurface {
         let snap_ops = self
             .viewport()
             .map(|v| {
-                pm_panel_timeline::render::snap_guide(
+                gs_panel_timeline::render::snap_guide(
                     v,
                     self.tokens.metrics.ruler as f64,
                     snap_target,
@@ -7217,7 +7217,7 @@ impl Render for TimelineSurface {
             self.media_over = None;
             self.effect_over = None;
             if self.tip.as_ref().is_some_and(|(text, _)| {
-                text.as_ref() == pm_kernel::commands::transition_edges::CUT_RETIMING_REASON
+                text.as_ref() == gs_kernel::commands::transition_edges::CUT_RETIMING_REASON
             }) {
                 self.tip = None;
                 self.cursor = CursorStyle::Arrow;
@@ -7298,7 +7298,7 @@ impl Render for TimelineSurface {
             _ => None,
         }
         .map(|d| {
-            use pm_panel_timeline::DropMode;
+            use gs_panel_timeline::DropMode;
             let t = &self.tokens;
             let accent = t.colors.accent;
             let width = self.bounds.size.width;
@@ -7477,7 +7477,7 @@ impl Render for TimelineSurface {
                 |s, event: &DragMoveEvent<crate::v4_view::PanelDrag>, _, cx| {
                     let panel = event.drag(cx).panel.clone();
                     let definition = event.drag(cx).item.clone();
-                    if panel == pm_builtins::PROJECT_PANEL {
+                    if panel == gs_builtins::PROJECT_PANEL {
                         s.media_moved(event.bounds, event.event.position, cx);
                     } else if panel == EFFECTS_PANEL {
                         s.effect_moved(event.bounds, event.event.position, definition.as_deref(), cx);
@@ -7499,7 +7499,7 @@ impl Render for TimelineSurface {
                 s.drop_media(what, window.mouse_position(), cx);
             }))
             .on_drop(cx.listener(|s, drag: &crate::v4_view::PanelDrag, window, cx| {
-                if drag.panel == pm_builtins::PROJECT_PANEL {
+                if drag.panel == gs_builtins::PROJECT_PANEL {
                     cx.stop_propagation();
                     let what = if window.modifiers().alt {
                         Dropped::ProjectItemsAsImage
@@ -7804,7 +7804,7 @@ impl Render for TimelineSurface {
                                     );
                                 }
                                 for op in
-                                    pm_panel_timeline::render::decoration_ops(&frame.ops, &decorations)
+                                    gs_panel_timeline::render::decoration_ops(&frame.ops, &decorations)
                                 {
                                     paint(&op, origin, &tracks_tokens, window, cx);
                                 }
@@ -8531,7 +8531,7 @@ fn paint_ops_where(
 /// Unowned tracks keep their existing retained paint and clipping.
 #[allow(clippy::too_many_arguments)]
 fn paint_agent_tracks(
-    frame: &Frame, groups: &[pm_panel_timeline::agent_ink::DotGroup],
+    frame: &Frame, groups: &[gs_panel_timeline::agent_ink::DotGroup],
     origin: Point<Pixels>, column: f64, above: Option<Bounds<Pixels>>, cull: &Cull,
     tokens: &Tokens, window: &mut Window, cx: &mut App,
 ) {
@@ -8618,7 +8618,7 @@ impl Cull {
             || b.y + b.height <= self.top - MARGIN
     }
 }
-/// A strip's rim (pm-design `Strip`): a ring of light inside the edge,
+/// A strip's rim (gs-design `Strip`): a ring of light inside the edge,
 /// `width` wide and even all round, and light on the top edge: the strip's
 /// own shape lowered by a point, shading what it leaves uncovered inside the
 /// edge, so the line is full along the top, thins round the top corners and
@@ -8653,7 +8653,7 @@ fn strip_rim(
     // of the way up (the shadow's shape reaches past the sides, so none of
     // it falls there or along the top).
     if glow.1 > 0. {
-        let soft = area.size.height * pm_design::GLOW_REACH / 3.3;
+        let soft = area.size.height * gs_design::GLOW_REACH / 3.3;
         let shadow = BoxShadow {
             color: ink(glow),
             offset: point(px(0.), -soft * 3.),
@@ -8684,7 +8684,7 @@ fn strip_hover(op: &Op, pointer_x: f64, origin: Point<Pixels>, t: &Tokens, windo
         origin + point(px(b.x as f32), px(b.y as f32)),
         size(px(b.width as f32), px(b.height as f32)),
     );
-    let hover = t.strip(op.color, pm_design::StripState::Hover);
+    let hover = t.strip(op.color, gs_design::StripState::Hover);
     let radius = px(op.radius as f32).min(area.size.height / 2.);
     strip_rim(
         area,
@@ -8819,7 +8819,7 @@ fn paint(op: &Op, origin: Point<Pixels>, t: &Tokens, window: &mut Window, cx: &m
                 },
             );
         }
-        // A layer or clip strip (pm-design `strip`): a slab of tinted glass.
+        // A layer or clip strip (gs-design `strip`): a slab of tinted glass.
         // A deep top opening into a luminous lower half, the ruler's grid
         // reading through the body, and a rim of light inside the edge that
         // is brightest along the top and round its corners.
@@ -8869,7 +8869,7 @@ fn paint(op: &Op, origin: Point<Pixels>, t: &Tokens, window: &mut Window, cx: &m
                                 point(x, area.origin.y + ring),
                                 size(
                                     px(1.),
-                                    (area.size.height - ring * 2.) * pm_design::GRID_FADE,
+                                    (area.size.height - ring * 2.) * gs_design::GRID_FADE,
                                 ),
                             ))
                             .background(linear_gradient(
@@ -9120,7 +9120,7 @@ fn paint(op: &Op, origin: Point<Pixels>, t: &Tokens, window: &mut Window, cx: &m
                 window.paint_path(path, color);
             }
         }
-        // Light caught inside the glass (pm-design `Strip::wave`): one soft
+        // Light caught inside the glass (gs-design `Strip::wave`): one soft
         // shape standing on the strip's floor just inside its rim, cut by
         // its rounded corners, with a thin haze along the whole floor so a
         // silent stretch never reads as empty. While the levels are read a
@@ -9163,7 +9163,7 @@ fn paint(op: &Op, origin: Point<Pixels>, t: &Tokens, window: &mut Window, cx: &m
             }
         }
         "waveform" => {
-            use pm_panel_timeline::waveform::{LOUDEST, decode, soften};
+            use gs_panel_timeline::waveform::{LOUDEST, decode, soften};
             let d = &op.detail;
             let per = d["columns"].as_f64().unwrap_or(2.).max(1.) as f32;
             let tone = d["wave"].as_u64().unwrap_or(0xffffff) as u32;
@@ -9326,7 +9326,7 @@ fn paint(op: &Op, origin: Point<Pixels>, t: &Tokens, window: &mut Window, cx: &m
                 return;
             }
             let mut font = Font {
-                family: pm_design::TEXT_FONT.into(),
+                family: gs_design::TEXT_FONT.into(),
                 features: FontFeatures(Arc::new(vec![("tnum".into(), 1)])),
                 ..window.text_style().font()
             };
@@ -9474,7 +9474,7 @@ fn half_diamond(area: Bounds<Pixels>, toward_right: bool, color: Rgba, window: &
 mod cull_tests {
     use super::Cull;
     use gpui::{px, size};
-    use pm_panel_timeline::render::{Op, Rect};
+    use gs_panel_timeline::render::{Op, Rect};
 
     fn op(id: &str, x: f64, y: f64, covered: bool) -> Op {
         Op {
@@ -9538,7 +9538,7 @@ fn playhead_pin(area: Bounds<Pixels>) -> PathBuilder {
 }
 
 /// The layer column a timeline opens with: the theme's, at least the least.
-pub fn default_layer_column(m: &pm_design::Metrics) -> f64 {
+pub fn default_layer_column(m: &gs_design::Metrics) -> f64 {
     (m.layer_column as f64).max(least_layer_column(m))
 }
 /// v1's least layer column (`GUTTER_MIN`, 320 pt).
@@ -9547,7 +9547,7 @@ const V1_LEAST_LAYER_COLUMN: f64 = 320.;
 /// kind badge, three slots of name and its four switches (parent link, 3D,
 /// Lock, Visibility), with its insets and gaps, and never narrower
 /// than v1's. The name truncates first; the switches always fit.
-pub fn least_layer_column(m: &pm_design::Metrics) -> f64 {
+pub fn least_layer_column(m: &gs_design::Metrics) -> f64 {
     let (gap, hit) = (m.gap as f64, m.hit as f64);
     // Insets and the gaps between number, disclosure, badge and name.
     let room = 2. * gap + 4. * gap;
@@ -9594,7 +9594,7 @@ pub(crate) const EMPTY_CAMERA_COMMAND: &str = "newCamera";
 /// and 3D extensions added them): New Composition…, Import Captions…, and
 /// Add 3D Layer with its kinds, as the viewer's menu offers them.
 pub(crate) fn creation_rows() -> Vec<serde_json::Value> {
-    let kinds: Vec<serde_json::Value> = pm_shell::menu::new3d()
+    let kinds: Vec<serde_json::Value> = gs_shell::menu::new3d()
         .into_iter()
         .map(|i| match i.args.first().and_then(|a| a.as_str()) {
             Some(kind) => serde_json::json!({"label": i.label, "command": format!("new3d:{kind}")}),
@@ -9617,7 +9617,7 @@ pub(crate) fn empty_new_menu() -> serde_json::Value {
 #[cfg(test)]
 mod transform_box_tests {
     use super::TransformBox;
-    use pm_panel_timeline::graph_render::GRIPS;
+    use gs_panel_timeline::graph_render::GRIPS;
     fn grip(name: &str) -> usize {
         GRIPS.iter().position(|g| *g == name).unwrap()
     }
@@ -9653,18 +9653,18 @@ impl Drop for TimelineSurface {
     fn drop(&mut self) {
         timeline_closed();
         if let Some(id) = self.agent_drag_touch.take() {
-            pm_mcp::coedit::touch_field(&self.project, &id, false);
+            gs_mcp::coedit::touch_field(&self.project, &id, false);
         }
     }
 }
 
 /// Samples of a retimed or reversed audio clip's media time over its length
 /// (a time remap, or a speed other than a static 1), as its sound plays them
-/// (`pm_eval`'s `sourceTime`, which the mix follows): its waveform is read
+/// (`gs_eval`'s `sourceTime`, which the mix follows): its waveform is read
 /// through them (`waveform::mapped`). `None` for a clip at speed 1.
 fn time_map(
-    published: &pm_kernel::Published,
-    layer: &pm_model::Node,
+    published: &gs_kernel::Published,
+    layer: &gs_model::Node,
     composition: Option<&str>,
     from: f64,
     duration: f64,
@@ -9675,29 +9675,29 @@ fn time_map(
     let remapped = d
         .get("timeRemap")
         .map(|n| n.to_value())
-        .is_some_and(|v| v.as_bool() == Some(true) || v.get("v").and_then(pm_model::Value::as_bool) == Some(true));
+        .is_some_and(|v| v.as_bool() == Some(true) || v.get("v").and_then(gs_model::Value::as_bool) == Some(true));
     let speed = d.get("speed").map(|n| n.to_value());
     let unit = match &speed {
         None => true,
         Some(v) => match v.as_f64() {
             Some(s) => s == 1.,
-            None => v.get("v").and_then(pm_model::Value::as_f64) == Some(1.)
-                && v.get("kf").and_then(pm_model::Value::as_array).is_none_or(|k| k.is_empty())
-                && v.get("expr").and_then(pm_model::Value::as_str).is_none_or(str::is_empty),
+            None => v.get("v").and_then(gs_model::Value::as_f64) == Some(1.)
+                && v.get("kf").and_then(gs_model::Value::as_array).is_none_or(|k| k.is_empty())
+                && v.get("expr").and_then(gs_model::Value::as_str).is_none_or(str::is_empty),
         },
     };
     if !remapped && unit || duration <= 0. {
         return None;
     }
-    let root_id = root.get("id").map(pm_model::Node::to_value);
-    let comp_id = composition.or_else(|| root_id.as_ref().and_then(pm_model::Value::as_str))?;
-    let comp = pm_eval::Comp::in_root(root, comp_id, published.revision()).ok()?;
-    let mut ev = pm_eval::Evaluator::new();
-    let mut cache = pm_eval::retime::RetimeCache::new();
+    let root_id = root.get("id").map(gs_model::Node::to_value);
+    let comp_id = composition.or_else(|| root_id.as_ref().and_then(gs_model::Value::as_str))?;
+    let comp = gs_eval::Comp::in_root(root, comp_id, published.revision()).ok()?;
+    let mut ev = gs_eval::Evaluator::new();
+    let mut cache = gs_eval::retime::RetimeCache::new();
     let mut map = Vec::with_capacity(SAMPLES + 1);
     for i in 0..=SAMPLES {
         let t = from + duration * i as f64 / SAMPLES as f64;
-        let at = pm_eval::Scope::new(&mut ev, &comp, &comp)
+        let at = gs_eval::Scope::new(&mut ev, &comp, &comp)
             .source_time(layer, t, Some(&mut cache))
             .ok()?;
         map.push(at);

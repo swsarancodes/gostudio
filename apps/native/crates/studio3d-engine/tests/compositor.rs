@@ -1,13 +1,13 @@
 //! Native GPU backend cache and shared-layer regression.
-#[path = "../../../../../engine/crates/pm-render/tests/support/doc.rs"]
+#[path = "../../../../../engine/crates/gs-render/tests/support/doc.rs"]
 mod doc;
 use doc::*;
-use pm_protocol::{
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer};
-use pm_studio3d_engine::{
+use gs_render::{OutputKind, RenderRequest, Renderer};
+use gs_studio3d_engine::{
     extract::{MeshInstance, SceneInput, SceneRequest, SceneSource, Transform},
     math::{Vec3, v3},
     mesh,
@@ -19,7 +19,7 @@ use std::sync::Arc;
 struct Source(Arc<mesh::Mesh>,Arc<std::sync::atomic::AtomicUsize>);
 impl SceneSource for Source {
     fn scene(&self, _: &SceneRequest) -> Result<SceneInput, String> {
-        let mut scene = pm_studio3d_engine::swatch::scene(Material::metal(Vec3::splat(0.8), 0.1));
+        let mut scene = gs_studio3d_engine::swatch::scene(Material::metal(Vec3::splat(0.8), 0.1));
         scene.objects.clear();
         scene.camera = Camera::lens(v3(0., 0., 5.), Vec3::ZERO, 32., 0.);
         let instances = [("left", -0.9), ("right", 0.9)]
@@ -47,9 +47,9 @@ impl SceneSource for Source {
         })
     }
 }
-impl pm_studio3d_engine::compositor::Source for Source {
+impl gs_studio3d_engine::compositor::Source for Source {
     fn needs_materials(&self,_:&SceneRequest)->Result<bool,String>{Ok(true)}
-    fn prepare_materials(&self,_:&mut Renderer,_:&SceneRequest,_:pm_studio3d_engine::service::Tier)->Result<bool,String>{
+    fn prepare_materials(&self,_:&mut Renderer,_:&SceneRequest,_:gs_studio3d_engine::service::Tier)->Result<bool,String>{
         self.1.fetch_add(1,std::sync::atomic::Ordering::Relaxed);Ok(false)
     }
     fn final_samples(&self, _: &SceneRequest) -> Result<u32, String> {
@@ -72,10 +72,10 @@ fn shared_scene_trace_is_cached_and_final_does_not_retrace() {
     ));
     let preparations=Arc::new(std::sync::atomic::AtomicUsize::new(0));
     renderer.set_studio_source(
-        Some(Arc::new(pm_studio3d_engine::compositor::Adapter(Arc::new(
+        Some(Arc::new(gs_studio3d_engine::compositor::Adapter(Arc::new(
             Source(Arc::new(mesh::sphere(Vec3::ZERO, 0.7, 12, 24)),preparations.clone()),
         )))),
-        pm_render::scene3d::provider::Settings {
+        gs_render::scene3d::provider::Settings {
             revision: document.revision(),
             denoise: Denoise::None,
             ..Default::default()
@@ -90,7 +90,7 @@ fn shared_scene_trace_is_cached_and_final_does_not_retrace() {
             "Ptest-root",
             Ticks::ZERO,
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -108,7 +108,7 @@ fn shared_scene_trace_is_cached_and_final_does_not_retrace() {
             "Ptest-root",
             Ticks::ZERO,
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty());
@@ -118,12 +118,12 @@ fn shared_scene_trace_is_cached_and_final_does_not_retrace() {
     assert_eq!(renderer.studio_counters().traces, 1);
     let mesh = Arc::new(mesh::sphere(Vec3::ZERO, 0.7, 12, 24));
     renderer.set_studio_source(
-        Some(Arc::new(pm_studio3d_engine::compositor::Adapter(Arc::new(
+        Some(Arc::new(gs_studio3d_engine::compositor::Adapter(Arc::new(
             Source(mesh,Arc::default()),
         )))),
-        pm_render::scene3d::provider::Settings {
+        gs_render::scene3d::provider::Settings {
             revision: document.revision(),
-            preview: pm_studio3d_engine::service::Tier::QualityRefine { samples: 2 },
+            preview: gs_studio3d_engine::service::Tier::QualityRefine { samples: 2 },
             ..Default::default()
         },
     );
@@ -136,7 +136,7 @@ fn shared_scene_trace_is_cached_and_final_does_not_retrace() {
                 "Ptest-root",
                 Ticks::ZERO,
                 &request,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty());

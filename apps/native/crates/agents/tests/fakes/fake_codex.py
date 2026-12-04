@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """A fake `codex` for Settings › Providers tests and on-screen passes: the
-App Server account methods Powermove calls, with Codex 0.169's file store
+App Server account methods goStudio calls, with Codex 0.169's file store
 (`$CODEX_HOME/auth.json`, 0600, Codex's auth.json document). It refuses a
-home whose config.toml asks for any other store: Powermove's Codex never
+home whose config.toml asks for any other store: goStudio's Codex never
 uses the Keychain. Sign-in follows the Codex ChatGPT route against the fake
-issuer PM_FAKE_AUTH (authorize, loopback /auth/callback, code exchange with
+issuer GS_FAKE_AUTH (authorize, loopback /auth/callback, code exchange with
 PKCE); `account/read` with `refreshToken` refreshes when the access token is
 within five minutes of expiring, the only refresher, as Codex is. It never
 runs `security` and never touches a keychain."""
 import base64, fcntl, hashlib, json, os, re, secrets, sys, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-if os.environ.get("PM_FAKE_CODEX_LOG"):
-    sys.stderr = open(os.environ["PM_FAKE_CODEX_LOG"], "a")
-ISSUER = os.environ.get("PM_FAKE_AUTH", "")
+if os.environ.get("GS_FAKE_CODEX_LOG"):
+    sys.stderr = open(os.environ["GS_FAKE_CODEX_LOG"], "a")
+ISSUER = os.environ.get("GS_FAKE_AUTH", "")
 HOME = os.path.realpath(os.environ["CODEX_HOME"])
 AUTH = os.path.join(HOME, "auth.json")
 out_lock = threading.Lock()
@@ -186,7 +186,7 @@ def main():
             elif method == "account/login/cancel":
                 result = {}
             elif method == "account/logout":
-                if not os.environ.get("PM_FAKE_CODEX_KEEP_ON_LOGOUT"):
+                if not os.environ.get("GS_FAKE_CODEX_KEEP_ON_LOGOUT"):
                     delete()
                 result = {}
             elif method == "model/list":

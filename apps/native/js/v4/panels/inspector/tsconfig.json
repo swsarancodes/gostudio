@@ -4,9 +4,9 @@
   "exclude": [],
   "compilerOptions": {
     "paths": {
-      "powermove-v4/jsx-runtime": ["../../src/jsx-runtime.ts"],
-      "powermove-v4/jsx-dev-runtime": ["../../src/jsx-dev-runtime.ts"],
-      "powermove/ui": ["../../src/components/index.ts"]
+      "gostudio-v4/jsx-runtime": ["../../src/jsx-runtime.ts"],
+      "gostudio-v4/jsx-dev-runtime": ["../../src/jsx-dev-runtime.ts"],
+      "gostudio/ui": ["../../src/components/index.ts"]
     }
   }
 }

@@ -13,14 +13,14 @@ use crate::{
     transport::{Transport, TransportOwner},
 };
 use crate::{store_host::StoreExtension, store_runtime::StoreViews};
-use pm_compat_host::{AdmittedDomBatch, CanvasFrame, RemoteDomPanel};
-use pm_kernel::{
+use gs_compat_host::{AdmittedDomBatch, CanvasFrame, RemoteDomPanel};
+use gs_kernel::{
     KernelEvent, KernelHandle, RealmEnvelope, RealmMessage, Writer,
     state::{Registration, StateOp, StateTransaction},
 };
-use pm_remote_dom::{TrySink, protocol::Session};
-use pm_runtime_v8::*;
-use pm_store_host::adapter::StoreSession;
+use gs_remote_dom::{TrySink, protocol::Session};
+use gs_runtime_v8::*;
+use gs_store_host::adapter::StoreSession;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -105,9 +105,9 @@ fn folder_presence(folder: &Path) -> Presence {
 }
 
 /// The folder an installed, not archived (Delete…) entry was published from.
-fn recorded_folder(e: &pm_kernel::state::ExtensionEntry) -> Option<&str> {
+fn recorded_folder(e: &gs_kernel::state::ExtensionEntry) -> Option<&str> {
     let record = e.source.get("hostRecord")?;
-    let archived = record.get("archived").and_then(pm_model::Value::as_bool) == Some(true);
+    let archived = record.get("archived").and_then(gs_model::Value::as_bool) == Some(true);
     (e.installed && !archived)
         .then(|| record.get("folder")?.as_str())
         .flatten()
@@ -116,7 +116,7 @@ fn recorded_folder(e: &pm_kernel::state::ExtensionEntry) -> Option<&str> {
 /// `state` still records that folder for it, no root of this host provides
 /// it, and the folder is still positively gone.
 fn forget_ops(
-    state: &pm_kernel::state::StateSnapshot,
+    state: &gs_kernel::state::StateSnapshot,
     forget: &BTreeMap<String, String>,
     provided: &BTreeMap<String, PathBuf>,
 ) -> Vec<StateOp> {
@@ -303,7 +303,7 @@ pub struct HostConfig {
     /// Published state changed. Runs on any thread; must only schedule.
     pub wake: Arc<dyn Fn() + Send + Sync>,
     /// The open composition rendered by the engine at a time and size, as PNG
-    /// (`render.renderFrameTo`, `PM.Export.snapshot`).
+    /// (`render.renderFrameTo`, `GS.Export.snapshot`).
     pub frames: Option<crate::FrameRenderer>,
     /// The app's base rasters and override answers (`render.raster`).
     pub rasters: Option<crate::RasterHooks>,
@@ -336,7 +336,7 @@ enum Input {
     /// An export's first override: its own realm starts (`export.rs`).
     Export(
         String,
-        Arc<pm_kernel::Published>,
+        Arc<gs_kernel::Published>,
         Arc<AtomicBool>,
         (Sender<export::RunInput>, Receiver<export::RunInput>),
     ),
@@ -448,7 +448,7 @@ fn unavailable(record: &Value) -> Option<(String, String, String)> {
     let why = match health["state"].as_str().unwrap_or("ok") {
         // A D11 Stop: off for this run, whatever the saved preference.
         _ if record["enabled"] == false && health["error"] == "Stopped responding" => {
-            "is off until Powermove restarts"
+            "is off until goStudio restarts"
         }
         _ if record["enabled"] == false => "is turned off",
         "disabled" => "is turned off",
@@ -593,8 +593,8 @@ impl Shared {
 /// extension's id itself (`progressive-blur`), else `<extension>.<name>`
 /// (`deep-glow.effect`). Reading only the second form left most of a real
 /// project's extensions loading in name order (PM-384).
-fn extensions_used(root: &pm_model::Node) -> std::collections::HashSet<String> {
-    use pm_model::NodeKind;
+fn extensions_used(root: &gs_model::Node) -> std::collections::HashSet<String> {
+    use gs_model::NodeKind;
     let mut used = std::collections::HashSet::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -639,7 +639,7 @@ fn registrations(value: &Value, owner: Writer, project: &str) -> Vec<StateOp> {
             let Some(id) = item["id"].as_str() else {
                 continue;
             };
-            let Ok(definition) = pm_model::json::parse(&item.to_string()) else {
+            let Ok(definition) = gs_model::json::parse(&item.to_string()) else {
                 continue;
             };
             ops.push(StateOp::Register {
@@ -870,11 +870,11 @@ impl TrySink<AdmittedDomBatch> for StorePageQueue<'_> {
     fn try_send(
         &mut self,
         batch: AdmittedDomBatch,
-    ) -> std::result::Result<(), pm_remote_dom::Error> {
+    ) -> std::result::Result<(), gs_remote_dom::Error> {
         let mut published = self.0.published.lock().unwrap();
         let queue = published.store_batches.entry(self.1.clone()).or_default();
         if queue.len() >= PAGE_QUEUE {
-            return Err(pm_remote_dom::Error::Backpressure);
+            return Err(gs_remote_dom::Error::Backpressure);
         }
         queue.push_back(batch);
         drop(published);
@@ -886,10 +886,10 @@ impl TrySink<AdmittedDomBatch> for PageQueue<'_> {
     fn try_send(
         &mut self,
         batch: AdmittedDomBatch,
-    ) -> std::result::Result<(), pm_remote_dom::Error> {
+    ) -> std::result::Result<(), gs_remote_dom::Error> {
         let mut published = self.0.published.lock().unwrap();
         if published.batches.len() >= PAGE_QUEUE {
-            return Err(pm_remote_dom::Error::Backpressure);
+            return Err(gs_remote_dom::Error::Backpressure);
         }
         published.batches.push_back(batch);
         Ok(())
@@ -951,7 +951,7 @@ impl RasterInbox {
     pub fn export(
         &self,
         job: &str,
-        published: Arc<pm_kernel::Published>,
+        published: Arc<gs_kernel::Published>,
         cancel: Arc<AtomicBool>,
     ) -> std::result::Result<(), String> {
         // A capture the window's realm is waiting for, at its own revision
@@ -995,11 +995,11 @@ impl RasterInbox {
 /// What [`ExtensionHost::wait_contributions`] answers when its caller stopped it.
 pub const WAIT_STOPPED: &str = "The wait for extensions was stopped";
 
-/// Opt-in load timings on stderr (`PM_NATIVE_MAIN_TRACE=1`), seconds since
+/// Opt-in load timings on stderr (`GS_NATIVE_MAIN_TRACE=1`), seconds since
 /// this process's first trace line.
 pub(crate) fn trace(value: Value) {
     static ON: std::sync::LazyLock<Option<std::time::Instant>> = std::sync::LazyLock::new(|| {
-        (std::env::var("PM_NATIVE_MAIN_TRACE").as_deref() == Ok("1")).then(std::time::Instant::now)
+        (std::env::var("GS_NATIVE_MAIN_TRACE").as_deref() == Ok("1")).then(std::time::Instant::now)
     });
     if let Some(start) = *ON {
         let mut value = value;
@@ -1009,7 +1009,7 @@ pub(crate) fn trace(value: Value) {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64)
         );
-        eprintln!("PM_EXT {value}");
+        eprintln!("GS_EXT {value}");
     }
 }
 
@@ -1127,7 +1127,7 @@ impl ExtensionHost {
             scope,
         };
         let worker = thread::Builder::new()
-            .name("pm-compat-host".into())
+            .name("gs-compat-host".into())
             .spawn(move || owner.run(input))
             .expect("compat host thread");
         Self {
@@ -1496,7 +1496,7 @@ struct StoreLive {
 struct Paced(Option<(std::time::Instant, Ticket<Evaluation>)>);
 impl Paced {
     /// Whether the last notice is still running (never, unpaced: the
-    /// comparison runs keep the old behaviour behind `PM_REALM_UNPACED=1`).
+    /// comparison runs keep the old behaviour behind `GS_REALM_UNPACED=1`).
     fn running(&mut self, kind: &str) -> bool {
         if unpaced() {
             return false;
@@ -1517,7 +1517,7 @@ impl Paced {
 }
 fn unpaced() -> bool {
     static UNPACED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *UNPACED.get_or_init(|| std::env::var("PM_REALM_UNPACED").as_deref() == Ok("1"))
+    *UNPACED.get_or_init(|| std::env::var("GS_REALM_UNPACED").as_deref() == Ok("1"))
 }
 struct Owner {
     writer: Writer,
@@ -1550,7 +1550,7 @@ struct Owner {
     router: Option<RemoteDomPanel>,
     records: Vec<Value>,
     /// Where each discovered extension's folder is (recorded in its entry, so
-    /// an entry whose folder vanished outside Powermove can be forgotten).
+    /// an entry whose folder vanished outside goStudio can be forgotten).
     folders: BTreeMap<String, PathBuf>,
     /// Entries whose folder the last check found positively gone; a second
     /// check in a row forgets them (a volume briefly away never removes one).
@@ -1859,7 +1859,7 @@ impl Owner {
                     progress,
                 };
                 let spawned = thread::Builder::new()
-                    .name("pm-compat-export".into())
+                    .name("gs-compat-export".into())
                     .spawn(move || export::run(start, tx, rx));
                 if spawned.is_err() {
                     self.shared.update(|p| {
@@ -2015,7 +2015,7 @@ impl Owner {
         while let Some(batch) = pending.front() {
             if matches!(
                 store.extension.enqueue(batch.clone(), &mut queue),
-                Err(pm_compat_host::Error::Backpressure)
+                Err(gs_compat_host::Error::Backpressure)
             ) {
                 return;
             }
@@ -2058,7 +2058,7 @@ impl Owner {
                     .flatten()
                     .filter(|entry| entry.owner == *owner)
                     .filter_map(|entry| {
-                        serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(
+                        serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(
                             &entry.definition,
                         ))
                         .ok()
@@ -2127,14 +2127,14 @@ impl Owner {
             return;
         };
         struct Realmward(Vec<Value>);
-        impl TrySink<pm_remote_dom::protocol::PageMessage> for Realmward {
+        impl TrySink<gs_remote_dom::protocol::PageMessage> for Realmward {
             fn try_send(
                 &mut self,
-                message: pm_remote_dom::protocol::PageMessage,
-            ) -> std::result::Result<(), pm_remote_dom::Error> {
+                message: gs_remote_dom::protocol::PageMessage,
+            ) -> std::result::Result<(), gs_remote_dom::Error> {
                 self.0.push(
                     serde_json::to_value(message)
-                        .map_err(|_| pm_remote_dom::Error::Invalid("page message"))?,
+                        .map_err(|_| gs_remote_dom::Error::Invalid("page message"))?,
                 );
                 Ok(())
             }
@@ -2227,7 +2227,7 @@ impl Owner {
             // A rejected tree is an extension fault; the page keeps its last state.
             if matches!(
                 router.enqueue(batch.clone(), &mut queue),
-                Err(pm_compat_host::Error::Backpressure)
+                Err(gs_compat_host::Error::Backpressure)
             ) {
                 full = true;
                 break;
@@ -2354,11 +2354,11 @@ impl Owner {
                     if let Some(source) = entry.source.as_object_mut() {
                         let mut record = source
                             .get("hostRecord")
-                            .and_then(pm_model::Value::as_object)
+                            .and_then(gs_model::Value::as_object)
                             .cloned()
                             .unwrap_or_default();
-                        record.insert("stopped", pm_model::Value::Bool(true));
-                        source.insert("hostRecord", pm_model::Value::Object(record));
+                        record.insert("stopped", gs_model::Value::Bool(true));
+                        source.insert("hostRecord", gs_model::Value::Object(record));
                     }
                     vec![StateOp::Extension(entry)]
                 }))
@@ -2425,7 +2425,7 @@ impl Owner {
                         source
                             .get("hostRecord")
                             .and_then(|r| r.get("provides"))
-                            .and_then(pm_model::Value::as_array)
+                            .and_then(gs_model::Value::as_array)
                             .map(|ids| ids.iter().filter_map(|d| d.as_str().map(str::to_owned)).collect())
                             .unwrap_or_default()
                     });
@@ -2433,13 +2433,13 @@ impl Owner {
                         summary["provides"] = json!(provides);
                         kept.insert(id.to_owned(), provides);
                     }
-                    source.insert("hostRecord", pm_model::json::parse(&summary.to_string()).ok()?);
-                    let next = pm_kernel::state::ExtensionEntry {
+                    source.insert("hostRecord", gs_model::json::parse(&summary.to_string()).ok()?);
+                    let next = gs_kernel::state::ExtensionEntry {
                         id: id.to_owned(),
                         installed: true,
                         enabled: previous.is_none_or(|entry| entry.enabled),
                         version: record["manifest"]["version"].as_str().unwrap_or("").to_owned(),
-                        source: pm_model::Value::Object(source),
+                        source: gs_model::Value::Object(source),
                     };
                     (previous != Some(&next)).then_some(StateOp::Extension(next))
                 })
@@ -2477,7 +2477,7 @@ impl Owner {
     }
     /// An installed extension whose recorded folder is positively gone (its
     /// parent lists, the folder isn't in it) on two checks in a row, and that
-    /// no root still provides, was deleted outside Powermove: its entry goes,
+    /// no root still provides, was deleted outside goStudio: its entry goes,
     /// so Settings never lists a ghost. A folder that can't be reached (an
     /// unmounted volume, a read error) keeps its entry, marked unavailable.
     /// Archived entries (Delete…) stay.
@@ -2523,7 +2523,7 @@ impl Owner {
                     .source
                     .get("hostRecord")
                     .and_then(|r| r.get("unavailable"))
-                    .and_then(pm_model::Value::as_bool)
+                    .and_then(gs_model::Value::as_bool)
                     == Some(true);
                 if !mark || marked || forget.contains_key(&e.id) {
                     continue;
@@ -2533,9 +2533,9 @@ impl Owner {
                     .source
                     .as_object_mut()
                     .and_then(|s| s.get_mut("hostRecord"))
-                    .and_then(pm_model::Value::as_object_mut)
+                    .and_then(gs_model::Value::as_object_mut)
                 {
-                    record.insert("unavailable", pm_model::Value::Bool(true));
+                    record.insert("unavailable", gs_model::Value::Bool(true));
                 }
                 ops.push(StateOp::Extension(entry));
             }
@@ -3124,7 +3124,7 @@ impl Owner {
             }
             self.shared.update(|p| {
                 p.toasts.push(format!(
-                    "“{name}” is off until Powermove restarts. Turn it on in Settings ▸ Extensions."
+                    "“{name}” is off until goStudio restarts. Turn it on in Settings ▸ Extensions."
                 ))
             });
         }
@@ -3191,7 +3191,7 @@ impl Owner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{HistoryCall, KernelActor, KernelConfig, OpenSource, Reply, Request};
+    use gs_kernel::{HistoryCall, KernelActor, KernelConfig, OpenSource, Reply, Request};
     use std::{fs, path::Path, time::Instant};
     /// The host whose compiled-extension cache is here cannot start a realm.
     pub(super) static FAIL_START: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
@@ -3232,7 +3232,7 @@ mod tests {
         ) -> Self {
             let actor = KernelActor::spawn(KernelConfig::default());
             let kernel = actor.handle();
-            let document = pm_model::json::parse(&document.to_string()).unwrap();
+            let document = gs_model::json::parse(&document.to_string()).unwrap();
             kernel
                 .open("window", OpenSource::Untitled(document))
                 .wait()
@@ -3328,8 +3328,8 @@ mod tests {
     /// form (`progressive-blur`, `deep-glow.effect`), load first (PM-384).
     #[test]
     fn a_projects_extensions_are_named_by_its_types_in_either_form() {
-        let doc = pm_model::Document::new(
-            Some(pm_model::json::parse(r#"{"layers":[{"type":"solid","fx":[{"type":"progressive-blur","p":{"radius":{"v":3}}}]},
+        let doc = gs_model::Document::new(
+            Some(gs_model::json::parse(r#"{"layers":[{"type":"solid","fx":[{"type":"progressive-blur","p":{"radius":{"v":3}}}]},
                 {"type":"deep-glow.effect","kf":[{"type":"ignored-in-keyframes"}]}],"comps":{"c":{"layers":[{"type":"ascii-magic-effects.characters"}]}}}"#).unwrap()),
             1,
         );
@@ -3464,7 +3464,7 @@ mod tests {
         let _ = later.worker.take().map(thread::JoinHandle::join);
     }
     #[test]
-    fn an_extension_folder_deleted_outside_powermove_leaves_settings_on_rescan() {
+    fn an_extension_folder_deleted_outside_gostudio_leaves_settings_on_rescan() {
         let root = tempfile::tempdir().unwrap();
         let extensions = root.path().join("extensions");
         for id in ["ghost-mod", "kept-mod"] {
@@ -3502,12 +3502,12 @@ mod tests {
         });
         assert!(entry("kept-mod").is_some_and(|e| !unavailable(&e)));
     }
-    fn unavailable(entry: &pm_kernel::state::ExtensionEntry) -> bool {
+    fn unavailable(entry: &gs_kernel::state::ExtensionEntry) -> bool {
         entry
             .source
             .get("hostRecord")
             .and_then(|r| r.get("unavailable"))
-            .and_then(pm_model::Value::as_bool)
+            .and_then(gs_model::Value::as_bool)
             == Some(true)
     }
     #[test]
@@ -3537,7 +3537,7 @@ mod tests {
         off.enabled = false;
         fixture
             .kernel
-            .state_transaction(pm_kernel::state::StateTransaction {
+            .state_transaction(gs_kernel::state::StateTransaction {
                 expected_revision: None,
                 ops: vec![StateOp::Extension(off)],
             })
@@ -3567,7 +3567,7 @@ mod tests {
     #[test]
     fn a_retried_forget_never_removes_an_entry_republished_from_a_restored_folder() {
         use crate::store_kernel::{StoreAuthority, update_state};
-        use pm_kernel::state::{ExtensionEntry, StateSnapshot, StateTransaction};
+        use gs_kernel::state::{ExtensionEntry, StateSnapshot, StateTransaction};
         use std::sync::{Arc, Mutex};
         let root = tempfile::tempdir().unwrap();
         let extensions = root.path().join("extensions");
@@ -3581,7 +3581,7 @@ mod tests {
             installed: true,
             enabled: true,
             version: "1.0.0".into(),
-            source: pm_model::json::parse(
+            source: gs_model::json::parse(
                 &json!({"hostRecord":{"name":"Glow","trust":"local","folder":folder.to_string_lossy()}})
                     .to_string(),
             )
@@ -3617,7 +3617,7 @@ mod tests {
                 }
                 StoreAuthority::transact(&self.0, tx)
             }
-            fn project(&self, _: &str) -> Option<(u64, pm_model::Value)> {
+            fn project(&self, _: &str) -> Option<(u64, gs_model::Value)> {
                 None
             }
         }
@@ -3724,7 +3724,7 @@ mod tests {
                 .kernel
                 .call_blocking(
                     "window",
-                    Request::new(pm_kernel::Caller::native(), HistoryCall::Undo),
+                    Request::new(gs_kernel::Caller::native(), HistoryCall::Undo),
                 )
                 .unwrap();
             if matches!(ack.reply, Reply::Bool(true)) {
@@ -3807,7 +3807,7 @@ mod tests {
         assert!(settled.loading.is_empty() && settled.revision > partial.revision);
     }
     /// An extension reloading through the public API (`api.extensions.reload`,
-    /// `PM.Kernel.loader.reload`) is loading: from the reload being asked for
+    /// `GS.Kernel.loader.reload`) is loading: from the reload being asked for
     /// until it has registered again (or failed), no publication calls the
     /// effects it owns settled-and-absent, so no frame draws them bypassed
     /// and nothing says "not installed".
@@ -3837,7 +3837,7 @@ mod tests {
                 "index.ts",
                 "export default function(api){
                    api.commands.register({id:'b-driver.reload',label:'Reload',run(){api.extensions.reload('a-effect')}});
-                   api.commands.register({id:'b-driver.raw',label:'Raw',run(){api.host.pm.Kernel.loader.reload('a-effect')}});
+                   api.commands.register({id:'b-driver.raw',label:'Raw',run(){api.host.gs.Kernel.loader.reload('a-effect')}});
                  }",
             )],
         );
@@ -4013,7 +4013,7 @@ mod tests {
                            api.effects.register({id:'tint',label:'Store tint',group:'Stylize',params:[],frag:'o = src(v_uv);'});
                          }",
                     ),
-                    (".powermove-store.json", "{\"repoId\":\"r\",\"releaseId\":\"synthetic\"}"),
+                    (".gostudio-store.json", "{\"repoId\":\"r\",\"releaseId\":\"synthetic\"}"),
                 ],
             )
         };
@@ -4099,7 +4099,7 @@ mod tests {
             vars: None,
             wake: Arc::new(|| {}),
         });
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4177,7 +4177,7 @@ mod tests {
             Some("Tint")
         );
         let contributions = fixture.host.contributions().unwrap();
-        let definition: pm_protocol::definitions::DefinitionSnapshot =
+        let definition: gs_protocol::definitions::DefinitionSnapshot =
             serde_json::from_value(contributions["definitions"][0].clone()).unwrap();
         let glsl = definition.glsl.unwrap();
         assert!(glsl.source.starts_with("#version 300 es"));
@@ -4210,7 +4210,7 @@ mod tests {
         .unwrap();
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4335,7 +4335,7 @@ mod tests {
                    attempt('ask', () => runtime.engine('extension.vars',{id:'needs-key',keys:['API_KEY']}));
                    attempt('token', () => runtime.engine('extension.vars',{token:''}));
                    attempt('bare', () => runtime.engine('extension.vars',{}));
-                   attempt('records', () => JSON.stringify(api.host.pm.Kernel.loader.records()));
+                   attempt('records', () => JSON.stringify(api.host.gs.Kernel.loader.records()));
                    attempt('list', () => JSON.stringify(api.extensions.list()));
                    attempt('taker', () => typeof globalThis.__compatVars === 'function' ? String(globalThis.__compatVars()('needs-key')?.API_KEY) : 'gone');
                    attempt('own', () => api.vars.keys());
@@ -4345,7 +4345,7 @@ mod tests {
         );
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4394,7 +4394,7 @@ mod tests {
     /// leaves the queue at once: nothing behind it waits for a dead window.
     #[test]
     fn closing_a_window_withdraws_its_start_from_the_admission_queue() {
-        let cage = pm_runtime_v8::Admission::cage();
+        let cage = gs_runtime_v8::Admission::cage();
         // Less than a window realm's slice left.
         let held = cage.hold(cage.budget() - cage.used() - 16 * 1024 * 1024).unwrap();
         let waiting = cage.waiting();
@@ -4433,7 +4433,7 @@ mod tests {
         );
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4477,9 +4477,9 @@ mod tests {
         for enabled in [false, true] {
             let entry = kernel.state().extensions["needs-key"].clone();
             kernel
-                .state_transaction(pm_kernel::state::StateTransaction {
+                .state_transaction(gs_kernel::state::StateTransaction {
                     expected_revision: None,
-                    ops: vec![StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                    ops: vec![StateOp::Extension(gs_kernel::state::ExtensionEntry {
                         enabled,
                         ..entry
                     })],
@@ -4516,7 +4516,7 @@ mod tests {
         );
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4576,7 +4576,7 @@ mod tests {
     #[test]
     fn a_vars_value_never_reaches_logs_traces_published_state_the_project_or_caches() {
         const SECRET: &str = "sk-sentinel-0f1e2d3c4b5a69788796";
-        if std::env::var_os("PM_VARS_SENTINEL_RUN").is_none() {
+        if std::env::var_os("GS_VARS_SENTINEL_RUN").is_none() {
             // The run itself, in a process of its own with the load trace on,
             // so everything it prints can be read back.
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -4586,8 +4586,8 @@ mod tests {
                     "--nocapture",
                     "--test-threads=1",
                 ])
-                .env("PM_VARS_SENTINEL_RUN", "1")
-                .env("PM_NATIVE_MAIN_TRACE", "1")
+                .env("GS_VARS_SENTINEL_RUN", "1")
+                .env("GS_NATIVE_MAIN_TRACE", "1")
                 .output()
                 .unwrap();
             let printed = format!(
@@ -4597,7 +4597,7 @@ mod tests {
             );
             assert!(output.status.success(), "the run failed: {printed}");
             assert!(
-                printed.contains("PM_EXT"),
+                printed.contains("GS_EXT"),
                 "the load trace was on: {printed}"
             );
             assert!(!printed.contains(SECRET), "the value was printed");
@@ -4625,7 +4625,7 @@ mod tests {
         );
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -4672,7 +4672,7 @@ mod tests {
             format!("{:?}", host.surfaces()),
             format!("{:?}", state.registries),
             format!("{:?}", state.extensions),
-            pm_model::json::to_canonical_string(&published.snapshot.root().unwrap().to_value()),
+            gs_model::json::to_canonical_string(&published.snapshot.root().unwrap().to_value()),
         ];
         let mut folders = vec![root.path().to_owned()];
         while let Some(folder) = folders.pop() {
@@ -4709,11 +4709,11 @@ mod tests {
                     "index.ts",
                     "export default function(api: any){
                        api.effects.register({id:'tint',label:'Store tint',group:'Stylize',params:[{k:'amount',label:'Amount',min:0,max:1,def:1}],frag:'o = src(v_uv) * u_amount;'});
-                       api.commands.register({id:'mark',label:'Mark',run(){globalThis.ran=(typeof document)+':'+(typeof PM)}});
+                       api.commands.register({id:'mark',label:'Mark',run(){globalThis.ran=(typeof document)+':'+(typeof GS)}});
                        api.events.on('project:changed',()=>{api.storage.set('seen',true)});
                      }",
                 ),
-                (".powermove-store.json", "{\"repoId\":\"r\",\"releaseId\":\"synthetic\"}"),
+                (".gostudio-store.json", "{\"repoId\":\"r\",\"releaseId\":\"synthetic\"}"),
             ],
         );
         extension(
@@ -4756,7 +4756,7 @@ mod tests {
                 .get("synthetic-store")
                 .and_then(|entry| entry.source.get("storePrivateStorageV1").cloned())
                 .is_some_and(|storage| {
-                    pm_model::json::to_canonical_string(&storage).contains("seen")
+                    gs_model::json::to_canonical_string(&storage).contains("seen")
                 })
         });
         // A Settings toggle stops the helper and starts it again; the trusted
@@ -4767,7 +4767,7 @@ mod tests {
                 .kernel
                 .state_transaction(StateTransaction {
                     expected_revision: None,
-                    ops: vec![StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                    ops: vec![StateOp::Extension(gs_kernel::state::ExtensionEntry {
                         enabled,
                         ..entry
                     })],
@@ -4811,7 +4811,7 @@ mod tests {
         .unwrap();
         fs::write(
             extensions.join("synthetic-v4/panel.tsx"),
-            "import { useState } from 'powermove/hooks';
+            "import { useState } from 'gostudio/hooks';
              export const view = () => <text>{String(useState(1)[0])}</text>;",
         )
         .unwrap();
@@ -4828,7 +4828,7 @@ mod tests {
         )
         .unwrap();
         fs::write(
-            extensions.join("synthetic-v4-store/.powermove-store.json"),
+            extensions.join("synthetic-v4-store/.gostudio-store.json"),
             "{\"repoId\":\"r\",\"releaseId\":\"synthetic\"}",
         )
         .unwrap();
@@ -4840,10 +4840,10 @@ mod tests {
         assert_eq!(surfaces[0]["id"], "synthetic-v4");
         let graph = &surfaces[0]["graph"];
         let source = graph["sources"]["panel.tsx"].as_str().unwrap();
-        assert!(source.contains("powermove/jsx-runtime"), "{source}");
+        assert!(source.contains("gostudio/jsx-runtime"), "{source}");
         assert_eq!(
-            graph["edges"]["panel.tsx"]["powermove/hooks"],
-            "runtime:powermove/hooks"
+            graph["edges"]["panel.tsx"]["gostudio/hooks"],
+            "runtime:gostudio/hooks"
         );
     }
     #[test]
@@ -4876,7 +4876,7 @@ mod tests {
             .kernel
             .state_transaction(StateTransaction {
                 expected_revision: None,
-                ops: vec![StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                ops: vec![StateOp::Extension(gs_kernel::state::ExtensionEntry {
                     enabled: false,
                     ..entry.clone()
                 })],
@@ -4889,7 +4889,7 @@ mod tests {
             .kernel
             .state_transaction(StateTransaction {
                 expected_revision: None,
-                ops: vec![StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                ops: vec![StateOp::Extension(gs_kernel::state::ExtensionEntry {
                     enabled: true,
                     ..entry
                 })],
@@ -5068,7 +5068,7 @@ mod tests {
             .kernel
             .state_transaction(StateTransaction {
                 expected_revision: None,
-                ops: vec![StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                ops: vec![StateOp::Extension(gs_kernel::state::ExtensionEntry {
                     enabled: false,
                     ..entry
                 })],
@@ -5148,7 +5148,7 @@ mod tests {
             vec![(
                 "synthetic-hangs".to_owned(),
                 "synthetic-hangs".to_owned(),
-                "is off until Powermove restarts".to_owned()
+                "is off until goStudio restarts".to_owned()
             )]
         );
         // D11 Stop is for this run: the saved preference stays on, and the
@@ -5350,7 +5350,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             let p = fixture.kernel.published("window").unwrap();
-            if pm_model::json::to_canonical_string(&p.snapshot.document.to_value().unwrap())
+            if gs_model::json::to_canonical_string(&p.snapshot.document.to_value().unwrap())
                 .contains(text)
             {
                 return;
@@ -5536,7 +5536,7 @@ mod tests {
             Ok(png)
         });
         let capturer = "export default function activate(){
-            globalThis.capture = () => { globalThis.PM.renderFrameTo(0, 1, 1) } }";
+            globalThis.capture = () => { globalThis.GS.renderFrameTo(0, 1, 1) } }";
         let (fixture, answered) = export_window(
             &[("spy", SPY), ("capturer", capturer)],
             "frozen",
@@ -5615,7 +5615,7 @@ mod tests {
                     .settings
                     .get("ext.presenter")
                     .map(|v| {
-                        serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(v))
+                        serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(v))
                             .unwrap()["heard"]
                             .clone()
                     });
@@ -5635,10 +5635,10 @@ mod tests {
             .frame_presented(json!({"time": 1.5, "version": first, "quality": 1}));
         assert_eq!(heard(1)[0], json!([1.5, first, first, 15]));
         // An edit the realm has not received: the frame is of the new revision.
-        let edit = pm_kernel::Call::Transact {
+        let edit = gs_kernel::Call::Transact {
             label: Some("Set Work Area".into()),
-            body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Comp(
-                pm_kernel::CompCommand::SetWorkArea {
+            body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Comp(
+                gs_kernel::CompCommand::SetWorkArea {
                     comp: None,
                     start: Some(0.5),
                     end: None,
@@ -5648,7 +5648,7 @@ mod tests {
         };
         fixture
             .kernel
-            .call_blocking("window", Request::new(pm_kernel::Caller::native(), edit))
+            .call_blocking("window", Request::new(gs_kernel::Caller::native(), edit))
             .unwrap();
         let next = fixture.kernel.published("window").unwrap().revision();
         assert!(next > first);
@@ -5682,12 +5682,12 @@ mod tests {
             let (inbox, answered, kernel) = w.lock().unwrap().clone().unwrap();
             let before = kernel.published("window").unwrap();
             // The person renames t1 while the realm waits for this frame.
-            let rename = pm_kernel::Call::Transact {
+            let rename = gs_kernel::Call::Transact {
                 label: Some("Rename".into()),
-                body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Layer(
-                    pm_kernel::LayerCommand::Set {
+                body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Layer(
+                    gs_kernel::LayerCommand::Set {
                         layer_id: "t1".into(),
-                        patch: pm_kernel::commands::layers::LayerPatch {
+                        patch: gs_kernel::commands::layers::LayerPatch {
                             name: Some("Renamed meanwhile".into()),
                             ..Default::default()
                         },
@@ -5696,7 +5696,7 @@ mod tests {
                 expected_revision: None,
             };
             kernel
-                .call_blocking("window", Request::new(pm_kernel::Caller::native(), rename))
+                .call_blocking("window", Request::new(gs_kernel::Caller::native(), rename))
                 .map_err(|e| e.to_string())?;
             let published = frame
                 .published
@@ -5739,7 +5739,7 @@ mod tests {
             Ok(png)
         });
         let capturer = "export default function activate(){
-            globalThis.capture = () => { globalThis.PM.renderFrameTo(0, 1, 1) } }";
+            globalThis.capture = () => { globalThis.GS.renderFrameTo(0, 1, 1) } }";
         let (fixture, answered) = export_window(
             &[("spy", SPY), ("capturer", capturer)],
             "window",
@@ -5924,7 +5924,7 @@ mod tests {
         let live = fixture.kernel.published("window").unwrap().revision();
         inbox.ask(1, needs(&fixture), json!({"revision": live}));
         assert_eq!(answer_of(&answered, 1, Duration::from_secs(20)), json!(2));
-        let cage = pm_runtime_v8::Admission::cage();
+        let cage = gs_runtime_v8::Admission::cage();
         // Room for one export realm (its slice and some growth), no more.
         let room = crate::EXPORT_SLICE + 96 * 1024 * 1024;
         let held = cage
@@ -5948,7 +5948,7 @@ mod tests {
         drop(held);
     }
     #[test]
-    fn the_projects_text_faces_and_pm_fonts_reach_the_window() {
+    fn the_projects_text_faces_and_gs_fonts_reach_the_window() {
         let root = tempfile::tempdir().unwrap();
         extension(
             &root.path().join("extensions"),
@@ -6006,7 +6006,7 @@ mod tests {
                 .state()
                 .settings
                 .get("ext.fonts")
-                .is_some_and(|v| pm_model::json::to_canonical_string(v).contains("ensured"))
+                .is_some_and(|v| gs_model::json::to_canonical_string(v).contains("ensured"))
         };
         fixture.host.fonts_loaded("", json!(["Probe Sans|600|0"]));
         thread::sleep(Duration::from_millis(300));
@@ -6017,14 +6017,14 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             let stored = fixture.kernel.state().settings.get("ext.fonts").map(|v| {
-                serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(v)).unwrap()
+                serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(v)).unwrap()
             });
             if let Some(seen) = stored.map(|v| v["seen"].clone()).filter(|v| !v.is_null()) {
                 assert!(seen["system"].as_u64().unwrap() > 0, "this Mac's families");
                 assert_eq!(seen["has"], true);
                 break;
             }
-            assert!(Instant::now() < deadline, "PM.Fonts answered");
+            assert!(Instant::now() < deadline, "GS.Fonts answered");
             thread::sleep(Duration::from_millis(10));
         }
     }
@@ -6130,18 +6130,18 @@ mod tests {
         fixture.host.set_viewport(1200., 700., 2.);
         fixture.until("resize", has("synthetic-size.resized-1200"));
     }
-    /// The raw `PM` a v1–3 extension reaches through `api.host.pm` has every
+    /// The raw `GS` a v1–3 extension reaches through `api.host.gs` has every
     /// member the shipped app (v1.2.0) assigned to it, except the reviewed list
     /// of the app's own machinery it lacks.
     #[test]
-    fn the_realm_pm_has_the_shipped_app_pm_roster() {
+    fn the_realm_gs_has_the_shipped_app_gs_roster() {
         let root = tempfile::tempdir().unwrap();
         extension(
             &root.path().join("extensions"),
             "roster",
             &[(
                 "index.ts",
-                "export default function(api){const pm=api.host.pm;const keys=[];for(const k in pm)keys.push(k);for(let o=pm;o&&o!==Object.prototype;o=Object.getPrototypeOf(o))keys.push(...Object.getOwnPropertyNames(o));api.storage.set('keys',[...new Set(keys)])}",
+                "export default function(api){const gs=api.host.gs;const keys=[];for(const k in gs)keys.push(k);for(let o=gs;o&&o!==Object.prototype;o=Object.getPrototypeOf(o))keys.push(...Object.getOwnPropertyNames(o));api.storage.set('keys',[...new Set(keys)])}",
             )],
         );
         let fixture = Fixture::start(root);
@@ -6160,10 +6160,10 @@ mod tests {
             })
             .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_else(|| panic!("no roster: {storage} {:?}", fixture.host.records()));
-        let shipped = include_str!("../tests/fixtures/v1-pm-roster.txt");
+        let shipped = include_str!("../tests/fixtures/v1-gs-roster.txt");
         // The shipped app's own machinery (its WebGL renderer, DOM chrome,
         // agent harness, project file I/O): no sample extension reaches them.
-        let not_in_realm: BTreeSet<&str> = include_str!("../tests/fixtures/v1-pm-not-in-realm.txt")
+        let not_in_realm: BTreeSet<&str> = include_str!("../tests/fixtures/v1-gs-not-in-realm.txt")
             .lines()
             .collect();
         let missing: Vec<&str> = shipped
@@ -6172,7 +6172,7 @@ mod tests {
             .collect();
         assert!(
             missing.is_empty(),
-            "missing from the realm's PM: {missing:?}"
+            "missing from the realm's GS: {missing:?}"
         );
         // A member the realm gains leaves the list.
         let gained: Vec<&&str> = not_in_realm.iter().filter(|m| keys.contains(**m)).collect();
@@ -6181,7 +6181,7 @@ mod tests {
             "now in the realm, drop from the list: {gained:?}"
         );
     }
-    /// The model helpers of the shipped app's `PM` an extension can call:
+    /// The model helpers of the shipped app's `GS` an extension can call:
     /// the ones that are pure model work answer as the shipped app's did, and
     /// each of the rest fails saying which member it is, never as
     /// "undefined is not a function".
@@ -6193,49 +6193,49 @@ mod tests {
             "helpers",
             &[(
                 "index.ts",
-                "export default function(api){const PM=api.host.pm;
+                "export default function(api){const GS=api.host.gs;
                    api.effects.register({id:'helpers.tint',label:'Tint',group:'Stylize',params:[{k:'amount',label:'Amount',min:0,max:1,def:0.5}],frag:'o = src(v_uv);'});
                    const said=(fn)=>{try{fn();return 'returned'}catch(e){return String(e.message)}};
-                   const made=PM.mkEffect('helpers.tint');
-                   const uniforms=PM.parseUniforms('uniform float uSpeed;   // @param 0.35 0 3\\nuniform vec3 uTint; // @param #FF6B1A\\nuniform float iTime;');
+                   const made=GS.mkEffect('helpers.tint');
+                   const uniforms=GS.parseUniforms('uniform float uSpeed;   // @param 0.35 0 3\\nuniform vec3 uTint; // @param #FF6B1A\\nuniform float iTime;');
                    api.storage.set('answers',{
-                     scope:Array.isArray(PM.scope)&&PM.scope.length===0,
-                     compOf:[PM.compOf(null),PM.compOf({type:'shape',d:{}}),PM.compOf({type:'precomp',d:{comp:'none'}})],
+                     scope:Array.isArray(GS.scope)&&GS.scope.length===0,
+                     compOf:[GS.compOf(null),GS.compOf({type:'shape',d:{}}),GS.compOf({type:'precomp',d:{comp:'none'}})],
                      made:{type:made.type,on:made.on,amount:made.p.amount.v,id:typeof made.id},
-                     def:PM.effectDef({type:'helpers.tint'}).label,
-                     noDef:PM.effectDef({type:'nothing.provides'})===undefined,
-                     fx:Object.keys(PM.FX).filter(id=>['helpers.tint','blur','nothing.provides'].includes(id)).sort(),
-                     fxLabel:PM.FX['helpers.tint'].label,
+                     def:GS.effectDef({type:'helpers.tint'}).label,
+                     noDef:GS.effectDef({type:'nothing.provides'})===undefined,
+                     fx:Object.keys(GS.FX).filter(id=>['helpers.tint','blur','nothing.provides'].includes(id)).sort(),
+                     fxLabel:GS.FX['helpers.tint'].label,
                      // The legacy table holds the complete shader, as the shipped app assembled it.
                      fxLegacy:(f=>({passes:f.passes,keepOrig:f.keepOrig,backdrop:f.backdrop,
                        head:f.frag.startsWith('#version 300 es'),main:f.frag.includes('void main(){\\no = src(v_uv);\\n}'),
-                       param:f.frag.includes('uniform float u_amount;')}))(PM.FX['helpers.tint']),
+                       param:f.frag.includes('uniform float u_amount;')}))(GS.FX['helpers.tint']),
                      // Built-in effects and transitions are in the tables too.
-                     builtin:{has:'blur' in PM.FX,label:PM.effectDef({type:'blur'})?.label,group:PM.FX.blur?.group,
-                       params:(PM.FX.blur?.params??[]).map(p=>p.k).includes('amount'),
-                       made:(e=>e&&{type:e.type,on:e.on,amount:typeof e.p.amount?.v})(PM.mkEffect('blur')),
-                       transitions:['crossfade','wipe','slide','zoom'].every(id=>id in PM.TRANSITIONS&&Object.keys(PM.TRANSITIONS).includes(id)),
-                       crossfade:PM.transitionDef('crossfade')?.label,
-                       crossfadeMain:String(PM.TRANSITIONS.crossfade?.frag).includes('uniform sampler2D u_from, u_to;')&&String(PM.TRANSITIONS.crossfade?.frag).includes('void main(){'),
-                       madeTransition:PM.mkTransition('crossfade')},
-                     noTransition:PM.transitionDef('nothing.provides')===undefined,
+                     builtin:{has:'blur' in GS.FX,label:GS.effectDef({type:'blur'})?.label,group:GS.FX.blur?.group,
+                       params:(GS.FX.blur?.params??[]).map(p=>p.k).includes('amount'),
+                       made:(e=>e&&{type:e.type,on:e.on,amount:typeof e.p.amount?.v})(GS.mkEffect('blur')),
+                       transitions:['crossfade','wipe','slide','zoom'].every(id=>id in GS.TRANSITIONS&&Object.keys(GS.TRANSITIONS).includes(id)),
+                       crossfade:GS.transitionDef('crossfade')?.label,
+                       crossfadeMain:String(GS.TRANSITIONS.crossfade?.frag).includes('uniform sampler2D u_from, u_to;')&&String(GS.TRANSITIONS.crossfade?.frag).includes('void main(){'),
+                       madeTransition:GS.mkTransition('crossfade')},
+                     noTransition:GS.transitionDef('nothing.provides')===undefined,
                      // As the shipped app: nothing made of a type nobody provides.
-                     none:[PM.mkEffect('nothing.provides'),PM.mkTransition('nothing.provides')],
+                     none:[GS.mkEffect('nothing.provides'),GS.mkTransition('nothing.provides')],
                      uniforms,
                      said:{
-                       precompose:said(()=>PM.precompose(['a'],'Name')),
-                       comps:said(()=>PM.Comps.precompose(['a'],{})),
-                       assetKind:said(()=>PM.assetKind({name:'a.png',type:'image/png'})),
-                       resolveAssetKind:said(()=>PM.resolveAssetKind({name:'a.png'})),
-                       takes:said(()=>PM.takes.list()),
-                       script:said(()=>PM.Script.run('1')),
-                       importFiles:said(()=>PM.importFiles([])),
-                       pickFiles:said(()=>PM.pickFiles()),
-                       saveProject:said(()=>PM.saveProject()),
+                       precompose:said(()=>GS.precompose(['a'],'Name')),
+                       comps:said(()=>GS.Comps.precompose(['a'],{})),
+                       assetKind:said(()=>GS.assetKind({name:'a.png',type:'image/png'})),
+                       resolveAssetKind:said(()=>GS.resolveAssetKind({name:'a.png'})),
+                       takes:said(()=>GS.takes.list()),
+                       script:said(()=>GS.Script.run('1')),
+                       importFiles:said(()=>GS.importFiles([])),
+                       pickFiles:said(()=>GS.pickFiles()),
+                       saveProject:said(()=>GS.saveProject()),
                      }});
-                   const layer=(id)=>Object.assign(PM.mkLayer('shape',{name:id}),{id});
-                   api.commands.register({id:'helpers.add',label:'Add',run(id){PM.addLayer(layer(id),0)}});
-                   api.commands.register({id:'helpers.remove',label:'Remove',run(){PM.removeLayers('gone')}});
+                   const layer=(id)=>Object.assign(GS.mkLayer('shape',{name:id}),{id});
+                   api.commands.register({id:'helpers.add',label:'Add',run(id){GS.addLayer(layer(id),0)}});
+                   api.commands.register({id:'helpers.remove',label:'Remove',run(){GS.removeLayers('gone')}});
                  }",
             )],
         );
@@ -6276,15 +6276,15 @@ mod tests {
             ])
         );
         for (tried, member) in [
-            ("precompose", "PM.precompose"),
-            ("comps", "PM.Comps.precompose"),
-            ("assetKind", "PM.assetKind"),
-            ("resolveAssetKind", "PM.resolveAssetKind"),
-            ("takes", "PM.takes.list"),
-            ("script", "PM.Script.run"),
-            ("importFiles", "PM.importFiles"),
-            ("pickFiles", "PM.pickFiles"),
-            ("saveProject", "PM.saveProject"),
+            ("precompose", "GS.precompose"),
+            ("comps", "GS.Comps.precompose"),
+            ("assetKind", "GS.assetKind"),
+            ("resolveAssetKind", "GS.resolveAssetKind"),
+            ("takes", "GS.takes.list"),
+            ("script", "GS.Script.run"),
+            ("importFiles", "GS.importFiles"),
+            ("pickFiles", "GS.pickFiles"),
+            ("saveProject", "GS.saveProject"),
         ] {
             let said = got["said"][tried].as_str().unwrap_or_default();
             assert!(said.contains(member), "{tried} said {said:?}, not {member}");
@@ -6315,7 +6315,7 @@ mod tests {
             .kernel
             .call_blocking(
                 "window",
-                Request::new(pm_kernel::Caller::native(), HistoryCall::Undo),
+                Request::new(gs_kernel::Caller::native(), HistoryCall::Undo),
             )
             .unwrap();
         assert!(
@@ -6326,7 +6326,7 @@ mod tests {
             ids(&fixture).contains(&"gone".to_owned())
         });
     }
-    /// What an extension changes inside `PM.Edit.mutate` stays in its own
+    /// What an extension changes inside `GS.Edit.mutate` stays in its own
     /// project afterwards: the realm is told its edit landed, so the layer it
     /// just added is still there when it looks, and its next change does not
     /// write the project back without it (the layer used to be deleted by
@@ -6339,12 +6339,12 @@ mod tests {
             "edits",
             &[(
                 "index.ts",
-                "export default function(api){const PM=api.host.pm;
-                   const layer=(id)=>Object.assign(PM.mkLayer('shape',{name:id}),{id});
+                "export default function(api){const GS=api.host.gs;
+                   const layer=(id)=>Object.assign(GS.mkLayer('shape',{name:id}),{id});
                    const seen=[];
                    api.commands.register({id:'edits.add',label:'Add',run(id){
-                     const done=PM.Edit.mutate('Add',()=>{PM.proj.name='Edited '+id;PM.proj.layers.push(layer(id))});
-                     seen.push({ok:done.ok,layers:PM.proj.layers.map(l=>l.id),name:PM.proj.name});
+                     const done=GS.Edit.mutate('Add',()=>{GS.proj.name='Edited '+id;GS.proj.layers.push(layer(id))});
+                     seen.push({ok:done.ok,layers:GS.proj.layers.map(l=>l.id),name:GS.proj.name});
                      api.storage.set('seen',seen)}});
                  }",
             )],
@@ -6385,7 +6385,7 @@ mod tests {
             "the realm sees its own edits"
         );
     }
-    /// Raw `PM.addLayer` called on its own (a command, a panel callback: no
+    /// Raw `GS.addLayer` called on its own (a command, a panel callback: no
     /// edit open) is one step of the project's history: Undo takes the layer
     /// out and Redo puts it back. Called inside an edit it belongs to that
     /// edit, with the edit's other changes.
@@ -6394,14 +6394,14 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         extension(
             &root.path().join("extensions"),
-            "raw-pm",
+            "raw-gs",
             &[(
                 "index.ts",
-                "export default function(api){const PM=api.host.pm;
-                   const layer=(id)=>({...PM.proj.layers[0]??{},id,name:id});
-                   api.commands.register({id:'raw-pm.alone',label:'Alone',run(){PM.addLayer(layer('alone'),0)}});
-                   api.commands.register({id:'raw-pm.both',label:'Both',run(){
-                     PM.Edit.mutate('Both',()=>{PM.proj.name='Both';PM.addLayer(layer('in-edit'),0)})}});
+                "export default function(api){const GS=api.host.gs;
+                   const layer=(id)=>({...GS.proj.layers[0]??{},id,name:id});
+                   api.commands.register({id:'raw-gs.alone',label:'Alone',run(){GS.addLayer(layer('alone'),0)}});
+                   api.commands.register({id:'raw-gs.both',label:'Both',run(){
+                     GS.Edit.mutate('Both',()=>{GS.proj.name='Both';GS.addLayer(layer('in-edit'),0)})}});
                  }",
             )],
         );
@@ -6424,7 +6424,7 @@ mod tests {
                     .kernel
                     .call_blocking(
                         "window",
-                        Request::new(pm_kernel::Caller::native(), call.clone()),
+                        Request::new(gs_kernel::Caller::native(), call.clone()),
                     )
                     .unwrap();
                 if matches!(ack.reply, Reply::Bool(true)) {
@@ -6436,7 +6436,7 @@ mod tests {
         };
         let before = first(&fixture);
         let name = fixture.name();
-        fixture.host.run_command("raw-pm.alone", json!([]));
+        fixture.host.run_command("raw-gs.alone", json!([]));
         fixture.until("the layer is added", |_| {
             first(&fixture).as_deref() == Some("alone")
         });
@@ -6447,7 +6447,7 @@ mod tests {
             first(&fixture).as_deref() == Some("alone")
         });
         // Inside an edit: one entry with the edit's other change.
-        fixture.host.run_command("raw-pm.both", json!([]));
+        fixture.host.run_command("raw-gs.both", json!([]));
         fixture.until("the edit lands", |_| {
             first(&fixture).as_deref() == Some("in-edit") && fixture.name() == "Both"
         });
@@ -6478,19 +6478,19 @@ mod tests {
             "nested",
             &[(
                 "index.ts",
-                "export default function(api){const PM=api.host.pm;
-                   const layer=(id)=>Object.assign(PM.mkLayer('shape',{name:id}),{id});
+                "export default function(api){const GS=api.host.gs;
+                   const layer=(id)=>Object.assign(GS.mkLayer('shape',{name:id}),{id});
                    api.commands.register({id:'nested.run',label:'Run',run(){
                      let inner;
-                     const outer=PM.Edit.mutate('Outer',()=>{
-                       PM.addLayer(layer('a'));
-                       inner=PM.Edit.mutate('Inner',()=>{
-                         PM.addLayer(layer('b'));PM.addLayer(layer('b2'));
+                     const outer=GS.Edit.mutate('Outer',()=>{
+                       GS.addLayer(layer('a'));
+                       inner=GS.Edit.mutate('Inner',()=>{
+                         GS.addLayer(layer('b'));GS.addLayer(layer('b2'));
                          throw new Error('preparation failed')});
-                       if(!inner.ok)PM.addLayer(layer('c'));
+                       if(!inner.ok)GS.addLayer(layer('c'));
                      });
                      api.storage.set('report',{outer:outer.ok,inner:inner.ok,message:inner.message,
-                       layers:PM.proj.layers.map(l=>l.id),busy:PM.hist.busy()})}});
+                       layers:GS.proj.layers.map(l=>l.id),busy:GS.hist.busy()})}});
                  }",
             )],
         );
@@ -6512,7 +6512,7 @@ mod tests {
                 .kernel
                 .call_blocking(
                     "window",
-                    Request::new(pm_kernel::Caller::native(), call.clone()),
+                    Request::new(gs_kernel::Caller::native(), call.clone()),
                 )
                 .unwrap();
             assert!(matches!(ack.reply, Reply::Bool(true)), "{call:?} refused");
@@ -6539,20 +6539,20 @@ mod tests {
         assert_eq!(ids(&fixture), after, "Redo puts it back");
     }
     /// The raw members a real extension used to cut a layer out of a clip:
-    /// `PM.MediaStore.get` reads the asset's file (the app answers with it, held
-    /// on disk) and `PM.addLayer` inserts a layer as main did, inside an edit.
+    /// `GS.MediaStore.get` reads the asset's file (the app answers with it, held
+    /// on disk) and `GS.addLayer` inserts a layer as main did, inside an edit.
     #[test]
     fn media_store_reads_an_assets_file_and_add_layer_inserts_a_layer() {
         let root = tempfile::tempdir().unwrap();
         extension(
             &root.path().join("extensions"),
-            "raw-pm",
+            "raw-gs",
             &[(
                 "index.ts",
-                "export default async function(api){const PM=api.host.pm;\
-                 PM.Edit.mutate('Add',()=>{PM.addLayer({...PM.proj.layers[0]??{},id:'added',name:'Added'},0)});\
-                 const blob=await PM.MediaStore.get({id:'clip'});const none=await PM.MediaStore.get({id:'gone'});\
-                 let refused='';try{PM.MediaStore.put('x',blob)}catch(e){refused=String(e.message)}\
+                "export default async function(api){const GS=api.host.gs;\
+                 GS.Edit.mutate('Add',()=>{GS.addLayer({...GS.proj.layers[0]??{},id:'added',name:'Added'},0)});\
+                 const blob=await GS.MediaStore.get({id:'clip'});const none=await GS.MediaStore.get({id:'gone'});\
+                 let refused='';try{GS.MediaStore.put('x',blob)}catch(e){refused=String(e.message)}\
                  api.storage.set('read',{size:blob?.size??-1,text:blob?await blob.text():'',none,refused})}",
             )],
         );
@@ -6591,7 +6591,7 @@ mod tests {
         );
         assert!(storage.contains(r#""none":null"#), "{storage}");
         assert!(
-            storage.contains("PM.MediaStore.put is not available"),
+            storage.contains("GS.MediaStore.put is not available"),
             "{storage}"
         );
         let published = fixture.kernel.published("window").unwrap();
@@ -6608,27 +6608,27 @@ mod tests {
     /// What a page would apply: each admitted batch's payload, in order.
     #[derive(Default)]
     struct Applied(u64, Vec<Value>);
-    impl pm_compat_host::DomPanelHost for Applied {
-        fn generation(&self) -> pm_compat_host::Generation {
+    impl gs_compat_host::DomPanelHost for Applied {
+        fn generation(&self) -> gs_compat_host::Generation {
             self.0
         }
-        fn create(&mut self, _: pm_compat_host::PanelSpec) -> pm_compat_host::Result<()> {
+        fn create(&mut self, _: gs_compat_host::PanelSpec) -> gs_compat_host::Result<()> {
             Ok(())
         }
-        fn attach(&mut self, _: u64, _: pm_compat_host::PanelSlot) -> pm_compat_host::Result<()> {
+        fn attach(&mut self, _: u64, _: gs_compat_host::PanelSlot) -> gs_compat_host::Result<()> {
             Ok(())
         }
-        fn detach(&mut self, _: u64) -> pm_compat_host::Result<()> {
+        fn detach(&mut self, _: u64) -> gs_compat_host::Result<()> {
             Ok(())
         }
-        fn destroy(&mut self, _: u64) -> pm_compat_host::Result<()> {
+        fn destroy(&mut self, _: u64) -> gs_compat_host::Result<()> {
             Ok(())
         }
-        fn apply(&mut self, _: u64, _: u64, batch: Value) -> pm_compat_host::Result<()> {
+        fn apply(&mut self, _: u64, _: u64, batch: Value) -> gs_compat_host::Result<()> {
             self.1.push(batch);
             Ok(())
         }
-        fn focus(&mut self, _: u64, _: Option<u64>) -> pm_compat_host::Result<()> {
+        fn focus(&mut self, _: u64, _: Option<u64>) -> gs_compat_host::Result<()> {
             Ok(())
         }
     }
@@ -6765,7 +6765,7 @@ mod tests {
             now.settled && toggled_contributes(&now)
         });
         assert!(ticking(&fixture.kernel), "its timer runs");
-        let off = pm_kernel::state::switch_extension(&fixture.kernel.state(), "toggled", false);
+        let off = gs_kernel::state::switch_extension(&fixture.kernel.state(), "toggled", false);
         fixture.kernel.state_transaction(off.unwrap()).wait().unwrap().unwrap();
         fixture.until("off: nothing of it is left", |host| toggled_gone(&host.publication()));
         assert!(!ticking(&fixture.kernel), "its timer stopped with it");
@@ -6797,7 +6797,7 @@ mod tests {
         toggled_extensions(&extensions);
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let document = pm_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
+        let document = gs_model::json::parse(&crate::initial()["document"].to_string()).unwrap();
         kernel
             .open("window", OpenSource::Untitled(document))
             .wait()
@@ -6827,7 +6827,7 @@ mod tests {
         };
         let first = start();
         wait(&first, "first launch", &|now| now.settled && toggled_contributes(now));
-        let off = pm_kernel::state::switch_extension(&kernel.state(), "toggled", false).unwrap();
+        let off = gs_kernel::state::switch_extension(&kernel.state(), "toggled", false).unwrap();
         kernel.state_transaction(off).wait().unwrap().unwrap();
         wait(&first, "turned off", &toggled_gone);
         drop(first);

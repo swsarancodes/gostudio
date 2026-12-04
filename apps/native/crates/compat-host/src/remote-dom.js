@@ -1,7 +1,7 @@
 /* Bundled PageApplier only. This document never evaluates extension modules. */
 (() => {
   "use strict";
-  const { base, generation } = PM_HOST_CONFIG;
+  const { base, generation } = GS_HOST_CONFIG;
   let panel = null,
     applier = null,
     after = 0,
@@ -12,36 +12,36 @@
   // canonical batch numbers for feedback. Its own applier stays contiguous.
   let sourceSequence = null;
 
-  // ui.modal: each [data-pm-modal] root shows in a sheet the host presents (a
+  // ui.modal: each [data-gs-modal] root shows in a sheet the host presents (a
   // child web view); the root moves into that document, styles and theme with
   // it, and the sheet closes when the extension's realm removes the root.
   const sheets = new Map();
-  let nativeCSS = document.getElementById("pm-native")?.textContent || "";
-  let nativeScheme = document.documentElement.dataset.pmScheme || "light";
+  let nativeCSS = document.getElementById("gs-native")?.textContent || "";
+  let nativeScheme = document.documentElement.dataset.gsScheme || "light";
   const nativeStyle = (doc) => {
     const root = doc.documentElement;
-    root.dataset.pmScheme = nativeScheme;
+    root.dataset.gsScheme = nativeScheme;
     root.style.colorScheme = nativeScheme;
     root.dataset.theme = nativeScheme;
-    let style = doc.getElementById("pm-native");
+    let style = doc.getElementById("gs-native");
     if (!style) {
       style = doc.createElement("style");
-      style.id = "pm-native";
+      style.id = "gs-native";
       doc.head.prepend(style);
     }
-    const mode = root.dataset.pmStyle || "full";
+    const mode = root.dataset.gsStyle || "full";
     const css =
       mode === "none"
         ? ""
         : mode === "tokens-only"
-          ? nativeCSS.split("@layer pm-base")[0]
+          ? nativeCSS.split("@layer gs-base")[0]
           : nativeCSS;
     if (style.textContent !== css) style.textContent = css;
   };
   const watchNativeStyle = (doc) => {
     new MutationObserver(() => nativeStyle(doc)).observe(doc.documentElement, {
       attributes: true,
-      attributeFilter: ["data-pm-style"],
+      attributeFilter: ["data-gs-style"],
     });
     nativeStyle(doc);
   };
@@ -50,10 +50,10 @@
   document.addEventListener(
     "scroll",
     () => {
-      document.documentElement.classList.add("pm-scrolling");
+      document.documentElement.classList.add("gs-scrolling");
       clearTimeout(scrolling);
       scrolling = setTimeout(
-        () => document.documentElement.classList.remove("pm-scrolling"),
+        () => document.documentElement.classList.remove("gs-scrolling"),
         700,
       );
     },
@@ -62,17 +62,17 @@
 
   const present = (root) => {
     if (sheets.has(root)) return;
-    const frame = root.getAttribute("data-pm-modal-frame") || "{}";
+    const frame = root.getAttribute("data-gs-modal-frame") || "{}";
     const child = window.open(
-      "about:blank#pm-modal=" + encodeURIComponent(frame),
+      "about:blank#gs-modal=" + encodeURIComponent(frame),
       "_blank",
     );
     if (!child) return;
     sheets.set(root, child);
     const doc = child.document;
-    doc.documentElement.setAttribute("data-pm-modal-doc", "");
+    doc.documentElement.setAttribute("data-gs-modal-doc", "");
     for (const attribute of document.documentElement.attributes)
-      if (attribute.name !== "data-pm-modal-doc")
+      if (attribute.name !== "data-gs-modal-doc")
         doc.documentElement.setAttribute(attribute.name, attribute.value);
     for (const style of document.querySelectorAll("style"))
       doc.head.append(doc.importNode(style, true));
@@ -82,7 +82,7 @@
     applier?.attachWindow(child);
     doc.addEventListener("keydown", (event) => {
       if (event.key === "Escape")
-        root.querySelector("[data-pm-modal-dismiss]")?.click();
+        root.querySelector("[data-gs-modal-dismiss]")?.click();
     });
     new MutationObserver(() => {
       if (
@@ -121,7 +121,7 @@
     window.addEventListener(
       type,
       (event) => {
-        const id = event.target.closest?.('[data-pm-contribution]')?.getAttribute('data-pm-contribution');
+        const id = event.target.closest?.('[data-gs-contribution]')?.getAttribute('data-gs-contribution');
         if (id && id === slotOwner) call({kind:'overscan_dirty',panel:0,payload:{id}});
         if (resourceImages.has(event.target)) event.stopImmediatePropagation();
       },
@@ -219,7 +219,7 @@
   // Route each momentum/wheel event independently, as Electron's side docks do.
   document.addEventListener('wheel', (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return;
-    const root = event.target.closest?.('[data-pm-contribution]');
+    const root = event.target.closest?.('[data-gs-contribution]');
     if (!root) return;
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? root.clientHeight : 1);
     for (let node = event.target; node; node = node.parentElement) {
@@ -230,13 +230,13 @@
       if (node === root) break;
     }
     event.preventDefault();
-    call({kind:'dock_scroll', panel:0, payload:{id:root.getAttribute('data-pm-contribution'),delta}});
+    call({kind:'dock_scroll', panel:0, payload:{id:root.getAttribute('data-gs-contribution'),delta}});
   }, {passive:false});
   document.addEventListener('focusin', (event) => {
-    const root = event.target.closest?.('[data-pm-contribution]');
+    const root = event.target.closest?.('[data-gs-contribution]');
     if (!root) return;
     const rect = event.target.getBoundingClientRect(), body = root.getBoundingClientRect();
-    call({kind:'dock_reveal',panel:0,payload:{id:root.getAttribute('data-pm-contribution'),top:rect.top-body.top,height:rect.height}});
+    call({kind:'dock_reveal',panel:0,payload:{id:root.getAttribute('data-gs-contribution'),top:rect.top-body.top,height:rect.height}});
   });
   // Measure contribution content without running an idle measurement loop.
   const contributionHeight = (root) => {
@@ -278,11 +278,11 @@
     contentFrame = true;
     requestAnimationFrame(() => {
       contentFrame = false;
-      for (const root of document.querySelectorAll('[data-pm-contribution]:not([data-pm-overscan])')) {
+      for (const root of document.querySelectorAll('[data-gs-contribution]:not([data-gs-overscan])')) {
         const height = contributionHeight(root);
         if (height > 0 && Math.abs((reportedHeights.get(root) ?? -1) - height) > 1) {
           reportedHeights.set(root, height);
-          call({kind:'dock_content',panel:0,payload:{id:root.getAttribute('data-pm-contribution'),height}});
+          call({kind:'dock_content',panel:0,payload:{id:root.getAttribute('data-gs-contribution'),height}});
         }
       }
     });
@@ -300,8 +300,8 @@
   let slotReady = false;
   let waitForSeed = false;
   const placeSlotRoot = (root) => {
-    if (!root.hasAttribute('data-pm-contribution')) return;
-    const shown = root.getAttribute('data-pm-contribution') === slotOwner;
+    if (!root.hasAttribute('data-gs-contribution')) return;
+    const shown = root.getAttribute('data-gs-contribution') === slotOwner;
     root.style.setProperty('display', shown ? 'block' : 'none', 'important');
     if (!shown) return;
     const bounds = {
@@ -319,9 +319,9 @@
   const refreshSlot = () => {
     let found = false;
     for (const child of document.body.children) {
-      if (child.hasAttribute('data-pm-contribution')) {
+      if (child.hasAttribute('data-gs-contribution')) {
         placeSlotRoot(child);
-        found ||= child.getAttribute('data-pm-contribution') === slotOwner;
+        found ||= child.getAttribute('data-gs-contribution') === slotOwner;
       } else if (child.localName !== 'style') {
         // The viewer overlay is handled by the realm's separate stage page.
         child.style.setProperty('display', 'none', 'important');
@@ -357,23 +357,23 @@
     if (rect) applyContributionBounds(root, rect);
   };
   const panelLayouts = new PMPanelLayout((frame) => requestAnimationFrame(frame), ({ id, rect }) => {
-    const root = [...document.querySelectorAll('[data-pm-contribution]:not([data-pm-overscan])')]
-      .find((node) => node.getAttribute('data-pm-contribution') === id);
+    const root = [...document.querySelectorAll('[data-gs-contribution]:not([data-gs-overscan])')]
+      .find((node) => node.getAttribute('data-gs-contribution') === id);
     if (!root) return false;
     contributionBounds.set(root, rect);
     applyContributionBounds(root, rect);
   }, (placement) => {
-    const root = [...document.querySelectorAll('[data-pm-contribution]:not([data-pm-overscan])')]
-      .find((node) => node.getAttribute('data-pm-contribution') === placement.id);
+    const root = [...document.querySelectorAll('[data-gs-contribution]:not([data-gs-overscan])')]
+      .find((node) => node.getAttribute('data-gs-contribution') === placement.id);
     if (!root) return;
     const box = root.getBoundingClientRect();
-    const body = root.querySelector('[data-pm-panel-body]');
+    const body = root.querySelector('[data-gs-panel-body]');
     if (body) updatePanelScrollEdges(body);
     call({kind:'panel_layout_applied', panel:0, payload:{...placement,
       rect:{x:box.x,y:box.y,w:box.width,h:box.height}}});
   }, (visible) => {
-    for (const root of document.querySelectorAll('[data-pm-contribution]:not([data-pm-overscan])')) {
-      const shown = visible.has(root.getAttribute('data-pm-contribution'));
+    for (const root of document.querySelectorAll('[data-gs-contribution]:not([data-gs-overscan])')) {
+      const shown = visible.has(root.getAttribute('data-gs-contribution'));
       const display = shown ? 'block' : 'none';
       const visibility = shown ? 'visible' : 'hidden';
       if (root.style.display !== display || root.style.getPropertyPriority('display') !== 'important')
@@ -384,7 +384,7 @@
   }, (sequence) => call({kind:'panel_visibility_applied', panel:0, payload:{sequence}}));
   // The same linear 28px edge mask as the side dock, inside the shared view.
   const updatePanelScrollEdges = (node) => {
-    if (!node?.hasAttribute?.('data-pm-panel-body') &&
+    if (!node?.hasAttribute?.('data-gs-panel-body') &&
         !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)) return;
     const remaining = node.scrollHeight - node.clientHeight;
     const edges = [
@@ -392,33 +392,33 @@
       remaining > 1 && remaining - node.scrollTop > 1,
     ];
     const value = edges.map(on => on ? '1' : '0').join('');
-    if (node.getAttribute('data-pm-scroll-edges') !== value)
-      node.setAttribute('data-pm-scroll-edges', value);
+    if (node.getAttribute('data-gs-scroll-edges') !== value)
+      node.setAttribute('data-gs-scroll-edges', value);
   };
   document.addEventListener('scroll', (event) => {
-    if (event.target.closest?.('[data-pm-overscan]')) return;
-    const root = event.target.closest?.('[data-pm-contribution]');
+    if (event.target.closest?.('[data-gs-overscan]')) return;
+    const root = event.target.closest?.('[data-gs-contribution]');
     if (root) {
       updatePanelScrollEdges(event.target);
-      call({kind:'overscan_dirty',panel:0,payload:{id:root.getAttribute('data-pm-contribution')}});
+      call({kind:'overscan_dirty',panel:0,payload:{id:root.getAttribute('data-gs-contribution')}});
     }
   }, true);
   const apply = async (event) => {
     if (event.kind === "overscan_clear") {
-      const clone = document.querySelector('[data-pm-overscan]');
-      if (clone?.getAttribute('data-pm-contribution') === event.id &&
-          clone.getAttribute('data-pm-overscan') === String(event.generation)) clone.remove();
+      const clone = document.querySelector('[data-gs-overscan]');
+      if (clone?.getAttribute('data-gs-contribution') === event.id &&
+          clone.getAttribute('data-gs-overscan') === String(event.generation)) clone.remove();
       requestAnimationFrame(() => requestAnimationFrame(() => call({kind:'overscan_cleared',panel:0,payload:{id:event.id,generation:event.generation}})));
     } else if (event.kind === "overscan_prepare") {
-      document.querySelector('[data-pm-overscan]')?.remove();
-      const root = [...document.querySelectorAll('[data-pm-contribution]:not([data-pm-overscan])')]
-        .find((node) => node.getAttribute('data-pm-contribution') === event.id);
+      document.querySelector('[data-gs-overscan]')?.remove();
+      const root = [...document.querySelectorAll('[data-gs-contribution]:not([data-gs-overscan])')]
+        .find((node) => node.getAttribute('data-gs-contribution') === event.id);
       if (!root) {
         call({kind:'overscan_cleared',panel:0,payload:{id:event.id,generation:event.generation}});
         return;
       }
       const clone = root.cloneNode(true);
-      clone.setAttribute('data-pm-overscan', String(event.generation));
+      clone.setAttribute('data-gs-overscan', String(event.generation));
       clone.setAttribute('aria-hidden', 'true');
       clone.setAttribute('inert', '');
       const rect = event.rect;
@@ -427,7 +427,7 @@
         left: rect.x + 'px', top: rect.y + 'px', width: rect.w + 'px', height: rect.h + 'px',
         'max-height': rect.h + 'px', 'min-height': '0', 'box-sizing': 'border-box',
         'clip-path': 'inset(0)', isolation: 'isolate',
-        'background-color': 'var(--pm-ground, #202020)',
+        'background-color': 'var(--gs-ground, #202020)',
         'pointer-events': 'none', 'z-index': '2147483647',
       };
       for (const [key, value] of Object.entries(captureStyle)) clone.style.setProperty(key, value, 'important');
@@ -452,7 +452,7 @@
       refreshSlot();
     } else if (event.kind === "panel_stage") {
       const style = document.createElement("style");
-      style.textContent = "[data-pm-contribution]{opacity:0!important;pointer-events:none!important}";
+      style.textContent = "[data-gs-contribution]{opacity:0!important;pointer-events:none!important}";
       document.head.appendChild(style);
     } else if (event.kind === "panel_layout") {
       panelLayouts.enqueue(event.placements, event.active, event.sequence);
@@ -574,7 +574,7 @@
         if (slotOwner !== null) return;
         for (const record of records)
           for (const node of record.addedNodes)
-            if (node.nodeType === 1 && node.matches?.("[data-pm-modal]"))
+            if (node.nodeType === 1 && node.matches?.("[data-gs-modal]"))
               present(node);
       }).observe(document.body, { childList: true });
       call({ kind: "ready", panel: 0, payload: { origin: location.origin } });

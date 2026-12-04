@@ -1,4 +1,4 @@
-// Powermove modified: native S2 interop; see vendor/gpui-ce/POWERMOVE.md.
+// goStudio modified: native S2 interop; see vendor/gpui-ce/GOSTUDIO.md.
 #[cfg(target_os = "windows")]
 use crate::WindowsScreenCaptureFrame;
 use crate::{
@@ -220,7 +220,7 @@ pub trait TextureLease: std::fmt::Debug + Send + Sync {
     fn gpu_completed(&self, succeeded: bool);
 }
 
-/// Part of a frame pictured on the GPU for a snapshot transition (Powermove's
+/// Part of a frame pictured on the GPU for a snapshot transition (goStudio's
 /// wave): display-encoded sRGB BGRA8, ready once `event` reaches `value`.
 /// Nothing was read back and nothing waited.
 #[cfg(target_os = "macos")]

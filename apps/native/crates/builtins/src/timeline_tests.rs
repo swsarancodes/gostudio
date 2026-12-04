@@ -18,7 +18,7 @@ fn native_timeline_gestures_run_in_bundled_worker_and_dispose_cancels_preview() 
     );
     let moved = actor.handle().published("synthetic").unwrap();
     assert_eq!(
-        pm_panel_timeline::TimelineIndex::from_snapshot(&moved.snapshot)
+        gs_panel_timeline::TimelineIndex::from_snapshot(&moved.snapshot)
             .layer("a")
             .unwrap()
             .from,
@@ -27,7 +27,7 @@ fn native_timeline_gestures_run_in_bundled_worker_and_dispose_cancels_preview() 
     finish(panels.timeline_action(json!({"type":"dispose"})).unwrap());
     let restored = actor.handle().published("synthetic").unwrap();
     assert_eq!(
-        pm_panel_timeline::TimelineIndex::from_snapshot(&restored.snapshot)
+        gs_panel_timeline::TimelineIndex::from_snapshot(&restored.snapshot)
             .layer("a")
             .unwrap()
             .from,
@@ -93,7 +93,7 @@ fn joined_position_projection_and_selection_keep_all_subframe_key_identities() {
         .into_iter()
         .find(|p| p.panel == "timeline")
         .unwrap();
-    let index = pm_panel_timeline::TimelineIndex::from_snapshot(
+    let index = gs_panel_timeline::TimelineIndex::from_snapshot(
         &actor.handle().published("synthetic").unwrap().snapshot,
     );
     let keys: Vec<_> = ["position.x", "position.y"]
@@ -173,7 +173,7 @@ fn easing_service_edits_publish_with_exact_before_images_in_kernel_settings() {
     ));
     // Compare exact values at the kernel boundary; JavaScript has one Number type.
     let source = data::wire(&actor.handle().state().settings[crate::timeline_easing::STORAGE])
-        [pm_services::surfaces::easing::STORAGE_KEY]
+        [gs_services::surfaces::easing::STORAGE_KEY]
         .clone();
     let revision = actor.handle().published("synthetic").unwrap().revision();
     finish(library_action(
@@ -183,7 +183,7 @@ fn easing_service_edits_publish_with_exact_before_images_in_kernel_settings() {
     ));
     let state = actor.handle().state();
     let current = data::wire(&state.settings[crate::timeline_easing::STORAGE])
-        [pm_services::surfaces::easing::STORAGE_KEY]
+        [gs_services::surfaces::easing::STORAGE_KEY]
         .clone();
     let archives = data::wire(&state.settings[crate::timeline_easing::STORAGE])
         [crate::timeline_easing::ARCHIVES]
@@ -232,7 +232,7 @@ fn stale_and_malformed_easing_libraries_refuse_without_replacing_source_or_archi
     ));
     let state = actor.handle().state();
     let before = data::wire(&state.settings[crate::timeline_easing::STORAGE])
-        [pm_services::surfaces::easing::STORAGE_KEY]
+        [gs_services::surfaces::easing::STORAGE_KEY]
         .clone();
     let archives = data::wire(&state.settings[crate::timeline_easing::STORAGE])
         [crate::timeline_easing::ARCHIVES]
@@ -255,7 +255,7 @@ fn stale_and_malformed_easing_libraries_refuse_without_replacing_source_or_archi
     let state = actor.handle().state();
     assert_eq!(
         data::wire(&state.settings[crate::timeline_easing::STORAGE])
-            [pm_services::surfaces::easing::STORAGE_KEY]
+            [gs_services::surfaces::easing::STORAGE_KEY]
             .clone(),
         before
     );
@@ -290,21 +290,21 @@ fn easing_library_actions_share_service_validation_and_never_drop_prior_versions
         let state = actor.handle().state();
         versions.push(
             data::wire(&state.settings[crate::timeline_easing::STORAGE])
-                [pm_services::surfaces::easing::STORAGE_KEY]
+                [gs_services::surfaces::easing::STORAGE_KEY]
                 .clone(),
         );
         finish(library_action(&panels, &actor, input));
         let state = actor.handle().state();
         let stored = data::wire(&state.settings[crate::timeline_easing::STORAGE]);
         assert_eq!(stored[crate::timeline_easing::ARCHIVES], json!(versions));
-        pm_services::surfaces::easing::Library::read(
-            stored[pm_services::surfaces::easing::STORAGE_KEY].clone(),
+        gs_services::surfaces::easing::Library::read(
+            stored[gs_services::surfaces::easing::STORAGE_KEY].clone(),
         )
         .unwrap();
     }
     let state = actor.handle().state();
     let source = &data::wire(&state.settings[crate::timeline_easing::STORAGE])
-        [pm_services::surfaces::easing::STORAGE_KEY];
+        [gs_services::surfaces::easing::STORAGE_KEY];
     assert_eq!(source["groups"].as_array().unwrap().len(), 3);
     let destination = source["groups"]
         .as_array()
@@ -367,7 +367,7 @@ fn layer_numbers_follow_the_workspace_chrome() {
 /// a combined view stays combined.
 #[test]
 fn the_graph_intent_sets_the_panels_view_as_asked() {
-    use pm_panel_timeline::GraphDisplay::{Combined, DopeSheet, Graph};
+    use gs_panel_timeline::GraphDisplay::{Combined, DopeSheet, Graph};
     let actor = actor();
     let mut panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     finish(panels.mount("timeline").unwrap());
@@ -411,7 +411,7 @@ fn timeline_axis_value_typing_changes_only_that_axis() {
             .unwrap(),
     );
     let p = actor.handle().published("synthetic").unwrap();
-    let index = pm_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
+    let index = gs_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
     assert_eq!(
         index.channel("a", "position.x").unwrap().value.as_f64(),
         Some(123.25)

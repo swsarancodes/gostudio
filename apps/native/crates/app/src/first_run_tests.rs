@@ -2,7 +2,7 @@
 use super::*;
 use crate::sign_in::SIGNED_IN_PAUSE;
 use std::time::Instant;
-use pm_shell::welcome::Frame;
+use gs_shell::welcome::Frame;
 use serde_json::json;
 use std::{fs, sync::Arc};
 
@@ -13,7 +13,7 @@ fn write(path: &Path, value: &serde_json::Value) {
 /// The original app's profile, with one project. No IndexedDB: media comes from
 /// nothing here, and the coordinator's own tests cover media transfer.
 fn source(support: &Path) {
-    let root = support.join("Powermove");
+    let root = support.join("goStudio");
     write(
         &root.join("store/projects.json"),
         &json!([{"id":"p","name":"Synthetic project"}]),
@@ -77,11 +77,11 @@ fn the_default_profile_is_the_one_the_coordinator_writes() {
     let (_temp, home) = home();
     let plan = plan(&home);
     let support = home.join(APPLICATION_SUPPORT);
-    assert_eq!(plan.profile, support.join(pm_first_launch::BETA_BUNDLE_ID));
+    assert_eq!(plan.profile, support.join(gs_first_launch::BETA_BUNDLE_ID));
     assert_eq!(plan.original, plan.config);
     let config = plan.config.unwrap();
     assert_eq!(config.native_profile, plan.profile);
-    assert_eq!(config.electron_profile, support.join("Powermove"));
+    assert_eq!(config.electron_profile, support.join("goStudio"));
 }
 #[test]
 fn an_override_keeps_full_migration_disabled() {
@@ -101,7 +101,7 @@ fn an_override_keeps_full_migration_disabled() {
     assert!(!plan.onboard);
     assert_eq!(
         plan.electron(),
-        Some(home.join(APPLICATION_SUPPORT).join("Powermove"))
+        Some(home.join(APPLICATION_SUPPORT).join("goStudio"))
     );
     assert!(Plan::resolve(None, None, None).is_none());
     assert!(Plan::resolve(None, None, Some("".into())).is_none());
@@ -117,7 +117,7 @@ fn a_new_user_gets_onboarding_and_no_migration() {
     assert!(flow.visible());
     let welcome = flow.frame();
     assert!(welcome.animate);
-    titled(&welcome, "Welcome to Powermove");
+    titled(&welcome, "Welcome to goStudio");
     // Begin is enabled from the first frame, and skips the animation.
     assert_eq!(welcome.default_action(), Some("begin"));
     flow.action("begin");
@@ -125,7 +125,7 @@ fn a_new_user_gets_onboarding_and_no_migration() {
     flow.action("choose:tracks");
     assert_eq!(flow.frame().chosen.as_deref(), Some("tracks"));
     flow.action("continue");
-    // The Powermove account, before the agents: an email first, Continue
+    // The goStudio account, before the agents: an email first, Continue
     // waiting for one that could be an address, and Not now.
     let account = flow.frame();
     titled(&account, "Create your account");
@@ -136,13 +136,13 @@ fn a_new_user_gets_onboarding_and_no_migration() {
         Some("Already have an account? Use the same email.")
     );
     // Signed in: the step says who, and carries on.
-    flow.message(Message::Powermove(Some("ana@example.com".into())));
+    flow.message(Message::GoStudio(Some("ana@example.com".into())));
     let signed = flow.frame();
-    titled(&signed, "Your Powermove account");
+    titled(&signed, "Your goStudio account");
     assert!(signed.line.contains("ana@example.com"));
     assert_eq!(signed.default_action(), Some("continue"));
     assert!(signed.buttons.iter().any(|b| b.id == "use_other"));
-    flow.message(Message::Powermove(None));
+    flow.message(Message::GoStudio(None));
     flow.action("not_now");
     titled(&flow.frame(), "Choose your agent");
     flow.action("back");
@@ -171,7 +171,7 @@ fn a_new_user_gets_onboarding_and_no_migration() {
 }
 #[test]
 fn once_the_app_has_opened_no_first_run_window_shows_again() {
-    // The owner signed in, finished the steps, and Home was up; Get Aerolite
+    // The owner signed in, finished the steps, and Home was up; Get goStudio Agent Lite
     // opened Checkout in the browser, the app lost focus, and the billing and
     // identity changes that followed brought the stage back on the last
     // step's frame. Entering ends the first run for good.
@@ -193,14 +193,14 @@ fn once_the_app_has_opened_no_first_run_window_shows_again() {
         flow.visible(),
         "the last step shows while the library opens"
     );
-    titled(&flow.frame(), "Opening Powermove");
+    titled(&flow.frame(), "Opening goStudio");
     flow.entered();
     assert!(!flow.visible());
     for message in [
-        Message::Powermove(Some("ana@example.com".into())),
-        Message::AeroPlan(AeroPlan::default()),
-        Message::Powermove(None),
-        Message::Account(pm_agents::Provider::Claude, Some("Signed in".into())),
+        Message::GoStudio(Some("ana@example.com".into())),
+        Message::GoAgentPlan(GoAgentPlan::default()),
+        Message::GoStudio(None),
+        Message::Account(gs_agents::Provider::Claude, Some("Signed in".into())),
     ] {
         flow.message(message);
         assert!(!flow.visible());
@@ -216,7 +216,7 @@ fn bringing_a_workspace_records_the_opt_in_and_back_reaches_welcome() {
     start(&mut flow);
     flow.action("begin");
     flow.action("back");
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
     for action in ["begin", "continue", "not_now", "continue"] {
         flow.action(action);
     }
@@ -240,7 +240,7 @@ fn an_existing_user_gets_the_copy_then_the_intro_and_every_step_then_home() {
     // with the library, and this first run here still plans the steps.
     assert!(plan.onboard);
     let profile = plan.profile.clone();
-    let source_files = home.join(APPLICATION_SUPPORT).join("Powermove");
+    let source_files = home.join(APPLICATION_SUPPORT).join("goStudio");
     let before = fs::read(source_files.join("store/project.p.json")).unwrap();
     write(
         &source_files.join("onboarding-v1.json"),
@@ -260,13 +260,13 @@ fn an_existing_user_gets_the_copy_then_the_intro_and_every_step_then_home() {
         fs::read(source_files.join("store/project.p.json")).unwrap(),
         before
     );
-    let copies = pm_kernel::LibraryStore::open(&profile).projects().unwrap();
+    let copies = gs_kernel::LibraryStore::open(&profile).projects().unwrap();
     assert_eq!(copies.len(), 1);
     assert_eq!(copies[0].name, "Synthetic project");
     // …then the Welcome and the steps, then Home.
     let welcome = flow.frame();
     assert!(welcome.animate);
-    titled(&welcome, "Welcome to Powermove");
+    titled(&welcome, "Welcome to goStudio");
     flow.action("begin");
     titled(&flow.frame(), "Choose your timeline");
     flow.action("continue");
@@ -290,12 +290,12 @@ fn a_quit_in_the_steps_after_the_copy_brings_them_back_until_they_finish() {
     write(
         &home
             .join(APPLICATION_SUPPORT)
-            .join("Powermove/onboarding-v1.json"),
+            .join("goStudio/onboarding-v1.json"),
         &json!({"version":1}),
     );
     let mut flow = Flow::new(plan(&home));
     assert!(start(&mut flow).is_empty());
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
     flow.action("begin");
     titled(&flow.frame(), "Choose your timeline");
     // Quit here. The copy is done and the original app's marker came
@@ -307,7 +307,7 @@ fn a_quit_in_the_steps_after_the_copy_brings_them_back_until_they_finish() {
     let profile = again.profile.clone();
     let mut flow = Flow::new(again);
     assert!(flow.start().is_empty());
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
     flow.action("begin");
     flow.action("continue");
     flow.action("not_now");
@@ -328,7 +328,7 @@ fn a_migrated_user_who_never_finished_onboarding_sees_it_after_the_copy() {
     source(&home.join(APPLICATION_SUPPORT));
     let mut flow = Flow::new(plan(&home));
     assert!(start(&mut flow).is_empty());
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
 }
 #[test]
 fn outcomes_that_need_review_stop_on_the_summary() {
@@ -336,13 +336,13 @@ fn outcomes_that_need_review_stop_on_the_summary() {
     let support = home.join(APPLICATION_SUPPORT);
     source(&support);
     write(
-        &support.join("Powermove/onboarding-v1.json"),
+        &support.join("goStudio/onboarding-v1.json"),
         &json!({"version":1}),
     );
     // A slot the index lists with nothing saved behind it: nothing was lost,
     // so it reads as a note, not a warning.
     write(
-        &support.join("Powermove/store/projects.json"),
+        &support.join("goStudio/store/projects.json"),
         &json!([{"id":"p","name":"Synthetic project"},{"id":"gone","name":"Unreadable"}]),
     );
     let mut flow = Flow::new(plan(&home));
@@ -359,7 +359,7 @@ fn outcomes_that_need_review_stop_on_the_summary() {
     assert_eq!(flow.action("show_report"), vec![Effect::ShowReport]);
     // A first run here: the steps follow the summary.
     assert!(flow.action("open_native").is_empty());
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
 }
 #[test]
 fn keychain_consent_is_asked_once_and_not_now_finishes_without_touching_it() {
@@ -367,12 +367,12 @@ fn keychain_consent_is_asked_once_and_not_now_finishes_without_touching_it() {
     let support = home.join(APPLICATION_SUPPORT);
     source(&support);
     write(
-        &support.join("Powermove/onboarding-v1.json"),
+        &support.join("goStudio/onboarding-v1.json"),
         &json!({"version":1}),
     );
-    fs::create_dir_all(support.join("Powermove/env")).unwrap();
+    fs::create_dir_all(support.join("goStudio/env")).unwrap();
     fs::write(
-        support.join("Powermove/env/synthetic.env"),
+        support.join("goStudio/env/synthetic.env"),
         "TOKEN=enc:AAAA\n",
     )
     .unwrap();
@@ -401,7 +401,7 @@ fn a_denied_keychain_offers_a_fresh_click_and_carrying_on_without() {
     assert!(flow.frame().buttons.iter().all(|b| !b.enabled));
     assert!(
         flow.message(Message::Finished(Finished::Denied(
-            pm_first_launch::secrets::KeychainError(-25300)
+            gs_first_launch::secrets::KeychainError(-25300)
                 .message()
                 .into()
         )))
@@ -432,7 +432,7 @@ fn a_running_original_app_waits_and_the_copy_starts_when_it_quits() {
     .unwrap();
     std::os::unix::fs::symlink(
         format!("{}-{}", host.trim(), std::process::id()),
-        support.join("Powermove/SingletonLock"),
+        support.join("goStudio/SingletonLock"),
     )
     .unwrap();
     let plan = plan(&home);
@@ -452,7 +452,7 @@ fn an_owner_on_another_mac_asks_for_a_check() {
     let (_temp, home) = home();
     let support = home.join(APPLICATION_SUPPORT);
     source(&support);
-    std::os::unix::fs::symlink("another-mac-1", support.join("Powermove/SingletonLock")).unwrap();
+    std::os::unix::fs::symlink("another-mac-1", support.join("goStudio/SingletonLock")).unwrap();
     let mut flow = Flow::new(plan(&home));
     assert!(start(&mut flow).is_empty());
     let frame = flow.frame();
@@ -495,7 +495,7 @@ fn pausing_stops_at_a_durable_boundary_and_resume_picks_up() {
         Some("Picking up where it stopped…")
     );
     assert!(drive(&mut flow, effects).is_empty());
-    titled(&flow.frame(), "Welcome to Powermove");
+    titled(&flow.frame(), "Welcome to goStudio");
 }
 #[test]
 fn low_disk_and_refused_profiles_say_so_with_real_numbers() {
@@ -524,7 +524,7 @@ fn a_foreign_destination_is_refused_without_touching_either_side() {
     let mut flow = Flow::new(plan);
     assert!(start(&mut flow).is_empty());
     let frame = flow.frame();
-    titled(&frame, "Powermove can’t start");
+    titled(&frame, "goStudio can’t start");
     assert!(frame.details.is_some());
 }
 #[test]
@@ -545,7 +545,7 @@ fn migrated_then_original_changed(home: &Path) -> Plan {
     let support = home.join(APPLICATION_SUPPORT);
     source(&support);
     write(
-        &support.join("Powermove/onboarding-v1.json"),
+        &support.join("goStudio/onboarding-v1.json"),
         &json!({"version":1}),
     );
     // The first launch: the full migration, once.
@@ -558,14 +558,14 @@ fn migrated_then_original_changed(home: &Path) -> Plan {
     // The person went through the steps after the copy.
     write_marker(&profile, &json!({"timelineMode":"layers"})).unwrap();
     // The original app is used afterwards: its stamp changes.
-    write(&support.join("Powermove/store/theme.json"), &json!("light"));
+    write(&support.join("goStudio/store/theme.json"), &json!("light"));
     let later = plan(home);
     assert_eq!(later.launch, Launch::Later);
     assert!(!later.onboard);
     later
 }
 fn theme(config: &Config) -> Option<String> {
-    pm_kernel::LibraryStore::open(&config.native_profile)
+    gs_kernel::LibraryStore::open(&config.native_profile)
         .read("theme")
         .unwrap()
         .and_then(|v| v.as_str().map(str::to_owned))
@@ -700,7 +700,7 @@ fn a_taken_capture_finishes_at_launch_unless_its_last_attempt_failed() {
     let config = later.config.clone().unwrap();
     // An earlier attempt took the capture and merged it; its media is left.
     assert!(matches!(
-        pm_first_launch::delta_store(&config, |_| Ok(())).unwrap(),
+        gs_first_launch::delta_store(&config, |_| Ok(())).unwrap(),
         DeltaPrepared::MediaPending
     ));
     assert!(later_store(&later, |_| Ok(())).unwrap());
@@ -714,7 +714,7 @@ fn a_taken_capture_finishes_at_launch_unless_its_last_attempt_failed() {
     )
     .unwrap();
     assert!(!later_store(&later, |_| panic!("failed capture")).unwrap());
-    pm_first_launch::delta_media(&config, |_| Ok(())).unwrap();
+    gs_first_launch::delta_media(&config, |_| Ok(())).unwrap();
     assert_eq!(theme(&config).as_deref(), Some("light"));
 }
 #[test]
@@ -759,7 +759,7 @@ fn the_kernel_can_start_before_the_copy_without_spoiling_the_destination() {
     source(&home.join(APPLICATION_SUPPORT));
     let plan = plan(&home);
     fs::create_dir_all(&plan.profile).unwrap();
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig {
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig {
         journal_root: Some(plan.profile.join("journals")),
         ..Default::default()
     });
@@ -782,7 +782,7 @@ fn a_later_launch_never_shows_a_screen_while_the_library_opens() {
     assert!(!flow.visible());
 }
 /// A finished copy with something to review, as the worker sends it.
-fn review(flow: &mut Flow, report: Result<pm_first_launch::surfaces::migration::Report, String>) {
+fn review(flow: &mut Flow, report: Result<gs_first_launch::surfaces::migration::Report, String>) {
     flow.message(Message::Finished(Finished::Ready(
         Outcome::Complete {
             projects: 1,
@@ -885,14 +885,14 @@ fn pause_waits_for_the_worker_and_resume_cannot_start_a_second_one() {
     let mut flow = finished_onboarding(&home);
     flow.start();
     flow.message(Message::Event(Event::Started(
-        pm_first_launch::Step::Library,
+        gs_first_launch::Step::Library,
     )));
     assert_eq!(flow.action("pause"), vec![Effect::Pause]);
     let frame = flow.frame();
     titled(&frame, "Copying your library");
     assert_eq!(frame.status.as_deref(), Some("Pausing…"));
     // The worker's next event must not read as running again.
-    flow.message(Message::Event(Event::Started(pm_first_launch::Step::Media)));
+    flow.message(Message::Event(Event::Started(gs_first_launch::Step::Media)));
     assert_eq!(flow.model.gate, Gate::Pausing);
     assert!(flow.action("resume").is_empty());
     flow.message(Message::Finished(Finished::Paused));
@@ -907,7 +907,7 @@ fn protected_folders_are_explained_then_a_waiting_prompt_can_be_skipped() {
     assert_eq!(flow.start(), vec![Effect::Run(Run::Ordinary)]);
     // Copying: the card shows each step; the running one has live bytes.
     flow.message(Message::Event(Event::Started(
-        pm_first_launch::Step::Checkpoint,
+        gs_first_launch::Step::Checkpoint,
     )));
     assert!(flow.activity((250, 1000), None));
     let frame = flow.frame();
@@ -936,7 +936,7 @@ fn protected_folders_are_explained_then_a_waiting_prompt_can_be_skipped() {
     );
     // macOS's prompt is up and unanswered.
     flow.message(Message::Event(Event::Started(
-        pm_first_launch::Step::Inventory,
+        gs_first_launch::Step::Inventory,
     )));
     assert!(flow.activity((0, 0), Some("Downloads".into())));
     let frame = flow.frame();
@@ -963,7 +963,7 @@ fn protected_folders_are_explained_then_a_waiting_prompt_can_be_skipped() {
 /// an empty folder, `broken` is copied but can't load.
 fn existing_library_with_original_extensions(home: &Path) -> (Plan, PathBuf) {
     let support = home.join(APPLICATION_SUPPORT);
-    let original = support.join("Powermove");
+    let original = support.join("goStudio");
     write(&original.join("store/projects.json"), &json!([]));
     let extension = |id: &str, name: &str, source: &str| {
         write(
@@ -979,13 +979,13 @@ fn existing_library_with_original_extensions(home: &Path) -> (Plan, PathBuf) {
         "export default function activate( {",
     );
     fs::create_dir_all(original.join("extensions/figma-layer-import")).unwrap();
-    let native = pm_first_launch::default_paths(&support).native_profile;
+    let native = gs_first_launch::default_paths(&support).native_profile;
     write(
         &native.join("store/projects.json"),
         &json!([{"id":"mine","name":"Made here"}]),
     );
     write(
-        &native.join(pm_first_launch::ONBOARDING_MARKER),
+        &native.join(gs_first_launch::ONBOARDING_MARKER),
         &json!({"version":1,"timelineMode":"layers"}),
     );
     let plan = plan(home);
@@ -1048,7 +1048,7 @@ fn bring_in_copies_only_extensions_and_summarises_each_with_its_reason() {
     let (plan, native) = existing_library_with_original_extensions(&home);
     let config = plan.config.clone().unwrap();
     let library = fs::read(native.join("store/projects.json")).unwrap();
-    let onboarding = fs::read(native.join(pm_first_launch::ONBOARDING_MARKER)).unwrap();
+    let onboarding = fs::read(native.join(gs_first_launch::ONBOARDING_MARKER)).unwrap();
     let mut flow = Flow::new(plan.clone());
     flow.start();
     scan_into(&mut flow);
@@ -1116,7 +1116,7 @@ fn bring_in_copies_only_extensions_and_summarises_each_with_its_reason() {
         library
     );
     assert_eq!(
-        fs::read(native.join(pm_first_launch::ONBOARDING_MARKER)).unwrap(),
+        fs::read(native.join(gs_first_launch::ONBOARDING_MARKER)).unwrap(),
         onboarding
     );
     assert_eq!(flow.action("open_native"), vec![Effect::Enter(None)]);
@@ -1153,7 +1153,7 @@ fn existing_isolated_library_can_only_offer_extensions_with_an_explicit_source()
 #[test]
 fn keychain_error_survives_the_consent_context() {
     let error =
-        anyhow::Error::new(pm_first_launch::secrets::KeychainError(-25308)).context(KeychainDenied);
+        anyhow::Error::new(gs_first_launch::secrets::KeychainError(-25308)).context(KeychainDenied);
     let Finished::Denied(reason) = classify(Err(error)) else {
         panic!("expected a Keychain reason")
     };
@@ -1219,7 +1219,7 @@ fn explicit_original_overrides_default_discovery() {
 #[test]
 fn synthetic_runs_can_disable_original_discovery() {
     let (_temp, home) = home();
-    let defaults = pm_first_launch::default_paths(&home.join(APPLICATION_SUPPORT));
+    let defaults = gs_first_launch::default_paths(&home.join(APPLICATION_SUPPORT));
     assert!(Plan::original_source(&home.join("isolated"), None, Some(&defaults), true).is_none());
     assert!(
         Plan::original_source(
@@ -1233,13 +1233,13 @@ fn synthetic_runs_can_disable_original_discovery() {
 }
 
 /// Headless pictures of the later-launch screens, for review. Run on demand:
-/// `PM_WELCOME_CAPTURE=<dir> cargo test -p pm-native-app capture_recent_work_frames -- --ignored`
+/// `GS_WELCOME_CAPTURE=<dir> cargo test -p gs-native-app capture_recent_work_frames -- --ignored`
 #[test]
-#[ignore = "writes PNGs; set PM_WELCOME_CAPTURE"]
+#[ignore = "writes PNGs; set GS_WELCOME_CAPTURE"]
 fn capture_recent_work_frames() {
     use gpui::{AppContext, HeadlessAppContext, px, size};
-    use pm_design::{Accessibility, Scheme, Tokens};
-    let dir = std::env::var("PM_WELCOME_CAPTURE").unwrap();
+    use gs_design::{Accessibility, Scheme, Tokens};
+    let dir = std::env::var("GS_WELCOME_CAPTURE").unwrap();
     fs::create_dir_all(&dir).unwrap();
     // Before: the frame a later launch showed past a second of merging
     // (removed; its values as they were).
@@ -1249,7 +1249,7 @@ fn capture_recent_work_frames() {
         line: "Your original app stays unchanged.".into(),
         status: Some("Bringing in your recent work…".into()),
         spinner: true,
-        buttons: vec![pm_shell::welcome::Button::new("quit", "Quit Powermove").leading()],
+        buttons: vec![gs_shell::welcome::Button::new("quit", "Quit goStudio").leading()],
         ..Frame::default()
     };
     let frames = [
@@ -1293,7 +1293,7 @@ fn capture_recent_work_frames() {
             let window = cx
                 .open_window(size(px(m.welcome_width), px(m.welcome_height)), |_, cx| {
                     cx.new(|cx| {
-                        let mut view = pm_shell::welcome_view::WelcomeView::new(
+                        let mut view = gs_shell::welcome_view::WelcomeView::new(
                             tokens.clone(),
                             frame,
                             Rc::new(|_, _| {}),
@@ -1323,14 +1323,14 @@ fn pm348_refused_worker_updates_without_a_window() {
     let isolated = home.join("synthetic-review-profile");
     let plan = Plan::resolve(
         Some(isolated.clone()),
-        Some(support.join("Powermove")),
+        Some(support.join("goStudio")),
         Some(home.as_os_str().to_owned()),
     )
     .unwrap();
     assert_eq!(plan.launch, Launch::Migrate);
     let mut flow = Flow::new(plan);
     assert!(start(&mut flow).is_empty());
-    titled(&flow.frame(), "Powermove can’t start");
+    titled(&flow.frame(), "goStudio can’t start");
     assert!(!flow.frame().spinner);
     assert!(flow.frame().details.is_some());
     assert!(!isolated.exists());
@@ -1383,7 +1383,7 @@ fn on_account() -> (tempfile::TempDir, Flow) {
     titled(&flow.frame(), "Create your account");
     (temp, flow)
 }
-fn sign_in(frame: &Frame) -> &pm_shell::welcome::SignIn {
+fn sign_in(frame: &Frame) -> &gs_shell::welcome::SignIn {
     frame.sign_in.as_ref().expect("the sign-in")
 }
 /// Types an email and presses Continue; the code goes out.
@@ -1467,13 +1467,13 @@ fn the_sixth_digit_checks_the_code_and_the_check_moves_on() {
     // Back on the step: who is signed in, and another account on offer.
     flow.action("back");
     let signed = flow.frame();
-    titled(&signed, "Your Powermove account");
+    titled(&signed, "Your goStudio account");
     assert_eq!(signed.line, "Signed in as ana@example.com.");
     flow.action("use_other");
     titled(&flow.frame(), "Create your account");
     assert_eq!(sign_in(&flow.frame()).email, "");
     flow.action("escape");
-    titled(&flow.frame(), "Your Powermove account");
+    titled(&flow.frame(), "Your goStudio account");
 }
 #[test]
 fn a_wrong_or_expired_code_shakes_clears_and_says_so() {
@@ -1524,7 +1524,7 @@ fn network_errors_stay_inline_with_try_again() {
     titled(&offline, "Create your account");
     assert_eq!(
         offline.error.as_deref(),
-        Some("Can’t reach Powermove. Try again in a moment.")
+        Some("Can’t reach goStudio. Try again in a moment.")
     );
     assert!(sign_in(&offline).retry);
     assert!(!offline.busy);
@@ -1649,33 +1649,33 @@ fn chosen_speech_models_download_in_the_order_asked() {
     };
     assert_eq!(choices["speechModels"], json!([ids[6], ids[0]]));
 }
-/// Aero runs on the Powermove account: its Connect on the agent step goes
+/// goStudio Agent runs on the goStudio account: its Connect on the agent step goes
 /// back to the account step's sign-in, never to a ChatGPT sign-in.
 #[test]
-fn aeros_connect_on_the_agent_step_is_the_powermove_account_sign_in() {
+fn aeros_connect_on_the_agent_step_is_the_gostudio_account_sign_in() {
     let (_temp, mut flow) = on_account();
     flow.action("not_now");
     titled(&flow.frame(), "Choose your agent");
     assert!(
-        flow.action("pill:aero").is_empty(),
+        flow.action("pill:goagent").is_empty(),
         "no agent sign-in starts"
     );
     titled(&flow.frame(), "Create your account");
 }
 
-/// Onboarding's agent step on Free, signed in, Aero chosen: the plan's whole
-/// card (name, price, note, Get Aerolite, the features, Maybe Later) shows
+/// Onboarding's agent step on Free, signed in, goStudio Agent chosen: the plan's whole
+/// card (name, price, note, Get goStudio Agent Lite, the features, Maybe Later) shows
 /// in the welcome window at its default size, above the pinned actions,
 /// with nothing scrolled out of sight (w127: it was cut off under the
-/// price). `PM_STAGE_SHOTS=<folder>` keeps the picture.
+/// price). `GS_STAGE_SHOTS=<folder>` keeps the picture.
 #[test]
 fn the_agent_step_shows_the_whole_plan_card_in_the_welcome_window() {
     use gpui::{AppContext, HeadlessAppContext, px, size};
-    use pm_design::{Accessibility, Scheme, Tokens};
-    use pm_services::surface_backing::onboarding::Step as Onboard;
+    use gs_design::{Accessibility, Scheme, Tokens};
+    use gs_services::surface_backing::onboarding::Step as Onboard;
     let choices = Choices {
-        aero: AeroPlan::from_fact(&json!({"state":"ready","subscribed":false,
-            "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]})),
+        goagent: GoAgentPlan::from_fact(&json!({"state":"ready","subscribed":false,
+            "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]})),
         ..Choices::default()
     };
     let frame = step_frame(
@@ -1685,7 +1685,7 @@ fn the_agent_step_shows_the_whole_plan_card_in_the_welcome_window() {
         Some("ana@example.com"),
         None,
     );
-    assert!(frame.offer.is_some(), "Aero on Free offers its plan");
+    assert!(frame.offer.is_some(), "goStudio Agent on Free offers its plan");
     objc2::rc::autoreleasepool(|_| {
         let tokens = Tokens::new(Scheme::Dark, Accessibility::default());
         let m = tokens.metrics;
@@ -1704,7 +1704,7 @@ fn the_agent_step_shows_the_whole_plan_card_in_the_welcome_window() {
         let window = cx
             .open_window(size(px(m.welcome_width), px(m.welcome_height)), |_, cx| {
                 cx.new(|cx| {
-                    let mut view = pm_shell::welcome_view::WelcomeView::new(
+                    let mut view = gs_shell::welcome_view::WelcomeView::new(
                         tokens.clone(),
                         frame,
                         Rc::new(|_, _| {}),
@@ -1723,7 +1723,7 @@ fn the_agent_step_shows_the_whole_plan_card_in_the_welcome_window() {
             cx.run_until_parked();
             image = cx.capture_screenshot(window.into()).ok();
         }
-        if let (Some(dir), Some(image)) = (std::env::var_os("PM_STAGE_SHOTS"), image) {
+        if let (Some(dir), Some(image)) = (std::env::var_os("GS_STAGE_SHOTS"), image) {
             fs::create_dir_all(&dir).unwrap();
             image
                 .save(std::path::Path::new(&dir).join("agent-offer-stage.png"))
@@ -1812,7 +1812,7 @@ fn google_waits_on_the_browser_then_signs_in() {
     titled(&flow.frame(), "Choose your agent");
     flow.action("back");
     let signed = flow.frame();
-    titled(&signed, "Your Powermove account");
+    titled(&signed, "Your goStudio account");
     assert_eq!(signed.line, "Signed in as ana@gmail.com.");
     assert!(!signed.buttons.iter().any(|b| b.id == "google"));
 }
@@ -1884,7 +1884,7 @@ fn on_the_last_step() -> (tempfile::TempDir, Flow) {
 fn the_last_step_offers_the_community_and_back_returns_to_speech() {
     let (_temp, mut flow) = on_the_last_step();
     let last = flow.frame();
-    assert_eq!(last.line, "Powermove is free and open source.");
+    assert_eq!(last.line, "goStudio is free and open source.");
     // Two tiles: a mark and a label each, nothing else.
     assert!(last.tiles);
     let tiles: Vec<_> = last
@@ -1895,7 +1895,7 @@ fn the_last_step_offers_the_community_and_back_returns_to_speech() {
     assert_eq!(
         tiles,
         [
-            ("discord", Some("brand.discord"), "Join the Discord"),
+            ("website", Some("link"), "Visit goML"),
             ("github_star", Some("brand.github"), "Star on GitHub"),
         ]
     );
@@ -1904,10 +1904,10 @@ fn the_last_step_offers_the_community_and_back_returns_to_speech() {
             .iter()
             .all(|c| c.detail.is_none() && c.pill.is_none())
     );
-    // Open Powermove is the one action, Return's, and the skip.
+    // Open goStudio is the one action, Return's, and the skip.
     assert_eq!(last.default_action(), Some("continue"));
     assert_eq!(last.buttons.len(), 1);
-    assert_eq!(last.buttons[0].label, "Open Powermove");
+    assert_eq!(last.buttons[0].label, "Open goStudio");
     assert!(last.back.is_some());
     flow.action("back");
     titled(&flow.frame(), "Speech to text");
@@ -1920,20 +1920,20 @@ fn the_last_step_offers_the_community_and_back_returns_to_speech() {
 }
 #[test]
 fn the_last_steps_invitations_open_their_links_and_never_finish_onboarding() {
-    use pm_telemetry::events::StepAction;
+    use gs_telemetry::events::StepAction;
     let (temp, mut flow) = on_the_last_step();
     // Each tile opens its link through the app's opener (a test build logs
     // it) and leaves the person on the step.
     let log = temp.path().join("urls.log");
-    // SAFETY: only this test reads or writes PM_FAKE_URL_LOG.
+    // SAFETY: only this test reads or writes GS_FAKE_URL_LOG.
     // A release-mode test run is not a debug build: marking it a lane launch
     // keeps every link in the log and out of the person's browser.
     unsafe {
-        std::env::set_var("PM_NATIVE_NO_ORIGINAL", "1");
-        std::env::set_var("PM_FAKE_URL_LOG", &log);
+        std::env::set_var("GS_NATIVE_NO_ORIGINAL", "1");
+        std::env::set_var("GS_FAKE_URL_LOG", &log);
     }
     for (id, url, expected) in [
-        ("choose:discord", DISCORD_URL, StepAction::Discord),
+        ("choose:website", GOML_URL, StepAction::Website),
         ("choose:github_star", GITHUB_URL, StepAction::GithubStar),
     ] {
         let effects = flow.action(id);
@@ -1953,15 +1953,15 @@ fn the_last_steps_invitations_open_their_links_and_never_finish_onboarding() {
         titled(&flow.frame(), "You’re all set");
     }
     unsafe {
-        std::env::remove_var("PM_FAKE_URL_LOG");
-        std::env::remove_var("PM_NATIVE_NO_ORIGINAL");
+        std::env::remove_var("GS_FAKE_URL_LOG");
+        std::env::remove_var("GS_NATIVE_NO_ORIGINAL");
     }
     assert_eq!(
         fs::read_to_string(&log).unwrap(),
-        "https://discord.gg/5N7Pum4bEN\n\
-         https://github.com/iterative-computer/powermove\n"
+        "https://goml.io\n\
+         https://github.com/goml/gostudio\n"
     );
-    // Open Powermove finishes, and the star is kept for the app's own ask.
+    // Open goStudio finishes, and the star is kept for the app's own ask.
     let effects = flow.action("continue");
     let [Effect::Enter(Some(choices))] = &effects[..] else {
         panic!("{effects:?}");
@@ -1971,7 +1971,7 @@ fn the_last_steps_invitations_open_their_links_and_never_finish_onboarding() {
 #[test]
 fn without_a_star_click_no_star_is_recorded() {
     let (_temp, mut flow) = on_the_last_step();
-    flow.action("choose:discord");
+    flow.action("choose:website");
     let effects = flow.action("continue");
     let [Effect::Enter(Some(choices))] = &effects[..] else {
         panic!("{effects:?}");
@@ -1980,11 +1980,11 @@ fn without_a_star_click_no_star_is_recorded() {
 }
 /// The last step by keyboard: Tab walks the two tiles and back to the step,
 /// Shift-Tab the other way, Space presses the one that has the keys, and
-/// Return is Open Powermove's wherever the keys are.
+/// Return is Open goStudio's wherever the keys are.
 #[test]
-fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
+fn the_invitations_take_tab_and_space_and_return_stays_open_gostudio() {
     use gpui::{AppContext, HeadlessAppContext, KeyDownEvent, Keystroke, PlatformInput, px, size};
-    use pm_design::{Accessibility, Scheme, Tokens};
+    use gs_design::{Accessibility, Scheme, Tokens};
     let frame = step_frame(
         Onboard::Workspace,
         &Choices::default(),
@@ -2012,7 +2012,7 @@ fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
         let window = cx
             .open_window(size(px(m.welcome_width), px(m.welcome_height)), |_, cx| {
                 cx.new(|cx| {
-                    let mut view = pm_shell::welcome_view::WelcomeView::new(
+                    let mut view = gs_shell::welcome_view::WelcomeView::new(
                         tokens.clone(),
                         frame,
                         Rc::new(move |id, _| record.borrow_mut().push(id.to_owned())),
@@ -2028,7 +2028,7 @@ fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
             .unwrap();
         cx.update_window(window.into(), |view, window, cx| {
             let view = view
-                .downcast::<pm_shell::welcome_view::WelcomeView>()
+                .downcast::<gs_shell::welcome_view::WelcomeView>()
                 .unwrap();
             view.update(cx, |v, cx| v.hold_focus(window, cx));
             window.refresh();
@@ -2050,9 +2050,9 @@ fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
             .unwrap();
             cx.run_until_parked();
         };
-        // `PM_STAGE_SHOTS=<folder>` keeps the tiles with the keys on the
+        // `GS_STAGE_SHOTS=<folder>` keeps the tiles with the keys on the
         // first and the pointer over the second.
-        if let Some(dir) = std::env::var_os("PM_STAGE_SHOTS") {
+        if let Some(dir) = std::env::var_os("GS_STAGE_SHOTS") {
             let dir = std::path::PathBuf::from(dir);
             fs::create_dir_all(&dir).unwrap();
             press(&mut cx, "tab");
@@ -2077,15 +2077,15 @@ fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
         }
         for key in [
             "tab",
-            "space", // Discord
+            "space", // goML website
             "tab",
             "space", // GitHub
-            "enter", // Open Powermove, though the keys were on GitHub
+            "enter", // Open goStudio, though the keys were on GitHub
             "shift-tab",
             "space", // back round to GitHub
             "tab",
             "tab",
-            "space", // past the end to the step, round to Discord
+            "space", // past the end to the step, round to the website
             "enter",
         ] {
             press(&mut cx, key);
@@ -2094,11 +2094,11 @@ fn the_invitations_take_tab_and_space_and_return_stays_open_powermove() {
     assert_eq!(
         *acted.borrow(),
         [
-            "choose:discord",
+            "choose:website",
             "choose:github_star",
             "continue",
             "choose:github_star",
-            "choose:discord",
+            "choose:website",
             "continue"
         ]
     );
@@ -2112,7 +2112,7 @@ fn onboarding_finds_a_model_hex_keeps_under_its_home() {
     let (_temp, home) = home();
     let plan = plan(&home);
     assert!(plan.onboard);
-    let catalog = pm_transcribe::store::catalog();
+    let catalog = gs_transcribe::store::catalog();
     let parakeet = &catalog[0].files[0];
     let folder = home.join("Library/Application Support/hex/models");
     fs::create_dir_all(&folder).unwrap();

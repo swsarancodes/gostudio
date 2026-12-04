@@ -15,9 +15,9 @@ export const gaps = {
   launcher:
     "Toolbar symbol/ring/dot/badge rendering has no UI-kit contract; launcher facts are metadata only.",
   shell:
-    "Popover size math, pin/drag/dock effects, layout Undo, visibility and focus restoration belong to pm-shell.",
+    "Popover size math, pin/drag/dock effects, layout Undo, visibility and focus restoration belong to gs-shell.",
   geometry:
-    "Token arithmetic, wrapping, agent-specific disclosure/button slots and EmptyState display typography require UI-kit support; composer_max_lines is not in pm-design yet.",
+    "Token arithmetic, wrapping, agent-specific disclosure/button slots and EmptyState display typography require UI-kit support; composer_max_lines is not in gs-design yet.",
   accessibility:
     "Native live announcements, scroll actions, AXRowCount, text hints and group roles need host projection support.",
 } as const;

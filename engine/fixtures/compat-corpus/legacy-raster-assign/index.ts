@@ -1,12 +1,12 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 // The pattern of user extensions written before the services registry
 // (an extension can shift anchors this way): capture
-// PM.raster, assign a wrapper, restore it on dispose.
-export default function activate(api: PowermoveAPI): void {
-  const PM = api.host.pm as any;
-  const raster = PM.raster;
-  const wrapped = (layer: any, scale = 1, time = PM.time, uploaded?: unknown, crop?: unknown) => {
+// GS.raster, assign a wrapper, restore it on dispose.
+export default function activate(api: GoStudioAPI): void {
+  const GS = api.host.gs as any;
+  const raster = GS.raster;
+  const wrapped = (layer: any, scale = 1, time = GS.time, uploaded?: unknown, crop?: unknown) => {
     const result = raster(layer, scale, time, uploaded, crop);
     if (!result) return result;
     if (layer?.type === 'text' && layer.name === 'Shifted') {
@@ -25,9 +25,9 @@ export default function activate(api: PowermoveAPI): void {
     }
     return result;
   };
-  PM.raster = wrapped;
+  GS.raster = wrapped;
   api.onDispose(() => {
-    if (PM.raster === wrapped) PM.raster = raster;
+    if (GS.raster === wrapped) GS.raster = raster;
     api.transport.invalidate();
   });
   api.transport.invalidate();

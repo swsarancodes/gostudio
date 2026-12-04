@@ -1,6 +1,6 @@
 import type { Evaluation } from "../../eval/harness";
 
-import { RampField, PointField, FillField } from "powermove-v4/ui";
+import { RampField, PointField, FillField } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   const stops = [

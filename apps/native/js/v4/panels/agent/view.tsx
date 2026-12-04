@@ -2,7 +2,7 @@
  * The Agent panel, natively. It follows the original app’s panel for
  * state, copy and keyboard (thread bar, conversation with folded work, tool
  * groups, questions, errors with Try Again, composer with its run options)
- * and draws it with the native kit and pm-design tokens.
+ * and draws it with the native kit and gs-design tokens.
  */
 import { Component, createContext, type ComponentChildren } from "preact";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -267,7 +267,7 @@ export function AttachmentTile({
             <img
               resource={a.thumbnail}
               alt={a.name}
-              metadata={{ pmKit: { presence: true } }}
+              metadata={{ gsKit: { presence: true } }}
               style={{
                 position: "absolute",
                 inset: "fill",
@@ -663,7 +663,7 @@ const Prose = memo(function Prose({
       {code ? (
         <text
           metadata={{ quoteText: text }}
-          data-pm-variant="code"
+          data-gs-variant="code"
           style={style}
         >
           {breakable(text)}
@@ -753,7 +753,7 @@ function ProseBlock({
         >
           <text
             metadata={{ quoteText: b.text }}
-            data-pm-variant="code"
+            data-gs-variant="code"
             style={{
               fontSize: t("typography.minimum"),
               color: t("colors.text"),
@@ -810,24 +810,24 @@ function ProseBlock({
 
 // ── Menus and the thread bar ────────────────────────────────────────────
 
-/** Aero is offered: the picker is harness, then model. */
+/** goStudio Agent is offered: the picker is harness, then model. */
 export function harnessMode(s: Snapshot): boolean {
-  return s.catalog.providers.some(([id]) => id === "aero");
+  return s.catalog.providers.some(([id]) => id === "goagent");
 }
-/** The provider (Settings › Providers) a harness's model runs on: Aero's
- * every model is Powermove inference. */
+/** The provider (Settings › Providers) a harness's model runs on: goStudio Agent's
+ * every model is goStudio inference. */
 export function providerGroup(harness: string, model: string): string {
   if (harness === "chatgpt") return "OpenAI";
   if (harness === "claude") return "Anthropic";
-  return model === FAKE_MODEL ? "Development" : "Powermove";
+  return model === FAKE_MODEL ? "Development" : "goStudio";
 }
 /** The development switch's demo model. */
 const FAKE_MODEL = "fake/model";
-/** An Aero catalogue model's own mark, from its provider (`pm/<provider>/<model>`):
+/** An goStudio Agent catalogue model's own mark, from its provider (`gs/<provider>/<model>`):
  * Claude's for Anthropic, OpenAI's blossom, Pierre's neutral sparkle for the rest
  * (Google's marks need its approval). */
-export function aeroModelMark(model: string): string {
-  const provider = model.startsWith("pm/") ? model.split("/")[1] : "";
+export function goagentModelMark(model: string): string {
+  const provider = model.startsWith("gs/") ? model.split("/")[1] : "";
   return provider === "anthropic" ? "claude" : provider === "openai" ? "chatgpt" : "compatible";
 }
 /** The model the chooser shows: the chosen one, else the one that runs
@@ -851,11 +851,11 @@ export function currentEffort(s: Snapshot, efforts: string[]): string {
  * it, before the pill reads the kernel's again. */
 const PICK_SETTLE_MS = 2000;
 /** The mark the chooser and the pill show for a harness's model: Claude
- * Code's own, Codex's OpenAI blossom, and the Powermove mark for Aero. */
+ * Code's own, Codex's OpenAI blossom, and the goStudio mark for goStudio Agent. */
 function providerMark(harness: string, group: string): string {
   if (harness === "claude") return "claude";
   if (harness === "chatgpt") return "chatgpt";
-  return group === "Powermove" ? "powermove" : "compatible";
+  return group === "goStudio" ? "gostudio" : "compatible";
 }
 /** A model label's context note ("Opus 5.5 (1M context)" → "1M"), when it
  * names one. */
@@ -879,19 +879,19 @@ export function chooserName(models: [string, string][], id: string, label: strin
 export function accountHeading(harness: string, model: string, n?: NativeFacts): string {
   if (harness === "chatgpt") return n?.accounts?.chatgpt ?? "ChatGPT";
   if (harness === "claude") return n?.accounts?.claude ?? "Claude";
-  return model === FAKE_MODEL ? "Development" : "Powermove";
+  return model === FAKE_MODEL ? "Development" : "goStudio";
 }
 /** A chooser heading's small mark: its provider's. */
 function headingIcon(heading: string): string {
   if (heading === "ChatGPT" || heading === "OpenAI API key") return "provider.chatgpt";
   if (heading === "Claude" || heading === "Anthropic API key") return "provider.claude";
-  return heading === "Powermove" ? "provider.powermove" : "provider.compatible";
+  return heading === "goStudio" ? "provider.gostudio" : "provider.compatible";
 }
 /** Each harness's own mark in the chooser's rail. */
 function harnessMark(harness: string): string {
-  return harness === "aero" ? "powermove" : harness === "chatgpt" ? "chatgpt" : "claude";
+  return harness === "goagent" ? "gostudio" : harness === "chatgpt" ? "chatgpt" : "claude";
 }
-/** The chosen harness has no account yet (Aero: the Powermove account): the
+/** The chosen harness has no account yet (goStudio Agent: the goStudio account): the
  * chooser leads to Settings › Providers. */
 export function harnessSignedOut(s: Snapshot, n: NativeFacts): boolean {
   return (
@@ -900,14 +900,14 @@ export function harnessSignedOut(s: Snapshot, n: NativeFacts): boolean {
     (n.connection === "waiting" || (n.connection === "unavailable" && !!n.signedOut))
   );
 }
-/** Aero signed in on Free: it needs a plan. Honest and quiet (no fault, no
+/** goStudio Agent signed in on Free: it needs a plan. Honest and quiet (no fault, no
  * Try Again); Subscribe… leads to Settings › Account. */
-export function aeroNeedsPlan(s: Snapshot, n: NativeFacts): boolean {
-  return s.settings.provider === "aero" && n.connection === "unavailable" && !n.signedOut && !!n.aero?.needsPlan;
+export function goagentNeedsPlan(s: Snapshot, n: NativeFacts): boolean {
+  return s.settings.provider === "goagent" && n.connection === "unavailable" && !n.signedOut && !!n.goagent?.needsPlan;
 }
-/** Quiet credit notice copy for Aero once 80% or 95% of monthly credits are used. */
-export function aeroLowCreditsCopy(
-  low: NonNullable<NonNullable<NativeFacts["aero"]>["lowCredits"]>,
+/** Quiet credit notice copy for goStudio Agent once 80% or 95% of monthly credits are used. */
+export function goagentLowCreditsCopy(
+  low: NonNullable<NonNullable<NativeFacts["goagent"]>["lowCredits"]>,
 ): string {
   const fmt = (v: number) => v.toLocaleString("en-US");
   const head = low.level === "critical" ? "Almost out of credits" : "Low on credits";
@@ -919,7 +919,7 @@ export function aeroLowCreditsCopy(
 export function signInCopy(harness: string): string {
   if (harness === "chatgpt") return "Sign in to ChatGPT in Settings › Providers";
   if (harness === "claude") return "Sign in to Claude in Settings › Providers";
-  return "Sign in to Powermove in Settings › Providers";
+  return "Sign in to goStudio in Settings › Providers";
 }
 /** One row of the window's field menu (the kit's searchable menu). */
 export interface MenuOption {
@@ -957,7 +957,7 @@ export type Menu = (request: {
   picker?: "model" | "access" | "add" | "chooser";
   /** Which of the pill's menus a `chooser` request opens. */
   menu?: "effort";
-  /** The model picker's usage monitor (Aero's credits, plan, reset day). */
+  /** The model picker's usage monitor (goStudio Agent's credits, plan, reset day). */
   usage?: [string, string][];
   search?: boolean;
   /** New rows for the menu still open after a row that stays was chosen. */
@@ -1056,8 +1056,8 @@ function ModelChooser({
   opened: string | null;
   openModels: (anchor: number) => void;
   openEffort: (anchor: number) => void;
-  /** The Powermove harness has no account: the name reads "Sign in to
-   * Powermove" (or "Connect a provider") and its menu leads to Settings ›
+  /** The goStudio harness has no account: the name reads "Sign in to
+   * goStudio" (or "Connect a provider") and its menu leads to Settings ›
    * Providers. */
   signedOut?: boolean;
 }) {
@@ -1195,7 +1195,7 @@ function Header({
     // shares the dock's tab row.
     <div
       id="agent-header"
-      data-pm-slot="header"
+      data-gs-slot="header"
       role="group"
       label="Agent threads"
       style={{
@@ -1370,14 +1370,14 @@ function Welcome({
         >
           Make your next move
         </text>
-        {!compact && !aeroNeedsPlan(s, n) && (
+        {!compact && !goagentNeedsPlan(s, n) && (
           <text id="agent-welcome-description" style={quiet}>
             {explanation}
           </text>
         )}
-        {aeroNeedsPlan(s, n) && (
+        {goagentNeedsPlan(s, n) && (
           <div id="agent-welcome-plan" style={{ ...row, gap: t("metrics.gap") }}>
-            <text style={quiet}>Subscribe to Aerolite.</text>
+            <text style={quiet}>Subscribe to goStudio Agent Lite.</text>
             <button
               id="agent-welcome-subscribe"
               role="button"
@@ -1485,7 +1485,7 @@ function Gate({
     : (!n.signedOut && n.reason) ||
       (local
         ? "Run a model on this Mac with Ollama or LM Studio, or use an API key from OpenRouter, OpenAI, Anthropic, Google and others."
-        : `Use your ${name} subscription to power the Powermove agent.`);
+        : `Use your ${name} subscription to power the goStudio agent.`);
   return (
     <div
       id="agent-connect"
@@ -1514,7 +1514,7 @@ function Gate({
       </div>
       {fault ? (
         <ErrorNotice
-          raw={n.reason || `Powermove couldn’t start its ${name} service.`}
+          raw={n.reason || `goStudio couldn’t start its ${name} service.`}
           fallbackTitle={`${name} couldn’t start`}
           retry={() => send({ type: "retryConnection" })}
           id="agent-connect-error"
@@ -1682,7 +1682,7 @@ function ErrorNotice({
             }}
           >
             <text
-              data-pm-variant="code"
+              data-gs-variant="code"
               style={{
                 fontSize: t("typography.minimum"),
                 color: t("colors.secondary"),
@@ -2621,7 +2621,7 @@ function ToolLine({
       </text>
       {d.target && !(open && thought) && (
         <text
-          {...(code ? { "data-pm-variant": "code" } : {})}
+          {...(code ? { "data-gs-variant": "code" } : {})}
           style={{
             ...(code ? codeText : faint),
             ...shrink,
@@ -3509,7 +3509,7 @@ function Composer({
   const harness = harnessMode(s);
   const available = n.connection === "connected" || working;
   const disabled = !available || s.composerDisabled;
-  // With the Powermove harness, signed out keeps the composer as it is: a
+  // With the goStudio harness, signed out keeps the composer as it is: a
   // draft can be written; the chooser and one line under it lead to
   // Settings › Providers.
   const signedOut = harnessSignedOut(s, n);
@@ -3592,7 +3592,7 @@ function Composer({
   // With the harnesses, the pill's model part opens the model picker
   // (PM-727, Capy's layout): the harnesses as a rail attached to the card of
   // the models the chosen one runs, under their account headings, with
-  // Aero's usage monitor at its foot. Signed out, the card leads to
+  // goStudio Agent's usage monitor at its foot. Signed out, the card leads to
   // Settings › Providers.
   const chooserRequest = (s: Snapshot): { options: MenuOption[]; usage?: [string, string][] } => {
     const n = native.current;
@@ -3610,10 +3610,10 @@ function Composer({
     // Nothing to choose: one compact pane with its one action (Try Again
     // for a harness that couldn't start), and no card. The composer's own
     // line says where to sign in.
-    // Aero on Free: one quiet line and Subscribe…, which opens Settings ›
+    // goStudio Agent on Free: one quiet line and Subscribe…, which opens Settings ›
     // Account on its plans.
-    if (aeroNeedsPlan(s, n) && s.runId === null) {
-      options.push({ kind: "status", label: "Subscribe to Aerolite.", value: "" });
+    if (goagentNeedsPlan(s, n) && s.runId === null) {
+      options.push({ kind: "status", label: "Subscribe to goStudio Agent Lite.", value: "" });
       options.push({ kind: "action", label: "Subscribe…", value: "subscribe:" });
       return { options };
     }
@@ -3629,8 +3629,8 @@ function Composer({
       options.push(
         fault
           ? { kind: "action", label: "Try Again", value: "retry:" }
-          : harness === "aero"
-            ? { kind: "action", label: "Sign In to Powermove…", value: "providers:" }
+          : harness === "goagent"
+            ? { kind: "action", label: "Sign In to goStudio…", value: "providers:" }
             : { kind: "action", label: "Connect a provider…", value: "providers:" },
       );
       return { options };
@@ -3645,16 +3645,16 @@ function Composer({
         label: chooserName(s.catalog.models, v, label),
         value: `model:${v}`,
         checked: v === shown,
-        icon: `provider.${harness === "aero" ? aeroModelMark(v) : providerMark(harness, providerGroup(harness, v))}`,
+        icon: `provider.${harness === "goagent" ? goagentModelMark(v) : providerMark(harness, providerGroup(harness, v))}`,
       });
       groups.set(heading, rows);
     }
-    const order = ["Powermove", "ChatGPT", "OpenAI API key", "Claude", "Anthropic API key", "Development"];
+    const order = ["goStudio", "ChatGPT", "OpenAI API key", "Claude", "Anthropic API key", "Development"];
     const rank = (heading: string) => order.indexOf(heading) >>> 0;
     for (const heading of [...groups.keys()].sort((a, b) => rank(a) - rank(b)))
       options.push({ kind: "heading", label: heading, value: "", icon: headingIcon(heading) }, ...groups.get(heading)!);
     // Out of credits: until when, extra usage and the bigger plan (Settings › Account).
-    const spent = harness === "aero" ? n.aero?.outOfCredits : null;
+    const spent = harness === "goagent" ? n.goagent?.outOfCredits : null;
     if (spent) {
       options.push({
         kind: "status",
@@ -3665,9 +3665,9 @@ function Composer({
       if (spent.upgrade) options.push({ kind: "action", label: `Upgrade to ${spent.upgrade}…`, value: "account:" });
     }
     options.push({ kind: "add", label: "Providers…", value: "providers:" });
-    // Aero's usage monitor (credits, plan, reset day) once the backend has
+    // goStudio Agent's usage monitor (credits, plan, reset day) once the backend has
     // answered; Claude Code and Codex report none.
-    const usage = harness === "aero" && n.aero?.usage.length ? n.aero.usage : undefined;
+    const usage = harness === "goagent" && n.goagent?.usage.length ? n.goagent.usage : undefined;
     return { options, ...(usage ? { usage } : {}) };
   };
   const modelRows = (s: Snapshot): MenuOption[] =>
@@ -3697,7 +3697,7 @@ function Composer({
       return rows;
     });
   const modelSearch = (s: Snapshot) => s.catalog.models.length > 12;
-  /** The model menu's request, or the chooser's with the Powermove harness. */
+  /** The model menu's request, or the chooser's with the goStudio harness. */
   const modelRequest = (s: Snapshot) => {
     if (!harnessMode(s))
       return { picker: "model" as const, search: modelSearch(s), placeholder: "Search models", options: modelRows(s) };
@@ -3959,7 +3959,7 @@ function Composer({
       // The chooser stands clear of the composer: its bounds are measured.
       metadata={{ menuAnchor: true }}
       state={{ dropTarget }}
-      data-pm-drop="files"
+      data-gs-drop="files"
       onDragOver={() => {
         if (acceptsFiles) setDragging(true);
       }}
@@ -4034,7 +4034,7 @@ function Composer({
         key={`${s.threadId}:composer-${shown}`}
         multiline
         id="agent-composer-text"
-        label="Message Powermove agent"
+        label="Message goStudio agent"
         title="Return to send · Shift-Return for a new line · / for shortcuts"
         value={s.draft.text}
         disabled={fieldDisabled}
@@ -4116,8 +4116,8 @@ function Composer({
         <ModelChooser
           mark={
             signedOut
-              ? s.settings.provider === "aero"
-                ? "powermove"
+              ? s.settings.provider === "goagent"
+                ? "gostudio"
                 : null
               : harness
                 ? providerMark(s.settings.provider, providerGroup(s.settings.provider, shownModel))
@@ -4125,8 +4125,8 @@ function Composer({
           }
           model={
             signedOut
-              ? s.settings.provider === "aero"
-                ? "Sign in to Powermove"
+              ? s.settings.provider === "goagent"
+                ? "Sign in to goStudio"
                 : "Connect a provider"
               : harness
                 ? chooserName(
@@ -4208,15 +4208,15 @@ function Composer({
             }}
           />
         </button>
-        {aeroNeedsPlan(s, n) && (
-          // Aero on Free: Checkout straight from the composer, a compact
+        {goagentNeedsPlan(s, n) && (
+          // goStudio Agent on Free: Checkout straight from the composer, a compact
           // accent pill beside the model's (the plan the backend offers).
           <button
             id="agent-subscribe"
             role="button"
             tabIndex={0}
             label="Subscribe"
-            title="Subscribe to Aerolite in your browser"
+            title="Subscribe to goStudio Agent Lite in your browser"
             onClick={() => send({ type: "subscribe" })}
             style={{
               ...target,
@@ -4493,12 +4493,12 @@ export function AgentView({
   // While the connection is still being checked, what was shown stays
   // (the original keeps setup and composer from flashing).
   const gate = !connected && !working && n.connection !== "checking";
-  // With the Powermove harness the panel keeps its normal empty state and
+  // With the goStudio harness the panel keeps its normal empty state and
   // composer: signing in is the chooser's (Settings › Providers); only a
   // fault is reported here.
   const harness = harnessMode(s);
   const fault =
-    gate && harness && n.connection === "unavailable" && !n.signedOut && !aeroNeedsPlan(s, n);
+    gate && harness && n.connection === "unavailable" && !n.signedOut && !goagentNeedsPlan(s, n);
   // Nothing to keep yet: the connection is the whole panel.
   const setup = gate && !harness && empty && !s.draft.text && !s.attachments.length;
   const popover = n.presentation === "popover";
@@ -4507,7 +4507,7 @@ export function AgentView({
     <div
       id="agent-panel"
       role="group"
-      label="Powermove agent"
+      label="goStudio agent"
       metadata={{ presentation: n.presentation }}
       style={{
         ...column,
@@ -4702,14 +4702,14 @@ export function AgentView({
       </div>
       {!setup &&
         harness &&
-        s.settings.provider === "aero" &&
-        !aeroNeedsPlan(s, n) &&
-        !n.aero?.outOfCredits &&
-        n.aero?.lowCredits && (
+        s.settings.provider === "goagent" &&
+        !goagentNeedsPlan(s, n) &&
+        !n.goagent?.outOfCredits &&
+        n.goagent?.lowCredits && (
           <div
             id="agent-low-credits"
             role="status"
-            label={aeroLowCreditsCopy(n.aero.lowCredits)}
+            label={goagentLowCreditsCopy(n.goagent.lowCredits)}
             style={{
               ...row,
               flexShrink: 0,
@@ -4722,7 +4722,7 @@ export function AgentView({
             <div
               metadata={{ symbol: "exclamationmark.triangle.fill" }}
               style={{
-                color: t(n.aero.lowCredits.level === "critical" ? "colors.danger" : "colors.warning"),
+                color: t(n.goagent.lowCredits.level === "critical" ? "colors.danger" : "colors.warning"),
                 symbolSize: t("metrics.symbol_inline"),
                 flexShrink: 0,
               }}
@@ -4731,10 +4731,10 @@ export function AgentView({
               style={{
                 ...quiet,
                 ...shrink,
-                color: t(n.aero.lowCredits.level === "critical" ? "colors.danger" : "colors.warning"),
+                color: t(n.goagent.lowCredits.level === "critical" ? "colors.danger" : "colors.warning"),
               }}
             >
-              {aeroLowCreditsCopy(n.aero.lowCredits)}
+              {goagentLowCreditsCopy(n.goagent.lowCredits)}
             </text>
           </div>
         )}

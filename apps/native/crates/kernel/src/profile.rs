@@ -4,7 +4,7 @@ use crate::{
     Kernel, KernelFailure,
     persistence::{LibraryWriter, atomic_write},
 };
-use pm_model::json::{Map, Value, parse, to_canonical_string};
+use gs_model::json::{Map, Value, parse, to_canonical_string};
 use std::{
     fs,
     path::{Component, Path, PathBuf},
@@ -66,7 +66,7 @@ pub enum ProfileCall {
         relative: PathBuf,
         bytes: Vec<u8>,
     },
-    /// Read an external .pmv without creating a lock beside the source.
+    /// Read an external .gsv without creating a lock beside the source.
     ExternalMedia {
         path: PathBuf,
     },

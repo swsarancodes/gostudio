@@ -9,11 +9,11 @@ use crate::{
     transcription::{self, Failure},
 };
 use gpui::Context;
-use pm_captions::{
+use gs_captions::{
     CaptionWord,
     generate::{ClipTiming, SegmentOptions, map_words_to_composition, segment_words},
 };
-use pm_kernel::Published;
+use gs_kernel::Published;
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -101,9 +101,9 @@ pub fn segment_options(aspect: f64) -> SegmentOptions {
 pub fn open_comp(published: &Published) -> Option<(String, Value)> {
     let root = published.snapshot.root()?;
     let id = published.snapshot.open_comp();
-    let node = pm_kernel::model::comp_node(root, id.as_deref()).unwrap_or(root);
+    let node = gs_kernel::model::comp_node(root, id.as_deref()).unwrap_or(root);
     let comp: Value =
-        serde_json::from_str(&pm_model::json::to_canonical_string(&node.to_value())).ok()?;
+        serde_json::from_str(&gs_model::json::to_canonical_string(&node.to_value())).ok()?;
     Some((published.snapshot.render_comp(), comp))
 }
 /// The composition an agent names by `compositionId` (the root's id or a
@@ -118,12 +118,12 @@ pub fn composition(published: &Published, wanted: Option<&str>) -> Option<(Strin
         return open_comp(published).map(|(_, comp)| (open, comp));
     };
     let root = published.snapshot.root()?;
-    let node = match pm_kernel::model::comp_node(root, Some(id)) {
+    let node = match gs_kernel::model::comp_node(root, Some(id)) {
         Some(node) => node,
         None if root.get("compId").and_then(crate::node_string) == Some(id) => root,
         None => return None,
     };
-    let comp = serde_json::from_str(&pm_model::json::to_canonical_string(&node.to_value())).ok()?;
+    let comp = serde_json::from_str(&gs_model::json::to_canonical_string(&node.to_value())).ok()?;
     Some((id.to_owned(), comp))
 }
 /// The clip's composition → source map: two samples when constant, else the
@@ -138,13 +138,13 @@ pub fn clip_timing(published: &Published, target: &Target) -> Result<ClipTiming,
         return Ok(ClipTiming::linear(target.from, target.dur, trim, speed));
     }
     let steps = ((target.dur * 120.).ceil() as usize).clamp(1, 120 * 60 * 60);
-    let mut mirror = pm_kernel::QueryMirror::new(published);
+    let mut mirror = gs_kernel::QueryMirror::new(published);
     let queries = mirror.queries();
     let mut samples = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
         let t = target.from + target.dur * i as f64 / steps as f64;
         let request = json!({"op":"sourceTime","comp":comp,"open":comp,"layer":target.index,"t":t,"retiming":"legacy"});
-        let value = pm_model::json::parse(&request.to_string())
+        let value = gs_model::json::parse(&request.to_string())
             .ok()
             .and_then(|r| queries.query(&r).ok())
             .and_then(|v| v.as_f64())
@@ -263,7 +263,7 @@ pub fn generate(
     heard.sort_by(|a, b| a.start.total_cmp(&b.start));
     let aspect = targets.first().map_or(16. / 9., |t| t.aspect);
     let cues = segment_words(&heard, segment_options(aspect), &mut || {
-        pm_kernel::new_id("cue")
+        gs_kernel::new_id("cue")
     });
     let name = match targets {
         [one] => format!("{} Captions", one.name),
@@ -311,10 +311,10 @@ impl Controller {
             _ => format!("{} clips", targets.len()),
         };
         let task = match crate::export_coordinator::AgentExport::begin(
-            pm_promedia::tasks::TaskSpec {
+            gs_promedia::tasks::TaskSpec {
                 title,
-                kind: pm_promedia::tasks::TaskKind::Captions,
-                unit: pm_promedia::tasks::ProgressUnit::Seconds,
+                kind: gs_promedia::tasks::TaskKind::Captions,
+                unit: gs_promedia::tasks::ProgressUnit::Seconds,
                 priority: 0,
                 total,
             },
@@ -392,7 +392,7 @@ impl Controller {
     /// generation continues once the model is ready.
     fn model_sheet(&mut self, reason: &str, ids: Vec<String>, cx: &mut Context<Self>) {
         use crate::dialogs::{Button, DialogId, Field, NativePiece, Surface, WindowId};
-        use pm_services::surfaces::transcription::{ModelState, Status};
+        use gs_services::surfaces::transcription::{ModelState, Status};
         let Some(store) = transcription::store() else {
             return;
         };
@@ -417,7 +417,7 @@ impl Controller {
                     } else {
                         ""
                     };
-                    format!("{name}{tag} — {}", pm_builtins::speech::facts(m))
+                    format!("{name}{tag} — {}", gs_builtins::speech::facts(m))
                 })
                 .unwrap_or_else(|| id.to_owned())
         };
@@ -487,8 +487,8 @@ impl Controller {
                                 &format!(
                                     "Downloading {} — {} of {}",
                                     model["name"].as_str().unwrap_or(""),
-                                    pm_transcribe::store::format_bytes(done),
-                                    pm_transcribe::store::format_bytes(size)
+                                    gs_transcribe::store::format_bytes(done),
+                                    gs_transcribe::store::format_bytes(size)
                                 ),
                                 tokens.colors.secondary,
                             );
@@ -542,7 +542,7 @@ impl Controller {
             return;
         };
         let name = model["name"].as_str().unwrap_or(id).to_owned();
-        let size = pm_transcribe::store::format_bytes(model["size"].as_u64().unwrap_or(0));
+        let size = gs_transcribe::store::format_bytes(model["size"].as_u64().unwrap_or(0));
         use crate::alert::{Alert, Button};
         let alert = Alert::new(
             format!("Delete {name}?"),
@@ -624,7 +624,7 @@ mod tests {
         assert!(cues.len() >= 3, "{cues:?}");
         for cue in &cues {
             assert!(
-                pm_captions::display_length(&cue.text) <= 2 * 20 + 20 / 8,
+                gs_captions::display_length(&cue.text) <= 2 * 20 + 20 / 8,
                 "{}",
                 cue.text
             );

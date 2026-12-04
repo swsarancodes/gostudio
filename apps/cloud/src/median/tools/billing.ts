@@ -33,7 +33,7 @@ export function billingTools(data: Data, env: CloudflareBindings, origin: string
   return defineConfig({
     tools: {
       billingHistory: {
-        description: 'The signed-in customer’s recent Powermove invoices from Stripe: date, amount, currency, status (paid, open, void, uncollectible), whether it was refunded, and the hosted invoice link where they can view, download or pay it. Use it for receipts, charges they don’t recognise, or a failed payment.',
+        description: 'The signed-in customer’s recent goStudio invoices from Stripe: date, amount, currency, status (paid, open, void, uncollectible), whether it was refunded, and the hosted invoice link where they can view, download or pay it. Use it for receipts, charges they don’t recognise, or a failed payment.',
         risk: 'low',
         input: { limit: p.number('How many recent invoices, 1 to 12. Default 6.').optional() },
         async execute({ limit }, context) {
@@ -65,7 +65,7 @@ export function billingTools(data: Data, env: CloudflareBindings, origin: string
         },
       },
       billingPortalLink: {
-        description: 'Create a Stripe Customer Portal link for the signed-in customer, where they update their card, see every invoice, change billing details or tax ID, and cancel or resume Aerolite. The link signs them in to their own billing, so offer it and get their yes first.',
+        description: 'Create a Stripe Customer Portal link for the signed-in customer, where they update their card, see every invoice, change billing details or tax ID, and cancel or resume goStudio Agent Lite. The link signs them in to their own billing, so offer it and get their yes first.',
         risk: 'medium',
         input: {},
         async execute(_input, context) {
@@ -77,19 +77,19 @@ export function billingTools(data: Data, env: CloudflareBindings, origin: string
         },
       },
       startCheckout: {
-        description: 'Create a Stripe Checkout link to subscribe the signed-in customer to Aerolite ($9.99 a month, 1,000 credits a month), for someone who wants to subscribe or whose earlier checkout didn’t finish. Nothing is charged until they pay on Stripe’s page. reason has_plan means they already have a plan. Get their yes first.',
+        description: 'Create a Stripe Checkout link to subscribe the signed-in customer to goStudio Agent Lite ($9.99 a month, 1,000 credits a month), for someone who wants to subscribe or whose earlier checkout didn’t finish. Nothing is charged until they pay on Stripe’s page. reason has_plan means they already have a plan. Get their yes first.',
         risk: 'medium',
         input: {},
         async execute(_input, context) {
           const account = await accountOf(data.db, context);
           if (!account) return UNKNOWN;
           try {
-            return { known: true, ok: true, plan: 'aerolite', url: await checkoutUrl(data, env, account.id, 'aerolite', origin) };
+            return { known: true, ok: true, plan: 'goagentlite', url: await checkoutUrl(data, env, account.id, 'goagentlite', origin) };
           } catch (error) { return { known: true, ...failure(error) }; }
         },
       },
       resumeSubscription: {
-        description: 'Undo a scheduled cancellation: Aerolite keeps renewing instead of ending at the period end. Only for a subscription that is set to cancel at period end. Get the customer’s yes first, then check accountStatus.',
+        description: 'Undo a scheduled cancellation: goStudio Agent Lite keeps renewing instead of ending at the period end. Only for a subscription that is set to cancel at period end. Get the customer’s yes first, then check accountStatus.',
         risk: 'medium',
         input: {},
         async execute(_input, context) {
@@ -105,7 +105,7 @@ export function billingTools(data: Data, env: CloudflareBindings, origin: string
         },
       },
       cancelSubscription: {
-        description: 'Cancel the signed-in customer’s Aerolite at the end of the current period: they keep their plan and this period’s credits until then, and are not charged again. Nothing is refunded. A teammate approves this. Check accountStatus afterwards.',
+        description: 'Cancel the signed-in customer’s goStudio Agent Lite at the end of the current period: they keep their plan and this period’s credits until then, and are not charged again. Nothing is refunded. A teammate approves this. Check accountStatus afterwards.',
         risk: 'high',
         input: { reason: p.enum(['too_expensive', 'not_using', 'switching', 'problem', 'other'], 'Why they want to cancel, in one word.') },
         async execute({ reason }, context) {
@@ -122,7 +122,7 @@ export function billingTools(data: Data, env: CloudflareBindings, origin: string
         },
       },
       refundInvoice: {
-        description: 'Refund one of the signed-in customer’s paid Powermove invoices in full, to the original payment method, through Stripe. The credits of that invoice’s period are revoked when the refund lands. It does not cancel the plan: use cancelSubscription for that. A teammate approves this. Take the invoice id from billingHistory.',
+        description: 'Refund one of the signed-in customer’s paid goStudio invoices in full, to the original payment method, through Stripe. The credits of that invoice’s period are revoked when the refund lands. It does not cancel the plan: use cancelSubscription for that. A teammate approves this. Take the invoice id from billingHistory.',
         risk: 'high',
         input: { invoiceId: p.string('The invoice id from billingHistory, like in_1Abc…') },
         async execute({ invoiceId }, context) {

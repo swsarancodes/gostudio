@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Quiet-window Studio measurement driver.
-Run only in a quiet window, under nice -n 10 flock /tmp/pm-build.lock.
+Run only in a quiet window, under nice -n 10 flock /tmp/gs-build.lock.
 Records real presentedTime and native input timestamps; never synthesizes fps.
 The operator navigates with real pointer/key events during the input phase.
 """
@@ -8,7 +8,7 @@ import argparse, hashlib, json, os, pathlib, queue, re, shutil, subprocess, thre
 
 
 def allowed():
-    if pathlib.Path('/tmp/pm-shots/USER_ACTIVE').exists():
+    if pathlib.Path('/tmp/gs-shots/USER_ACTIVE').exists():
         raise RuntimeError('USER_ACTIVE: timing is paused')
     info = subprocess.check_output(['diskutil', 'info', '/'], text=True)
     match = re.search(r'Container Free Space:.*?\((\d+) Bytes\)', info)
@@ -17,12 +17,12 @@ def allowed():
 
 
 def evidence_directory(path):
-    # /tmp/pm-shots is a symlink after reboot; resolve against its persistent
+    # /tmp/gs-shots is a symlink after reboot; resolve against its persistent
     # home so evidence stays outside the public checkout in either spelling.
     out = path.expanduser().resolve()
-    root = (pathlib.Path.home() / 'Developer/pm-shots').resolve()
+    root = (pathlib.Path.home() / 'Developer/gs-shots').resolve()
     if not out.is_relative_to(root):
-        raise RuntimeError('Evidence belongs under ~/Developer/pm-shots')
+        raise RuntimeError('Evidence belongs under ~/Developer/gs-shots')
     return out
 
 
@@ -66,11 +66,11 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
         raise RuntimeError('Use a fresh empty output directory')
-    project = out / 'corpus.pmv'
+    project = out / 'corpus.gsv'
     shutil.copyfile(args.project, project)
     trace_path = out / 'present.jsonl'
-    env = dict(os.environ, PM_PERF_GATE='1', PM_NATIVE_STUDIO_TIER='live',
-               PM_ENGINE_TRACE=str(trace_path), STUDIO_TIMINGS='1')
+    env = dict(os.environ, GS_PERF_GATE='1', GS_NATIVE_STUDIO_TIER='live',
+               GS_ENGINE_TRACE=str(trace_path), STUDIO_TIMINGS='1')
     if args.library_dir:
         env['DYLD_LIBRARY_PATH'] = str(args.library_dir.resolve())
     app = args.app.resolve()
@@ -85,8 +85,8 @@ def main():
     def read():
         for line in process.stdout:
             stdout.write(line); stdout.flush()
-            if line.startswith('PM_PERF '):
-                replies.put(json.loads(line[len('PM_PERF '):]))
+            if line.startswith('GS_PERF '):
+                replies.put(json.loads(line[len('GS_PERF '):]))
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
 
@@ -100,7 +100,7 @@ def main():
     def wait(seconds):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
-            if pathlib.Path('/tmp/pm-shots/USER_ACTIVE').exists():
+            if pathlib.Path('/tmp/gs-shots/USER_ACTIVE').exists():
                 raise RuntimeError('USER_ACTIVE: run interrupted')
             if process.poll() is not None:
                 raise RuntimeError('App exited during measurement')

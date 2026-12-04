@@ -1,6 +1,6 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   const previous = api.services.get<(...args: any[]) => any>('raster')!;
   const registration = api.services.register('raster', (layer: any, scale = 1, time = 0, uploaded?: any, crop?: any) => {
     if (layer.id !== 'dynamic-label') return previous(layer, scale, time, uploaded, crop);

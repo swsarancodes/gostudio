@@ -72,7 +72,7 @@ test("Point Position's one trailing diamond drives the Path key action", async (
     await p.render(<InspectorPanel session={f.session} />);
     const mark = p.node("key:vector-point.position");
     const slot = p.result.nodes[String(mark.parent)];
-    expect(slot?.props["data-pm-slot"]).toBe("trailing");
+    expect(slot?.props["data-gs-slot"]).toBe("trailing");
     expect(mark.props.metadata).toEqual({ symbol: "diamond" });
     expect(p.node("value:vector-point.position:X").props.mixed).toBe(true);
     await p.drive(mark.id, "click");

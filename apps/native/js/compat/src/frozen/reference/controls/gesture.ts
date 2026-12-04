@@ -14,7 +14,7 @@
  * so mounted bindings keep their object refs (legacy editing.js:686-693).
  */
 import type { EditCommand } from '../core/types/commands';
-import type { PowermoveAPI } from '../kernel/api';
+import type { GoStudioAPI } from '../kernel/api';
 
 export type EditBinding =
   | { mode: 'command'; label: string; origin?: string; prepare?: () => void; command: EditCommand | ((value: unknown) => EditCommand | EditCommand[]) }
@@ -25,7 +25,7 @@ const build = (b: Extract<EditBinding, { mode: 'command' }>, value: unknown): Ed
   typeof b.command === 'function' ? b.command(value) : ({ ...b.command, value } as EditCommand);
 
 export class EditGesture {
-  constructor(private readonly api: Pick<PowermoveAPI, 'edit' | 'history'>, private readonly b: EditBinding) {}
+  constructor(private readonly api: Pick<GoStudioAPI, 'edit' | 'history'>, private readonly b: EditBinding) {}
 
   begin(): void {
     const { api, b } = this;

@@ -24,7 +24,7 @@ const bundle = async () => {
   expect(vm.runInNewContext(await legacyScript(), context)).toBe(true);
   return context[LEGACY_GLOBAL];
 };
-const temp = (label: string) => mkdtempSync(path.join(os.tmpdir(), `pm-corpus-${label}-`));
+const temp = (label: string) => mkdtempSync(path.join(os.tmpdir(), `gs-corpus-${label}-`));
 
 /** Every value of `key` anywhere in the documents, across compositions and nested data. */
 function collect(predicate: (node: any) => unknown[] | undefined): Set<unknown> {
@@ -288,7 +288,7 @@ describe('capture formats', () => {
       expect(record.data.bytes).toBe(32);
       const read = readFloat(path.join(dir, 'f/frame.rgba32f.json'));
       expect(Array.from(read.pixels)).toEqual(Array.from(pixels));
-      expect(read.header).toMatchObject({ format: 'powermove-corpus-rgba32f', version: 1, width: 2, height: 1, channels: 4, sampleType: 'f32', endianness: 'little' });
+      expect(read.header).toMatchObject({ format: 'gostudio-corpus-rgba32f', version: 1, width: 2, height: 1, channels: 4, sampleType: 'f32', endianness: 'little' });
       writeFileSync(path.join(dir, 'f/frame.rgba32f'), new Uint8Array(32));
       expect(() => readFloat(path.join(dir, 'f/frame.rgba32f.json'))).toThrow(/does not match/);
       expect(() => writeFloat(dir, 'g.rgba32f', { width: 3, height: 1, rowOrder: 'top-down', alpha: 'premultiplied', time: 0, sourcePrecision: 'binary32', encoding: '', source: '' }, new Uint8Array(32))).toThrow();
@@ -313,8 +313,8 @@ describe('renderer injection', () => {
   test('the bundled text-animation module poses glyphs exactly as the source module does', async () => {
     const bundled = await bundle();
     const source = await import(TEXT_ANIMATION_MODULE);
-    // A stub PM: channels evaluate to their static value, as the evaluator does for a channel without keys.
-    const PM = { evP: (_layer: unknown, p: any) => (p && typeof p === 'object' && 'v' in p ? p.v : p) };
+    // A stub GS: channels evaluate to their static value, as the evaluator does for a channel without keys.
+    const GS = { evP: (_layer: unknown, p: any) => (p && typeof p === 'object' && 'v' in p ? p.v : p) };
     let n = 0;
     const P = (v: unknown) => ({ v, kf: [], expr: null, id: `p${n++}` });
     const chars = 'Ab cd'.split('');
@@ -326,8 +326,8 @@ describe('renderer injection', () => {
       const animator = makeAnimator(P, 'ta1', preset, animatorPresets.find(item => item.id === preset), 40);
       const layer = { type: 'text', from: 0, d: { size: 40, color: '#ffffff', align: 'left', animators: [animator], styles: [{ id: 's1', start: 1, end: 3, p: { color: P('#ff0000'), size: P(48) } }] } };
       for (const time of [0, .3, 1.1]) {
-        const expected = source.animatedGlyphs(PM, layer, time, layer.d, layout);
-        const actual = bundled.animatedGlyphs(PM, layer, time, layer.d, layout);
+        const expected = source.animatedGlyphs(GS, layer, time, layer.d, layout);
+        const actual = bundled.animatedGlyphs(GS, layer, time, layer.d, layout);
         expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(expected)));
         expect(expected).toHaveLength(chars.length);
       }
@@ -336,7 +336,7 @@ describe('renderer injection', () => {
 });
 
 describe('bundled retiming', () => {
-  /** A stub PM: channels evaluate linearly between their keys, as the evaluator does for linear keys. */
+  /** A stub GS: channels evaluate linearly between their keys, as the evaluator does for linear keys. */
   const evaluate = (p: any, t: number) => {
     if (!p || typeof p !== 'object' || !('v' in p)) return p;
     const kf = p.kf ?? [];
@@ -380,17 +380,17 @@ describe('capture verification', () => {
     try {
       const png = writePng(dir, 'projects/a/frames/t0.png', 2, 1, new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]), {});
       const float = writeFloat(dir, 'projects/a/frames/t0.rgba32f', { width: 2, height: 1, rowOrder: 'top-down', alpha: 'premultiplied', time: 0, sourcePrecision: 'binary16', encoding: '', source: '' }, new Uint8Array(32));
-      const evalRecord = writeFile(dir, 'projects/a/eval/t0.json', JSON.stringify({ format: 'powermove-corpus-eval', version: 1, time: 0 }));
+      const evalRecord = writeFile(dir, 'projects/a/eval/t0.json', JSON.stringify({ format: 'gostudio-corpus-eval', version: 1, time: 0 }));
       writeFile(dir, 'projects/a/project.json', '{}');
       const asset = writeFile(dir, 'projects/a/blender/assets/x.png', new Uint8Array([9, 9]));
       const blender = writeFile(dir, 'projects/a/blender/t0.json', JSON.stringify({
-        format: 'powermove-corpus-blender', version: 1, time: 0,
+        format: 'gostudio-corpus-blender', version: 1, time: 0,
         final: { snapshots: [{ request: { comp: 'root', time: 0, preview: false }, snapshot: {}, assets: [{ id: 't', name: 'x.png', ...asset }] }] }, preview: { snapshots: [] },
       }));
       const sample = { time: 0, width: 2, height: 1, png, float, eval: evalRecord, blender };
       const bytes = png.bytes + float.data.bytes + float.header.bytes + evalRecord.bytes + blender.bytes + asset.bytes;
       writeFile(dir, 'manifest.json', JSON.stringify({
-        format: 'powermove-engine-corpus', version: 1, projects: [{ id: 'a', dir: 'projects/a', blender: { assets: [asset] }, samples: [sample] }],
+        format: 'gostudio-engine-corpus', version: 1, projects: [{ id: 'a', dir: 'projects/a', blender: { assets: [asset] }, samples: [sample] }],
         totals: { projects: 1, frames: 1, floatFrames: 1, evalDumps: 1, blenderDumps: 1, failedSamples: 0, bytes },
       }));
       expect(verifyCapture(dir)).toEqual({ problems: [], checked: 6, unlisted: [] });

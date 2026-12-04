@@ -81,7 +81,7 @@ pub struct PrecomposeSheet {
 pub fn precompose_sheet(
     owner: &NSWindow,
     draft: &PrecomposeDraft,
-    tokens: &pm_design::Tokens,
+    tokens: &gs_design::Tokens,
     mtm: MainThreadMarker,
 ) -> PrecomposeSheet {
     let surface = draft.surface(DialogId("precompose".into()), WindowId("editor".into()));

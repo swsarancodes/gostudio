@@ -508,7 +508,7 @@
           "model": null,
           "reasoningEffort": null,
           "progress": "",
-          "summary": "Powermove closed before the run finished.",
+          "summary": "goStudio closed before the run finished.",
           "startedAt": 100,
           "endedAt": 30130
         }

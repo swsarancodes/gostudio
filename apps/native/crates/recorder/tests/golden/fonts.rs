@@ -1,6 +1,6 @@
 //! Linux font-provider double using only the recorder's generated geometric font.
-use pm_recorder::TextEngine;
-use pm_text::font::{FaceFacts, FaceInfo, FontBytes, FontDesc, FontResolver};
+use gs_recorder::TextEngine;
+use gs_text::font::{FaceFacts, FaceInfo, FontBytes, FontDesc, FontResolver};
 pub struct Fonts {
     info: FaceInfo,
 }

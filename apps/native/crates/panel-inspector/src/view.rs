@@ -3,11 +3,11 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-use pm_kernel::model;
-use pm_kernel::{
+use gs_kernel::model;
+use gs_kernel::{
     Ack, Caller, KernelFailure, KernelHandle, Pending, Published, QueryError, QueryMirror, Request,
 };
-use pm_model::{JsString, Map, Node, NodeKind, Value};
+use gs_model::{JsString, Map, Node, NodeKind, Value};
 
 use crate::{Binding, EffectClipboard, EffectSelection};
 
@@ -96,7 +96,7 @@ pub struct Inspector {
     layer_locations: RefCell<HashMap<String, model::LayerLoc>>,
     layer_locks: RefCell<HashMap<String, bool>>,
     pub(crate) definitions: HashMap<String, crate::EffectDefinition>,
-    pub(crate) effect_catalog: Option<pm_fx_defs::catalog::EffectCatalog>,
+    pub(crate) effect_catalog: Option<gs_fx_defs::catalog::EffectCatalog>,
     pub(crate) definition_generation: u64,
     /// Contributed layer types' parameters by definition id.
     pub(crate) layer_types: HashMap<String, Vec<crate::LayerParam>>,
@@ -281,9 +281,9 @@ impl Inspector {
     ) -> Result<RowWindow, InspectorError> {
         if !self.property_ids.contains_key(layer) {
             self.layer_node(layer)?;
-            let records = pm_eval::address::all_props(
+            let records = gs_eval::address::all_props(
                 self.layer_node(layer)?,
-                &pm_eval::address::NoDefinitions,
+                &gs_eval::address::NoDefinitions,
             )
             .map_err(eval_error)?;
             let ids = records
@@ -411,7 +411,7 @@ impl Inspector {
         Ok(self.mirror.queries().query(&request)?)
     }
     pub(crate) fn property(&mut self, id: &PropertyId) -> Result<Option<Value>, InspectorError> {
-        let got = pm_eval::address::find_prop(
+        let got = gs_eval::address::find_prop(
             self.layer_node(&id.layer)?,
             &JsString::from(id.path.as_str()),
         )
@@ -444,7 +444,7 @@ impl Inspector {
         self.reads_time
     }
     pub(crate) fn evaluate(&mut self, id: &PropertyId, time: f64) -> Result<Value, InspectorError> {
-        let channel = pm_eval::address::find_prop(
+        let channel = gs_eval::address::find_prop(
             self.layer_node(&id.layer)?,
             &JsString::from(id.path.as_str()),
         )
@@ -452,16 +452,16 @@ impl Inspector {
         if let Some(prop) = channel.node() {
             // An animator, paint, stroke or Follow parameter may be stored
             // as a scalar until its first key. evP expects a channel object.
-            if pm_eval::address::is_structured_key(id.path.as_bytes())
+            if gs_eval::address::is_structured_key(id.path.as_bytes())
                 && matches!(prop.kind(), NodeKind::Number(_) | NodeKind::Bool(_) | NodeKind::String(_))
             {
                 return Ok(prop.to_value());
             }
             let animated = !matches!(prop.get("kf").map(Node::kind), None | Some(NodeKind::Null))
                 && !matches!(prop.get("kf").map(Node::kind), Some(NodeKind::Array(keys)) if keys.is_empty());
-            let expressed = pm_eval::node::truthy(prop.get("expr"));
-            let legacy_path = pm_eval::node::truthy(prop.get("legacyVertices"))
-                || pm_eval::node::truthy(prop.get("legacyShape"));
+            let expressed = gs_eval::node::truthy(prop.get("expr"));
+            let legacy_path = gs_eval::node::truthy(prop.get("legacyVertices"))
+                || gs_eval::node::truthy(prop.get("legacyShape"));
             // The evaluator returns the stored value for ordinary static channels.
             if !animated && !expressed && !legacy_path && matches!(prop.kind(), NodeKind::Object(_)) {
                 return Ok(prop.get("v").map(Node::to_value).unwrap_or(Value::Null));
@@ -536,7 +536,7 @@ impl Inspector {
             .unwrap_or(Value::Null)
     }
     pub fn select_channel(&self, caller: Caller, path: Option<String>) -> Request {
-        Request::new(caller, pm_kernel::SelectionCall::Channel(path))
+        Request::new(caller, gs_kernel::SelectionCall::Channel(path))
     }
 }
 pub(crate) fn node_array(node: Option<&Node>) -> &[Node] {
@@ -618,7 +618,7 @@ impl ReadoutClock {
     }
 }
 
-fn eval_error(error: pm_eval::js_sem::JsThrow) -> InspectorError {
+fn eval_error(error: gs_eval::js_sem::JsThrow) -> InspectorError {
     InspectorError::Query(QueryError::Thrown {
         kind: error.kind.to_string(),
         message: error.message,

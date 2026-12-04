@@ -103,7 +103,7 @@ for (const manifest of manifests)
       initial: host.publication(),
       host,
       capabilities: {
-        PM: {
+        GS: {
           store: {
             get: (key: string, fallback: Data) => values.get(key) ?? fallback,
             set: (key: string, value: Data) => values.set(key, value),
@@ -249,7 +249,7 @@ test("frozen host graph regenerates exactly from v1.2.0 plus recorded adaptation
     "side-scroll",
     "drop",
     "binding",
-    "pm-facades",
+    "gs-facades",
     "icons",
     "store-api",
     "ease-runtime",
@@ -385,7 +385,7 @@ test("drag payload families preserve canonical MIME keys, current drag identity 
   expect(api.dnd.readAssetDrag(transfer)).toEqual(payload);
   api.dnd.mediaDrag = payload;
   expect(api.dnd.mediaDrag).toBe(payload);
-  expect(realm.PM.mediaDrag).toBe(payload);
+  expect(realm.GS.mediaDrag).toBe(payload);
   values.set(api.dnd.ASSET_MIME, "invalid");
   expect(api.dnd.readAssetDrag(transfer)).toBeNull();
   transfer.setData(
@@ -412,8 +412,8 @@ test("control binding factories preserve work-area limits and linked-scale autho
         },
       },
     });
-  Object.assign(realm.PM.proj, { dur: 10, fps: 30, work: [1, 9] });
-  realm.PM.proj.layers.push({ id: "scaled", scaleLinked: true, p: {} });
+  Object.assign(realm.GS.proj, { dur: 10, fps: 30, work: [1, 9] });
+  realm.GS.proj.layers.push({ id: "scaled", scaleLinked: true, p: {} });
   const binding = realm.extension("bindings").api.ui.controls.binding;
   expect(
     binding.layerFieldBinding("scaled", "layer.name").command("Name"),
@@ -460,7 +460,7 @@ test("extensions can prepare media commands without editing the project", () => 
     initial: host.publication(),
     host,
   });
-  realm.PM.proj.assets = {
+  realm.GS.proj.assets = {
     clip: {
       id: "clip",
       kind: "video",
@@ -475,7 +475,7 @@ test("extensions can prepare media commands without editing the project", () => 
     lut: { id: "lut", kind: "lut" },
   };
   const ext = realm.extension("media-command", 3, {});
-  const before = JSON.stringify(realm.PM.proj);
+  const before = JSON.stringify(realm.GS.proj);
   const command = ext.api.media.commandForAsset("clip", 1.01);
   expect(command).toMatchObject({
     type: "add_layer",
@@ -499,6 +499,6 @@ test("extensions can prepare media commands without editing the project", () => 
     "anchor.y": 50,
   });
   expect(ext.api.media.commandForAsset("sound", 0).properties).toBeUndefined();
-  expect(JSON.stringify(realm.PM.proj)).toBe(before);
+  expect(JSON.stringify(realm.GS.proj)).toBe(before);
   ext.dispose();
 });

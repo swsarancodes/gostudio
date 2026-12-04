@@ -1,6 +1,6 @@
 //! Verify/install public pinned macOS archives on Linux without executing them.
 //! Run with the directory produced by scripts/capture-runtime-layout.py.
-use pm_agents::runtime::{self, Arch, Pin, Probe, Registry, Runtime};
+use gs_agents::runtime::{self, Arch, Pin, Probe, Registry, Runtime};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},

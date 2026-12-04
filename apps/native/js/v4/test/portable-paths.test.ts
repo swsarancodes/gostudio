@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 test("candidate eval resolves from paths with spaces and URL delimiters", () => {
   // Keep the system temp root's spelling: macOS may resolve it through a symlink.
-  const directory = mkdtempSync(join(tmpdir(), "pm-v4 # "));
+  const directory = mkdtempSync(join(tmpdir(), "gs-v4 # "));
   try {
     const candidate = join(directory, "candidate # %.ts");
     writeFileSync(

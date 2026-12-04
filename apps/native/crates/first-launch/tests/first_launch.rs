@@ -1,9 +1,9 @@
 mod support;
-use pm_first_launch::{
+use gs_first_launch::{
     Event, Outcome, SHADER_CACHE, State, Step, TELEMETRY_OUTBOX, TELEMETRY_PREFS, resume_with_secret_consent, run,
     secrets::{SecretAccess, SecretStep},
 };
-use pm_kernel::{
+use gs_kernel::{
     Caller, History, HistoryCall, Kernel, KernelConfig, LibraryStore, OpenSource, Request,
 };
 use serde_json::{Value, json};
@@ -22,11 +22,11 @@ fn generated_profile_migrates_copies_history_agents_gzip_local_storage_and_media
     let config = profile(t.path());
     // Kernel writes the shipped gzip envelope; the coordinator must decode it.
     let huge = json!({"message":"x".repeat(40_000),"unknown":true});
-    let value = pm_model::json::parse(&huge.to_string()).unwrap();
+    let value = gs_model::json::parse(&huge.to_string()).unwrap();
     let gzip =
-        pm_kernel::persistence::encode_disk_value(&value, pm_kernel::persistence::DiskFormat::V1_3)
+        gs_kernel::persistence::encode_disk_value(&value, gs_kernel::persistence::DiskFormat::V1_3)
             .unwrap();
-    assert!(String::from_utf8_lossy(&gzip).contains("__powermoveDiskValue"));
+    assert!(String::from_utf8_lossy(&gzip).contains("__gostudioDiskValue"));
     fs::write(
         config.electron_profile.join("store/ext.synthetic.json"),
         gzip,
@@ -34,12 +34,12 @@ fn generated_profile_migrates_copies_history_agents_gzip_local_storage_and_media
     .unwrap();
     let mut history: Value = read(&config.electron_profile.join("store/projectHistory.p.json"));
     history["unknown"] = "synthetic padding ".repeat(4000).into();
-    let encoded = pm_kernel::persistence::encode_disk_value(
-        &pm_model::json::parse(&history.to_string()).unwrap(),
-        pm_kernel::persistence::DiskFormat::V1_3,
+    let encoded = gs_kernel::persistence::encode_disk_value(
+        &gs_model::json::parse(&history.to_string()).unwrap(),
+        gs_kernel::persistence::DiskFormat::V1_3,
     )
     .unwrap();
-    assert!(String::from_utf8_lossy(&encoded).contains("__powermoveDiskValue"));
+    assert!(String::from_utf8_lossy(&encoded).contains("__gostudioDiskValue"));
     fs::write(
         config.electron_profile.join("store/projectHistory.p.json"),
         encoded,
@@ -76,11 +76,11 @@ fn generated_profile_migrates_copies_history_agents_gzip_local_storage_and_media
     assert!(copied.session.as_ref().unwrap().get("file").is_none());
     let imported = store.read("ext.synthetic").unwrap().unwrap();
     assert_eq!(
-        serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(&imported)).unwrap(),
+        serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(&imported)).unwrap(),
         huge
     );
     {
-        use pm_kernel::{
+        use gs_kernel::{
             persistence::DiskFormat,
             profile::{ProfileCall, ProfileReply},
             session::ShellCall,
@@ -116,7 +116,7 @@ fn generated_profile_migrates_copies_history_agents_gzip_local_storage_and_media
         "test",
         Request::new(
             Caller::native(),
-            pm_kernel::Call::History(HistoryCall::Undo),
+            gs_kernel::Call::History(HistoryCall::Undo),
         ),
     );
     assert!(result.is_ok(), "{result:?}");
@@ -157,7 +157,7 @@ fn generated_profile_migrates_copies_history_agents_gzip_local_storage_and_media
     assert!(closure.iter().any(|r| r["reference"]["ownerKind"] == "undo"
         && r["reference"]["legacyId"] == "undo-only"
         && r["status"] == "verified-original"));
-    let local: Vec<pm_native_migrate::local_storage::Entry> =
+    let local: Vec<gs_native_migrate::local_storage::Entry> =
         read(&config.native_profile.join("local-storage.json"));
     assert_eq!(local.len(), 1);
     assert_eq!(
@@ -295,10 +295,10 @@ fn each_step_resumes_and_published_checkpoint_never_follows_source_changes() {
 fn rejects_overlap_symlink_destination_tampered_checkpoint_and_low_space() {
     let t = tempdir().unwrap();
     let config = profile(t.path());
-    let bad = pm_first_launch::Config {
+    let bad = gs_first_launch::Config {
         native_profile: config
             .electron_profile
-            .join(pm_first_launch::BETA_BUNDLE_ID),
+            .join(gs_first_launch::BETA_BUNDLE_ID),
         ..config.clone()
     };
     assert!(run(&bad, |_| Ok(())).is_err());
@@ -325,7 +325,7 @@ fn rejects_overlap_symlink_destination_tampered_checkpoint_and_low_space() {
     let config = profile(t.path());
     // Up-front space is only demanded for bytes that must be written: on one
     // APFS volume the copy is a clone, so this check applies off APFS only.
-    if !pm_native_migrate::snapshot::clone_volume(&config.electron_profile, t.path()) {
+    if !gs_native_migrate::snapshot::clone_volume(&config.electron_profile, t.path()) {
         let f = fs::File::create(config.electron_profile.join("Agent State/huge")).unwrap();
         f.set_len(1_000_000_000_000).unwrap();
         assert!(format!("{:#}", run(&config, |_| Ok(())).unwrap_err()).contains("6 GiB"));
@@ -401,7 +401,7 @@ fn secrets_require_explicit_one_time_prompt_and_never_put_plaintext_in_manifests
         read(&config.native_profile.join("secret-locators.json"));
     assert_eq!(locators.len(), 4);
     assert!(locators.iter().all(|v| v["service"]
-        == format!("{} migration secrets", pm_first_launch::BETA_BUNDLE_ID)
+        == format!("{} migration secrets", gs_first_launch::BETA_BUNDLE_ID)
         && v["account"].as_str().is_some_and(|s| s.len() == 64)
         && v["version"].as_str().is_some_and(|s| s.len() == 64)));
     run(&config, |_| Ok(())).unwrap();
@@ -441,13 +441,13 @@ fn interrupted_secret_access_is_not_automatically_prompted_again() {
 }
 #[test]
 fn kill_child() {
-    let Some(root) = std::env::var_os("PM_FIRST_LAUNCH_KILL_ROOT") else {
+    let Some(root) = std::env::var_os("GS_FIRST_LAUNCH_KILL_ROOT") else {
         return;
     };
     let root = std::path::Path::new(&root);
-    let config = pm_first_launch::Config {
+    let config = gs_first_launch::Config {
         electron_profile: root.join("Electron"),
-        native_profile: pm_first_launch::beta_profile(&root.join("Native")),
+        native_profile: gs_first_launch::beta_profile(&root.join("Native")),
     };
     run(&config, |e| {
         if matches!(
@@ -474,7 +474,7 @@ fn sigkill_mid_media_resumes_every_durable_step() {
     let before = files(&config.electron_profile);
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "kill_child", "--nocapture"])
-        .env("PM_FIRST_LAUNCH_KILL_ROOT", t.path())
+        .env("GS_FIRST_LAUNCH_KILL_ROOT", t.path())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -521,7 +521,7 @@ fn missing_slots_orphans_trash_and_rejected_history_are_retained_without_overwri
  {
     let t = tempdir().unwrap();
     let config = profile(t.path());
-    let external = t.path().join("untouched.pmv");
+    let external = t.path().join("untouched.gsv");
     fs::write(&external, b"synthetic external bytes").unwrap();
     let mut project: Value = read(&config.electron_profile.join("store/project.p.json"));
     project["proj"]["id"] = "orphan".into();
@@ -692,7 +692,7 @@ fn the_engines_shader_cache_written_before_the_gate_still_counts_as_fresh() {
 }
 
 /// Release builds start telemetry before the gate; its sharing choice and
-/// outbox are app-owned (2.0.1 refused every Powermove 1 user's first launch).
+/// outbox are app-owned (2.0.1 refused every goStudio 1 user's first launch).
 #[test]
 fn telemetry_files_written_before_the_gate_still_count_as_fresh() {
     let t = tempdir().unwrap();
@@ -738,13 +738,13 @@ fn production_decrypt_path_refuses_wrong_password_version_and_padding() {
         .decode(VECTOR)
         .unwrap();
     assert!(
-        pm_first_launch::secrets::decrypt_mac(b"wrong synthetic password", &encrypted).is_err()
+        gs_first_launch::secrets::decrypt_mac(b"wrong synthetic password", &encrypted).is_err()
     );
     assert!(
-        pm_first_launch::secrets::decrypt_mac(b"S6 synthetic password", b"v11not-mac").is_err()
+        gs_first_launch::secrets::decrypt_mac(b"S6 synthetic password", b"v11not-mac").is_err()
     );
     assert!(
-        pm_first_launch::secrets::decrypt_mac(
+        gs_first_launch::secrets::decrypt_mac(
             b"S6 synthetic password",
             &encrypted[..encrypted.len() - 1]
         )
@@ -753,7 +753,7 @@ fn production_decrypt_path_refuses_wrong_password_version_and_padding() {
 }
 #[test]
 fn multiple_snapshot_batches_share_one_verified_closure_pass() {
-    use pm_native_migrate::{
+    use gs_native_migrate::{
         indexeddb,
         migration::{ClosureInput, OwnerKind, migrate_many},
         snapshot::{BlobCopy, Snapshot},
@@ -762,10 +762,10 @@ fn multiple_snapshot_batches_share_one_verified_closure_pass() {
     let config = profile(t.path());
     let dir = config
         .electron_profile
-        .join("IndexedDB/app_powermove_0.indexeddb.leveldb");
+        .join("IndexedDB/app_gostudio_0.indexeddb.leveldb");
     let blobs = config
         .electron_profile
-        .join("IndexedDB/app_powermove_0.indexeddb.blob");
+        .join("IndexedDB/app_gostudio_0.indexeddb.blob");
     let a = Snapshot::capture(&dir, Some(&blobs), &t.path().join("a"), BlobCopy::All).unwrap();
     let b = Snapshot::capture(&dir, Some(&blobs), &t.path().join("b"), BlobCopy::All).unwrap();
     let records = indexeddb::read(&a).unwrap().records;
@@ -966,7 +966,7 @@ fn not_now_finishes_without_keychain_and_never_prompts_on_later_launch() {
     ));
     let base = files(&config.native_profile.join("first-launch-checkpoint"));
     assert!(matches!(
-        pm_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap(),
+        gs_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap(),
         Outcome::Complete { .. }
     ));
     let state: State = read(&config.native_profile.join("migration.json"));
@@ -994,7 +994,7 @@ fn not_now_finishes_without_keychain_and_never_prompts_on_later_launch() {
         values: Vec::new(),
         fail: false,
     };
-    pm_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
+    gs_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
     assert_eq!(access.reads, 1);
     assert_eq!(access.values.len(), 1);
     assert_eq!(source, files(&config.electron_profile));
@@ -1008,7 +1008,7 @@ fn later_consent_reads_current_signout_and_keeps_old_ciphertext_archived() {
         &json!({"secret":VECTOR,"future":42}),
     );
     run(&config, |_| Ok(())).unwrap();
-    pm_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
+    gs_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
     write(
         &config.electron_profile.join("agent-provider.json"),
         &json!({"future":42}),
@@ -1018,7 +1018,7 @@ fn later_consent_reads_current_signout_and_keeps_old_ciphertext_archived() {
         values: Vec::new(),
         fail: false,
     };
-    pm_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
+    gs_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
     assert_eq!(access.reads, 0);
     assert!(access.values.is_empty());
     let old: Value = read(
@@ -1050,7 +1050,7 @@ fn continue_without_them_after_denial_is_durable_even_if_completion_callback_fai
     };
     assert!(resume_with_secret_consent(&config, &mut access, |_| Ok(())).is_err());
     assert!(
-        pm_first_launch::skip_secret_consent(&config, |event| {
+        gs_first_launch::skip_secret_consent(&config, |event| {
             if event == Event::Published(Step::Secrets) {
                 anyhow::bail!("synthetic interrupted completion");
             }
@@ -1069,7 +1069,7 @@ fn continue_without_them_after_denial_is_durable_even_if_completion_callback_fai
 
 #[test]
 fn settings_retry_registers_through_attached_kernel_without_a_second_writer() {
-    use pm_kernel::{
+    use gs_kernel::{
         KernelActor,
         persistence::DiskFormat,
         profile::{ProfileCall, ProfileReply},
@@ -1082,7 +1082,7 @@ fn settings_retry_registers_through_attached_kernel_without_a_second_writer() {
         &json!({"secret":VECTOR}),
     );
     run(&config, |_| Ok(())).unwrap();
-    pm_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
+    gs_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
     let actor = KernelActor::spawn(KernelConfig::default());
     let handle = actor.handle();
     handle
@@ -1100,9 +1100,9 @@ fn settings_retry_registers_through_attached_kernel_without_a_second_writer() {
         fail: false,
     };
     assert_eq!(
-        pm_first_launch::retry_secret_consent_in_library(&config, &handle, &mut access, |_| Ok(()))
+        gs_first_launch::retry_secret_consent_in_library(&config, &handle, &mut access, |_| Ok(()))
             .unwrap(),
-        pm_first_launch::SecretRetryOutcome::Complete
+        gs_first_launch::SecretRetryOutcome::Complete
     );
     let ProfileReply::Secrets(locators) = handle
         .profile(ProfileCall::SecretLocators {
@@ -1116,7 +1116,7 @@ fn settings_retry_registers_through_attached_kernel_without_a_second_writer() {
     };
     assert_eq!(locators.len(), 1);
     assert_eq!(access.reads, 1);
-    pm_first_launch::retry_secret_consent_in_library(&config, &handle, &mut access, |_| Ok(()))
+    gs_first_launch::retry_secret_consent_in_library(&config, &handle, &mut access, |_| Ok(()))
         .unwrap();
     assert_eq!(access.reads, 1);
     assert_eq!(access.values.len(), 1);
@@ -1142,7 +1142,7 @@ fn main_file_media_and_upgrade_receipt_are_preserved_and_never_reported_as_migra
     .unwrap();
     write(
         &config.electron_profile.join("storage-upgrade-v1.json"),
-        &json!({"version":1,"origins":{"app://powermove":{"steps":["recovery","browser"],"beforeBytes":9}},"future":42}),
+        &json!({"version":1,"origins":{"app://gostudio":{"steps":["recovery","browser"],"beforeBytes":9}},"future":42}),
     );
     write(
         &config.electron_profile.join("store/storageSettings.json"),
@@ -1151,8 +1151,8 @@ fn main_file_media_and_upgrade_receipt_are_preserved_and_never_reported_as_migra
     let source = files(&config.electron_profile);
     let error = run(&config, |_| Ok(())).unwrap_err();
     assert_eq!(
-        error.downcast_ref::<pm_first_launch::MigrationRequirement>(),
-        Some(&pm_first_launch::MigrationRequirement::MainFileMediaAdapter)
+        error.downcast_ref::<gs_first_launch::MigrationRequirement>(),
+        Some(&gs_first_launch::MigrationRequirement::MainFileMediaAdapter)
     );
     let base = config
         .native_profile
@@ -1226,12 +1226,12 @@ fn declining_after_partial_secret_import_retains_receipts_and_retries_only_remai
     };
     assert!(resume_with_secret_consent(&config, &mut access, |_| Ok(())).is_err());
     assert_eq!(access.ids.len(), 1);
-    pm_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
+    gs_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
     let state: State = read(&config.native_profile.join("migration.json"));
     assert_eq!(state.imported_secrets.len(), 1);
     assert_eq!(state.secrets, SecretStep::Skipped);
     access.fail = false;
-    pm_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
+    gs_first_launch::retry_secret_consent(&config, &mut access, |_| Ok(())).unwrap();
     assert_eq!(access.ids.len(), 2);
     assert_eq!(access.reads, 2);
     assert_eq!(source, files(&config.electron_profile));
@@ -1257,8 +1257,8 @@ fn later_main_file_media_delta_stays_pending_and_preserves_native_edits() {
     let source = files(&config.electron_profile);
     let error = run(&config, |_| Ok(())).unwrap_err();
     assert_eq!(
-        error.downcast_ref::<pm_first_launch::MigrationRequirement>(),
-        Some(&pm_first_launch::MigrationRequirement::MainFileMediaAdapter)
+        error.downcast_ref::<gs_first_launch::MigrationRequirement>(),
+        Some(&gs_first_launch::MigrationRequirement::MainFileMediaAdapter)
     );
     assert!(
         config
@@ -1278,7 +1278,7 @@ fn later_main_file_media_delta_stays_pending_and_preserves_native_edits() {
 }
 
 /// Originals in a folder macOS protects, with nothing captured to stand in.
-fn protected_original(root: &std::path::Path) -> (pm_first_launch::Config, std::path::PathBuf) {
+fn protected_original(root: &std::path::Path) -> (gs_first_launch::Config, std::path::PathBuf) {
     let config = profile(root);
     fs::remove_dir_all(config.electron_profile.join("IndexedDB")).unwrap();
     let downloads = root.join("Downloads");
@@ -1293,8 +1293,8 @@ fn protected_original(root: &std::path::Path) -> (pm_first_launch::Config, std::
     );
     (config, downloads)
 }
-fn guard(downloads: &std::path::Path) -> pm_first_launch::source_access::Scope {
-    use pm_first_launch::source_access::{Choice, PROMPT_TIMEOUT, install_with};
+fn guard(downloads: &std::path::Path) -> gs_first_launch::source_access::Scope {
+    use gs_first_launch::source_access::{Choice, PROMPT_TIMEOUT, install_with};
     install_with(
         Choice::Ask,
         Default::default(),
@@ -1329,7 +1329,7 @@ fn protected_originals_are_linked_without_opening_the_guarded_folder() {
     let state: State = read(&config.native_profile.join("migration.json"));
     assert!(state.folder_outcomes.is_empty());
     let summary =
-        pm_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
+        gs_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
     assert_eq!(summary.folders[&downloads].items, 1);
     assert_eq!(
         fs::read(downloads.join("original.mov")).unwrap(),
@@ -1338,7 +1338,7 @@ fn protected_originals_are_linked_without_opening_the_guarded_folder() {
 }
 #[test]
 fn skipping_guarded_reads_still_publishes_metadata_only_links() {
-    use pm_first_launch::{run_with_folder_access, source_access::Choice};
+    use gs_first_launch::{run_with_folder_access, source_access::Choice};
     let t = tempdir().unwrap();
     let (config, downloads) = protected_original(t.path());
     let _guard = guard(&downloads);
@@ -1357,7 +1357,7 @@ fn skipping_guarded_reads_still_publishes_metadata_only_links() {
     let state: State = read(&config.native_profile.join("migration.json"));
     assert!(state.folder_outcomes.is_empty());
     let summary =
-        pm_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
+        gs_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
     assert_eq!(summary.folders[&downloads].items, 1);
 }
 #[test]
@@ -1455,9 +1455,9 @@ fn a_family_moved_behind_a_link_is_read_through_it() {
 
 #[test]
 fn keychain_status_copy_explains_the_next_step_without_private_data() {
-    use pm_first_launch::secrets::{KeychainError, LEGACY_ACCOUNT, LEGACY_SERVICE};
-    assert_eq!(LEGACY_SERVICE, "Powermove Safe Storage");
-    assert_eq!(LEGACY_ACCOUNT, "Powermove Key");
+    use gs_first_launch::secrets::{KeychainError, LEGACY_ACCOUNT, LEGACY_SERVICE};
+    assert_eq!(LEGACY_SERVICE, "goStudio Safe Storage");
+    assert_eq!(LEGACY_ACCOUNT, "goStudio Key");
     for (status, expected) in [
         (-25300, "wasn’t found"),
         (-25308, "couldn’t show"),

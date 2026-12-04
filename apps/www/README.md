@@ -1,6 +1,6 @@
-# @powermove/www
+# @gostudio/www
 
-The Powermove marketing site. SvelteKit + Svelte 5 (runes), prerendered to
+The goStudio marketing site. SvelteKit + Svelte 5 (runes), prerendered to
 static HTML with `@sveltejs/adapter-static`.
 
 ## Commands
@@ -17,7 +17,7 @@ bun run --cwd apps/www check  # svelte-check (alias: typecheck)
 
 ## Where things come from
 
-- **Design tokens**: `@powermove/tokens/tokens.css` (`packages/tokens`), imported
+- **Design tokens**: `@gostudio/tokens/tokens.css` (`packages/tokens`), imported
   once in `src/routes/+layout.svelte`. The site does not keep its own copy.
 - **Site styles**: `src/app.css`, a straight port of the old `globals.css` with
   the same class names. No Tailwind.
@@ -26,8 +26,8 @@ bun run --cwd apps/www check  # svelte-check (alias: typecheck)
 - **Hero animation**: `src/lib/HeroAnimation.svelte` fetches `/hero/scene.json`
   and drives it through `$lib/player`. That module is a one-line re-export and
   is the only place the player implementation is referenced; today it points
-  at the local copy in `src/lib/powermove/`, and will point at
-  `@powermove/player/svg-player` once that package lands.
+  at the local copy in `src/lib/gostudio/`, and will point at
+  `@gostudio/player/svg-player` once that package lands.
 
 ## Search and AI answer engines
 

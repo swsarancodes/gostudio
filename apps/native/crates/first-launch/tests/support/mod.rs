@@ -1,6 +1,6 @@
 #![allow(dead_code)]
-use pm_first_launch::{Config, beta_profile};
-use pm_native_migrate::indexeddb;
+use gs_first_launch::{Config, beta_profile};
+use gs_native_migrate::indexeddb;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -74,7 +74,7 @@ pub fn database(path: &Path, cmp: &str, entries: &[(Vec<u8>, Vec<u8>)]) {
     log(&path.join("000003.log"), &batch);
 }
 pub fn media_db(profile: &Path, extra: bool) {
-    let dir = profile.join("IndexedDB/app_powermove_0.indexeddb.leveldb");
+    let dir = profile.join("IndexedDB/app_gostudio_0.indexeddb.leveldb");
     if dir.exists() {
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -84,7 +84,7 @@ pub fn media_db(profile: &Path, extra: bool) {
     entries.push((key, vec![5]));
     let mut key = indexeddb::encode_prefix(1, 0, 0);
     key.push(1);
-    entries.push((key, utf16("powermove-media")[1..].to_vec()));
+    entries.push((key, utf16("gostudio-media")[1..].to_vec()));
     let mut key = indexeddb::encode_prefix(1, 0, 0);
     key.extend([4]);
     entries.push((key, vec![2]));
@@ -102,7 +102,7 @@ pub fn media_db(profile: &Path, extra: bool) {
     for (i, (id, bytes)) in blobs.iter().enumerate() {
         let number = i as u64 + 2;
         let file = profile.join(format!(
-            "IndexedDB/app_powermove_0.indexeddb.blob/1/00/{number:x}"
+            "IndexedDB/app_gostudio_0.indexeddb.blob/1/00/{number:x}"
         ));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, bytes).unwrap();
@@ -134,8 +134,8 @@ pub fn profile(root: &Path) -> Config {
     fs::create_dir_all(source.join("store")).unwrap();
     media_db(&source, false);
     let fp = |number| {
-        pm_native_migrate::migration::sampled_fingerprint(&source.join(format!(
-            "IndexedDB/app_powermove_0.indexeddb.blob/1/00/{number:x}"
+        gs_native_migrate::migration::sampled_fingerprint(&source.join(format!(
+            "IndexedDB/app_gostudio_0.indexeddb.blob/1/00/{number:x}"
         )))
         .unwrap()
     };
@@ -185,7 +185,7 @@ pub fn profile(root: &Path) -> Config {
     );
     write(
         &source.join("store/projectMeta.p.json"),
-        &json!({"time":2,"unknown":true,"file":{"path":root.join("untouched.pmv")}}),
+        &json!({"time":2,"unknown":true,"file":{"path":root.join("untouched.gsv")}}),
     );
     write(
         &source.join("extensions/synthetic/manifest.json"),
@@ -207,9 +207,9 @@ pub fn profile(root: &Path) -> Config {
     )
     .unwrap();
     let key = [
-        b"_app://powermove\0".as_slice(),
+        b"_app://gostudio\0".as_slice(),
         &[1],
-        b"pm.easing.library.v1",
+        b"gs.easing.library.v1",
     ]
     .concat();
     database(
@@ -243,7 +243,7 @@ pub fn files(root: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
 pub fn read<T: serde::de::DeserializeOwned>(path: &Path) -> T {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
-pub fn checkpoint(config: &Config) -> pm_first_launch::Checkpoint {
+pub fn checkpoint(config: &Config) -> gs_first_launch::Checkpoint {
     read(
         &config
             .native_profile

@@ -9,7 +9,7 @@ pub struct ResourceSnapshot {
     /// Effects, transitions and layers contributed by extensions, frozen with
     /// this generation so a frame or export job never sees a later registration.
     #[serde(default)]
-    pub definitions: Vec<pm_protocol::definitions::DefinitionSnapshot>,
+    pub definitions: Vec<gs_protocol::definitions::DefinitionSnapshot>,
     /// Extensions are still loading: an effect `definitions` lacks may yet be
     /// registered. A frame that would bypass it is not drawn, cached or
     /// exported until a settled snapshot arrives.
@@ -161,7 +161,7 @@ mod tests {
         s.project_fonts.push("fixture-font".into());
         assert!(s.validate().is_err());
         s.project_fonts.clear();
-        let invert = pm_render::all_builtin_definitions()
+        let invert = gs_render::all_builtin_definitions()
             .definitions
             .into_iter()
             .find(|d| d.id.as_str() == "invert")

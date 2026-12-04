@@ -11,21 +11,21 @@ authority.
 
 Code:
 
-- `engine/crates/pm-render/src/shader_layers/`: `uniforms` (an exact port of
-  `PM.parseUniforms`), `plan` (what a shader or extension fragment layer draws
+- `engine/crates/gs-render/src/shader_layers/`: `uniforms` (an exact port of
+  `GS.parseUniforms`), `plan` (what a shader or extension fragment layer draws
   at a frame), `exec` (the draw), `translate` (the process-wide translation
   cache for shader-layer code), `fallback` (the engine side of the runner),
   `builtins.json` (the app's shader-layer runtime, embedded).
-- `engine/crates/pm-protocol/src/shader_fallback.rs`: the runner's messages
+- `engine/crates/gs-protocol/src/shader_fallback.rs`: the runner's messages
   (`Event::ShaderFallback`, contract 10).
-- Removed with the Electron app: `engine/crates/pm-node/src/present/`
-  (`render.rs`, `mod.rs`, `document.rs`) and `pm-engine/src/{engine,present}.rs`,
-  the interactive presenter's side; `pm-node/src/present/layer_reports.rs` and
+- Removed with the Electron app: `engine/crates/gs-node/src/present/`
+  (`render.rs`, `mod.rs`, `document.rs`) and `gs-engine/src/{engine,present}.rs`,
+  the interactive presenter's side; `gs-node/src/present/layer_reports.rs` and
   `shader_layers/reports.rs`, the Shader panel's layer reports;
   `apps/desktop/src/renderer/src/engine-connection/shader-fallback.ts` (the
   runner), `session.ts`, `install.ts`. The headless CLI's runner is
-  `pm-cli` `angle.rs`.
-- `engine/crates/pm-render/tools/shaders/`: the gate corpus and its tools;
+  `gs-cli` `angle.rs`.
+- `engine/crates/gs-render/tools/shaders/`: the gate corpus and its tools;
   `tests/shader_gate.rs`, `tests/shader_layers.rs`.
 
 ## Shader layers
@@ -34,15 +34,15 @@ Code:
 
 | Step | Today | Engine |
 |---|---|---|
-| Program | `PM.SHADER_HEADER + '\n' + d.code` (`d` from `resolveContent`), linked with `PM.VERT` | The same string, through `pm_glsl` (cached by source; disk with the shader cache folder). A missing `d.code` is the text `undefined` and fails to compile, as today |
+| Program | `GS.SHADER_HEADER + '\n' + d.code` (`d` from `resolveContent`), linked with `GS.VERT` | The same string, through `gs_glsl` (cached by source; disk with the shader cache folder). A missing `d.code` is the text `undefined` and fails to compile, as today |
 | Target | `w = max(1, Number(d.w ‖ comp.w ‖ W))`, `targetW = min(4096, max(2, round(w · sx)))` (both axes), RGBA16F cleared to transparent, blending off | Same (the level 1 cap), working format (RGBA16F, or RGBA32F at 32-bit precision), GL row order |
-| Base uniforms | `u_m`, `u_res`, `u_uv` (vertex); `iResolution` (target), `iTime = T − L.from`, `iGlobalTime = T`, `iProgress = clamp((T − L.from) / max(L.dur, 1e-4), 0, 1)`, `iFrame = uniform1i(round(T · PM.proj.fps))` (the open composition's rate), `iMouse = (0, 0)` | Same calls in the same order; `uniform1i` converts as WebIDL `long` |
+| Base uniforms | `u_m`, `u_res`, `u_uv` (vertex); `iResolution` (target), `iTime = T − L.from`, `iGlobalTime = T`, `iProgress = clamp((T − L.from) / max(L.dur, 1e-4), 0, 1)`, `iFrame = uniform1i(round(T · GS.proj.fps))` (the open composition's rate), `iMouse = (0, 0)` | Same calls in the same order; `uniform1i` converts as WebIDL `long` |
 | User uniforms | `for (un in d.uniforms)`: the `@param` definition of that name decides the call: color `uniform3f(hex2rgb(String(v)))`, toggle `uniform1i(v ? 1 : 0)`, anything else `uniform1f(Number(v) ‖ 0)` | Same, in `for-in` order after the base calls (a stored `iTime` overrides, as today) |
 | GL type rules | A single float never sets a `vec2`, `vec4`, `int`, or a `vec3` without a `#` default: they stay 0 (`compositor.ts:1024-1030`); `bool` takes 1f or 1i | `effects::program::apply` (GL's rules, shared with effects) |
 | Draw | `{tex, w, h, ax: 0, ay: 0, uv: [0,0,1,1], fromFbo: true}` through the layer's transform | `Source::Shader`, drawn as a `fromFbo` texture quad; E-encoded legacy output (`Resolved::encoded`) |
 | Compile failure | `program()` returns null: nothing drawn, `GL.errors` | Nothing drawn, a `LayerFailure` with the diagnostics (author lines) |
 
-`PM.parseUniforms` is ported exactly (`uniforms.rs`): the regular expression
+`GS.parseUniforms` is ported exactly (`uniforms.rs`): the regular expression
 with JavaScript's `\s` (U+FEFF in, U+0085 out) and ASCII `\w`, `\s*` after the
 `;` crossing lines (an annotation on the next line belongs to the uniform),
 no word boundary before `uniform`, the reserved `i*` names skipped, the label
@@ -55,12 +55,12 @@ presets, every generated shader layer, 14 edge cases):
 `tests/shader_layers.rs` `parse_uniforms_matches_the_app`, fixture from
 `tools/shaders/parse-uniforms-fixture.ts`.
 
-The five presets (`PM.SHADER_PRESETS`, with Aurora Field equal to
-`PM.SHADER_TEMPLATE`) are user GLSL copied into `d.code`; the engine never
+The five presets (`GS.SHADER_PRESETS`, with Aurora Field equal to
+`GS.SHADER_TEMPLATE`) are user GLSL copied into `d.code`; the engine never
 reads them while rendering. `builtins.json` embeds them, the header, and the
 missing-layer checkerboard for the gate and tests; the vitest
 `kernel/shader-layer-builtins.test.ts` fails when it drifts
-(`bun engine/crates/pm-render/tools/shaders/builtins.ts` rewrites it).
+(`bun engine/crates/gs-render/tools/shaders/builtins.ts` rewrites it).
 
 Texture units: nothing is bound for a shader layer's draw, so a sampler a
 shader layer declares reads (0, 0, 0, 1). In today's compositor the unit
@@ -88,17 +88,17 @@ numbers `uniform1f`. The program is the definition set's (`Effects`, kind
 | Renderer has no definitions | n/a | routed (`Feature::ExtensionDefinition`), as before |
 | Mesh, legacy scene, 3D roles | their paths | their paths (`crate::scene3d`; the ids it owns are never intercepted) |
 
-Studio Cube (`powermove.3d.studio-cube`, a raymarcher with `uniform bool
+Studio Cube (`gostudio.3d.studio-cube`, a raymarcher with `uniform bool
 u_autoRotate`) and the OBJ model layer are in `builtins.json` as the kernel
-snapshots them; `pm_render::all_builtin_definitions()` is the 16 effects, 4
-transitions, and these two, for hosts without a kernel (tests, `pm-cli`). In
+snapshots them; `gs_render::all_builtin_definitions()` is the 16 effects, 4
+transitions, and these two, for hosts without a kernel (tests, `gs-cli`). In
 the app every layer definition arrives with the kernel's push.
 
 The interactive presenter used to route every composition with an extension
 layer that was not a 3D role (`unsupported_with_media` lists
 `ExtensionDefinition`); with the session's definitions it now skips that
 feature, as it skips effects, and a layer the renderer cannot draw fails the
-frame as unsupported and routes then (`pm-node/src/present/document.rs`,
+frame as unsupported and routes then (`gs-node/src/present/document.rs`,
 removed with the Electron app).
 
 ## Extension mesh layers
@@ -111,12 +111,12 @@ mesh definitions from the set's `renderer.kind === 'mesh'` snapshots
 (`assetField`, parameter defaults), on top of the built-in OBJ layer and
 `set_mesh_definitions`. Picking: today's `GL.pick` picks mesh layers (whose
 default background is truthy), shader layers, and fragment layers by their
-rectangle; pm-eval's port does (`shader_extension_and_obj_layers_pick_by_their_rectangle`).
+rectangle; gs-eval's port does (`shader_extension_and_obj_layers_pick_by_their_rectangle`).
 
 ## The fallback runner (decision 19)
 
 Trigger (S3.md, "The runtime fallback"): a program WebGL links (it passed
-`pm_glsl`'s limits and ES validation) that a later stage refuses: glslang, a
+`gs_glsl`'s limits and ES validation) that a later stage refuses: glslang, a
 SPIR-V rewrite, the bind check (amendment 9: samplers other than a float
 `sampler2D`), naga, or Metal pipeline creation (recorded with
 `translate::mark_failed`, so later plans route it).
@@ -124,14 +124,14 @@ SPIR-V rewrite, the bind check (amendment 9: samplers other than a float
 | Host | What happens |
 |---|---|
 | Interactive engine with a viewer (`set_shader_fallback_runner(true)`, the Electron presenter's composer, removed) | The layer plans as a `FallbackRequest` (vertex, wrapped fragment, target, uniform calls, the failing stage). The frame fails with `RenderError::ShaderFallbackPending`; the presenter sends `Event::ShaderFallback(Requests)` to the view's renderer once per request and redraws when the pixels arrive. A program the device refuses at pipeline creation, on first contact (not known when the frame was planned), asks for the same request from that frame instead of routing. The layer is reported (below) and logged once per layer and session. A runner failure is reported and the layer draws nothing (`compile`: WebGL refuses it too, as today) or is turned off by the watchdog (`watchdog`); the composition is never routed (amendment 21, review fix 2026-10-18) |
-| Job engine (desktop exports, agent stills; Electron app, removed) | The lane's `FallbackHost` (pm-node `jobs/fallback.rs`, contract 14) asks main to run the request in a window's runner (the job's owner, else any window with the new engine), with the textures and the result as files in the session's scratch area; the job waits for it and renders the frame again. `compile` skips the program as today's exporter does; `watchdogTimeout` stops the job; no window fails the job naming the layer |
+| Job engine (desktop exports, agent stills; Electron app, removed) | The lane's `FallbackHost` (gs-node `jobs/fallback.rs`, contract 14) asks main to run the request in a window's runner (the job's owner, else any window with the new engine), with the textures and the result as files in the session's scratch area; the job waits for it and renders the frame again. `compile` skips the program as today's exporter does; `watchdogTimeout` stops the job; no window fails the job naming the layer |
 | A host with no window open (the hidden host) | The relay has no runner to ask: the job fails naming the program (`shader-fallback-relay.test.ts`, "fails named when none is open"; `tests/effects_fallback.rs` `a_job_without_a_runner_fails_naming_the_program_instead_of_skipping_it`) |
-| `pm-cli render` | No runner: exits 4, "not headless-renderable", naming each layer and definition, before anything is written; the same on every run (`pm-cli/tests/definitions.rs`) |
+| `gs-cli render` | No runner: exits 4, "not headless-renderable", naming each layer and definition, before anything is written; the same on every run (`gs-cli/tests/definitions.rs`) |
 
 The runner (`ShaderFallbackRunner`): one WebGL2 context on an
 `OffscreenCanvas` for the window, `EXT_color_buffer_float` for float targets,
 and an RGBA8, RGBA16F or RGBA32F target matching project Color depth
-cleared to transparent with blending off, the quad through `PM.VERT`, the
+cleared to transparent with blending off, the quad through `GS.VERT`, the
 calls replayed with the GL entry point each names (GL's own type rules drop
 the mismatched ones, as in the compositor), no texture bound, `readPixels`
 in GL row order: exact byte codes in u16 slots at 8, binary16 at 16, and
@@ -174,7 +174,7 @@ definitions only the runner draws are reported per definition
 
 Evidence:
 
-- `pm-node/tests/shader_fallback.rs` (the interactive engine in a child
+- `gs-node/tests/shader_fallback.rs` (the interactive engine in a child
   process, driven through the protocol): a `samplerCube` shader layer is not
   routed; the engine sends one request (stage `bind`, the 80 × 45 layer at the
   viewer's 4× scale: 320 × 180), presents no frame until both bands arrive out
@@ -216,7 +216,7 @@ Sources and provenance:
 
 | Group | Source |
 |---|---|
-| shader-presets | `PM.SHADER_PRESETS` (the template is Aurora Field) |
+| shader-presets | `GS.SHADER_PRESETS` (the template is Aurora Field) |
 | builtin-layers | Studio Cube; the missing-layer checkerboard |
 | docs | `apps/desktop/docs/samples`, `EXTENSIONS.md` code blocks |
 | cloud-samples | `apps/cloud/samples` |
@@ -225,8 +225,8 @@ Sources and provenance:
 | scenes | onboarding and www hero `scene.json` |
 | store | every public Store release, fetched without credentials through the desktop Store client's read-only routes (`tools/shaders/fetch-store.ts`): 4 releases of 4 extensions on 2026-10-17 (private-extension-03 1.0.0, chrome 1.0.0, `zellzoi/private-extension-19` 2.0.1 and `mrsigma/private-extension-19` 2.0.8, two extensions of the same name), all effects. Kept outside the repository; activated under `sandbox-exec` with network and file writes denied (`tools/shaders/activate.ts`) |
 | generated-s3 | spike S3's 56 agent-style shaders (agent-written from the docs) |
-| generated-agent | 37 prompts covering every contract feature (`tools/shaders/prompts.ts`, `CONTRACT`; the script fails when a feature has no prompt), answered by `claude --print` (Claude Code 2.1.300, `claude-opus-5-5`) with the in-app agent's own system prompt (`agentInstructions()`, the adapter's schema suffix), the API pack readable with Read/Glob/Grep, and the shader-layer runtime the Shader panel shows. The in-app harness itself needs a running Powermove with its MCP tools, which cannot run headlessly here; differences: no render_frames or validate_effect loop, the deliverable returned as JSON. Outputs with provenance in `tools/shaders/generated/` |
-| local | opt-in (`--local <project.pmv>` or an extensions folder); not run for this report |
+| generated-agent | 37 prompts covering every contract feature (`tools/shaders/prompts.ts`, `CONTRACT`; the script fails when a feature has no prompt), answered by `claude --print` (Claude Code 2.1.300, `claude-opus-5-5`) with the in-app agent's own system prompt (`agentInstructions()`, the adapter's schema suffix), the API pack readable with Read/Glob/Grep, and the shader-layer runtime the Shader panel shows. The in-app harness itself needs a running goStudio with its MCP tools, which cannot run headlessly here; differences: no render_frames or validate_effect loop, the deliverable returned as JSON. Outputs with provenance in `tools/shaders/generated/` |
+| local | opt-in (`--local <project.gsv>` or an extensions folder); not run for this report |
 
 **G-E1** (gate-policy.md; replaced the app's first-use probe, E-R1). The native
 translation executes the author's formula at f32 per GLSL ES, so it is judged against
@@ -277,7 +277,7 @@ WebGL refuses too (`ShaderCompile`, layer scope, diagnostics in the author's
 lines) and every extension layer drawn as the missing checkerboard
 (`DefinitionMissing`, layer scope); drawn at the frame's time or not, so a
 hidden layer's error shows too. The presenter
-(`pm-node/src/present/layer_reports.rs`) sends the whole list as `Failure`
+(`gs-node/src/present/layer_reports.rs`) sends the whole list as `Failure`
 events at every revision it presents, before the frame, and only what
 changed when the definitions or the composition change within a revision;
 routing to the legacy viewer resets it. The app
@@ -290,10 +290,10 @@ runner draws is reported the same way as `NotHeadlessRenderable` (a warning:
 it draws in the viewer; headless hosts cannot render it); the app shows it
 under the layer's shader key like a compile error.
 
-Evidence: `pm-node/tests/layer_reports.rs` (the interactive engine in a child
+Evidence: `gs-node/tests/layer_reports.rs` (the interactive engine in a child
 process: a refused shader layer and a missing extension layer reach the view
 at the frame's revision, before the frame, and are repeated per revision and
-not within one), `pm-node/tests/shader_fallback.rs` (the runner's layer),
+not within one), `gs-node/tests/shader_fallback.rs` (the runner's layer),
 the unit test in `layer_reports.rs`, and the vitests in
 `definition-snapshots.test.ts` ("holds layer reports for their revision",
 "shows a shader layer the fallback runner draws as not headless-renderable").
@@ -306,13 +306,13 @@ definitions, third-party mesh snapshots, rectangle picking, and the
 the one pipeline refusal (`env-cubemap-sky`, a non-`sampler2D` sampler) is the
 class of the sweep's existing sampler probes and has its shader-layer probe in
 `layers_needing_the_runner_are_not_headless_renderable` and
-`pm-node/tests/shader_fallback.rs`; the unstable Store shader is not a
+`gs-node/tests/shader_fallback.rs`; the unstable Store shader is not a
 pipeline failure.
 
 ## Gaps
 
 - **The in-app agent harness** did not generate the agent corpus: it needs a
-  running Powermove with its MCP tools. The same model and CLI ran with the
+  running goStudio with its MCP tools. The same model and CLI ran with the
   harness's instructions instead (provenance above and in every output).
 - **Store:** 4 public releases (figuate chrome 1.0.0, zellzoi private-extension-03
   1.0.0 and private-extension-19 2.0.1, mrsigma private-extension-19 2.0.8), 5 effects,
@@ -323,7 +323,7 @@ pipeline failure.
   bounds how often they differ from WebGL, not by how much.
 - **One machine, one GPU family** (M4 Max); the runner was measured in
   headless Chromium, not inside the Electron renderer (the session path is
-  covered by the vitest and the pm-node test, the WebGL path by the gate).
+  covered by the vitest and the gs-node test, the WebGL path by the gate).
 - **Effects and transitions in the runner** were built 2026-10-18 (effects.md,
   "The fallback runner"), and the runner has its own draw deadline (above).
   Shader and fragment layers the engine draws are timed and guarded against
@@ -341,5 +341,5 @@ pipeline failure.
   rate (effects.md, Gaps: a full-HD fallback effect export took 7.0 s
   against today's 1.1 s).
 - **Watchdog tests** (issue A2): fixed 2026-10-18 with the watchdog's
-  deterministic test hook (effects.md, "The watchdog"); the pm-node test
+  deterministic test hook (effects.md, "The watchdog"); the gs-node test
   passed 20 of 20 runs.

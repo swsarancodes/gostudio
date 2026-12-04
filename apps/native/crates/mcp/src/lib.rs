@@ -1,10 +1,10 @@
 //! Agent-native access without GPUI, Electron, Node or a JS runtime.
 //!
-//! `Automation` owns a single `pm_kernel::Kernel` on a worker. Embedders that
+//! `Automation` owns a single `gs_kernel::Kernel` on a worker. Embedders that
 //! already own a kernel actor use `ActorAutomation` (async, no second writer).
 //! Missing actor operations are explicit integration requirements; see mcp.md.
 pub mod app_host;
-pub mod aero_rpc;
+pub mod goagent_rpc;
 pub mod automation;
 pub mod catalog;
 pub mod commands;
@@ -76,14 +76,14 @@ impl Error {
         Self {
             code: "kernel_error".into(),
             message: format!("{e:?}"),
-            backing: Some("pm-kernel".into()),
+            backing: Some("gs-kernel".into()),
         }
     }
     pub fn conflict(message: impl Into<String>) -> Self {
         Self {
             code: "revision_conflict".into(),
             message: message.into(),
-            backing: Some("pm-kernel".into()),
+            backing: Some("gs-kernel".into()),
         }
     }
 }
@@ -106,8 +106,8 @@ pub fn success(value: Value) -> Value {
     success_model(&model(&value))
 }
 /// MCP text contains JSON, whose escapes preserve every JavaScript UTF-16 unit.
-pub fn success_model(value: &pm_model::Value) -> Value {
-    json!({"content":[{"type":"text","text":pm_model::json::to_canonical_string(value)}],"isError":false})
+pub fn success_model(value: &gs_model::Value) -> Value {
+    json!({"content":[{"type":"text","text":gs_model::json::to_canonical_string(value)}],"isError":false})
 }
 pub fn failure(error: Error) -> Value {
     // The frozen stdio host sends Error.message verbatim. Structured diagnostics
@@ -116,7 +116,7 @@ pub fn failure(error: Error) -> Value {
 }
 /// `Object.values(assets)`: authored order, as the Project panel lists them.
 pub(crate) fn assets_in_order(project: &Value) -> Vec<&Value> {
-    use pm_kernel::asset_order::{FIELD, arrange};
+    use gs_kernel::asset_order::{FIELD, arrange};
     let Some(assets) = project["assets"].as_object() else {
         return Vec::new();
     };
@@ -129,25 +129,25 @@ pub(crate) fn assets_in_order(project: &Value) -> Vec<&Value> {
     .collect()
 }
 
-pub(crate) fn model(value: &Value) -> pm_model::Value {
-    pm_model::json::parse(&value.to_string()).expect("valid JSON")
+pub(crate) fn model(value: &Value) -> gs_model::Value {
+    gs_model::json::parse(&value.to_string()).expect("valid JSON")
 }
 /// A lone UTF-16 surrogate (valid in a saved project, as in JavaScript) has no
 /// serde form; such a string reads as U+FFFD instead of stopping the worker.
-pub(crate) fn json_value(value: &pm_model::Value) -> Value {
+pub(crate) fn json_value(value: &gs_model::Value) -> Value {
     match value {
-        pm_model::Value::Array(items) => Value::Array(items.iter().map(json_value).collect()),
-        pm_model::Value::Object(map) => Value::Object(
+        gs_model::Value::Array(items) => Value::Array(items.iter().map(json_value).collect()),
+        gs_model::Value::Object(map) => Value::Object(
             map.iter()
                 .map(|(key, value)| (key.to_string_lossy(), json_value(value)))
                 .collect(),
         ),
-        _ => serde_json::from_str(&pm_model::json::to_canonical_string(value))
+        _ => serde_json::from_str(&gs_model::json::to_canonical_string(value))
             .unwrap_or_else(|_| lossy_json(value)),
     }
 }
-fn lossy_json(value: &pm_model::Value) -> Value {
-    use pm_model::Value as V;
+fn lossy_json(value: &gs_model::Value) -> Value {
+    use gs_model::Value as V;
     match value {
         V::Null => Value::Null,
         V::Bool(b) => Value::Bool(*b),
@@ -169,7 +169,7 @@ fn lossy_json(value: &pm_model::Value) -> Value {
 mod lone_surrogate_tests {
     #[test]
     fn a_lone_surrogate_reads_as_a_replacement_instead_of_stopping_the_worker() {
-        let model = pm_model::json::parse(r#"{"name":"a\ud800b","n":2,"x":0.5}"#).unwrap();
+        let model = gs_model::json::parse(r#"{"name":"a\ud800b","n":2,"x":0.5}"#).unwrap();
         let json = super::json_value(&model);
         assert_eq!(json["name"], "a\u{fffd}b");
         assert_eq!(json["n"], 2);

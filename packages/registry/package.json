@@ -1,9 +1,9 @@
 {
-  "name": "@powermove/registry",
+  "name": "@gostudio/registry",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Powermove extension registry contract shared by the desktop app and the cloud: manifest, snapshot hashing, git object codec, tar, limits, secret scan, wire schemas.",
+  "description": "goStudio extension registry contract shared by the desktop app and the cloud: manifest, snapshot hashing, git object codec, tar, limits, secret scan, wire schemas.",
   "type": "module",
   "exports": {
     "./manifest": "./src/manifest.ts",

@@ -1,5 +1,5 @@
 use super::*;
-use pm_transcribe::pipeline::{Segment, Word};
+use gs_transcribe::pipeline::{Segment, Word};
 use std::sync::mpsc;
 
 /// The model the fake resolves to, and what the fakes saw.

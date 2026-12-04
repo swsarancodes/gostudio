@@ -6,10 +6,10 @@
 //! document so history and the journal carry it, one leaf per asset. A list
 //! already in key order has no member. Files never store it: the writer emits
 //! `assets` in this order and the reader rebuilds it from the text.
-use pm_model::json::member_order;
-use pm_model::ops::Op;
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{JsString, Map, Node, NodeKind, Value};
+use gs_model::json::member_order;
+use gs_model::ops::Op;
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{JsString, Map, Node, NodeKind, Value};
 use std::collections::{BTreeMap, HashSet};
 
 pub const FIELD: &str = "nativeAssetOrder";
@@ -226,7 +226,7 @@ pub(crate) fn reconcile(old: Option<&Node>, new: Option<&Node>, forward: &[Op]) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_model::json::parse;
+    use gs_model::json::parse;
 
     fn root(text: &str) -> Node {
         Node::parse_bytes(text.as_bytes(), 1).unwrap()

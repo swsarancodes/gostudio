@@ -8,9 +8,9 @@
   import { EditGesture, type EditBinding } from './gesture';
   import { rowLabelId } from './context';
   import './controls.css';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
-  /* The font picker is the app's dropdown sheet (.pm-menu, shared with the
+  /* The font picker is the app's dropdown sheet (.gs-menu, shared with the
      select listbox and the agent's thread picker): a quiet search field over
      a scrolling list, one hover layer gliding between rows, the current row
      checked. Each row previews its own face at the UI size. */
@@ -25,7 +25,7 @@
     onChange,
     mixed
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     label?: string;
@@ -241,7 +241,7 @@
 
 {#if shown}
   <div
-    class="pm-menu font-menu"
+    class="gs-menu font-menu"
     bind:this={popup}
     role="dialog"
     tabindex="-1"
@@ -274,10 +274,10 @@
       onpointerleave={rest}
       onscroll={onListScroll}
     >
-      <div class="pm-menu-glider font-menu-glider" bind:this={glider} aria-hidden="true"></div>
+      <div class="gs-menu-glider font-menu-glider" bind:this={glider} aria-hidden="true"></div>
       {#each page as name (name)}
         <div
-          class="pm-menu-item font-menu-row"
+          class="gs-menu-item font-menu-row"
           role="option"
           tabindex="-1"
           aria-selected={!isMixed && name === value}
@@ -286,8 +286,8 @@
           onfocus={(event) => glideTo(event.currentTarget as HTMLElement)}
           onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(name, event.currentTarget as HTMLElement); } }}
         >
-          <span class="pm-menu-label font-menu-name" style:font-family={cssFontStack(name)}>{name}</span>
-          <svg class="pm-menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="gs-menu-label font-menu-name" style:font-family={cssFontStack(name)}>{name}</span>
+          <svg class="gs-menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
       {:else}
         <p class="font-menu-empty">No fonts match “{query.trim()}”.</p>

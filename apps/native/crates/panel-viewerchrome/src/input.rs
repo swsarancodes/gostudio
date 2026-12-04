@@ -47,7 +47,7 @@ impl KeyRoute {
         }
     }
 }
-use pm_model::Value;
+use gs_model::Value;
 pub fn resolve_key(event: KeyEvent<'_>, context: KeyContext) -> KeyRoute {
     if event.cancelled {
         return KeyRoute::Declined;

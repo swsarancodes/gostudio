@@ -1,7 +1,7 @@
 import type { NativeAction } from "./actions";
 import type { EventDetail, Json } from "../../src/protocol";
 
-/** Presentation boundary for pm-panel-timeline, not a second document model.
+/** Presentation boundary for gs-panel-timeline, not a second document model.
  * Native code must source this from TimelineClient/TimelineModel and await kernel
  * acknowledgements and HostEffects before resolving act(). There is deliberately
  * no JS fallback and no speculative host command namespace.

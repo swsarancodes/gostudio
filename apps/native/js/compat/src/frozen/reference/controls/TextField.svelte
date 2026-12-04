@@ -4,7 +4,7 @@
   import { EditGesture, type EditBinding } from './gesture';
   import { rowLabelId } from './context';
   import './controls.css';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
   let {
     api,
@@ -14,7 +14,7 @@
     align = 'right',
     mono = true
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     label?: string;
@@ -70,7 +70,7 @@
 
 <input
   bind:this={input}
-  class="pm-control-input"
+  class="gs-control-input"
   value={draft}
   aria-labelledby={labelledBy}
   aria-label={labelledBy ? undefined : (label ?? edit.label)}

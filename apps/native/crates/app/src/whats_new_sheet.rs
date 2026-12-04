@@ -1,10 +1,10 @@
-//! Native macOS What's New sheet (`Powermove ▸ What’s New…` and post-update).
+//! Native macOS What's New sheet (`goStudio ▸ What’s New…` and post-update).
 //!
 //! Two layouts from the same sheet recipe:
 //! - **With cover image**: full-bleed hero cover at the top with a smooth
 //!   multi-stop gradient melting directly into the sheet surface, a floating
 //!   version pill at top-right, and the title block pulled gently into the fade.
-//! - **Without cover image**: compact header with the Powermove App Icon tile,
+//! - **Without cover image**: compact header with the goStudio App Icon tile,
 //!   title + subtitle, and a subtle version pill on the right.
 //!
 //! Both share the grouped highlights card (monochrome SF Symbol tiles, title +
@@ -29,8 +29,8 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSArray, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString,
 };
-use pm_design::{Colors, Ink, Scheme, Tokens};
-use pm_services::surface_backing::maintenance::Release;
+use gs_design::{Colors, Ink, Scheme, Tokens};
+use gs_services::surface_backing::maintenance::Release;
 use std::cell::RefCell;
 
 const SHEET_WIDTH: f64 = 456.;
@@ -66,14 +66,14 @@ pub struct WhatsNewContent {
 }
 
 impl WhatsNewContent {
-    /// Built-in Powermove 2.0 release log (used when opened from the menu
+    /// Built-in goStudio 2.0 release log (used when opened from the menu
     /// without a local release feed fixture, or when a v2.0 release has no
     /// structured highlights).
     pub fn v2_default(version: &str, releases_url: &str) -> Self {
         let badge = format_version_badge(version, true);
         Self {
             version_badge: badge,
-            title: "Powermove, rewritten in Rust".into(),
+            title: "goStudio, rewritten in Rust".into(),
             summary: "Rebuilt natively on Rust, Metal, and GPUI — without Electron.".into(),
             cover_image: Some(V2_HERO_JPEG.to_vec()),
             highlights: vec![
@@ -84,7 +84,7 @@ impl WhatsNewContent {
                 },
                 Highlight {
                     symbol: "sparkles".into(),
-                    title: "Introducing Powermove Aerolite".into(),
+                    title: "Introducing goStudio Agent Lite".into(),
                     subtitle: "Built-in agent with inference included".into(),
                 },
                 Highlight {
@@ -125,7 +125,7 @@ impl WhatsNewContent {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            .unwrap_or_else(|| "What’s New in Powermove".into());
+            .unwrap_or_else(|| "What’s New in goStudio".into());
 
         let (parsed_summary, parsed_highlights) = parse_release_body(body);
         let summary = meta["summary"]
@@ -173,7 +173,7 @@ impl WhatsNewContent {
                     vec![Highlight {
                         symbol: "checkmark.circle".into(),
                         title: "Fixes and improvements".into(),
-                        subtitle: "Updated to the latest release of Powermove".into(),
+                        subtitle: "Updated to the latest release of goStudio".into(),
                     }]
                 }
             });
@@ -276,7 +276,7 @@ fn strip_markdown_inline(s: &str) -> String {
 
 fn infer_symbol(title: &str, subtitle: &str) -> String {
     let hay = format!("{title} {subtitle}").to_ascii_lowercase();
-    if hay.contains("aerolite") || hay.contains("agent") || hay.contains("ai ") {
+    if hay.contains("goagentlite") || hay.contains("agent") || hay.contains("ai ") {
         "sparkles"
     } else if hay.contains("performance") || hay.contains("playback") || hay.contains("memory") {
         "gauge.with.needle"
@@ -597,7 +597,7 @@ define_class!(
                     NSRect::new(NSPoint::new(tx, y), NSSize::new(tw, layout.summary_h)),
                 );
             } else {
-                // Variant B: Compact header with Powermove App Icon tile + version pill.
+                // Variant B: Compact header with goStudio App Icon tile + version pill.
                 let hx = card_x + TITLE_INSET;
                 let hy = layout.header_y;
                 let icon_rect = NSRect::new(NSPoint::new(hx, hy), NSSize::new(APP_TILE, APP_TILE));
@@ -772,7 +772,7 @@ pub fn present(owner: &NSWindow, content: WhatsNewContent, tokens: &Tokens) {
     });
     let has_image = cover.is_some();
     let app_icon = (!has_image)
-        .then(|| pm_shell::settings_window::tile_image("powermove", dark, APP_TILE))
+        .then(|| gs_shell::settings_window::tile_image("gostudio", dark, APP_TILE))
         .flatten();
 
     let fonts = Fonts::new(tokens);
@@ -940,14 +940,14 @@ pub fn present(owner: &NSWindow, content: WhatsNewContent, tokens: &Tokens) {
 #[cfg(test)]
 mod tests {
     use super::{WhatsNewContent, format_version_badge, parse_release_body};
-    use pm_services::surface_backing::maintenance::Release;
+    use gs_services::surface_backing::maintenance::Release;
     use serde_json::json;
 
     #[test]
     fn parses_markdown_bullets_and_summary_into_highlights() {
         let body = "Rebuilt natively on Rust, Metal, and GPUI.\n\n\
             - **Significantly better performance** — Native Rust & Metal playback\n\
-            - **Introducing Powermove Aerolite**: Aero, our built-in agent, with inference included\n\
+            - **Introducing goStudio Agent Lite**: goStudio Agent, our built-in agent, with inference included\n\
             - Live export progress - Toolbar ring while rendering";
         let (summary, highlights) = parse_release_body(body);
         assert_eq!(
@@ -970,7 +970,7 @@ mod tests {
             prerelease: false,
             metadata: json!({
                 "tag_name": "v2.1.0",
-                "name": "What’s New in Powermove",
+                "name": "What’s New in goStudio",
                 "body": "Fixes and performance improvements\n- **Live export progress** — Toolbar ring and percentage"
             }),
         };

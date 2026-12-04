@@ -1,13 +1,13 @@
 mod common;
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     keyframes::{CopiedKey, KeyframeSpec, ReplaceKeyframes},
     layers::LayerPatch,
     properties::SetProperty,
 };
-use pm_kernel::{
+use gs_kernel::{
     Command, DocumentStore, KeyframeCommand, LayerCommand, Origin, PropertyCommand, Scene3dCommand,
 };
-use pm_scene3d::{from_model, to_model};
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 fn store() -> DocumentStore {
     DocumentStore::new_untitled(to_model(
@@ -63,7 +63,7 @@ fn delayed_camera() -> DocumentStore {
 
 fn camera_fov_keys(s: &DocumentStore) -> Value {
     let channel = layer(s, "cam")["d"]["data"]["camera"]["p"]["fov"].clone();
-    pm_scene3d::schema::validate_channel("camera", "fov", channel).unwrap()["kf"].clone()
+    gs_scene3d::schema::validate_channel("camera", "fov", channel).unwrap()["kf"].clone()
 }
 
 fn add_camera_key(s: &mut DocumentStore, time: f64, toggle: bool) {
@@ -108,7 +108,7 @@ fn camera_keyframe_add_and_toggle_before_the_layer_start() {
         Origin::Interface,
     )
     .unwrap();
-    let resolved = pm_kernel::commands::scene3d::resolve_scene_with_camera(
+    let resolved = gs_kernel::commands::scene3d::resolve_scene_with_camera(
         &s.snapshot(),
         None,
         4.5,
@@ -233,7 +233,7 @@ fn create_update_undo_redo_is_exact() {
     assert_eq!(project(&s), created);
 }
 #[test]
-fn sparse_material_commands_channels_history_and_pmv_roundtrip() {
+fn sparse_material_commands_channels_history_and_gsv_roundtrip() {
     let mut s = store();
     apply(
         &mut s,
@@ -255,7 +255,7 @@ fn sparse_material_commands_channels_history_and_pmv_roundtrip() {
         Origin::Interface,
     )
     .unwrap();
-    let resolved = pm_kernel::commands::scene3d::resolve_scene(&s.snapshot(), None, 0.).unwrap();
+    let resolved = gs_kernel::commands::scene3d::resolve_scene(&s.snapshot(), None, 0.).unwrap();
     assert_eq!(
         resolved.scene["objects"][0]["sourceMaterialProperties"]["1"]["metallic"]["v"],
         0.8
@@ -263,10 +263,10 @@ fn sparse_material_commands_channels_history_and_pmv_roundtrip() {
     let saved = project(&s);
     let mut dir = common::TempDir::new("sparse-material");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
-    let path = dir.path("scene.pmv");
+    let path = dir.path("scene.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), saved);
     reopened.undo().unwrap();
@@ -414,7 +414,7 @@ fn duplicate_remaps_all_3d_key_ids() {
     );
 }
 #[test]
-fn saved_pmv_reopens_exact_content_and_undo() {
+fn saved_gsv_reopens_exact_content_and_undo() {
     let mut dir = common::TempDir::new("scene3d");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
     let mut s = store();
@@ -423,10 +423,10 @@ fn saved_pmv_reopens_exact_content_and_undo() {
         json!({"operation":"add_object","id":"model","object":{"source":{"primitive":"roundedBox"},"material":{"screen":"screen","p":{"iridescence":700}}}}),
     );
     let p = project(&s);
-    let path = dir.path("scene.pmv");
+    let path = dir.path("scene.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), p);
     reopened.undo().unwrap();
@@ -439,14 +439,14 @@ fn saved_pmv_reopens_exact_content_and_undo() {
 }
 #[test]
 fn animated_legacy_upgrade_uses_original_expression_context() {
-    let p = json!({"id":"P","name":"Legacy","compId":"C","w":640,"h":360,"fps":30,"dur":2,"layers":[{"id":"old","name":"Old","type":"extension","from":0,"dur":1,"p":{},"d":{"definition":"powermove.3d.obj-model","data":{"assetId":"asset"},"params":{"yaw":{"v":0,"kf":[],"expr":"time * 90"},"autoRotate":{"v":true,"kf":[],"expr":null},"speed":{"v":25,"kf":[],"expr":null}}}}],"assets":{}});
+    let p = json!({"id":"P","name":"Legacy","compId":"C","w":640,"h":360,"fps":30,"dur":2,"layers":[{"id":"old","name":"Old","type":"extension","from":0,"dur":1,"p":{},"d":{"definition":"gostudio.3d.obj-model","data":{"assetId":"asset"},"params":{"yaw":{"v":0,"kf":[],"expr":"time * 90"},"autoRotate":{"v":true,"kf":[],"expr":null},"speed":{"v":25,"kf":[],"expr":null}}}}],"assets":{}});
     let s = DocumentStore::new_untitled(to_model(&p));
     let root = project(&s);
     let layers = root["comps"]["C"]["layers"].as_array().unwrap();
     assert_eq!(layers[0]["type"], "group");
     let camera = layers
         .iter()
-        .find(|l| l["d"]["definition"] == "powermove.3d.camera")
+        .find(|l| l["d"]["definition"] == "gostudio.3d.camera")
         .unwrap();
     assert_eq!(
         camera["p"]["position.x"]["kf"].as_array().unwrap().len(),
@@ -454,7 +454,7 @@ fn animated_legacy_upgrade_uses_original_expression_context() {
     );
     let model = layers
         .iter()
-        .find(|l| l["d"]["definition"] == "powermove.3d.object")
+        .find(|l| l["d"]["definition"] == "gostudio.3d.object")
         .unwrap();
     assert_eq!(model["p"]["rotation.y"]["kf"].as_array().unwrap().len(), 31);
     assert_eq!(model["p"]["rotation.y"]["kf"][30]["v"], 50.);
@@ -463,13 +463,13 @@ fn animated_legacy_upgrade_uses_original_expression_context() {
 fn legacy_history_and_redo_are_upgraded_without_duplicate_archive() {
     let mut dir = common::TempDir::new("scene3d-history");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
-    let p = json!({"id":"P","name":"History","compId":"C","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"old","name":"Edited","type":"extension","from":0,"dur":5,"p":{},"d":{"definition":"powermove.3d.scene","data":{"scene":{"objects":[{"id":"box","source":{"primitive":"box"}}]}}}}],"assets":{}});
+    let p = json!({"id":"P","name":"History","compId":"C","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"old","name":"Edited","type":"extension","from":0,"dur":5,"p":{},"d":{"definition":"gostudio.3d.scene","data":{"scene":{"objects":[{"id":"box","source":{"primitive":"box"}}]}}}}],"assets":{}});
     let path = json!(["comps", "C", "layers", 0, "name"]);
     let history = json!({"version":1,"paths":"composition","index":0,"entries":[{"label":"Rename","forward":[{"path":path,"exists":true,"value":"Edited"}],"backward":[{"path":path,"exists":true,"value":"Original"}]},{"label":"Rename again","forward":[{"path":path,"exists":true,"value":"Redo"}],"backward":[{"path":path,"exists":true,"value":"Edited"}]}]});
     let file = dir.path("legacy.json");
     std::fs::write(&file, json!({"proj":p,"history":history}).to_string()).unwrap();
     let mut s = DocumentStore::open(
-        pm_kernel::project_io::open_project(&file, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&file, Default::default()).unwrap(),
     );
     assert_eq!(layer(&s, "old")["type"], "group");
     assert_eq!(layer(&s, "old")["name"], "Edited");
@@ -480,24 +480,24 @@ fn legacy_history_and_redo_are_upgraded_without_duplicate_archive() {
     s.redo().unwrap();
     s.redo().unwrap();
     assert_eq!(layer(&s, "old")["name"], "Redo");
-    let output = dir.path("native.pmv");
+    let output = dir.path("native.gsv");
     common::save_as(&mut s, &output).unwrap();
     let p = project(&s);
     let mut s = DocumentStore::open(
-        pm_kernel::project_io::open_project(&output, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&output, Default::default()).unwrap(),
     );
     assert_eq!(project(&s), p);
     s.undo().unwrap();
     assert_eq!(layer(&s, "old")["name"], "Edited");
 }
 fn geometric(s: &mut DocumentStore, args: Value) {
-    let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+    let geometry = gs_kernel::commands::scene3d::prepare_geometry(
         &s.snapshot(),
         None,
         &to_model(&args),
         &[],
         0.,
-        &pm_scene3d::geometry::NoAssets,
+        &gs_scene3d::geometry::NoAssets,
     )
     .unwrap();
     s.execute(
@@ -522,13 +522,13 @@ fn drop_to_floor_uses_real_bounds_and_rejects_stale_preflight() {
         json!({"operation":"add_object","id":"model","object":{"source":{"primitive":"box"},"p":{"y":5}}}),
     );
     let args = json!({"operation":"drop_to_floor","target":"model"});
-    let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+    let geometry = gs_kernel::commands::scene3d::prepare_geometry(
         &s.snapshot(),
         None,
         &to_model(&args),
         &[],
         0.,
-        &pm_scene3d::geometry::NoAssets,
+        &gs_scene3d::geometry::NoAssets,
     )
     .unwrap();
     apply(
@@ -566,7 +566,7 @@ fn auto_studio_is_one_atomic_edit() {
     assert_eq!(ls.len(), 5);
     assert_eq!(
         ls.iter()
-            .filter(|l| l["d"]["definition"] == "powermove.3d.light"
+            .filter(|l| l["d"]["definition"] == "gostudio.3d.light"
                 && l["d"]["data"]["light"]["type"] == "area")
             .count(),
         3
@@ -591,13 +591,13 @@ fn place_on_uses_world_bounds() {
     );
     assert_eq!(layer(&s, "model")["p"]["position.x"]["v"], 4.);
     let args = to_model(&json!({"operation":"place_on","target":"model","on_target":"stand"}));
-    let g = pm_kernel::commands::scene3d::prepare_geometry(
+    let g = gs_kernel::commands::scene3d::prepare_geometry(
         &s.snapshot(),
         None,
         &args,
         &[],
         0.,
-        &pm_scene3d::geometry::NoAssets,
+        &gs_scene3d::geometry::NoAssets,
     )
     .unwrap();
     assert!(
@@ -647,7 +647,7 @@ fn exploded_group_writes_normal_position_tracks() {
 }
 #[test]
 fn imported_glb_and_originals_survive_undo_reopen_and_archive_recovery() {
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let mut dir = common::TempDir::new("scene3d-import");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
     let bytes = import::triangle_glb(&[[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]], &[0, 1, 2]);
@@ -696,10 +696,10 @@ fn imported_glb_and_originals_survive_undo_reopen_and_archive_recovery() {
     assert!(receipt.primary().path().exists());
     s.redo().unwrap();
     assert_eq!(project(&s), imported);
-    let path = dir.path("import.pmv");
+    let path = dir.path("import.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(reopened.media().len(), 1);
     assert_eq!(
@@ -717,7 +717,7 @@ fn imported_glb_and_originals_survive_undo_reopen_and_archive_recovery() {
     reopened.undo().unwrap();
     assert!(project(&reopened)["assets"].get("asset").is_none());
     // Simulate journal/library recovery with metadata and the durable content
-    // archive, without relying on a PMV media range or an original source file.
+    // archive, without relying on a GSV media range or an original source file.
     let mut recovered = DocumentStore::new_untitled(to_model(&imported));
     let recovered_receipt =
         std::sync::Arc::new(archive.recover(&imported["assets"]["asset"]).unwrap());
@@ -734,13 +734,13 @@ fn imported_glb_and_originals_survive_undo_reopen_and_archive_recovery() {
         .unwrap();
     assert_eq!(recovered.revision(), rev);
     assert_eq!(recovered.media().len(), 1);
-    common::save_as(&mut recovered, &dir.path("recovered.pmv")).unwrap();
+    common::save_as(&mut recovered, &dir.path("recovered.gsv")).unwrap();
 }
 #[test]
 fn normal_add_layer_and_content_commands_support_registered_3d_definitions() {
-    use pm_kernel::commands::layers::AddLayer;
+    use gs_kernel::commands::layers::AddLayer;
     let mut s = store();
-    let content=to_model(&json!({"definition":"powermove.3d.object","data":{"object":{"source":{"primitive":"box"}}}})).as_object().unwrap().clone();
+    let content=to_model(&json!({"definition":"gostudio.3d.object","data":{"object":{"source":{"primitive":"box"}}}})).as_object().unwrap().clone();
     s.execute(
         LayerCommand::Add(Box::new(AddLayer {
             id: "model".into(),
@@ -775,7 +775,7 @@ fn normal_add_layer_and_content_commands_support_registered_3d_definitions() {
         .unwrap()
         .clone();
     s.execute(
-        pm_kernel::ContentCommand::Set {
+        gs_kernel::ContentCommand::Set {
             layer_id: "model".into(),
             patch,
             time: 0.,
@@ -822,7 +822,7 @@ fn resolved_service_uses_the_native_world_and_opacity_evaluator() {
         json!({"operation":"add_light","id":"light","light":{"type":"area"}}),
     );
     apply(&mut s, json!({"operation":"add_camera","id":"camera"}));
-    let resolved = pm_kernel::commands::scene3d::resolve_scene(&s.snapshot(), None, 0.).unwrap();
+    let resolved = gs_kernel::commands::scene3d::resolve_scene(&s.snapshot(), None, 0.).unwrap();
     assert_eq!(&resolved.model_worlds["model"][12..15], &[3., 4., 5.]);
     assert_eq!(resolved.opacities["model"], 0.4);
     assert_eq!(resolved.camera_id.as_deref(), Some("camera"));
@@ -831,7 +831,7 @@ fn resolved_service_uses_the_native_world_and_opacity_evaluator() {
 
 #[test]
 fn unrepresentable_unicode_keeps_original_units_and_reports_failed_upgrade() {
-    let input = pm_model::json::parse(r#"{"id":"P","compId":"C","w":8,"h":8,"fps":30,"dur":1,"unknown":"\ud800","layers":[{"id":"legacy","ty":"extension","d":{"definition":"powermove.3d.obj-model","data":{"assetId":"a"}}}],"assets":{}}"#).unwrap();
+    let input = gs_model::json::parse(r#"{"id":"P","compId":"C","w":8,"h":8,"fps":30,"dur":1,"unknown":"\ud800","layers":[{"id":"legacy","ty":"extension","d":{"definition":"gostudio.3d.obj-model","data":{"assetId":"a"}}}],"assets":{}}"#).unwrap();
     let original = input.get("layers").unwrap().as_array().unwrap()[0].clone();
     let mut s = DocumentStore::new_untitled(input.clone());
     let root = s.snapshot().root().unwrap().to_value();
@@ -851,15 +851,15 @@ fn unrepresentable_unicode_keeps_original_units_and_reports_failed_upgrade() {
     );
     assert_eq!(
         l.get("d").unwrap().get("definition").unwrap().as_str(),
-        Some("powermove.3d.unupgraded")
+        Some("gostudio.3d.unupgraded")
     );
     assert!(l.get("native3dUpgradeIssue").is_some());
     let mut dir = common::TempDir::new("scene3d-unicode");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
-    let path = dir.path("retained.pmv");
+    let path = dir.path("retained.gsv");
     common::save_as(&mut s, &path).unwrap();
     let reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(
         reopened.snapshot().root().unwrap().to_value(),
@@ -869,7 +869,7 @@ fn unrepresentable_unicode_keeps_original_units_and_reports_failed_upgrade() {
 
 #[test]
 fn splat_import_undo_reopen_preserves_exact_source() {
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let mut dir = common::TempDir::new("scene3d-splat-save");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
     let mut bytes = [0f32, 0., 0., 1., 1., 1.]
@@ -909,10 +909,10 @@ fn splat_import_undo_reopen_preserves_exact_source() {
     )
     .unwrap();
     let imported = project(&s);
-    let path = dir.path("splat.pmv");
+    let path = dir.path("splat.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), imported);
     let out = dir.path("source.splat");
@@ -928,7 +928,7 @@ fn splat_import_undo_reopen_preserves_exact_source() {
 }
 
 #[test]
-fn studio_environment_quality_channels_undo_and_pmv_are_exact() {
+fn studio_environment_quality_channels_undo_and_gsv_are_exact() {
     let mut s = store();
     let edits = [
         json!({"operation":"set_world","id":"world","world":{"mode":"sky","preset":"golden-hour","p":{"elevation":8,"fogDensity":0.003}}}),
@@ -976,10 +976,10 @@ fn studio_environment_quality_channels_undo_and_pmv_are_exact() {
     let saved = project(&s);
     let mut dir = common::TempDir::new("studio-contract");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
-    let path = dir.path("scene.pmv");
+    let path = dir.path("scene.gsv");
     common::save_as(&mut s, &path).unwrap();
     let reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), saved);
     assert_eq!(saved["comps"]["C"]["studioQuality"]["preset"], "custom");
@@ -1035,10 +1035,10 @@ fn structural_region_replacement_preserves_hand_edited_channels() {
 }
 
 #[test]
-fn fbx_import_undo_and_pmv_keep_converted_and_original_bytes() {
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+fn fbx_import_undo_and_gsv_keep_converted_and_original_bytes() {
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let original =
-        include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-animated.fbx");
+        include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-animated.fbx");
     let prepared = import::prepare(
         vec![ImportFile {
             name: "animated.fbx".into(),
@@ -1069,10 +1069,10 @@ fn fbx_import_undo_and_pmv_keep_converted_and_original_bytes() {
     .unwrap();
     assert_eq!(project(&s)["assets"]["fbx"]["format"], "glb");
     let saved = project(&s);
-    let path = dir.path("scene.pmv");
+    let path = dir.path("scene.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), saved);
     for (id, expected) in [
@@ -1162,7 +1162,7 @@ fn legacy_sample_command_updates_composition_quality_in_one_undo_step() {
 }
 
 #[test]
-fn extrusion_surfaces_channels_undo_and_pmv_roundtrip() {
+fn extrusion_surfaces_channels_undo_and_gsv_roundtrip() {
     let mut s=DocumentStore::new_untitled(to_model(&json!({"id":"P","compId":"C","w":640,"h":360,"fps":30,"dur":10,"assets":{},"layers":[{"id":"title","name":"Title","type":"text","on":true,"from":0,"dur":10,"p":{},"d":{"text":"Studio","font":"Arial","fontSize":60,"color":"#E8E2CF"}}]})));
     let flat=project(&s);
     apply(&mut s,json!({"operation":"set_extrusion","target":"title","patch":{"enabled":true,"depth":30,"bevelStyle":"convex","bevelDepth":4}}));
@@ -1170,7 +1170,7 @@ fn extrusion_surfaces_channels_undo_and_pmv_roundtrip() {
     assert_eq!(layer(&s,"title")["threeD"],true);
     assert_eq!(layer(&s,"title")["d"]["extrusion"]["p"]["depth"]["v"],30);
     s.undo().unwrap();assert_eq!(project(&s),flat);s.redo().unwrap();assert_eq!(project(&s),extruded);
-    for (i,surface) in pm_scene3d::extrusion::SURFACES.iter().enumerate() {
+    for (i,surface) in gs_scene3d::extrusion::SURFACES.iter().enumerate() {
         apply(&mut s,json!({"operation":"set_surface_material_properties","target":"title","materialIndex":i,"patch":{"color":"#FFFFFF","roughness":0.25,"metallic":0.8}}));
         apply(&mut s,json!({"operation":"set_surface_material_map","target":"title","surface":surface,"slot":"normal","map":"paint"}));
         s.execute(PropertyCommand::Set(SetProperty::new("title",format!("ms.{surface}.roughness"),0.7,0.)).into(),Origin::Mcp).unwrap();
@@ -1180,9 +1180,9 @@ fn extrusion_surfaces_channels_undo_and_pmv_roundtrip() {
     assert!(s.execute(command(json!({"operation":"set_extrusion","target":"title","patch":{"depth":-1}})),Origin::Mcp).is_err());
     assert!(s.execute(command(json!({"operation":"set_material_map","target":"title","slot":"normal","map":{"layerId":"title"}})),Origin::Mcp).is_err());
     assert_eq!(project(&s),authored);
-    let mut dir=common::TempDir::new("extrusion");dir.0=std::fs::canonicalize(&dir.0).unwrap();let path=dir.path("text.pmv");
+    let mut dir=common::TempDir::new("extrusion");dir.0=std::fs::canonicalize(&dir.0).unwrap();let path=dir.path("text.gsv");
     common::save_as(&mut s,&path).unwrap();
-    let mut reopened=DocumentStore::open(pm_kernel::project_io::open_project(&path,Default::default()).unwrap());
+    let mut reopened=DocumentStore::open(gs_kernel::project_io::open_project(&path,Default::default()).unwrap());
     assert_eq!(project(&reopened),authored);reopened.undo().unwrap();reopened.redo().unwrap();assert_eq!(project(&reopened),authored);
     apply(&mut reopened,json!({"operation":"set_material_properties","target":"title","surface":"back","patch":{"roughness":null}}));
     assert!(layer(&reopened,"title")["d"]["extrusion"]["surfaces"]["back"]["properties"].get("roughness").is_none());
@@ -1197,12 +1197,12 @@ fn live_material_source_records_undo_and_reopen_without_rewriting_sources() {
     s.execute(command(json!({"operation":"update_object","target":"model","patch":{"material":{"screen":"screen","maps":{"color":{"layerId":"art"}}},"sourceMaterials":{"1":{"emissive":{"compositionId":"screen"}}}}})),Origin::Mcp).unwrap();
     let saved=project(&s);assert_eq!(layer(&s,"art"),source);assert_eq!(layer(&s,"model")["d"]["data"]["object"]["material"]["maps"]["color"],json!({"layerId":"art"}));
     s.undo().unwrap();assert_eq!(project(&s),before);s.redo().unwrap();assert_eq!(project(&s),saved);
-    let mut dir=common::TempDir::new("live-material");dir.0=std::fs::canonicalize(&dir.0).unwrap();let path=dir.path("material.pmv");common::save_as(&mut s,&path).unwrap();let mut opened=DocumentStore::open(pm_kernel::project_io::open_project(&path,Default::default()).unwrap());assert_eq!(project(&opened),saved);opened.undo().unwrap();assert_eq!(project(&opened),before);opened.redo().unwrap();assert_eq!(project(&opened),saved);
+    let mut dir=common::TempDir::new("live-material");dir.0=std::fs::canonicalize(&dir.0).unwrap();let path=dir.path("material.gsv");common::save_as(&mut s,&path).unwrap();let mut opened=DocumentStore::open(gs_kernel::project_io::open_project(&path,Default::default()).unwrap());assert_eq!(project(&opened),saved);opened.undo().unwrap();assert_eq!(project(&opened),before);opened.redo().unwrap();assert_eq!(project(&opened),saved);
 }
 
 #[test]
 fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let mut dir = common::TempDir::new("placed-imports");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
     let archive = Archive::open(&dir.path("archive")).unwrap();
@@ -1244,7 +1244,7 @@ fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|l| pm_scene3d::schema::role(l) == Some(pm_scene3d::schema::Role::Camera))
+        .find(|l| gs_scene3d::schema::role(l) == Some(gs_scene3d::schema::Role::Camera))
         .unwrap()["id"]
         .as_str()
         .unwrap()
@@ -1262,7 +1262,7 @@ fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
         old_camera,
         "studio imports frame the two models"
     );
-    let mut geometry = pm_scene3d::geometry::LoadedAssets::default();
+    let mut geometry = gs_scene3d::geometry::LoadedAssets::default();
     for asset in ["a", "b"] {
         geometry.insert_shared(
             asset.into(),
@@ -1272,7 +1272,7 @@ fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
     }
     let bounds = |id: &str| {
         let args = to_model(&json!({"operation":"drop_to_floor","target":id}));
-        let result = pm_kernel::commands::scene3d::prepare_geometry(
+        let result = gs_kernel::commands::scene3d::prepare_geometry(
             &s.snapshot(),
             None,
             &args,
@@ -1286,7 +1286,7 @@ fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
     };
     let a = bounds("one");
     let b = bounds("two");
-    assert!(pm_kernel::commands::scene3d::prepare_geometry(&s.snapshot(),None,&to_model(&json!({"operation":"auto_studio","target":camera})),&[],0.,&geometry).is_err());
+    assert!(gs_kernel::commands::scene3d::prepare_geometry(&s.snapshot(),None,&to_model(&json!({"operation":"auto_studio","target":camera})),&[],0.,&geometry).is_err());
     assert!(
         a[1].abs() < 1e-6 && b[1].abs() < 1e-6,
         "models must meet the ground: {a:?} {b:?}"
@@ -1299,10 +1299,10 @@ fn repeated_imports_are_grounded_separated_framed_and_one_undo_each() {
     assert_eq!(project(&s), first);
     s.redo().unwrap();
     assert_eq!(project(&s), placed);
-    let path = dir.path("placed.pmv");
+    let path = dir.path("placed.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut opened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&opened), placed);
     opened.undo().unwrap();
@@ -1381,8 +1381,8 @@ fn constant_scene_channels_match_the_expression_evaluator_with_animation() {
     let mut expressed=project(&s);express_constants(&mut expressed);
     let other=DocumentStore::new_untitled(to_model(&expressed));
     for t in [0.,0.5,1.5] {
-        let direct=pm_kernel::commands::scene3d::resolve_scene(&s.snapshot(),None,t).unwrap();
-        let evaluated=pm_kernel::commands::scene3d::resolve_scene(&other.snapshot(),None,t).unwrap();
+        let direct=gs_kernel::commands::scene3d::resolve_scene(&s.snapshot(),None,t).unwrap();
+        let evaluated=gs_kernel::commands::scene3d::resolve_scene(&other.snapshot(),None,t).unwrap();
         assert_eq!(direct.scene,evaluated.scene,"t={t}");assert_eq!(direct.model_worlds,evaluated.model_worlds);assert_eq!(direct.targets,evaluated.targets);assert_eq!(direct.opacities,evaluated.opacities);
         let object=direct.scene["objects"].as_array().unwrap().iter().find(|o|o["id"]=="model").unwrap();
         assert!((object["material"]["p"]["roughness"]["v"].as_f64().expect("numeric roughness")-(0.2+t*0.1)).abs()<1e-6,"{object}");
@@ -1410,10 +1410,10 @@ fn enabling_untouched_legacy_landscape_fog_migrates_with_undo_and_reopen() {
     assert_eq!(project(&s), enabled);
     let mut dir = common::TempDir::new("legacy-fog");
     dir.0 = std::fs::canonicalize(&dir.0).unwrap();
-    let path = dir.path("fog.pmv");
+    let path = dir.path("fog.gsv");
     common::save_as(&mut s, &path).unwrap();
     let mut reopened = DocumentStore::open(
-        pm_kernel::project_io::open_project(&path, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&path, Default::default()).unwrap(),
     );
     assert_eq!(project(&reopened), project(&s));
     reopened.undo().unwrap();
@@ -1481,14 +1481,14 @@ fn offline_sampling_limits_are_undoable_saved_and_legacy_quality_still_opens() {
     assert_eq!(q["edgeSamplesMultiplier"],2);assert_eq!(q["transmissionBounces"],8);
     let authored=project(&s);s.undo().unwrap();assert_eq!(project(&s),before);s.redo().unwrap();
     let mut dir=common::TempDir::new("sampling-policy");dir.0=std::fs::canonicalize(&dir.0).unwrap();
-    let path=dir.path("sampling.pmv");common::save_as(&mut s,&path).unwrap();
+    let path=dir.path("sampling.gsv");common::save_as(&mut s,&path).unwrap();
     let mut reopened=common::open_store(&path);assert_eq!(project(&reopened),authored);
     reopened.undo().unwrap();assert_eq!(project(&reopened),before);
-    let mut legacy=pm_scene3d::quality::preset("production").unwrap();
+    let mut legacy=gs_scene3d::quality::preset("production").unwrap();
     for key in ["perceptualNoise","edgeSamplesMultiplier","diffuseBounces","glossyBounces","transmissionBounces"]{legacy.as_object_mut().unwrap().remove(key);}
     legacy["minSamples"]=json!(32);legacy["maxSamples"]=json!(256);legacy["noiseThreshold"]=json!(0.03);
-    assert_eq!(pm_scene3d::quality::validate(legacy.clone()).unwrap(),legacy);
-    legacy["diffuseBounces"]=json!(33);assert!(pm_scene3d::quality::validate(legacy).is_err());
+    assert_eq!(gs_scene3d::quality::validate(legacy.clone()).unwrap(),legacy);
+    legacy["diffuseBounces"]=json!(33);assert!(gs_scene3d::quality::validate(legacy).is_err());
 }
 
 #[test]
@@ -1503,7 +1503,7 @@ fn enabling_untouched_legacy_studio_fog_migrates_without_terrain() {
     let enabled=project(&s);s.undo().unwrap();assert_eq!(project(&s),before);
     s.redo().unwrap();assert_eq!(project(&s),enabled);
     let mut dir=common::TempDir::new("studio-fog");dir.0=std::fs::canonicalize(&dir.0).unwrap();
-    let path=dir.path("fog.pmv");common::save_as(&mut s,&path).unwrap();
+    let path=dir.path("fog.gsv");common::save_as(&mut s,&path).unwrap();
     let mut reopened=common::open_store(&path);assert_eq!(project(&reopened),enabled);
     reopened.undo().unwrap();assert_eq!(project(&reopened),before);
 }

@@ -160,13 +160,13 @@ impl AgentStorage {
         root: &Path,
         application: bool,
         key: &str,
-        value: &pm_model::Value,
+        value: &gs_model::Value,
     ) -> io::Result<()> {
         let (path, attachment) = slot(root, application, key)?;
         if path.try_exists()? {
             return Ok(());
         }
-        let encoded = pm_model::json::to_canonical_string(value);
+        let encoded = gs_model::json::to_canonical_string(value);
         if attachment {
             // Preserve older attachments even if their original writer
             // allowed a larger payload than today's composer.
@@ -444,7 +444,7 @@ impl crate::Kernel {
         };
         value
             .map(|value| {
-                serde_json::from_str(&pm_model::json::to_canonical_string(value))
+                serde_json::from_str(&gs_model::json::to_canonical_string(value))
                     .map_err(storage_error)
             })
             .transpose()
@@ -469,18 +469,18 @@ impl crate::Kernel {
                 "Agent archive changed; reload before replacing it",
             )));
         }
-        let value = pm_model::json::parse(&serde_json::to_string(&value).map_err(storage_error)?)
+        let value = gs_model::json::parse(&serde_json::to_string(&value).map_err(storage_error)?)
             .map_err(storage_error)?;
         let (key, value) = if application {
             let mut fields = self
                 .state
                 .settings
                 .get(APPLICATION_STORE)
-                .and_then(pm_model::Value::as_object)
+                .and_then(gs_model::Value::as_object)
                 .cloned()
                 .unwrap_or_default();
             fields.insert(key, value);
-            (APPLICATION_STORE, pm_model::Value::Object(fields))
+            (APPLICATION_STORE, gs_model::Value::Object(fields))
         } else {
             (key, value)
         };
@@ -494,8 +494,8 @@ impl crate::Kernel {
         Ok(())
     }
 
-    pub(crate) fn restore_legacy_agent_settings(&mut self, value: &pm_model::Value) {
-        use pm_model::Value;
+    pub(crate) fn restore_legacy_agent_settings(&mut self, value: &gs_model::Value) {
+        use gs_model::Value;
         let Some(legacy) = value.get("settings").and_then(Value::as_object) else {
             return;
         };
@@ -528,7 +528,7 @@ impl crate::Kernel {
         profile: &Path,
         record_exists: bool,
     ) -> io::Result<()> {
-        use pm_model::{Value as Native, json::to_canonical_string};
+        use gs_model::{Value as Native, json::to_canonical_string};
         let mut settings = self.state.settings.clone();
         let next = std::sync::Arc::make_mut(&mut settings);
         let project_keys = next

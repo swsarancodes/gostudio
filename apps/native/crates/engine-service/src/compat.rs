@@ -1,8 +1,8 @@
-//! Raster overrides (plan section 20, `pm_render::compat`): a v1–3 extension
+//! Raster overrides (plan section 20, `gs_render::compat`): a v1–3 extension
 //! that wraps the `raster` service draws some layers itself.
 //!
 //! - [`LayerRasters`] paints the base raster an override starts from
-//!   (`render.raster`, today's `PM.raster`) on its own renderer and thread, so
+//!   (`render.raster`, today's `GS.raster`) on its own renderer and thread, so
 //!   an extension waiting for one never waits on the viewer's frames.
 //! - [`CompatStore`] is the viewer's producer: a frame asks it for each layer
 //!   today's compositor rasterizes. A layer it has no answer for goes to the
@@ -20,12 +20,12 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use pm_model::{Document, Node};
-use pm_protocol::common::{PixelRect, TICKS_PER_SECOND};
-use pm_protocol::snapshot::{CompatNeed, CompatSource, SnapshotPixels};
-use pm_render::Renderer;
-pub use pm_render::compat::CompatAnswer;
-use pm_render::compat::{CompatRaster, CompatRasters};
+use gs_model::{Document, Node};
+use gs_protocol::common::{PixelRect, TICKS_PER_SECOND};
+use gs_protocol::snapshot::{CompatNeed, CompatSource, SnapshotPixels};
+use gs_render::Renderer;
+pub use gs_render::compat::CompatAnswer;
+use gs_render::compat::{CompatRaster, CompatRasters};
 
 /// One base raster request: the layer by id, or the layer object an
 /// override passed (`content`, `{ ...L, d: { ...L.d, text } }`).
@@ -33,7 +33,7 @@ pub struct BaseRequest {
     pub document: Arc<Document>,
     pub composition: String,
     pub layer: String,
-    pub content: Option<pm_model::Value>,
+    pub content: Option<gs_model::Value>,
     pub seconds: f64,
     pub scale: f64,
     /// Today's preview crop window, in raster pixels.
@@ -72,10 +72,10 @@ pub struct LayerRasters {
 const RASTER_IDLE: Duration = Duration::from_secs(30);
 
 impl LayerRasters {
-    pub fn start(fonts: Option<pm_render::text::host::RenderFonts>) -> anyhow::Result<Arc<Self>> {
+    pub fn start(fonts: Option<gs_render::text::host::RenderFonts>) -> anyhow::Result<Arc<Self>> {
         let (tx, rx) = channel::<Job>();
         std::thread::Builder::new()
-            .name("pm-layer-rasters".into())
+            .name("gs-layer-rasters".into())
             .spawn(move || {
                 let mut worker: Option<(Renderer, Option<u64>)> = None;
                 loop {
@@ -84,7 +84,7 @@ impl LayerRasters {
                             Ok(job) => job,
                             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                                 objc2::rc::autoreleasepool(|_| worker = None);
-                                pm_memory::pressure_relief();
+                                gs_memory::pressure_relief();
                                 continue;
                             }
                             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
@@ -99,7 +99,7 @@ impl LayerRasters {
                     // This thread's implicit pool is never drained.
                     objc2::rc::autoreleasepool(|_| {
                         if worker.is_none() {
-                            match pm_gpu::Gpu::new("pm-layer-rasters") {
+                            match gs_gpu::Gpu::new("gs-layer-rasters") {
                                 Ok(gpu) => {
                                     let mut renderer = Renderer::new(gpu.device, gpu.queue);
                                     // The app's translated shaders: without
@@ -108,7 +108,7 @@ impl LayerRasters {
                                     // export's extensions waited for).
                                     renderer.set_program_cache_dir(crate::jobs::shader_cache());
                                     let _ = renderer
-                                        .set_definitions(&pm_render::all_builtin_definitions());
+                                        .set_definitions(&gs_render::all_builtin_definitions());
                                     renderer.set_captions_hidden(false);
                                     worker = Some((renderer, None));
                                 }
@@ -165,7 +165,7 @@ fn paint(renderer: &mut Renderer, request: BaseRequest) -> Result<Option<BaseRas
             content.as_ref(),
             request.seconds,
             request.scale,
-            pm_protocol::color::Precision::Float16,
+            gs_protocol::color::Precision::Float16,
             request.crop.map(|c| [c.x, c.y, c.width, c.height]),
         )
     }
@@ -188,10 +188,10 @@ fn paint(renderer: &mut Renderer, request: BaseRequest) -> Result<Option<BaseRas
         return Ok(Some(geometry(w, h, Vec::new(), [0., 0., 1., 1.])));
     }
     let painted =
-        pm_export::raster::encode_rgba8_f32(&raster.pixels.pixels, SnapshotPixels::Straight);
+        gs_export::raster::encode_rgba8_f32(&raster.pixels.pixels, SnapshotPixels::Straight);
     let window = if raster.crops { request.crop } else { None };
     Ok(
-        pm_export::raster::place_raster(&painted, raster.pixels.crop, raster.canvas, window).map(
+        gs_export::raster::place_raster(&painted, raster.pixels.crop, raster.canvas, window).map(
             |(pixels, w, h)| {
                 // A crop window's canvas: the quad still spans the whole raster.
                 let uv = match window {
@@ -350,7 +350,7 @@ impl Wakes {
         drop(state);
         let queue = self.0.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-compat-retry".into())
+            .name("gs-compat-retry".into())
             .spawn(move || {
                 let _ = crate::qos::set_job_qos(crate::qos::JobQos::Utility);
                 queue.run();
@@ -766,7 +766,7 @@ impl CompatStore {
             .flat_map(|k| {
                 needs.iter().map(move |need| {
                     let mut next = need.clone();
-                    next.time = pm_protocol::common::Ticks::saturating_from_i128(
+                    next.time = gs_protocol::common::Ticks::saturating_from_i128(
                         i128::from(need.time.get()) + i128::from(k * step),
                     );
                     next
@@ -1013,7 +1013,7 @@ impl CompatRasters for CompatStore {
         if source != CompatSource::RasterOverride {
             return CompatAnswer::Native;
         }
-        let ticks = pm_render::compat::ticks_of(time).get();
+        let ticks = gs_render::compat::ticks_of(time).get();
         let mut answers = self.answers.lock().unwrap();
         let key = key(composition, layer, ticks, scale, crop);
         if let Some(answer) = answers.map.get(&key) {
@@ -1041,7 +1041,7 @@ impl CompatRasters for CompatStore {
         answers.stood_in.push(CompatNeed {
             composition: composition.into(),
             layer: layer.into(),
-            time: pm_render::compat::ticks_of(time),
+            time: gs_render::compat::ticks_of(time),
             source,
             scale,
             crop,
@@ -1071,7 +1071,7 @@ impl CompatRasters for ExactAnswers {
         if source != CompatSource::RasterOverride {
             return CompatAnswer::Native;
         }
-        let ticks = pm_render::compat::ticks_of(time).get();
+        let ticks = gs_render::compat::ticks_of(time).get();
         let answers = self.0.answers.lock().unwrap();
         let key = key(composition, layer, ticks, scale, crop);
         match (answers.map.get(&key), answers.failed.get(&key)) {
@@ -1109,7 +1109,7 @@ pub fn override_raster_window(
     CompatAnswer::Raster(Arc::new(CompatRaster {
         width,
         height,
-        format: pm_protocol::snapshot::CompatFormat::Rgba8Premultiplied,
+        format: gs_protocol::snapshot::CompatFormat::Rgba8Premultiplied,
         anchor,
         size,
         uv,
@@ -1125,12 +1125,12 @@ pub fn hidden_raster() -> CompatAnswer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_protocol::common::{CompositionId, LayerId};
+    use gs_protocol::common::{CompositionId, LayerId};
     fn need(layer: &str) -> CompatNeed {
         CompatNeed {
             composition: CompositionId::new("c"),
             layer: LayerId::new(layer),
-            time: pm_render::compat::ticks_of(1.),
+            time: gs_render::compat::ticks_of(1.),
             source: CompatSource::RasterOverride,
             scale: 1.,
             crop: None,
@@ -1376,7 +1376,7 @@ mod tests {
     }
     fn at(layer: &str, seconds: f64) -> CompatNeed {
         let mut n = need(layer);
-        n.time = pm_render::compat::ticks_of(seconds);
+        n.time = gs_render::compat::ticks_of(seconds);
         n
     }
     fn answer_at(store: &CompatStore, layer: &str, seconds: f64) -> CompatAnswer {
@@ -1676,7 +1676,7 @@ mod tests {
         assert!(store.ahead(ticks(1.5), 1., 0.5).is_some());
     }
     fn ticks(seconds: f64) -> i64 {
-        pm_render::compat::ticks_of(seconds).get()
+        gs_render::compat::ticks_of(seconds).get()
     }
     #[test]
     fn pass_through_answers_are_bounded_too() {
@@ -1685,7 +1685,7 @@ mod tests {
         let needs: Vec<_> = (0..MAX_ENTRIES + 500)
             .map(|i| {
                 let mut n = need("x");
-                n.time = pm_protocol::common::Ticks::new(i as i64).unwrap();
+                n.time = gs_protocol::common::Ticks::new(i as i64).unwrap();
                 (n, Reply::Draw(CompatAnswer::Native))
             })
             .collect();

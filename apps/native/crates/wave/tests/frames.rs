@@ -1,6 +1,6 @@
 #![cfg(target_os = "macos")]
 use image::{Rgba, RgbaImage};
-use pm_wave::*;
+use gs_wave::*;
 use std::path::Path;
 fn load(name: &str) -> RgbaImage {
     image::open(
@@ -62,7 +62,7 @@ fn webgl_reference_frames() {
     let mut r = WaveRenderer::new(&device).expect("Metal shader compilation");
     let from = load("from.png");
     let to = load("to.png");
-    let output = std::env::var_os("PM_WAVE_FRAMES").map(std::path::PathBuf::from);
+    let output = std::env::var_os("GS_WAVE_FRAMES").map(std::path::PathBuf::from);
     if let Some(p) = &output {
         std::fs::create_dir_all(p).unwrap();
     }

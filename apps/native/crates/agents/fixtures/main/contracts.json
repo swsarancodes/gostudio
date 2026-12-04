@@ -51,7 +51,7 @@
       "sha256": "ff694d33ce3be4e4aef44e37a9840556c0c5d9e3064b90677bc49cea61ce604f"
     }
   ],
-  "captureSha256": "57d2a2db7bc221b6231a3d6a37706dbd6c1e45d5a034a756e5ee4bcad72fff17",
+  "captureSha256": "53cd470599000dcc206c554288db7995890db645002221b05bfb076276bd4536",
   "urls": [
     {
       "input": "localhost:11434",
@@ -457,19 +457,19 @@
             "media": [
               {
                 "kind": "image",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fframe.png",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fframe.png",
                 "path": "/tmp/frame.png",
                 "alt": "local"
               },
               {
                 "kind": "video",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fclip.mov",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fclip.mov",
                 "path": "/tmp/clip.mov",
                 "alt": "clip.mov"
               },
               {
                 "kind": "audio",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fsound.wav",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fsound.wav",
                 "path": "/tmp/sound.wav",
                 "alt": "sound.wav"
               }
@@ -529,7 +529,7 @@
             "media": [
               {
                 "kind": "image",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fframe.png",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fframe.png",
                 "path": "/tmp/frame.png",
                 "alt": "frame"
               }
@@ -1376,7 +1376,7 @@
             "media": [
               {
                 "kind": "image",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fa.png",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fa.png",
                 "path": "/tmp/a.png",
                 "alt": "shot"
               }
@@ -1409,7 +1409,7 @@
             "media": [
               {
                 "kind": "image",
-                "src": "app://powermove/_agent-file?path=%2Ftmp%2Fa.png",
+                "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fa.png",
                 "path": "/tmp/a.png",
                 "alt": "a.png"
               }
@@ -1427,7 +1427,7 @@
         "extension": "png",
         "kind": "image",
         "local": "/tmp/frame.PNG",
-        "url": "app://powermove/_agent-file?path=%2Ftmp%2Fframe.PNG"
+        "url": "app://gostudio/_agent-file?path=%2Ftmp%2Fframe.PNG"
       }
     },
     {
@@ -1436,7 +1436,7 @@
         "extension": "png",
         "kind": "image",
         "local": "/tmp/café.png",
-        "url": "app://powermove/_agent-file?path=file%3A%2F%2F%2Ftmp%2Fcaf%25C3%25A9.png"
+        "url": "app://gostudio/_agent-file?path=file%3A%2F%2F%2Ftmp%2Fcaf%25C3%25A9.png"
       }
     },
     {
@@ -1445,7 +1445,7 @@
         "extension": "mov",
         "kind": "video",
         "local": "~/clips/test.mov",
-        "url": "app://powermove/_agent-file?path=~%2Fclips%2Ftest.mov"
+        "url": "app://gostudio/_agent-file?path=~%2Fclips%2Ftest.mov"
       }
     },
     {
@@ -1454,7 +1454,7 @@
         "extension": "png",
         "kind": "image",
         "local": null,
-        "url": "app://powermove/_agent-file?path=%2Ftmp%2F..%2Fescape.png"
+        "url": "app://gostudio/_agent-file?path=%2Ftmp%2F..%2Fescape.png"
       }
     },
     {
@@ -1463,7 +1463,7 @@
         "extension": "png",
         "kind": "image",
         "local": null,
-        "url": "app://powermove/_agent-file?path=https%3A%2F%2Fexample.test%2Fa.png"
+        "url": "app://gostudio/_agent-file?path=https%3A%2F%2Fexample.test%2Fa.png"
       }
     },
     {
@@ -1472,7 +1472,7 @@
         "extension": "flac",
         "kind": "audio",
         "local": "/tmp/audio.flac?literal",
-        "url": "app://powermove/_agent-file?path=%2Ftmp%2Faudio.flac%3Fliteral"
+        "url": "app://gostudio/_agent-file?path=%2Ftmp%2Faudio.flac%3Fliteral"
       }
     },
     {
@@ -1481,7 +1481,7 @@
         "extension": "png",
         "kind": "image",
         "local": null,
-        "url": "app://powermove/_agent-file?path=relative.png"
+        "url": "app://gostudio/_agent-file?path=relative.png"
       }
     }
   ],
@@ -1551,7 +1551,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "fixture",
           "type": "ready"
         }
@@ -1564,7 +1564,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "fixture",
           "type": "size",
           "height": 160.2
@@ -1579,7 +1579,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "fixture",
           "type": "size",
           "height": 99999
@@ -1594,7 +1594,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "fixture",
           "type": "error",
           "message": "frame error"
@@ -1609,7 +1609,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "wrong",
           "type": "ready"
         }
@@ -1620,7 +1620,7 @@
       "input": {
         "kind": "event",
         "data": {
-          "channel": "powermove-visual",
+          "channel": "gostudio-visual",
           "token": "fixture",
           "type": "ready",
           "extra": true
@@ -2131,7 +2131,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fa.png",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fa.png",
             "path": "/tmp/a.png",
             "alt": "A"
           }
@@ -2159,7 +2159,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fs.png",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fs.png",
             "path": "/tmp/s.png",
             "alt": "shot"
           }
@@ -2177,7 +2177,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fb.gif",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fb.gif",
             "path": "/tmp/b.gif",
             "alt": "b.gif"
           }
@@ -2199,7 +2199,7 @@
           "text": "",
           "media": {
             "kind": "video",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fc.mov",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fc.mov",
             "path": "/tmp/c.mov",
             "alt": "c.mov"
           }
@@ -2223,7 +2223,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fd%20e.webp",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fd%20e.webp",
             "path": "/tmp/d e.webp",
             "alt": "d"
           }
@@ -2299,7 +2299,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fa.png",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fa.png",
             "path": "/tmp/a.png",
             "alt": "a.png"
           }
@@ -2362,7 +2362,7 @@
           "text": "",
           "media": {
             "kind": "image",
-            "src": "app://powermove/_agent-file?path=%2Ftmp%2Fa.png",
+            "src": "app://gostudio/_agent-file?path=%2Ftmp%2Fa.png",
             "path": "/tmp/a.png",
             "alt": "a.png"
           }

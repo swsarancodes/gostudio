@@ -206,18 +206,18 @@ class RunLog(unittest.TestCase):
 
 
 class Documents(unittest.TestCase):
-    def test_pmv4_container(self):
+    def test_gsv4_container(self):
         body = json.dumps(doc(CLEAN)).encode()
-        head = b"PMV4\n"
+        head = b"GSV4\n"
         index = json.dumps({"document": {"offset": len(head), "length": len(body), "sha256": hashlib.sha256(body).hexdigest()}}).encode()
         at = len(head) + len(body)
-        footer = b"PMV4END\n" + struct.pack("<d", float(at)) + struct.pack("<I", len(index)) + b"\0" * 12 + hashlib.sha256(index).digest()
-        self.assertEqual(score.read_pmv(head + body + index + footer)["comps"]["C"]["name"], "Main")
+        footer = b"GSV4END\n" + struct.pack("<d", float(at)) + struct.pack("<I", len(index)) + b"\0" * 12 + hashlib.sha256(index).digest()
+        self.assertEqual(score.read_gsv(head + body + index + footer)["comps"]["C"]["name"], "Main")
 
     def test_checkpoint_and_journal(self):
         with tempfile.TemporaryDirectory() as d:
             cp = Path(d) / "checkpoint-00000001.json"
-            cp.write_text(json.dumps({"base": "x", "format": "powermove-kernel-checkpoint", "revision": 5}) + "\n" + json.dumps(doc(EVERYTHING)) + "\n")
+            cp.write_text(json.dumps({"base": "x", "format": "gostudio-kernel-checkpoint", "revision": 5}) + "\n" + json.dumps(doc(EVERYTHING)) + "\n")
             (Path(d) / "journal-00000001.log").write_text("\n".join([
                 "h0 " + json.dumps({"t": "head", "revision": 5}),
                 "h1 " + json.dumps({"t": "rev", "b": 5, "r": 6, "ops": [{"exists": True, "path": ["comps", "C", "name"], "value": "Cut"}]}),

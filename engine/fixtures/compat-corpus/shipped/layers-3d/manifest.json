@@ -6,5 +6,5 @@
   "description": "Structured, keyframeable 3D scenes rendered by an extension layer.",
   "entry": "index.ts",
   "contributes": ["layers", "commands", "palette"],
-  "author": "powermove"
+  "author": "gostudio"
 }

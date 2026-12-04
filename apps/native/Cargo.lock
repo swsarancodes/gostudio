@@ -3042,6 +3042,1185 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-acceptance"
+version = "0.1.0"
+dependencies = [
+ "gs-kernel",
+ "gs-mcp",
+ "gs-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-acceptance-runtime"
+version = "0.1.0"
+dependencies = [
+ "gs-acceptance",
+ "gs-compat-runner",
+ "gs-mcp",
+ "gs-promedia",
+ "gs-recorder",
+ "gs-remote-dom",
+ "gs-runtime-v8",
+ "gs-services",
+ "gs-store-host",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-agents"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "gs-goagent-core",
+ "libc",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml_edit",
+ "url",
+]
+
+[[package]]
+name = "gs-audio"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "gs-eval",
+ "gs-media",
+ "gs-model",
+ "gs-protocol",
+ "gs-stretch",
+ "gs-time",
+ "libc",
+ "libm",
+ "rubato",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "symphonia-bundle-mp3",
+ "symphonia-core",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "gs-builtins"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "futures-lite",
+ "gs-agents",
+ "gs-audio",
+ "gs-captions",
+ "gs-design",
+ "gs-eval",
+ "gs-export",
+ "gs-fx-defs",
+ "gs-kernel",
+ "gs-media",
+ "gs-model",
+ "gs-panel-agentpanel",
+ "gs-panel-inspector",
+ "gs-panel-media",
+ "gs-panel-studio3d",
+ "gs-panel-timeline",
+ "gs-panel-viewerchrome",
+ "gs-perf",
+ "gs-promedia",
+ "gs-protocol",
+ "gs-render",
+ "gs-runtime-v8",
+ "gs-scene3d",
+ "gs-services",
+ "gs-surface",
+ "gs-telemetry",
+ "gs-text",
+ "gs-time",
+ "gs-transcribe",
+ "roxmltree 0.21.2",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zstd",
+]
+
+[[package]]
+name = "gs-captions"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "ryu-js",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-color"
+version = "0.1.0"
+dependencies = [
+ "gs-protocol",
+ "libm",
+]
+
+[[package]]
+name = "gs-compat-host"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "gs-design",
+ "gs-remote-dom",
+ "gs-store-host",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "objc2-web-kit",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "gs-compat-runner"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "block2 0.6.2",
+ "ed25519-dalek",
+ "flate2",
+ "gs-compat-host",
+ "gs-ext-history",
+ "gs-kernel",
+ "gs-mcp",
+ "gs-model",
+ "gs-protocol",
+ "gs-recorder",
+ "gs-remote-dom",
+ "gs-runtime-v8",
+ "gs-scene3d",
+ "gs-store-host",
+ "libc",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-av-foundation",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-media",
+ "objc2-core-text",
+ "objc2-foundation 0.3.2",
+ "objc2-image-io",
+ "objc2-web-kit",
+ "png",
+ "regex",
+ "resvg",
+ "semver",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "url",
+]
+
+[[package]]
+name = "gs-design"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-edit"
+version = "0.1.0"
+dependencies = [
+ "gs-eval",
+ "gs-model",
+ "gs-text",
+ "gs-time",
+]
+
+[[package]]
+name = "gs-effect-controls-wire"
+version = "0.1.0"
+dependencies = [
+ "gs-design",
+ "gs-kernel",
+ "gs-model",
+ "gs-panel-inspector",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-engine-service"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "blake3",
+ "block",
+ "core-graphics-types",
+ "foreign-types",
+ "gs-audio",
+ "gs-color",
+ "gs-eval",
+ "gs-export",
+ "gs-fx-defs",
+ "gs-glsl",
+ "gs-gpu",
+ "gs-kernel",
+ "gs-media",
+ "gs-memory",
+ "gs-model",
+ "gs-panel-studio3d",
+ "gs-perf",
+ "gs-promedia",
+ "gs-protocol",
+ "gs-proxy",
+ "gs-render",
+ "gs-scene3d",
+ "gs-studio3d-engine",
+ "gs-telemetry",
+ "gs-text",
+ "gs-time",
+ "half",
+ "libc",
+ "metal",
+ "mimalloc",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "png",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wgpu",
+ "wgpu-hal",
+]
+
+[[package]]
+name = "gs-eval"
+version = "0.1.0"
+dependencies = [
+ "gs-geom3d",
+ "gs-model",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
+ "libm",
+ "serde_json",
+ "skrifa",
+]
+
+[[package]]
+name = "gs-export"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "gs-audio",
+ "gs-color",
+ "gs-eval",
+ "gs-gpu",
+ "gs-media",
+ "gs-model",
+ "gs-perf",
+ "gs-protocol",
+ "gs-render",
+ "gs-time",
+ "image",
+ "libc",
+ "libm",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "objc2-avf-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-foundation 0.3.2",
+ "objc2-io-surface",
+ "objc2-video-toolbox",
+ "png",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wgpu",
+]
+
+[[package]]
+name = "gs-export-panel-wire"
+version = "0.1.0"
+dependencies = [
+ "gs-design",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-expr"
+version = "0.1.0"
+dependencies = [
+ "gs-model",
+ "pxfm",
+ "smallvec",
+]
+
+[[package]]
+name = "gs-ext-history"
+version = "0.1.0"
+dependencies = [
+ "gix",
+ "libc",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-first-launch"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "base64 0.22.1",
+ "blake3",
+ "cbc",
+ "crc32c",
+ "fs2",
+ "gs-kernel",
+ "gs-model",
+ "gs-native-migrate",
+ "libc",
+ "memchr",
+ "pbkdf2",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "gs-fx-defs"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-geom3d"
+version = "0.1.0"
+dependencies = [
+ "gltf",
+ "gs-model",
+ "image",
+ "libm",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-glsl"
+version = "0.1.0"
+dependencies = [
+ "glslang",
+ "glslang-sys",
+ "libc",
+ "naga 30.0.1",
+ "rspirv",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "gs-goagent-core"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "gs-goagent-eval"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "libc",
+ "png",
+ "serde",
+ "serde_json",
+ "sha2",
+ "socket2",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-gpu"
+version = "0.1.0"
+dependencies = [
+ "glslang",
+ "glslang-sys",
+ "gs-color",
+ "gs-media",
+ "gs-perf",
+ "gs-protocol",
+ "naga 30.0.1",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-io-surface",
+ "objc2-metal 0.3.2",
+ "pollster 0.4.0",
+ "rspirv",
+ "thiserror 2.0.21",
+ "wgpu",
+ "wgpu-hal",
+]
+
+[[package]]
+name = "gs-import-fbx"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "serde_json",
+ "ufbx",
+]
+
+[[package]]
+name = "gs-kernel"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "gs-captions",
+ "gs-edit",
+ "gs-eval",
+ "gs-expr",
+ "gs-fx-defs",
+ "gs-model",
+ "gs-perf",
+ "gs-protocol",
+ "gs-render",
+ "gs-scene3d",
+ "gs-telemetry",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
+ "gs-wasm",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zstd",
+]
+
+[[package]]
+name = "gs-mcp"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "base64 0.22.1",
+ "gs-agents",
+ "gs-ext-history",
+ "gs-fx-defs",
+ "gs-glsl",
+ "gs-kernel",
+ "gs-model",
+ "gs-panel-studio3d",
+ "gs-runtime-v8",
+ "gs-scene3d",
+ "icu_collator",
+ "libc",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-media"
+version = "0.1.0"
+dependencies = [
+ "bindgen",
+ "blake3",
+ "encoding_rs",
+ "gs-color",
+ "gs-perf",
+ "gs-protocol",
+ "gs-time",
+ "half",
+ "image",
+ "libc",
+ "md-5",
+ "resvg",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "gs-memory"
+version = "0.1.0"
+dependencies = [
+ "gs-protocol",
+ "libc",
+]
+
+[[package]]
+name = "gs-model"
+version = "0.1.0"
+dependencies = [
+ "gs-time",
+ "ryu-js",
+ "sha2",
+]
+
+[[package]]
+name = "gs-native-app"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "base64 0.22.1",
+ "blake3",
+ "block2 0.6.2",
+ "ed25519-dalek",
+ "flate2",
+ "foreign-types",
+ "fs2",
+ "gpui-ce",
+ "gpui_ce_apple",
+ "gpui_ce_macos",
+ "gpui_ce_parley",
+ "gs-agents",
+ "gs-audio",
+ "gs-builtins",
+ "gs-captions",
+ "gs-color",
+ "gs-compat-host",
+ "gs-compat-runner",
+ "gs-design",
+ "gs-engine-service",
+ "gs-eval",
+ "gs-export",
+ "gs-expr",
+ "gs-ext-history",
+ "gs-first-launch",
+ "gs-fx-defs",
+ "gs-glsl",
+ "gs-gpu",
+ "gs-kernel",
+ "gs-mcp",
+ "gs-media",
+ "gs-model",
+ "gs-native-migrate",
+ "gs-panel-agentpanel",
+ "gs-panel-inspector",
+ "gs-panel-media",
+ "gs-panel-studio3d",
+ "gs-panel-timeline",
+ "gs-panel-viewerchrome",
+ "gs-promedia",
+ "gs-protocol",
+ "gs-proxy",
+ "gs-recorder",
+ "gs-render",
+ "gs-runtime-v8",
+ "gs-scene3d",
+ "gs-services",
+ "gs-shell",
+ "gs-store-host",
+ "gs-surface",
+ "gs-telemetry",
+ "gs-text",
+ "gs-time",
+ "gs-transcribe",
+ "gs-vector",
+ "image",
+ "libc",
+ "metal",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "objc2-user-notifications",
+ "png",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tar",
+ "tempfile",
+ "url",
+]
+
+[[package]]
+name = "gs-native-migrate"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "blake3",
+ "cbc",
+ "crc32c",
+ "fs2",
+ "hex",
+ "libc",
+ "pbkdf2",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "snap",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-native-s1-spike"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "sha2",
+ "v8",
+]
+
+[[package]]
+name = "gs-native-s2-spike"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "block",
+ "core-graphics",
+ "foreign-types",
+ "gpui-ce",
+ "gpui_ce_apple",
+ "gpui_ce_macos",
+ "gs-design",
+ "gs-shell",
+ "image",
+ "metal",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "parking_lot",
+ "raw-window-handle",
+]
+
+[[package]]
+name = "gs-native-s3-spike"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "block",
+ "core-graphics-types",
+ "foreign-types",
+ "gpui-ce",
+ "gpui_ce_macos",
+ "gs-export",
+ "gs-gpu",
+ "gs-model",
+ "gs-protocol",
+ "gs-render",
+ "gs-time",
+ "half",
+ "metal",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
+ "serde_json",
+ "wgpu",
+ "wgpu-hal",
+]
+
+[[package]]
+name = "gs-native-s5-spike"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "objc2-web-kit",
+ "serde_json",
+ "tungstenite",
+]
+
+[[package]]
+name = "gs-panel-agentpanel"
+version = "0.1.0"
+dependencies = [
+ "gs-agents",
+ "gs-kernel",
+ "gs-model",
+ "gs-surface",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-effects-conformance"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "gs-design",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-inspector"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "gs-design",
+ "gs-eval",
+ "gs-fx-defs",
+ "gs-kernel",
+ "gs-model",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-media"
+version = "0.1.0"
+dependencies = [
+ "gs-kernel",
+ "gs-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-studio3d"
+version = "0.1.0"
+dependencies = [
+ "gs-design",
+ "gs-eval",
+ "gs-geom3d",
+ "gs-kernel",
+ "gs-model",
+ "gs-scene3d",
+ "gs-surface",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-timeline"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "gs-design",
+ "gs-eval",
+ "gs-kernel",
+ "gs-model",
+ "gs-surface",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-panel-viewerchrome"
+version = "0.1.0"
+dependencies = [
+ "gs-design",
+ "gs-kernel",
+ "gs-model",
+ "gs-surface",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-perf"
+version = "0.1.0"
+
+[[package]]
+name = "gs-project-panel-check"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "gs-design",
+ "gs-kernel",
+ "gs-model",
+ "gs-panel-media",
+ "gs-surface",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-promedia"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "gs-color",
+ "gs-protocol",
+ "gs-time",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-protocol"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "rmp-serde",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "gs-proxy"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "gs-color",
+ "gs-media",
+ "gs-protocol",
+ "libc",
+ "png",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "gs-recorder"
+version = "0.1.0"
+dependencies = [
+ "gs-text",
+ "gs-vector",
+ "i_overlay",
+ "kurbo",
+ "libm",
+ "png",
+ "read-fonts 0.45.1",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "gs-remote-dom"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-render"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "gs-color",
+ "gs-eval",
+ "gs-expr",
+ "gs-fx-defs",
+ "gs-geom3d",
+ "gs-glsl",
+ "gs-gpu",
+ "gs-media",
+ "gs-model",
+ "gs-perf",
+ "gs-protocol",
+ "gs-studio",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
+ "gs-wasm",
+ "kurbo",
+ "libm",
+ "png",
+ "pollster 0.4.0",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "wgpu",
+]
+
+[[package]]
+name = "gs-runtime-v8"
+version = "0.1.0"
+dependencies = [
+ "gs-memory",
+ "gs-perf",
+ "libc",
+ "oxc_allocator",
+ "oxc_codegen",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_transformer",
+ "serde_json",
+ "sha2",
+ "url",
+ "v8",
+]
+
+[[package]]
+name = "gs-scene3d"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "gs-geom3d",
+ "gs-import-fbx",
+ "gs-model",
+ "image",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "gs-services"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "fs2",
+ "gs-captions",
+ "gs-model",
+ "gs-native-migrate",
+ "gs-promedia",
+ "regex",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tempfile",
+ "toml_edit",
+ "url",
+]
+
+[[package]]
+name = "gs-shell"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "block2 0.6.2",
+ "core-graphics",
+ "foreign-types",
+ "gpui-ce",
+ "gpui_ce_apple",
+ "gpui_ce_macos",
+ "gpui_ce_parley",
+ "gs-design",
+ "gs-telemetry",
+ "gs-wave",
+ "image",
+ "metal",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
+ "resvg",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "gs-store-host"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tar",
+ "tempfile",
+]
+
+[[package]]
+name = "gs-stretch"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "gs-studio"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "image",
+ "png",
+ "pollster 0.4.0",
+ "serde",
+ "serde_json",
+ "wgpu",
+]
+
+[[package]]
+name = "gs-studio3d-engine"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "gs-gpu",
+ "gs-model",
+ "gs-protocol",
+ "gs-render",
+ "gs-studio",
+ "pollster 0.4.0",
+ "serde",
+ "serde_json",
+ "wgpu",
+]
+
+[[package]]
+name = "gs-surface"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "gs-design",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-telemetry"
+version = "0.1.0"
+dependencies = [
+ "backtrace",
+ "chrono",
+ "findshlibs",
+ "flate2",
+ "libc",
+ "objc2-foundation 0.3.2",
+ "posthog",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "gs-text"
+version = "0.1.0"
+dependencies = [
+ "gs-color",
+ "harfrust 0.14.0",
+ "i_overlay",
+ "icu_properties",
+ "icu_segmenter",
+ "kurbo",
+ "libm",
+ "memmap2",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
+ "objc2-foundation 0.3.2",
+ "parlance",
+ "parley 0.12.0",
+ "png",
+ "read-fonts 0.45.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "skrifa",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+ "vello_cpu",
+]
+
+[[package]]
+name = "gs-time"
+version = "0.1.0"
+
+[[package]]
+name = "gs-transcribe"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "libloading",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "gs-vector"
+version = "0.1.0"
+dependencies = [
+ "gs-model",
+ "i_overlay",
+ "kurbo",
+ "libm",
+ "resvg",
+ "ryu-js",
+ "tiny-skia",
+ "usvg",
+]
+
+[[package]]
+name = "gs-wasm"
+version = "0.1.0"
+dependencies = [
+ "gs-edit",
+ "gs-eval",
+ "gs-expr",
+ "gs-geom3d",
+ "gs-model",
+ "gs-text",
+ "gs-time",
+ "ryu-js",
+ "serde_json",
+]
+
+[[package]]
+name = "gs-wave"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "metal",
+]
+
+[[package]]
 name = "guillotiere"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5672,1185 +6851,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
-name = "pm-acceptance"
-version = "0.1.0"
-dependencies = [
- "pm-kernel",
- "pm-mcp",
- "pm-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-acceptance-runtime"
-version = "0.1.0"
-dependencies = [
- "pm-acceptance",
- "pm-compat-runner",
- "pm-mcp",
- "pm-promedia",
- "pm-recorder",
- "pm-remote-dom",
- "pm-runtime-v8",
- "pm-services",
- "pm-store-host",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-aero-core"
-version = "0.1.0"
-dependencies = [
- "libc",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "pm-aero-eval"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "libc",
- "png",
- "serde",
- "serde_json",
- "sha2",
- "socket2",
- "tempfile",
-]
-
-[[package]]
-name = "pm-agents"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "libc",
- "pm-aero-core",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2",
- "toml_edit",
- "url",
-]
-
-[[package]]
-name = "pm-audio"
-version = "0.1.0"
-dependencies = [
- "cpal",
- "libc",
- "libm",
- "pm-eval",
- "pm-media",
- "pm-model",
- "pm-protocol",
- "pm-stretch",
- "pm-time",
- "rubato",
- "serde",
- "serde_json",
- "symphonia",
- "symphonia-bundle-mp3",
- "symphonia-core",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pm-builtins"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "futures-lite",
- "pm-agents",
- "pm-audio",
- "pm-captions",
- "pm-design",
- "pm-eval",
- "pm-export",
- "pm-fx-defs",
- "pm-kernel",
- "pm-media",
- "pm-model",
- "pm-panel-agentpanel",
- "pm-panel-inspector",
- "pm-panel-media",
- "pm-panel-studio3d",
- "pm-panel-timeline",
- "pm-panel-viewerchrome",
- "pm-perf",
- "pm-promedia",
- "pm-protocol",
- "pm-render",
- "pm-runtime-v8",
- "pm-scene3d",
- "pm-services",
- "pm-surface",
- "pm-telemetry",
- "pm-text",
- "pm-time",
- "pm-transcribe",
- "roxmltree 0.21.2",
- "serde_json",
- "sha2",
- "tempfile",
- "zstd",
-]
-
-[[package]]
-name = "pm-captions"
-version = "0.1.0"
-dependencies = [
- "regex",
- "ryu-js",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-color"
-version = "0.1.0"
-dependencies = [
- "libm",
- "pm-protocol",
-]
-
-[[package]]
-name = "pm-compat-host"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "objc2-web-kit",
- "pm-design",
- "pm-remote-dom",
- "pm-store-host",
- "serde",
- "serde_json",
- "url",
-]
-
-[[package]]
-name = "pm-compat-runner"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "block2 0.6.2",
- "ed25519-dalek",
- "flate2",
- "libc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-av-foundation",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-media",
- "objc2-core-text",
- "objc2-foundation 0.3.2",
- "objc2-image-io",
- "objc2-web-kit",
- "pm-compat-host",
- "pm-ext-history",
- "pm-kernel",
- "pm-mcp",
- "pm-model",
- "pm-protocol",
- "pm-recorder",
- "pm-remote-dom",
- "pm-runtime-v8",
- "pm-scene3d",
- "pm-store-host",
- "png",
- "regex",
- "resvg",
- "semver",
- "serde_json",
- "sha2",
- "tar",
- "tempfile",
- "url",
-]
-
-[[package]]
-name = "pm-design"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-edit"
-version = "0.1.0"
-dependencies = [
- "pm-eval",
- "pm-model",
- "pm-text",
- "pm-time",
-]
-
-[[package]]
-name = "pm-effect-controls-wire"
-version = "0.1.0"
-dependencies = [
- "pm-design",
- "pm-kernel",
- "pm-model",
- "pm-panel-inspector",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-engine-service"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "blake3",
- "block",
- "core-graphics-types",
- "foreign-types",
- "half",
- "libc",
- "metal",
- "mimalloc",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "pm-audio",
- "pm-color",
- "pm-eval",
- "pm-export",
- "pm-fx-defs",
- "pm-glsl",
- "pm-gpu",
- "pm-kernel",
- "pm-media",
- "pm-memory",
- "pm-model",
- "pm-panel-studio3d",
- "pm-perf",
- "pm-promedia",
- "pm-protocol",
- "pm-proxy",
- "pm-render",
- "pm-scene3d",
- "pm-studio3d-engine",
- "pm-telemetry",
- "pm-text",
- "pm-time",
- "png",
- "serde",
- "serde_json",
- "tempfile",
- "wgpu",
- "wgpu-hal",
-]
-
-[[package]]
-name = "pm-eval"
-version = "0.1.0"
-dependencies = [
- "libm",
- "pm-geom3d",
- "pm-model",
- "pm-text",
- "pm-time",
- "pm-vector",
- "serde_json",
- "skrifa",
-]
-
-[[package]]
-name = "pm-export"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "image",
- "libc",
- "libm",
- "objc2 0.6.5",
- "objc2-av-foundation",
- "objc2-avf-audio",
- "objc2-core-audio-types",
- "objc2-core-foundation",
- "objc2-core-media",
- "objc2-core-video",
- "objc2-foundation 0.3.2",
- "objc2-io-surface",
- "objc2-video-toolbox",
- "pm-audio",
- "pm-color",
- "pm-eval",
- "pm-gpu",
- "pm-media",
- "pm-model",
- "pm-perf",
- "pm-protocol",
- "pm-render",
- "pm-time",
- "png",
- "serde_json",
- "thiserror 2.0.21",
- "wgpu",
-]
-
-[[package]]
-name = "pm-export-panel-wire"
-version = "0.1.0"
-dependencies = [
- "pm-design",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-expr"
-version = "0.1.0"
-dependencies = [
- "pm-model",
- "pxfm",
- "smallvec",
-]
-
-[[package]]
-name = "pm-ext-history"
-version = "0.1.0"
-dependencies = [
- "gix",
- "libc",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "pm-first-launch"
-version = "0.1.0"
-dependencies = [
- "aes",
- "anyhow",
- "base64 0.22.1",
- "blake3",
- "cbc",
- "crc32c",
- "fs2",
- "libc",
- "memchr",
- "pbkdf2",
- "pm-kernel",
- "pm-model",
- "pm-native-migrate",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tempfile",
- "zeroize",
-]
-
-[[package]]
-name = "pm-fx-defs"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-geom3d"
-version = "0.1.0"
-dependencies = [
- "gltf",
- "image",
- "libm",
- "pm-model",
- "serde_json",
-]
-
-[[package]]
-name = "pm-glsl"
-version = "0.1.0"
-dependencies = [
- "glslang",
- "glslang-sys",
- "libc",
- "naga 30.0.1",
- "rspirv",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "pm-gpu"
-version = "0.1.0"
-dependencies = [
- "glslang",
- "glslang-sys",
- "naga 30.0.1",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-io-surface",
- "objc2-metal 0.3.2",
- "pm-color",
- "pm-media",
- "pm-perf",
- "pm-protocol",
- "pollster 0.4.0",
- "rspirv",
- "thiserror 2.0.21",
- "wgpu",
- "wgpu-hal",
-]
-
-[[package]]
-name = "pm-import-fbx"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "serde_json",
- "ufbx",
-]
-
-[[package]]
-name = "pm-kernel"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "libc",
- "pm-captions",
- "pm-edit",
- "pm-eval",
- "pm-expr",
- "pm-fx-defs",
- "pm-model",
- "pm-perf",
- "pm-protocol",
- "pm-render",
- "pm-scene3d",
- "pm-telemetry",
- "pm-text",
- "pm-time",
- "pm-vector",
- "pm-wasm",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "zstd",
-]
-
-[[package]]
-name = "pm-mcp"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "base64 0.22.1",
- "icu_collator",
- "libc",
- "pm-agents",
- "pm-ext-history",
- "pm-fx-defs",
- "pm-glsl",
- "pm-kernel",
- "pm-model",
- "pm-panel-studio3d",
- "pm-runtime-v8",
- "pm-scene3d",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
-]
-
-[[package]]
-name = "pm-media"
-version = "0.1.0"
-dependencies = [
- "bindgen",
- "blake3",
- "encoding_rs",
- "half",
- "image",
- "libc",
- "md-5",
- "pm-color",
- "pm-perf",
- "pm-protocol",
- "pm-time",
- "resvg",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pm-memory"
-version = "0.1.0"
-dependencies = [
- "libc",
- "pm-protocol",
-]
-
-[[package]]
-name = "pm-model"
-version = "0.1.0"
-dependencies = [
- "pm-time",
- "ryu-js",
- "sha2",
-]
-
-[[package]]
-name = "pm-native-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "base64 0.22.1",
- "blake3",
- "block2 0.6.2",
- "ed25519-dalek",
- "flate2",
- "foreign-types",
- "fs2",
- "gpui-ce",
- "gpui_ce_apple",
- "gpui_ce_macos",
- "gpui_ce_parley",
- "image",
- "libc",
- "metal",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "objc2-user-notifications",
- "pm-agents",
- "pm-audio",
- "pm-builtins",
- "pm-captions",
- "pm-color",
- "pm-compat-host",
- "pm-compat-runner",
- "pm-design",
- "pm-engine-service",
- "pm-eval",
- "pm-export",
- "pm-expr",
- "pm-ext-history",
- "pm-first-launch",
- "pm-fx-defs",
- "pm-glsl",
- "pm-gpu",
- "pm-kernel",
- "pm-mcp",
- "pm-media",
- "pm-model",
- "pm-native-migrate",
- "pm-panel-agentpanel",
- "pm-panel-inspector",
- "pm-panel-media",
- "pm-panel-studio3d",
- "pm-panel-timeline",
- "pm-panel-viewerchrome",
- "pm-promedia",
- "pm-protocol",
- "pm-proxy",
- "pm-recorder",
- "pm-render",
- "pm-runtime-v8",
- "pm-scene3d",
- "pm-services",
- "pm-shell",
- "pm-store-host",
- "pm-surface",
- "pm-telemetry",
- "pm-text",
- "pm-time",
- "pm-transcribe",
- "pm-vector",
- "png",
- "raw-window-handle",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tar",
- "tempfile",
- "url",
-]
-
-[[package]]
-name = "pm-native-migrate"
-version = "0.1.0"
-dependencies = [
- "aes",
- "anyhow",
- "blake3",
- "cbc",
- "crc32c",
- "fs2",
- "hex",
- "libc",
- "pbkdf2",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "snap",
- "tempfile",
-]
-
-[[package]]
-name = "pm-native-s1-spike"
-version = "0.1.0"
-dependencies = [
- "libc",
- "serde_json",
- "sha2",
- "v8",
-]
-
-[[package]]
-name = "pm-native-s2-spike"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "block",
- "core-graphics",
- "foreign-types",
- "gpui-ce",
- "gpui_ce_apple",
- "gpui_ce_macos",
- "image",
- "metal",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "parking_lot",
- "pm-design",
- "pm-shell",
- "raw-window-handle",
-]
-
-[[package]]
-name = "pm-native-s3-spike"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "block",
- "core-graphics-types",
- "foreign-types",
- "gpui-ce",
- "gpui_ce_macos",
- "half",
- "metal",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "pm-export",
- "pm-gpu",
- "pm-model",
- "pm-protocol",
- "pm-render",
- "pm-time",
- "raw-window-handle",
- "serde_json",
- "wgpu",
- "wgpu-hal",
-]
-
-[[package]]
-name = "pm-native-s5-spike"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "objc2-web-kit",
- "serde_json",
- "tungstenite",
-]
-
-[[package]]
-name = "pm-panel-agentpanel"
-version = "0.1.0"
-dependencies = [
- "pm-agents",
- "pm-kernel",
- "pm-model",
- "pm-surface",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-effects-conformance"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "pm-design",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-inspector"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "pm-design",
- "pm-eval",
- "pm-fx-defs",
- "pm-kernel",
- "pm-model",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-media"
-version = "0.1.0"
-dependencies = [
- "pm-kernel",
- "pm-model",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-studio3d"
-version = "0.1.0"
-dependencies = [
- "pm-design",
- "pm-eval",
- "pm-geom3d",
- "pm-kernel",
- "pm-model",
- "pm-scene3d",
- "pm-surface",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-timeline"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "pm-design",
- "pm-eval",
- "pm-kernel",
- "pm-model",
- "pm-surface",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-panel-viewerchrome"
-version = "0.1.0"
-dependencies = [
- "pm-design",
- "pm-kernel",
- "pm-model",
- "pm-surface",
- "serde_json",
-]
-
-[[package]]
-name = "pm-perf"
-version = "0.1.0"
-
-[[package]]
-name = "pm-project-panel-check"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "pm-design",
- "pm-kernel",
- "pm-model",
- "pm-panel-media",
- "pm-surface",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-promedia"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "pm-color",
- "pm-protocol",
- "pm-time",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "pm-protocol"
-version = "0.1.0"
-dependencies = [
- "libm",
- "rmp-serde",
- "serde",
- "serde_bytes",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pm-proxy"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "libc",
- "pm-color",
- "pm-media",
- "pm-protocol",
- "png",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pm-recorder"
-version = "0.1.0"
-dependencies = [
- "i_overlay",
- "kurbo",
- "libm",
- "pm-text",
- "pm-vector",
- "png",
- "read-fonts 0.45.1",
- "unicode-bidi",
-]
-
-[[package]]
-name = "pm-remote-dom"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-render"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "kurbo",
- "libm",
- "pm-color",
- "pm-eval",
- "pm-expr",
- "pm-fx-defs",
- "pm-geom3d",
- "pm-glsl",
- "pm-gpu",
- "pm-media",
- "pm-model",
- "pm-perf",
- "pm-protocol",
- "pm-studio",
- "pm-text",
- "pm-time",
- "pm-vector",
- "pm-wasm",
- "png",
- "pollster 0.4.0",
- "regex",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
- "wgpu",
-]
-
-[[package]]
-name = "pm-runtime-v8"
-version = "0.1.0"
-dependencies = [
- "libc",
- "oxc_allocator",
- "oxc_codegen",
- "oxc_parser",
- "oxc_semantic",
- "oxc_span",
- "oxc_transformer",
- "pm-memory",
- "pm-perf",
- "serde_json",
- "sha2",
- "url",
- "v8",
-]
-
-[[package]]
-name = "pm-scene3d"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "image",
- "pm-geom3d",
- "pm-import-fbx",
- "pm-model",
- "roxmltree 0.21.2",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "zip",
-]
-
-[[package]]
-name = "pm-services"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "flate2",
- "fs2",
- "pm-captions",
- "pm-model",
- "pm-native-migrate",
- "pm-promedia",
- "regex",
- "semver",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tempfile",
- "toml_edit",
- "url",
-]
-
-[[package]]
-name = "pm-shell"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "block2 0.6.2",
- "core-graphics",
- "foreign-types",
- "gpui-ce",
- "gpui_ce_apple",
- "gpui_ce_macos",
- "gpui_ce_parley",
- "image",
- "metal",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-graphics",
- "objc2-foundation 0.3.2",
- "objc2-quartz-core 0.3.2",
- "pm-design",
- "pm-telemetry",
- "pm-wave",
- "raw-window-handle",
- "resvg",
- "serde",
- "serde_json",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "pm-store-host"
-version = "0.1.0"
-dependencies = [
- "ed25519-dalek",
- "flate2",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tar",
- "tempfile",
-]
-
-[[package]]
-name = "pm-stretch"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "pm-studio"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "glam",
- "image",
- "png",
- "pollster 0.4.0",
- "serde",
- "serde_json",
- "wgpu",
-]
-
-[[package]]
-name = "pm-studio3d-engine"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "glam",
- "pm-gpu",
- "pm-model",
- "pm-protocol",
- "pm-render",
- "pm-studio",
- "pollster 0.4.0",
- "serde",
- "serde_json",
- "wgpu",
-]
-
-[[package]]
-name = "pm-surface"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "pm-design",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "pm-telemetry"
-version = "0.1.0"
-dependencies = [
- "backtrace",
- "chrono",
- "findshlibs",
- "flate2",
- "libc",
- "objc2-foundation 0.3.2",
- "posthog",
- "rustls",
- "serde",
- "serde_json",
- "tempfile",
- "uuid",
-]
-
-[[package]]
-name = "pm-text"
-version = "0.1.0"
-dependencies = [
- "harfrust 0.14.0",
- "i_overlay",
- "icu_properties",
- "icu_segmenter",
- "kurbo",
- "libm",
- "memmap2",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-text",
- "objc2-foundation 0.3.2",
- "parlance",
- "parley 0.12.0",
- "pm-color",
- "png",
- "read-fonts 0.45.1",
- "serde",
- "serde_json",
- "sha2",
- "skrifa",
- "thiserror 2.0.21",
- "unicode-bidi",
- "vello_cpu",
-]
-
-[[package]]
-name = "pm-time"
-version = "0.1.0"
-
-[[package]]
-name = "pm-transcribe"
-version = "0.1.0"
-dependencies = [
- "libc",
- "libloading",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "pm-vector"
-version = "0.1.0"
-dependencies = [
- "i_overlay",
- "kurbo",
- "libm",
- "pm-model",
- "resvg",
- "ryu-js",
- "tiny-skia",
- "usvg",
-]
-
-[[package]]
-name = "pm-wasm"
-version = "0.1.0"
-dependencies = [
- "pm-edit",
- "pm-eval",
- "pm-expr",
- "pm-geom3d",
- "pm-model",
- "pm-text",
- "pm-time",
- "ryu-js",
- "serde_json",
-]
-
-[[package]]
-name = "pm-wave"
-version = "0.1.0"
-dependencies = [
- "image",
- "metal",
-]
-
-[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9233,11 +9233,11 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "document-features",
+ "gs-perf",
  "hashbrown 0.17.1",
  "js-sys",
  "log",
  "naga 30.0.1",
- "pm-perf",
  "portable-atomic",
  "profiling",
  "raw-window-handle",

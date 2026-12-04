@@ -13,7 +13,7 @@ fn main() {
         NSSplitViewController, NSSplitViewItemBehavior, NSView, NSWindow, NSWindowStyleMask,
     };
     use objc2_foundation::{NSObjectProtocol, NSPoint, NSRect, NSSize};
-    use pm_shell::settings_window::{SettingsChrome, form_background};
+    use gs_shell::settings_window::{SettingsChrome, form_background};
 
     let mtm = MainThreadMarker::new().expect("runs on the main thread (harness = false)");
     let app = NSApplication::sharedApplication(mtm);
@@ -56,7 +56,7 @@ fn main() {
     if let Some(frame) = window.contentView().and_then(|c| unsafe { c.superview() }) {
         frame.layoutSubtreeIfNeeded();
     }
-    if std::env::var_os("PM_DUMP_SIDEBAR").is_some() {
+    if std::env::var_os("GS_DUMP_SIDEBAR").is_some() {
         // Diagnostic: the views the system put around the sidebar.
         fn dump(v: &NSView, depth: usize) {
             let f = v.frame();
@@ -94,7 +94,7 @@ fn main() {
             .page()
             .convertRect_toView(chrome.page().bounds(), None);
         assert!(
-            page.origin.x >= pm_shell::settings_window::sidebar_width() - 1.,
+            page.origin.x >= gs_shell::settings_window::sidebar_width() - 1.,
             "the page starts beside the sidebar, at {}",
             page.origin.x
         );
@@ -132,7 +132,7 @@ fn main() {
     let at = ground.convertRect_toView(ground.bounds(), None);
     let top = window.contentView().map_or(0., |c| c.bounds().size.height);
     assert!(
-        at.origin.x >= pm_shell::settings_window::sidebar_width() - 1.,
+        at.origin.x >= gs_shell::settings_window::sidebar_width() - 1.,
         "the ground starts beside the sidebar, at {}",
         at.origin.x
     );
@@ -154,19 +154,19 @@ fn main() {
             );
         }));
     }
-    // The report a release bundle writes (PM_NATIVE_SETTINGS_PROBE) says the same.
+    // The report a release bundle writes (GS_NATIVE_SETTINGS_PROBE) says the same.
     let report = chrome.report();
     assert_eq!(report["opaque"], false, "{report}");
     assert!(report["backgroundAlpha"].as_f64().unwrap() < 0.01, "{report}");
     assert_eq!(report["detailPainted"], false, "{report}");
-    assert!(report["groundX"].as_f64().unwrap() >= pm_shell::settings_window::sidebar_width() - 1., "{report}");
+    assert!(report["groundX"].as_f64().unwrap() >= gs_shell::settings_window::sidebar_width() - 1., "{report}");
     if report["glassAvailable"] == true {
         assert_eq!(report["sidebarInGlass"], true, "{report}");
     }
     // The owner's bug (2026-11-25): the selected row's fill sat further from
     // the tile at its sides than above and below. Its inset is now equal on
     // every side of the tile.
-    let section = |id: &str, title: &str| pm_shell::settings_window::Section {
+    let section = |id: &str, title: &str| gs_shell::settings_window::Section {
         id: id.into(),
         title: title.into(),
         account_name: None,

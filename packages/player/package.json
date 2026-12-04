@@ -1,9 +1,9 @@
 {
-  "name": "@powermove/player",
+  "name": "@gostudio/player",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Powermove web player and SVG adapter, bundled for browsers from the Electron app's player sources at a pinned commit.",
+  "description": "goStudio web player and SVG adapter, bundled for browsers from the Electron app's player sources at a pinned commit.",
   "type": "module",
   "exports": {
     "./player": {

@@ -236,7 +236,7 @@ impl Client {
             .cloned()
             .unwrap_or(json!({}));
         if r["subtype"] != "can_use_tool" {
-            e.outgoing.push(json!({"type":"control_response","response":{"subtype":"error","request_id":id,"error":"Unsupported by Powermove."}}));
+            e.outgoing.push(json!({"type":"control_response","response":{"subtype":"error","request_id":id,"error":"Unsupported by goStudio."}}));
             return;
         }
         let item = text(r, "tool_use_id");
@@ -318,7 +318,7 @@ impl Client {
         }
         respond(
             id,
-            json!({"behavior":"deny","message":format!("Powermove does not allow {} in this run.",r["tool_name"].as_str().unwrap_or("this tool"))}),
+            json!({"behavior":"deny","message":format!("goStudio does not allow {} in this run.",r["tool_name"].as_str().unwrap_or("this tool"))}),
             e,
         );
     }

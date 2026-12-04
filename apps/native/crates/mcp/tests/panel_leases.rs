@@ -1,16 +1,16 @@
-use pm_mcp::{Automation, McpSession, SurfaceHook};
+use gs_mcp::{Automation, McpSession, SurfaceHook};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 struct Capture(Mutex<Vec<Value>>);
 impl SurfaceHook for Capture {
-    fn call(&self, _: &str, _: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    fn call(&self, _: &str, _: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
         self.0.lock().unwrap().push(args.clone());
         Ok(json!({}))
     }
 }
 #[test]
 fn p2_external_connections_have_distinct_trusted_session_leases() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("panel-lease-test"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("panel-lease-test"));
     let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
     let capture = Arc::new(Capture(Mutex::new(vec![])));
     host.surfaces = Some(capture.clone());
@@ -42,12 +42,12 @@ fn p2_external_connections_have_distinct_trusted_session_leases() {
     assert_ne!(calls[2]["_panel_session"], owner);
     let a_id = owner.to_owned();
     let b_id = calls[2]["_panel_session"].as_str().unwrap().to_owned();
-    assert!(pm_mcp::panel_lease::live(&a_id));
-    assert!(pm_mcp::panel_lease::live(&b_id));
+    assert!(gs_mcp::panel_lease::live(&a_id));
+    assert!(gs_mcp::panel_lease::live(&b_id));
     drop(calls);
     a.finish(true).unwrap();
-    assert!(!pm_mcp::panel_lease::live(&a_id));
-    assert!(pm_mcp::panel_lease::live(&b_id));
+    assert!(!gs_mcp::panel_lease::live(&a_id));
+    assert!(gs_mcp::panel_lease::live(&b_id));
     a.dispatch(
         "start_session",
         &json!({"prompt":"New session","access":"project","context":"app"}),
@@ -60,10 +60,10 @@ fn p2_external_connections_have_distinct_trusted_session_leases() {
         .unwrap()
         .to_owned();
     assert_ne!(a_id, new_id);
-    assert!(pm_mcp::panel_lease::live(&new_id));
+    assert!(gs_mcp::panel_lease::live(&new_id));
     a.close().unwrap();
-    assert!(!pm_mcp::panel_lease::live(&new_id));
+    assert!(!gs_mcp::panel_lease::live(&new_id));
     drop(b);
-    assert!(!pm_mcp::panel_lease::live(&b_id));
+    assert!(!gs_mcp::panel_lease::live(&b_id));
     let _ = std::fs::remove_dir_all(root);
 }

@@ -1,12 +1,12 @@
 //! Electron schemaVersion 1 animation presets. Times on disk are relative to capture.
 use crate::{Inspector, InspectorError, PropertyId};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     effects::{AddEffect, EffectCommand},
     keyframes::{KeyframeCommand, KeyframeSpec, ReplaceKeyframes},
     properties::{KeyMode, PropertyCommand, SetProperty},
 };
-use pm_kernel::{Caller, Command, Request, new_id};
-use pm_model::{Map, Value};
+use gs_kernel::{Caller, Command, Request, new_id};
+use gs_model::{Map, Value};
 fn portable(path: &str) -> bool {
     !["m.", "g.", "mp.", "ta.", "ts.", "u.", "transition"]
         .iter()

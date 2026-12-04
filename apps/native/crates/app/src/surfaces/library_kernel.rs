@@ -1,12 +1,12 @@
 //! Worker adapter. The kernel remains the only writer; LibraryStore is read-only.
 use super::{controller::*, form::NewProject, model::*};
-use pm_kernel::{
+use gs_kernel::{
     KernelFailure, KernelHandle,
     library::{LibraryError, LibraryStore},
     session::{SessionSource, ShellCall, ShellReply},
 };
-use pm_model::json::Value;
-use pm_services::ServiceErrorCode;
+use gs_model::json::Value;
+use gs_services::ServiceErrorCode;
 use std::{
     collections::BTreeSet,
     path::PathBuf,
@@ -29,7 +29,7 @@ impl KernelLibraryPort {
         let (tx, requests) = mpsc::sync_channel::<Request>(16);
         let (responses, rx) = mpsc::channel();
         thread::Builder::new()
-            .name("pm-library".into())
+            .name("gs-library".into())
             .spawn(move || {
                 let mut service = KernelLibrary { kernel, profile };
                 while let Ok(request) = requests.recv() {
@@ -65,7 +65,7 @@ pub struct KernelLibrary {
     pub profile: PathBuf,
 }
 impl KernelLibrary {
-    fn save(&self, session: pm_kernel::session::SessionHandle) -> Result<(), Failure> {
+    fn save(&self, session: gs_kernel::session::SessionHandle) -> Result<(), Failure> {
         let file_backed = self
             .kernel
             .published(&session.project)
@@ -73,7 +73,7 @@ impl KernelLibrary {
                 p.session.as_ref().map(|s| {
                     matches!(
                         s.destination,
-                        pm_kernel::session::SessionDestination::File(_)
+                        gs_kernel::session::SessionDestination::File(_)
                     )
                 })
             })
@@ -153,7 +153,7 @@ impl KernelLibrary {
             }
             Command::Create(values) => {
                 crate::telemetry::project_created();
-                let id = pm_kernel::new_id("P");
+                let id = gs_kernel::new_id("P");
                 let project = project_value(&id, &values)?;
                 let reply = self.shell(ShellCall::Open {
                     id,
@@ -170,7 +170,7 @@ impl KernelLibrary {
                 if name.trim().is_empty() {
                     return Err(Failure::Service(ServiceErrorCode::InvalidInput));
                 }
-                let new_id = pm_kernel::new_id("P");
+                let new_id = gs_kernel::new_id("P");
                 changed(self.shell(ShellCall::Duplicate {
                     project: id,
                     id: new_id.clone(),
@@ -195,11 +195,11 @@ impl KernelLibrary {
                     };
                 };
                 let session = published.session.as_ref().expect("session").handle.clone();
-                let call = pm_kernel::tx::Call::Transact {
+                let call = gs_kernel::tx::Call::Transact {
                     label: Some("Rename Project".into()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::commands::comps::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::commands::comps::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some(name),
                                 ..Default::default()
                             }),
@@ -212,12 +212,12 @@ impl KernelLibrary {
                     .kernel
                     .call(
                         &id,
-                        pm_kernel::tx::Request::new(pm_kernel::tx::Caller::native(), call),
+                        gs_kernel::tx::Request::new(gs_kernel::tx::Caller::native(), call),
                     )
                     .wait()
                     .ok_or(Failure::Service(ServiceErrorCode::Unavailable))?
                     .map_err(kernel_failure)?;
-                if matches!(ack.reply, pm_kernel::tx::Reply::Throw(_)) {
+                if matches!(ack.reply, gs_kernel::tx::Reply::Throw(_)) {
                     return Err(Failure::Stale);
                 }
                 self.save(session)?;
@@ -356,15 +356,15 @@ impl KernelLibrary {
 }
 /// The realized project's `name`, `w`, `h`, `fps` and `dur` (the open
 /// composition's), read in place rather than realizing the whole document.
-fn open_summary(root: &pm_model::Node) -> Value {
+fn open_summary(root: &gs_model::Node) -> Value {
     let comp = root
         .get("compId")
         .and_then(|id| match id.kind() {
-            pm_model::NodeKind::String(s) => s.as_str(),
+            gs_model::NodeKind::String(s) => s.as_str(),
             _ => None,
         })
         .and_then(|id| root.get("comps")?.get(id));
-    let mut m = pm_model::json::Map::new();
+    let mut m = gs_model::json::Map::new();
     if let Some(name) = root.get("name") {
         m.insert("name", name.to_value());
     }
@@ -442,18 +442,18 @@ pub(crate) fn project_value(id: &str, values: &NewProject) -> Result<Value, Fail
     // Use the existing JSON bridge and canonical project shape. No float
     // coercion or extension/document rewriting at this presentation boundary.
     let mut value = serde_json::json!({
-        "id":id,"compId":pm_kernel::new_id("C"),"compName":"Main","comps":{},
+        "id":id,"compId":gs_kernel::new_id("C"),"compName":"Main","comps":{},
         "name":values.name.trim(),"w":format.width,"h":format.height,"fps":format.fps,
         "dur":format.duration,"work":[0,format.duration],"bg":format.background,
         "assets":{},"layers":[],"params":{},"markers":[],
     });
-    pm_kernel::model::set_new_project_output(
+    gs_kernel::model::set_new_project_output(
         &mut value,
         values.output,
         f64::from(values.mastering_peak),
     )
     .map_err(|_| Failure::Service(ServiceErrorCode::InvalidInput))?;
-    pm_model::json::parse(&value.to_string())
+    gs_model::json::parse(&value.to_string())
         .map_err(|_| Failure::Service(ServiceErrorCode::InvalidData))
 }
 

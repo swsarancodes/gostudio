@@ -1,4 +1,4 @@
-# Powermove modified: macOS S2 integration; see vendor/gpui-ce/POWERMOVE.md.
+# goStudio modified: macOS S2 integration; see vendor/gpui-ce/GOSTUDIO.md.
 [package]
 name = "gpui-ce"
 version = "0.2.2"

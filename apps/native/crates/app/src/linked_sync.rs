@@ -1,5 +1,5 @@
 //! One cancellable worker per open document. FSEvents callbacks only enqueue.
-use pm_builtins::linked_folders::{self as linked, Tree};
+use gs_builtins::linked_folders::{self as linked, Tree};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -15,7 +15,7 @@ pub struct Sync {
     changed: Arc<AtomicU64>,
     errors: Arc<std::sync::Mutex<Vec<String>>>,
     seen: u64,
-    folders: Option<pm_model::Node>,
+    folders: Option<gs_model::Node>,
     document: u64,
 }
 impl Drop for Sync {
@@ -28,15 +28,15 @@ impl Drop for Sync {
 impl Sync {
     pub fn update(
         &mut self,
-        p: &pm_kernel::Published,
-        runtime: Arc<pm_builtins::Builtins>,
+        p: &gs_kernel::Published,
+        runtime: Arc<gs_builtins::Builtins>,
     ) -> bool {
         let folders = p.snapshot.root().and_then(|r| r.get("assetFolders"));
         let same = match (
-            self.folders.as_ref().map(pm_model::Node::kind),
-            folders.map(pm_model::Node::kind),
+            self.folders.as_ref().map(gs_model::Node::kind),
+            folders.map(gs_model::Node::kind),
         ) {
-            (Some(pm_model::NodeKind::Object(a)), Some(pm_model::NodeKind::Object(b))) => {
+            (Some(gs_model::NodeKind::Object(a)), Some(gs_model::NodeKind::Object(b))) => {
                 Arc::ptr_eq(a, b)
             }
             (None, None) => true,
@@ -50,7 +50,7 @@ impl Sync {
         }
         self.folders = folders.cloned();
         self.document = p.snapshot.doc_id;
-        let project = serde_json::json!({"assetFolders": folders.map(|n| serde_json::from_str::<serde_json::Value>(&pm_model::json::to_canonical_string(&n.to_value())).unwrap_or_default())});
+        let project = serde_json::json!({"assetFolders": folders.map(|n| serde_json::from_str::<serde_json::Value>(&gs_model::json::to_canonical_string(&n.to_value())).unwrap_or_default())});
         let roots = linked::roots(&project);
         let key = (p.snapshot.doc_id, roots.clone());
         if self.key.as_ref() != Some(&key) {
@@ -92,7 +92,7 @@ impl Sync {
                         }
                         let mut states = BTreeMap::new();
                         for (id, path) in &roots {
-                            states.insert(id.clone(), pm_panel_media::FolderSync::Syncing);
+                            states.insert(id.clone(), gs_panel_media::FolderSync::Syncing);
                             let _ = path;
                         }
                         changed.fetch_add(1, Ordering::Release);
@@ -143,11 +143,11 @@ impl Sync {
                             states.insert(
                                 id.clone(),
                                 if !found {
-                                    pm_panel_media::FolderSync::NotFound
+                                    gs_panel_media::FolderSync::NotFound
                                 } else if busy {
-                                    pm_panel_media::FolderSync::Syncing
+                                    gs_panel_media::FolderSync::Syncing
                                 } else {
-                                    pm_panel_media::FolderSync::Synced
+                                    gs_panel_media::FolderSync::Synced
                                 },
                             );
                         }
@@ -258,7 +258,7 @@ mod worker_tests {
             serde_json::json!({"id":"p","compId":"c","w":64,"h":64,"fps":30,"dur":1,"layers":[],"assets":{}}),
         );
         let runtime = Arc::new(
-            pm_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap(),
+            gs_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap(),
         );
         runtime
             .link_folders(

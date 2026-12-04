@@ -8,7 +8,7 @@ describe('observational recorder',()=>{
     const capture=(id:string)=>{
       const workspace={id,name:'Synthetic workspace'};
       const recorder=new Recorder(()=>({workspace}),{});
-      admitFixtureWorkspace({PM:{WS:{current:workspace}},__PMTrace:{recorder}});
+      admitFixtureWorkspace({GS:{WS:{current:workspace}},__PMTrace:{recorder}});
       recorder.call('workspace.current',[],()=>workspace);
       expect(workspace.id).toBe(id);
       return recorder.finish();
@@ -16,7 +16,7 @@ describe('observational recorder',()=>{
     expect(capture('synthetic-first-generated-id')).toBe(capture('synthetic-second-generated-id'));
     let reads=0;
     const recorder=new Recorder(()=>null,{});
-    admitFixtureWorkspace({PM:{WS:{current:{get id(){reads++;return 'synthetic';}}}},__PMTrace:{recorder}});
+    admitFixtureWorkspace({GS:{WS:{current:{get id(){reads++;return 'synthetic';}}}},__PMTrace:{recorder}});
     expect(reads).toBe(0);
   });
   test('preserves return/error identities, nesting, event order and snapshots',()=>{

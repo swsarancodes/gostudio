@@ -2,7 +2,7 @@
 #[path = "../tests/support/render_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 use std::{hint::black_box, time::Instant};
 fn percentile(v: &mut [f64], p: f64) -> f64 {
     v.sort_by(f64::total_cmp);

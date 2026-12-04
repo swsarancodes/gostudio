@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, catalog};
+use gs_mcp::{Automation, McpSession, catalog};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -14,7 +14,7 @@ impl Fixture {
         let root = std::env::temp_dir()
             .canonicalize()
             .unwrap()
-            .join(pm_kernel::new_id("pm-scene3d-mcp"));
+            .join(gs_kernel::new_id("gs-scene3d-mcp"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id = host
             .create_project(&json!({"name":"Studio fixture","duration":10}))
@@ -49,7 +49,7 @@ fn ok(v: Value) -> Value {
 fn error(s: &mut McpSession, args: Value) -> Value {
     let error = s.dispatch("edit_3d", &args).unwrap_err();
     assert_eq!(
-        pm_mcp::failure(error.clone())["content"][0]["text"],
+        gs_mcp::failure(error.clone())["content"][0]["text"],
         error.message
     );
     serde_json::to_value(error).unwrap()
@@ -173,7 +173,7 @@ fn export_quality_is_a_separate_validated_job_option() {
     let args = json!({"studioQuality":{"preset":"production","maxSamples":512}});
     catalog::validate("export_video", &args).unwrap();
     assert_eq!(
-        pm_mcp::services::VideoOptions::parse(&args)
+        gs_mcp::services::VideoOptions::parse(&args)
             .unwrap()
             .studio_quality,
         Some(args["studioQuality"].clone())
@@ -289,25 +289,25 @@ fn unloaded_imported_geometry_is_a_visible_failure() {
 }
 
 struct GeometryEngine { path: PathBuf }
-impl pm_mcp::EngineHook for GeometryEngine {
-    fn capture(&self, _: &pm_mcp::CaptureRequest) -> pm_mcp::Result<Value> {
-        Err(pm_mcp::Error::unavailable("no renderer needed for geometry commands"))
+impl gs_mcp::EngineHook for GeometryEngine {
+    fn capture(&self, _: &gs_mcp::CaptureRequest) -> gs_mcp::Result<Value> {
+        Err(gs_mcp::Error::unavailable("no renderer needed for geometry commands"))
     }
-    fn scene3d_assets(&self, _: &pm_mcp::services::FrozenProject) -> pm_mcp::Result<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
-        Ok(Arc::new(pm_scene3d::geometry::FileAssets::new([("asset".into(), self.path.clone())].into())))
+    fn scene3d_assets(&self, _: &gs_mcp::services::FrozenProject) -> gs_mcp::Result<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
+        Ok(Arc::new(gs_scene3d::geometry::FileAssets::new([("asset".into(), self.path.clone())].into())))
     }
 }
 #[test]
 fn headless_auto_studio_and_floor_tools_load_imported_geometry() {
     let f = Fixture::new();
     let path = f.root.join("original.bin");
-    std::fs::write(&path, pm_scene3d::import::triangle_glb(&[[0.,0.,0.],[2.,0.,0.],[0.,4.,0.]], &[0,1,2])).unwrap();
+    std::fs::write(&path, gs_scene3d::import::triangle_glb(&[[0.,0.,0.],[2.,0.,0.],[0.,4.,0.]], &[0,1,2])).unwrap();
     {
         let mut host = f.host.lock().unwrap();
         let revision = host.revision(&f.id).unwrap();
-        host.apply_commands(&f.id, vec![pm_kernel::MediaCommand::AddAsset {
-            asset_id:"asset".into(), asset:pm_scene3d::to_model(&json!({"id":"asset","kind":"model","name":"triangle.glb","format":"glb"})),
-        }.into()], "Synthetic model", pm_kernel::Origin::Mcp, revision, 1).unwrap();
+        host.apply_commands(&f.id, vec![gs_kernel::MediaCommand::AddAsset {
+            asset_id:"asset".into(), asset:gs_scene3d::to_model(&json!({"id":"asset","kind":"model","name":"triangle.glb","format":"glb"})),
+        }.into()], "Synthetic model", gs_kernel::Origin::Mcp, revision, 1).unwrap();
         host.engine = Some(Arc::new(GeometryEngine { path }));
     }
     let mut session = f.session();
@@ -329,17 +329,17 @@ fn real_world_import_preserves_relative_glb_size_and_shared_source_origin() {
         ("small", [[0.3,0.,0.],[0.4,0.,0.],[0.3,0.2,0.]]),
     ] {
         let path = f.root.join(format!("{id}.bin"));
-        std::fs::write(&path, pm_scene3d::import::triangle_glb(&points, &[0,1,2])).unwrap();
+        std::fs::write(&path, gs_scene3d::import::triangle_glb(&points, &[0,1,2])).unwrap();
         paths.insert(id.into(), path);
-        commands.push(pm_kernel::MediaCommand::AddAsset {
-            asset_id:id.into(), asset:pm_scene3d::to_model(&json!({"id":id,"kind":"model","name":format!("{id}.glb"),"format":"glb"})),
+        commands.push(gs_kernel::MediaCommand::AddAsset {
+            asset_id:id.into(), asset:gs_scene3d::to_model(&json!({"id":id,"kind":"model","name":format!("{id}.glb"),"format":"glb"})),
         }.into());
     }
     {
         let mut host = f.host.lock().unwrap();
         let revision = host.revision(&f.id).unwrap();
-        host.apply_commands(&f.id, commands, "Synthetic product parts", pm_kernel::Origin::Mcp, revision, 1).unwrap();
-        host.scene3d_assets = Some(Arc::new(pm_scene3d::geometry::FileAssets::new(paths)));
+        host.apply_commands(&f.id, commands, "Synthetic product parts", gs_kernel::Origin::Mcp, revision, 1).unwrap();
+        host.scene3d_assets = Some(Arc::new(gs_scene3d::geometry::FileAssets::new(paths)));
     }
     let mut session = f.session();
     ok(session.call("edit_3d", json!({"operation":"set_world","world":{"mode":"none","p":{"metersPerUnit":0.01}}})));
@@ -492,7 +492,7 @@ fn extrusion_commands_and_surface_channels_are_exposed_to_agents(){
 
 #[test]
 fn video_render_scale_is_explicit_validated_and_defaults_to_full_size() {
-    use pm_mcp::{catalog,services::VideoOptions};
+    use gs_mcp::{catalog,services::VideoOptions};
     let args=serde_json::json!({"studioRenderScale":0.75});
     catalog::validate("export_video",&args).unwrap();
     assert_eq!(VideoOptions::parse(&args).unwrap().studio_render_scale,Some(0.75));
@@ -521,7 +521,7 @@ fn light_presets_aim_and_part_materials_are_headless_commands() {
     // Behind (away from the camera on +z) and to the left, sized to the model.
     assert!(p["x"]["v"].as_f64().unwrap() < -0.5 && p["z"]["v"].as_f64().unwrap() < -0.5, "{light}");
     assert!(p["height"]["v"].as_f64().unwrap() > 10. * p["width"]["v"].as_f64().unwrap());
-    assert_eq!(p["color"]["v"], pm_scene3d::light_tool::kelvin_hex(3200.));
+    assert_eq!(p["color"]["v"], gs_scene3d::light_tool::kelvin_hex(3200.));
     assert!(error(&mut s, json!({"operation":"light_preset","preset":"disco"}))["message"]
         .as_str()
         .unwrap()
@@ -561,7 +561,7 @@ fn get_3d_scene_picks_the_imported_part_under_a_pixel() {
     // The body covers the middle of the frame; the lens sits to its right.
     std::fs::write(
         &path,
-        pm_scene3d::import::quads_glb(&[
+        gs_scene3d::import::quads_glb(&[
             (
                 "Body",
                 [[-2., -1., 0.], [0.3, -1., 0.], [0.3, 1., 0.], [-2., 1., 0.]],
@@ -576,9 +576,9 @@ fn get_3d_scene_picks_the_imported_part_under_a_pixel() {
     {
         let mut host = f.host.lock().unwrap();
         let revision = host.revision(&f.id).unwrap();
-        host.apply_commands(&f.id, vec![pm_kernel::MediaCommand::AddAsset {
-            asset_id:"asset".into(), asset:pm_scene3d::to_model(&json!({"id":"asset","kind":"model","name":"camera.glb","format":"glb","native3dMaterials":[{"index":0,"name":"Body"},{"index":1,"name":"Lens"}]})),
-        }.into()], "Synthetic camera", pm_kernel::Origin::Mcp, revision, 1).unwrap();
+        host.apply_commands(&f.id, vec![gs_kernel::MediaCommand::AddAsset {
+            asset_id:"asset".into(), asset:gs_scene3d::to_model(&json!({"id":"asset","kind":"model","name":"camera.glb","format":"glb","native3dMaterials":[{"index":0,"name":"Body"},{"index":1,"name":"Lens"}]})),
+        }.into()], "Synthetic camera", gs_kernel::Origin::Mcp, revision, 1).unwrap();
         host.engine = Some(Arc::new(GeometryEngine { path }));
     }
     let mut session = f.session();

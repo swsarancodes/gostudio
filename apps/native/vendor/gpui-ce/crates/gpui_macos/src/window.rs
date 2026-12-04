@@ -1,4 +1,4 @@
-// Powermove modified: composition presentation and hit-test hooks; see POWERMOVE.md.
+// goStudio modified: composition presentation and hit-test hooks; see GOSTUDIO.md.
 use crate::{
     MacDisplay, TISCopyCurrentKeyboardInputSource, TISGetInputSourceProperty, WindowFrameSource,
     drop_sources::{self, Source as DropSource},
@@ -318,7 +318,7 @@ unsafe fn build_classes() {
     unsafe {
         WINDOW_CLASS = build_window_class("GPUIWindow", class!(NSWindow), false);
         PANEL_CLASS = build_window_class("GPUIPanel", class!(NSPanel), true);
-        // Powermove P-A11Y: keyboard focus lives on GPUIView or a native slot,
+        // goStudio P-A11Y: keyboard focus lives on GPUIView or a native slot,
         // while AccessKit subclasses its separate parent content view.
         accesskit_macos::add_focus_forwarder_to_window_class("GPUIWindow");
         accesskit_macos::add_focus_forwarder_to_window_class("GPUIPanel");
@@ -331,7 +331,7 @@ unsafe fn build_classes() {
                 sel!(hitTest:),
                 composition_hit_test as unsafe extern "C" fn(_, _, _) -> _,
             );
-            // Powermove: the drawing view takes file drags itself (with the
+            // goStudio: the drawing view takes file drags itself (with the
             // window's handlers), so a drop under it reaches GPUI's targets
             // whatever else the window holds. Registered on the window alone,
             // drops stopped reaching it once a web view shared the window.
@@ -364,7 +364,7 @@ unsafe fn build_classes() {
                 metal_display_link_step as unsafe extern "C" fn(_, _, _, _),
             );
             decl.add_method(
-                sel!(pmDisplayLink:),
+                sel!(gsDisplayLink:),
                 ca_display_link_step as unsafe extern "C" fn(_, _, _),
             );
             decl.add_method(sel!(dealloc), dealloc_view as unsafe extern "C" fn(_, _));
@@ -631,11 +631,11 @@ unsafe fn build_window_class(
             sel!(makeFirstResponder:),
             composition_make_first_responder as unsafe extern "C" fn(_, _, _) -> _,
         );
-        // Powermove P-SHEET-TOP: a sheet can keep its top edge while its
+        // goStudio P-SHEET-TOP: a sheet can keep its top edge while its
         // height changes (AppKit centres a sheet again on every new frame).
         decl.add_ivar::<f64>(SHEET_TOP_IVAR);
         decl.add_method(
-            sel!(pmPinSheetTop:),
+            sel!(gsPinSheetTop:),
             pin_sheet_top as unsafe extern "C" fn(_, _, _),
         );
         decl.add_method(
@@ -888,7 +888,7 @@ struct MacWindowState {
     present_pending: bool,
     frame_requested: bool,
     idle_cleanup: Option<gpui::Task<()>>,
-    /// Powermove P-IDLE-WAKE: the link is paused because the window was idle
+    /// goStudio P-IDLE-WAKE: the link is paused because the window was idle
     /// (PM-407); the first input that wakes it draws at once (PM-310).
     idle: bool,
     /// GPUI painted since hosted views were last placed.
@@ -941,9 +941,9 @@ struct MacWindowState {
     select_previous_tab_callback: Option<Box<dyn FnMut()>>,
     toggle_tab_bar_callback: Option<Box<dyn FnMut()>>,
     activated_least_once: bool,
-    // Powermove P-120: an AppKit-driven synchronous paint is in progress.
+    // goStudio P-120: an AppKit-driven synchronous paint is in progress.
     sync_present_requested: bool,
-    // Powermove P-120: when the previous GPUI frame was drawn.
+    // goStudio P-120: when the previous GPUI frame was drawn.
     last_draw: Option<std::time::Instant>,
     closed: Arc<AtomicBool>,
     accesskit_adapter: Option<crate::composition_accessibility::Adapter>,
@@ -1120,7 +1120,7 @@ impl MacWindowState {
             let view = self.native_view.as_ref();
             let available: Bool =
                 msg_send![view, respondsToSelector: sel!(displayLinkWithTarget:selector:)];
-            if available.as_bool() && std::env::var_os("PM_GPUI_CV_DISPLAY_LINK").is_none() {
+            if available.as_bool() && std::env::var_os("GS_GPUI_CV_DISPLAY_LINK").is_none() {
                 if self.ca_display_link.is_none() {
                     let link: Retained<Objc2Object>;
                     // PM-310: the view's own display link paces frames. A
@@ -1128,9 +1128,9 @@ impl MacWindowState {
                     // on a 120 Hz display (five refreshes, whatever its frame
                     // latency, drawable count or rate range), where a drawable
                     // the view's link asks the layer for reaches the glass in
-                    // two or three. PM_GPUI_METAL_DISPLAY_LINK=1 measures the old way.
+                    // two or three. GS_GPUI_METAL_DISPLAY_LINK=1 measures the old way.
                     #[cfg(not(feature = "wgpu"))]
-                    if std::env::var_os("PM_GPUI_METAL_DISPLAY_LINK").is_some()
+                    if std::env::var_os("GS_GPUI_METAL_DISPLAY_LINK").is_some()
                         && self.direct_moved.is_none()
                     {
                         let allocated: *mut Objc2Object =
@@ -1139,20 +1139,20 @@ impl MacWindowState {
                         link = Retained::from_raw(raw).expect("CAMetalDisplayLink initialization");
                         self.renderer.set_display_link_bound(true);
                         let _: () = msg_send![&*link, setDelegate: view];
-                        // P-120: two frames of render-ahead. PM_GPUI_FRAME_LATENCY
+                        // P-120: two frames of render-ahead. GS_GPUI_FRAME_LATENCY
                         // (1.0-2.0) measures the input-to-glass cost of it.
-                        let latency = std::env::var("PM_GPUI_FRAME_LATENCY")
+                        let latency = std::env::var("GS_GPUI_FRAME_LATENCY")
                             .ok()
                             .and_then(|v| v.parse::<f32>().ok())
                             .filter(|v| (1.0..=2.0).contains(v))
                             .unwrap_or(2.0);
                         let _: () = msg_send![&*link, setPreferredFrameLatency: latency];
                     } else {
-                        link = msg_send![view, displayLinkWithTarget: view, selector: sel!(pmDisplayLink:)];
+                        link = msg_send![view, displayLinkWithTarget: view, selector: sel!(gsDisplayLink:)];
                     }
                     #[cfg(feature = "wgpu")]
                     {
-                        link = msg_send![view, displayLinkWithTarget: view, selector: sel!(pmDisplayLink:)];
+                        link = msg_send![view, displayLinkWithTarget: view, selector: sel!(gsDisplayLink:)];
                     }
                     let run_loop = objc2_foundation::NSRunLoop::mainRunLoop();
                     let _: () = msg_send![&*link, addToRunLoop: &*run_loop, forMode: objc2_foundation::NSRunLoopCommonModes];
@@ -1611,7 +1611,7 @@ impl MacWindow {
             let app: ObjcId = msg_send![class!(NSApplication), sharedApplication];
             let main_window: ObjcId = msg_send![app, mainWindow];
             let mut is_sheet = false;
-            // Powermove P-SHEET/P-CHILD: the window that asked, if it named one.
+            // goStudio P-SHEET/P-CHILD: the window that asked, if it named one.
             let requested: ObjcId = match requested_parent {
                 Some(rwh::RawWindowHandle::AppKit(handle)) => {
                     let view = handle.ns_view.as_ptr() as ObjcId;
@@ -1622,7 +1622,7 @@ impl MacWindow {
 
             match kind {
                 WindowKind::Normal | WindowKind::Floating => {
-                    // Powermove P-CHILD: a floating window is a child window
+                    // goStudio P-CHILD: a floating window is a child window
                     // (below), never at the global floating level.
                     native_window.setLevel_(NSNormalWindowLevel);
                     native_window.setAcceptsMouseMovedEvents_(Bool::new(true));
@@ -1658,7 +1658,7 @@ impl MacWindow {
                     ];
                 }
                 WindowKind::Dialog => {
-                    // Powermove P-SHEET: the window that asked, else the main one.
+                    // goStudio P-SHEET: the window that asked, else the main one.
                     let main_window = if requested.is_null() {
                         main_window
                     } else {
@@ -1690,7 +1690,7 @@ impl MacWindow {
                     }
                 }
             }
-            // Powermove P-CHILD: pop-ups and floating windows belong to their
+            // goStudio P-CHILD: pop-ups and floating windows belong to their
             // app: normal level, over the window that asked (else the main
             // one) as its child, hidden while the app isn't active.
             if matches!(
@@ -1830,7 +1830,7 @@ impl MacWindow {
     }
 }
 
-/// Powermove P-CHILD: every way GPUI shows a window (open, activate,
+/// goStudio P-CHILD: every way GPUI shows a window (open, activate,
 /// set_visible) goes through `child_window::present`: nothing an inactive app
 /// shows lands above other apps.
 unsafe fn present(native_window: ObjcId, key: bool) {
@@ -2524,7 +2524,7 @@ impl PlatformWindow for MacWindow {
         drop(transaction);
     }
 
-    /// Powermove P-120. A frame decides what it does before a hosted view is
+    /// goStudio P-120. A frame decides what it does before a hosted view is
     /// touched (`composition::step`), so the main thread never waits for a
     /// drawable and hosted views move only in the frame that carries the
     /// scene they were laid out with:
@@ -2545,7 +2545,7 @@ impl PlatformWindow for MacWindow {
         let trace = |path: &str, moved: bool, acquire: f64| {
             if let Some(at) = traced {
                 eprintln!(
-                    r#"PM_GPUI_DRAW {{"at":{:.4},"path":"{path}","moved":{moved},"ms":{:.3},"acquire_ms":{acquire:.3}}}"#,
+                    r#"GS_GPUI_DRAW {{"at":{:.4},"path":"{path}","moved":{moved},"ms":{:.3},"acquire_ms":{acquire:.3}}}"#,
                     objc2_quartz_core::CACurrentMediaTime(),
                     at.elapsed().as_secs_f64() * 1000.,
                 );
@@ -2622,7 +2622,7 @@ impl PlatformWindow for MacWindow {
         }
         // A host that cannot say beforehand that it will move (it gave no
         // `composition::set_pending`) and moves under a CAMetalDisplayLink
-        // (`PM_GPUI_METAL_DISPLAY_LINK=1`) is found out after its views moved:
+        // (`GS_GPUI_METAL_DISPLAY_LINK=1`) is found out after its views moved:
         // that frame asks the layer on the main thread (the layer's timeout
         // bounds the wait), as before, and the window is direct from then on.
         // P-SLOT-REGION: everywhere else the Metal frame is prepared first, and
@@ -2653,7 +2653,7 @@ impl PlatformWindow for MacWindow {
         let sync = crate::composition::presents_with_transaction(
             forced,
             transaction.as_ref(),
-            continuous && std::env::var_os("PM_GPUI_ASYNC_PRESENT").is_none(),
+            continuous && std::env::var_os("GS_GPUI_ASYNC_PRESENT").is_none(),
             this.ca_display_link.is_some() || direct,
         );
         let late = !forced && !direct && moved && this.renderer.display_link_bound();
@@ -3048,7 +3048,7 @@ impl accesskit::ActivationHandler for A11yActivationHandler {
     }
 }
 
-// Powermove P-A11Y: AccessKit focus must reclaim the real first responder
+// goStudio P-A11Y: AccessKit focus must reclaim the real first responder
 // after a native slot owned it. GPUI's logical focus alone cannot do that.
 struct A11yActionHandler {
     callback: Box<dyn Fn(accesskit::ActionRequest) + Send + 'static>,
@@ -3158,9 +3158,9 @@ unsafe extern "C" fn yes(_: &Objc2Object, _: Sel) -> Bool {
 
 /// How far under its parent's top edge a pinned sheet's top stands; zero
 /// while the sheet is where AppKit centres it.
-const SHEET_TOP_IVAR: &std::ffi::CStr = c"pmSheetTop";
+const SHEET_TOP_IVAR: &std::ffi::CStr = c"gsSheetTop";
 
-/// `pmPinSheetTop:`: from now on this sheet keeps its top edge where a
+/// `gsPinSheetTop:`: from now on this sheet keeps its top edge where a
 /// sheet `height` tall stands when it is centred in its parent. The first
 /// call decides; later ones change nothing.
 unsafe extern "C" fn pin_sheet_top(this: &Objc2Object, _: Sel, height: f64) {
@@ -3186,7 +3186,7 @@ unsafe extern "C" fn pin_sheet_top(this: &Objc2Object, _: Sel, height: f64) {
 /// sheet, one centred in its parent. A pinned sheet answers with the same
 /// frame hung from the top edge it was pinned at, so it grows and shrinks
 /// downwards and follows its parent when that moves or is resized.
-/// Powermove P-OFFSCREEN-CAPTURE: a capture of a real window (its AppKit
+/// goStudio P-OFFSCREEN-CAPTURE: a capture of a real window (its AppKit
 /// chrome and controls) places it off every display, where AppKit would
 /// otherwise move it back on screen. Set only by a capture process that shows
 /// nothing; never in the app.
@@ -3208,7 +3208,7 @@ unsafe extern "C" fn constrain_window_frame(
     if OFFSCREEN_CAPTURE.load(std::sync::atomic::Ordering::Relaxed) {
         return rect;
     }
-    // A window at the status level or above (Powermove's first-run stage)
+    // A window at the status level or above (goStudio's first-run stage)
     // covers the whole screen, the menu bar's strip too: never kept under it.
     // SAFETY: `this` is a GPUIWindow (an NSWindow) on the main thread.
     let level: isize = unsafe { msg_send![this, level] };
@@ -3378,7 +3378,7 @@ unsafe extern "C" fn reset_cursor_rects(this: &Objc2Object, _: Sel) {
             CursorStyle::DragLink => msg_send![class!(NSCursor), dragLinkCursor],
             CursorStyle::DragCopy => msg_send![class!(NSCursor), dragCopyCursor],
             CursorStyle::ContextualMenu => msg_send![class!(NSCursor), contextualMenuCursor],
-            // Powermove hotfix 9.1: the private/SF Symbol cursor path aborted the app
+            // goStudio hotfix 9.1: the private/SF Symbol cursor path aborted the app
             // inside resetCursorRects (panic across the Objective-C boundary). Use
             // stock AppKit cursors only until that path is rebuilt and tested.
             CursorStyle::Move => msg_send![class!(NSCursor), openHandCursor],
@@ -3463,7 +3463,7 @@ unsafe extern "C" fn handle_key_equivalent(
     _: Sel,
     native_event: ObjcId,
 ) -> Bool {
-    // Powermove: while a native text view edits (a hosted field's editor is
+    // goStudio: while a native text view edits (a hosted field's editor is
     // the window's first responder), every key without Command or Control is
     // the field's, not a key equivalent: AppKit offers keys such as the
     // arrows and Return to every view's performKeyEquivalent: before the
@@ -3591,7 +3591,7 @@ unsafe extern "C" fn handle_key_event(
         handled
     };
 
-    // Powermove P-FEEL: input-to-photon probe (`PM_FEEL_TRACE`).
+    // goStudio P-FEEL: input-to-photon probe (`GS_FEEL_TRACE`).
     #[cfg(not(feature = "wgpu"))]
     if gpui_apple::feel::enabled() && matches!(event, PlatformInput::KeyDown(_)) {
         let t: f64 = unsafe { msg_send![native_event, timestamp] };
@@ -3754,7 +3754,7 @@ unsafe extern "C" fn handle_view_event(this: &Objc2Object, _: Sel, native_event:
         ) {
             lock.cursor_visible.store(true, Ordering::Relaxed);
         }
-        // Powermove P-FEEL-OBSERVE: drags and scrolls for frame telemetry.
+        // goStudio P-FEEL-OBSERVE: drags and scrolls for frame telemetry.
         #[cfg(not(feature = "wgpu"))]
         if gpui_apple::feel::observing() {
             match &event {
@@ -3767,7 +3767,7 @@ unsafe extern "C" fn handle_view_event(this: &Objc2Object, _: Sel, native_event:
                 _ => {}
             }
         }
-        // Powermove P-FEEL: input-to-photon probe (`PM_FEEL_TRACE`).
+        // goStudio P-FEEL: input-to-photon probe (`GS_FEEL_TRACE`).
         #[cfg(not(feature = "wgpu"))]
         if gpui_apple::feel::enabled() {
             let kind = match &event {
@@ -3908,14 +3908,14 @@ unsafe extern "C" fn handle_view_event(this: &Objc2Object, _: Sel, native_event:
     }
 }
 
-/// Powermove P-IDLE-WAKE: an input that wakes an idle window (its link
+/// goStudio P-IDLE-WAKE: an input that wakes an idle window (its link
 /// paused, PM-407) draws its frame now rather than when the restarted link
 /// first steps, a refresh or more later (PM-310). Only from idle: a running
 /// link is the one source of frames, as two sources pace unevenly.
-/// `PM_GPUI_IDLE_WAKE=0` waits for the link (a measurement).
+/// `GS_GPUI_IDLE_WAKE=0` waits for the link (a measurement).
 fn wake_frame(view: &Objc2Object, window_state: &Arc<Mutex<MacWindowState>>, was_idle: bool) {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let on = *ON.get_or_init(|| std::env::var_os("PM_GPUI_IDLE_WAKE").is_none_or(|v| v != "0"));
+    let on = *ON.get_or_init(|| std::env::var_os("GS_GPUI_IDLE_WAKE").is_none_or(|v| v != "0"));
     if on && was_idle && window_state.lock().frame_requested {
         step(view as *const Objc2Object as *mut c_void);
     }
@@ -3938,12 +3938,12 @@ unsafe extern "C" fn window_did_change_occlusion_state(this: &Objc2Object, _: Se
     }
 }
 
-/// Powermove: development builds may keep drawing covered windows
-/// (`PM_NATIVE_DRAW_OCCLUDED=1`, the app's `--draw-occluded`) so background
+/// goStudio: development builds may keep drawing covered windows
+/// (`GS_NATIVE_DRAW_OCCLUDED=1`, the app's `--draw-occluded`) so background
 /// review checks see live frames without raising anything. Release builds
 /// always pause an occluded window's display link.
 fn draws_occluded() -> bool {
-    cfg!(debug_assertions) && std::env::var_os("PM_NATIVE_DRAW_OCCLUDED").is_some()
+    cfg!(debug_assertions) && std::env::var_os("GS_NATIVE_DRAW_OCCLUDED").is_some()
 }
 
 unsafe extern "C" fn window_did_resize(this: &Objc2Object, _: Sel, _: ObjcId) {
@@ -4280,8 +4280,8 @@ unsafe extern "C" fn metal_display_link_step(
             deadline,
             state.lock().frame_budget_seconds,
         ) {
-            if std::env::var_os("PM_FRAME_PACING").is_some() {
-                println!("PM_GPUI_SKIP_DEADLINE");
+            if std::env::var_os("GS_FRAME_PACING").is_some() {
+                println!("GS_GPUI_SKIP_DEADLINE");
             }
             return;
         }
@@ -4293,10 +4293,10 @@ unsafe extern "C" fn metal_display_link_step(
             .set_display_link_drawable(Some(drawable));
         let target: f64 = msg_send![update, targetPresentationTimestamp];
         gpui_apple::feel::set_target(target);
-        if std::env::var_os("PM_FRAME_PACING").is_some() {
+        if std::env::var_os("GS_FRAME_PACING").is_some() {
             let deadline: f64 = msg_send![update, targetTimestamp];
             println!(
-                "PM_GPUI_TARGET {target:.9} deadline_lead_ms={:.6}",
+                "GS_GPUI_TARGET {target:.9} deadline_lead_ms={:.6}",
                 (deadline - objc2_quartz_core::CACurrentMediaTime()) * 1000.
             );
         }
@@ -4308,8 +4308,8 @@ unsafe extern "C" fn metal_display_link_step(
 unsafe extern "C" fn ca_display_link_step(view: &Objc2Object, _: Sel, link: &Objc2Object) {
     unsafe {
         let target: f64 = msg_send![link, targetTimestamp];
-        if std::env::var_os("PM_FRAME_PACING").is_some() {
-            println!("PM_GPUI_TARGET {target:.9}");
+        if std::env::var_os("GS_FRAME_PACING").is_some() {
+            println!("GS_GPUI_TARGET {target:.9}");
         }
         step(view as *const _ as *mut c_void);
     }
@@ -5200,7 +5200,7 @@ mod tests {
     }
 }
 
-// Powermove P-A11Y: keep AccessKit's host-focus flag aligned with the real
+// goStudio P-A11Y: keep AccessKit's host-focus flag aligned with the real
 // responder, including native-to-native handoffs inside the same key window.
 unsafe extern "C" fn composition_make_first_responder(
     this: &Objc2Object,
@@ -5224,7 +5224,7 @@ unsafe extern "C" fn composition_make_first_responder(
     }
 }
 
-// Powermove P-A11Y: AppKit hits the GPUI drawing subview, but the
+// goStudio P-A11Y: AppKit hits the GPUI drawing subview, but the
 // AccessKit adapter belongs to its separate parent content view.
 unsafe extern "C" fn composition_accessibility_hit_test(
     this: &Objc2Object,
@@ -5243,7 +5243,7 @@ unsafe extern "C" fn composition_accessibility_hit_test(
     }
 }
 
-// Powermove P-HIT: convert AppKit superview coordinates to top-left window points.
+// goStudio P-HIT: convert AppKit superview coordinates to top-left window points.
 unsafe extern "C" fn composition_hit_test(
     view: &Objc2Object,
     _sel: Sel,

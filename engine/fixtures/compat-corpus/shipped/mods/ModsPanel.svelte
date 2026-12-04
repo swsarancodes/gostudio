@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { ExtensionRecord, MenuContribution, PowermoveAPI } from 'powermove';
+  import type { ExtensionRecord, MenuContribution, GoStudioAPI } from 'gostudio';
 
   import ModRow from './ModRow.svelte';
 
-  let { api }: { api: PowermoveAPI } = $props();
+  let { api }: { api: GoStudioAPI } = $props();
 
   const QUIET_STATES = ['ok', 'disabled', 'replaced'];
 
@@ -104,7 +104,7 @@
   <section>
     <h2 class="group">Added by you</h2>
     {#if mine.length === 0}
-      <p class="empty">Ask the agent to change anything about Powermove — it shows up here.</p>
+      <p class="empty">Ask the agent to change anything about goStudio — it shows up here.</p>
     {:else}
       <div class="list" role="list">
         {#each mine as record (record.id)}

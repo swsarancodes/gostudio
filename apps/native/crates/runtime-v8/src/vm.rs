@@ -274,9 +274,9 @@ unsafe extern "C" fn capture_stack(mut raw: v8::UnsafeRawIsolatePtr, data: *mut 
     let place = (!place.is_empty()).then(|| place.join(" < "));
     capture.slot.found(capture.execution, owner.or(started_by), place);
 }
-/// `pmext://<id>/<generation>/<file>`: the extension a module belongs to.
+/// `gsext://<id>/<generation>/<file>`: the extension a module belongs to.
 pub(crate) fn extension_of_module(url: &str) -> Option<&str> {
-    url.strip_prefix("pmext://")?
+    url.strip_prefix("gsext://")?
         .split('/')
         .next()
         .filter(|id| !id.is_empty())
@@ -1141,7 +1141,7 @@ impl Vm {
                 let key = v8::String::new(cs, name).unwrap();
                 context.global(cs).set(cs, key.into(), function.into());
             }
-            let key = v8::String::new(cs, "__pm").unwrap();
+            let key = v8::String::new(cs, "__gs").unwrap();
             let object = context
                 .global(cs)
                 .get(cs, key.into())
@@ -1367,7 +1367,7 @@ impl Vm {
             let tc = std::pin::pin!(v8::TryCatch::new(cs));
             let s = &mut tc.init();
             let result = (|| {
-                let key = v8::String::new(s, "__pm")?;
+                let key = v8::String::new(s, "__gs")?;
                 let object = context.global(s).get(s, key.into())?.to_object(s)?;
                 let key = v8::String::new(s, method)?;
                 let function =
@@ -1388,7 +1388,7 @@ impl Vm {
         self.settle(&value)?
             .ok_or(Error::Invalid("Pending control operation"))
     }
-    /// Keep cleanup callable even when extension code replaces global __pm.
+    /// Keep cleanup callable even when extension code replaces global __gs.
     pub fn retire(&mut self) -> Result<()> {
         let mut isolate = self.isolate.as_ref().unwrap().lock();
         v8::scope!(let hs,&mut *isolate);

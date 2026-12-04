@@ -24,16 +24,16 @@ pub use disk::LowDisk;
 
 use anyhow::{Context, Result, ensure};
 use fs2::FileExt;
-use pm_kernel::{
+use gs_kernel::{
     Kernel, KernelConfig, LibraryStore,
     locks::{OpenDecision, older_electron_running},
     persistence::{DiskFormat, LibraryWriter},
     session::{ShellCall, ShellReply},
     state::{ExtensionEntry, StateOp, StateTransaction},
 };
-use pm_model::json::{Value as KernelValue, parse, to_canonical_string};
-pub use pm_native_migrate::source_access;
-use pm_native_migrate::{
+use gs_model::json::{Value as KernelValue, parse, to_canonical_string};
+pub use gs_native_migrate::source_access;
+use gs_native_migrate::{
     indexeddb, local_storage,
     migration::{self, ClosureInput, Pass},
     snapshot::Snapshot,
@@ -112,7 +112,7 @@ fn require_supported_media(cp: &Checkpoint, checkpoint_root: &Path) -> Result<()
     // refusal for malformed/unrecognized records and unindexed owned payloads;
     // merely preserving their bytes is not evidence of media migration.
     let media_root = checkpoint_root.join("profile/Media Store");
-    let records = pm_native_migrate::library_media::read_link_index(
+    let records = gs_native_migrate::library_media::read_link_index(
         &media_root,
         &cp.source.join("Media Store"),
     )
@@ -144,8 +144,8 @@ fn require_supported_media(cp: &Checkpoint, checkpoint_root: &Path) -> Result<()
     Ok(())
 }
 /// The shipping app's profile folder (named for the first native beta).
-pub const BETA_BUNDLE_ID: &str = "com.zellzoi.powermove.native-beta";
-/// The shipping app's profile, whichever app this is (Powermove Preview
+pub const BETA_BUNDLE_ID: &str = "io.goml.gostudio.native-beta";
+/// The shipping app's profile, whichever app this is (goStudio Preview
 /// copies from it and never writes to it).
 pub fn beta_profile(application_support: &Path) -> PathBuf {
     application_support.join(BETA_BUNDLE_ID)
@@ -155,7 +155,7 @@ pub fn own_profile(application_support: &Path) -> PathBuf {
     application_support.join(preview::identity().profile_folder)
 }
 /// The shipped Electron profile folder inside Application Support.
-pub const ELECTRON_FOLDER: &str = "Powermove";
+pub const ELECTRON_FOLDER: &str = "goStudio";
 /// The one profile layout shared by the app and this coordinator.
 pub fn default_paths(application_support: &Path) -> Config {
     Config {
@@ -401,7 +401,7 @@ fn fresh_destination(native: &Path) -> Result<()> {
             }
             // Telemetry starts before this gate in release builds and keeps its
             // sharing choice and outbox here: app-owned, never work. Refusing
-            // them refused every Powermove 1 user's first launch of 2.0.1.
+            // them refused every goStudio 1 user's first launch of 2.0.1.
             if entry.file_name() == TELEMETRY_PREFS && entry.file_type()?.is_file()
                 || entry.file_name() == TELEMETRY_OUTBOX && entry.file_type()?.is_dir()
             {
@@ -605,10 +605,10 @@ fn run_inner(
         };
         // Preserve every origin/key and exact DOM value, including arbitrary
         // trusted-extension state; no browser evaluator flag activates native code.
-        pm_kernel::profile::ProfileStorage::new(&writer).import_local_storage(
+        gs_kernel::profile::ProfileStorage::new(&writer).import_local_storage(
             &entries
                 .into_iter()
-                .map(|e| pm_kernel::profile::LocalStorageEntry {
+                .map(|e| gs_kernel::profile::LocalStorageEntry {
                     origin: e.origin,
                     key: e.key,
                     value: e.value,
@@ -678,11 +678,11 @@ fn run_inner(
                 let plain = secrets::decrypt_mac(&password, &payload.ciphertext)?;
                 access.put_native(&id, &plain)?;
                 // Persist only the native item's location; plaintext never enters the kernel.
-                pm_kernel::profile::ProfileStorage::new(
-                    &LibraryWriter::open(&native, pm_kernel::persistence::DiskFormat::V1_2, None)
+                gs_kernel::profile::ProfileStorage::new(
+                    &LibraryWriter::open(&native, gs_kernel::persistence::DiskFormat::V1_2, None)
                         .map_err(|e| anyhow::anyhow!("{e:?}"))?,
                 )
-                .register_secret(&pm_kernel::profile::SecretLocator {
+                .register_secret(&gs_kernel::profile::SecretLocator {
                     id: payload.id.clone(),
                     version: blake3::hash(&payload.ciphertext).to_hex().to_string(),
                     service: format!("{} migration secrets", BETA_BUNDLE_ID),
@@ -724,7 +724,7 @@ fn media(
     hook: &mut impl FnMut(Event) -> Result<()>,
 ) -> Result<Pass> {
     let cp: Checkpoint = disk::json(&checkpoint_root.join("checkpoint.json"))?;
-    let disk_records = pm_native_migrate::library_media::read_link_index(
+    let disk_records = gs_native_migrate::library_media::read_link_index(
         &checkpoint_root.join("profile/Media Store"),
         &cp.source.join("Media Store"),
     )?;
@@ -733,7 +733,7 @@ fn media(
     let mut count = 0;
     // One record publication per source record, however many objects it has.
     let total = batches.iter().map(|(_, r)| r.len()).sum::<usize>() + disk_records.len();
-    pm_native_migrate::linked::link_many_with_disk(
+    gs_native_migrate::linked::link_many_with_disk(
         &batches
             .iter()
             .map(|(s, r)| (s, r.as_slice()))
@@ -801,9 +801,9 @@ fn may_lend(path: &Path, wanted: &BTreeSet<String>, stored: &BTreeSet<String>) -
             .custom_flags(libc::O_NONBLOCK)
             .open(path)?;
         ensure!(file.metadata()?.is_file(), "not a regular project file");
-        let container = pm_model::container::read_container(
+        let container = gs_model::container::read_container(
             &file,
-            pm_model::container::ReadOptions {
+            gs_model::container::ReadOptions {
                 verify_media: false,
             },
         )?;
@@ -902,7 +902,7 @@ fn summary(native: &Path, state: &State, pass: &Pass) -> Outcome {
                     })
             });
             if can_lend {
-                pm_kernel::embedded_media::lent(native, &copy.native)
+                gs_kernel::embedded_media::lent(native, &copy.native)
             } else {
                 BTreeSet::new()
             }
@@ -1073,7 +1073,7 @@ fn imported_key(
             value = to_kernel(&serde_json::Value::Array(
                 items
                     .iter()
-                    .map(pm_native_migrate::workspace::migrate)
+                    .map(gs_native_migrate::workspace::migrate)
                     .collect(),
             ))?;
         }
@@ -1221,8 +1221,8 @@ fn extensions(native: &Path, mut ops: Vec<StateOp>) -> Result<()> {
                 continue;
             }
             let enabled = kernel.state().extensions.get(&id).is_none_or(|e| e.enabled);
-            let pm_kernel::profile::ProfileReply::Sources(sources) = kernel
-                .profile(pm_kernel::profile::ProfileCall::ExtensionSources { id: id.clone() })?
+            let gs_kernel::profile::ProfileReply::Sources(sources) = kernel
+                .profile(gs_kernel::profile::ProfileCall::ExtensionSources { id: id.clone() })?
             else {
                 unreachable!()
             };
@@ -1262,7 +1262,7 @@ pub enum SecretRetryOutcome {
 /// It reads fresh encrypted source and retains every old checkpoint/receipt.
 pub fn retry_secret_consent_in_library(
     config: &Config,
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     access: &mut dyn SecretAccess,
     mut hook: impl FnMut(Event) -> Result<()>,
 ) -> Result<SecretRetryOutcome> {
@@ -1310,14 +1310,14 @@ pub fn retry_secret_consent_in_library(
             let id = format!("{}:{version}", payload.id);
             let plain = secrets::decrypt_mac(&password, &payload.ciphertext)?;
             access.put_native(&id, &plain)?;
-            let locator = pm_kernel::profile::SecretLocator {
+            let locator = gs_kernel::profile::SecretLocator {
                 id: payload.id,
                 version,
                 service: format!("{BETA_BUNDLE_ID} migration secrets"),
                 account: blake3::hash(id.as_bytes()).to_hex().to_string(),
             };
             kernel
-                .profile(pm_kernel::profile::ProfileCall::RegisterSecret(locator))
+                .profile(gs_kernel::profile::ProfileCall::RegisterSecret(locator))
                 .wait()
                 .context("native kernel stopped during secret registration")??;
             state.imported_secrets.insert(id);

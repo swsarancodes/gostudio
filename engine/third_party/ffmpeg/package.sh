@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Stages Powermove's FFmpeg build for the desktop app.
+# Stages goStudio's FFmpeg build for the desktop app.
 #
 #   engine/third_party/ffmpeg/package.sh [build-out-dir] [stage-dir]
 #
-# build-out-dir defaults to $PM_FFMPEG_DIR, then build.sh's shared default
-# (~/Library/Caches/powermove-engine/ffmpeg/out). stage-dir defaults to
+# build-out-dir defaults to $GS_FFMPEG_DIR, then build.sh's shared default
+# (~/Library/Caches/gostudio-engine/ffmpeg/out). stage-dir defaults to
 # apps/desktop/vendor/ffmpeg, which electron-builder copies to
 # Contents/Resources/ffmpeg (apps/desktop/electron-builder.yml) and which the
 # app also uses in development (apps/desktop/src/main/ffmpeg-binary.ts).
 #
 # Steps:
 #   1. verify.sh on the build (license, linkage, required components, checksums);
-#      PM_FFMPEG_SKIP_VERIFY=1 skips it
+#      GS_FFMPEG_SKIP_VERIFY=1 skips it
 #   2. stage only what ships: bin/ffmpeg, bin/ffprobe, each dylib once under its
 #      install name (regular files, no symlinks, no headers or pkg-config files),
 #      share/licenses/, manifest.json, and NOTICE.txt (the LGPL notice with the
@@ -29,17 +29,17 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
-SRC="${1:-${PM_FFMPEG_DIR:-$HOME/Library/Caches/powermove-engine/ffmpeg/out}}"
+SRC="${1:-${GS_FFMPEG_DIR:-$HOME/Library/Caches/gostudio-engine/ffmpeg/out}}"
 # The Electron app ships from main, not this branch. Pass the destination
-# explicitly, or set PM_V1_REF to a v1 checkout (default /tmp/pm-ref-v1.2.0).
-DEST="${2:-${PM_V1_REF:-/tmp/pm-ref-v1.2.0}/apps/desktop/vendor/ffmpeg}"
+# explicitly, or set GS_V1_REF to a v1 checkout (default /tmp/gs-ref-v1.2.0).
+DEST="${2:-${GS_V1_REF:-/tmp/gs-ref-v1.2.0}/apps/desktop/vendor/ffmpeg}"
 
 die() { echo "package.sh: $*" >&2; exit 1; }
 [[ -x "$SRC/bin/ffmpeg" && -x "$SRC/bin/ffprobe" && -f "$SRC/manifest.json" ]] \
   || die "no FFmpeg build at $SRC (run engine/third_party/ffmpeg/build.sh, or pass its output directory)"
 SRC="$(cd "$SRC" && pwd)"
 
-if [[ "${PM_FFMPEG_SKIP_VERIFY:-0}" != 1 ]]; then
+if [[ "${GS_FFMPEG_SKIP_VERIFY:-0}" != 1 ]]; then
   log="$(mktemp)"
   if ! "$HERE/verify.sh" "$SRC" >"$log" 2>&1; then
     cat "$log" >&2; rm -f "$log"
@@ -80,14 +80,14 @@ shutil.copy2(os.path.join(src, "manifest.json"), os.path.join(stage, "manifest.j
 shipped = [s for s in manifest["sources"] if s.get("role") == "shipped"]
 ff = next(s for s in shipped if s["name"] == "ffmpeg")
 lines = [
-    f"Powermove uses FFmpeg {ff['version']} (https://ffmpeg.org) under the GNU Lesser General",
+    f"goStudio uses FFmpeg {ff['version']} (https://ffmpeg.org) under the GNU Lesser General",
     "Public License, version 2.1 or later. The FFmpeg libraries in lib/ are dynamically",
     "linked and can be replaced.",
     "",
     f"FFmpeg source: {ff['url']}",
     f"SHA-256: {ff['sha256']}",
     "Build script and configuration:",
-    "https://github.com/iterative-computer/powermove/tree/main/engine/third_party/ffmpeg",
+    "https://github.com/goml/gostudio/tree/main/engine/third_party/ffmpeg",
     "",
     "Components built into these libraries (license texts and patent grants in",
     "share/licenses/):",

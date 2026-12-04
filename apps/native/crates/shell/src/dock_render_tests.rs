@@ -2,7 +2,7 @@
 //! same frame and content mask used when staging an AppKit slot.
 use super::*;
 use gpui::{AppContext, HeadlessAppContext, TouchPhase, size};
-use pm_design::{Accessibility, Scheme};
+use gs_design::{Accessibility, Scheme};
 use std::{cell::Cell, sync::Arc};
 
 const PANELS: [&str; 5] = ["ext.logos", "fxbrowser", "easing", "ext.pixel", "ext.notes"];
@@ -326,7 +326,7 @@ fn dock_render_follows_wheel_and_momentum() {
             if frame == 2 {
                 assert_eq!(effects.y, start.y - 60.);
             }
-            if let Some(dir) = std::env::var_os("PM_DOCK_RENDER_CAPTURE") {
+            if let Some(dir) = std::env::var_os("GS_DOCK_RENDER_CAPTURE") {
                 let dir = std::path::PathBuf::from(dir);
                 std::fs::create_dir_all(&dir).unwrap();
                 let scale = image.width() / 1000;
@@ -357,7 +357,7 @@ impl Render for BodyFadeProbe {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .scroll_edge_fade_y(px(pm_design::DOCK_SCROLL_FADE))
+            .scroll_edge_fade_y(px(gs_design::DOCK_SCROLL_FADE))
             .child(
                 div().w_full().h(px(300.)).child(
                     canvas(
@@ -545,7 +545,7 @@ fn dock_render_bounds_a_tall_extension_body_above_the_status_bar() {
                 let panel = window
                     .update(&mut cx, |editor, _, _| editor.panel_rect(panel_id).unwrap())
                     .unwrap();
-                if let Some(dir) = std::env::var_os("PM_DOCK_RENDER_CAPTURE") {
+                if let Some(dir) = std::env::var_os("GS_DOCK_RENDER_CAPTURE") {
                     let dir = std::path::PathBuf::from(dir);
                     std::fs::create_dir_all(&dir).unwrap();
                     let scale = image.width() / 1000;

@@ -17,9 +17,9 @@ impl Wake for Unpark {
 }
 /// The ticket's result, or `None` if it isn't in by `deadline`.
 pub fn answer<T>(
-    ticket: pm_runtime_v8::Ticket<T>,
+    ticket: gs_runtime_v8::Ticket<T>,
     deadline: Instant,
-) -> Option<pm_runtime_v8::Result<T>> {
+) -> Option<gs_runtime_v8::Result<T>> {
     let waker = Waker::from(Arc::new(Unpark(thread::current())));
     let mut cx = Context::from_waker(&waker);
     let mut ticket = pin!(ticket);

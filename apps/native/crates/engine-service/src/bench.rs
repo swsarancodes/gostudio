@@ -1,7 +1,7 @@
 //! Windowless service scheduling diagnostic. Synthetic ticks, never scanout.
 //!
-//! `pm-engine-service --bench [--hz=60] [--seconds=60]` plays a fixture;
-//! `--project=COPY.pmv [--definitions=FILE] [--width=1920 --height=1080]`
+//! `gs-engine-service --bench [--hz=60] [--seconds=60]` plays a fixture;
+//! `--project=COPY.gsv [--definitions=FILE] [--width=1920 --height=1080]`
 //! plays a real project (a private copy: its embedded media are extracted to
 //! a scratch folder) and then seeks it at random, as the viewer does.
 //! `--from=SECONDS` starts the run there instead of at the start;
@@ -14,15 +14,15 @@
 //! `--drag-first=1` drags it once right after the first frame, cold;
 //! `--fill=DIR` first renders the played range into a disk render cache in
 //! `DIR` (Render Selection's child) and reports its bytes and read cost.
-use pm_engine_service::{EngineService, MediaCatalog, Output, ViewerConfig};
-use pm_protocol::{
+use gs_engine_service::{EngineService, MediaCatalog, Output, ViewerConfig};
+use gs_protocol::{
     clock::TransportCommand,
     common::{PlaybackRate, TickRange, Ticks},
 };
 use serde_json::json;
 use std::time::{Duration, Instant};
 #[cfg(not(feature = "kernel"))]
-use {pm_engine_service::Snapshot, std::sync::Arc};
+use {gs_engine_service::Snapshot, std::sync::Arc};
 
 pub(crate) fn arg(name: &str, default: &str) -> String {
     std::env::args()
@@ -40,7 +40,7 @@ fn skim_events(speed: f64, span: f64) -> usize {
 }
 
 /// Frames of a composition `duration` seconds long at `rate`.
-fn comp_frames(duration: f64, rate: pm_time::Rate) -> i64 {
+fn comp_frames(duration: f64, rate: gs_time::Rate) -> i64 {
     (duration * rate.to_f64()).floor() as i64
 }
 
@@ -60,7 +60,7 @@ struct Tally {
     gpu_bad: u64,
 }
 impl Tally {
-    fn add(&mut self, f: &pm_engine_service::FrameReport, requested: f64) {
+    fn add(&mut self, f: &gs_engine_service::FrameReport, requested: f64) {
         self.frames += 1;
         self.stand_ins += u64::from(f.stand_ins);
         self.reduced += u64::from(f.scale + 1e-9 < requested);
@@ -79,17 +79,17 @@ static OPEN_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 /// The fixture or the project copy named by `--project`, with its media.
 #[cfg(feature = "kernel")]
 pub(crate) fn scene() -> anyhow::Result<(
-    pm_engine_service::Snapshot,
+    gs_engine_service::Snapshot,
     MediaCatalog,
     f64,
-    pm_time::Rate,
-    Option<pm_kernel::DocumentStore>,
+    gs_time::Rate,
+    Option<gs_kernel::DocumentStore>,
 )> {
     let fixture = arg("fixture", "");
     if !fixture.is_empty() {
         let dir = std::path::Path::new(&fixture);
-        let store = pm_kernel::DocumentStore::open(pm_kernel::open_project(
-            &dir.join("project.pmv"),
+        let store = gs_kernel::DocumentStore::open(gs_kernel::open_project(
+            &dir.join("project.gsv"),
             Default::default(),
         )?);
         let snapshot = store.snapshot();
@@ -99,23 +99,23 @@ pub(crate) fn scene() -> anyhow::Result<(
         for (id, path) in paths {
             media.originals.insert(id, dir.join(path));
         }
-        return Ok((snapshot, media, 20., pm_time::Rate::FPS_30, Some(store)));
+        return Ok((snapshot, media, 20., gs_time::Rate::FPS_30, Some(store)));
     }
     let project = arg("project", "");
     if project.is_empty() {
-        let value = pm_model::json::parse(include_str!("../tests/fixtures/shapes.json"))?;
-        let snapshot = pm_kernel::document::DocumentStore::new_untitled(value).snapshot();
+        let value = gs_model::json::parse(include_str!("../tests/fixtures/shapes.json"))?;
+        let snapshot = gs_kernel::document::DocumentStore::new_untitled(value).snapshot();
         return Ok((
             snapshot,
             MediaCatalog::default(),
             2.,
-            pm_time::Rate::FPS_30,
+            gs_time::Rate::FPS_30,
             None,
         ));
     }
     let opening = Instant::now();
-    let opened = pm_kernel::open_project(std::path::Path::new(&project), Default::default())?;
-    let store = pm_kernel::document::DocumentStore::open(opened);
+    let opened = gs_kernel::open_project(std::path::Path::new(&project), Default::default())?;
+    let store = gs_kernel::document::DocumentStore::open(opened);
     OPEN_US.store(
         opening.elapsed().as_micros() as u64,
         std::sync::atomic::Ordering::Relaxed,
@@ -135,27 +135,27 @@ pub(crate) fn scene() -> anyhow::Result<(
     // Kernel snapshots can keep the open composition at the root. Resolve
     // it exactly as the renderer does; indexing only comps[compId] silently
     // reduced such projects to a one-second benchmark loop.
-    let c = pm_eval::Comp::resolve(&snapshot.document, &comp)
+    let c = gs_eval::Comp::resolve(&snapshot.document, &comp)
         .map_err(|_| anyhow::anyhow!("composition unavailable"))?;
-    let duration = pm_eval::node::number(c.member("dur"))
+    let duration = gs_eval::node::number(c.member("dur"))
         .filter(|d| *d > 0.)
         .unwrap_or(1.);
-    let rate = c.rate().map(|r| r.rate).unwrap_or(pm_time::Rate::FPS_30);
+    let rate = c.rate().map(|r| r.rate).unwrap_or(gs_time::Rate::FPS_30);
     Ok((snapshot, media, duration, rate, Some(store)))
 }
 
 #[cfg(not(feature = "kernel"))]
-pub(crate) fn scene() -> anyhow::Result<(Snapshot, MediaCatalog, f64, pm_time::Rate, Option<()>)> {
+pub(crate) fn scene() -> anyhow::Result<(Snapshot, MediaCatalog, f64, gs_time::Rate, Option<()>)> {
     anyhow::ensure!(
         arg("project", "").is_empty() && arg("fixture", "").is_empty(),
         "project and corpus benchmarks require the kernel feature"
     );
-    let value = pm_model::json::parse(include_str!("../tests/fixtures/shapes.json"))?;
+    let value = gs_model::json::parse(include_str!("../tests/fixtures/shapes.json"))?;
     let snapshot = Snapshot {
         doc_id: 1,
         revision: 1,
-        document: Arc::new(pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(value)),
+        document: Arc::new(gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(value)),
             1,
         )),
     };
@@ -163,14 +163,14 @@ pub(crate) fn scene() -> anyhow::Result<(Snapshot, MediaCatalog, f64, pm_time::R
         snapshot,
         MediaCatalog::default(),
         2.,
-        pm_time::Rate::FPS_30,
+        gs_time::Rate::FPS_30,
         None,
     ))
 }
 
 /// Where the bench extracts a project's embedded media for one run.
 fn scratch_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("pm-engine-bench-{}", std::process::id()))
+    std::env::temp_dir().join(format!("gs-engine-bench-{}", std::process::id()))
 }
 
 /// Removes the run's extracted media however the run ends.
@@ -184,18 +184,18 @@ impl Drop for Scratch {
 /// Benchmark-only: decode counters and cache usage at each phase start.
 static DIAG: std::sync::Mutex<Vec<serde_json::Value>> = std::sync::Mutex::new(Vec::new());
 fn diag_mark(phase: &str, service: &EngineService) {
-    let counters: serde_json::Map<String, serde_json::Value> = pm_media::decode::diag::snapshot()
+    let counters: serde_json::Map<String, serde_json::Value> = gs_media::decode::diag::snapshot()
         .into_iter()
         .map(|(k, v)| (k.to_owned(), json!(v)))
         .collect();
     let usage = serde_json::to_value(service.memory_usage()).unwrap_or_default();
     let lease = json!({
-        "budget": pm_memory::budget(),
-        "clients": pm_memory::clients()
+        "budget": gs_memory::budget(),
+        "clients": gs_memory::clients()
             .into_iter()
             .map(|(weight, grant, reported)| json!({"weight":weight,"grant":grant,"reported":reported}))
             .collect::<Vec<_>>(),
-        "reported": serde_json::to_value(pm_memory::usage()).unwrap_or_default(),
+        "reported": serde_json::to_value(gs_memory::usage()).unwrap_or_default(),
     });
     DIAG.lock()
         .unwrap()
@@ -209,9 +209,9 @@ fn diag_mark(phase: &str, service: &EngineService) {
 /// position took to appear.
 #[allow(clippy::too_many_arguments)]
 fn drag_pass(
-    viewer: &pm_engine_service::Viewer,
-    font_service: &mut pm_text::host::FontService,
-    fonts: &pm_text::host::FontBroker,
+    viewer: &gs_engine_service::Viewer,
+    font_service: &mut gs_text::host::FontService,
+    fonts: &gs_text::host::FontBroker,
     scrub_from: i64,
     frame: i64,
     span: i64,
@@ -221,7 +221,7 @@ fn drag_pass(
     hz: f64,
 ) -> anyhow::Result<serde_json::Value> {
     let stale_before = viewer.status().stale_rejections;
-    let window_start = pm_engine_service::trace::now();
+    let window_start = gs_engine_service::trace::now();
     let started = Instant::now();
     let mut asked: std::collections::HashMap<i64, Instant> = Default::default();
     let mut shown: Vec<(f64, i64, bool)> = Vec::new();
@@ -231,7 +231,7 @@ fn drag_pass(
     let mut last_seq = None;
     let mut next_event = started;
     while started.elapsed().as_secs_f64() < total + 0.5 {
-        pm_text::host::serve(font_service, fonts.take_asks());
+        gs_text::host::serve(font_service, fonts.take_asks());
         let now = Instant::now();
         if now >= next_event && started.elapsed().as_secs_f64() < total {
             let k = ((started.elapsed().as_secs_f64() * fps) as i64).min(span);
@@ -243,7 +243,7 @@ fn drag_pass(
             calls.push(call.elapsed().as_secs_f64() * 1000.);
             next_event = now + Duration::from_millis(4);
         }
-        viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+        viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
         if let Some(f) = viewer.status().frame
             && f.completion_host_seconds.is_some()
             && last_seq != Some((f.stamp.sequence, f.time.get()))
@@ -276,16 +276,16 @@ fn drag_pass(
         "position_to_picture_ms":{"n":lat.len(),"p50":percentile(&lat,0.5),"p95":percentile(&lat,0.95)},
         "longest_gap_ms":gaps.last(),
         "scrub_call_ms":{"p50":percentile(&calls,0.5),"p99":percentile(&calls,0.99),"max":calls.last()},
-        "trace_window":[window_start, pm_engine_service::trace::now()]}))
+        "trace_window":[window_start, gs_engine_service::trace::now()]}))
 }
 
 /// Closes the font broker when the bench returns, before the engine service
 /// is dropped, as the app does when it quits (`broker.close()`). This thread
 /// stops answering font asks once its loops end, and a render still asking
 /// then (a look-ahead plan meeting a face for the first time) would hold
-/// `EngineService::drop`'s join for `pm_text::host::ASK_TIMEOUT`: the 60 s
+/// `EngineService::drop`'s join for `gs_text::host::ASK_TIMEOUT`: the 60 s
 /// a warmup run's last "ahead" pass waited. Closed, its ask fails at once.
-struct CloseFonts(pm_text::host::FontBroker);
+struct CloseFonts(gs_text::host::FontBroker);
 
 impl Drop for CloseFonts {
     fn drop(&mut self) {
@@ -311,13 +311,13 @@ pub fn run() -> anyhow::Result<()> {
         media.originals.extend(paths);
     }
     // The font registry answers on this thread, as the app's main thread does.
-    let mut font_service = pm_text::host::FontService::new().map_err(anyhow::Error::msg)?;
-    let fonts = pm_text::host::FontBroker::new();
+    let mut font_service = gs_text::host::FontService::new().map_err(anyhow::Error::msg)?;
+    let fonts = gs_text::host::FontBroker::new();
     fonts.set_wake(std::sync::Arc::new(|| {}));
     fonts.set_generation(font_service.generation());
     let service = EngineService::start_with_fonts(
-        pm_gpu::Gpu::new("service-offscreen-diagnostic")?,
-        pm_render::text::host::RenderFonts::new(fonts.clone()),
+        gs_gpu::Gpu::new("service-offscreen-diagnostic")?,
+        gs_render::text::host::RenderFonts::new(fonts.clone()),
         None,
     )?;
     // Dropped before `service` (declared after it), on every return.
@@ -342,10 +342,10 @@ pub fn run() -> anyhow::Result<()> {
     })?;
     let definitions = arg("definitions", "");
     if !definitions.is_empty() {
-        let set: pm_protocol::definitions::DefinitionSetSnapshot =
+        let set: gs_protocol::definitions::DefinitionSetSnapshot =
             serde_json::from_slice(&std::fs::read(&definitions)?)?;
         viewer.resources(std::sync::Arc::new(
-            pm_engine_service::resources::ResourceSnapshot {
+            gs_engine_service::resources::ResourceSnapshot {
                 generation: 1,
                 definitions: set.definitions,
                 ..Default::default()
@@ -356,17 +356,17 @@ pub fn run() -> anyhow::Result<()> {
     // so two builds compare the same frames under different machine load.
     viewer.adapt_drags(true)?;
     viewer.quality(match arg("quality", "auto").as_str() {
-        "full" => pm_engine_service::policy::Quality::Full,
-        "half" => pm_engine_service::policy::Quality::Half,
-        "quarter" => pm_engine_service::policy::Quality::Quarter,
-        _ => pm_engine_service::policy::Quality::Auto,
+        "full" => gs_engine_service::policy::Quality::Full,
+        "half" => gs_engine_service::policy::Quality::Half,
+        "quarter" => gs_engine_service::policy::Quality::Quarter,
+        _ => gs_engine_service::policy::Quality::Auto,
     })?;
     // A frame drawn before playing settles fonts, definitions and media.
     let settle = Instant::now();
     viewer.scrub(Ticks::ZERO)?;
     while viewer.status().frame.is_none() && settle.elapsed() < Duration::from_secs(120) {
-        pm_text::host::serve(&mut font_service, fonts.take_asks());
-        viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+        gs_text::host::serve(&mut font_service, fonts.take_asks());
+        viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
         std::thread::sleep(Duration::from_millis(2));
     }
     let first_frame_s = settle.elapsed().as_secs_f64();
@@ -381,10 +381,10 @@ pub fn run() -> anyhow::Result<()> {
     let drag_first = if arg("drag-first", "0") == "1" {
         let frame = rate
             .exact_frame_ticks()
-            .unwrap_or(pm_protocol::common::TICKS_PER_SECOND / 30);
+            .unwrap_or(gs_protocol::common::TICKS_PER_SECOND / 30);
         let fps: f64 = arg("drag-fps", "120").parse()?;
         let span = ((2. * fps) as i64).min(comp_frames(duration, rate).max(1) - 1);
-        let scrub_from = (from * pm_protocol::common::TICKS_PER_SECOND as f64) as i64 / frame * frame;
+        let scrub_from = (from * gs_protocol::common::TICKS_PER_SECOND as f64) as i64 / frame * frame;
         diag_mark("drag_first", &service);
         println!("PHASE drag_first");
         drag_pass(&viewer, &mut font_service, &fonts, scrub_from, frame, span, fps, 2., false, hz)?
@@ -430,13 +430,13 @@ pub fn run() -> anyhow::Result<()> {
     let mut costs = Vec::new();
     let (mut failures, mut stand_ins, mut lowest_quality) = (0, 0, 1f64);
     while started.elapsed().as_secs_f64() < seconds + 1. {
-        pm_text::host::serve(&mut font_service, fonts.take_asks());
+        gs_text::host::serve(&mut font_service, fonts.take_asks());
         let now = Instant::now();
         if now >= next {
             let behind = now.duration_since(next).as_secs_f64();
             late_ticks += u64::from(behind > 1. / hz);
             missed_ticks += (behind * hz).floor() as u64;
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             next = now + Duration::from_secs_f64(1. / hz);
         }
         let status = viewer.status();
@@ -492,17 +492,17 @@ pub fn run() -> anyhow::Result<()> {
     let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
     let frame = rate
         .exact_frame_ticks()
-        .unwrap_or(pm_protocol::common::TICKS_PER_SECOND / 30);
+        .unwrap_or(gs_protocol::common::TICKS_PER_SECOND / 30);
     for _ in 0..if arg("project", "").is_empty() { 0 } else { 30 } {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         let t = duration * ((seed >> 33) as f64 / (1u64 << 31) as f64);
-        let raw = (t * pm_protocol::common::TICKS_PER_SECOND as f64) as i64;
+        let raw = (t * gs_protocol::common::TICKS_PER_SECOND as f64) as i64;
         let at = Ticks::new(raw / frame * frame)?;
         let input = Instant::now();
         viewer.scrub(at)?;
         loop {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             let status = viewer.status();
             if status
                 .frame
@@ -541,8 +541,8 @@ pub fn run() -> anyhow::Result<()> {
             let input = Instant::now();
             viewer.scrub(at)?;
             loop {
-                pm_text::host::serve(&mut font_service, fonts.take_asks());
-                viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+                gs_text::host::serve(&mut font_service, fonts.take_asks());
+                viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
                 let status = viewer.status();
                 if status
                     .frame
@@ -569,7 +569,7 @@ pub fn run() -> anyhow::Result<()> {
         out.sort_by(f64::total_cmp);
         Ok(out)
     };
-    let scrub_from = (from * pm_protocol::common::TICKS_PER_SECOND as f64) as i64 / frame * frame;
+    let scrub_from = (from * gs_protocol::common::TICKS_PER_SECOND as f64) as i64 / frame * frame;
     let frames = (2. * rate.to_f64()).round() as i64;
     diag_mark("scrub_forward", &service);
     println!("PHASE scrub_forward");
@@ -585,8 +585,8 @@ pub fn run() -> anyhow::Result<()> {
     let last = Ticks::new(scrub_from + 3 * frame)?;
     let stopped = Instant::now();
     let settle_ms = loop {
-        pm_text::host::serve(&mut font_service, fonts.take_asks());
-        viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+        gs_text::host::serve(&mut font_service, fonts.take_asks());
+        viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
         let status = viewer.status();
         if status.effective_quality == requested
             && status
@@ -607,8 +607,8 @@ pub fn run() -> anyhow::Result<()> {
     let settle_report = {
         let waited = Instant::now();
         loop {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             let status = viewer.status();
             let f = status.frame.clone();
             let exact = f.as_ref().is_some_and(|f| {
@@ -639,7 +639,7 @@ pub fn run() -> anyhow::Result<()> {
     let mut skim_counts = Vec::new();
     let mut skim_pass = |forward: bool| -> anyhow::Result<Vec<f64>> {
         let events = skim_events(skim_speed, SKIM_SPAN_SECONDS);
-        let span = (SKIM_SPAN_SECONDS * pm_protocol::common::TICKS_PER_SECOND as f64) as i64;
+        let span = (SKIM_SPAN_SECONDS * gs_protocol::common::TICKS_PER_SECOND as f64) as i64;
         let mut asked: std::collections::HashMap<i64, f64> = Default::default();
         let mut out = Vec::new();
         let mut delivered = std::collections::HashSet::new();
@@ -667,8 +667,8 @@ pub fn run() -> anyhow::Result<()> {
         for i in 0..=events {
             let due = started + Duration::from_secs_f64(i as f64 / 60.);
             while Instant::now() < due {
-                pm_text::host::serve(&mut font_service, fonts.take_asks());
-                viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+                gs_text::host::serve(&mut font_service, fonts.take_asks());
+                viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
                 collect(&mut out, &asked, &mut seen);
                 std::thread::sleep(Duration::from_micros(200));
             }
@@ -680,14 +680,14 @@ pub fn run() -> anyhow::Result<()> {
                 scrub_from + span - offset
             };
             let at = Ticks::new(t.max(0) / frame * frame)?;
-            let input = pm_engine_service::trace::now();
+            let input = gs_engine_service::trace::now();
             asked.entry(at.get()).or_insert(input);
             viewer.skim(Some(at), input)?;
         }
         let rest = Instant::now();
         while rest.elapsed() < Duration::from_millis(400) {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             collect(&mut out, &asked, &mut seen);
             std::thread::sleep(Duration::from_micros(200));
         }
@@ -701,7 +701,7 @@ pub fn run() -> anyhow::Result<()> {
     diag_mark("skim_back", &service);
     println!("PHASE skim_back");
     let skim_back = skim_pass(false)?;
-    viewer.skim(None, pm_engine_service::trace::now())?;
+    viewer.skim(None, gs_engine_service::trace::now())?;
     // Gate: pixel-exact check. At the settle frame and the first random-seek
     // positions the viewer is asked for a capture, which the engine delivers
     // only from an exact frame (paused, full resolution, no stand-in). The
@@ -733,8 +733,8 @@ pub fn run() -> anyhow::Result<()> {
         println!("PHASE drag_after");
         let rest = Instant::now();
         while rest.elapsed() < Duration::from_secs(3) {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             std::thread::sleep(Duration::from_millis(5));
         }
         diag_mark("drag_after3s", &service);
@@ -760,8 +760,8 @@ pub fn run() -> anyhow::Result<()> {
         viewer.scrub(at)?;
         let mut asked = false;
         let item = loop {
-            pm_text::host::serve(&mut font_service, fonts.take_asks());
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+            gs_text::host::serve(&mut font_service, fonts.take_asks());
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
             let status = viewer.status();
             if let Some(f) = status.frame.as_ref().filter(|f| f.time == at) {
                 if let Some(px) = &f.pixels {
@@ -812,8 +812,8 @@ pub fn run() -> anyhow::Result<()> {
     println!("PHASE idle");
     let idling = Instant::now();
     while idling.elapsed() < Duration::from_secs(4) {
-        pm_text::host::serve(&mut font_service, fonts.take_asks());
-        viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+        gs_text::host::serve(&mut font_service, fonts.take_asks());
+        viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
         std::thread::sleep(Duration::from_millis(16));
     }
     diag_mark("end", &service);
@@ -851,10 +851,10 @@ pub fn run() -> anyhow::Result<()> {
 /// child, as Render Selection does, then times reading its frames back.
 #[allow(clippy::too_many_arguments)]
 fn fill_range(
-    viewer: &pm_engine_service::Viewer,
+    viewer: &gs_engine_service::Viewer,
     service: &EngineService,
-    font_service: &mut pm_text::host::FontService,
-    fonts: &pm_text::host::FontBroker,
+    font_service: &mut gs_text::host::FontService,
+    fonts: &gs_text::host::FontBroker,
     dir: &str,
     start: Ticks,
     end: Ticks,
@@ -863,7 +863,7 @@ fn fill_range(
     let disk = service.render_cache();
     std::fs::create_dir_all(dir)?;
     disk.set_storage(Some((dir.into(), 64 << 30)))?;
-    let seconds = |t: Ticks| t.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+    let seconds = |t: Ticks| t.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
     let exe = std::env::current_exe()?;
     let wait = Instant::now();
     // The viewer observes its state when it draws (a frame at `end`, then
@@ -871,8 +871,8 @@ fn fill_range(
     viewer.scrub(end)?;
     viewer.scrub(start)?;
     let queued = loop {
-        pm_text::host::serve(font_service, fonts.take_asks());
-        viewer.display_tick(pm_engine_service::trace::now() + 1. / hz, 1. / hz)?;
+        gs_text::host::serve(font_service, fonts.take_asks());
+        viewer.display_tick(gs_engine_service::trace::now() + 1. / hz, 1. / hz)?;
         // No window publication: the bench's overrides (none) need no pin.
         match disk.start_fill(
             seconds(start),
@@ -893,7 +893,7 @@ fn fill_range(
     };
     let filling = Instant::now();
     loop {
-        pm_text::host::serve(font_service, fonts.take_asks());
+        gs_text::host::serve(font_service, fonts.take_asks());
         let bars = disk.bars();
         if !bars.running && (bars.done >= queued || bars.error.is_some()) {
             anyhow::ensure!(bars.error.is_none(), "{:?}", bars.error);
@@ -916,7 +916,7 @@ fn fill_range(
         let word = |at: usize| u32::from_le_bytes(payload[at..at + 4].try_into().unwrap());
         (width, height) = (word(4), word(8));
         let _ = blake3::hash(payload);
-        let frame = pm_engine_service::frame_codec::decode(payload, width, height)
+        let frame = gs_engine_service::frame_codec::decode(payload, width, height)
             .ok_or_else(|| anyhow::anyhow!("a frame does not decode"))?;
         reads.push(t.elapsed().as_secs_f64() * 1000.);
         // Half-float RGBA, as the viewer uploads it: 8 bytes a pixel.

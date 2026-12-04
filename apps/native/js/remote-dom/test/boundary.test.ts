@@ -59,11 +59,11 @@ test('real JS mutation and page-feedback JSON roundtrip through the Rust admissi
   const batch = h.batches[0],
     feedback = h.messages.filter((message) => message.kind !== 'event');
   const child = Bun.spawnSync(
-    process.env.PM_REMOTE_DOM_WIRE_BIN
-      ? [process.env.PM_REMOTE_DOM_WIRE_BIN]
+    process.env.GS_REMOTE_DOM_WIRE_BIN
+      ? [process.env.GS_REMOTE_DOM_WIRE_BIN]
       : [
           'flock',
-          '/tmp/pm-build.lock',
+          '/tmp/gs-build.lock',
           'cargo',
           'run',
           '--quiet',

@@ -12,8 +12,8 @@ use objc2::{
 };
 use objc2_app_kit::{NSAccessibility, NSFont, NSMenuItem, NSPopUpButton};
 use objc2_foundation::{NSObject, NSObjectProtocol, NSRect, NSString};
-use pm_engine_service::studio::{Axis, Pane as EnginePane, Preview, ViewCamera};
-use pm_scene3d::navigation::Vec3;
+use gs_engine_service::studio::{Axis, Pane as EnginePane, Preview, ViewCamera};
+use gs_scene3d::navigation::Vec3;
 
 #[derive(Default)]
 pub(crate) struct PaneScenes {
@@ -38,7 +38,7 @@ impl PaneScenes {
 #[derive(Clone)]
 struct PaneScene {
     bounds: [Vec3; 2],
-    flat: pm_kernel::Snapshot,
+    flat: gs_kernel::Snapshot,
 }
 
 /// What a pane looks through: the shot, or a flat view along an axis.
@@ -151,12 +151,12 @@ fn title(button: &NSPopUpButton, look: Look, tier: Preview) {
 
 const EMPTY_BOUNDS: [Vec3; 2] = [[-1.; 3], [1.; 3]];
 
-fn scene_bounds(scene: &pm_panel_studio3d::viewport::Scene) -> [Vec3; 2] {
+fn scene_bounds(scene: &gs_panel_studio3d::viewport::Scene) -> [Vec3; 2] {
     let mut lo: Vec3 = [f64::MAX; 3];
     let mut hi: Vec3 = [f64::MIN; 3];
     for item in &scene.items {
         // Skies, terrains and lights don't set the frame.
-        if item.role != pm_scene3d::schema::Role::Object {
+        if item.role != gs_scene3d::schema::Role::Object {
             continue;
         }
         for a in 0..3 {
@@ -200,7 +200,7 @@ impl Controller {
         // Only walk the macOS menu bar when one of the 5 values actually changes
         // (avoids 120 Hz NSMenu traversal on the main thread during playback).
         let ui = |key: &str, default: &'static str| {
-            p.ui_state.viewer.get(key).and_then(pm_model::Value::as_str).unwrap_or(default)
+            p.ui_state.viewer.get(key).and_then(gs_model::Value::as_str).unwrap_or(default)
         };
         let views = ui("studioViews", "1");
         let current = [
@@ -225,7 +225,7 @@ impl Controller {
             }
         });
         if changed {
-            pm_shell::check_view3d(&|group, value| {
+            gs_shell::check_view3d(&|group, value| {
                 current.iter().any(|(g, v)| *g == group && *v == value)
             });
         }
@@ -300,7 +300,7 @@ impl Controller {
             if let Some(tile) = tiles.get(i + 1) {
                 // The tile in the viewer's ground; the picture inset and
                 // fitted in it, as the main viewer frames its composition.
-                let t = pm_shell::layout::Rect {
+                let t = gs_shell::layout::Rect {
                     x: tile.x + inset,
                     y: tile.y + inset,
                     w: (tile.w - inset * 2.).max(1.),
@@ -328,7 +328,7 @@ impl Controller {
             }
             if pane.document.as_deref() != Some(document.as_str()) {
                 // A new document or composition: a new viewer for it.
-                let viewer = self.engine.viewer(pm_engine_service::ViewerConfig {
+                let viewer = self.engine.viewer(gs_engine_service::ViewerConfig {
                     snapshot: if pane.look == Look::Shot {
                         p.snapshot.clone()
                     } else {
@@ -339,7 +339,7 @@ impl Controller {
                     output: pane.popout.initial_output(),
                     layer: Some(pane.popout.layer.clone()),
                     rate: self.rate,
-                    end: Some((crate::session::composition_duration(&p) * pm_protocol::common::TICKS_PER_SECOND as f64) as i64),
+                    end: Some((crate::session::composition_duration(&p) * gs_protocol::common::TICKS_PER_SECOND as f64) as i64),
                     audio: false,
                 });
                 match viewer {
@@ -378,7 +378,7 @@ impl Controller {
     }
     fn cached_studio_scene(
         &mut self,
-        published: &std::sync::Arc<pm_kernel::Published>,
+        published: &std::sync::Arc<gs_kernel::Published>,
         requested: usize,
         cx: &mut Context<Self>,
     ) -> Option<PaneScene> {
@@ -399,7 +399,7 @@ impl Controller {
                 let scene = cx
                     .background_executor()
                     .spawn(async move {
-                        let scene = pm_panel_studio3d::viewport::scene(&published, 0.)
+                        let scene = gs_panel_studio3d::viewport::scene(&published, 0.)
                             .ok()
                             .filter(|scene| !scene.items.is_empty())?;
                         Some(PaneScene {
@@ -432,7 +432,7 @@ impl Controller {
 
     /// Shot panes take the full document immediately. Flat panes take their
     /// filtered snapshot with the matching bounds from the scene worker.
-    pub(crate) fn publish_studio_panes(&self, p: &pm_kernel::Published) {
+    pub(crate) fn publish_studio_panes(&self, p: &gs_kernel::Published) {
         for pane in self
             .studio_panes
             .iter()
@@ -444,8 +444,8 @@ impl Controller {
         }
     }
     /// The panes mirror the editor's transport, as the popout does.
-    pub(crate) fn sync_studio_pane_clock(&mut self, clock: &pm_protocol::clock::ClockSample) {
-        use pm_protocol::clock::{SeekMode, TransportCommand, TransportState};
+    pub(crate) fn sync_studio_pane_clock(&mut self, clock: &gs_protocol::clock::ClockSample) {
+        use gs_protocol::clock::{SeekMode, TransportCommand, TransportState};
         let playing = clock.state != TransportState::Stopped && clock.rate.num != 0;
         let time = clock.media_time.get();
         let want = (playing, if playing { 0 } else { time });
@@ -529,7 +529,7 @@ impl Controller {
                         frame.stamp,
                         frame.time,
                         uv.map(|v| v as f32),
-                        pm_engine_service::SurfaceQueryKind::Click,
+                        gs_engine_service::SurfaceQueryKind::Click,
                     )
                 {
                     cx.spawn(async move |this, cx| {
@@ -537,7 +537,7 @@ impl Controller {
                             let ids = reply.hit.map(|h| vec![h.layer]).unwrap_or_default();
                             let _ = this.update(cx, |v, cx| {
                                 v.call(
-                                    pm_kernel::SelectionCall::Layers { ids, add: false }
+                                    gs_kernel::SelectionCall::Layers { ids, add: false }
                                         .user()
                                         .into(),
                                     cx,
@@ -609,8 +609,8 @@ impl Controller {
 /// layers off, as After Effects shows 2D layers only through the shot. A
 /// layer or group a 3D layer wears as a material stays, so the material
 /// still shows; groups stay so 3D layers inside them do.
-pub(crate) fn flat_view_snapshot(p: &pm_kernel::Published) -> pm_kernel::document::Snapshot {
-    use pm_model::{PathPart, Patch};
+pub(crate) fn flat_view_snapshot(p: &gs_kernel::Published) -> gs_kernel::document::Snapshot {
+    use gs_model::{PathPart, Patch};
     let snapshot = p.snapshot.clone();
     let Some(root) = snapshot.root() else {
         return snapshot;
@@ -633,7 +633,7 @@ pub(crate) fn flat_view_snapshot(p: &pm_kernel::Published) -> pm_kernel::documen
     let Some(layers) = root.lookup(&path).map(|n| n.to_value()) else {
         return snapshot;
     };
-    let Ok(layers) = pm_scene3d::from_model(&layers) else {
+    let Ok(layers) = gs_scene3d::from_model(&layers) else {
         return snapshot;
     };
     let Some(layers) = layers.as_array() else {
@@ -647,7 +647,7 @@ pub(crate) fn flat_view_snapshot(p: &pm_kernel::Published) -> pm_kernel::documen
         .collect();
     let up = |id: &str| by_id.get(id).and_then(|layer| layer["group"].as_str());
     let is_3d = |l: &serde_json::Value| {
-        pm_scene3d::schema::role(l).is_some() || pm_scene3d::extrusion::enabled(l)
+        gs_scene3d::schema::role(l).is_some() || gs_scene3d::extrusion::enabled(l)
     };
     // Groups holding 3D layers stay on, so those layers do.
     let mut holds_3d: std::collections::HashSet<&str> = Default::default();
@@ -690,7 +690,7 @@ pub(crate) fn flat_view_snapshot(p: &pm_kernel::Published) -> pm_kernel::documen
             let mut at = path.clone();
             at.push(PathPart::Index(i as f64));
             at.push(PathPart::Key("on".into()));
-            patches.push(Patch::set(at, pm_model::Value::Bool(false)));
+            patches.push(Patch::set(at, gs_model::Value::Bool(false)));
         }
     }
     if patches.is_empty() {
@@ -700,7 +700,7 @@ pub(crate) fn flat_view_snapshot(p: &pm_kernel::Published) -> pm_kernel::documen
     if document.apply(&patches).is_err() {
         return snapshot;
     }
-    pm_kernel::document::Snapshot {
+    gs_kernel::document::Snapshot {
         document: std::sync::Arc::new(document),
         ..snapshot
     }

@@ -1,16 +1,16 @@
 use crate::snap::{Anchor, DirectionalSnap, Edge, Target};
 use crate::{GraphDisplay, GraphMode, PropertyFacts, TimelineIndex, TimelineMode, TimelineModel};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     comps::CompPatch,
     keyframes::{CopiedKey, EaseSide, EaseSpec, HandleValue, TemporalEase},
     layers::{LayerPatch, ParentChange},
     properties::SetProperty,
 };
-use pm_kernel::{
+use gs_kernel::{
     Call, Command, CompCommand, HistoryCall, KeyframeCommand, LayerCommand, MarkerCommand,
     PropertyCommand, SelectionCall, TimingCommand, WriteBody, new_id,
 };
-use pm_model::Value;
+use gs_model::Value;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -100,7 +100,7 @@ pub struct Plan {
     pub calls: Vec<Call>,
     pub effects: Vec<HostEffect>,
     pub expected_document: Option<u64>,
-    pub required_origin: Option<pm_kernel::Origin>,
+    pub required_origin: Option<gs_kernel::Origin>,
 }
 impl Plan {
     pub fn edit(commands: Vec<Command>, revision: u64) -> Self {
@@ -878,7 +878,7 @@ impl TimelineModel {
     /// The named ease each key has (`None`: hold, custom or flat), read as
     /// the kernel names what Set Easing wrote.
     fn key_presets(&self, keys: &[String]) -> Vec<Option<&'static str>> {
-        let mut tracks: std::collections::HashMap<(String, String), Vec<pm_model::Value>> =
+        let mut tracks: std::collections::HashMap<(String, String), Vec<gs_model::Value>> =
             std::collections::HashMap::new();
         keys.iter()
             .map(|id| {
@@ -887,7 +887,7 @@ impl TimelineModel {
                 let stored = tracks
                     .entry((layer.id.clone(), channel.path.clone()))
                     .or_insert_with(|| channel.keys.iter().map(|k| k.stored.to_value()).collect());
-                pm_kernel::commands::keyframes::ease_preset(stored, at)
+                gs_kernel::commands::keyframes::ease_preset(stored, at)
             })
             .collect()
     }
@@ -1226,10 +1226,10 @@ impl Draft {
 #[derive(Clone, Debug)]
 pub enum DragKind {
     /// Scoped pro-media edits use the same actor replacement gesture lifecycle.
-    ProEdit(pm_kernel::commands::pro_edit::ProEditCommand),
+    ProEdit(gs_kernel::commands::pro_edit::ProEditCommand),
     /// The Ripple, Rolling and Slide tools in Layers mode: the layer-level
     /// edits the keys run, with the edge time (or slide) following the drag.
-    Timing(pm_kernel::TimingCommand),
+    Timing(gs_kernel::TimingCommand),
     Layers {
         ids: Vec<String>,
     },
@@ -1384,7 +1384,7 @@ fn key_eases(index: &TimelineIndex, ids: &[String]) -> Vec<(String, EaseSide, Te
             continue;
         };
         let stored: Vec<_> = channel.keys.iter().map(|k| k.stored.to_value()).collect();
-        let points = pm_kernel::commands::keyframes::handle_points(&stored);
+        let points = gs_kernel::commands::keyframes::handle_points(&stored);
         let key = &channel.keys[i];
         let Some(value) = key.value.as_f64() else {
             continue;
@@ -1422,7 +1422,7 @@ impl Drag {
     /// which goes ahead of each step of a pro edit.
     pub fn pin_command(&self) -> Option<Command> {
         self.lanes.as_ref().map(|lanes| {
-            pm_kernel::TimingCommand::PinTracks {
+            gs_kernel::TimingCommand::PinTracks {
                 lanes: lanes.clone(),
             }
             .into()
@@ -1434,7 +1434,7 @@ impl Drag {
         let mut skipped_locked = 0;
         match &mut kind {
             DragKind::ProEdit(command) => {
-                use pm_kernel::commands::pro_edit::ProEditCommand as Pro;
+                use gs_kernel::commands::pro_edit::ProEditCommand as Pro;
                 if !matches!(
                     command,
                     Pro::Move { .. }
@@ -1448,7 +1448,7 @@ impl Drag {
                 }
             }
             DragKind::Timing(command) => {
-                use pm_kernel::TimingCommand as T;
+                use gs_kernel::TimingCommand as T;
                 if !matches!(
                     command,
                     T::RippleTrim { .. } | T::Roll { .. } | T::Slide { .. }
@@ -1822,7 +1822,7 @@ impl Drag {
         let many = |n: usize, one: &str, more: &str| if n > 1 { more } else { one }.to_owned();
         match self.kind {
             DragKind::ProEdit(ref command) => {
-                use pm_kernel::commands::pro_edit::ProEditCommand as Pro;
+                use gs_kernel::commands::pro_edit::ProEditCommand as Pro;
                 match command {
                     Pro::Move { .. } => "Move Linked Clips",
                     Pro::Trim { .. } => "Trim Clips",
@@ -1835,8 +1835,8 @@ impl Drag {
                 .into()
             }
             DragKind::Timing(ref command) => match command {
-                pm_kernel::TimingCommand::RippleTrim { .. } => "Ripple Trim",
-                pm_kernel::TimingCommand::Roll { .. } => "Roll Edit",
+                gs_kernel::TimingCommand::RippleTrim { .. } => "Ripple Trim",
+                gs_kernel::TimingCommand::Roll { .. } => "Roll Edit",
                 _ => "Slide Layer",
             }
             .into(),
@@ -1995,8 +1995,8 @@ impl Drag {
                 model.index = self.start.clone();
                 let plan = model.quick_offset_keys(groups, sample.time_delta, *time)?;
                 for call in plan.calls {
-                    if let pm_kernel::Call::Transact {
-                        body: pm_kernel::WriteBody::Commands(commands),
+                    if let gs_kernel::Call::Transact {
+                        body: gs_kernel::WriteBody::Commands(commands),
                         ..
                     } = call
                     {
@@ -2005,7 +2005,7 @@ impl Drag {
                 }
             }
             DragKind::ProEdit(command) => {
-                use pm_kernel::commands::pro_edit::ProEditCommand as Pro;
+                use gs_kernel::commands::pro_edit::ProEditCommand as Pro;
                 let mut command = command.clone();
                 match &mut command {
                     Pro::Move { delta, .. }
@@ -2022,7 +2022,7 @@ impl Drag {
                 out.push(command.into());
             }
             DragKind::Timing(command) => {
-                use pm_kernel::TimingCommand as T;
+                use gs_kernel::TimingCommand as T;
                 let mut command = command.clone();
                 match &mut command {
                     // The stored time is the edge where the drag began.
@@ -2578,10 +2578,10 @@ impl Drag {
             DragKind::Gain { layer, start } => {
                 let at = (start + sample.value_delta).clamp(0., 1.);
                 let gain = crate::level::db_gain(crate::level::fader_db(at));
-                let mut patch = pm_model::Map::new();
+                let mut patch = gs_model::Map::new();
                 patch.insert("gain", Value::Number(gain));
                 out.push(
-                    pm_kernel::ContentCommand::Set {
+                    gs_kernel::ContentCommand::Set {
                         layer_id: layer.clone(),
                         patch,
                         time: sample.playhead,
@@ -2755,12 +2755,12 @@ pub fn transition_command(
 ) -> Option<Command> {
     let t = layer.transitions[edge as usize].as_ref()?;
     let seconds = seconds.map(|s| s.clamp(0.02, layer.duration.clamp(0.02, 600.)));
-    let pm_edge = match edge {
-        crate::render::Edge::In => pm_kernel::commands::effects::Edge::In,
-        crate::render::Edge::Out => pm_kernel::commands::effects::Edge::Out,
+    let gs_edge = match edge {
+        crate::render::Edge::In => gs_kernel::commands::effects::Edge::In,
+        crate::render::Edge::Out => gs_kernel::commands::effects::Edge::Out,
     };
     Some(if layer.kind == "audio" {
-        let mut patch = pm_model::Map::new();
+        let mut patch = gs_model::Map::new();
         patch.insert(
             if edge == crate::render::Edge::In {
                 "fadeIn"
@@ -2769,7 +2769,7 @@ pub fn transition_command(
             },
             Value::Number(seconds.unwrap_or(0.)),
         );
-        pm_kernel::ContentCommand::Set {
+        gs_kernel::ContentCommand::Set {
             layer_id: layer.id.clone(),
             patch,
             time,
@@ -2777,12 +2777,12 @@ pub fn transition_command(
         .into()
     } else {
         match seconds {
-            Some(seconds) => pm_kernel::commands::effects::retime_transition(
-                &layer.id, pm_edge, &t.kind, &t.params, seconds,
+            Some(seconds) => gs_kernel::commands::effects::retime_transition(
+                &layer.id, gs_edge, &t.kind, &t.params, seconds,
             ),
-            None => pm_kernel::commands::effects::EffectCommand::SetTransition {
+            None => gs_kernel::commands::effects::EffectCommand::SetTransition {
                 layer_id: layer.id.clone(),
-                edge: pm_edge,
+                edge: gs_edge,
                 transition: None,
             },
         }
@@ -3125,9 +3125,9 @@ impl TimelineModel {
                     .separate_targets(layer)
                     .into_iter()
                     .map(|layer_id| {
-                        pm_kernel::commands::layers::LayerCommand::Set {
+                        gs_kernel::commands::layers::LayerCommand::Set {
                             layer_id,
-                            patch: pm_kernel::commands::layers::LayerPatch {
+                            patch: gs_kernel::commands::layers::LayerPatch {
                                 separate_dimensions: Some(separated),
                                 ..Default::default()
                             },
@@ -3136,7 +3136,7 @@ impl TimelineModel {
                     })
                     .collect();
                 let mut plan = Plan::edit(commands, self.index.revision);
-                if let Some(pm_kernel::Call::Transact { label, .. }) = plan.calls.first_mut() {
+                if let Some(gs_kernel::Call::Transact { label, .. }) = plan.calls.first_mut() {
                     *label = Some(
                         if separated {
                             "Separate Dimensions"

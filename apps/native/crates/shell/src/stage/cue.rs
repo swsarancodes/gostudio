@@ -7,7 +7,7 @@
 //!
 //! Music: `CueSheet::music` names a licensed track's slot; the default is
 //! silent. `retimed` scales every beat to another tempo.
-use pm_wave::{WaveStyle, WaveType, bezier_ease};
+use gs_wave::{WaveStyle, WaveType, bezier_ease};
 
 /// What the stage shows at a time, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -252,10 +252,10 @@ impl CueSheet {
     /// What VoiceOver reads for a phase.
     pub fn title(&self, phase: Phase) -> &'static str {
         match phase {
-            Phase::Dim => "Powermove",
-            Phase::Credit => "Iterative Computer presents",
-            Phase::Mark | Phase::Rest => "Powermove",
-            Phase::Wave | Phase::Window => "Welcome to Powermove",
+            Phase::Dim => "goStudio",
+            Phase::Credit => "goML presents",
+            Phase::Mark | Phase::Rest => "goStudio",
+            Phase::Wave | Phase::Window => "Welcome to goStudio",
         }
     }
     /// The same intro at another tempo: every time scales by the ratio.

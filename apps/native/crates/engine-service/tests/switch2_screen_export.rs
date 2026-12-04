@@ -1,17 +1,17 @@
 //! Headless delivery regression using a locally supplied, read-only project.
 
-use pm_engine_service::studio::{self, Preview, SceneRequest};
-use pm_export::render::{
+use gs_engine_service::studio::{self, Preview, SceneRequest};
+use gs_export::render::{
     ExportJob, MediaPaths, Unrestricted, plan_export_for, run_export_into, sink_for,
 };
-use pm_export::settings::Overwrite;
-use pm_kernel::project_io::open_project;
-use pm_protocol::color::{OutputColor, Precision, QuickTimeTag, WorkingEncoding};
-use pm_protocol::common::{FrameRate, Size, TICKS_PER_SECOND, TickRange, Ticks};
-use pm_protocol::priority::{AlphaOutput, ExportFormat, ExportSettings, QualityTier};
-use pm_render::text::host::RenderFonts;
-use pm_render::{RenderRequest, Renderer};
-use pm_text::host::{FontBroker, FontService, serve};
+use gs_export::settings::Overwrite;
+use gs_kernel::project_io::open_project;
+use gs_protocol::color::{OutputColor, Precision, QuickTimeTag, WorkingEncoding};
+use gs_protocol::common::{FrameRate, Size, TICKS_PER_SECOND, TickRange, Ticks};
+use gs_protocol::priority::{AlphaOutput, ExportFormat, ExportSettings, QualityTier};
+use gs_render::text::host::RenderFonts;
+use gs_render::{RenderRequest, Renderer};
+use gs_text::host::{FontBroker, FontService, serve};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, atomic::AtomicBool};
@@ -23,12 +23,12 @@ const FRAMES: i64 = 3;
 const RGB_BYTES: usize = (SIZE.width * SIZE.height * 3) as usize;
 
 fn main() {
-    let Some(project_path) = std::env::var_os("PM_SWITCH2_PROJECT") else {
-        println!("ignored: supply PM_SWITCH2_PROJECT and PM_SWITCH2_SCREEN_CAPTURES");
+    let Some(project_path) = std::env::var_os("GS_SWITCH2_PROJECT") else {
+        println!("ignored: supply GS_SWITCH2_PROJECT and GS_SWITCH2_SCREEN_CAPTURES");
         return;
     };
     let output = PathBuf::from(
-        std::env::var_os("PM_SWITCH2_SCREEN_CAPTURES").expect("PM_SWITCH2_SCREEN_CAPTURES"),
+        std::env::var_os("GS_SWITCH2_SCREEN_CAPTURES").expect("GS_SWITCH2_SCREEN_CAPTURES"),
     );
     let mut service = FontService::new().unwrap();
     let broker = FontBroker::new();
@@ -38,7 +38,7 @@ fn main() {
     let scenario =
         std::thread::spawn(move || compare_delivery(Path::new(&project_path), &output, fonts));
     while !scenario.is_finished() {
-        pm_text::system_fonts::pump();
+        gs_text::system_fonts::pump();
         serve(&mut service, broker.take_asks());
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -53,12 +53,12 @@ fn compare_delivery(project_path: &Path, output: &Path, fonts: RenderFonts) {
     let project = open_project(project_path, Default::default()).unwrap();
     let comp = project.open_comp.unwrap();
     let doc = Arc::new(project.document);
-    let assets = pm_eval::node::member(doc.root(), "assets");
+    let assets = gs_eval::node::member(doc.root(), "assets");
     let mut media = MediaPaths::default();
     for (index, entry) in project.file.media.iter().enumerate() {
         let id = entry.id.to_string_lossy();
-        let asset = pm_eval::node::member(assets, &id);
-        let name = pm_eval::node::string(pm_eval::node::member(asset, "name"))
+        let asset = gs_eval::node::member(assets, &id);
+        let name = gs_eval::node::string(gs_eval::node::member(asset, "name"))
             .map(|name| name.to_string_lossy())
             .unwrap_or_default();
         let mut path = scratch.path().join(index.to_string());
@@ -109,7 +109,7 @@ fn compare_delivery(project_path: &Path, output: &Path, fonts: RenderFonts) {
 }
 
 fn compare_range(
-    doc: &Arc<pm_model::Document>,
+    doc: &Arc<gs_model::Document>,
     comp: &str,
     media: &Arc<MediaPaths>,
     fonts: &RenderFonts,
@@ -139,7 +139,7 @@ fn compare_range(
     .unwrap();
     let mut request = RenderRequest::sized(SIZE, Precision::Float16);
     request.viewer = true;
-    let working = pm_render::composite::project_color(doc.root().unwrap())
+    let working = gs_render::composite::project_color(doc.root().unwrap())
         .unwrap()
         .working();
     let mut reference = Vec::new();
@@ -242,7 +242,7 @@ fn encode_display(rgba: &[f32], working: WorkingEncoding) -> Vec<u8> {
             std::array::from_fn::<_, 3, _>(|channel| {
                 let value = pixel[channel];
                 assert!(value.is_finite(), "nonfinite viewer channel");
-                let encoded = pm_color::transfer::working_to_display(working, f64::from(value));
+                let encoded = gs_color::transfer::working_to_display(working, f64::from(value));
                 (encoded.clamp(0., 1.) * 255.).round() as u8
             })
         })

@@ -1,4 +1,4 @@
-//! The frozen extension manifest contract (`@powermove/registry/manifest`).
+//! The frozen extension manifest contract (`@gostudio/registry/manifest`).
 use serde_json::{Map, Value, json};
 
 /// The frozen parser's ceiling is 3; 4 is the native surface API.
@@ -144,7 +144,7 @@ pub fn parse(raw: &Value) -> Result<Value, String> {
         .flatten()
         .filter(|version| extension_version(version));
     let invalid_author = m.get("author").is_some_and(|author| {
-        !matches!(author.as_str(), Some("powermove" | "user" | "agent"))
+        !matches!(author.as_str(), Some("gostudio" | "user" | "agent"))
     });
     let (name, version) = match (name, version, invalid_author) {
         (Some(name), Some(version), false) => (name, version),
@@ -152,7 +152,7 @@ pub fn parse(raw: &Value) -> Result<Value, String> {
             let issues: Vec<_> = [
                 name.is_none().then_some("invalid \"name\""),
                 version.is_none().then_some("invalid \"version\" (x.y.z)"),
-                invalid_author.then_some("invalid \"author\" (use \"user\", \"agent\" or \"powermove\")"),
+                invalid_author.then_some("invalid \"author\" (use \"user\", \"agent\" or \"gostudio\")"),
             ]
             .into_iter()
             .flatten()

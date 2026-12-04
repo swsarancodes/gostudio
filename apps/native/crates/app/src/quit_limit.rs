@@ -41,7 +41,7 @@ static STAGE: AtomicU64 = AtomicU64::new(0);
 /// A quit signal's limit is armed once and never cancelled.
 static SIGNALLED: AtomicBool = AtomicBool::new(false);
 /// Whose journals are made durable before the process ends.
-static KERNEL: OnceLock<Mutex<Option<pm_kernel::KernelHandle>>> = OnceLock::new();
+static KERNEL: OnceLock<Mutex<Option<gs_kernel::KernelHandle>>> = OnceLock::new();
 /// Where a signal's end writes the journals it could not confirm (the
 /// profile's `diagnostics` folder).
 static LOG_DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
@@ -62,7 +62,7 @@ impl Stall {
 }
 
 /// The kernel whose journals are made durable (the app's one kernel).
-pub fn set_kernel(kernel: pm_kernel::KernelHandle) {
+pub fn set_kernel(kernel: gs_kernel::KernelHandle) {
     *KERNEL.get_or_init(Default::default).lock().unwrap() = Some(kernel);
 }
 
@@ -143,7 +143,7 @@ fn sync_within(
 ) -> Option<Vec<(String, Result<(), String>)>> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("pm-quit-journals".into())
+        .name("gs-quit-journals".into())
         .spawn(move || {
             let _ = tx.send(sync());
         })
@@ -163,7 +163,7 @@ fn signal_exit_status(reports: Option<Vec<(String, Result<(), String>)>>) -> i32
         if let Err(why) = result {
             crate::diag::line(serde_json::json!({"quit":"journal_unconfirmed","project":project,"why":why}));
             said.push_str(&format!(
-                "Powermove quit by signal: the recovery journal of project {project} was not confirmed on disk ({why}).\n"
+                "goStudio quit by signal: the recovery journal of project {project} was not confirmed on disk ({why}).\n"
             ));
             status = UNCONFIRMED;
         }
@@ -180,7 +180,7 @@ fn signal_exit_status(reports: Option<Vec<(String, Result<(), String>)>>) -> i32
 fn say_unconfirmed(text: String) {
     let (tx, rx) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("pm-quit-say".into())
+        .name("gs-quit-say".into())
         .spawn(move || {
             use std::io::Write;
             let _ = std::io::stderr().write_all(text.as_bytes());
@@ -205,7 +205,7 @@ fn say_unconfirmed(text: String) {
 /// confirm.
 const SAY_WAIT: Duration = Duration::from_millis(300);
 
-fn kernel() -> Option<pm_kernel::KernelHandle> {
+fn kernel() -> Option<gs_kernel::KernelHandle> {
     KERNEL.get().and_then(|k| k.lock().ok()?.clone())
 }
 
@@ -216,7 +216,7 @@ fn watch(
     then: impl FnOnce() + Send + 'static,
 ) {
     let _ = std::thread::Builder::new()
-        .name("pm-quit-limit".into())
+        .name("gs-quit-limit".into())
         .spawn(move || {
             std::thread::sleep(limit);
             if still() {
@@ -241,7 +241,7 @@ fn flush_within(
 ) -> Result<(), String> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("pm-quit-journals".into())
+        .name("gs-quit-journals".into())
         .spawn(move || {
             let _ = tx.send(flush());
         })
@@ -278,7 +278,7 @@ pub fn stop_jobs_and_exit(status: i32) -> ! {
 #[cfg(test)]
 mod tests {
     //! Each case runs in a child process (this test binary, run again with
-    //! `PM_QUIT_CHILD` naming the case), so ending or not ending is real.
+    //! `GS_QUIT_CHILD` naming the case), so ending or not ending is real.
     use super::*;
     use std::process::{Command, Stdio};
     use std::time::Instant;
@@ -291,9 +291,9 @@ mod tests {
                 "--nocapture",
                 "--test-threads=1",
             ])
-            .env("PM_QUIT_CHILD", case)
+            .env("GS_QUIT_CHILD", case)
             // Diagnostics on: the end's own line must not block either.
-            .env("PM_NATIVE_MAIN_TRACE", "1")
+            .env("GS_NATIVE_MAIN_TRACE", "1")
             .stdout(Stdio::piped())
             .stderr(if stderr_blocked {
                 Stdio::piped()
@@ -323,10 +323,10 @@ mod tests {
     }
 
     /// The children. Not a test on its own: it does nothing without
-    /// `PM_QUIT_CHILD`.
+    /// `GS_QUIT_CHILD`.
     #[test]
     fn child_case() {
-        let Ok(case) = std::env::var("PM_QUIT_CHILD") else {
+        let Ok(case) = std::env::var("GS_QUIT_CHILD") else {
             return;
         };
         match case.as_str() {
@@ -382,7 +382,7 @@ mod tests {
             }
             // A signal's end where one journal synced and one did not.
             "signal-unconfirmed" => {
-                if let Some(dir) = std::env::var_os("PM_QUIT_TEST_LOG") {
+                if let Some(dir) = std::env::var_os("GS_QUIT_TEST_LOG") {
                     set_log_dir(dir.into());
                 }
                 arm_signal(Duration::from_millis(100), || {
@@ -421,9 +421,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut c = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "quit_limit::tests::child_case", "--nocapture", "--test-threads=1"])
-            .env("PM_QUIT_CHILD", "signal-unconfirmed")
-            .env("PM_QUIT_TEST_LOG", dir.path())
-            .env_remove("PM_NATIVE_MAIN_TRACE")
+            .env("GS_QUIT_CHILD", "signal-unconfirmed")
+            .env("GS_QUIT_TEST_LOG", dir.path())
+            .env_remove("GS_NATIVE_MAIN_TRACE")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

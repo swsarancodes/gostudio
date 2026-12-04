@@ -2,7 +2,7 @@
 //! catalog model with its facts, download progress and errors, the model in
 //! use, the spoken language and the space models take. The app installs the
 //! store once; each Settings host wakes when it changes.
-use pm_transcribe::store::{Store, format_bytes};
+use gs_transcribe::store::{Store, format_bytes};
 use serde_json::{Value, json};
 use std::sync::{
     OnceLock,
@@ -301,7 +301,7 @@ pub(crate) fn rows(status: &Value) -> Vec<Value> {
             "detail":detail,"disabled":active.is_none() || active.is_some_and(|m| m["languages"] == "en")}),
         json!({"id":"speech.storage","section":"transcription","group":"Storage",
             "label":"Downloaded Models","control":"status",
-            "value": if storage > 0 { format!("{} in Powermove’s data folder.", format_bytes(storage)) } else { "No models on this Mac yet.".into() },
+            "value": if storage > 0 { format!("{} in goStudio’s data folder.", format_bytes(storage)) } else { "No models on this Mac yet.".into() },
             "detail": if cloud {
                 "Transcribe in the Cloud is on: audio goes to ElevenLabs instead of these models."
             } else {
@@ -319,7 +319,7 @@ fn cloud_rows(on: bool) -> Vec<Value> {
     let switch = json!({"id":"speech.cloud","section":"transcription","group":"Cloud",
         "label":"Transcribe in the Cloud","control":"switch","value": on && key.is_some(),
         "disabled": key.is_none() && !on,
-        "detail": format!("Sends the audio of every transcription, including clips transcribed on import, to {} with your key. It keeps every um and restart. Off: nothing leaves this Mac.", pm_transcribe::cloud::SCRIBE_NAME)});
+        "detail": format!("Sends the audio of every transcription, including clips transcribed on import, to {} with your key. It keeps every um and restart. Off: nothing leaves this Mac.", gs_transcribe::cloud::SCRIBE_NAME)});
     let key_row = match key {
         Some(masked) => json!({"id":"speech.cloudKey","section":"transcription","group":"Cloud",
             "label":"ElevenLabs API Key","control":"action","action":"speech.cloud.key.remove",
@@ -378,7 +378,7 @@ mod tests {
         assert_eq!(settings[0]["value"], true);
         assert_eq!(settings[0]["disabled"], false);
         assert_eq!(settings[1]["disabled"], true);
-        assert_eq!(settings[2]["value"], "731 MB in Powermove’s data folder.");
+        assert_eq!(settings[2]["value"], "731 MB in goStudio’s data folder.");
         let mut off = status.clone();
         off["transcribeOnImport"] = json!(false);
         assert_eq!(rows_of(&off)[0]["value"], false);

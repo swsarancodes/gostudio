@@ -2,7 +2,7 @@
 
 This complete extension adds an effect to Effects & Presets. It registers no
 panel, command, or layer rig. The Inspector and animation controls are supplied
-by Powermove from the four effect params.
+by goStudio from the four effect params.
 
 1. Copy this folder into the run's extension staging directory. Rename the
    folder, manifest id, and effect id for the requested effect.
@@ -10,10 +10,10 @@ by Powermove from the four effect params.
    Effect ids match `/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/`. Each parameter must have a unique key matching `/^[a-z][a-zA-Z0-9]*$/`. Passes must be 1–8;
    the non-empty fragment body is limited to 65,536 characters.
 3. Call `validate_effect` with `{ "definition": <complete definition> }` before
-   returning the extension. Powermove checks the effect definition and compiles
+   returning the extension. goStudio checks the effect definition and compiles
    the GLSL for every pass. Errors report the line in `frag`.
 4. Return the extension id and action in `extensions`. Staged code is not live
-   until Powermove promotes and loads it. Do not attempt to apply a new effect
+   until goStudio promotes and loads it. Do not attempt to apply a new effect
    through live tools before it is registered.
 5. In the automatic verification continuation, use `get_workspace_state` to
    inspect extension health and `registeredEffects`. If applying the effect was

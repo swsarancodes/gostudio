@@ -1,13 +1,13 @@
 # Support knowledge base
 
-What Mallo (Powermove's support agent on Median) answers from, and the help center at
-https://support.trypowermove.com (Median's public site on our domain). One topic per file, customer-facing, grounded
+What Mallo (goStudio's support agent on Median) answers from, and the help center at
+https://support.gostudio.goml.io (Median's public site on our domain). One topic per file, customer-facing, grounded
 in the code and release notes: never a price, date, policy or capability that isn't real. Keep these current when the
 product changes, then sync:
 
 ```sh
 bun docs/support/sync.ts --check  # what a sync would change; changes nothing
-bun docs/support/sync.ts          # needs `median login` on the iterative-computer workspace
+bun docs/support/sync.ts          # needs `median login` on the goml workspace
 ```
 
 Each file is a document titled by its first `# heading`, in the help center collection `COLLECTIONS` in sync.ts gives
@@ -16,6 +16,6 @@ collection and published, never unpublishes or deletes, and leaves documents fro
 learned answers) alone. Renaming a `# heading` makes a new document: delete the old one in Median. This README is not
 loaded.
 
-Sign-in on the help center is "Your app": `https://cloud.trypowermove.com/v1/support/site` (apps/cloud
+Sign-in on the help center is "Your app": `https://cloud.gostudio.goml.io/v1/support/site` (apps/cloud
 `routes/support.ts`). The app's Help › Contact Support… signs the browser in through a one-time ticket; a plain
 browser signs in with Google or an email code.

@@ -1,21 +1,21 @@
-# PM_CLOUD_STACK and PM_CLOUD_PG_PORT come from scripts/lib/local-env.ts (defaults: powermove-cloud, 54329).
+# GS_CLOUD_STACK and GS_CLOUD_PG_PORT come from scripts/lib/local-env.ts (defaults: gostudio-cloud, 54329).
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: ${PM_CLOUD_STACK:-powermove-cloud}-postgres
+    container_name: ${GS_CLOUD_STACK:-gostudio-cloud}-postgres
     environment:
-      POSTGRES_DB: powermove
-      POSTGRES_USER: powermove
-      POSTGRES_PASSWORD: powermove
+      POSTGRES_DB: gostudio
+      POSTGRES_USER: gostudio
+      POSTGRES_PASSWORD: gostudio
     ports:
-      - "${PM_CLOUD_PG_PORT:-54329}:5432"
+      - "${GS_CLOUD_PG_PORT:-54329}:5432"
     volumes:
-      - powermove-cloud-pg:/var/lib/postgresql/data
+      - gostudio-cloud-pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U powermove -d powermove"]
+      test: ["CMD-SHELL", "pg_isready -U gostudio -d gostudio"]
       interval: 2s
       timeout: 2s
       retries: 30
 
 volumes:
-  powermove-cloud-pg:
+  gostudio-cloud-pg:

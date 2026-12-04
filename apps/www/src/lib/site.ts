@@ -1,23 +1,23 @@
-import { DISCORD, DOWNLOAD_PATH, GITHUB } from './links';
+import { DOWNLOAD_PATH, GITHUB } from './links';
 import type { Download } from './releases';
 
 /* One place for the words search engines and AI answer engines quote. The
    headline leads every title, description, and structured-data block; the
    pages, sitemap.xml, llms.txt, and llms-full.txt all read from here. */
 
-export const SITE_URL = 'https://trypowermove.com';
+export const SITE_URL = 'https://gostudio.goml.io';
 export const HEADLINE = 'The video editor that lets you do anything';
 
-export const HOME_TITLE = `${HEADLINE} · Powermove for Mac`;
+export const HOME_TITLE = `${HEADLINE} · goStudio for Mac`;
 export const HOME_DESCRIPTION =
   'The video editor that lets you do anything. Ask an agent to build any effect, tool, or panel right inside the app. Free, open source, for Apple silicon Macs.';
 
 /** The plain-language definition of "malleable", reused wherever we explain it. */
 export const MALLEABLE =
-  'Powermove is a malleable video editor: use the built-in Aero agent, or connect Claude Code or Codex, to add extensions, restyle the workspace, and build custom effects while you work.';
+  'goStudio is a malleable video editor: use the built-in goStudio Agent, or connect Claude Code or Codex, to add extensions, restyle the workspace, and build custom effects while you work.';
 
-export const OG_IMAGE = `${SITE_URL}/og.png?v=3`;
-export const OG_IMAGE_ALT = 'Powermove, the video editor that lets you do anything.';
+export const OG_IMAGE = `${SITE_URL}/og.png?v=4`;
+export const OG_IMAGE_ALT = 'goStudio, the video editor that lets you do anything.';
 
 export const ORG_ID = `${SITE_URL}/#organization`;
 export const APP_ID = `${SITE_URL}/#app`;
@@ -38,23 +38,23 @@ export function organization(): Json {
   return {
     '@type': 'Organization',
     '@id': ORG_ID,
-    name: 'Iterative Computer',
-    url: 'https://iterative.computer',
-    email: 'hello@iterative.computer',
-    logo: absolute('/powermove-logo.png'),
-    sameAs: ['https://github.com/iterative-computer', DISCORD],
+    name: 'goML',
+    url: 'https://goml.io',
+    email: 'hello@goml.io',
+    logo: absolute('/gostudio-logo.png'),
+    sameAs: ['https://github.com/goml'],
   };
 }
 
 export function website(): Json {
-  return { '@type': 'WebSite', '@id': SITE_ID, url: SITE_URL + '/', name: 'Powermove', description: HOME_DESCRIPTION, publisher: { '@id': ORG_ID } };
+  return { '@type': 'WebSite', '@id': SITE_ID, url: SITE_URL + '/', name: 'goStudio', description: HOME_DESCRIPTION, publisher: { '@id': ORG_ID } };
 }
 
 export function softwareApplication(download: Download): Json {
   return {
     '@type': 'SoftwareApplication',
     '@id': APP_ID,
-    name: 'Powermove',
+    name: 'goStudio',
     alternateName: HEADLINE,
     description: `${HEADLINE}. ${MALLEABLE}`,
     url: SITE_URL + '/',
@@ -70,7 +70,7 @@ export function softwareApplication(download: Download): Json {
     screenshot: absolute('/editor-window.png'),
     image: OG_IMAGE,
     featureList: [
-      'Use the built-in Aero AI agent or connect Claude Code or Codex',
+      'Use the built-in goStudio Agent AI agent or connect Claude Code or Codex',
       'Agent-built extensions, panels, themes, effects, and shaders',
       'Built natively in Rust and Metal for Apple silicon Macs',
       'Export MP4, WebM, and ProRes video with audio, still frames, PNG sequences, or a self-contained project',

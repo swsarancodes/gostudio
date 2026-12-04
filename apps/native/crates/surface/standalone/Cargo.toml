@@ -1,6 +1,6 @@
 # Linux harness: same source/tests, independent of macOS workspace resolution.
 [package]
-name = "pm-surface"
+name = "gs-surface"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
@@ -20,7 +20,7 @@ path = "../examples/wire.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-pm-design = { path = "../../design" }
+gs-design = { path = "../../design" }
 accesskit = "=0.24.1"
 
 [workspace]

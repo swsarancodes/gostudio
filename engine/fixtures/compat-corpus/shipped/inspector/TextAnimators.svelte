@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { MenuContribution } from 'powermove';
+  import type { MenuContribution } from 'gostudio';
   import { inspectorContext } from './context';
   import ChannelRow from './ChannelRow.svelte';
   import AnimatedRow from './AnimatedRow.svelte';
   import Icon from './Icon.svelte';
-  import { structuredProperties } from 'powermove';
+  import { structuredProperties } from 'gostudio';
   import { inspectorRefresh } from './refresh.svelte';
   import {
     ANIMATOR_PRESETS, EASINGS, ORDERS, SHAPES, UNITS, TEXT_ANIMATOR_PROPERTIES,

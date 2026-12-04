@@ -1,5 +1,5 @@
 //! TEXT-SMOOTH-1 on the recorder canvas: an extension's `fillText` draws
-//! with today's Canvas2D weight, as the engine's text does (`pm-render`'s
+//! with today's Canvas2D weight, as the engine's text does (`gs-render`'s
 //! `text_weight` gate). Today's app drew extension canvases through
 //! Chromium's Canvas2D too, so the same measured stems hold: a Helvetica
 //! "l" drawn with the system's Helvetica, white on black and black on white,
@@ -7,9 +7,9 @@
 //! (2026-11-11: see the printed table; exact coverage is 0.48 px off).
 #![cfg(target_os = "macos")]
 
-use pm_recorder::*;
-use pm_text::font::{FaceFacts, FaceInfo, FontBytes, FontDesc, FontResolver};
-use pm_text::render::smoothing::CANVAS2D_STEMS;
+use gs_recorder::*;
+use gs_text::font::{FaceFacts, FaceInfo, FontBytes, FontDesc, FontResolver};
+use gs_text::render::smoothing::CANVAS2D_STEMS;
 use read_fonts::{FileRef, TableProvider};
 
 /// One system face for every request.

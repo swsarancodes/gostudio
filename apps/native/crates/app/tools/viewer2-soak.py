@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Viewer-2 on-screen check and playback soak for the real powermove-native app.
+"""Viewer-2 on-screen check and playback soak for the real gostudio-native app.
 
 Runs, in one GUI-locked batch (< 10 minutes):
   1. output switch SDR -> PQ -> HLG -> SDR (each must present a new generation),
@@ -8,13 +8,13 @@ Runs, in one GUI-locked batch (< 10 minutes):
   4. display moves of the editor and the popout when more than one screen exists
      (display id / EDR headroom before and after, frame presented after),
   5. a playback soak (default 60 s) with the popout open, sampling viewer status
-     and summarising the PM_ENGINE_TRACE presentation stream per viewer.
+     and summarising the GS_ENGINE_TRACE presentation stream per viewer.
 
-Uses the opt-in PM_PERF_GATE stdin seam and a disposable /tmp profile. Never
+Uses the opt-in GS_PERF_GATE stdin seam and a disposable /tmp profile. Never
 touches a real profile, never unlocks the Mac, never removes another lane's
-GUI lock. Window-only screenshots go to --shots (default /tmp/pm-viewer2).
+GUI lock. Window-only screenshots go to --shots (default /tmp/gs-viewer2).
 
-Usage (after `source engine/env.sh` and building pm-native-app):
+Usage (after `source engine/env.sh` and building gs-native-app):
   python3 apps/native/crates/app/tools/viewer2-soak.py [--project /tmp/x.json]
       [--seconds 60] [--hz 120] [--binary PATH] [--no-lock-check]
 """
@@ -25,8 +25,8 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 p.add_argument('--project', type=Path, help='disposable /tmp project; default: generated shapes project')
 p.add_argument('--seconds', type=int, default=60)
 p.add_argument('--hz', type=int, choices=[60, 120], default=120)
-p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/pm-target/debug/powermove-native')
-p.add_argument('--shots', type=Path, default=Path('/tmp/pm-viewer2'))
+p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/gs-target/debug/gostudio-native')
+p.add_argument('--shots', type=Path, default=Path('/tmp/gs-viewer2'))
 p.add_argument('--owner', default='viewer2', help='GUI lock owner name')
 p.add_argument('--soak-popout', action='store_true', help='keep the popout open during the playback soak')
 p.add_argument('--no-lock-check', action='store_true', help='diagnostic run while locked: no screenshots, no verdicts')
@@ -51,7 +51,7 @@ winid = a.shots / 'winid'
 if onscreen and not winid.exists():
     subprocess.run(['swiftc', '-O', '-o', str(winid), str(here / 'winid.swift')], check=True)
 
-root = Path(tempfile.mkdtemp(prefix='pm-native-viewer2.', dir='/tmp'))
+root = Path(tempfile.mkdtemp(prefix='gs-native-viewer2.', dir='/tmp'))
 if a.project:
     project = a.project.resolve()
     assert project.is_relative_to(Path('/tmp').resolve()), 'use a disposable /tmp project copy'
@@ -60,7 +60,7 @@ else:
     project = root / 'project.json'
     project.write_text((here.parents[1] / 'engine-service/tests/fixtures/shapes.json').read_text())
 
-LOCK = Path('/tmp/pm-shots/gui.lock')
+LOCK = Path('/tmp/gs-shots/gui.lock')
 lock_owned = False
 if onscreen:
     LOCK.parent.mkdir(exist_ok=True)
@@ -86,9 +86,9 @@ signal.signal(signal.SIGALRM, expired)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 signal.alarm(540)
 trace = root / 'viewer.trace.json'
-env = dict(os.environ, TMPDIR='/tmp', PM_PERF_GATE='1', PM_NATIVE_VERIFY_HZ=str(a.hz), PM_ENGINE_TRACE=str(trace))
-if env.get('PM_FFMPEG_DIR'):
-    env['DYLD_LIBRARY_PATH'] = env['PM_FFMPEG_DIR'] + '/lib'
+env = dict(os.environ, TMPDIR='/tmp', GS_PERF_GATE='1', GS_NATIVE_VERIFY_HZ=str(a.hz), GS_ENGINE_TRACE=str(trace))
+if env.get('GS_FFMPEG_DIR'):
+    env['DYLD_LIBRARY_PATH'] = env['GS_FFMPEG_DIR'] + '/lib'
 app = None
 results = {'root': str(root), 'onscreen': onscreen, 'hz': a.hz, 'soak_popout': a.soak_popout, 'load_before': os.getloadavg()[0], 'steps': []}
 lock = threading.Lock()
@@ -101,7 +101,7 @@ def perf(op, **kw):
             line = app.stdout.readline()
             if not line:
                 raise RuntimeError('app exited; see ' + str(root / 'stderr.log'))
-            if line.startswith('PM_PERF '):
+            if line.startswith('GS_PERF '):
                 r = json.loads(line[8:])
                 if 'error' in r and r['error'] and op != 'status' and isinstance(r['error'], str) and 'accepted_host_s' not in r:
                     raise RuntimeError(f'{op}: {r["error"]}')

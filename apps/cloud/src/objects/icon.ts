@@ -1,5 +1,5 @@
-import { ApiError } from '@powermove/registry/wire';
-import { sha256Hex } from '@powermove/registry/git';
+import { ApiError } from '@gostudio/registry/wire';
+import { sha256Hex } from '@gostudio/registry/git';
 
 export async function storeIcon(bucket: R2Bucket, base64?: string): Promise<string | undefined> {
   if (base64 === undefined) return undefined;

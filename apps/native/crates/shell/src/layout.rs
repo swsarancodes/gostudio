@@ -1,5 +1,5 @@
 //! Workspace geometry; bottom spans all columns except the full-height right dock.
-use pm_design::{Tokens, workspace::*};
+use gs_design::{Tokens, workspace::*};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -2279,7 +2279,7 @@ fn side_group_heights(
 #[cfg(test)]
 #[test]
 fn a_column_showing_the_agent_scrolls_instead_of_crushing_panels() {
-    let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
     let group = |id: &str, size: Option<f32>| Group {
         tabs: vec![id.into()],
         active: 0,
@@ -2309,7 +2309,7 @@ fn a_column_showing_the_agent_scrolls_instead_of_crushing_panels() {
 #[cfg(test)]
 #[test]
 fn agent_floor_follows_the_composer_even_after_resizing() {
-    let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
     let idle = t.agent_panel_minimum_height();
     let tall = idle + 72.;
     let mut group = Group {
@@ -2334,7 +2334,7 @@ fn agent_floor_follows_the_composer_even_after_resizing() {
 #[cfg(test)]
 #[test]
 fn properties_tracks_content_until_its_splitter_is_resized() {
-    let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
     // A companion below takes the spare height, so Properties keeps its own.
     let mut groups = [
         Group {
@@ -2370,7 +2370,7 @@ fn properties_tracks_content_until_its_splitter_is_resized() {
 #[cfg(test)]
 #[test]
 fn properties_alone_in_a_column_fills_it() {
-    let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
     let inspector = Group {
         tabs: vec!["inspector".into()],
         active: 0,
@@ -2407,7 +2407,7 @@ fn properties_alone_in_a_column_fills_it() {
 #[cfg(test)]
 #[test]
 fn design_right_dock_fills_spare_height_below_properties() {
-    let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
     let groups = [
         Group {
             tabs: vec!["inspector".into()],
@@ -2437,7 +2437,7 @@ fn design_right_dock_fills_spare_height_below_properties() {
 #[cfg(test)]
 #[test]
 fn smart_column_keeps_short_panels_compact_and_gives_controls_enough_room() {
-    let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
     let group = |id: &str| Group {
         tabs: vec![id.into()],
         active: 0,
@@ -2466,7 +2466,7 @@ fn smart_column_keeps_short_panels_compact_and_gives_controls_enough_room() {
 #[cfg(test)]
 #[test]
 fn smart_column_trims_scrolling_list_to_fit_and_directs_spare_space_to_demand() {
-    let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
     let group = |id: &str| Group {
         tabs: vec![id.into()],
         active: 0,

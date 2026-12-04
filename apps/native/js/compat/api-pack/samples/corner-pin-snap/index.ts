@@ -1,4 +1,4 @@
-import type { EffectDefinition, PowermoveAPI } from 'powermove';
+import type { EffectDefinition, GoStudioAPI } from 'gostudio';
 const number = (k: string, label: string, def: number, min: number, max: number) =>
   ({ k, label, def, min, max });
 const params = [
@@ -128,4 +128,4 @@ void main() {
   o=texture(u_tex,texUV)*(coverage.x*coverage.y);
 }`,
 };
-export default function activate(api: PowermoveAPI) { api.effects.register(definition); }
+export default function activate(api: GoStudioAPI) { api.effects.register(definition); }

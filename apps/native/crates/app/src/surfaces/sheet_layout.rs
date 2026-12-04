@@ -2,7 +2,7 @@
 //! text column. A row is its title over its notes, with a real control of its
 //! natural width at the trailing edge. Every dimension is a design token;
 //! controls publish through the caller's ID-addressed input target.
-use pm_design::Tokens;
+use gs_design::Tokens;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SheetLayout {
     pub width: f64,
@@ -930,11 +930,11 @@ mod tests {
     use super::*;
     #[test]
     fn geometry_uses_host_tokens_in_every_appearance() {
-        for scheme in [pm_design::Scheme::Light, pm_design::Scheme::Dark] {
+        for scheme in [gs_design::Scheme::Light, gs_design::Scheme::Dark] {
             for increase_contrast in [false, true] {
                 let mut t = Tokens::new(
                     scheme,
-                    pm_design::Accessibility {
+                    gs_design::Accessibility {
                         increase_contrast,
                         ..Default::default()
                     },

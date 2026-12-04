@@ -1,4 +1,4 @@
-import type { Layer, PowermoveAPI, RasterSurface } from 'powermove';
+import type { Layer, GoStudioAPI, RasterSurface } from 'gostudio';
 
 type Surface = RasterSurface & { cv: HTMLCanvasElement; w: number; h: number; anchorX: number; anchorY: number; key?: string };
 type Raster = (layer: Layer, scale?: number, time?: number, uploaded?: unknown, crop?: unknown) => Surface | null;
@@ -6,7 +6,7 @@ type Raster = (layer: Layer, scale?: number, time?: number, uploaded?: unknown, 
 // An apiVersion 1 raster override, the way extensions wrote them before the
 // engine: capture the service, pass unaffected layers through untouched,
 // return a new canvas for the layers it changes.
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   const original = api.services.get<Raster>('raster');
   if (typeof original !== 'function') throw new Error('No raster service.');
   api.services.register<Raster>('raster', (layer, scale = 1, time = api.transport.time(), uploaded, crop) => {

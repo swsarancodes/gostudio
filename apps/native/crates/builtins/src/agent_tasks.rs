@@ -1,12 +1,12 @@
 //! Main's agent orchestrator (`agent-orchestrator.ts`) over the panel's
 //! provider runs: subagent tasks (delegate_task, task_status, task_send,
 //! task_cancel), run watches (thread_watch, thread_unwatch), and resuming the
-//! calling run with the results once its turn ends (`pm_agents::orchestration`).
+//! calling run with the results once its turn ends (`gs_agents::orchestration`).
 //! Task archives are main's `Agent Tasks/<project>/<conversation>.json`.
-//! Everything here runs on workers: MCP calls and the `pm-agent-runs` loop.
+//! Everything here runs on workers: MCP calls and the `gs-agent-runs` loop.
 use crate::LockShared;
 use crate::agent_host::{AgentLink, AgentState, SharedAgent, now_ms};
-use pm_agents::{
+use gs_agents::{
     Access, Event, Provider, RunResult,
     launch::{self, Request},
     monitor::{Monitor, Run as ThreadRun, Status, Watch},
@@ -150,14 +150,14 @@ fn display(provider: Provider) -> &'static str {
         Provider::Chatgpt => "ChatGPT",
         Provider::Claude => "Claude",
         Provider::Compatible => "Connected model",
-        Provider::Aero => "Aero",
+        Provider::GoAgent => "goStudio Agent",
     }
 }
 /// Main's `orchestrationProviders`, from the composer's own catalog.
 fn providers(link: &AgentLink) -> Vec<Value> {
-    [Provider::Chatgpt, Provider::Claude, Provider::Compatible, Provider::Aero]
+    [Provider::Chatgpt, Provider::Claude, Provider::Compatible, Provider::GoAgent]
         .into_iter()
-        .filter(|&provider| provider != Provider::Aero || link.available(provider))
+        .filter(|&provider| provider != Provider::GoAgent || link.available(provider))
         .map(|p| {
             let connected = link.available(p);
             let models: Vec<Value> = link.model_choices(p)
@@ -328,7 +328,7 @@ fn continuation(prompt: &str, previous: &str, tasks: &[Value], watched: &[Value]
     )
 }
 fn workspace(profile: &Path, project: &str, name: &str) -> io::Result<PathBuf> {
-    use pm_agents::workspace::safe_component;
+    use gs_agents::workspace::safe_component;
     let path = profile
         .join("Agent State")
         .join(safe_component(project))
@@ -341,7 +341,7 @@ fn workspace(profile: &Path, project: &str, name: &str) -> io::Result<PathBuf> {
 /// The scope id of a window's project (the application window has none).
 pub(crate) fn project_id(project: &str) -> String {
     if project.is_empty() {
-        "powermove-global".into()
+        "gostudio-global".into()
     } else {
         project.into()
     }
@@ -455,7 +455,7 @@ impl Tasks {
     /// The scope the calling run belongs to, created for a live panel run.
     fn attach(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         run: &str,
     ) -> Result<String, String> {
@@ -495,7 +495,7 @@ impl Tasks {
         );
         Ok(run.into())
     }
-    fn emit(runs: &mut pm_panel_agentpanel::runtime::ProviderRuns, root: &str, task: Value) {
+    fn emit(runs: &mut gs_panel_agentpanel::runtime::ProviderRuns, root: &str, task: Value) {
         runs.inject(root, task_event(root, task));
     }
     fn launch(&self, request: Request) -> Result<Handle, String> {
@@ -591,7 +591,7 @@ impl Tasks {
     /// Settle a task's result (immutable once saved) and show it.
     fn finish_child(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         index: usize,
         result: &RunResult,
@@ -617,7 +617,7 @@ impl Tasks {
                 if child.result.replace(result.clone()).is_none()
                     && let Some(task) = state.scope.note(&run, |task| {
                         task["progress"] = json!(
-                            "The task result could not be saved yet. Powermove keeps trying."
+                            "The task result could not be saved yet. goStudio keeps trying."
                         );
                     })
                 {
@@ -651,7 +651,7 @@ impl Tasks {
     /// After a node's turn: deliver, wait, or continue it with the results.
     fn barrier(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         root: &str,
         run: &str,
@@ -827,7 +827,7 @@ impl Tasks {
     /// A node that can't go on: its tasks stop and its result is the failure.
     fn turn_failed(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         root: &str,
         run: &str,
@@ -871,7 +871,7 @@ impl Tasks {
                 _ => result,
             };
             tasks.monitor.finish(&run, &result, now);
-            let counts = pm_agents::stats::take(&run);
+            let counts = gs_agents::stats::take(&run);
             if let Some(record) = tasks.monitor.run(&run) {
                 report_run(record, &result, counts, now);
             }
@@ -983,7 +983,7 @@ impl Tasks {
                 let _ = panel.observe_subthread(
                     &child.thread,
                     &child.run,
-                    pm_panel_agentpanel::model::Update::Complete {
+                    gs_panel_agentpanel::model::Update::Complete {
                         text,
                         error: status != "completed",
                         cancelled: status == "cancelled",
@@ -1023,8 +1023,8 @@ impl Tasks {
     }
     fn poll_children(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
-        panel: &mut pm_panel_agentpanel::model::Panel,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
+        panel: &mut gs_panel_agentpanel::model::Panel,
         disk: &mut Disk,
         now: u64,
     ) -> bool {
@@ -1037,16 +1037,16 @@ impl Tasks {
                     Ok(event) => event,
                     Err(std::sync::mpsc::TryRecvError::Empty) => break,
                     Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                        Event::Stopped(pm_agents::RUNTIME_STOPPED.into())
+                        Event::Stopped(gs_agents::RUNTIME_STOPPED.into())
                     }
                 };
                 changed = true;
                 let update = match &event {
                     Event::Trace { value, .. } => {
-                        Some(pm_panel_agentpanel::model::Update::Trace(value.clone()))
+                        Some(gs_panel_agentpanel::model::Update::Trace(value.clone()))
                     }
                     Event::Progress { text, .. } => {
-                        Some(pm_panel_agentpanel::model::Update::Progress(text.clone()))
+                        Some(gs_panel_agentpanel::model::Update::Progress(text.clone()))
                     }
                     _ => None,
                 };
@@ -1089,7 +1089,7 @@ impl Tasks {
     }
     fn turn_ended(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         index: usize,
         result: RunResult,
@@ -1137,7 +1137,7 @@ impl Tasks {
     }
     fn progress(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         index: usize,
         text: &str,
         now: u64,
@@ -1159,7 +1159,7 @@ impl Tasks {
     }
     fn trace(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         index: usize,
         value: Value,
         now: u64,
@@ -1175,7 +1175,7 @@ impl Tasks {
                 let shown = child
                     .questions
                     .entry(item.into())
-                    .or_insert_with(|| pm_kernel::new_id("question"))
+                    .or_insert_with(|| gs_kernel::new_id("question"))
                     .clone();
                 self.questions.insert(
                     shown.clone(),
@@ -1318,9 +1318,9 @@ pub(crate) fn call(
                 client_request_id: args["clientRequestId"].as_str().map(str::to_owned),
             };
             let ids = Ids {
-                task: pm_kernel::new_id("task"),
-                thread: pm_kernel::new_id("subagent"),
-                run: format!("subagent-{}", pm_kernel::new_id("run")),
+                task: gs_kernel::new_id("task"),
+                thread: gs_kernel::new_id("subagent"),
+                run: format!("subagent-{}", gs_kernel::new_id("run")),
             };
             let (task, command) = scope_of(tasks, &root)?
                 .delegate(&mut disk, &run, input, ids, now)
@@ -1592,7 +1592,7 @@ impl Tasks {
     /// thread_watch: a lease on one run of an ordinary thread in this window.
     fn watch(
         &mut self,
-        panel: &pm_panel_agentpanel::model::Panel,
+        panel: &gs_panel_agentpanel::model::Panel,
         root: &str,
         run: &str,
         args: &Value,
@@ -1634,7 +1634,7 @@ impl Tasks {
                 .values()
                 .filter(|m| m["role"] == "assistant")
                 .last()
-                .map(pm_agents::conversation::message_text)
+                .map(gs_agents::conversation::message_text)
                 .unwrap_or_default();
             self.monitor.reserve(&project, thread, &target, now)?;
             self.monitor
@@ -1674,7 +1674,7 @@ impl Tasks {
     /// task_send: new direction for a live task, or new provider settings.
     fn send(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         root: &str,
         run: &str,
@@ -1684,7 +1684,7 @@ impl Tasks {
     }
     fn send_staged(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
         disk: &mut Disk,
         root: &str,
         run: &str,
@@ -1868,12 +1868,12 @@ impl Tasks {
     }
     pub(crate) fn panel_effect(
         &mut self,
-        runs: &mut pm_panel_agentpanel::runtime::ProviderRuns,
-        panel: &mut pm_panel_agentpanel::model::Panel,
+        runs: &mut gs_panel_agentpanel::runtime::ProviderRuns,
+        panel: &mut gs_panel_agentpanel::model::Panel,
         link: &AgentLink,
-        effect: &pm_panel_agentpanel::model::Effect,
+        effect: &gs_panel_agentpanel::model::Effect,
     ) -> Option<Result<(), String>> {
-        use pm_panel_agentpanel::model::EffectKind;
+        use gs_panel_agentpanel::model::EffectKind;
         let run = effect.target.run.as_deref()?;
         let child = self.children.iter().find(|c| c.run == run && !c.finished)?;
         if child.thread != effect.target.thread {
@@ -1894,7 +1894,7 @@ impl Tasks {
                     .request
                     .workspace
                     .join("attachments")
-                    .join(pm_kernel::new_id("direction"));
+                    .join(gs_kernel::new_id("direction"));
                 let staged =
                     crate::agent_host::lay_out(&directory, attachments).map_err(|e| e.to_string());
                 let result = staged.and_then(|(images, files)| {
@@ -1932,7 +1932,7 @@ impl Tasks {
                     .map(|_| ())
                 });
                 if let Err(error) = &result {
-                    let _ = panel.observe_subthread(&child_thread(&task),run,pm_panel_agentpanel::model::Update::Trace(json!({"kind":"answer","text":format!("Your direction could not be delivered: {error}. Please send it again.")})),now_ms());
+                    let _ = panel.observe_subthread(&child_thread(&task),run,gs_panel_agentpanel::model::Update::Trace(json!({"kind":"answer","text":format!("Your direction could not be delivered: {error}. Please send it again.")})),now_ms());
                 }
                 // Let the composer settle or restore its optimistic row.
                 // The transcript notice is already visible for a refusal.
@@ -1987,20 +1987,20 @@ impl Tasks {
 /// `agent_run_finished`: the harness, model, effort, result and duration of
 /// a settled run (never its prompt or any message).
 fn report_run(
-    run: &pm_agents::monitor::Run,
+    run: &gs_agents::monitor::Run,
     result: &RunResult,
-    counts: pm_agents::stats::RunStats,
+    counts: gs_agents::stats::RunStats,
     now: u64,
 ) {
-    use pm_telemetry::{AgentRunFinished, Event, Harness, Outcome, effort_id, model_id};
-    if !pm_telemetry::enabled() {
+    use gs_telemetry::{AgentRunFinished, Event, Harness, Outcome, effort_id, model_id};
+    if !gs_telemetry::enabled() {
         return;
     }
     let harness = match run.provider_instance_id {
-        pm_agents::Provider::Chatgpt => Harness::Codex,
-        pm_agents::Provider::Claude => Harness::ClaudeCode,
-        pm_agents::Provider::Compatible => Harness::Powermove,
-        pm_agents::Provider::Aero => Harness::Powermove,
+        gs_agents::Provider::Chatgpt => Harness::Codex,
+        gs_agents::Provider::Claude => Harness::ClaudeCode,
+        gs_agents::Provider::Compatible => Harness::GoStudio,
+        gs_agents::Provider::GoAgent => Harness::GoStudio,
     };
     let result = match result {
         RunResult::Success { .. } => Outcome::Ok,
@@ -2009,7 +2009,7 @@ fn report_run(
         } => Outcome::Cancelled,
         RunResult::Failure { .. } => Outcome::Failed,
     };
-    pm_telemetry::capture(Event::AgentRunFinished(AgentRunFinished {
+    gs_telemetry::capture(Event::AgentRunFinished(AgentRunFinished {
         harness,
         model: model_id(run.model.as_deref()),
         effort: effort_id(run.reasoning_effort.as_deref()),

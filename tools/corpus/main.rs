@@ -1,13 +1,13 @@
 //! Private corpus worker. Only the Python driver's allowlisted results are public.
 use anyhow::{Result, ensure};
-use pm_engine_service::{EngineService, MediaCatalog, Output, ViewerConfig, jobs::*};
-use pm_kernel::{KernelActor, KernelConfig, LibraryStore, library::StoreKey, session::*};
-use pm_mcp::transport::ToolConnection;
-use pm_native_migrate::{
+use gs_engine_service::{EngineService, MediaCatalog, Output, ViewerConfig, jobs::*};
+use gs_kernel::{KernelActor, KernelConfig, LibraryStore, library::StoreKey, session::*};
+use gs_mcp::transport::ToolConnection;
+use gs_native_migrate::{
     indexeddb,
     snapshot::{BlobCopy, Snapshot},
 };
-use pm_protocol::{
+use gs_protocol::{
     clock::TransportCommand,
     color::{OutputColor, Precision},
     common::{FrameRate, PlaybackRate, SessionId, Size, TickRange, Ticks},
@@ -35,7 +35,7 @@ fn space(root: &Path) -> Result<()> {
     Ok(())
 }
 fn ticks(seconds: f64) -> Ticks {
-    Ticks::new((seconds * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64).unwrap()
+    Ticks::new((seconds * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64).unwrap()
 }
 fn read(path: &Path) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(path)?)?)
@@ -55,8 +55,8 @@ fn anon(s: &str) -> String {
 
 /// Lossy for lone UTF-16 surrogates, which serde strings can't hold (the
 /// runner only reads asset and extension facts from this).
-fn value(v: &pm_model::Value) -> Value {
-    use pm_model::Value as V;
+fn value(v: &gs_model::Value) -> Value {
+    use gs_model::Value as V;
     match v {
         V::Null => Value::Null,
         V::Bool(b) => Value::Bool(*b),
@@ -74,7 +74,7 @@ fn value(v: &pm_model::Value) -> Value {
 fn extensions(v: &Value) -> bool {
     static BUILTINS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
     let builtins = BUILTINS.get_or_init(|| {
-        pm_render::all_builtin_definitions()
+        gs_render::all_builtin_definitions()
             .definitions
             .into_iter()
             .map(|d| d.id.as_str().to_owned())
@@ -159,7 +159,7 @@ fn inventory(root: &Path) -> Result<()> {
             .get("proj")
             .unwrap_or(&v)
             .get("id")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
     {
         ids.insert(id.into());
     }
@@ -179,7 +179,7 @@ fn inventory(root: &Path) -> Result<()> {
                         if let Some(p) = s
                             .get(k)
                             .and_then(|x| x.get("path"))
-                            .and_then(pm_model::Value::as_str)
+                            .and_then(gs_model::Value::as_str)
                         {
                             paths.insert(p.to_owned());
                             associations.push(p.to_owned());
@@ -244,10 +244,10 @@ fn invoke(c: &mut app_mcp::Connection, name: &str, args: Value) -> Result<Value>
     Ok(v)
 }
 fn wait(
-    v: &pm_engine_service::Viewer,
+    v: &gs_engine_service::Viewer,
     time: Option<Ticks>,
     after: Option<f64>,
-) -> Result<pm_engine_service::FrameReport> {
+) -> Result<gs_engine_service::FrameReport> {
     let start = Instant::now();
     loop {
         let s = v.status();
@@ -264,16 +264,16 @@ fn wait(
     }
 }
 fn scrub(
-    v: &pm_engine_service::Viewer,
+    v: &gs_engine_service::Viewer,
     time: Ticks,
     frame_ticks: i64,
-) -> Result<pm_engine_service::FrameReport> {
+) -> Result<gs_engine_service::FrameReport> {
     let before = v.status().frame.and_then(|f| f.completion_host_seconds);
     let snapped = Ticks::new((time.get() / frame_ticks) * frame_ticks)?;
     v.scrub(snapped)?;
     wait(v, Some(snapped), before)
 }
-fn catalog(root: &Path, p: &pm_kernel::Published, work: &Path) -> Result<MediaCatalog> {
+fn catalog(root: &Path, p: &gs_kernel::Published, work: &Path) -> Result<MediaCatalog> {
     let mut media = MediaCatalog::default();
     let doc = value(&p.snapshot.document.to_value().unwrap());
     for (i, m) in p.media.iter().enumerate() {
@@ -313,7 +313,7 @@ fn project(
     root: &Path,
     spec: &Path,
     work: &Path,
-    fonts: pm_render::text::host::RenderFonts,
+    fonts: gs_render::text::host::RenderFonts,
 ) -> Result<()> {
     space(root)?;
     let row = read(spec)?;
@@ -383,7 +383,7 @@ fn project(
             } => {
                 // The entire corpus is already an authorized private copy. Honor
                 // kernel safe-copy decisions instead of requiring a writable base.
-                if matches!(decision, pm_kernel::locks::OpenDecision::AsCopy(_)) {
+                if matches!(decision, gs_kernel::locks::OpenDecision::AsCopy(_)) {
                     result(work, "open_mode", "as-copy")?;
                 }
                 host.bind_window(0, Some(session));
@@ -462,13 +462,13 @@ fn project(
         .filter(|a| a.len() == 2)
         .and_then(|a| Some([a[0].as_i64()?, a[1].as_i64()?]));
     let frame_rate =
-        pm_model::ingest::IngestRate::from_document(rational, canonical["fps"].as_f64())
-            .map_or(pm_time::Rate::FPS_30, |r| r.rate);
+        gs_model::ingest::IngestRate::from_document(rational, canonical["fps"].as_f64())
+            .map_or(gs_time::Rate::FPS_30, |r| r.rate);
     let frame_ticks = frame_rate
         .exact_frame_ticks()
-        .unwrap_or(pm_protocol::common::TICKS_PER_SECOND / 30);
+        .unwrap_or(gs_protocol::common::TICKS_PER_SECOND / 30);
     let size = Size::new(320, 180);
-    let service = EngineService::start_with_fonts(pm_gpu::Gpu::new("corpus-metal")?, fonts, None)?;
+    let service = EngineService::start_with_fonts(gs_gpu::Gpu::new("corpus-metal")?, fonts, None)?;
     let viewer = service.viewer(ViewerConfig {
         composition: comp.clone(),
         snapshot: p.snapshot.clone(),
@@ -488,7 +488,7 @@ fn project(
     let times = [0., dur * 0.5, dur * 0.9];
     let render = attempt(work, "render", || {
         ensure!(
-            pm_export_offline(&p.snapshot, &comp, &media.export_paths(false)).is_empty(),
+            gs_export_offline(&p.snapshot, &comp, &media.export_paths(false)).is_empty(),
             "offline_originals"
         );
         for t in times {
@@ -547,14 +547,14 @@ fn project(
     attempt(work, "audio", || {
         let original = media.export_paths(false);
         ensure!(
-            pm_export_offline(&p.snapshot, &comp, &original).is_empty(),
+            gs_export_offline(&p.snapshot, &comp, &original).is_empty(),
             "offline_originals"
         );
-        let cache = pm_audio::SourceCache::new(64 * 1024 * 1024, 2);
+        let cache = gs_audio::SourceCache::new(64 * 1024 * 1024, 2);
         cache.set_blocking_lengths(true);
         let evaluator =
-            || pm_eval::Evaluator::new().with_expressions(Arc::new(pm_render::expr::PmExprEngine));
-        let graph = pm_audio::MixGraph::build(
+            || gs_eval::Evaluator::new().with_expressions(Arc::new(gs_render::expr::GsExprEngine));
+        let graph = gs_audio::MixGraph::build(
             &p.snapshot.document,
             &comp,
             &mut evaluator(),
@@ -562,8 +562,8 @@ fn project(
             &original,
         )?;
         ensure!(graph.problems.is_empty(), "audio_graph_problems");
-        let mut mixer = pm_audio::Mixer::new(
-            pm_audio::MixFormat::stereo(48000),
+        let mut mixer = gs_audio::Mixer::new(
+            gs_audio::MixFormat::stereo(48000),
             p.snapshot.document.clone(),
             Arc::new(graph),
             evaluator(),
@@ -574,7 +574,7 @@ fn project(
             mixer.set_today_range(t, t + 0.1, first);
             let mut finite = true;
             let summary =
-                pm_audio::offline::render(&mut mixer, first, first + 4800, 1024, |_, samples| {
+                gs_audio::offline::render(&mut mixer, first, first + 4800, 1024, |_, samples| {
                     finite &= samples.iter().all(|x| x.is_finite());
                     Ok(())
                 })?;
@@ -602,11 +602,11 @@ fn project(
         ensure!(after.revision() > p.revision(), "edit_no_revision");
         Ok(())
     })?;
-    let saved = work.join("roundtrip.pmv");
+    let saved = work.join("roundtrip.gsv");
     if edit {
         attempt(work, "save", || {
             let published = host.kernel.published("corpus").unwrap();
-            let metadata = pm_model::json::to_canonical_string(
+            let metadata = gs_model::json::to_canonical_string(
                 &published.snapshot.document.to_value().unwrap(),
             )
             .len() as u64;
@@ -645,7 +645,7 @@ fn project(
                 ),
                 "save_refused"
             );
-            let reopened = pm_kernel::open_project(&saved, Default::default())?;
+            let reopened = gs_kernel::open_project(&saved, Default::default())?;
             let after = host.kernel.published("corpus").unwrap();
             ensure!(
                 reopened.document.to_value() == after.snapshot.document.to_value(),
@@ -734,23 +734,23 @@ fn project(
     Ok(())
 }
 // Keep engine offline discovery in the same path as export-child validation.
-fn pm_export_offline(
-    snapshot: &pm_kernel::Snapshot,
+fn gs_export_offline(
+    snapshot: &gs_kernel::Snapshot,
     comp: &str,
-    media: &pm_export::render::MediaPaths,
-) -> Vec<pm_export::render::OfflineClip> {
-    pm_export::render::offline_media(&snapshot.document, comp, media)
+    media: &gs_export::render::MediaPaths,
+) -> Vec<gs_export::render::OfflineClip> {
+    gs_export::render::offline_media(&snapshot.document, comp, media)
 }
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--engine-job") {
-        return pm_engine_service::jobs::run_child();
+        return gs_engine_service::jobs::run_child();
     }
     match args.get(1).map(String::as_str) {
         Some("rotation-proof") => rotation::proof(Path::new(&args[2])),
         Some("shader-info") => {
-            let mut effects = pm_render::effects::Effects::new("corpus-diagnostics");
-            let failures = effects.set_snapshot(&pm_render::all_builtin_definitions())?;
+            let mut effects = gs_render::effects::Effects::new("corpus-diagnostics");
+            let failures = effects.set_snapshot(&gs_render::all_builtin_definitions())?;
             write(Path::new(&args[2]), &serde_json::to_value(&failures)?)?;
             ensure!(
                 failures.is_empty(),
@@ -770,7 +770,7 @@ fn main() -> Result<()> {
             FLOOR,
         ),
         Some("file-info") => {
-            let p = pm_kernel::open_project(Path::new(&args[2]), Default::default())?;
+            let p = gs_kernel::open_project(Path::new(&args[2]), Default::default())?;
             let v = value(&p.document.to_value().unwrap());
             write(
                 Path::new(&args[3]),
@@ -780,17 +780,17 @@ fn main() -> Result<()> {
         Some("inventory") => inventory(Path::new(&args[2])),
         Some("project") => {
             // Font registry lives on main; all project/kernel/GPU work runs off main.
-            let mut service = pm_text::host::FontService::new().map_err(anyhow::Error::msg)?;
-            let broker = pm_text::host::FontBroker::new();
+            let mut service = gs_text::host::FontService::new().map_err(anyhow::Error::msg)?;
+            let broker = gs_text::host::FontBroker::new();
             broker.set_wake(Arc::new(|| {}));
             broker.set_generation(service.generation());
-            let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+            let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
             let root = PathBuf::from(&args[2]);
             let spec = PathBuf::from(&args[3]);
             let work = PathBuf::from(&args[4]);
             let worker = std::thread::spawn(move || project(&root, &spec, &work, fonts));
             while !worker.is_finished() {
-                pm_text::host::serve(&mut service, broker.take_asks());
+                gs_text::host::serve(&mut service, broker.take_asks());
                 std::thread::sleep(Duration::from_millis(2));
             }
             worker
@@ -798,7 +798,7 @@ fn main() -> Result<()> {
                 .map_err(|_| anyhow::anyhow!("project_worker_panicked"))?
         }
         _ => anyhow::bail!(
-            "usage: pm-corpus snapshot DB BLOBS TARGET | inventory ROOT | project ROOT SPEC WORK"
+            "usage: gs-corpus snapshot DB BLOBS TARGET | inventory ROOT | project ROOT SPEC WORK"
         ),
     }
 }
@@ -818,7 +818,7 @@ mod corpus_tests {
             &json!({"comps":{"other":{"layers":[{"type":"extension","d":{"definition":"synthetic"}}]}}})
         ));
         assert!(!extensions(
-            &json!({"layers":[{"type":"extension","d":{"definition":"powermove.3d.studio-cube"}}]})
+            &json!({"layers":[{"type":"extension","d":{"definition":"gostudio.3d.studio-cube"}}]})
         ));
     }
     #[test]

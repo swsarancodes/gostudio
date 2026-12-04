@@ -1,4 +1,4 @@
-import type { PowermoveAPI, ToolService } from 'powermove';
+import type { GoStudioAPI, ToolService } from 'gostudio';
 
 interface ToolbarButton {
   tool?: string;
@@ -27,7 +27,7 @@ const CREATE: ToolbarButton[] = [
 
 const IMPORT: ToolbarButton = { icon: 'image', title: 'Import media (Command+I)', command: 'import' };
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   let tool = 'select';
   let toolShape = 'rect';
   const toolListeners = new Set<() => void>();

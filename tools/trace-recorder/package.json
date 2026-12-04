@@ -1,5 +1,5 @@
 {
-  "name": "powermove-reference-trace-recorder",
+  "name": "gostudio-reference-trace-recorder",
   "private": true,
   "type": "module",
   "scripts": {

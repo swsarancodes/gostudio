@@ -1,8 +1,8 @@
-/* Powermove admin. The desktop's Settings screen, on the web: the sidebar
+/* goStudio admin. The desktop's Settings screen, on the web: the sidebar
    sits on the window colour, the page is one inset sheet with a 608px
    column, section labels 8px above their card, 32px between sections, rows
    with one right-aligned 30px control. Colours, type and radii come from
-   @powermove/tokens; nothing here invents new ones. */
+   @gostudio/tokens; nothing here invents new ones. */
 
 :root{
   --ctl-h:30px;
@@ -135,7 +135,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 .user-row .copy>span{white-space:normal;overflow-wrap:anywhere}
 
-/* Aero & Billing: stat tiles above their token rows, a ceiling meter, a quiet daily bar chart. */
+/* goStudio Agent & Billing: stat tiles above their token rows, a ceiling meter, a quiet daily bar chart. */
 .stats+.group{margin-top:8px}
 .meter{width:160px;height:6px;border-radius:var(--r-sm);background:var(--ink-1);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--accent)}

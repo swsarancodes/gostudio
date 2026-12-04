@@ -10,7 +10,7 @@ fixtures contain synthetic data. No Electron, Chromium or Node runtime is added.
 Mount `settingsExtension.component` in the separate Settings NSWindow; do not dock
 it or mount it as a sheet. Supply a `SettingsModel`, native text/select leases
 for `bindings`, and the enqueue-only `SettingsWindow` adapter. The shell owns the
-singleton window, saved position, minimum pm-design window size, height-only
+singleton window, saved position, minimum gs-design window size, height-only
 resizing, title, native sidebar material, scrolling observations, search focus,
 announcements, key routing and editor focus restoration. Feed section observations
 to `trackSection`; manual scrolling cancels any host scroll animation. Host actions
@@ -27,7 +27,7 @@ after an accepted acknowledgement, and unknown authored values remain intact.
 The kernel state transaction (`KernelHandle`) is the existing persistence boundary;
 no second durable store or speculative kernel command is created here.
 
-Other settings model capabilities do not exist in pm-services on this base.
+Other settings model capabilities do not exist in gs-services on this base.
 Implement `SettingsServices.perform` against the owning model services. It must
 return a newer acknowledged `Publication`, use project transactions for authored
 edits (including Undo), and check the supplied revision. Publish initial and live
@@ -65,7 +65,7 @@ and the full-height scroller still need the owning host implementation.
 | 5 States            | Wire snapshots for every listed state; drag/drop and multi-select N/A                                                         | Native hover/ring/disabled painting; exact loading timing/spinner placement                        |
 | 6 Keyboard          | Local sidebar navigation; search/Escape hierarchy; Cmd/Ctrl comma; Cmd F/W; root stops editor propagation; focus order tested | Shell preflight suppression/key equivalents, actual focus restoration and native traversal         |
 | 7 VoiceOver         | Semantic labels/groups, selected state, help descriptors and search announcements                                             | Host help projection, virtual count/row navigation, real VoiceOver                                 |
-| 8 Appearance        | All supplied visuals refer to pm-design; system behaviors delegated                                                           | Materials, contrast cards/borders and reduced-motion scroll verification                           |
+| 8 Appearance        | All supplied visuals refer to gs-design; system behaviors delegated                                                           | Materials, contrast cards/borders and reduced-motion scroll verification                           |
 | 9 Copy              | Spec copy only; data labels supplied by models                                                                                | Missing-copy questions below                                                                       |
 | 10 Don't            | No Done/Apply, editor gear, checkbox/switch substitution, orange selection, or web export                                     | design review of the integrated window                                                               |
 
@@ -161,12 +161,12 @@ introduced by this panel.
 
 - `bun test panels/settings`: 51 passing tests, 18 accepted-tree snapshots.
 - `bun test`: 223 passing tests, including the 51 settings tests; no skips/failures.
-- `cargo test --locked -p pm-services -p pm-surface`: 170 passing tests
+- `cargo test --locked -p gs-services -p gs-surface`: 170 passing tests
   (75 services, 95 surface); no ignored tests or failures.
 - Both TypeScript configurations, panel/shared Prettier checks, shared browser
   build and standalone Settings browser bundle pass.
-- `cargo clippy --locked -p pm-services -p pm-surface --all-targets --no-deps -- -D warnings`,
-  `cargo fmt -p pm-services -p pm-surface -- --check` and
+- `cargo clippy --locked -p gs-services -p gs-surface --all-targets --no-deps -- -D warnings`,
+  `cargo fmt -p gs-services -p gs-surface -- --check` and
   `rustfmt --edition 2024 --check js/v4/panels/settings/validation.rs` pass.
 - The panel-owned AccessKit test executable is compiled with `rustc -D warnings`
   against the locked validator dependencies; it does not modify shared sources.
@@ -221,7 +221,7 @@ panel dependency, crate or frozen API change was needed.
 - `bun test panels/settings`: **54 passed**, 18 snapshots.
 - `bun test`: **226 passed**, 18 snapshots; no failures/skips.
 - `bun run eval --include-held-out --wire`: **40 passed**, zero failures/pending.
-- `cargo test --locked -p pm-services -p pm-surface`: **170 passed**; no failures/ignored tests.
+- `cargo test --locked -p gs-services -p gs-surface`: **170 passed**; no failures/ignored tests.
 - Both TypeScript checks, panel/shared formatting, shared/Settings browser bundles,
   strict all-target Clippy, cargo fmt and the panel Rust harness rustfmt pass.
 

@@ -209,10 +209,10 @@ pub trait View: 'static + Sized {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement;
 }
 
-/// Powermove P-DRAW-TRACE: opt-in per-frame trace (PM_DRAW_TRACE=1).
+/// goStudio P-DRAW-TRACE: opt-in per-frame trace (GS_DRAW_TRACE=1).
 pub(crate) fn draw_trace_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PM_DRAW_TRACE").is_some())
+    *ON.get_or_init(|| std::env::var_os("GS_DRAW_TRACE").is_some())
 }
 thread_local! {
     /// The views rendered in the frame being drawn, while tracing.
@@ -225,7 +225,7 @@ thread_local! {
     pub(crate) static VIEW_TIMES: std::cell::RefCell<(Vec<f64>, Vec<(&'static str, [f64; 3])>)> =
         const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
 }
-/// Times one view's phase, less the views nested in it (PM_DRAW_TRACE).
+/// Times one view's phase, less the views nested in it (GS_DRAW_TRACE).
 pub(crate) struct ViewTimer(Option<(&'static str, usize, std::time::Instant)>);
 impl ViewTimer {
     pub(crate) fn start(name: &'static str, phase: usize) -> Self {
@@ -554,7 +554,7 @@ impl<V: View> Element for ViewElement<V> {
                             unicode_bidi: window.resolved_unicode_bidi(),
                         };
 
-                        // Powermove P-A11Y-CACHE: reused prepaint replays the view's
+                        // goStudio P-A11Y-CACHE: reused prepaint replays the view's
                         // accessibility nodes from the last frame's tree; a frame
                         // without one (just activated) renders every cached view.
                         let frame = window.scroll_layer_frame;

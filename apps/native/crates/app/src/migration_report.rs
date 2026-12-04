@@ -1,7 +1,7 @@
 //! Window ▸ Migration Report (N003): a standard window, like the Error Log.
 use gpui::{prelude::*, *};
-use pm_first_launch::surfaces::migration::{Report, about_native_files};
-use pm_shell::{
+use gs_first_launch::surfaces::migration::{Report, about_native_files};
+use gs_shell::{
     kit::{Button, Kit, Recipes},
     motion::Motion,
     tokens,
@@ -72,7 +72,7 @@ impl Render for ReportWindow {
         for (kind, rows) in self.report.sections() {
             let (section, action) = kind.section();
             // Report sections describe exceptions; a clean report shows the success state.
-            let mut card = kit.card().elevated(&t, pm_design::Elevation::Well);
+            let mut card = kit.card().elevated(&t, gs_design::Elevation::Well);
             for (index, row) in rows.into_iter().enumerate() {
                 if index > 0 {
                     card = card.child(kit.separator());
@@ -84,7 +84,7 @@ impl Render for ReportWindow {
                         kit.symbol(
                             "exclamationmark.triangle.fill",
                             t.metrics.symbol_panel,
-                            pm_shell::symbol::Weight::Regular,
+                            gs_shell::symbol::Weight::Regular,
                             t.colors.warning,
                         )
                         .into_any_element(),
@@ -96,7 +96,7 @@ impl Render for ReportWindow {
                     .flex()
                     .flex_col()
                     .gap(px(t.space.md))
-                    .child(div().text_role(&t, pm_design::Text::Heading).child(section))
+                    .child(div().text_role(&t, gs_design::Text::Heading).child(section))
                     .child(card),
             );
         }
@@ -133,7 +133,7 @@ pub fn open(profile: PathBuf, cx: &mut App) {
     }
     let work = cx.background_executor().spawn({
         let profile = profile.clone();
-        async move { pm_first_launch::report::load(&profile) }
+        async move { gs_first_launch::report::load(&profile) }
     });
     cx.spawn(async move |cx| {
         let report = match work.await {
@@ -177,7 +177,7 @@ pub fn open(profile: PathBuf, cx: &mut App) {
 #[::core::prelude::v1::test]
 #[ignore = "writes synthetic review captures"]
 fn capture_utility_migration() {
-    use pm_first_launch::surfaces::migration::{ReportKind, ReportRow};
+    use gs_first_launch::surfaces::migration::{ReportKind, ReportRow};
     crate::utility_capture_tests::capture("migration-report", |_, cx| {
         cx.new(|_| ReportWindow {
             motion: Motion::default(),

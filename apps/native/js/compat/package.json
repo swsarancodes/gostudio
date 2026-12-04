@@ -1,12 +1,12 @@
 {
-  "name": "@powermove/compat-realm",
+  "name": "@gostudio/compat-realm",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./tests/fake-host.ts",
-    "./powermove": "./src/frozen/reference/kernel/editor-helpers.ts"
+    "./gostudio": "./src/frozen/reference/kernel/editor-helpers.ts"
   },
   "scripts": {
     "test": "bun test tests",

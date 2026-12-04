@@ -1,5 +1,5 @@
 use super::*;
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
 use std::{
     thread,
     time::{Duration, Instant},
@@ -8,8 +8,8 @@ use std::{
 /// (hold the guard until the frame is drawn), and a slot another test still
 /// holds is transient, as the engine service treats it.
 fn install_main_effects(
-    renderer: &mut pm_render::Renderer,
-    document: &pm_model::Document,
+    renderer: &mut gs_render::Renderer,
+    document: &gs_model::Document,
 ) -> std::sync::MutexGuard<'static, ()> {
     static RENDER: Mutex<()> = Mutex::new(());
     let turn = RENDER.lock().unwrap_or_else(|e| e.into_inner());
@@ -36,7 +36,7 @@ pub(crate) fn finish(ticket: Ticket<Evaluation>) -> Evaluation {
 }
 pub(crate) fn actor() -> KernelActor {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project=pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+    let project=gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
     actor
         .handle()
         .open("synthetic", OpenSource::Untitled(project))
@@ -110,8 +110,8 @@ fn queue_panel() -> (KernelActor, Builtins, Publication, u64, Realm) {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
                 globalThis.received = [];
                 export function view() {
                     return jsx('div', { id: 'queue-target',
@@ -123,8 +123,8 @@ fn queue_panel() -> (KernelActor, Builtins, Publication, u64, Realm) {
                 }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     finish(panels.mount_extension(QUEUE_PANEL, &graph, None).unwrap());
@@ -317,9 +317,9 @@ fn authored_effect_controls_mount_and_follow_kernel_selection() {
     }
     let next = panels.take_publications().pop().unwrap();
     assert!(next.surface.nodes().values().any(|n| n.text == "Headline"));
-    let prepared = pm_surface::kit::Panel::prepare(
+    let prepared = gs_surface::kit::Panel::prepare(
         next.surface,
-        &pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+        &gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
         &Default::default(),
         None,
         false,
@@ -360,9 +360,9 @@ fn every_authored_entry_mounts_and_publishes_an_accessible_native_tree() {
     assert_eq!(publications.len(), BUILTIN_PANELS.len());
     for p in publications {
         assert!(p.surface.nodes().len() > 1, "{} empty tree", p.panel);
-        let kit = pm_surface::kit::Panel::prepare(
+        let kit = gs_surface::kit::Panel::prepare(
             p.surface,
-            &pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+            &gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
             &Default::default(),
             None,
             false,
@@ -414,11 +414,11 @@ fn properties_native_binding_writes_kernel_and_retired_selection_rejects_lease()
         .into_iter()
         .find(|l| l.id == "a")
         .unwrap();
-    let mut inspector = pm_panel_inspector::Inspector::new(p, Default::default());
+    let mut inspector = gs_panel_inspector::Inspector::new(p, Default::default());
     assert_eq!(
         inspector
             .binding_state(
-                &pm_panel_inspector::Binding::Property(pm_panel_inspector::PropertyId::new(
+                &gs_panel_inspector::Binding::Property(gs_panel_inspector::PropertyId::new(
                     &layer.id, "opacity"
                 )),
                 0.
@@ -514,10 +514,10 @@ fn a_finder_drop_on_the_project_panel_imports_into_that_target_without_a_layer()
             "drop",
             EventDetail {
                 alt_key: Some(false),
-                drag: Some(pm_surface::events::DragData {
+                drag: Some(gs_surface::events::DragData {
                     types: vec!["public.file-url".into()],
                     data: std::collections::BTreeMap::from([("public.file-url".to_owned(), files)]),
-                    effect: pm_surface::events::DragEffect::Copy,
+                    effect: gs_surface::events::DragEffect::Copy,
                 }),
                 ..Default::default()
             },
@@ -540,10 +540,10 @@ fn a_finder_drop_on_the_project_panel_imports_into_that_target_without_a_layer()
         request.received.is_some(),
         "the queued effect carries the drop lease"
     );
-    let effect: pm_panel_media::HostRequest = serde_json::from_value(request.input).unwrap();
+    let effect: gs_panel_media::HostRequest = serde_json::from_value(request.input).unwrap();
     assert_eq!(
         effect.effect,
-        pm_panel_media::Effect::Import {
+        gs_panel_media::Effect::Import {
             files: vec!["/synthetic/clip.mov".into()],
             folder: None,
             as_folder: false,
@@ -597,7 +597,7 @@ fn bring_my_workspace_opens_a_thread_with_the_request_and_sends_the_agent_its_st
         let thread = state.panel.active_id();
         let session = state.panel.session(thread).unwrap();
         assert_eq!(session.draft.text(), agent_host::WORKSPACE_IMPORT_LABEL);
-        assert_eq!(session.settings.access, pm_agents::Access::Project);
+        assert_eq!(session.settings.access, gs_agents::Access::Project);
         assert!(session.run.is_none());
     }
     // Sent, the conversation shows the one line and the agent gets the steps.
@@ -615,7 +615,7 @@ fn bring_my_workspace_opens_a_thread_with_the_request_and_sends_the_agent_its_st
     panels.close();
 
     // The Settings row's button hands the transfer to the app's window.
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "builtin-application".into(),
@@ -640,7 +640,7 @@ fn bring_my_workspace_opens_a_thread_with_the_request_and_sends_the_agent_its_st
 #[test]
 fn application_profile_writes_are_actor_owned_and_document_commands_refuse() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "builtin-application".into(),
@@ -705,7 +705,7 @@ fn properties_publish_applicable_content_and_mixed_type_without_rewriting_data()
         .unwrap();
     let published = kernel.published("synthetic").unwrap();
     let revision = published.revision();
-    let mut inspector = pm_panel_inspector::Inspector::new(published, Default::default());
+    let mut inspector = gs_panel_inspector::Inspector::new(published, Default::default());
     let mut presenter = properties::Properties::default();
     let snapshot = presenter.snapshot(&mut inspector, 0., false).unwrap();
     let rows = snapshot["sections"]
@@ -723,7 +723,7 @@ fn properties_publish_applicable_content_and_mixed_type_without_rewriting_data()
 fn a_chosen_font_and_a_chosen_colour_reach_the_layer_through_their_rows() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"text","name":"Title","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"text":"Title","font":"Helvetica","color":"#112233"},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"text","name":"Title","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"text":"Title","font":"Helvetica","color":"#112233"},"fx":[]}]}"##).unwrap();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
         .wait()
@@ -743,7 +743,7 @@ fn a_chosen_font_and_a_chosen_colour_reach_the_layer_through_their_rows() {
         .wait()
         .unwrap()
         .unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -770,7 +770,7 @@ fn a_chosen_font_and_a_chosen_colour_reach_the_layer_through_their_rows() {
         .unwrap()
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let colour = rows
         .iter()
         .find(|r| r["control"]["kind"] == "colour")
@@ -786,10 +786,10 @@ fn a_chosen_font_and_a_chosen_colour_reach_the_layer_through_their_rows() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
     let written = model.layer("a").unwrap().to_owned();
-    let text = pm_model::json::to_canonical_string(&written);
+    let text = gs_model::json::to_canonical_string(&written);
     assert!(text.contains("Avenir"), "{text}");
     assert!(text.contains("#ABCDEF"), "{text}");
     // The hex field beside the swatch is its own lease on the same property:
@@ -813,16 +813,16 @@ fn a_chosen_font_and_a_chosen_colour_reach_the_layer_through_their_rows() {
         .write(&mut model, Caller::native(), hex, "#FF5A36".into(), 0.)
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
-    let text = pm_model::json::to_canonical_string(&model.layer("a").unwrap().to_owned());
+    let text = gs_model::json::to_canonical_string(&model.layer("a").unwrap().to_owned());
     assert!(text.contains("#FF5A36"), "{text}");
 }
 
 #[test]
 fn unsupported_agent_submission_keeps_the_draft_and_does_not_start_a_run() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "agent".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -851,7 +851,7 @@ fn unsupported_agent_submission_keeps_the_draft_and_does_not_start_a_run() {
 fn settings_project_services_validate_and_publish_only_after_actor_ack() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -880,7 +880,7 @@ fn settings_project_services_validate_and_publish_only_after_actor_ack() {
     let published = kernel.published("synthetic").unwrap();
     let root = published.snapshot.root().unwrap();
     let comp =
-        pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
+        gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
     assert_eq!(comp.get("fps").unwrap().to_value().as_f64(), Some(29.97));
 }
 
@@ -889,7 +889,7 @@ fn settings_project_services_validate_and_publish_only_after_actor_ack() {
 #[test]
 fn settings_show_a_duration_to_two_places() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -945,7 +945,7 @@ fn application_scope_never_exposes_a_real_document_with_the_transport_id() {
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "builtin-application".into(),
@@ -985,7 +985,7 @@ fn the_distribute_buttons_space_three_selected_layers_as_one_undo_step() {
     kernel
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&project.to_string()).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .wait()
         .unwrap()
@@ -1006,7 +1006,7 @@ fn the_distribute_buttons_space_three_selected_layers_as_one_undo_step() {
             .unwrap()
             .unwrap();
     };
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1030,7 +1030,7 @@ fn the_distribute_buttons_space_three_selected_layers_as_one_undo_step() {
     kernel.call("synthetic", request).wait().unwrap().unwrap();
     let published = kernel.published("synthetic").unwrap();
     let x = |id: &str| {
-        pm_kernel::QueryMirror::new(&published)
+        gs_kernel::QueryMirror::new(&published)
             .queries()
             .evaluate(None, id, "position.x", 0.)
             .unwrap()
@@ -1061,7 +1061,7 @@ fn the_time_section_remaps_freezes_and_reverses_a_video_layer() {
     kernel
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&project.to_string()).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .wait()
         .unwrap()
@@ -1082,7 +1082,7 @@ fn the_time_section_remaps_freezes_and_reverses_a_video_layer() {
             .unwrap()
             .unwrap();
     };
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1125,14 +1125,14 @@ fn the_time_section_remaps_freezes_and_reverses_a_video_layer() {
         Some("Freeze Frame")
     );
     let root = published.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, "clip").unwrap();
-    let clip = pm_kernel::model::layer_at(root, &at).unwrap().to_value();
+    let at = gs_kernel::model::find_layer(root, "clip").unwrap();
+    let clip = gs_kernel::model::layer_at(root, &at).unwrap().to_value();
     let keys = clip
         .get("d")
         .and_then(|d| d.get("sourceTime"))
         .and_then(|s| s.get("kf"));
     assert_eq!(
-        keys.and_then(pm_model::Value::as_array).map(Vec::len),
+        keys.and_then(gs_model::Value::as_array).map(Vec::len),
         Some(1)
     );
     let section = time_section(&mut backend).unwrap();
@@ -1148,7 +1148,7 @@ fn the_time_section_remaps_freezes_and_reverses_a_video_layer() {
 #[test]
 fn render_presets_use_the_legacy_actor_key_and_archive_same_name_records() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "export".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1192,7 +1192,7 @@ fn the_export_sheet_opens_on_the_projects_output() {
     let actor = actor();
     let kernel = actor.handle();
     let backend = |realm: &str, panel: &str| {
-        let identity = pm_surface::host_api::Identity {
+        let identity = gs_surface::host_api::Identity {
             realm: realm.into(),
             generation: 1,
             project: "synthetic".into(),
@@ -1229,7 +1229,7 @@ fn the_export_sheet_opens_on_the_projects_output() {
 #[test]
 fn running_export_refuses_replacement_or_reset_without_mutating_its_run() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "export".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1405,7 +1405,7 @@ fn a_finished_export_reopens_as_a_fresh_sheet() {
 }
 #[path = "timeline_tests.rs"]
 mod timeline;
-fn select_layer(kernel: &pm_kernel::KernelHandle, id: &str) {
+fn select_layer(kernel: &gs_kernel::KernelHandle, id: &str) {
     let ack = kernel
         .call(
             "synthetic",
@@ -1420,15 +1420,15 @@ fn select_layer(kernel: &pm_kernel::KernelHandle, id: &str) {
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
 }
 
 #[test]
 fn the_output_setting_reaches_the_kernel_and_unlocks_its_peak() {
-    use pm_protocol::color::ProjectOutput;
+    use gs_protocol::color::ProjectOutput;
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings-output".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1463,11 +1463,11 @@ fn the_output_setting_reaches_the_kernel_and_unlocks_its_peak() {
     ] {
         let models::NativeCommand::Kernel(request) = backend.native_command("panel.settings", &json!({"revision":revision,"action":{"type":"write","id":"project.output","value":id}})).unwrap() else { panic!("actor request") };
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
         let root = kernel.published("synthetic").unwrap();
         let root = root.snapshot.root().unwrap();
         assert_eq!(
-            pm_render::composite::project_color(root).unwrap().output(),
+            gs_render::composite::project_color(root).unwrap().output(),
             choice
         );
         let publication = backend.settings_snapshot().unwrap();
@@ -1488,7 +1488,7 @@ fn the_output_setting_reaches_the_kernel_and_unlocks_its_peak() {
 fn project_color_depth_uses_real_kernel_receipts_and_one_undo() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings-depth".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1526,7 +1526,7 @@ fn project_color_depth_uses_real_kernel_receipts_and_one_undo() {
         before
     );
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     assert_eq!(
         kernel
             .published("synthetic")
@@ -1537,12 +1537,12 @@ fn project_color_depth_uses_real_kernel_receipts_and_one_undo() {
             .get("colorDepth")
             .unwrap()
             .to_value(),
-        pm_model::Value::Number(32.)
+        gs_model::Value::Number(32.)
     );
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -1564,7 +1564,7 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
     let actor = actor();
     let kernel = actor.handle();
     select_layer(&kernel, "a");
-    let mut patch = pm_model::Map::new();
+    let mut patch = gs_model::Map::new();
     patch.insert("shape", "rect".into());
     patch.insert("radius", 17.5.into());
     patch.insert("independentCorners", false.into());
@@ -1573,11 +1573,11 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::ContentCommand::Set {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::ContentCommand::Set {
                             layer_id: "a".into(),
                             patch,
                             time: 0.,
@@ -1590,7 +1590,7 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
         .wait()
         .unwrap()
         .unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -1613,7 +1613,7 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
     let layer = model.layer("a").unwrap();
     for field in ["radiusTL", "radiusTR", "radiusBL", "radiusBR"] {
@@ -1637,7 +1637,7 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -1656,10 +1656,10 @@ fn properties_independent_corners_seed_from_uniform_radius_in_one_actor_edit() {
     );
 }
 
-fn register_synthetic_effect(kernel: &pm_kernel::KernelHandle) {
-    kernel.state_transaction(pm_kernel::state::StateTransaction {
+fn register_synthetic_effect(kernel: &gs_kernel::KernelHandle) {
+    kernel.state_transaction(gs_kernel::state::StateTransaction {
         expected_revision: None,
-        ops: vec![pm_kernel::state::StateOp::Register { registry:"effects".into(), entry: pm_kernel::state::Registration {
+        ops: vec![gs_kernel::state::StateOp::Register { registry:"effects".into(), entry: gs_kernel::state::Registration {
             project: None,
             token:"synthetic-effect-token".into(), owner:Caller::native().writer,
             id:"synthetic.glow".into(), definition: data::model(&json!({"label":"Synthetic Glow","version":1,"params":[{"k":"amount","label":"Amount","type":"number","def":5,"step":0.25},{"k":"tint","label":"Tint","type":"color","def":"#FF0000"},{"k":"enabled","label":"Enabled","type":"toggle","def":true},{"k":"mode","label":"Mode","type":"select","def":"a","options":[{"v":"a","label":"A"},{"v":"b","label":"B"}]},{"k":"label","label":"Label","type":"text","def":"Authored"}]})).unwrap(),
@@ -1710,8 +1710,8 @@ fn properties_header_add_effect_uses_native_menu_then_real_actor_transaction() {
     let effect_count = || {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-        pm_kernel::model::layer_at(root, &loc)
+        let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+        gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -1748,7 +1748,7 @@ fn effect_controls_native_binding_and_diamond_use_published_playhead() {
     select_layer(&kernel, "a");
     let mut setup = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "effect-setup".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -1810,24 +1810,24 @@ fn effect_controls_native_binding_and_diamond_use_published_playhead() {
             .get("layer-effects")
             .unwrap()
             .eval(format!(
-                "__pmBuiltin.command('panel.effect-controls',{args})"
+                "__gsBuiltin.command('panel.effect-controls',{args})"
             ))
             .unwrap(),
     );
     let p = kernel.published("synthetic").unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(p, Default::default());
-    let id = pm_panel_inspector::PropertyId::from_value(
-        &pm_model::json::parse(parameter["id"].as_str().unwrap()).unwrap(),
+    let mut model = gs_panel_inspector::Inspector::new(p, Default::default());
+    let id = gs_panel_inspector::PropertyId::from_value(
+        &gs_model::json::parse(parameter["id"].as_str().unwrap()).unwrap(),
     )
     .unwrap();
     let state = model
-        .binding_state(&pm_panel_inspector::Binding::Property(id.clone()), 2.25)
+        .binding_state(&gs_panel_inspector::Binding::Property(id.clone()), 2.25)
         .unwrap();
     assert_eq!(state.value.as_f64(), Some(7.5));
     assert!(state.key_at_playhead);
     assert!(
         !model
-            .binding_state(&pm_panel_inspector::Binding::Property(id), 0.)
+            .binding_state(&gs_panel_inspector::Binding::Property(id), 0.)
             .unwrap()
             .key_at_playhead
     );
@@ -1878,7 +1878,7 @@ fn properties_row_menu_separators_do_not_replace_the_following_actions() {
 fn viewer_repeated_publications_keep_usable_native_tickets_until_model_changes() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "viewer-tickets".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1928,7 +1928,7 @@ fn viewer_repeated_publications_keep_usable_native_tickets_until_model_changes()
 fn the_viewer_shows_transport_only_when_no_timeline_is_shown() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "viewer-transport".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -1951,11 +1951,11 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
     let actor = actor();
     let kernel = actor.handle();
     let run = |args: Value| {
-        let call = pm_kernel::Call::Transact {
+        let call = gs_kernel::Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![
-                pm_kernel::Scene3dCommand::Apply {
+            body: gs_kernel::WriteBody::Commands(vec![
+                gs_kernel::Scene3dCommand::Apply {
                     comp: None,
                     args: data::model(&args).unwrap(),
                     selection: vec![],
@@ -1970,7 +1970,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
             .wait()
             .unwrap()
             .unwrap();
-        if let pm_kernel::Reply::Throw(e) = &ack.reply {
+        if let gs_kernel::Reply::Throw(e) = &ack.reply {
             panic!("{args}: {e}");
         }
     };
@@ -1981,7 +1981,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
     let mut presenter = properties::Properties::default();
     select_layer(&kernel, "cam");
     let publish = |presenter: &mut properties::Properties| {
-        let mut model = pm_panel_inspector::Inspector::new(
+        let mut model = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
@@ -2011,7 +2011,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
             .collect()
     };
     let write = |presenter: &properties::Properties,
-                 model: &mut pm_panel_inspector::Inspector,
+                 model: &mut gs_panel_inspector::Inspector,
                  row: &Value,
                  axis: usize,
                  value: Value| {
@@ -2029,30 +2029,30 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
             )
             .unwrap();
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        if let pm_kernel::Reply::Throw(e) = &ack.reply {
+        if let gs_kernel::Reply::Throw(e) = &ack.reply {
             panic!("{value}: {e}");
         }
     };
     let orient = |mode: &str| {
         let published = kernel.published("synthetic").unwrap();
         let (label, commands) =
-            pm_panel_studio3d::properties::command(&published, 0., "3d.autoOrient", json!(mode))
+            gs_panel_studio3d::properties::command(&published, 0., "3d.autoOrient", json!(mode))
                 .unwrap();
         let request = Request::new(
             Caller::native(),
-            pm_kernel::Call::Transact {
+            gs_kernel::Call::Transact {
                 label: Some(label),
                 expected_revision: None,
-                body: pm_kernel::WriteBody::Commands(commands),
+                body: gs_kernel::WriteBody::Commands(commands),
             },
         );
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     };
     // Where the shot camera stands and which way it looks.
     let view = || {
         let p = kernel.published("synthetic").unwrap();
-        let r = pm_kernel::commands::scene3d::resolve_scene(
+        let r = gs_kernel::commands::scene3d::resolve_scene(
             &p.snapshot,
             p.snapshot.open_comp().as_deref(),
             0.,
@@ -2132,7 +2132,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
         .unwrap()
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let (_, p) = publish(&mut presenter);
     let rotation = row(&p, "rotation3d").unwrap();
     assert_eq!(rotation["animation"], "key-at-playhead");
@@ -2146,14 +2146,14 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
 
     let request = Request::new(
         Caller::native(),
-        pm_kernel::Call::Transact {
+        gs_kernel::Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(
+            body: gs_kernel::WriteBody::Commands(
                 ["position.x", "rotation.y"]
                     .into_iter()
                     .map(|channel| {
-                        pm_kernel::PropertyCommand::SetExpression {
+                        gs_kernel::PropertyCommand::SetExpression {
                             layer_id: "cam".into(),
                             channel: channel.into(),
                             expression: Some("value + 0.25".into()),
@@ -2166,7 +2166,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
     );
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -2185,7 +2185,7 @@ fn camera_position_only_translates_once_auto_orient_is_off() {
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -2203,21 +2203,21 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
     let kernel = actor.handle();
     let profile = dir.path().join("profile");
     kernel
-        .shell(pm_kernel::session::ShellCall::AttachLibrary {
+        .shell(gs_kernel::session::ShellCall::AttachLibrary {
             profile: profile.clone(),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         })
         .wait()
         .unwrap()
         .unwrap();
-    let project=pm_model::json::parse(r#"{"id":"synthetic","name":"Synthetic","w":640,"h":360,"fps":30,"dur":5,"layers":[],"comps":{},"assets":{}}"#).unwrap();
+    let project=gs_model::json::parse(r#"{"id":"synthetic","name":"Synthetic","w":640,"h":360,"fps":30,"dur":5,"layers":[],"comps":{},"assets":{}}"#).unwrap();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let archive = pm_kernel::media_archive::Archive::open(&profile).unwrap();
+    let archive = gs_kernel::media_archive::Archive::open(&profile).unwrap();
     let original = |name: &str, bytes: &[u8]| {
         let source = dir.path().join(name);
         std::fs::write(&source, bytes).unwrap();
@@ -2231,7 +2231,7 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
     };
     let panels = Builtins::new(kernel.clone(), "synthetic", || {}).unwrap();
     let catalog =
-        pm_panel_media::Catalog::published(&kernel.published("synthetic").unwrap()).unwrap();
+        gs_panel_media::Catalog::published(&kernel.published("synthetic").unwrap()).unwrap();
     let first = original("first.bin", b"first complete original");
     let stored_version = first.version().to_owned();
     let stored=RetainedAsset{id:"imported-image".into(),metadata:data::model(&json!({"name":"Synthetic.bin","kind":"image","mimeType":"application/octet-stream","w":80,"h":40,"future":{"keep":true}})).unwrap(),original:first,previous:None};
@@ -2248,15 +2248,15 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)), "{ack:?}");
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)), "{ack:?}");
     assert!(ack.notice.is_none(), "{ack:?}");
     let imported = kernel.published("synthetic").unwrap();
-    let catalog = pm_panel_media::Catalog::published(&imported).unwrap();
-    use pm_panel_media::MediaRuntime;
-    let unknown = pm_panel_media::readiness::ObservedRuntime::default();
+    let catalog = gs_panel_media::Catalog::published(&imported).unwrap();
+    use gs_panel_media::MediaRuntime;
+    let unknown = gs_panel_media::readiness::ObservedRuntime::default();
     assert_eq!(
         unknown.state(&catalog.stamp, "imported-image").availability,
-        pm_panel_media::Availability::Unknown
+        gs_panel_media::Availability::Unknown
     );
     let prior = archive
         .retain_entry(imported.media.get("imported-image").unwrap())
@@ -2264,7 +2264,7 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
     let replacement = original("replacement.bin", b"replacement complete original");
     let replacement_version = replacement.version().to_owned();
     let ack=panels.admit_media(&catalog.stamp,vec![RetainedAsset{id:"worker-temp-id".into(),metadata:data::model(&json!({"name":"Relinked.bin","kind":"image","mimeType":"application/octet-stream","w":100,"h":50})).unwrap(),original:replacement,previous:Some(prior)}],&Default::default(),Some("imported-image".into()),vec![],Caller::native()).unwrap().wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)), "{ack:?}");
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)), "{ack:?}");
     assert!(ack.notice.is_none(), "{ack:?}");
     let relinked = kernel.published("synthetic").unwrap();
     let meta = relinked
@@ -2278,12 +2278,12 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
         .to_value();
     assert_eq!(
         meta.get("originalVersion")
-            .and_then(pm_model::Value::as_str),
+            .and_then(gs_model::Value::as_str),
         Some(replacement_version.as_str())
     );
     assert_eq!(
         meta.get("future").unwrap().get("keep"),
-        Some(&pm_model::Value::Bool(true))
+        Some(&gs_model::Value::Bool(true))
     );
     let copied = dir.path().join("new-copy");
     relinked
@@ -2319,7 +2319,7 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -2344,7 +2344,7 @@ fn media_completion_reaches_actor_with_actual_originals_and_relink_undo_keeps_by
             .unwrap()
             .get("originalVersion")
             .and_then(|n| match n.kind() {
-                pm_model::NodeKind::String(s) => s.as_str(),
+                gs_model::NodeKind::String(s) => s.as_str(),
                 _ => None,
             }),
         Some(stored_version.as_str())
@@ -2367,7 +2367,7 @@ fn effect_controls_edits_every_supported_scalar_type_through_registered_native_f
     select_layer(&kernel, "a");
     let mut setup = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "effect-scalars".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -2464,7 +2464,7 @@ fn collapsed_properties_dispose_native_binding_capabilities() {
         .as_str()
         .unwrap()
         .to_owned();
-    finish(panels.realms.lock().unwrap().get("inspector").unwrap().eval("__pmBuiltin.command('panel.inspector',{type:'collapse',section:'transform',collapsed:true})").unwrap());
+    finish(panels.realms.lock().unwrap().get("inspector").unwrap().eval("__gsBuiltin.command('panel.inspector',{type:'collapse',section:'transform',collapsed:true})").unwrap());
     let before = kernel.published("synthetic").unwrap().revision();
     let ticket = panels.write("inspector", &handle, json!(77.)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -2487,13 +2487,13 @@ fn memory_settings_follow_durable_metadata_without_history_or_edited_changes() {
         ..Default::default()
     });
     let kernel = actor.handle();
-    let project=pm_model::json::parse(r#"{"id":"P","name":"Synthetic","w":320,"h":180,"fps":30,"dur":2,"layers":[],"assets":{},"comps":{},"future":"\ud800"}"#).unwrap();
+    let project=gs_model::json::parse(r#"{"id":"P","name":"Synthetic","w":320,"h":180,"fps":30,"dur":2,"layers":[],"assets":{},"comps":{},"future":"\ud800"}"#).unwrap();
     kernel
         .open("P", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings-memory".into(),
         generation: 1,
         project: "P".into(),
@@ -2505,10 +2505,10 @@ fn memory_settings_follow_durable_metadata_without_history_or_edited_changes() {
         .call(
             "P",
             Request::new(
-                Caller::realm(7, 1, pm_kernel::Origin::Mcp),
-                pm_kernel::MemoryCall::Mutate {
+                Caller::realm(7, 1, gs_kernel::Origin::Mcp),
+                gs_kernel::MemoryCall::Mutate {
                     expected: None,
-                    operation: pm_model::memory::Operation::Add {
+                    operation: gs_model::memory::Operation::Add {
                         kind: "decision".into(),
                         text: "Synthetic intent".into(),
                         why: Some("Synthetic reason".into()),
@@ -2524,7 +2524,7 @@ fn memory_settings_follow_durable_metadata_without_history_or_edited_changes() {
         .unwrap()
         .unwrap();
     assert!(
-        matches!(ack.reply, pm_kernel::Reply::Memory { .. }),
+        matches!(ack.reply, gs_kernel::Reply::Memory { .. }),
         "{ack:?}"
     );
     let noted = backend.settings_snapshot().unwrap();
@@ -2537,7 +2537,7 @@ fn memory_settings_follow_durable_metadata_without_history_or_edited_changes() {
     assert_eq!(request.expected_document, Some(before.snapshot.doc_id));
     let ack = kernel.call("P", request).wait().unwrap().unwrap();
     assert!(
-        matches!(ack.reply, pm_kernel::Reply::Memory { .. }),
+        matches!(ack.reply, gs_kernel::Reply::Memory { .. }),
         "{ack:?}"
     );
     assert!(ack.notice.is_none(), "{ack:?}");
@@ -2551,7 +2551,7 @@ fn memory_settings_follow_durable_metadata_without_history_or_edited_changes() {
     let models::NativeCommand::Kernel(request) = backend.native_command("panel.settings", &json!({"revision":disabled["revision"],"action":{"type":"write","id":"memory.enabled","value":true}})).unwrap() else { panic!("metadata request") };
     let ack = kernel.call("P", request).wait().unwrap().unwrap();
     assert!(
-        matches!(ack.reply, pm_kernel::Reply::Memory { .. }),
+        matches!(ack.reply, gs_kernel::Reply::Memory { .. }),
         "{ack:?}"
     );
     assert!(
@@ -2602,12 +2602,12 @@ fn a_third_party_surface_extension_mounts_its_own_realm_and_publishes_through_th
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';export const view = () => jsx('text', {children:'Synthetic surface'});"
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';export const view = () => jsx('text', {children:'Synthetic surface'});"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     finish(
@@ -2624,14 +2624,14 @@ fn a_third_party_surface_extension_mounts_its_own_realm_and_publishes_through_th
     // A view is a component: its hooks have somewhere to live.
     let hooks = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';import { useState } from 'powermove/hooks';export const view = () => jsx('text', {children:'Hooked '+useState(7)[0]});"
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';import { useState } from 'gostudio/hooks';export const view = () => jsx('text', {children:'Hooked '+useState(7)[0]});"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
             "index.tsx": {
-                "powermove/jsx-runtime":"runtime:powermove/jsx-runtime",
-                "powermove/hooks":"runtime:powermove/hooks"
+                "gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime",
+                "gostudio/hooks":"runtime:gostudio/hooks"
             }
         }
     });
@@ -2714,14 +2714,14 @@ fn a_reloaded_extension_gets_its_hot_data_and_a_fork_takes_a_built_in_panel_and_
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime'; let data = {};
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime'; let data = {};
                 export function activate({ hot }) { data = hot.data; hot.dispose((d) => { d.count = (d.count ?? 0) + 1; }); }
                 export const view = () => jsx('text', { children: 'Count ' + (data.count ?? 0) });"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     finish(
@@ -2775,7 +2775,7 @@ fn mounted_native_worker_cannot_adopt_a_reopened_document_reusing_project_and_la
         .unwrap();
     let reopened = handle.published("synthetic").unwrap();
     assert_ne!(before.snapshot.doc_id, reopened.snapshot.doc_id);
-    let intent = serde_json::json!({"type":"switch", "id":pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer("a".into())), "name":"visibility"});
+    let intent = serde_json::json!({"type":"switch", "id":gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer("a".into())), "name":"visibility"});
     let ticket = old.timeline_action(intent.clone()).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     let rejected = loop {
@@ -2805,15 +2805,15 @@ fn mounted_native_worker_cannot_adopt_a_reopened_document_reusing_project_and_la
     let changed = handle.published("synthetic").unwrap();
     let open = changed.snapshot.open_comp();
     assert_eq!(
-        pm_kernel::model::comp_node(changed.snapshot.root().unwrap(), open.as_deref())
+        gs_kernel::model::comp_node(changed.snapshot.root().unwrap(), open.as_deref())
             .unwrap()
             .get("layers")
             .unwrap()
             .at(0)
             .unwrap()
             .get("on")
-            .map(pm_model::Node::to_value),
-        Some(pm_model::Value::Bool(false))
+            .map(gs_model::Node::to_value),
+        Some(gs_model::Value::Bool(false))
     );
     assert_eq!(changed.history.entries, reopened.history.entries + 1);
     old.close();
@@ -2833,7 +2833,7 @@ mod precomp_delta;
 #[test]
 fn project_rows_follow_a_media_observation_that_lands_without_an_edit() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project=pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{"clip":{"id":"clip","name":"clip.mov","kind":"video","w":640,"h":360,"dur":5,"size":10,"sourcePath":"/synthetic/offline/clip.mov"}},"comps":{},"layers":[]}"##).unwrap();
+    let project=gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{"clip":{"id":"clip","name":"clip.mov","kind":"video","w":640,"h":360,"dur":5,"size":10,"sourcePath":"/synthetic/offline/clip.mov"}},"comps":{},"layers":[]}"##).unwrap();
     actor
         .handle()
         .open("synthetic", OpenSource::Untitled(project))
@@ -2863,18 +2863,18 @@ fn project_rows_follow_a_media_observation_that_lands_without_an_edit() {
     assert!(shows(&panels, "clip.mov"), "the asset row publishes");
     // The worker's probe lands at the same revision: nothing in the document moved.
     let published = actor.handle().published("synthetic").unwrap();
-    let stamp = pm_panel_media::Stamp {
+    let stamp = gs_panel_media::Stamp {
         project: "synthetic".into(),
         document: published.snapshot.doc_id,
         revision: published.revision(),
     };
-    let offline = pm_panel_media::RuntimeState {
-        availability: pm_panel_media::Availability::Offline,
+    let offline = gs_panel_media::RuntimeState {
+        availability: gs_panel_media::Availability::Offline,
         ..Default::default()
     };
     panels.update_media(
         Default::default(),
-        pm_panel_media::readiness::ObservedRuntime::new(
+        gs_panel_media::readiness::ObservedRuntime::new(
             stamp,
             std::collections::BTreeMap::from([("clip".to_owned(), offline)]),
         ),
@@ -2907,13 +2907,13 @@ fn timeline_expanded_properties_use_a_scroll_window() {
         "id": "outline", "name": "Outline", "w": 32, "h": 18, "fps": 30,
         "dur": 2, "assets": {}, "comps": {}, "layers": layers
     });
-    let project = pm_model::json::parse(&source.to_string()).unwrap();
+    let project = gs_model::json::parse(&source.to_string()).unwrap();
     kernel
         .open("outline", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "outline-timeline".into(),
         generation: 1,
         project: "outline".into(),
@@ -2932,7 +2932,7 @@ fn timeline_expanded_properties_use_a_scroll_window() {
         .as_mut()
         .unwrap()
         .model
-        .reveal_property('u', false, 0, &pm_panel_timeline::PropertyFacts::default())
+        .reveal_property('u', false, 0, &gs_panel_timeline::PropertyFacts::default())
         .unwrap();
     let expanded = backend.timeline_frame(&request).unwrap();
     let window = &expanded["window"];
@@ -2974,14 +2974,14 @@ fn builtin_panels_restart_publishes_a_new_timeline_generation() {
 #[test]
 fn root_level_project_has_a_timeline_composition_and_tab() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(r##"{"id":"root-film","name":"Root Film","w":32,"h":18,"fps":29.97,"dur":2,"assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Box","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"root-film","name":"Root Film","w":32,"h":18,"fps":29.97,"dur":2,"assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Box","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]}]}"##).unwrap();
     actor
         .handle()
         .open("root-film", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "root-timeline".into(),
         generation: 1,
         project: "root-film".into(),
@@ -3001,17 +3001,17 @@ fn root_level_project_has_a_timeline_composition_and_tab() {
 /// project subscription moves with that view, so its header and rows follow.
 #[test]
 fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
-    use pm_kernel::state::{StateOp, StateTransaction};
-    use pm_surface::host_data::KernelData;
+    use gs_kernel::state::{StateOp, StateTransaction};
+    use gs_surface::host_data::KernelData;
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(r##"{"id":"view-film","name":"View Film","compId":"c","w":32,"h":18,"fps":30,"dur":2,"assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Box","from":0,"dur":2,"on":true,"shy":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]},{"id":"b","type":"shape","name":"Bar","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"view-film","name":"View Film","compId":"c","w":32,"h":18,"fps":30,"dur":2,"assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Box","from":0,"dur":2,"on":true,"shy":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]},{"id":"b","type":"shape","name":"Bar","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10},"fx":[]}]}"##).unwrap();
     kernel
         .open("view-film", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "view-timeline".into(),
         generation: 1,
         project: "view-film".into(),
@@ -3022,7 +3022,7 @@ fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
     let mut service = data::Data(backend.clone());
     let subscribed = |service: &mut data::Data| {
         service
-            .query(&identity, &pm_surface::host_api::Query::Project, None, None)
+            .query(&identity, &gs_surface::host_api::Query::Project, None, None)
             .unwrap()
     };
     let frame = |backend: &Arc<Mutex<data::Backend>>| {
@@ -3037,12 +3037,12 @@ fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
     assert_eq!(frame(&backend)["window"]["total"], 2);
     assert_eq!(frame(&backend)["shyLayers"], true);
     // What the tracks' own model saves when a command changes the view.
-    let save = |key: &str, value: pm_model::Value| {
+    let save = |key: &str, value: gs_model::Value| {
         let state = kernel.state();
         let mut ui = state.ui.get("view-film").cloned().unwrap_or_default();
         let mut timeline = ui.timeline.as_object().cloned().unwrap_or_default();
         timeline.insert(key, value);
-        ui.timeline = pm_model::Value::Object(timeline);
+        ui.timeline = gs_model::Value::Object(timeline);
         kernel
             .state_transaction(StateTransaction {
                 expected_revision: Some(state.revision),
@@ -3056,7 +3056,7 @@ fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
             .unwrap();
     };
     // Hide Shy Layers: the shy layer's row goes; the layer stays in the project.
-    save("hideShy", pm_model::Value::Bool(true));
+    save("hideShy", gs_model::Value::Bool(true));
     let hidden = subscribed(&mut service);
     assert_eq!(hidden.revision, before.revision, "no document edit");
     assert_ne!(hidden.value, before.value, "the subscription moved");
@@ -3065,13 +3065,13 @@ fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
     assert_eq!(shown["window"]["total"], 1);
     assert_eq!(shown["window"]["rows"][0]["layer"], "b");
     // Timeline in Tracks: the header's mode follows.
-    save("mode", pm_model::Value::from("tracks"));
+    save("mode", gs_model::Value::from("tracks"));
     assert_ne!(subscribed(&mut service).value, hidden.value);
     let tracks = frame(&backend);
     assert_eq!(tracks["mode"], "Tracks");
     assert_eq!(tracks["window"]["retained"], true);
     assert!(tracks["window"]["rows"].as_array().unwrap().iter().all(|row| row["kind"] == "track"));
-    save("mode", pm_model::Value::from("layers"));
+    save("mode", gs_model::Value::from("layers"));
     assert_eq!(frame(&backend)["window"]["rows"], shown["window"]["rows"]);
 }
 
@@ -3081,11 +3081,11 @@ fn the_timeline_panel_hears_of_a_view_change_made_outside_it() {
 /// "Kernel changed". A document edit with a stale revision is still refused.
 #[test]
 fn export_sheet_commands_are_not_refused_after_the_project_changes() {
-    use pm_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest};
-    use pm_surface::host_data::KernelData;
+    use gs_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest};
+    use gs_surface::host_data::KernelData;
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "export-stale".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -3102,12 +3102,12 @@ fn export_sheet_commands_are_not_refused_after_the_project_changes() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Rename".into()),
                     expected_revision: Some(seen),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some("Renamed Film".into()),
                                 ..Default::default()
                             }),
@@ -3171,7 +3171,7 @@ fn export_sheet_commands_are_not_refused_after_the_project_changes() {
 #[test]
 fn viewer_publishes_for_tiny_panes_and_tiny_compositions() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "viewer-tiny".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -3189,9 +3189,9 @@ fn an_extension_registers_a_command_the_window_can_run() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
-                import { useState } from 'powermove/hooks';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
+                import { useState } from 'gostudio/hooks';
                 let bump = () => {};
                 export function activate({ commands }) {
                     commands.register({ id: 'bump', title: 'Bump Count', key: 'cmd+shift+b' }, () => bump());
@@ -3203,10 +3203,10 @@ fn an_extension_registers_a_command_the_window_can_run() {
                 }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
             "index.tsx": {
-                "powermove/jsx-runtime":"runtime:powermove/jsx-runtime",
-                "powermove/hooks":"runtime:powermove/hooks"
+                "gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime",
+                "gostudio/hooks":"runtime:gostudio/hooks"
             }
         }
     });
@@ -3261,13 +3261,13 @@ fn the_masks_section_adds_edits_and_removes_masks() {
         .wait()
         .unwrap()
         .unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
     let mut presenter = properties::Properties::default();
     let masks = |presenter: &mut properties::Properties,
-                 model: &mut pm_panel_inspector::Inspector| {
+                 model: &mut gs_panel_inspector::Inspector| {
         let snapshot = presenter.snapshot(model, 0., false).unwrap();
         snapshot["sections"]
             .as_array()
@@ -3283,7 +3283,7 @@ fn the_masks_section_adds_edits_and_removes_masks() {
     let run = |request: Request| {
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
@@ -3320,7 +3320,7 @@ fn the_masks_section_adds_edits_and_removes_masks() {
         .get("p")
         .and_then(|p| p.get("feather"))
         .and_then(|f| f.get("v"));
-    assert_eq!(feather.and_then(pm_model::Value::as_f64), Some(12.));
+    assert_eq!(feather.and_then(gs_model::Value::as_f64), Some(12.));
     let remove = json!({"type":"remove-mask","mask":id});
     run(presenter
         .intent(&mut model, Caller::native(), &remove, 0.)
@@ -3336,8 +3336,8 @@ fn an_extension_offers_a_theme_the_window_can_apply() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
                 export function activate({ themes }) {
                     themes.register({ id: 'warm', title: 'Warm', tokens: { 'colors.accent': '#ff8800', 'metrics.gap': 8 } });
                     themes.activate('warm');
@@ -3345,8 +3345,8 @@ fn an_extension_offers_a_theme_the_window_can_apply() {
                 export function view() { return jsx('text', { children: 'Themed' }); }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     finish(
@@ -3379,9 +3379,9 @@ fn an_extension_adds_items_to_a_panel_context_menu() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
-                import { useState } from 'powermove/hooks';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
+                import { useState } from 'gostudio/hooks';
                 let mark = () => {};
                 export function activate({ menus }) {
                     menus.contribute('panel:context', (ctx) => [
@@ -3399,10 +3399,10 @@ fn an_extension_adds_items_to_a_panel_context_menu() {
                 }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
             "index.tsx": {
-                "powermove/jsx-runtime":"runtime:powermove/jsx-runtime",
-                "powermove/hooks":"runtime:powermove/hooks"
+                "gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime",
+                "gostudio/hooks":"runtime:gostudio/hooks"
             }
         }
     });
@@ -3442,8 +3442,8 @@ fn an_extension_draws_a_viewer_overlay_that_follows_the_frame() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
                 export function activate({ overlays }) {
                     overlays.viewer(({ frame }) => jsx('div', { style: { position: 'absolute',
                         left: frame.x, width: frame.width, background: '#5a1f8c' },
@@ -3452,8 +3452,8 @@ fn an_extension_draws_a_viewer_overlay_that_follows_the_frame() {
                 export function view() { return jsx('text', { children: 'Panel' }); }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     finish(
@@ -3500,8 +3500,8 @@ fn an_extension_paints_on_a_thousand_timeline_clips() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
                 export function activate({ timeline }) {
                     timeline.paint((clips) => Object.fromEntries(clips.map((c) =>
                         [c.id, [{ rect: [0, 0, c.width, c.height], color: '#5a1f8c', opacity: 0.5 }]])));
@@ -3509,8 +3509,8 @@ fn an_extension_paints_on_a_thousand_timeline_clips() {
                 export function view() { return jsx('text', { children: 'Painter' }); }"
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     });
     assert_eq!(panels.painters_revision(), 0, "no painter yet");
@@ -3565,12 +3565,12 @@ fn a_closed_panel_parks_its_isolate_and_starts_again_when_opened() {
 fn graph_of(index: &str) -> Value {
     json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
-            "index.tsx": format!("import {{ jsx }} from 'powermove/jsx-runtime';\n{index}"),
+            "gostudio:bundle": "export * from './index.tsx';",
+            "index.tsx": format!("import {{ jsx }} from 'gostudio/jsx-runtime';\n{index}"),
         },
         "edges": {
-            "powermove:bundle": {"./index.tsx":"index.tsx"},
-            "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+            "gostudio:bundle": {"./index.tsx":"index.tsx"},
+            "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
         }
     })
 }
@@ -3582,7 +3582,7 @@ fn chrome_when(actor: &KernelActor, done: impl Fn(&Value) -> bool) -> Value {
             .handle()
             .published("synthetic")
             .and_then(|p| {
-                serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(&p.workspace))
+                serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(&p.workspace))
                     .ok()
             })
             .map_or(Value::Null, |w| w["chrome"].clone());
@@ -3816,7 +3816,7 @@ fn a_replaced_viewer_overlay_publishes_from_its_own_first_commit() {
 fn project_size_offers_the_shipped_presets_and_writes_width_and_height() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings-size".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -3836,7 +3836,7 @@ fn project_size_offers_the_shipped_presets_and_writes_width_and_height() {
     assert!(backend.native_command("panel.settings", &json!({"revision":publication["revision"],"action":{"type":"write","id":"project.size","value":"custom"}})).is_err());
     let models::NativeCommand::Kernel(request) = backend.native_command("panel.settings", &json!({"revision":publication["revision"],"action":{"type":"write","id":"project.size","value":"1280x720"}})).unwrap() else { panic!("actor request") };
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let publication = backend.settings_snapshot().unwrap();
     let rows = publication["rows"].as_array().unwrap();
     let find = |id: &str| rows.iter().find(|r| r["id"] == id).unwrap().clone();
@@ -3851,7 +3851,7 @@ fn project_size_offers_the_shipped_presets_and_writes_width_and_height() {
 fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings-export".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -3903,8 +3903,8 @@ fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
     }
     let models::NativeCommand::Kernel(request) = backend.native_command("panel.settings", &json!({"revision":publication["revision"],"action":{"type":"write","id":"project.format","value":"prores"}})).unwrap() else { panic!("actor request") };
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
-    let stored = |kernel: &pm_kernel::KernelHandle| {
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
+    let stored = |kernel: &gs_kernel::KernelHandle| {
         kernel
             .published("synthetic")
             .unwrap()
@@ -3917,7 +3917,7 @@ fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
     let defaults = stored(&kernel).expect("exportDefaults written");
     assert_eq!(
         defaults.get("format"),
-        Some(&pm_model::Value::from("prores"))
+        Some(&gs_model::Value::from("prores"))
     );
     let publication = backend.settings_snapshot().unwrap();
     assert_eq!(row(&publication, "project.format")["value"], "prores");
@@ -3925,7 +3925,7 @@ fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
     // The Export sheet opens with the project's defaults.
     let mut sheet = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "export-defaults".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -3941,7 +3941,7 @@ fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -3958,7 +3958,7 @@ fn export_defaults_rows_write_the_project_and_open_the_export_sheet() {
 fn the_export_sheet_opens_on_the_compositions_rate_unless_one_was_chosen() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Old Film","compId":"c","w":640,"h":360,"fps":24,"dur":10,"bg":"#000000","assets":{},"comps":{},"exportDefaults":{"format":"mp4","scale":1,"fps":30,"range":"work","quality":"high","mblur":true,"audio":true,"alpha":false},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Old Film","compId":"c","w":640,"h":360,"fps":24,"dur":10,"bg":"#000000","assets":{},"comps":{},"exportDefaults":{"format":"mp4","scale":1,"fps":30,"range":"work","quality":"high","mblur":true,"audio":true,"alpha":false},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
         .wait()
@@ -3967,7 +3967,7 @@ fn the_export_sheet_opens_on_the_compositions_rate_unless_one_was_chosen() {
     let sheet = |realm: &str| {
         data::Backend::new(
             kernel.clone(),
-            pm_surface::host_api::Identity {
+            gs_surface::host_api::Identity {
                 realm: realm.into(),
                 generation: 1,
                 project: "synthetic".into(),
@@ -4049,7 +4049,7 @@ fn the_export_sheet_opens_on_the_compositions_rate_unless_one_was_chosen() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -4062,7 +4062,7 @@ fn the_export_sheet_opens_on_the_compositions_rate_unless_one_was_chosen() {
     // another export row keeps the choice.
     let mut settings = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "settings-rate".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -4097,7 +4097,7 @@ fn the_export_sheet_follows_a_resized_and_lengthened_composition() {
     let kernel = actor.handle();
     let mut sheet = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "export-resized".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -4114,12 +4114,12 @@ fn the_export_sheet_follows_a_resized_and_lengthened_composition() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Composition Settings".into()),
                     expected_revision: Some(p.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 width: Some(1280.0),
                                 height: Some(720.0),
                                 duration: Some(12.0),
@@ -4144,9 +4144,9 @@ fn the_export_sheet_follows_a_resized_and_lengthened_composition() {
 fn a_contributed_layer_types_parameters_are_properties_rows() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    kernel.state_transaction(pm_kernel::state::StateTransaction {
+    kernel.state_transaction(gs_kernel::state::StateTransaction {
         expected_revision: None,
-        ops: vec![pm_kernel::state::StateOp::Register { registry:"layerTypes".into(), entry: pm_kernel::state::Registration {
+        ops: vec![gs_kernel::state::StateOp::Register { registry:"layerTypes".into(), entry: gs_kernel::state::Registration {
             project: None,
             token:"synthetic-layer-token".into(), owner:Caller::native().writer,
             id:"synthetic.cursor".into(), definition: data::model(&json!({"id":"synthetic.cursor","label":"Synthetic Cursor","version":1,"width":128,"height":128,
@@ -4156,14 +4156,14 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
                 "renderer":{"kind":"fragment","fragment":"void main(){fragColor=vec4(1.0);}"}})).unwrap(),
         }}],
     }).wait().unwrap().unwrap();
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"extension","name":"Cursor","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"definition":"synthetic.cursor","version":1,"w":128,"h":128,"params":{"size":{"v":2,"kf":[]},"fill":{"v":"#112233","kf":[]},"swap":{"v":true,"kf":[]},"cursor":{"v":1,"kf":[]},"radius":{"v":12,"kf":[]}}},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"extension","name":"Cursor","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"definition":"synthetic.cursor","version":1,"w":128,"h":128,"params":{"size":{"v":2,"kf":[]},"fill":{"v":"#112233","kf":[]},"swap":{"v":true,"kf":[]},"cursor":{"v":1,"kf":[]},"radius":{"v":12,"kf":[]}}},"fx":[]}]}"##).unwrap();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
     select_layer(&kernel, "a");
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -4204,13 +4204,13 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
     // Reset returns a parameter to its definition's default (`defaultFrom`:
     // half the layer's 128 px width), and Undo brings the authored value back.
     let x = |key: &str| {
-        let mut inspector = pm_panel_inspector::Inspector::new(
+        let mut inspector = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
         inspector
             .binding_state(
-                &pm_panel_inspector::Binding::Property(pm_panel_inspector::PropertyId::new(
+                &gs_panel_inspector::Binding::Property(gs_panel_inspector::PropertyId::new(
                     "a",
                     format!("x.{key}"),
                 )),
@@ -4228,8 +4228,8 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
             .unwrap()
             .property_action(
                 Caller::native(),
-                &[pm_panel_inspector::PropertyId::new("a", format!("x.{key}"))],
-                pm_panel_inspector::PropertyAction::Reset(None),
+                &[gs_panel_inspector::PropertyId::new("a", format!("x.{key}"))],
+                gs_panel_inspector::PropertyAction::Reset(None),
                 0.,
             )
             .unwrap();
@@ -4239,7 +4239,7 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -4263,13 +4263,13 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
         .unwrap_or_else(|| panic!("size field in {ids:?}"));
     let handle = field.props["binding"].as_str().unwrap().to_owned();
     finish(panels.write("inspector", &handle, json!(3.)).unwrap());
-    let mut inspector = pm_panel_inspector::Inspector::new(
+    let mut inspector = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
     let size = inspector
         .binding_state(
-            &pm_panel_inspector::Binding::Property(pm_panel_inspector::PropertyId::new(
+            &gs_panel_inspector::Binding::Property(gs_panel_inspector::PropertyId::new(
                 "a", "x.size",
             )),
             0.,
@@ -4283,7 +4283,7 @@ fn a_contributed_layer_types_parameters_are_properties_rows() {
 fn type_settings_list_a_variable_fonts_axes_and_saved_axes_of_a_missing_font() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[
       {"id":"skia","type":"text","name":"Variable","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"text":"A","font":"Skia","color":"#112233"},"fx":[]},
       {"id":"plain","type":"text","name":"Static","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"text":"B","font":"Helvetica","color":"#112233"},"fx":[]},
       {"id":"gone","type":"text","name":"Missing","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"text":"C","font":"No Such Family 7f3a","color":"#112233","fontAxis.wdth":{"v":88.62,"kf":[],"expr":null}},"fx":[]},
@@ -4312,7 +4312,7 @@ fn type_settings_list_a_variable_fonts_axes_and_saved_axes_of_a_missing_font() {
     let mut presenter = properties::Properties::default();
     let section = |id: &str, presenter: &mut properties::Properties| {
         select(id);
-        let mut model = pm_panel_inspector::Inspector::new(
+        let mut model = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
@@ -4344,9 +4344,9 @@ fn type_settings_list_a_variable_fonts_axes_and_saved_axes_of_a_missing_font() {
         .write(&mut model, Caller::native(), handle, 1.5f64.into(), 0.)
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
-    let text = pm_model::json::to_canonical_string(&model.layer("skia").unwrap().to_owned());
+    let text = gs_model::json::to_canonical_string(&model.layer("skia").unwrap().to_owned());
     assert!(text.contains("fontAxis.wght"), "{text}");
     // A static font has nothing to set.
     assert!(section("plain", &mut presenter).0.is_none());
@@ -4373,7 +4373,7 @@ fn type_settings_list_a_variable_fonts_axes_and_saved_axes_of_a_missing_font() {
 fn properties_omit_3d_scene_for_an_empty_composition() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(
+    let project = gs_model::json::parse(
         r#"{"id":"synthetic","name":"Empty","w":640,"h":360,"fps":30,"dur":5,"layers":[],"assets":{},"comps":{}}"#,
     )
     .unwrap();
@@ -4382,7 +4382,7 @@ fn properties_omit_3d_scene_for_an_empty_composition() {
         .wait()
         .unwrap()
         .unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -4406,11 +4406,11 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
     let actor = actor();
     let kernel = actor.handle();
     let run = |args: Value| {
-        let call = pm_kernel::Call::Transact {
+        let call = gs_kernel::Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![
-                pm_kernel::Scene3dCommand::Apply {
+            body: gs_kernel::WriteBody::Commands(vec![
+                gs_kernel::Scene3dCommand::Apply {
                     comp: None,
                     args: data::model(&args).unwrap(),
                     selection: vec![],
@@ -4425,7 +4425,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
             .wait()
             .unwrap()
             .unwrap();
-        if let pm_kernel::Reply::Throw(e) = &ack.reply {
+        if let gs_kernel::Reply::Throw(e) = &ack.reply {
             panic!("{args}: {e}");
         }
     };
@@ -4436,7 +4436,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
     let mut presenter = properties::Properties::default();
     let publish = |presenter: &mut properties::Properties, id: &str| {
         select_layer(&kernel, id);
-        let mut model = pm_panel_inspector::Inspector::new(
+        let mut model = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
@@ -4478,7 +4478,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
             .unwrap_or_default()
     };
     let write = |presenter: &properties::Properties,
-                 model: &mut pm_panel_inspector::Inspector,
+                 model: &mut gs_panel_inspector::Inspector,
                  row: &Value,
                  value: Value| {
         let handle = row["control"]["binding"]["handle"]
@@ -4495,7 +4495,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
             )
             .unwrap();
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        if let pm_kernel::Reply::Throw(e) = &ack.reply {
+        if let gs_kernel::Reply::Throw(e) = &ack.reply {
             panic!("{value}: {e}");
         }
         model.sync(kernel.published("synthetic").unwrap());
@@ -4752,7 +4752,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
             .unwrap();
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
@@ -4808,7 +4808,7 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
         .wait()
         .unwrap()
         .unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -4852,13 +4852,13 @@ fn properties_show_the_3d_section_for_models_lights_and_cameras() {
     assert!(row(&p, "ms.front.roughness").is_none());
 }
 
-/// P1 (Sol, PM-750): Settings still says signed in, but Powermove refused
-/// the session (Aero reads it as signed out): the Powermove Account row's
+/// P1 (Sol, PM-750): Settings still says signed in, but goStudio refused
+/// the session (goStudio Agent reads it as signed out): the goStudio Account row's
 /// way back is Sign In, never only Sign Out.
 #[test]
-fn a_rejected_powermove_session_offers_sign_in_in_providers() {
+fn a_rejected_gostudio_session_offers_sign_in_in_providers() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -4866,10 +4866,10 @@ fn a_rejected_powermove_session_offers_sign_in_in_providers() {
     let mut backend = data::Backend::new(actor.handle(), identity, "settings", false).unwrap();
     backend.native.facts = json!({"cloud":{"revision":1,"signedIn":true,"identity":"@maker",
         "email":"person@example.com","rememberInstalls":false}});
-    // No session Aero can use: what a refused (401) session reads as.
+    // No session goStudio Agent can use: what a refused (401) session reads as.
     backend.native.agent_link.set_environment(
-        pm_agents::launch::Environment {
-            aero: Some(pm_agents::aero::Launcher(std::sync::Arc::new(|_, _, _| {
+        gs_agents::launch::Environment {
+            goagent: Some(gs_agents::goagent::Launcher(std::sync::Arc::new(|_, _, _| {
                 Err("unused".into())
             }))),
             ..Default::default()
@@ -4878,17 +4878,17 @@ fn a_rejected_powermove_session_offers_sign_in_in_providers() {
     );
     let accounts = backend.native.agent_link.accounts().unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while accounts.aero() != pm_agents::inference::Standing::SignedOut {
+    while accounts.goagent() != gs_agents::inference::Standing::SignedOut {
         assert!(
             std::time::Instant::now() < deadline,
-            "Aero never read the session"
+            "goStudio Agent never read the session"
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     let rows = backend.account_rows();
     let row = rows
         .iter()
-        .find(|r| r["id"] == "providers.powermove")
+        .find(|r| r["id"] == "providers.gostudio")
         .unwrap();
     assert_eq!(row["action"], "account.sign-in", "{row}");
     assert_eq!(row["actionLabel"], "Sign In…");
@@ -4896,24 +4896,24 @@ fn a_rejected_powermove_session_offers_sign_in_in_providers() {
     backend.native.agent_link.close();
 }
 
-/// A Powermove account that is signed in (its session goes nowhere here).
+/// A goStudio account that is signed in (its session goes nowhere here).
 #[derive(Debug)]
 struct SignedIn;
-impl pm_agents::inference::PowermoveAccount for SignedIn {
-    fn session(&self) -> Option<pm_agents::inference::Session> {
-        Some(pm_agents::inference::Session {
-            origin: "https://cloud.trypowermove.com".into(),
+impl gs_agents::inference::GoStudioAccount for SignedIn {
+    fn session(&self) -> Option<gs_agents::inference::Session> {
+        Some(gs_agents::inference::Session {
+            origin: "https://cloud.gostudio.goml.io".into(),
             token: "t".into(),
         })
     }
 }
 /// Settings › Providers with the development switch on: three providers,
-/// each for its harness (Powermove Account for Aero, OpenAI for Codex,
-/// Anthropic for Claude Code); no Custom endpoint and no Aerolite row.
+/// each for its harness (goStudio Account for goStudio Agent, OpenAI for Codex,
+/// Anthropic for Claude Code); no Custom endpoint and no goStudio Agent Lite row.
 #[test]
-fn providers_are_the_powermove_account_for_aero_openai_for_codex_and_anthropic_for_claude_code() {
+fn providers_are_the_gostudio_account_for_goagent_openai_for_codex_and_anthropic_for_claude_code() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -4923,11 +4923,11 @@ fn providers_are_the_powermove_account_for_aero_openai_for_codex_and_anthropic_f
         "email":"person@example.com","rememberInstalls":false},
         "provider":{"revision":1,"connected":true,"url":"http://a.invalid/v1","model":"m"}});
     backend.native.agent_link.set_environment(
-        pm_agents::launch::Environment {
-            aero: Some(pm_agents::aero::Launcher(std::sync::Arc::new(|_, _, _| {
+        gs_agents::launch::Environment {
+            goagent: Some(gs_agents::goagent::Launcher(std::sync::Arc::new(|_, _, _| {
                 Err("unused".into())
             }))),
-            powermove: Some(std::sync::Arc::new(SignedIn)),
+            gostudio: Some(std::sync::Arc::new(SignedIn)),
             ..Default::default()
         },
         std::sync::Arc::new(|_| Ok(())),
@@ -4946,18 +4946,18 @@ fn providers_are_the_powermove_account_for_aero_openai_for_codex_and_anthropic_f
     assert_eq!(
         seen,
         [
-            "Powermove Account (Aero)",
+            "goStudio Account (goStudio Agent)",
             "OpenAI (Codex)",
             "Anthropic (Claude Code)"
         ]
     );
-    let aero = providers
+    let goagent = providers
         .iter()
-        .find(|r| r["id"] == "providers.powermove")
+        .find(|r| r["id"] == "providers.gostudio")
         .unwrap();
-    assert_eq!(aero["action"], "account.sign-out");
+    assert_eq!(goagent["action"], "account.sign-out");
     assert!(
-        aero["detail"]
+        goagent["detail"]
             .as_str()
             .unwrap()
             .starts_with("Signed in as @maker.")
@@ -4965,14 +4965,14 @@ fn providers_are_the_powermove_account_for_aero_openai_for_codex_and_anthropic_f
     for gone in [
         "providers.custom",
         "providers.custom-remove",
-        "providers.aerolite",
+        "providers.goagentlite",
     ] {
         assert!(providers.iter().all(|r| r["id"] != gone), "{gone}");
     }
     for row in &providers {
         let detail = row["detail"].as_str().unwrap_or_default();
         assert!(
-            !detail.contains("Powermove only") && !detail.contains("and Powermove"),
+            !detail.contains("goStudio only") && !detail.contains("and goStudio"),
             "{row}"
         );
     }
@@ -4980,9 +4980,9 @@ fn providers_are_the_powermove_account_for_aero_openai_for_codex_and_anthropic_f
 }
 
 #[test]
-fn powermove_account_rows_and_actions_reach_the_app_through_settings() {
+fn gostudio_account_rows_and_actions_reach_the_app_through_settings() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5057,14 +5057,14 @@ fn powermove_account_rows_and_actions_reach_the_app_through_settings() {
 #[test]
 fn add_extra_usage_reaches_the_app_only_while_a_pack_is_offered() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
     };
     let mut backend = data::Backend::new(actor.handle(), identity, "settings", false).unwrap();
     let billing = json!({"state":"ready","subscribed":true,
-        "plan":{"id":"aerolite","name":"Aerolite","priceCents":999},"status":"active",
+        "plan":{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999},"status":"active",
         "cancelAtPeriodEnd":false,"credits":{"included":1000,"used":1000,"remaining":0},
         "resets":"Dec 25","periodDays":30,"daily":[],"plans":[],"upgrade":null,
         "extra":{"remaining":0,"usable":true,"paused":false},
@@ -5104,7 +5104,7 @@ fn add_extra_usage_reaches_the_app_only_while_a_pack_is_offered() {
 #[test]
 fn hover_to_scrub_is_a_settings_switch_that_follows_and_drives_skimming() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5165,7 +5165,7 @@ fn hover_to_scrub_is_a_settings_switch_that_follows_and_drives_skimming() {
 #[test]
 fn stale_settings_presses_never_reach_a_different_account_or_provider() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5215,7 +5215,7 @@ fn stale_settings_presses_never_reach_a_different_account_or_provider() {
         "account.disconnect",
         "provider.disconnect"
     ));
-    // Another Powermove account signed in: Sign Out and Delete seen on the
+    // Another goStudio account signed in: Sign Out and Delete seen on the
     // first refuse; the same account, rechecked, still signs out.
     let seen = backend.settings_snapshot().unwrap()["revision"].clone();
     backend.native.facts["cloud"] =
@@ -5261,7 +5261,7 @@ fn stale_settings_presses_never_reach_a_different_account_or_provider() {
 #[test]
 fn media_proxy_choices_have_controls_and_write_through_the_app() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5303,7 +5303,7 @@ fn media_proxy_choices_have_controls_and_write_through_the_app() {
 #[test]
 fn media_and_playback_rows_show_without_a_project_and_follow_their_fact() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "builtin-application".into(),
@@ -5366,7 +5366,7 @@ fn media_and_playback_rows_show_without_a_project_and_follow_their_fact() {
 #[test]
 fn storage_rows_show_without_a_project_and_a_new_measurement_republishes() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "builtin-application".into(),
@@ -5374,7 +5374,7 @@ fn storage_rows_show_without_a_project_and_a_new_measurement_republishes() {
     let mut backend = data::Backend::new(actor.handle(), identity, "settings", true).unwrap();
     let fact = |value: &str| {
         json!({"storageSettings":{"rows":[
-            {"id":"storage.native.total","section":"storage","group":"Powermove",
+            {"id":"storage.native.total","section":"storage","group":"goStudio",
              "label":"Space Used","control":"status","value":value},
             {"id":"storage.original.backups","section":"storage","group":"Original App",
              "label":"Backups","control":"action","action":"storage.delete.backups",
@@ -5399,15 +5399,15 @@ fn settings_turn_an_extension_off_and_on_again() {
     let actor = actor();
     actor
         .handle()
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
-            ops: vec![pm_kernel::state::StateOp::Extension(
-                pm_kernel::state::ExtensionEntry {
+            ops: vec![gs_kernel::state::StateOp::Extension(
+                gs_kernel::state::ExtensionEntry {
                     id: "com.example.glow".into(),
                     installed: true,
                     enabled: true,
                     version: "1.0.0".into(),
-                    source: pm_model::json::parse(
+                    source: gs_model::json::parse(
                         r#"{"hostRecord":{"name":"Glow","trust":"local","health":{"state":"ok"}}}"#,
                     )
                     .unwrap(),
@@ -5417,7 +5417,7 @@ fn settings_turn_an_extension_off_and_on_again() {
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5459,12 +5459,12 @@ fn settings_turn_an_extension_off_and_on_again() {
 fn mods_show_in_finder_and_delete_reach_the_app_only_for_what_this_mac_installed() {
     let actor = actor();
     let entry = |id: &str, installed: bool| {
-        pm_kernel::state::StateOp::Extension(pm_kernel::state::ExtensionEntry {
+        gs_kernel::state::StateOp::Extension(gs_kernel::state::ExtensionEntry {
             id: id.into(),
             installed,
             enabled: true,
             version: "1.0.0".into(),
-            source: pm_model::json::parse(
+            source: gs_model::json::parse(
                 r#"{"hostRecord":{"name":"Glow","health":{"state":"ok"}}}"#,
             )
             .unwrap(),
@@ -5472,27 +5472,27 @@ fn mods_show_in_finder_and_delete_reach_the_app_only_for_what_this_mac_installed
     };
     actor
         .handle()
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
             ops: vec![
                 entry("com.example.glow", true),
                 entry("builtin.panel", false),
-                pm_kernel::state::StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                gs_kernel::state::StateOp::Extension(gs_kernel::state::ExtensionEntry {
                     id: "com.example.gone".into(),
                     installed: true,
                     enabled: true,
                     version: "1.0.0".into(),
-                    source: pm_model::json::parse(
+                    source: gs_model::json::parse(
                         r#"{"hostRecord":{"name":"Gone","archived":true}}"#,
                     )
                     .unwrap(),
                 }),
-                pm_kernel::state::StateOp::Extension(pm_kernel::state::ExtensionEntry {
+                gs_kernel::state::StateOp::Extension(gs_kernel::state::ExtensionEntry {
                     id: "com.example.away".into(),
                     installed: true,
                     enabled: true,
                     version: "1.0.0".into(),
-                    source: pm_model::json::parse(
+                    source: gs_model::json::parse(
                         r#"{"hostRecord":{"name":"Away","about":"Glows","unavailable":true}}"#,
                     )
                     .unwrap(),
@@ -5502,7 +5502,7 @@ fn mods_show_in_finder_and_delete_reach_the_app_only_for_what_this_mac_installed
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -5567,9 +5567,9 @@ fn the_color_panel_lists_the_grade_and_writes_through_its_controls() {
     let actor = actor();
     let kernel = actor.handle();
     // An extension's grading effect.
-    kernel.state_transaction(pm_kernel::state::StateTransaction {
+    kernel.state_transaction(gs_kernel::state::StateTransaction {
         expected_revision: None,
-        ops: vec![pm_kernel::state::StateOp::Register { registry:"effects".into(), entry: pm_kernel::state::Registration {
+        ops: vec![gs_kernel::state::StateOp::Register { registry:"effects".into(), entry: gs_kernel::state::Registration {
             project: None,
             token:"synthetic-look-token".into(), owner:Caller::native().writer,
             id:"synthetic.look".into(), definition: data::model(&json!({"id":"synthetic.look","label":"Synthetic Look","version":1,"grade":true,
@@ -5580,7 +5580,7 @@ fn the_color_panel_lists_the_grade_and_writes_through_its_controls() {
     select_layer(&kernel, "a");
     let mut setup = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "color-setup".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -5691,13 +5691,13 @@ fn the_color_panel_lists_the_grade_and_writes_through_its_controls() {
             .unwrap(),
     );
     let p = kernel.published("synthetic").unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(p, Default::default());
-    let id = pm_panel_inspector::PropertyId::from_value(
-        &pm_model::json::parse(gain["id"].as_str().unwrap()).unwrap(),
+    let mut model = gs_panel_inspector::Inspector::new(p, Default::default());
+    let id = gs_panel_inspector::PropertyId::from_value(
+        &gs_model::json::parse(gain["id"].as_str().unwrap()).unwrap(),
     )
     .unwrap();
     let state = model
-        .binding_state(&pm_panel_inspector::Binding::Property(id), 0.)
+        .binding_state(&gs_panel_inspector::Binding::Property(id), 0.)
         .unwrap();
     assert_eq!(state.value.as_f64(), Some(1.4));
 }
@@ -5713,7 +5713,7 @@ fn a_color_wheel_drag_writes_red_green_and_blue_as_one_undo_step() {
     select_layer(&kernel, "a");
     let mut setup = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "wheel-setup".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -5738,7 +5738,7 @@ fn a_color_wheel_drag_writes_red_green_and_blue_as_one_undo_step() {
     let binding = loop {
         let found = panels.take_publications().into_iter().rev().find_map(|p| {
             p.surface.nodes().values().find_map(|n| {
-                (n.props.get("data-pm-component") == Some(&json!("color-wheel"))
+                (n.props.get("data-gs-component") == Some(&json!("color-wheel"))
                     && n.props.get("label") == Some(&json!("Lift colour")))
                 .then(|| n.props["binding"].as_str().unwrap().to_owned())
             })
@@ -5759,10 +5759,10 @@ fn a_color_wheel_drag_writes_red_green_and_blue_as_one_undo_step() {
     );
     let before = kernel.published("synthetic").unwrap().history.entries;
     let ack = |pending: Result<
-        pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>,
+        gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>,
     >| pending.unwrap().wait().unwrap().unwrap();
     let gesture = match ack(panels.scrub_begin("color", Some("Lift"))).reply {
-        pm_kernel::Reply::Gesture(id) => id,
+        gs_kernel::Reply::Gesture(id) => id,
         other => panic!("no gesture: {other:?}"),
     };
     for value in [json!([0.05, -0.02, 0.1]), json!([0.1, -0.04, 0.2])] {
@@ -5788,7 +5788,7 @@ fn a_color_wheel_drag_writes_red_green_and_blue_as_one_undo_step() {
         .backend
         .clone();
     let projection = backend.lock().unwrap().projection().unwrap();
-    let mut model = pm_panel_inspector::Inspector::new(p, Default::default());
+    let mut model = gs_panel_inspector::Inspector::new(p, Default::default());
     for (key, want) in [("liftRed", 0.1), ("liftGreen", -0.04), ("liftBlue", 0.2)] {
         let id = projection["rows"]
             .as_array()
@@ -5797,12 +5797,12 @@ fn a_color_wheel_drag_writes_red_green_and_blue_as_one_undo_step() {
             .find(|r| r["kind"] == "parameter" && r["parameter"]["key"] == key)
             .unwrap()["parameter"]["id"]
             .clone();
-        let id = pm_panel_inspector::PropertyId::from_value(
-            &pm_model::json::parse(id.as_str().unwrap()).unwrap(),
+        let id = gs_panel_inspector::PropertyId::from_value(
+            &gs_model::json::parse(id.as_str().unwrap()).unwrap(),
         )
         .unwrap();
         let state = model
-            .binding_state(&pm_panel_inspector::Binding::Property(id), 0.)
+            .binding_state(&gs_panel_inspector::Binding::Property(id), 0.)
             .unwrap();
         assert_eq!(state.value.as_f64(), Some(want), "{key}");
     }
@@ -5845,7 +5845,7 @@ fn every_color_wheels_on_the_layer_has_its_controls_in_the_color_panel() {
     select_layer(&kernel, "a");
     let mut setup = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "color-setup".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -5917,7 +5917,7 @@ fn every_color_wheels_on_the_layer_has_its_controls_in_the_color_panel() {
                     let master = n
                         .props
                         .get("metadata")
-                        .and_then(|m| m.get("pmKit"))
+                        .and_then(|m| m.get("gsKit"))
                         .and_then(|k| k.get("masterBinding"))
                         .and_then(Value::as_str)
                         .unwrap_or_default();
@@ -6007,7 +6007,7 @@ fn a_curve_is_added_on_its_channel_in_one_undo_step() {
             .get("color")
             .unwrap()
             .eval(format!(
-                "__pmBuiltin.command('panel.effect-controls',{args})"
+                "__gsBuiltin.command('panel.effect-controls',{args})"
             ))
             .unwrap();
         let deadline = Instant::now() + Duration::from_secs(20);
@@ -6021,7 +6021,7 @@ fn a_curve_is_added_on_its_channel_in_one_undo_step() {
     };
     let fx = || {
         let p = kernel.published("synthetic").unwrap();
-        let model = pm_panel_inspector::Inspector::new(p, Default::default());
+        let model = gs_panel_inspector::Inspector::new(p, Default::default());
         crate::data::wire(&model.layer("a").unwrap())["fx"]
             .as_array()
             .cloned()
@@ -6077,7 +6077,7 @@ fn a_curve_is_added_on_its_channel_in_one_undo_step() {
 #[test]
 fn the_shortcuts_page_publishes_the_apps_page_and_hands_its_actions_to_the_app() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -6184,7 +6184,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     let run = |request| {
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
@@ -6194,17 +6194,17 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     let corners = [[-1., -1., 0.], [1., -1., 0.], [1., 1., 0.], [-1., 1., 0.]];
     std::fs::write(
         &file,
-        pm_scene3d::import::quads_glb(&[("Aluminium", corners)]),
+        gs_scene3d::import::quads_glb(&[("Aluminium", corners)]),
     )
     .unwrap();
     let native = Caller::native();
     run(Request::new(
         native,
-        pm_kernel::Call::Transact {
+        gs_kernel::Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![
-                pm_kernel::Scene3dCommand::Apply {
+            body: gs_kernel::WriteBody::Commands(vec![
+                gs_kernel::Scene3dCommand::Apply {
                     comp: None,
                     args: data::model(&json!({"operation":"add_object","id":"model",
                 "object":{"source":{"assetId":"a1"},"useSourceMaterials":false}}))
@@ -6222,7 +6222,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     let mut presenter = properties::Properties::default();
     presenter.originals.insert("a1".into(), file);
     let inspector = || {
-        pm_panel_inspector::Inspector::new(
+        gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         )
@@ -6348,8 +6348,8 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
         (r_mid - (r0 + r1_target) * 0.5).abs() < 1e-3,
         "expected interpolated roughness halfway between {r0} and {r1_target}, got {r_mid}"
     );
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
     let _ = presenter.snapshot(&mut inspector(), 0., false).unwrap();
 
     // Keyframing Part Material Color smoothly interpolates hex values across keyframes.
@@ -6361,7 +6361,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     let write_color = |presenter: &crate::properties::Properties, hex: &str, t: f64| {
         let mut model = inspector();
         let req = presenter
-            .write(&mut model, native, &color_handle, pm_model::Value::from(hex), t)
+            .write(&mut model, native, &color_handle, gs_model::Value::from(hex), t)
             .expect("write part material color");
         run(req);
     };
@@ -6380,9 +6380,9 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     assert_eq!(color_after_second["control"]["binding"]["handle"], color_handle);
     assert_eq!(color_after_second["control"]["value"], "#0000ff");
     // Restore clean state for the remaining part transform assertions.
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
     let _ = presenter.snapshot(&mut inspector(), 0., false).unwrap();
 
     let visibility = |value| json!({"type":"set-value","row":"3d.part.0.visible","value":value});
@@ -6391,7 +6391,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     assert_eq!(parts(&p)["parts"]["items"][0]["visible"], false);
     assert_eq!(parts(&p)["parts"]["items"][0]["edited"], true);
     assert_eq!(parts(&p)["parts"]["activeEdited"], true);
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
     let p = presenter.snapshot(&mut inspector(), 0., false).unwrap();
     assert_eq!(parts(&p)["parts"]["items"][0]["visible"], true);
     assert_eq!(parts(&p)["parts"]["activeEdited"], false);
@@ -6438,7 +6438,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     send(&mut presenter, key, 1.);
     let p = presenter.snapshot(&mut inspector(), 1., false).unwrap();
     assert_eq!(row(&p, "3d.part.0.position")["animation"], "animated");
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
     let p = presenter.snapshot(&mut inspector(), 1., false).unwrap();
     assert_eq!(
         row(&p, "3d.part.0.position")["animation"],
@@ -6463,7 +6463,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
     );
     let record = data::wire(&inspector().layer("model").unwrap());
     assert!(record["d"]["data"]["object"]["parts"].get("0").is_none());
-    run(Request::new(native, pm_kernel::HistoryCall::Undo));
+    run(Request::new(native, gs_kernel::HistoryCall::Undo));
     let p = presenter.snapshot(&mut inspector(), 1., false).unwrap();
     assert_eq!(
         row(&p, "3d.part.0.position")["animation"],
@@ -6480,7 +6480,7 @@ fn properties_select_model_nodes_and_keyframe_their_transform() {
 #[test]
 fn properties_follow_the_playhead_while_playing() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[{"t":0,"v":0},{"t":10,"v":100}]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[{"t":0,"v":0},{"t":10,"v":100}]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
     let kernel = actor.handle();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
@@ -6523,7 +6523,7 @@ fn properties_follow_the_playhead_while_playing() {
 #[test]
 fn timeline_expanded_properties_follow_the_playhead_during_scrub() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"collapsed":false,"p":{"opacity":{"v":100,"kf":[{"t":0,"v":0},{"t":10,"v":100}]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"lock":false,"collapsed":false,"p":{"opacity":{"v":100,"kf":[{"t":0,"v":0},{"t":10,"v":100}]},"position.x":{"v":320,"kf":[]},"position.y":{"v":180,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
     let kernel = actor.handle();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
@@ -6618,7 +6618,7 @@ fn parent_and_track_matte_rows_carry_only_the_current_layer() {
     kernel
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&project).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project).unwrap()),
         )
         .wait()
         .unwrap()
@@ -6637,7 +6637,7 @@ fn parent_and_track_matte_rows_carry_only_the_current_layer() {
         .wait()
         .unwrap()
         .unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -6691,7 +6691,7 @@ fn the_export_subscription_plans_only_while_the_sheet_is_open() {
     let kernel = actor.handle();
     let mut sheet = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "export-closed".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -6741,12 +6741,12 @@ fn the_export_subscription_plans_only_while_the_sheet_is_open() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Composition Settings".into()),
                     expected_revision: Some(p.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 width: Some(1280.0),
                                 height: Some(720.0),
                                 ..Default::default()
@@ -6787,16 +6787,16 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
                 "synthetic",
                 Request::new(
                     Caller::native(),
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: None,
                         expected_revision: None,
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::KeyframeCommand::Add {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::KeyframeCommand::Add {
                                 layer_id: "a".into(),
                                 channel: "opacity".into(),
                                 time,
                                 key_id: id.into(),
-                                value: Some(pm_model::Value::from(value)),
+                                value: Some(gs_model::Value::from(value)),
                             }
                             .into(),
                         ]),
@@ -6811,12 +6811,12 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
     add("k1", 1., 100.);
     let key = |id: &str| {
         let p = kernel.published("synthetic").unwrap();
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
         data::wire(&index.key(id).unwrap().2.stored.to_value())
     };
     let mut backend = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "easing".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -6851,14 +6851,14 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
             panic!("a kernel request")
         };
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)), "{action}");
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)), "{action}");
     };
     let before = key("k0");
     run(&mut backend, json!({"type":"preset","preset":"expoOut"}));
     assert_eq!(kernel.published("synthetic").unwrap().history.undo_label.as_deref(), Some("Ease: Expo Out"));
     assert_eq!(backend.easing_state().unwrap()["interpolation"], "bezier");
     let displayed = backend.easing_state().unwrap();
-    for (i, expected) in pm_eval::easing::preset("expoOut").iter().enumerate() {
+    for (i, expected) in gs_eval::easing::preset("expoOut").iter().enumerate() {
         assert!((displayed["curve"][i].as_f64().unwrap() - expected).abs() < 1e-9, "one selected key retains both preset handles: {displayed}");
     }
     let eased = key("k0");
@@ -6895,7 +6895,7 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
                 "synthetic",
                 Request::new(
                     Caller::native(),
-                    pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+                    gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
                 ),
             )
             .wait()
@@ -6925,7 +6925,7 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
         .values()
         .filter_map(|n| {
             Some((
-                n.props.get("data-pm-component")?.as_str()?.to_owned(),
+                n.props.get("data-gs-component")?.as_str()?.to_owned(),
                 n.props.get("label")?.as_str()?.to_owned(),
             ))
         })
@@ -6986,14 +6986,14 @@ fn the_easing_panel_eases_the_selected_keyframes_in_one_undo_step() {
     let edited = panels.take_publications().pop().unwrap();
     fire(&edited, "easing:save", "click", Default::default());
     let stored = data::wire(&kernel.state().settings[crate::timeline_easing::STORAGE]);
-    let library = &stored[pm_services::surfaces::easing::STORAGE_KEY];
+    let library = &stored[gs_services::surfaces::easing::STORAGE_KEY];
     assert_eq!(library["groups"][0]["presets"][0]["name"], "Test preset");
     assert_eq!(library["groups"][0]["presets"].as_array().unwrap().len(), 1);
 }
 #[test]
 fn composition_tab_closing_preserves_the_last_tab() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "tabs".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -7040,7 +7040,7 @@ fn composition_tab_closing_preserves_the_last_tab() {
 fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "tabs".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -7054,16 +7054,16 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::Create {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::Create {
                             comp_id: "logo".into(),
                             settings: Default::default(),
                         }
                         .into(),
-                        pm_kernel::CompCommand::Open {
+                        gs_kernel::CompCommand::Open {
                             comp_id: "logo".into(),
                         }
                         .into(),
@@ -7074,7 +7074,7 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let frame = backend
         .timeline_frame(&json!({"first":0,"visible":20}))
         .unwrap();
@@ -7084,16 +7084,16 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::Create {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::Create {
                             comp_id: "spinner".into(),
                             settings: Default::default(),
                         }
                         .into(),
-                        pm_kernel::CompCommand::Open {
+                        gs_kernel::CompCommand::Open {
                             comp_id: "spinner".into(),
                         }
                         .into(),
@@ -7104,7 +7104,7 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     backend
         .timeline_frame(&json!({"first":0,"visible":20}))
         .unwrap();
@@ -7114,7 +7114,7 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::OpenComposition {
+                gs_kernel::Call::OpenComposition {
                     comp_id: "logo".into(),
                     document,
                 },
@@ -7174,7 +7174,7 @@ fn composition_tab_closing_switches_to_neighbor_and_does_not_reopen_pending_tabs
 #[test]
 fn the_export_sheet_knows_the_work_area_it_would_export() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "export-work".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -7190,11 +7190,11 @@ fn the_export_sheet_knows_the_work_area_it_would_export() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Set Work Area".into()),
                     expected_revision: Some(seen),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CompCommand::SetWorkArea {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CompCommand::SetWorkArea {
                             comp: None,
                             start: Some(2.0),
                             end: Some(5.0),
@@ -7214,20 +7214,20 @@ fn the_export_sheet_knows_the_work_area_it_would_export() {
 
 #[test]
 fn delete_toast_is_emitted_only_after_project_delete_acknowledgement() {
-    use pm_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest, Identity};
-    use pm_surface::host_data::KernelData;
-    for input in [pm_panel_media::Input::DeleteAsset("file".into()), pm_panel_media::Input::Invoke(pm_panel_media::MenuCommand::DeleteComposition("C2".into()))] {
+    use gs_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest, Identity};
+    use gs_surface::host_data::KernelData;
+    for input in [gs_panel_media::Input::DeleteAsset("file".into()), gs_panel_media::Input::Invoke(gs_panel_media::MenuCommand::DeleteComposition("C2".into()))] {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        kernel.open("toast", OpenSource::Untitled(pm_model::json::parse(r#"{"id":"toast","compId":"C1","compName":"Main","w":640,"h":360,"fps":30,"dur":10,"layers":[],"assets":{"file":{"id":"file","name":"Clip.mov","kind":"video"}},"comps":{"C2":{"id":"C2","name":"Second","w":640,"h":360,"fps":30,"dur":10,"layers":[]}}}"#).unwrap())).wait().unwrap().unwrap();
+        kernel.open("toast", OpenSource::Untitled(gs_model::json::parse(r#"{"id":"toast","compId":"C1","compName":"Main","w":640,"h":360,"fps":30,"dur":10,"layers":[],"assets":{"file":{"id":"file","name":"Clip.mov","kind":"video"}},"comps":{"C2":{"id":"C2","name":"Second","w":640,"h":360,"fps":30,"dur":10,"layers":[]}}}"#).unwrap())).wait().unwrap().unwrap();
         let identity = Identity { realm: "assets".into(), generation: 1, project: "toast".into() };
         let backend = Arc::new(Mutex::new(data::Backend::new(kernel.clone(), identity.clone(), "assets", false).unwrap()));
         let before = kernel.published("toast").unwrap();
-        let catalog = pm_panel_media::Catalog::published(&before).unwrap();
-        let args = serde_json::to_value(pm_panel_media::v4::Request { owner: catalog.stamp, action: pm_panel_media::v4::Action::Input(input) }).unwrap();
+        let catalog = gs_panel_media::Catalog::published(&before).unwrap();
+        let args = serde_json::to_value(gs_panel_media::v4::Request { owner: catalog.stamp, action: gs_panel_media::v4::Action::Input(input) }).unwrap();
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
         data::Data(backend.clone()).enqueue(HostRequest { version: HOST_API_VERSION, realm: identity.realm, generation: 1, project: "toast".into(), request_id: 1, expected_revision: before.revision(), expected_state_revision: None, operation: HostOperation::Command { command: "panel.project".into(), args } }, tx).unwrap();
-        assert!(!backend.lock().unwrap().native.platform.iter().any(|(_, v)| serde_json::from_value::<pm_panel_media::HostRequest>(v.clone()).is_ok_and(|r| matches!(r.effect, pm_panel_media::Effect::Deleted { .. }))));
+        assert!(!backend.lock().unwrap().native.platform.iter().any(|(_, v)| serde_json::from_value::<gs_panel_media::HostRequest>(v.clone()).is_ok_and(|r| matches!(r.effect, gs_panel_media::Effect::Deleted { .. }))));
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             backend.lock().unwrap().tick().unwrap();
@@ -7236,11 +7236,11 @@ fn delete_toast_is_emitted_only_after_project_delete_acknowledgement() {
             thread::sleep(Duration::from_millis(1));
         }
         let effects = std::mem::take(&mut backend.lock().unwrap().native.platform);
-        let deleted: Vec<_> = effects.into_iter().filter(|(op, _)| op == "project.effect").map(|(_, v)| serde_json::from_value::<pm_panel_media::HostRequest>(v).unwrap()).filter(|r| matches!(r.effect, pm_panel_media::Effect::Deleted { .. })).collect();
+        let deleted: Vec<_> = effects.into_iter().filter(|(op, _)| op == "project.effect").map(|(_, v)| serde_json::from_value::<gs_panel_media::HostRequest>(v).unwrap()).filter(|r| matches!(r.effect, gs_panel_media::Effect::Deleted { .. })).collect();
         assert_eq!(deleted.len(), 1);
         assert_eq!(deleted[0].owner.revision, kernel.published("toast").unwrap().revision());
-        kernel.call("toast", Request::new(Caller::native(), pm_kernel::HistoryCall::Undo).with_document(deleted[0].owner.document).outside_revision(deleted[0].owner.revision)).wait().unwrap().unwrap();
-        let restored = pm_panel_media::Catalog::published(&kernel.published("toast").unwrap()).unwrap();
+        kernel.call("toast", Request::new(Caller::native(), gs_kernel::HistoryCall::Undo).with_document(deleted[0].owner.document).outside_revision(deleted[0].owner.revision)).wait().unwrap().unwrap();
+        let restored = gs_panel_media::Catalog::published(&kernel.published("toast").unwrap()).unwrap();
         assert!(restored.assets.contains_key("file"));
         assert!(restored.compositions.contains_key("C2"));
     }
@@ -7250,20 +7250,20 @@ fn delete_toast_is_emitted_only_after_project_delete_acknowledgement() {
 fn layer_and_keyframe_deletion_never_emit_delete_toast() {
     let actor = actor();
     let kernel = actor.handle();
-    let identity = pm_surface::host_api::Identity { realm: "assets".into(), generation: 1, project: "synthetic".into() };
+    let identity = gs_surface::host_api::Identity { realm: "assets".into(), generation: 1, project: "synthetic".into() };
     let mut backend = data::Backend::new(kernel.clone(), identity, "assets", false).unwrap();
-    let apply = |command: pm_kernel::Command| {
-        let ack = kernel.call("synthetic", Request::new(Caller::native(), pm_kernel::Call::Transact { label: None, expected_revision: None, body: pm_kernel::WriteBody::Commands(vec![command]) })).wait().unwrap().unwrap();
-        assert!(matches!(ack.reply, pm_kernel::Reply::Applied { .. }));
+    let apply = |command: gs_kernel::Command| {
+        let ack = kernel.call("synthetic", Request::new(Caller::native(), gs_kernel::Call::Transact { label: None, expected_revision: None, body: gs_kernel::WriteBody::Commands(vec![command]) })).wait().unwrap().unwrap();
+        assert!(matches!(ack.reply, gs_kernel::Reply::Applied { .. }));
     };
-    apply(pm_kernel::KeyframeCommand::Add { layer_id: "a".into(), channel: "opacity".into(), time: 0., key_id: "toast-key".into(), value: Some(pm_model::Value::Number(50.)) }.into());
-    for command in [pm_kernel::Command::Keyframe(pm_kernel::KeyframeCommand::Delete { key_ids: vec!["toast-key".into()] }), pm_kernel::Command::Layer(pm_kernel::LayerCommand::Delete { layer_ids: vec!["a".into()] })] {
+    apply(gs_kernel::KeyframeCommand::Add { layer_id: "a".into(), channel: "opacity".into(), time: 0., key_id: "toast-key".into(), value: Some(gs_model::Value::Number(50.)) }.into());
+    for command in [gs_kernel::Command::Keyframe(gs_kernel::KeyframeCommand::Delete { key_ids: vec!["toast-key".into()] }), gs_kernel::Command::Layer(gs_kernel::LayerCommand::Delete { layer_ids: vec!["a".into()] })] {
         let before = kernel.published("synthetic").unwrap().snapshot.document.to_value().unwrap();
         apply(command);
         backend.sync().unwrap();
         backend.tick().unwrap();
-        assert!(!backend.native.platform.iter().any(|(_, v)| serde_json::from_value::<pm_panel_media::HostRequest>(v.clone()).is_ok_and(|r| matches!(r.effect, pm_panel_media::Effect::Deleted { .. }))));
-        kernel.call("synthetic", Request::new(Caller::native(), pm_kernel::HistoryCall::Undo)).wait().unwrap().unwrap();
+        assert!(!backend.native.platform.iter().any(|(_, v)| serde_json::from_value::<gs_panel_media::HostRequest>(v.clone()).is_ok_and(|r| matches!(r.effect, gs_panel_media::Effect::Deleted { .. }))));
+        kernel.call("synthetic", Request::new(Caller::native(), gs_kernel::HistoryCall::Undo)).wait().unwrap().unwrap();
         assert_eq!(kernel.published("synthetic").unwrap().snapshot.document.to_value().unwrap(), before);
     }
 }
@@ -7297,7 +7297,7 @@ fn newly_added_effect_ack_publishes_controls_without_another_document_change() {
                         .get(panel)
                         .unwrap()
                         .eval(format!(
-                            "__pmBuiltin.command('panel.effect-controls',{args})"
+                            "__gsBuiltin.command('panel.effect-controls',{args})"
                         ))
                         .unwrap(),
                 )
@@ -7327,7 +7327,7 @@ fn newly_added_effect_ack_publishes_controls_without_another_document_change() {
 fn properties_effects_stack_add_edit_and_multiselection_undo() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let mut project = data::wire(&pm_model::json::parse(r##"{"id":"synthetic","name":"Effects","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Shape","from":0,"dur":10,"on":true,"p":{},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap());
+    let mut project = data::wire(&gs_model::json::parse(r##"{"id":"synthetic","name":"Effects","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Shape","from":0,"dur":10,"on":true,"p":{},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap());
     let mut second = project["layers"][0].clone();
     second["id"] = json!("b");
     project["layers"].as_array_mut().unwrap().push(second);
@@ -7374,7 +7374,7 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
                 .get("inspector")
                 .unwrap()
                 .eval(format!(
-                    "__pmBuiltin.command('panel.effect-controls',{args})"
+                    "__gsBuiltin.command('panel.effect-controls',{args})"
                 ))
                 .unwrap(),
         );
@@ -7383,7 +7383,7 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
     send(json!({"type":"add","definition":"blur"}));
     let p = kernel.published("synthetic").unwrap();
     assert_eq!(p.history.entries, before + 1);
-    let mut model = pm_panel_inspector::Inspector::new(p, Default::default());
+    let mut model = gs_panel_inspector::Inspector::new(p, Default::default());
     for id in ["a", "b"] {
         assert_eq!(
             data::wire(&model.layer(id).unwrap())["fx"]
@@ -7411,12 +7411,12 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
         .unwrap();
-    let model = pm_panel_inspector::Inspector::new(
+    let model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -7431,7 +7431,7 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Redo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Redo),
         )
         .wait()
         .unwrap()
@@ -7456,17 +7456,17 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
             )
             .unwrap(),
     );
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
-    let id = pm_panel_inspector::PropertyId::from_value(
-        &pm_model::json::parse(parameter["id"].as_str().unwrap()).unwrap(),
+    let id = gs_panel_inspector::PropertyId::from_value(
+        &gs_model::json::parse(parameter["id"].as_str().unwrap()).unwrap(),
     )
     .unwrap();
     assert_eq!(
         model
-            .binding_state(&pm_panel_inspector::Binding::Property(id), 0.)
+            .binding_state(&gs_panel_inspector::Binding::Property(id), 0.)
             .unwrap()
             .value
             .as_f64(),
@@ -7477,7 +7477,7 @@ fn properties_effects_stack_add_edit_and_multiselection_undo() {
 #[test]
 fn export_destination_choice_does_not_start_or_change_the_draft_and_blocks_duplicate_pickers() {
     let actor = actor();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "export-destination".into(), generation: 1, project: "synthetic".into(),
     };
     let mut backend = data::Backend::new(actor.handle(), identity, "export", false).unwrap();
@@ -7501,7 +7501,7 @@ fn export_destination_choice_does_not_start_or_change_the_draft_and_blocks_dupli
 fn properties_show_and_edit_a_layer_transition() {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"T","compId":"root","w":96,"h":54,"fps":30,"dur":10,"assets":{},"comps":{},"layers":[
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"T","compId":"root","w":96,"h":54,"fps":30,"dur":10,"assets":{},"comps":{},"layers":[
       {"id":"a","type":"solid","name":"A","from":0,"dur":6,"on":true,"lock":false,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":10,"h":10,"color":"#112233"},"fx":[],
        "transitionIn":{"type":"wipe","dur":0.5,"p":{"angle":{"v":45,"kf":[],"expr":null}}},"transitionOut":null}]}"##).unwrap();
     kernel
@@ -7527,7 +7527,7 @@ fn properties_show_and_edit_a_layer_transition() {
     presenter.transitions = crate::models::registered_transitions(&kernel.state());
     assert!(presenter.transitions.iter().any(|t| t.id == "crossfade"));
     let snapshot = |presenter: &mut properties::Properties| {
-        let mut model = pm_panel_inspector::Inspector::new(
+        let mut model = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
@@ -7543,7 +7543,7 @@ fn properties_show_and_edit_a_layer_transition() {
     };
     let send = |request| {
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)), "{:?}", ack.reply);
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)), "{:?}", ack.reply);
     };
     let (sections, mut model) = snapshot(&mut presenter);
     assert_eq!(sections.len(), 1, "only the In edge has one");
@@ -7584,7 +7584,7 @@ fn properties_show_and_edit_a_layer_transition() {
     let request = presenter
         .write(&mut model, Caller::native(), &handle, "crossfade".into(), 0.)
         .unwrap();
-    assert!(matches!(&request.call, pm_kernel::Call::Transact { label: Some(l), .. } if l == "Set Crossfade"));
+    assert!(matches!(&request.call, gs_kernel::Call::Transact { label: Some(l), .. } if l == "Set Crossfade"));
     send(request);
     let (sections, mut model) = snapshot(&mut presenter);
     let rows = sections[0]["rows"].as_array().unwrap();
@@ -7609,7 +7609,7 @@ fn properties_key_intent_reveals_the_row_in_the_next_timeline_projection() {
     let actor = actor();
     let kernel = actor.handle();
     select_layer(&kernel, "a");
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "reveal-contract".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -7648,7 +7648,7 @@ fn properties_key_intent_reveals_the_row_in_the_next_timeline_projection() {
 
 #[test]
 fn settings_extensions_use_host_health_and_only_reload_an_enabled_error() {
-    use pm_kernel::state::{ExtensionEntry, StateOp, StateTransaction};
+    use gs_kernel::state::{ExtensionEntry, StateOp, StateTransaction};
     let actor = actor();
     let kernel = actor.handle();
     let ops = [
@@ -7663,7 +7663,7 @@ fn settings_extensions_use_host_health_and_only_reload_an_enabled_error() {
             installed: true,
             enabled,
             version: "1.0.0".into(),
-            source: pm_model::json::parse(&json!({"hostRecord":{
+            source: gs_model::json::parse(&json!({"hostRecord":{
                 "name":id, "author":"Synthetic Labs", "health":{"state":health},
                 "unavailable":unavailable
             }}).to_string()).unwrap(),
@@ -7672,7 +7672,7 @@ fn settings_extensions_use_host_health_and_only_reload_an_enabled_error() {
     .collect();
     kernel.state_transaction(StateTransaction { expected_revision: None, ops })
         .wait().unwrap().unwrap();
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "settings".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -7700,7 +7700,7 @@ fn properties_expose_editable_3d_transforms_when_enabled_on_a_saved_layer() {
     let actor = actor();
     let kernel = actor.handle();
     select_layer(&kernel, "a");
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -7725,7 +7725,7 @@ fn properties_expose_editable_3d_transforms_when_enabled_on_a_saved_layer() {
     let request = model
         .set(
             Caller::native(),
-            pm_panel_inspector::Binding::Layer {
+            gs_panel_inspector::Binding::Layer {
                 layer: "a".into(),
                 field: "threeD".into(),
             },
@@ -7734,7 +7734,7 @@ fn properties_expose_editable_3d_transforms_when_enabled_on_a_saved_layer() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
 
     let projection = presenter.snapshot(&mut model, 0., false).unwrap();
@@ -7776,7 +7776,7 @@ fn properties_expose_editable_3d_transforms_when_enabled_on_a_saved_layer() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
     assert_eq!(
         model
@@ -7798,7 +7798,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
     let actor = actor();
     let kernel = actor.handle();
     select_layer(&kernel, "a");
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -7806,7 +7806,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
     let enable = model
         .set(
             Caller::native(),
-            pm_panel_inspector::Binding::Layer {
+            gs_panel_inspector::Binding::Layer {
                 layer: "a".into(),
                 field: "threeD".into(),
             },
@@ -7815,7 +7815,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
         )
         .unwrap();
     let ack = kernel.call("synthetic", enable).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     model.sync(kernel.published("synthetic").unwrap());
 
     for (row, expected_paths) in [
@@ -7836,7 +7836,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
             .expect("keyframe intent request");
         let ack = kernel.call("synthetic", req).wait().unwrap().unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "keyframing {row} failed: {:?}",
             ack.reply
         );
@@ -7864,7 +7864,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
             .unwrap()
             .expect("remove keyframe intent request");
         let ack = kernel.call("synthetic", req).wait().unwrap().unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
         model.sync(kernel.published("synthetic").unwrap());
         let layer = model.layer("a").unwrap();
         let p = layer.get("p").unwrap();
@@ -7884,7 +7884,7 @@ fn properties_keyframing_3d_transform_rows_keys_all_three_axes() {
 }
 
 /// PM-699: the Export panel's worker holds its entry and backend for a whole
-/// host call (a slow `host.poll` tick, or one stalled with `pm_perf::stall`).
+/// host call (a slow `host.poll` tick, or one stalled with `gs_perf::stall`).
 /// A check that finished meanwhile is still taken by main within one 120 Hz
 /// frame, exactly once, and the sheet's publication runs once the worker is
 /// free.
@@ -7951,7 +7951,7 @@ fn a_finished_export_check_is_taken_while_the_worker_is_busy() {
 #[test]
 fn a_gain_drag_starts_without_waiting_on_a_busy_inspector() {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Gain","compId":"c","w":640,"h":360,"fps":30,"dur":8,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"audio","name":"Music","type":"audio","from":0,"dur":8,"on":true,"d":{"gain":1,"fadeIn":0,"fadeOut":0},"p":{},"fx":[]}]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Gain","compId":"c","w":640,"h":360,"fps":30,"dur":8,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"audio","name":"Music","type":"audio","from":0,"dur":8,"on":true,"d":{"gain":1,"fadeIn":0,"fadeOut":0},"p":{},"fx":[]}]}"##).unwrap();
     let kernel = actor.handle();
     kernel
         .open("synthetic", OpenSource::Untitled(project))
@@ -8056,10 +8056,10 @@ fn composition_background_lives_in_properties_and_not_project_settings() {
     finish(panels.write("inspector", binding, json!("#1E2535")).unwrap());
     let published = kernel.published("synthetic").unwrap();
     let root = published.snapshot.root().unwrap();
-    let comp = pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
+    let comp = gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref()).unwrap();
     assert_eq!(
         comp.get("bg").and_then(|n| match n.kind() {
-            pm_model::NodeKind::String(s) => s.as_str(),
+            gs_model::NodeKind::String(s) => s.as_str(),
             _ => None,
         }),
         Some("#1E2535")
@@ -8096,14 +8096,14 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
     let kernel = actor.handle();
     let published = kernel.published("synthetic").unwrap();
     let (_, cmds, cube_id) =
-        pm_panel_studio3d::view::add_layer(&published, 0., "box", "cube-3d").unwrap();
+        gs_panel_studio3d::view::add_layer(&published, 0., "box", "cube-3d").unwrap();
     kernel
         .call(
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::EditCall::Apply {
-                    body: pm_kernel::WriteBody::Commands(cmds),
+                gs_kernel::EditCall::Apply {
+                    body: gs_kernel::WriteBody::Commands(cmds),
                     base_revision: None,
                     label: Some("Add Cube".into()),
                 },
@@ -8112,15 +8112,15 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
         .wait()
         .unwrap()
         .unwrap();
-    let add_null = pm_kernel::commands::layers::AddLayer {
+    let add_null = gs_kernel::commands::layers::AddLayer {
         id: "rig-null".into(),
         layer_type: "null".into(),
         comp: None,
         name: Some("Rig Null".into()),
         from: Some(0.),
         duration: Some(5.),
-        content: pm_model::Map::new(),
-        properties: pm_model::Map::new(),
+        content: gs_model::Map::new(),
+        properties: gs_model::Map::new(),
         color: None,
         index: None,
         parent: None,
@@ -8137,9 +8137,9 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::EditCall::Apply {
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::LayerCommand::Add(Box::new(add_null)).into(),
+                gs_kernel::EditCall::Apply {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::LayerCommand::Add(Box::new(add_null)).into(),
                     ]),
                     base_revision: None,
                     label: Some("Add Null".into()),
@@ -8154,12 +8154,12 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::EditCall::Apply {
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::LayerCommand::Set {
+                gs_kernel::EditCall::Apply {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::LayerCommand::Set {
                             layer_id: cube_id.clone(),
-                            patch: pm_kernel::commands::layers::LayerPatch {
-                                parent: Some(pm_kernel::commands::layers::ParentChange {
+                            patch: gs_kernel::commands::layers::LayerPatch {
+                                parent: Some(gs_kernel::commands::layers::ParentChange {
                                     parent: Some("rig-null".into()),
                                     time: 0.,
                                 }),
@@ -8179,9 +8179,9 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
         .unwrap();
     let after = kernel.published("synthetic").unwrap();
     let root = after.snapshot.root().unwrap();
-    let comp = pm_kernel::model::comp_node(root, after.snapshot.open_comp().as_deref()).unwrap();
+    let comp = gs_kernel::model::comp_node(root, after.snapshot.open_comp().as_deref()).unwrap();
     let layers = match comp.get("layers").unwrap().kind() {
-        pm_model::NodeKind::Array(a) => a,
+        gs_model::NodeKind::Array(a) => a,
         _ => panic!("layers array"),
     };
     let null = layers
@@ -8194,16 +8194,16 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
         })
         .unwrap();
     assert_eq!(
-        null.get("threeD").map(pm_model::Node::to_value),
-        Some(pm_model::Value::Bool(true))
+        null.get("threeD").map(gs_model::Node::to_value),
+        Some(gs_model::Value::Bool(true))
     );
     assert_eq!(
         null.get("d")
             .and_then(|d| d.get("studio3d"))
-            .map(pm_model::Node::to_value),
-        Some(pm_model::Value::Bool(true))
+            .map(gs_model::Node::to_value),
+        Some(gs_model::Value::Bool(true))
     );
-    let ch = |n: &pm_model::Node, k: &str| {
+    let ch = |n: &gs_model::Node, k: &str| {
         n.get("p")
             .and_then(|p| p.get(k))
             .and_then(|c| c.get("v"))
@@ -8216,7 +8216,7 @@ fn parenting_studio_3d_layer_to_null_promotes_it_to_3d_null_at_origin() {
     assert_eq!(ch(null, "anchor.x"), 0.0);
     assert_eq!(ch(null, "anchor.y"), 0.0);
     select_layer(&kernel, "rig-null");
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -8748,7 +8748,7 @@ fn v4_chrome_failed_activation_removes_partially_published_ui() {
 
 #[test]
 fn main_thread_drain_helpers_never_block_on_busy_panel_locks() {
-    let wait = |ticket: Ticket<Evaluation>| -> pm_runtime_v8::Result<Evaluation> {
+    let wait = |ticket: Ticket<Evaluation>| -> gs_runtime_v8::Result<Evaluation> {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             if let Some(result) = ticket.try_take() {

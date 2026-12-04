@@ -1,27 +1,27 @@
 [package]
-name = "pm-compat-runner"
+name = "gs-compat-runner"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
 
 [features]
-macos-sandbox = ["pm-runtime-v8/macos-sandbox"]
-# The account origin may be a local development stack (PM_CLOUD_ORIGIN); see pm-native-app.
+macos-sandbox = ["gs-runtime-v8/macos-sandbox"]
+# The account origin may be a local development stack (GS_CLOUD_ORIGIN); see gs-native-app.
 dev-cloud-origin = []
 
 [dependencies]
 semver = "1"
-pm-runtime-v8 = { path = "../runtime-v8" }
-pm-recorder = { path = "../recorder" }
-pm-kernel = { path = "../kernel" }
-pm-mcp = { path = "../mcp" }
-pm-ext-history = { path = "../ext-history" }
-pm-scene3d = { path = "../scene3d" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
-pm-store-host = { path = "../store-host" }
-pm-compat-host = { path = "../compat-host" }
-pm-remote-dom = { path = "../remote-dom" }
+gs-runtime-v8 = { path = "../runtime-v8" }
+gs-recorder = { path = "../recorder" }
+gs-kernel = { path = "../kernel" }
+gs-mcp = { path = "../mcp" }
+gs-ext-history = { path = "../ext-history" }
+gs-scene3d = { path = "../scene3d" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
+gs-store-host = { path = "../store-host" }
+gs-compat-host = { path = "../compat-host" }
+gs-remote-dom = { path = "../remote-dom" }
 serde_json = "=1.0.150"
 png = "0.18"
 base64 = "0.22"
@@ -32,14 +32,14 @@ tempfile = "3"
 resvg = { version = "=0.48.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 
 [dev-dependencies]
-pm-protocol = { path = "../../../../engine/crates/pm-protocol" }
+gs-protocol = { path = "../../../../engine/crates/gs-protocol" }
 libc = "=0.2.186"
 tar = "0.4"
 flate2 = "1"
 regex = "1"
 
 [[bin]]
-name = "pm-compat-runner"
+name = "gs-compat-runner"
 path = "src/main.rs"
 
 [target.'cfg(target_os = "macos")'.dependencies]

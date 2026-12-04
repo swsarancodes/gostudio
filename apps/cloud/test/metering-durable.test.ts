@@ -5,14 +5,14 @@ import { eq, sql } from 'drizzle-orm';
 import { withData } from './db';
 import { billing, frames, fxReduce, periodOf, stack, subscribe, type Stack } from './billing-helpers';
 import { creditLedger, subscriptions } from '../src/db/schema';
-import { modelById } from '../src/aero/catalogue';
+import { modelById } from '../src/goagent/catalogue';
 import { CREDIT_NANO_USD, cost } from './pricing';
-import { MIN_OUTPUT } from '../src/aero/meter';
-import type { CallStart } from '../src/aero/call';
+import { MIN_OUTPUT } from '../src/goagent/meter';
+import type { CallStart } from '../src/goagent/call';
 import type { Data } from '../src/db/client';
 
 const chat = (s: Stack, body: Record<string, unknown>, id: string) =>
-  s.request('/v2/aero/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-Powermove-Request-Id': id });
+  s.request('/v2/goagent/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-goStudio-Request-Id': id });
 const keyOf = (s: Stack, id: string) => `request:${s.user.id}:${id}`;
 const rowFor = async (data: Data, s: Stack, id: string) => (await data.db.select().from(creditLedger).where(eq(creditLedger.idempotencyKey, keyOf(s, id))))[0];
 /** Reads a stream until `marker` shows up, then hangs up. */
@@ -53,8 +53,8 @@ test('a period that has ended admits nothing until its renewal arrives; a call c
       await data.db.update(subscriptions).set({ currentPeriodEnd: new Date(Date.now() - 1000) }).where(eq(subscriptions.id, subscriptionId));
       let r = await chat(s, { model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: 'x' }] }, 'req-expired-0001');
       expect(r.status).toBe(402);
-      const start: CallStart = { request: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'x' }] }, userId: s.user.id, requestId: 'req-expired-0002', key: keyOf(s, 'req-expired-0002'), cacheKey: 'pm-test' };
-      const direct = await s.calls.get(s.calls.idFromName(start.key)).fetch('https://aero-call/start', { method: 'POST', body: JSON.stringify(start) });
+      const start: CallStart = { request: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'x' }] }, userId: s.user.id, requestId: 'req-expired-0002', key: keyOf(s, 'req-expired-0002'), cacheKey: 'gs-test' };
+      const direct = await s.calls.get(s.calls.idFromName(start.key)).fetch('https://goagent-call/start', { method: 'POST', body: JSON.stringify(start) });
       expect(direct.status).toBe(402);
       expect(await direct.json() as unknown).toEqual({ error: { code: 'credits_exhausted' } });
       expect(s.ai.requests).toHaveLength(0);

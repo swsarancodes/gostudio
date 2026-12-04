@@ -1,4 +1,4 @@
-/* Powermove compat-v1/light-contrast; generated from pm-design::Tokens. */
+/* goStudio compat-v1/light-contrast; generated from gs-design::Tokens. */
 :root{
   color-scheme:light;
 }
@@ -25,7 +25,7 @@
   --tx-2:#303036;
   --tx-3:#414148;
   --tx-4:var(--tx-3);
-  --accent:#f0580a;
+  --accent:#da6d00;
   --accent-hover:color-mix(in srgb,var(--accent) 90%,white);
   --accent-dim:color-mix(in srgb,var(--accent) 12%,transparent);
   --accent-tx:color-mix(in oklab,var(--accent) 82%,var(--tx));

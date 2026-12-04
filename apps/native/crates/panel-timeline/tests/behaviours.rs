@@ -1,11 +1,11 @@
-use pm_kernel::commands::keyframes::{EaseSide, Interpolation};
-use pm_kernel::{
+use gs_kernel::commands::keyframes::{EaseSide, Interpolation};
+use gs_kernel::{
     Call, Caller, Command, DocumentStore, HistoryCall, KernelActor, KernelConfig, KeyframeCommand,
     OpenSource, Origin, PropertyCommand, Reply, Request, SelectionCall, WriteBody,
 };
-use pm_model::{Value, json::parse};
-use pm_panel_timeline::snap::{Anchor, DirectionalSnap, Edge, Target};
-use pm_panel_timeline::*;
+use gs_model::{Value, json::parse};
+use gs_panel_timeline::snap::{Anchor, DirectionalSnap, Edge, Target};
+use gs_panel_timeline::*;
 use std::{
     future::Future,
     pin::pin,
@@ -179,7 +179,7 @@ fn on(layer: &str, ids: &[&str]) -> Vec<(String, String)> {
 fn mods() -> Modifiers {
     Modifiers::default()
 }
-fn layer_mut(value: &mut Value, index: usize) -> &mut pm_model::Map {
+fn layer_mut(value: &mut Value, index: usize) -> &mut gs_model::Map {
     value
         .as_object_mut()
         .unwrap()
@@ -838,7 +838,7 @@ fn the_level_line_drags_an_audio_clips_gain() {
     let (_a, mut c) = client_with(project);
     let layer = c.model.index.layer("m").unwrap();
     assert_eq!((layer.gain, layer.fade_in, layer.gain_animated), (1., 0.5, false));
-    let start = pm_panel_timeline::level::fader_position(0.);
+    let start = gs_panel_timeline::level::fader_position(0.);
     block_on(c.begin_drag(DragKind::Gain {
         layer: "m".into(),
         start,
@@ -853,7 +853,7 @@ fn the_level_line_drags_an_audio_clips_gain() {
     }
     // 0.72 + 0.14 on the law is +6 dB.
     let gain = c.model.index.layer("m").unwrap().gain;
-    assert!((pm_panel_timeline::level::gain_db(gain) - 6.).abs() < 1e-6, "{gain}");
+    assert!((gs_panel_timeline::level::gain_db(gain) - 6.).abs() < 1e-6, "{gain}");
     block_on(c.finish_drag(true)).unwrap();
     let published = c.kernel.published("P").unwrap();
     assert_eq!(published.history.entries, 1);
@@ -1167,7 +1167,7 @@ fn speed_graph_handle_and_key_drags_never_corrupt_previous_segment() {
         )
         .unwrap(),
     );
-    c.model.graph_mode = pm_panel_timeline::GraphMode::Speed;
+    c.model.graph_mode = gs_panel_timeline::GraphMode::Speed;
     let x1_in_before = c
         .model
         .index
@@ -1681,13 +1681,13 @@ fn cue_modifiers_toggle_without_starting_drag() {
 fn caption_moves_reach_the_kernel_and_undo_retains_cues() {
     let mut v = fixture();
     layer_mut(&mut v, 2).insert("type", Value::from("captions"));
-    layer_mut(&mut v, 2).insert("d", pm_model::json::parse(r#"{"cues":[{"id":"cue","start":1,"end":2,"text":"Synthetic"}],"opaque":{"keep":true}}"#).unwrap());
+    layer_mut(&mut v, 2).insert("d", gs_model::json::parse(r#"{"cues":[{"id":"cue","start":1,"end":2,"text":"Synthetic"}],"opaque":{"keep":true}}"#).unwrap());
     let (_a, mut c) = client_with(v);
     let p = c
         .model
         .caption_edit(
             "c",
-            pm_kernel::commands::captions::CaptionEdit::Move {
+            gs_kernel::commands::captions::CaptionEdit::Move {
                 ids: strings(&["cue"]),
                 by: 1.,
             },
@@ -1698,7 +1698,7 @@ fn caption_moves_reach_the_kernel_and_undo_retains_cues() {
     let before_revision = published.revision();
     block_on(c.dispatch(p)).unwrap();
     assert!(c.kernel.published(&c.project).unwrap().revision() > before_revision);
-    block_on(c.call(pm_kernel::HistoryCall::Undo.into())).unwrap();
+    block_on(c.call(gs_kernel::HistoryCall::Undo.into())).unwrap();
     let after = c
         .kernel
         .published(&c.project)
@@ -1708,8 +1708,8 @@ fn caption_moves_reach_the_kernel_and_undo_retains_cues() {
         .to_value()
         .unwrap();
     // History preserves authored content; revision is a separate monotonic stamp.
-    let layer = |document: pm_model::Value| {
-        let document = pm_model::canonical::realize_project(document);
+    let layer = |document: gs_model::Value| {
+        let document = gs_model::canonical::realize_project(document);
         document
             .get("layers")
             .unwrap()
@@ -2095,7 +2095,7 @@ fn animated_property_drag_starts_at_evaluated_value() {
     }))
     .unwrap();
     let p = c.kernel.published("P").unwrap();
-    let mut mirror = pm_kernel::QueryMirror::new(&p);
+    let mut mirror = gs_kernel::QueryMirror::new(&p);
     let value = mirror
         .queries()
         .evaluate(Some("C"), "a", "opacity", 2.)
@@ -2107,7 +2107,7 @@ fn animated_property_drag_starts_at_evaluated_value() {
 }
 #[test]
 fn ui_session_patch_preserves_opaque_and_legacy_fields() {
-    let ui = pm_kernel::state::UiState { timeline:parse(r#"{"pps":75,"scrollT":-2,"extension":{"keep":true},"nativeModel":{"unknown":1,"disclosure":{"a":{"future":true}}}}"#).unwrap(), ..Default::default() };
+    let ui = gs_kernel::state::UiState { timeline:parse(r#"{"pps":75,"scrollT":-2,"extension":{"keep":true},"nativeModel":{"unknown":1,"disclosure":{"a":{"future":true}}}}"#).unwrap(), ..Default::default() };
     let mut m = model(fixture());
     m.toggle_disclosure("a").unwrap();
     m.mode = TimelineMode::Tracks;
@@ -2376,7 +2376,7 @@ fn linked_scale_value_preserves_ratio_and_zero_baseline_rules() {
         .unwrap();
     run(&mut c, p);
     let pubd = c.kernel.published("P").unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&pubd);
+    let mut q = gs_kernel::QueryMirror::new(&pubd);
     assert_eq!(
         q.queries()
             .evaluate(Some("C"), "a", "scale.y", 2.)
@@ -2391,7 +2391,7 @@ fn linked_scale_value_preserves_ratio_and_zero_baseline_rules() {
         .unwrap();
     run(&mut c, p);
     let pubd = c.kernel.published("P").unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&pubd);
+    let mut q = gs_kernel::QueryMirror::new(&pubd);
     assert_eq!(
         q.queries()
             .evaluate(Some("C"), "a", "scale.y", 2.)
@@ -2446,7 +2446,7 @@ fn three_d_timeline_scale_and_position_channels_include_z_axis() {
         .unwrap();
     run(&mut c, plan);
     let pubd = c.kernel.published("P").unwrap();
-    let mut q = pm_kernel::QueryMirror::new(&pubd);
+    let mut q = gs_kernel::QueryMirror::new(&pubd);
     assert_eq!(
         q.queries()
             .evaluate(Some("C"), "a", "scale.y", 2.)
@@ -2563,7 +2563,7 @@ fn fill_transforms(value: &mut Value) {
             ("scale.y", 100.),
         ] {
             if p.get(path).is_none() {
-                let mut prop = pm_model::Map::new();
+                let mut prop = gs_model::Map::new();
                 prop.insert("v", Value::Number(v));
                 prop.insert("kf", Value::Array(Vec::new()));
                 p.insert(path, Value::Object(prop));
@@ -2675,16 +2675,16 @@ fn playhead_targets_match_twenty_tag_frame_boundary_cases() {
                     .iter()
                     .enumerate()
                 {
-                    let mut k = pm_model::Map::new();
+                    let mut k = gs_model::Map::new();
                     k.insert("i", Value::from(format!("K{i}_{j}")));
                     k.insert("t", t.clone());
                     k.insert("v", Value::Number(0.));
                     keys.push(Value::Object(k));
                 }
-                let mut prop = pm_model::Map::new();
+                let mut prop = gs_model::Map::new();
                 prop.insert("v", Value::Number(0.));
                 prop.insert("kf", Value::Array(keys));
-                let mut p = pm_model::Map::new();
+                let mut p = gs_model::Map::new();
                 p.insert("opacity", Value::Object(prop));
                 layer.insert("p", Value::Object(p));
                 Value::Object(layer)
@@ -2812,7 +2812,7 @@ fn strip_trim_refuses_to_overwrite_a_foreign_edit() {
         let foreign = Caller::realm(777, 1, Origin::Agent);
         let call = Call::Transact {
             label: None,
-            body: WriteBody::Commands(vec![pm_kernel::TimingCommand::Move {
+            body: WriteBody::Commands(vec![gs_kernel::TimingCommand::Move {
                 layer_ids: strings(&["late"]),
                 delta: 1.,
             }
@@ -3141,7 +3141,7 @@ fn delete_groups_adapter_ignores_stale_ids_after_external_edit_and_undo() {
     edit(
         &mut c,
         vec![
-            pm_kernel::LayerCommand::Delete {
+            gs_kernel::LayerCommand::Delete {
                 layer_ids: vec!["a".into()],
             }
             .into(),
@@ -3159,7 +3159,7 @@ fn delete_groups_adapter_ignores_stale_ids_after_external_edit_and_undo() {
                 label: Some("External edit".into()),
                 expected_revision: None,
                 body: WriteBody::Commands(
-                    vec![pm_kernel::LayerCommand::Delete { layer_ids: vec!["b".into()] }.into()],
+                    vec![gs_kernel::LayerCommand::Delete { layer_ids: vec!["b".into()] }.into()],
                 ),
             },
         ),
@@ -3169,7 +3169,7 @@ fn delete_groups_adapter_ignores_stale_ids_after_external_edit_and_undo() {
     c.sync().unwrap();
     // Model a stale UI snapshot; the kernel correctly refuses a fresh
     // selection request containing IDs that no longer exist.
-    c.model.selection = pm_kernel::Selection::from_parts(
+    c.model.selection = gs_kernel::Selection::from_parts(
         strings(&["a", "b", "stale"]), Vec::new(), None,
     );
     command(&mut c, "delete", 0.);
@@ -3437,7 +3437,7 @@ fn group_trim_drag_batches_matching_edges_and_preserves_offsets() {
         let trims: Vec<_> = commands
             .iter()
             .filter_map(|command| match command {
-                Command::Timing(pm_kernel::TimingCommand::TrimOut { layer_ids, time }) => {
+                Command::Timing(gs_kernel::TimingCommand::TrimOut { layer_ids, time }) => {
                     Some((layer_ids.clone(), *time))
                 }
                 _ => None,
@@ -3509,7 +3509,7 @@ impl ModelPresenter for GroupStripPresenter {
 
 #[test]
 fn group_strip_uses_its_trimmed_edge_for_hit_testing_in_both_modes() {
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let viewport = Viewport {
         width: 1100.,
         height: 500.,
@@ -3578,7 +3578,7 @@ fn empty_group_trim_snaps_and_updates_the_strip() {
 /// timing).
 fn drawn(a: &KernelActor, id: &str, t: f64) -> bool {
     let p = a.handle().published("P").unwrap();
-    pm_kernel::QueryContext::new(&p.snapshot.document)
+    gs_kernel::QueryContext::new(&p.snapshot.document)
         .active(None, id, t)
         .unwrap()
 }
@@ -4147,7 +4147,7 @@ fn ruler_menu_groups_marker_work_area_and_the_switch() {
 /// stays. It never fails with the stale state's error.
 #[test]
 fn a_view_write_on_state_another_write_moved_on_still_lands() {
-    use pm_kernel::state::{StateOp, StateTransaction, UiState};
+    use gs_kernel::state::{StateOp, StateTransaction, UiState};
     let (_actor, c) = client();
     let stale = c.kernel.state();
     let mut other = stale.ui.get("P").cloned().unwrap_or_default();
@@ -4177,7 +4177,7 @@ fn a_view_write_on_state_another_write_moved_on_still_lands() {
 #[test]
 fn timeline_errors_read_as_sentences() {
     let stale = ClientError::Kernel(
-        pm_kernel::KernelFailure::Storage(pm_kernel::state::STATE_CHANGED.into()).to_string(),
+        gs_kernel::KernelFailure::Storage(gs_kernel::state::STATE_CHANGED.into()).to_string(),
     );
     let all = [
         stale,
@@ -4231,7 +4231,7 @@ fn path_vertex_keys_stored_without_ids_are_shown_selected_and_moved() {
         .map(|k| k.id.clone())
         .collect();
     let named =
-        |i| pm_kernel::model::derived_key_id("C", "s", "d.paths.outline.vertices.v0.p.x", i);
+        |i| gs_kernel::model::derived_key_id("C", "s", "d.paths.outline.vertices.v0.p.x", i);
     assert_eq!(ids, [named(0), named(1)]);
     assert_eq!(
         c.model.track_channels("s", "g.outline.v.v0.y")[0]
@@ -4277,15 +4277,15 @@ fn a_slide_into_another_tracks_time_moves_no_clip_to_another_lane() {
     let (_a, mut c) = client_with(project);
     c.model.mode = TimelineMode::Tracks;
     let lanes = |c: &TimelineClient| {
-        let layout = pm_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
+        let layout = gs_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
         ["m", "e", "k", "n"].map(|id| layout.item(id).unwrap().lane)
     };
     let before = lanes(&c);
     assert!(before[1] > before[0], "E shows above M: {before:?}");
-    let command = pm_panel_timeline::tracks::in_tracks(
+    let command = gs_panel_timeline::tracks::in_tracks(
         &c.model.index,
         &c.model.reveal,
-        pm_kernel::TimingCommand::Slide {
+        gs_kernel::TimingCommand::Slide {
             layer_id: "e".into(),
             delta: 0.5,
         },
@@ -4310,7 +4310,7 @@ fn an_edge_trim_in_tracks_moves_no_untouched_clip_to_another_lane() {
     let (_a, mut c) = client_with(project);
     c.model.mode = TimelineMode::Tracks;
     let lanes = |c: &TimelineClient| {
-        let layout = pm_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
+        let layout = gs_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
         ["k", "e", "n"].map(|id| layout.item(id).unwrap().lane)
     };
     let before = lanes(&c);
@@ -4331,8 +4331,8 @@ fn an_edge_trim_in_tracks_moves_no_untouched_clip_to_another_lane() {
 /// did not touch is on another lane; a new clip takes a free lane.
 #[test]
 fn in_tracks_no_edit_from_any_source_moves_an_untouched_clip() {
-    use pm_kernel::commands::layers::{AddLayer, LayerPatch};
-    use pm_kernel::{LayerCommand, TimingCommand};
+    use gs_kernel::commands::layers::{AddLayer, LayerPatch};
+    use gs_kernel::{LayerCommand, TimingCommand};
     let project = parse(
         r##"{"id":"P","compId":"C","name":"Lanes","w":200,"h":100,"fps":30,"dur":20,"comps":{},"assets":{},"layers":[
         {"id":"m","name":"M","type":"shape","from":3.5,"dur":2,"on":true,"p":{}},
@@ -4346,7 +4346,7 @@ fn in_tracks_no_edit_from_any_source_moves_an_untouched_clip() {
     let (_a, mut c) = client_with(project);
     c.model.mode = TimelineMode::Tracks;
     let lanes = |c: &TimelineClient| -> std::collections::BTreeMap<String, usize> {
-        let layout = pm_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
+        let layout = gs_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
         layout
             .items
             .iter()
@@ -4423,7 +4423,7 @@ fn in_tracks_no_edit_from_any_source_moves_an_untouched_clip() {
     check(&c, &before, &["m"], "drag trim");
     // A slide by key, through the timeline's Tracks wrapper.
     let before = lanes(&c);
-    let slide = pm_panel_timeline::tracks::in_tracks(
+    let slide = gs_panel_timeline::tracks::in_tracks(
         &c.model.index,
         &c.model.reveal,
         TimingCommand::Slide {
@@ -4475,7 +4475,7 @@ fn in_tracks_no_edit_from_any_source_moves_an_untouched_clip() {
 fn a_track_rows_lock_and_eye_act_on_its_clips() {
     let (_a, mut c) = client();
     c.model.mode = TimelineMode::Tracks;
-    let layout = pm_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
+    let layout = gs_panel_timeline::tracks::layout(&c.model.index, &c.model.reveal);
     let item = layout
         .items
         .iter()
@@ -4534,7 +4534,7 @@ fn a_track_rows_lock_and_eye_act_on_its_clips() {
 /// runs (so the runs stay split).
 #[test]
 fn a_tracks_trim_never_changes_the_stack() {
-    use pm_kernel::commands::layers::LayerPatch;
+    use gs_kernel::commands::layers::LayerPatch;
     let order = |c: &TimelineClient| -> Vec<String> {
         c.model.index.layers.iter().map(|l| l.id.clone()).collect()
     };
@@ -4580,7 +4580,7 @@ fn a_tracks_trim_never_changes_the_stack() {
             // Properties or an agent moves B over A: the stack stays.
             edit(
                 &mut c,
-                vec![pm_kernel::LayerCommand::Set {
+                vec![gs_kernel::LayerCommand::Set {
                     layer_id: "b".into(),
                     patch: LayerPatch { from: Some(2.), ..Default::default() },
                 }
@@ -4601,7 +4601,7 @@ fn a_tracks_trim_never_changes_the_stack() {
 /// stack, and never across a locked layer: then only its lane changes.
 #[test]
 fn a_tracks_move_reorders_only_the_moved_clip_and_never_past_a_lock() {
-    use pm_panel_timeline::tracks::move_order;
+    use gs_panel_timeline::tracks::move_order;
     let project = parse(
         r##"{"id":"P","compId":"C","name":"Move","w":200,"h":100,"fps":30,"dur":20,"comps":{},"assets":{},"layers":[
         {"id":"t","name":"T","type":"shape","from":0,"dur":5,"on":true,"p":{}},
@@ -4765,7 +4765,7 @@ fn clips_crossing_a_cut_under_a_transition_stay_on_one_track() {
 /// under a still the picture draws it over. Clips already shown keep theirs.
 #[test]
 fn a_new_layer_in_tracks_goes_above_what_it_overlaps() {
-    use pm_kernel::commands::layers::AddLayer;
+    use gs_kernel::commands::layers::AddLayer;
     let solid = |id: &str, from: f64, dur: f64, track: u32| {
         format!(
             r##"{{"id":"{id}","name":"{id}","type":"solid","from":{from},"dur":{dur},"on":true,"track":{track},"d":{{"color":"#ff0000","w":100,"h":100}},"p":{{}}}}"##
@@ -4815,7 +4815,7 @@ fn a_new_layer_in_tracks_goes_above_what_it_overlaps() {
     };
     edit(
         &mut c,
-        vec![pm_kernel::LayerCommand::Add(Box::new(title)).into()],
+        vec![gs_kernel::LayerCommand::Add(Box::new(title)).into()],
     );
     c.sync().unwrap();
     assert_eq!(c.model.index.layers[0].id, "title", "the top of the stack");
@@ -4860,8 +4860,8 @@ fn assert_tracks_follow_the_stack(index: &TimelineIndex, layout: &tracks::Layout
 /// no clip the edit did not retime changes track (PM-477).
 #[test]
 fn track_order_matches_render_order_over_random_layouts() {
-    use pm_kernel::commands::layers::AddLayer;
-    use pm_kernel::{LayerCommand, TimingCommand};
+    use gs_kernel::commands::layers::AddLayer;
+    use gs_kernel::{LayerCommand, TimingCommand};
     let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
     let mut next = |n: u64| {
         seed ^= seed << 13;
@@ -4992,7 +4992,7 @@ fn a_tracks_edit_restacks_overlapping_clips_by_track_in_the_same_undo_step() {
     let slide = tracks::in_tracks(
         &c.model.index,
         &c.model.reveal,
-        pm_kernel::TimingCommand::Slide {
+        gs_kernel::TimingCommand::Slide {
             layer_id: "e".into(),
             delta: 0.5,
         },
@@ -5029,7 +5029,7 @@ fn a_tracks_slide_drag_works_on_a_still_and_with_one_neighbour() {
     select(&mut c, &["b"]);
     c.sync().unwrap();
     block_on(
-        c.begin_drag(DragKind::Timing(pm_kernel::TimingCommand::Slide {
+        c.begin_drag(DragKind::Timing(gs_kernel::TimingCommand::Slide {
             layer_id: "b".into(),
             delta: 0.,
         })),
@@ -5100,7 +5100,7 @@ fn keyframe_reveal_opens_a_collapsed_layer_and_explicit_property_filter() {
     );
     assert_eq!(
         c.model.reveal_target,
-        Some(pm_panel_timeline::RevealTarget::Property {
+        Some(gs_panel_timeline::RevealTarget::Property {
             layer: "c".into(),
             path: "opacity".into()
         })
@@ -5187,7 +5187,7 @@ fn keyframe_reveal_runs_once_per_property_in_a_live_gesture() {
     let (_actor, mut c) = client();
     let ack = block_on(
         c.call(
-            pm_kernel::GestureCall::Begin {
+            gs_kernel::GestureCall::Begin {
                 label: "Adjust opacity".into(),
             }
             .into(),
@@ -5200,7 +5200,7 @@ fn keyframe_reveal_runs_once_per_property_in_a_live_gesture() {
     for (step, value) in [50., 60.].into_iter().enumerate() {
         block_on(
             c.call(
-                pm_kernel::GestureCall::Step {
+                gs_kernel::GestureCall::Step {
                     gesture,
                     replace: false,
                     body: WriteBody::Commands(vec![
@@ -5226,7 +5226,7 @@ fn keyframe_reveal_runs_once_per_property_in_a_live_gesture() {
             assert!(!has_property(&c, "c", "opacity"));
         }
     }
-    block_on(c.call(pm_kernel::GestureCall::Commit { gesture }.into())).unwrap();
+    block_on(c.call(gs_kernel::GestureCall::Commit { gesture }.into())).unwrap();
     add_reveal_key(&mut c, "c", "opacity", "later-gesture", 2.);
     assert!(has_property(&c, "c", "opacity"));
 }
@@ -5402,7 +5402,7 @@ fn g6_pointer_and_playhead_split_use_identical_kernel_payload() {
             body: WriteBody::Commands(commands),
             ..
         } => match &commands[0] {
-            Command::Timing(pm_kernel::TimingCommand::Split {
+            Command::Timing(gs_kernel::TimingCommand::Split {
                 layer_ids,
                 time,
                 new_ids,
@@ -5416,7 +5416,7 @@ fn g6_pointer_and_playhead_split_use_identical_kernel_payload() {
 
 #[test]
 fn effect_add_does_not_reopen_a_layer_with_existing_keys() {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, EffectDefinition, EffectPatch};
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, EffectDefinition, EffectPatch};
     let mut saved = fixture();
     layer_mut(&mut saved, 2).insert("collapsed", Value::Bool(false));
     let (_actor, mut c) = client_with(saved);
@@ -5489,7 +5489,7 @@ fn adding_a_camera_position_key_preserves_the_open_property_rows() {
         let (_actor, mut c) = client();
         edit(
             &mut c,
-            vec![pm_kernel::Scene3dCommand::Apply {
+            vec![gs_kernel::Scene3dCommand::Apply {
                 comp: None,
                 args: parse(r#"{"operation":"add_camera","id":"cam"}"#).unwrap(),
                 selection: vec![],
@@ -5534,7 +5534,7 @@ fn adding_a_camera_position_key_preserves_the_open_property_rows() {
 
 #[test]
 fn group_strips_track_live_edits_even_when_a_child_stays_put() {
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let viewport = Viewport {
         width: 1600.,
         height: 800.,
@@ -5624,7 +5624,7 @@ fn group_strips_track_live_edits_even_when_a_child_stays_put() {
 
 #[test]
 fn group_strip_hugs_members_dynamically_for_saved_groups_and_live_child_drags() {
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let viewport = Viewport {
         width: 1600.,
         height: 800.,
@@ -5741,7 +5741,7 @@ fn standalone_camera_point_of_interest_keyframes_show_in_timeline() {
         "layers":[{
             "id":"cam","name":"Camera","type":"extension","threeD":true,"on":true,"from":0,"dur":10,
             "p":{"position.z":{"v":6,"kf":[],"expr":null}},
-            "d":{"definition":"powermove.3d.camera","data":{
+            "d":{"definition":"gostudio.3d.camera","data":{
                 "camera":{"autoOrient":"target","p":{
                     "targetX":{"v":0,"kf":[{"i":"tx0","t":0,"v":0},{"i":"tx1","t":2,"v":3}],"expr":null},
                     "targetY":{"v":0,"kf":[{"i":"ty0","t":0,"v":0},{"i":"ty1","t":2,"v":1}],"expr":null},
@@ -5764,7 +5764,7 @@ fn standalone_camera_point_of_interest_keyframes_show_in_timeline() {
     ] {
         let ch = c.model.index.channel("cam", path).expect(path);
         assert_eq!(ch.keys.len(), 2, "{path} keyframes");
-        assert_eq!(pm_panel_timeline::property_label(path), label);
+        assert_eq!(gs_panel_timeline::property_label(path), label);
     }
     // Expanding the camera layer reveals its keyframed Point of Interest rows.
     c.model.toggle_disclosure("cam").unwrap();

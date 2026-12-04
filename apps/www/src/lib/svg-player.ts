@@ -1,4 +1,4 @@
-import { createEngine } from '@powermove/player/player';
+import { createEngine } from '@gostudio/player/player';
 
 const NS = 'http://www.w3.org/2000/svg';
 const node = (name: string) => document.createElementNS(NS, name);

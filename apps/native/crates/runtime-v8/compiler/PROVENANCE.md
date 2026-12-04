@@ -7,7 +7,7 @@ npm install, network download, or JavaScript package manager runs in the app.
 
 - Version: **5.56.10**, matching S1.
 - Tarball SHA-256: `5ada56757780fbacdb5959ead0e9c724ec02520d42fed5d0a95995cf1ab1ff2e`.
-- Compiler SHA-256: `c60d769e2305be3feea583928d7de10b67e6e594686e4e3508e6da1ca77ffcd2`.
+- Compiler SHA-256: `2bbfceb9cb479d201b271513618e3dab9d8fc854430d91d46a8c0e33e3da5708`.
 - License: MIT; preserved in `LICENSE.md`.
 
 Native TypeScript-module preprocessing uses OXC **0.152.0** with ES2022 output.

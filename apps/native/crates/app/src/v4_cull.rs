@@ -20,7 +20,7 @@ use gpui::{
     AnyElement, Display, FlexDirection, IntoElement, ParentElement, Position, ScrollHandle,
     Styled, Window, canvas, div, px,
 };
-use pm_surface::Id;
+use gs_surface::Id;
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -387,7 +387,7 @@ impl SurfaceView {
     /// near its view, so a draw that is not a scroll (a hover, a resize, a
     /// publication) costs no more than they (PM-696).
     pub(crate) fn layered(&self) -> bool {
-        &*self.publication.panel == pm_builtins::PROJECT_PANEL
+        &*self.publication.panel == gs_builtins::PROJECT_PANEL
             || (self.cull.outer.is_some() && self.cull.wheeling.is_some())
     }
     /// A wheel step over the panel in a body that scrolls: the first of a

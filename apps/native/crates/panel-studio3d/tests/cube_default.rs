@@ -1,5 +1,5 @@
-use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
-use pm_scene3d::{from_model, to_model};
+use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 
 fn fixture(layers: Value) -> KernelActor {
@@ -17,7 +17,7 @@ fn fixture(layers: Value) -> KernelActor {
 fn add_cube(a: &KernelActor) {
     let published = a.handle().published("p").unwrap();
     let (label, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "box", "L1").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "box", "L1").unwrap();
     let ack = a
         .handle()
         .call(
@@ -63,7 +63,7 @@ fn names(layers: &[Value]) -> Vec<String> {
         .collect()
 }
 fn is_light(l: &Value) -> bool {
-    l["d"]["definition"] == "powermove.3d.light"
+    l["d"]["definition"] == "gostudio.3d.light"
 }
 fn is_world(l: &Value) -> bool {
     let d = &l["d"]["data"];
@@ -131,7 +131,7 @@ fn a_cube_in_a_2d_composition_adds_only_the_cube_and_a_key_light_in_one_undo() {
         .handle()
         .call(
             "p",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -152,7 +152,7 @@ fn a_cube_in_an_empty_composition_has_no_floor_or_world() {
 }
 
 /// The default camera with no camera layer: at (0, 0, 6), aimed at the
-/// origin, 45° vertical field of view (pm_scene3d's camera defaults).
+/// origin, 45° vertical field of view (gs_scene3d's camera defaults).
 fn projected_extent(cube: &Value) -> (f64, [f64; 2]) {
     let eye = [0., 0., 6.];
     let norm = |a: [f64; 3]| {
@@ -173,9 +173,9 @@ fn projected_extent(cube: &Value) -> (f64, [f64; 2]) {
     let t = 22.5f64.to_radians().tan();
     let source = &cube["d"]["data"]["object"]["source"];
     let n = |k: &str| source["parameters"][k].as_f64();
-    let shape = pm_geom3d::primitives::Primitive::from_parameters(
+    let shape = gs_geom3d::primitives::Primitive::from_parameters(
         source["primitive"].as_str().unwrap(),
-        &pm_geom3d::primitives::Parameters {
+        &gs_geom3d::primitives::Parameters {
             width: n("width"),
             height: n("height"),
             depth: n("depth"),
@@ -272,7 +272,7 @@ fn a_cube_in_a_lit_3d_composition_adds_only_the_cube() {
     let before = layers(&a);
     let published = a.handle().published("p").unwrap();
     let (label, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "box", "L2").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "box", "L2").unwrap();
     let ack = a
         .handle()
         .call(
@@ -312,7 +312,7 @@ fn every_menu_shape_added_first_is_readable_and_centred() {
         let before = layers(&a);
         let published = a.handle().published("p").unwrap();
         let (label, commands, _) =
-            pm_panel_studio3d::properties::add_layer(&published, 0., kind, "L1").unwrap();
+            gs_panel_studio3d::properties::add_layer(&published, 0., kind, "L1").unwrap();
         let ack = a
             .handle()
             .call(

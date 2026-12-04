@@ -260,8 +260,8 @@ mod backend;
 mod cmp;
 mod dispatch;
 mod macros;
-// Powermove: pm-perf counters (POWERMOVE.md).
-mod pm_counters;
+// goStudio: gs-perf counters (GOSTUDIO.md).
+mod gs_counters;
 pub mod util;
 
 //

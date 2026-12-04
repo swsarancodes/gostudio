@@ -46,8 +46,8 @@ class PackagingTests(unittest.TestCase):
         shutil.copy2(self.binary, self.ffmpeg_dir / "lib/libavformat.63.1.102.dylib")
         (self.ffmpeg_dir / "lib/libavformat.63.dylib").symlink_to("libavformat.63.1.102.dylib")
         (self.ffmpeg_dir / "lib/libavformat.dylib").symlink_to("libavformat.63.1.102.dylib")
-        patch.dict(os.environ, {"PM_FFMPEG_DIR": str(self.ffmpeg_dir)}).start()
-        self.app = self.root / "Powermove.app"
+        patch.dict(os.environ, {"GS_FFMPEG_DIR": str(self.ffmpeg_dir)}).start()
+        self.app = self.root / "goStudio.app"
 
     def test_media_tools_are_bundled_and_relocated(self):
         with patch.object(package, "macos"), patch.object(package, "run") as run:
@@ -69,9 +69,9 @@ class PackagingTests(unittest.TestCase):
         self.assertFalse((frameworks / "libavformat.63.dylib").is_symlink())
         self.assertIn(frameworks / "libavformat.63.dylib", package.nested_code(self.app))
         run.assert_any_call(["install_name_tool", "-delete_rpath", "/build/ffmpeg/out/lib",
-                             self.app / "Contents/MacOS/Powermove"])
+                             self.app / "Contents/MacOS/goStudio"])
         self.assertNotIn(["install_name_tool", "-delete_rpath", "@executable_path/../Frameworks",
-                          self.app / "Contents/MacOS/Powermove"], [c.args[0] for c in run.call_args_list])
+                          self.app / "Contents/MacOS/goStudio"], [c.args[0] for c in run.call_args_list])
 
     def test_missing_media_tool_refuses_bundle(self):
         (self.ffmpeg_dir / "bin/ffprobe").unlink()
@@ -85,16 +85,16 @@ class PackagingTests(unittest.TestCase):
     def test_bundle_layout_and_shipped_production_associations(self):
         self.bundle()
         info = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleIdentifier"], "com.zellzoi.powermove")
-        self.assertEqual(info["CFBundleURLTypes"][0]["CFBundleURLSchemes"], ["powermove"])
+        self.assertEqual(info["CFBundleIdentifier"], "io.goml.gostudio")
+        self.assertEqual(info["CFBundleURLTypes"][0]["CFBundleURLSchemes"], ["gostudio"])
         document = info["CFBundleDocumentTypes"][0]
         self.assertFalse(document["LSTypeIsPackage"])
         self.assertEqual(document["CFBundleTypeRole"], "Editor")
-        self.assertEqual(document["LSItemContentTypes"], ["com.zellzoi.powermove.project"])
+        self.assertEqual(document["LSItemContentTypes"], ["io.goml.gostudio.project"])
         self.assertEqual(info["UTExportedTypeDeclarations"][0]["UTTypeConformsTo"], ["public.data"])
         self.assertEqual(info["LSMinimumSystemVersion"], "14.0")
         self.assertEqual(info["NSAccentColorName"], "AccentColor")
-        self.assertEqual((self.app / "Contents/MacOS/Powermove").read_bytes(), self.binary.read_bytes())
+        self.assertEqual((self.app / "Contents/MacOS/goStudio").read_bytes(), self.binary.read_bytes())
         self.assertEqual((self.app / "Contents/PkgInfo").read_bytes(), b"APPL????")
         for name in ("icon.icns", "document.icns"):
             self.assertTrue((self.app / "Contents/Resources" / name).is_file())
@@ -106,7 +106,7 @@ class PackagingTests(unittest.TestCase):
         (vendor / "bin").mkdir(parents=True)
         shutil.copy2(self.binary, vendor / "bin" / "codex")
         self.bundle(glsl_compiler=self.binary, claude_runtime=self.binary, codex_vendor=vendor)
-        for path in ("MacOS/pm-glsl-compiler", "Resources/claude/bin/claude",
+        for path in ("MacOS/gs-glsl-compiler", "Resources/claude/bin/claude",
                      "Resources/codex/bin/codex"):
             self.assertTrue(os.access(self.app / "Contents" / path, os.X_OK), path)
 
@@ -127,10 +127,10 @@ class PackagingTests(unittest.TestCase):
 
     def test_preview_is_its_own_app_without_scheme_documents_or_updates(self):
         info = package.info("preview", "2.1.0", "2.1.0")
-        self.assertEqual(info["CFBundleIdentifier"], "com.powermove.native.preview")
-        self.assertEqual(info["CFBundleName"], "Powermove Preview")
-        self.assertEqual(info["CFBundleDisplayName"], "Powermove Preview")
-        self.assertEqual(info["CFBundleIconName"], "PowermovePreview")
+        self.assertEqual(info["CFBundleIdentifier"], "io.goml.gostudio.native.preview")
+        self.assertEqual(info["CFBundleName"], "goStudio Preview")
+        self.assertEqual(info["CFBundleDisplayName"], "goStudio Preview")
+        self.assertEqual(info["CFBundleIconName"], "GoStudioPreview")
         for key in ("CFBundleURLTypes", "CFBundleDocumentTypes", "UTExportedTypeDeclarations",
                     "SUFeedURL", "CFBundleIconFile"):
             self.assertNotIn(key, info)
@@ -139,11 +139,11 @@ class PackagingTests(unittest.TestCase):
             package.info("preview", "2.1.0", "1", "https://updates.invalid/native/appcast.xml", key)
         # The shipping app is untouched by Preview's channel.
         self.assertEqual(package.info("cutover", "2.1.0", "1")["CFBundleURLTypes"][0]["CFBundleURLSchemes"],
-                         ["powermove"])
+                         ["gostudio"])
 
     def test_preview_icon_tints_only_the_background(self):
-        source = SOURCE.parent.parent / "bundle/Powermove.icon"
-        made = package.preview_icon(source, self.root / "PowermovePreview.icon")
+        source = SOURCE.parent.parent / "bundle/goStudio.icon"
+        made = package.preview_icon(source, self.root / "GoStudioPreview.icon")
         original = json.loads((source / "icon.json").read_text())
         tinted = json.loads((made / "icon.json").read_text())
         self.assertEqual(tinted["groups"], original["groups"])
@@ -152,10 +152,10 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual((made / "Assets" / asset.name).read_bytes(), asset.read_bytes())
 
     def test_only_dev_bundles_take_their_own_lane_id(self):
-        self.assertEqual(package.info("dev", "2.0.0", "1", bundle_id="com.powermove.native.dev.w122")
-                         ["CFBundleIdentifier"], "com.powermove.native.dev.w122")
-        for channel, value in (("cutover", "com.powermove.native.dev.w122"), ("dev", "com.zellzoi.powermove"),
-                               ("dev", "com.powermove.native.dev")):
+        self.assertEqual(package.info("dev", "2.0.0", "1", bundle_id="io.goml.gostudio.native.dev.w122")
+                         ["CFBundleIdentifier"], "io.goml.gostudio.native.dev.w122")
+        for channel, value in (("cutover", "io.goml.gostudio.native.dev.w122"), ("dev", "io.goml.gostudio"),
+                               ("dev", "io.goml.gostudio.native.dev")):
             with self.assertRaises(ValueError):
                 package.info(channel, "2.0.0", "1", bundle_id=value)
 
@@ -177,8 +177,8 @@ class PackagingTests(unittest.TestCase):
             package.new_destination(link / "new.app")
 
     def test_a_missing_worker_helper_fails_instead_of_packaging_a_broken_app(self):
-        (self.root / "pm-store-helper").unlink()
-        with self.assertRaisesRegex(ValueError, "pm-store-helper"):
+        (self.root / "gs-store-helper").unlink()
+        with self.assertRaisesRegex(ValueError, "gs-store-helper"):
             self.bundle()
 
     def test_non_native_or_linked_executable_is_rejected(self):
@@ -217,7 +217,7 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.info("cutover", "2.0.0", "1", url, key)
         # A dev or lane build never names the real feed.
-        for url in ("https://github.com/iterative-computer/powermove/releases/latest/download/appcast.xml",
+        for url in ("https://github.com/goml/gostudio/releases/latest/download/appcast.xml",
                     "http://localhost.invalid/appcast.xml", "http://u:p@127.0.0.1/appcast.xml"):
             with self.assertRaises(ValueError):
                 package.info("dev", "2.0.0", "1", url, key)
@@ -285,7 +285,7 @@ class PackagingTests(unittest.TestCase):
         with patch.object(package, "macos"), patch.object(package, "run") as run:
             package.sign(self.app, "synthetic identity selector")
         calls = {c[-1]: c for c in ([str(x) for x in call.args[0]] for call in run.call_args_list[:-1])}
-        store_helper = calls[str(self.app / "Contents/MacOS/pm-store-helper")]
+        store_helper = calls[str(self.app / "Contents/MacOS/gs-store-helper")]
         self.assertIn("--entitlements", store_helper)
         self.assertEqual(
             store_helper[store_helper.index("--entitlements") + 1],
@@ -293,7 +293,7 @@ class PackagingTests(unittest.TestCase):
         )
         self.assertIn("--preserve-metadata=identifier", store_helper)
         self.assertNotIn("--preserve-metadata=identifier,entitlements", store_helper)
-        for name in ("pm-glsl-compiler", "ffmpeg", "ffprobe"):
+        for name in ("gs-glsl-compiler", "ffmpeg", "ffprobe"):
             other = calls[str(self.app / "Contents/MacOS" / name)]
             self.assertNotIn("--entitlements", other)
             self.assertIn("--preserve-metadata=identifier,entitlements", other)
@@ -342,15 +342,15 @@ class PackagingTests(unittest.TestCase):
 
     def test_dmg_is_create_dmgs_window_signed_and_keeps_existing_output(self):
         self.bundle()
-        destination = self.root / "Powermove.dmg"
+        destination = self.root / "goStudio.dmg"
 
         def fake_run(command, *_, **__):
             command = [str(x) for x in command]
             if any(c.startswith("create-dmg@") for c in command):
-                (Path(command[-1]) / "Powermove.dmg").write_bytes(b"dmg")
+                (Path(command[-1]) / "goStudio.dmg").write_bytes(b"dmg")
 
         with patch.object(package, "macos"), patch.object(package, "run", side_effect=fake_run) as run, \
-                patch.dict(package.os.environ, {"PM_CODESIGN_IDENTITY": "Developer ID Application: Test (TEAM)"}):
+                patch.dict(package.os.environ, {"GS_CODESIGN_IDENTITY": "Developer ID Application: Test (TEAM)"}):
             package.dmg(self.app, destination)
             calls = [[str(x) for x in c.args[0]] for c in run.call_args_list]
             create = next(c for c in calls if any(x.startswith("create-dmg@") for x in c))
@@ -370,14 +370,14 @@ class PackagingTests(unittest.TestCase):
     def test_transition_zip_is_full_keep_parent_archive_after_signature_verification(self):
         self.bundle()
         with patch.object(package, "macos"), patch.object(package, "run") as run:
-            package.transition_zip(self.app, self.root / "Powermove.zip")
+            package.transition_zip(self.app, self.root / "goStudio.zip")
         calls = [[str(x) for x in c.args[0]] for c in run.call_args_list]
         self.assertEqual(calls[0][0], "codesign")
         self.assertEqual(calls[1][:4], ["ditto", "-c", "-k", "--sequesterRsrc"])
         self.assertIn("--keepParent", calls[1])
 
     def test_notarization_uses_existing_keychain_profile_only_and_is_explicit(self):
-        artifact = self.root / "Powermove.dmg"
+        artifact = self.root / "goStudio.dmg"
         artifact.write_bytes(b"synthetic DMG")
         with patch.object(package, "macos"), patch.dict(os.environ, {}, clear=True), patch.object(package, "run") as run:
             with self.assertRaises(ValueError):
@@ -387,8 +387,8 @@ class PackagingTests(unittest.TestCase):
         calls = [[str(x) for x in c.args[0]] for c in run.call_args_list]
         self.assertEqual(calls[0][:3], ["xcrun", "notarytool", "submit"])
         self.assertIn("--keychain-profile", calls[0])
-        with patch.object(package, "macos"), patch.dict(os.environ, {"PM_NOTARY_KEY": str(artifact),
-                "PM_NOTARY_KEY_ID": "KEYID", "PM_NOTARY_ISSUER": "issuer"}, clear=True), \
+        with patch.object(package, "macos"), patch.dict(os.environ, {"GS_NOTARY_KEY": str(artifact),
+                "GS_NOTARY_KEY_ID": "KEYID", "GS_NOTARY_ISSUER": "issuer"}, clear=True), \
                 patch.object(package, "run") as api:
             package.notarize(artifact)
         submit = [str(x) for x in api.call_args_list[0].args[0]]
@@ -449,7 +449,7 @@ class AdhocProofSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             app = Path(temp).resolve() / "Production.app"
             (app / "Contents/Resources").mkdir(parents=True)
-            (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.zellzoi.powermove"}))
+            (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "io.goml.gostudio"}))
             (app / "Contents/Resources/Assets.car").write_bytes(b"synthetic")
             with patch.object(package, "macos"), patch.object(package, "run") as calls:
                 with self.assertRaises(ValueError):
@@ -460,7 +460,7 @@ class AdhocProofSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             app = Path(temp).resolve() / "Synthetic.app"
             (app / "Contents/Resources").mkdir(parents=True)
-            (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.powermove.signature-proof"}))
+            (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "io.goml.gostudio.signature-proof"}))
             (app / "Contents/Resources/Assets.car").write_bytes(b"synthetic")
             with patch.object(package, "macos"), patch.object(package, "run") as calls:
                 package.sign(app, identity="must-never-use", adhoc_proof=True)
@@ -477,7 +477,7 @@ class ReleaseFeedTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        self.zip = self.root / "Powermove-2.0.0-mac-arm64.zip"
+        self.zip = self.root / "goStudio-2.0.0-mac-arm64.zip"
         self.zip.write_bytes(b"synthetic signed app archive")
         self.signed = []
 
@@ -487,7 +487,7 @@ class ReleaseFeedTests(unittest.TestCase):
             return "c2ln" if extra == ("-p",) else ""
         with patch.object(package, "sparkle_sign", sign), patch.object(package, "verify_ed25519") as verify:
             out = package.feeds(self.zip, self.root / "feeds", "2.0.0", "2.0.0", "v2.0.0",
-                                "iterative-computer/powermove", "sign_update", "key",
+                                "goml/gostudio", "sign_update", "key",
                                 "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
                                 date=package.datetime(2026, 11, 27, 9, 30, tzinfo=package.timezone.utc), **kwargs)
         verify.assert_called_once()
@@ -500,11 +500,11 @@ class ReleaseFeedTests(unittest.TestCase):
         self.assertEqual(latest, (out / "beta-mac.yml").read_text())
         self.assertEqual(latest, f"""version: 2.0.0
 files:
-  - url: Powermove-2.0.0-mac-arm64.zip
+  - url: goStudio-2.0.0-mac-arm64.zip
     sha512: {digest}
     size: {self.zip.stat().st_size}
 minimumSystemVersion: 23.0.0
-path: Powermove-2.0.0-mac-arm64.zip
+path: goStudio-2.0.0-mac-arm64.zip
 sha512: {digest}
 releaseDate: '2026-11-27T09:30:00.000Z'
 """)
@@ -514,8 +514,8 @@ releaseDate: '2026-11-27T09:30:00.000Z'
     def test_sparkle_appcast_is_signed_and_points_at_the_tagged_archive(self):
         out = self.feeds()
         appcast = (out / "appcast.xml").read_text()
-        self.assertIn('url="https://github.com/iterative-computer/powermove/releases/download/v2.0.0/'
-                      'Powermove-2.0.0-mac-arm64.zip"', appcast)
+        self.assertIn('url="https://github.com/goml/gostudio/releases/download/v2.0.0/'
+                      'goStudio-2.0.0-mac-arm64.zip"', appcast)
         self.assertIn('sparkle:edSignature="c2ln"', appcast)
         self.assertIn(f'length="{self.zip.stat().st_size}"', appcast)
         self.assertIn("<sparkle:version>2.0.0</sparkle:version>", appcast)
@@ -535,15 +535,15 @@ releaseDate: '2026-11-27T09:30:00.000Z'
 
     def test_v1_requirement_is_the_shipped_production_identity(self):
         requirement = package.v1_requirement()
-        self.assertTrue(requirement.startswith('identifier "com.zellzoi.powermove" and anchor apple generic'))
+        self.assertTrue(requirement.startswith('identifier "io.goml.gostudio" and anchor apple generic'))
         self.assertIn('certificate leaf[subject.OU] = "8JTS5XWJJN"', requirement)
-        self.assertEqual(package.IDS["cutover"], "com.zellzoi.powermove")
-        self.assertEqual(package.info("cutover", "2.0.0", "2.0.0")["CFBundleIdentifier"], "com.zellzoi.powermove")
+        self.assertEqual(package.IDS["cutover"], "io.goml.gostudio")
+        self.assertEqual(package.info("cutover", "2.0.0", "2.0.0")["CFBundleIdentifier"], "io.goml.gostudio")
 
     def test_continuity_checks_v1_requirement_identifier_and_arm64(self):
-        app = self.root / "Powermove.app"
+        app = self.root / "goStudio.app"
         (app / "Contents/MacOS").mkdir(parents=True)
-        info = {"CFBundleIdentifier": "com.zellzoi.powermove", "CFBundleExecutable": "Powermove"}
+        info = {"CFBundleIdentifier": "io.goml.gostudio", "CFBundleExecutable": "goStudio"}
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
         lipo = unittest.mock.Mock(stdout="arm64\n")
         with patch.object(package, "macos"), patch.object(package.subprocess, "run", return_value=lipo):
@@ -553,7 +553,7 @@ releaseDate: '2026-11-27T09:30:00.000Z'
             lipo.stdout = "x86_64\n"
             with self.assertRaises(ValueError):
                 package.continuity(app, run=calls.append)
-            info["CFBundleIdentifier"] = "com.zellzoi.powermove.native-beta"
+            info["CFBundleIdentifier"] = "io.goml.gostudio.native-beta"
             (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
             with self.assertRaises(ValueError):
                 package.continuity(app, run=calls.append)
@@ -561,11 +561,11 @@ releaseDate: '2026-11-27T09:30:00.000Z'
     def test_release_script_archive_and_feeds_do_not_require_cargo_target_dir(self):
         script = package.HERE / "release.sh"
         env = {k: v for k, v in os.environ.items() if k != "CARGO_TARGET_DIR"}
-        env.pop("PM_RELEASE_VERSION", None)
+        env.pop("GS_RELEASE_VERSION", None)
         for command in ("archive", "feeds"):
             result = package.subprocess.run(["bash", str(script), command], env=env, capture_output=True, text=True)
             self.assertNotIn("CARGO_TARGET_DIR", result.stderr)
-            self.assertIn("PM_RELEASE_VERSION", result.stderr)
+            self.assertIn("GS_RELEASE_VERSION", result.stderr)
 
     def test_release_script_builds_with_dist_profile_and_omits_agent_runtimes_by_default(self):
         script = package.HERE / "release.sh"
@@ -576,8 +576,8 @@ releaseDate: '2026-11-27T09:30:00.000Z'
         env = {
             "PATH": os.environ.get("PATH", ""),
             "CARGO_TARGET_DIR": str(self.root / "target"),
-            "PM_CARGO": str(fake_cargo),
-            "PM_BUILD_COMMIT": "0123456789",
+            "GS_CARGO": str(fake_cargo),
+            "GS_BUILD_COMMIT": "0123456789",
         }
         result = package.subprocess.run(["bash", str(script), "build"], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -587,26 +587,26 @@ releaseDate: '2026-11-27T09:30:00.000Z'
             self.assertIn("--profile dist", line)
             self.assertNotIn("--release", line)
 
-        # release.sh app must not require PM_CODEX_VENDOR or PM_CLAUDE_RUNTIME and
+        # release.sh app must not require GS_CODEX_VENDOR or GS_CLAUDE_RUNTIME and
         # must resolve binaries from $CARGO_TARGET_DIR/dist by default.
         app_env = {
             "PATH": os.environ.get("PATH", ""),
-            "PM_RELEASE_VERSION": "2.0.6",
+            "GS_RELEASE_VERSION": "2.0.6",
             "CARGO_TARGET_DIR": str(self.root / "target"),
             "SPARKLE_DIR": str(self.root / "sparkle"),
-            "PM_SPARKLE_PUBLIC_KEY": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
-            "PM_FFMPEG_DIR": str(self.root / "ffmpeg"),
-            "PM_TRANSCRIBE_RUNTIME": str(self.root / "transcribe"),
+            "GS_SPARKLE_PUBLIC_KEY": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
+            "GS_FFMPEG_DIR": str(self.root / "ffmpeg"),
+            "GS_TRANSCRIBE_RUNTIME": str(self.root / "transcribe"),
         }
         result = package.subprocess.run(
             ["bash", str(script), "app", str(self.root / "out")],
             env=app_env, capture_output=True, text=True,
         )
-        self.assertNotIn("PM_CODEX_VENDOR", result.stderr)
-        self.assertNotIn("PM_CLAUDE_RUNTIME", result.stderr)
+        self.assertNotIn("GS_CODEX_VENDOR", result.stderr)
+        self.assertNotIn("GS_CLAUDE_RUNTIME", result.stderr)
 
     def test_symbols_reuses_packed_dsym_and_falls_back_to_dsymutil(self):
-        binary = self.root / "powermove-native"
+        binary = self.root / "gostudio-native"
         binary.write_bytes(bytes.fromhex("cffaedfe") + b"synthetic native binary")
         binary.chmod(0o755)
         with patch.object(package, "macos"), patch.dict(os.environ, {}, clear=True), \
@@ -618,21 +618,21 @@ releaseDate: '2026-11-27T09:30:00.000Z'
             self.assertEqual(calls[0][0], "dsymutil")
 
             # Cargo links the packed dSYM beside the binary from deps/.
-            packed = self.root / "deps/powermove_native-0123.dSYM"
+            packed = self.root / "deps/gostudio_native-0123.dSYM"
             (packed / "Contents/Resources/DWARF").mkdir(parents=True)
-            (packed / "Contents/Resources/DWARF/powermove_native-0123").write_bytes(b"packed dwarf")
-            (self.root / "powermove-native.dSYM").symlink_to(packed)
+            (packed / "Contents/Resources/DWARF/gostudio_native-0123").write_bytes(b"packed dwarf")
+            (self.root / "gostudio-native.dSYM").symlink_to(packed)
             calls.clear()
             out_packed = self.root / "symbols-packed"
             package.symbols(binary, out_packed, "2.0.6", "2.0.6", run=calls.append)
             self.assertEqual(calls, [])
             self.assertEqual(
-                (out_packed / "powermove-native.dSYM/Contents/Resources/DWARF/powermove-native").read_bytes(),
+                (out_packed / "gostudio-native.dSYM/Contents/Resources/DWARF/gostudio-native").read_bytes(),
                 b"packed dwarf",
             )
 
     def test_symbols_refuses_a_dsym_without_rust_line_tables(self):
-        binary = self.root / "powermove-native"
+        binary = self.root / "gostudio-native"
         binary.write_bytes(bytes.fromhex("cffaedfe") + b"synthetic native binary")
         binary.chmod(0o755)
         with patch.object(package, "macos"), patch.dict(os.environ, {}, clear=True), \
@@ -663,7 +663,7 @@ releaseDate: '2026-11-27T09:30:00.000Z'
         shutil.copy2(binary, ffmpeg_dir / "lib/libavformat.63.dylib")
         app = self.root / "Slim.app"
         with patch.object(package, "ROOT", repo), patch.object(package, "NATIVE", native), \
-                patch.dict(os.environ, {"PM_FFMPEG_DIR": str(ffmpeg_dir)}):
+                patch.dict(os.environ, {"GS_FFMPEG_DIR": str(ffmpeg_dir)}):
             package.bundle(binary, app, "cutover", "2.0.6", "2.0.6", compile_assets=False)
         self.assertFalse((app / "Contents/Resources/codex").exists())
         self.assertFalse((app / "Contents/Resources/claude").exists())

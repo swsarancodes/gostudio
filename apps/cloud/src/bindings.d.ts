@@ -22,32 +22,32 @@ interface CloudflareBindings {
   /* Billing (v2). Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. Prices by id, or found by lookup key. */
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
-  STRIPE_PRICE_AEROLITE?: string;
+  STRIPE_PRICE_GOAGENTLITE?: string;
   COMP_COUPONS?: string;
-  STRIPE_PRICE_AERO?: string;
+  STRIPE_PRICE_GOAGENT?: string;
   /** The extra usage pack's exact price id (src/billing/packs.ts); without one, extra usage isn't sold. */
   STRIPE_PRICE_EXTRA_USAGE?: string;
   /** Development only: the local fake Stripe (loopback hosts only). */
   STRIPE_API_BASE?: string;
-  /* Aero inference. Secrets: OPENAI_API_KEY, ANTHROPIC_API_KEY. Base URLs point at the local simulator. */
+  /* goStudio Agent inference. Secrets: OPENAI_API_KEY, ANTHROPIC_API_KEY. Base URLs point at the local simulator. */
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
-  AERO_OPENAI_BASE_URL?: string;
-  AERO_ANTHROPIC_BASE_URL?: string;
-  /** One Durable Object per Aero call (src/aero/call.ts): it owns the provider stream and settles the call. */
-  AERO_CALLS?: DurableObjectNamespace;
-  /** Per-IP edge limit for Aero and billing (Workers Rate Limiting). */
-  RL_AERO?: RateLimit;
-  /** The most Aero may spend across all accounts in a UTC day, in USD (default 50). */
-  AERO_GLOBAL_DAILY_USD?: string;
-  /** What Aero costs, a secret (aero/pricing.ts has the shape). */
-  AERO_PRICING?: string;
+  GOAGENT_OPENAI_BASE_URL?: string;
+  GOAGENT_ANTHROPIC_BASE_URL?: string;
+  /** One Durable Object per goStudio Agent call (src/goagent/call.ts): it owns the provider stream and settles the call. */
+  GOAGENT_CALLS?: DurableObjectNamespace;
+  /** Per-IP edge limit for goStudio Agent and billing (Workers Rate Limiting). */
+  RL_GOAGENT?: RateLimit;
+  /** The most goStudio Agent may spend across all accounts in a UTC day, in USD (default 50). */
+  GOAGENT_GLOBAL_DAILY_USD?: string;
+  /** What goStudio Agent costs, a secret (goagent/pricing.ts has the shape). */
+  GOAGENT_PRICING?: string;
   /** Sign-in codes sent across all addresses in a UTC day (default 150, below the mail quota). */
   EMAIL_DAILY_LIMIT?: string;
   /* Support (Median). MEDIAN_KEY is a secret (median_key_…): it signs the widget identity and verifies Median's tool
      calls. MEDIAN_TOOLS_URL is the tools route's public address. */
   MEDIAN_KEY?: string;
   MEDIAN_TOOLS_URL?: string;
-  /** The help site (Median's public site on our domain). Defaults to https://support.trypowermove.com. */
+  /** The help site (Median's public site on our domain). Defaults to https://support.gostudio.goml.io. */
   SUPPORT_SITE_URL?: string;
 }

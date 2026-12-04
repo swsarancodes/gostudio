@@ -48,9 +48,9 @@ pub trait ExtensionHost: Send + Sync {
     }
     /// The authoring pack written into each agent workspace (`api/`).
     fn api_pack(&self) -> Vec<(String, String)>;
-    /// Where extension versions are recorded (`pm_ext_history`), if anywhere.
+    /// Where extension versions are recorded (`gs_ext_history`), if anywhere.
     /// Recording only observes: it reads extension folders after a change.
-    fn recorder(&self) -> Option<pm_ext_history::History> {
+    fn recorder(&self) -> Option<gs_ext_history::History> {
         None
     }
 }
@@ -60,11 +60,11 @@ pub trait ExtensionHost: Send + Sync {
 pub fn record_versions(
     host: &dyn ExtensionHost,
     changes: &[(String, String)],
-    author: &pm_ext_history::Author,
+    author: &gs_ext_history::Author,
     always: bool,
 ) {
     if let Some(history) = host.recorder() {
-        pm_ext_history::quietly(|| {
+        gs_ext_history::quietly(|| {
             history.record_extensions(&host.roots(), changes, author, always)
         });
     }
@@ -86,7 +86,7 @@ pub fn record_publication(
                 .filter(|id| installed.contains_key(*id))
                 .map(|id| (id.to_owned(), "Edited on this Mac".to_owned()))
                 .collect();
-            record_versions(host, &changes, &pm_ext_history::Author::person(None), false);
+            record_versions(host, &changes, &gs_ext_history::Author::person(None), false);
         }
         Some(set) => {
             let changes: Vec<_> = declared
@@ -105,12 +105,12 @@ pub fn record_publication(
                     ))
                 })
                 .collect();
-            record_versions(host, &changes, &pm_ext_history::Author::agent(agent), true);
+            record_versions(host, &changes, &gs_ext_history::Author::agent(agent), true);
         }
     }
 }
 /// After Undo put a change set back: each extension it restored, as `author`.
-pub fn record_restore(host: &dyn ExtensionHost, record: &Value, author: &pm_ext_history::Author) {
+pub fn record_restore(host: &dyn ExtensionHost, record: &Value, author: &gs_ext_history::Author) {
     let set = record["id"].as_str().unwrap_or_default();
     let changes: Vec<_> = record["changes"]
         .as_array()
@@ -281,7 +281,7 @@ fn write_tree(dest: &Path, tree: &Tree) -> Result<()> {
 pub(crate) fn project_tree(source: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
     read_tree(
         source,
-        Some(".powermove-project-origin.json"),
+        Some(".gostudio-project-origin.json"),
         &mut Budget { files: 0, bytes: 0 },
     )
     .map(|tree| tree.files)
@@ -343,7 +343,7 @@ fn root_hash(map: &BTreeMap<String, String>) -> String {
     format!("{:x}", hash.finalize())
 }
 fn fresh(prefix: &str) -> String {
-    pm_kernel::new_id(prefix)
+    gs_kernel::new_id(prefix)
 }
 fn now_iso() -> String {
     let ms = std::time::SystemTime::now()
@@ -476,7 +476,7 @@ pub fn prepare(
     })
 }
 
-/// Reopens a stage kept on disk (Aero's session stage) with the baseline it
+/// Reopens a stage kept on disk (goStudio Agent's session stage) with the baseline it
 /// was made from, after the same publication recovery as [`prepare`]. Drafts
 /// stay as they are; a newer installed version shows as a conflict at
 /// publication, as it does for a stage made earlier in the same run.
@@ -1133,22 +1133,22 @@ pub fn fork(
         &pretty(&Value::Object(rewritten)),
     )?;
     File::open(&dest)?.sync_all()?;
-    // The fork's starting point is Powermove's version (recorded from the
+    // The fork's starting point is goStudio's version (recorded from the
     // stage, which is only read), so the agent's version on top holds exactly
     // what the agent changed.
     if let (Some(history), Some(live)) = (host.recorder(), host.roots().last()) {
-        pm_ext_history::quietly(|| {
+        gs_ext_history::quietly(|| {
             let folder = live.join(&fork_id);
-            let key = pm_ext_history::key(&dest, &fork_id);
+            let key = gs_ext_history::key(&dest, &fork_id);
             if let Ok(_lock) = history.lock()
-                && let Ok(files) = pm_ext_history::read_folder(&dest)
+                && let Ok(files) = gs_ext_history::read_folder(&dest)
                 && let Ok(tree) = history.store(&key, &folder, &files)
             {
                 let _ = history.commit(
                     &key,
                     &folder,
                     tree,
-                    &pm_ext_history::Author::app(),
+                    &gs_ext_history::Author::app(),
                     &format!("Started from the built-in {forked_from}"),
                     false,
                 );

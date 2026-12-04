@@ -4,7 +4,7 @@
 //! on screen). The row thumb rides the tracks' trailing edge. Geometry
 //! and its inverse live here. The host owns the pointer.
 use crate::render::{Op, Rect};
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::json;
 
 /// What the bar is laid out from. Points and seconds.
@@ -344,8 +344,8 @@ mod tests {
     #[test]
     fn the_footer_retains_its_zoom_slider_without_a_duration_readout() {
         let l = layout();
-        for scheme in [pm_design::Scheme::Dark, pm_design::Scheme::Light] {
-            let t = Tokens::new(scheme, pm_design::Accessibility::default());
+        for scheme in [gs_design::Scheme::Dark, gs_design::Scheme::Light] {
+            let t = Tokens::new(scheme, gs_design::Accessibility::default());
             let ops = l.ops(None, &t);
             assert!(ops.iter().all(|op| op.text.is_none()));
             let zoom = |id| ops.iter().find(|op| op.id == id).unwrap().bounds;
@@ -364,7 +364,7 @@ mod tests {
     fn the_zoom_slider_is_logarithmic_and_reads_back_where_it_was_set() {
         let (l, t) = (
             layout(),
-            Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default()),
+            Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default()),
         );
         let (from, to) = l.zoom_track(&t).unwrap();
         assert!((l.zoom_at(from, &t).unwrap() - 4.).abs() < 1e-9);
@@ -379,7 +379,7 @@ mod tests {
     fn the_navigator_thumb_is_the_time_on_screen_and_drags_back_to_it() {
         let (l, t) = (
             layout(),
-            Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default()),
+            Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default()),
         );
         let (from, length) = l.time_thumb(&t).unwrap();
         let (a, b) = l.time_track(&t);
@@ -396,7 +396,7 @@ mod tests {
         let mut l = layout();
         // Wheel, pan and the navigator use the same padded scroll range.
         l.time.1 += 48. / l.pps;
-        let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
         let (left, right) = l.time_track(&t);
         l.scroll_time = 0.;
         let start = l.time_thumb(&t).unwrap();
@@ -415,7 +415,7 @@ mod tests {
     fn a_view_that_shows_everything_has_no_thumbs() {
         let (mut l, t) = (
             layout(),
-            Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default()),
+            Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default()),
         );
         l.pps = 4.;
         l.scroll_time = 0.;
@@ -438,7 +438,7 @@ mod tests {
         assert!((l.scroll_y_at(from).unwrap() - 120.).abs() < 1e-6);
         let view = l.top - l.rows_top;
         assert!((l.scroll_y_at(l.top).unwrap() - (2400. - view)).abs() < 1e-6);
-        let t = Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
         assert_eq!(l.hit(l.width - 5., from + 2., &t), Some(Part::Rows));
         assert_eq!(
             l.hit(l.width - 5., from + length + 8., &t),
@@ -450,7 +450,7 @@ mod tests {
     fn a_narrow_layer_column_gives_up_the_zoom_slider() {
         let (mut l, t) = (
             layout(),
-            Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default()),
+            Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default()),
         );
         assert!(l.ops(None, &t).iter().any(|o| o.id == "zoom-knob"));
         l.layer_column = 190.;

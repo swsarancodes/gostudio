@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use pm_model::json::Value;
+use gs_model::json::Value;
 
 use crate::Origin;
 use crate::actor::{KernelActor, KernelEvent, KernelHandle};
@@ -22,7 +22,7 @@ struct Temp(PathBuf);
 impl Temp {
     fn new(name: &str) -> Temp {
         let dir = std::env::temp_dir().join(format!(
-            "pm-kernel-fault-{name}-{}-{:?}",
+            "gs-kernel-fault-{name}-{}-{:?}",
             std::process::id(),
             Instant::now()
         ));
@@ -37,7 +37,7 @@ impl Drop for Temp {
 }
 
 fn project(id: &str) -> Value {
-    pm_model::json::parse(&format!(
+    gs_model::json::parse(&format!(
         r##"{{"id":"{id}","name":"Fixture","compId":"C1","compName":"Main","w":200,"h":100,
         "fps":30,"dur":2,"bg":"#000000","assets":{{}},"comps":{{}},
         "layers":[{{"id":"layer0","type":"shape","name":"Layer","from":0,"dur":2,"on":true,
@@ -114,7 +114,7 @@ fn document(kernel: &KernelHandle, id: &str) -> Value {
 }
 
 fn layer_opacity(doc: &Value) -> f64 {
-    let text = pm_model::json::to_canonical_string(doc);
+    let text = gs_model::json::to_canonical_string(doc);
     let at = text.find("\"opacity\"").expect("opacity");
     let v = text[at..].find("\"v\":").unwrap() + at + 4;
     text[v..].split([',', '}']).next().unwrap().parse().unwrap()
@@ -182,7 +182,7 @@ fn panic_at(stage: Stage, committed: bool) {
         &kernel,
         ShellCall::SaveAs {
             session: session.clone(),
-            path: root.0.join("copy.pmv"),
+            path: root.0.join("copy.gsv"),
             replace: false,
         }
     )));
@@ -191,12 +191,12 @@ fn panic_at(stage: Stage, committed: bool) {
             .prepare_export(
                 session.clone(),
                 published.snapshot.doc_id,
-                root.0.join("x.pmv")
+                root.0.join("x.gsv")
             )
             .wait()
             .unwrap()
     ));
-    assert!(!root.0.join("copy.pmv").exists());
+    assert!(!root.0.join("copy.gsv").exists());
     // Unchanged afterwards too: a later publication of every project (a
     // state transaction) keeps the stopped one frozen.
     kernel

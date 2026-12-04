@@ -147,7 +147,7 @@ export type Action =
       id: string;
       action: "download" | "cancel" | "remove" | "retry" | "use";
     };
-/** Implemented by pm-services/host, not a second preferences or document store.
+/** Implemented by gs-services/host, not a second preferences or document store.
  * Resolves only after kernel/service acknowledgement; publishes the next snapshot.
  * Destructive actions must confirm in NSAlert (default Cancel), then archive.
  * Secrets never enter Publication/Row: secure input requires an opaque native lease.
@@ -281,7 +281,7 @@ export class SettingsModel {
     return sections.filter(
       (s) =>
         (s !== "project" || !!this.publication.project) &&
-        // Providers is published by the development switch's Powermove harness.
+        // Providers is published by the development switch's goStudio harness.
         (s !== "providers" ||
           (this.publication.rows ?? []).some((r) => r.section === "providers")),
     );

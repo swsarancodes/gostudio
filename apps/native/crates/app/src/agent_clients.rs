@@ -1,7 +1,7 @@
-//! Settings › Accounts › Other Agent Apps (A02/S070): add Powermove to an
-//! agent app on this Mac so it can drive Powermove's tools on its own plan,
+//! Settings › Accounts › Other Agent Apps (A02/S070): add goStudio to an
+//! agent app on this Mac so it can drive goStudio's tools on its own plan,
 //! or take it out again; Copy Setup for any other MCP app. Registration is
-//! `pm-mcp`'s (`registration.rs`): reviewed, never at launch, never replacing
+//! `gs-mcp`'s (`registration.rs`): reviewed, never at launch, never replacing
 //! an entry set up by hand. Adding to Claude asks first with a native alert,
 //! and the answer is recorded once in the profile (`client_consent`).
 //! Development builds may name a scratch home (`--dev-agent-home`) so a
@@ -9,8 +9,8 @@
 use gpui::{App, AsyncApp, Global};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use pm_mcp::registration::{Action, Consent, Registration, RegistrationConsent, Review};
-use pm_services::surfaces::client_consent::{Answer, ConsentStore, RecordWork, Recorded};
+use gs_mcp::registration::{Action, Consent, Registration, RegistrationConsent, Review};
+use gs_services::surfaces::client_consent::{Answer, ConsentStore, RecordWork, Recorded};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -22,7 +22,7 @@ use std::{
 /// build's scratch folder.
 fn home() -> Option<PathBuf> {
     #[cfg(debug_assertions)]
-    if let Some(dev) = std::env::var_os("PM_DEV_AGENT_HOME") {
+    if let Some(dev) = std::env::var_os("GS_DEV_AGENT_HOME") {
         return Some(PathBuf::from(dev));
     }
     std::env::var_os("HOME").map(PathBuf::from)
@@ -31,12 +31,12 @@ fn executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
-/// Discovers a `claude` CLI binary for registering Powermove in Claude Code:
-/// Powermove's own managed/bundled runtime first, then the user's installed
+/// Discovers a `claude` CLI binary for registering goStudio in Claude Code:
+/// goStudio's own managed/bundled runtime first, then the user's installed
 /// Claude Code CLI (macOS GUI apps do not inherit the user's shell PATH).
 fn claude_binary(profile: &Path, home: &Path) -> Option<PathBuf> {
-    let environment = pm_agents::launch::Environment::current(profile.to_owned(), vec![], vec![]);
-    if let Some(claude) = environment.binary(pm_agents::runtime::Runtime::Claude) {
+    let environment = gs_agents::launch::Environment::current(profile.to_owned(), vec![], vec![]);
+    if let Some(claude) = environment.binary(gs_agents::runtime::Runtime::Claude) {
         return Some(claude);
     }
     let home_candidates = [
@@ -84,7 +84,7 @@ fn claude_path(claude: &Path) -> String {
         .to_string_lossy()
         .into_owned()
 }
-/// `pm-mcp` registration for this app and profile.
+/// `gs-mcp` registration for this app and profile.
 pub fn registration(
     profile: &Path,
     home: &Path,
@@ -104,7 +104,7 @@ pub fn registration(
             ("HOME".to_owned(), home.display().to_string()),
             ("PATH".to_owned(), claude_path(&claude)),
         ]);
-        registration.claude_cli = Some(Arc::new(pm_mcp::registration_cli::NativeClaudeCli::new(
+        registration.claude_cli = Some(Arc::new(gs_mcp::registration_cli::NativeClaudeCli::new(
             claude,
             home.to_owned(),
             vars,
@@ -113,8 +113,8 @@ pub fn registration(
     Ok(registration)
 }
 fn system(profile: &Path) -> Result<Registration, String> {
-    let home = home().ok_or("Powermove’s home folder is unknown.")?;
-    let applications = if std::env::var_os("PM_DEV_AGENT_HOME").is_some() && cfg!(debug_assertions)
+    let home = home().ok_or("goStudio’s home folder is unknown.")?;
+    let applications = if std::env::var_os("GS_DEV_AGENT_HOME").is_some() && cfg!(debug_assertions)
     {
         home.join("Applications")
     } else {
@@ -126,14 +126,14 @@ fn system(profile: &Path) -> Result<Registration, String> {
 /// The person approved this exact review in the native alert, on main.
 struct Approved;
 impl RegistrationConsent for Approved {
-    fn ask(&self, _: &Review) -> pm_mcp::Result<Consent> {
+    fn ask(&self, _: &Review) -> gs_mcp::Result<Consent> {
         Ok(Consent::Approved)
     }
 }
 /// The once-only Claude answer, in `<profile>/agent-clients.json`.
 pub struct ProfileConsent(pub PathBuf);
 impl ConsentStore for ProfileConsent {
-    fn record_once(&mut self, key: &str, answer: Answer) -> pm_services::Result<Recorded> {
+    fn record_once(&mut self, key: &str, answer: Answer) -> gs_services::Result<Recorded> {
         let path = self.0.join("agent-clients.json");
         let mut stored: Value = std::fs::read(&path)
             .ok()
@@ -153,7 +153,7 @@ impl ConsentStore for ProfileConsent {
         })
     }
 }
-/// Adds or removes Powermove in one app; the sentence for its row.
+/// Adds or removes goStudio in one app; the sentence for its row.
 pub fn change(registration: &Registration, id: &str, add: bool) -> Result<String, String> {
     let action = if add {
         Action::Connect
@@ -192,7 +192,7 @@ pub fn init(profile: PathBuf, cx: &mut App) {
     });
     refresh(cx);
 }
-/// Which agent apps are on this Mac and whether Powermove is in each (off main).
+/// Which agent apps are on this Mac and whether goStudio is in each (off main).
 pub fn refresh(cx: &mut App) {
     let profile = cx.global::<Clients>().profile.clone();
     let task = cx
@@ -231,7 +231,7 @@ pub fn fact(cx: &App) -> Value {
     };
     json!({"revision":c.revision,"clients":c.info["clients"],"notes":c.notes,"errors":c.errors,"busy":c.busy})
 }
-/// A row's Add Powermove / Remove. Adding to Claude asks first.
+/// A row's Add goStudio / Remove. Adding to Claude asks first.
 pub fn request(id: String, add: bool, window: Retained<NSWindow>, cx: &mut App) {
     if !cx.has_global::<Clients>() || cx.global::<Clients>().busy.is_some() {
         return;
@@ -239,9 +239,9 @@ pub fn request(id: String, add: bool, window: Retained<NSWindow>, cx: &mut App) 
     if add && id == "claude-desktop" {
         use crate::alert::{Alert, Button};
         let rx = Alert::new(
-            "Add Powermove to Claude?",
-            "Claude can then use Powermove’s tools on your Claude plan. Powermove changes only its own entry in Claude’s settings.",
-            vec![Button::new("Add Powermove", true).default(), Button::new("Cancel", false).cancel()],
+            "Add goStudio to Claude?",
+            "Claude can then use goStudio’s tools on your Claude plan. goStudio changes only its own entry in Claude’s settings.",
+            vec![Button::new("Add goStudio", true).default(), Button::new("Cancel", false).cancel()],
         )
         .sheet(&window);
         cx.spawn(async move |cx: &mut AsyncApp| {
@@ -255,7 +255,7 @@ pub fn request(id: String, add: bool, window: Retained<NSWindow>, cx: &mut App) 
                     Answer::Declined
                 };
                 let _ = RecordWork {
-                    ticket: pm_services::surfaces::Flight::default().start(),
+                    ticket: gs_services::surfaces::Flight::default().start(),
                     answer,
                 }
                 .run(&mut ProfileConsent(profile));
@@ -305,8 +305,8 @@ pub fn copy_setup(cx: &mut App) {
     let Ok(executable) = std::env::current_exe() else {
         return;
     };
-    let text = serde_json::to_string_pretty(&json!({"mcpServers":{"powermove":{
-        "command": executable, "args": [pm_services::surfaces::agent_clients::MCP_FLAG]}}}))
+    let text = serde_json::to_string_pretty(&json!({"mcpServers":{"gostudio":{
+        "command": executable, "args": [gs_services::surfaces::agent_clients::MCP_FLAG]}}}))
     .unwrap_or_default();
     use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
     use objc2_foundation::NSString;
@@ -351,7 +351,7 @@ cfg = os.path.join(os.environ["HOME"], ".claude.json")
 data = json.load(open(cfg)) if os.path.exists(cfg) else {}
 idx = sys.argv.index("--")
 exe, flag = sys.argv[idx + 1], sys.argv[idx + 2]
-data.setdefault("mcpServers", {})["powermove"] = {"type": "stdio", "command": exe, "args": [flag], "env": {}}
+data.setdefault("mcpServers", {})["gostudio"] = {"type": "stdio", "command": exe, "args": [flag], "env": {}}
 json.dump(data, open(cfg, "w"))
 ' "$@"
 elif [ "$sub" = "remove" ]; then
@@ -359,7 +359,7 @@ elif [ "$sub" = "remove" ]; then
 import json, os
 cfg = os.path.join(os.environ["HOME"], ".claude.json")
 data = json.load(open(cfg)) if os.path.exists(cfg) else {}
-data.get("mcpServers", {}).pop("powermove", None)
+data.get("mcpServers", {}).pop("gostudio", None)
 json.dump(data, open(cfg, "w"))
 '
 else
@@ -371,19 +371,19 @@ fi
         std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::write(home.path().join(".claude.json"), "{}\n").unwrap();
 
-        let exe = std::path::PathBuf::from("/Applications/Powermove.app/Contents/MacOS/Powermove");
+        let exe = std::path::PathBuf::from("/Applications/goStudio.app/Contents/MacOS/goStudio");
         let r = registration(profile.path(), home.path(), &applications, exe).unwrap();
         assert!(r.claude_cli.is_some());
         change(&r, "claude-code", true).unwrap();
         let after_add: serde_json::Value =
             serde_json::from_slice(&std::fs::read(home.path().join(".claude.json")).unwrap())
                 .unwrap();
-        assert!(after_add["mcpServers"]["powermove"].is_object());
+        assert!(after_add["mcpServers"]["gostudio"].is_object());
 
         assert_eq!(change(&r, "claude-code", false).unwrap(), "Removed.");
         let after_remove: serde_json::Value =
             serde_json::from_slice(&std::fs::read(home.path().join(".claude.json")).unwrap())
                 .unwrap();
-        assert!(after_remove["mcpServers"].get("powermove").is_none());
+        assert!(after_remove["mcpServers"].get("gostudio").is_none());
     }
 }

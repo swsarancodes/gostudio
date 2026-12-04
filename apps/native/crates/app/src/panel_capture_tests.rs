@@ -2,21 +2,21 @@
 //! real V8 panels and kernel on a synthetic project, painted by GPUI's Metal
 //! renderer without a screen. AppKit control slots are absent, as in the host
 //! tests. Run on demand:
-//! `PM_PANEL_CAPTURE=/tmp/pm-shots/panels cargo test -p pm-native-app capture_builtin_panels -- --ignored`
+//! `GS_PANEL_CAPTURE=/tmp/gs-shots/panels cargo test -p gs-native-app capture_builtin_panels -- --ignored`
 use crate::v4_view::{Natives, SurfaceView};
 use crate::v4_view_tests::{PROJECT, publication, rig, rig_project};
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 use std::sync::Arc;
 
-/// `PM_PANEL_CAPTURE_SIZE=w,h` draws every panel at that size instead.
-/// `PM_PANEL_CAPTURE_SCALE`: the backing scale to draw at (4: a panel shown
+/// `GS_PANEL_CAPTURE_SIZE=w,h` draws every panel at that size instead.
+/// `GS_PANEL_CAPTURE_SCALE`: the backing scale to draw at (4: a panel shown
 /// at twice its size, still sharp).
 fn capture_scale() -> Option<f32> {
-    std::env::var("PM_PANEL_CAPTURE_SCALE").ok()?.parse().ok()
+    std::env::var("GS_PANEL_CAPTURE_SCALE").ok()?.parse().ok()
 }
 fn capture_size(w: f32, h: f32) -> (f32, f32) {
-    std::env::var("PM_PANEL_CAPTURE_SIZE")
+    std::env::var("GS_PANEL_CAPTURE_SIZE")
         .ok()
         .and_then(|s| {
             let (a, b) = s.split_once(',')?;
@@ -25,7 +25,7 @@ fn capture_size(w: f32, h: f32) -> (f32, f32) {
         .unwrap_or((w, h))
 }
 
-fn wait_export_publication(ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>) {
+fn wait_export_publication(ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     loop {
         if let Some(result) = ticket.try_take() {
@@ -40,15 +40,15 @@ fn wait_export_publication(ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluati
 /// Recreate viewer facts and key selection for panel states that normally
 /// depend on a live canvas or timeline.
 fn apply_capture_selection(r: &crate::v4_view_tests::Rig) -> f64 {
-    use pm_kernel::SelectionCall;
+    use gs_kernel::SelectionCall;
 
     let mut changes = Vec::new();
-    if let Ok(layer) = std::env::var("PM_PANEL_CAPTURE_LAYER") {
+    if let Ok(layer) = std::env::var("GS_PANEL_CAPTURE_LAYER") {
         changes.push(SelectionCall::Layers {
             ids: vec![layer.clone()],
             add: false,
         });
-        if let Ok(key) = std::env::var("PM_PANEL_CAPTURE_KEY") {
+        if let Ok(key) = std::env::var("GS_PANEL_CAPTURE_KEY") {
             changes.push(SelectionCall::LayerKeys(vec![(layer, key)]));
         }
     }
@@ -57,13 +57,13 @@ fn apply_capture_selection(r: &crate::v4_view_tests::Rig) -> f64 {
         r.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(pm_kernel::Caller::native(), SelectionCall::Batch(changes)),
+                gs_kernel::Request::new(gs_kernel::Caller::native(), SelectionCall::Batch(changes)),
             )
             .wait()
             .unwrap()
             .unwrap();
     }
-    let facts = std::env::var("PM_PANEL_CAPTURE_FACTS")
+    let facts = std::env::var("GS_PANEL_CAPTURE_FACTS")
         .ok()
         .map(|value| serde_json::from_str::<serde_json::Value>(&value).expect("capture facts JSON"));
     let time = facts
@@ -83,12 +83,12 @@ fn apply_capture_selection(r: &crate::v4_view_tests::Rig) -> f64 {
 }
 
 #[test]
-#[ignore = "writes PNGs; set PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_PANEL_CAPTURE"]
 fn capture_builtin_panels() {
-    let dir = std::env::var("PM_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/pm-shots/panels".into());
+    let dir = std::env::var("GS_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/gs-shots/panels".into());
     std::fs::create_dir_all(&dir).unwrap();
-    let only = std::env::var("PM_PANEL_CAPTURE_ONLY").ok();
-    let export_view = std::env::var("PM_PANEL_CAPTURE_EXPORT_VIEW").ok();
+    let only = std::env::var("GS_PANEL_CAPTURE_ONLY").ok();
+    let export_view = std::env::var("GS_PANEL_CAPTURE_EXPORT_VIEW").ok();
     if let Some(view) = &export_view {
         assert!(["settings", "settings-bottom", "project", "rendering", "queue", "empty"].contains(&view.as_str()), "unknown export capture view");
     }
@@ -113,17 +113,17 @@ fn capture_builtin_panels() {
         for (name, scheme) in [("dark", Scheme::Dark), ("light", Scheme::Light)] {
             objc2::rc::autoreleasepool(|_| {
                 let tokens = Tokens::new(scheme, Accessibility::default());
-                let r = if let Ok(path) = std::env::var("PM_PANEL_CAPTURE_PROJECT") {
+                let r = if let Ok(path) = std::env::var("GS_PANEL_CAPTURE_PROJECT") {
                     if std::path::Path::new(&path)
                         .extension()
-                        .is_some_and(|e| e == "pmv")
+                        .is_some_and(|e| e == "gsv")
                     {
-                        let opened = pm_kernel::open_project(
+                        let opened = gs_kernel::open_project(
                             std::path::Path::new(&path),
                             Default::default(),
                         )
                         .unwrap();
-                        crate::v4_view_tests::rig_source(panel, pm_kernel::OpenSource::File(opened))
+                        crate::v4_view_tests::rig_source(panel, gs_kernel::OpenSource::File(opened))
                     } else {
                         rig_project(panel, &std::fs::read_to_string(path).unwrap())
                     }
@@ -131,8 +131,8 @@ fn capture_builtin_panels() {
                     rig(panel, 8)
                 };
                 let capture_time = apply_capture_selection(&r);
-                if panel == "timeline" && let Ok(layer) = std::env::var("PM_PANEL_CAPTURE_EXPAND") {
-                    let ticket = r.runtime.timeline_action(serde_json::json!({"type":"disclosure", "id":pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer(layer)), "open":true})).unwrap();
+                if panel == "timeline" && let Ok(layer) = std::env::var("GS_PANEL_CAPTURE_EXPAND") {
+                    let ticket = r.runtime.timeline_action(serde_json::json!({"type":"disclosure", "id":gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer(layer)), "open":true})).unwrap();
                     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
                     loop {
                         if let Some(result) = ticket.try_take() {
@@ -142,14 +142,14 @@ fn capture_builtin_panels() {
                         assert!(std::time::Instant::now() < deadline);
                         std::thread::sleep(std::time::Duration::from_millis(1));
                     }
-                    let client = pm_panel_timeline::TimelineClient::new(
+                    let client = gs_panel_timeline::TimelineClient::new(
                         r.kernel.clone(),
                         PROJECT,
-                        pm_kernel::Caller::native(),
+                        gs_kernel::Caller::native(),
                     )
                     .unwrap();
                     let rows =
-                        pm_panel_timeline::v4::project_window(&client.model, 0, 512).unwrap();
+                        gs_panel_timeline::v4::project_window(&client.model, 0, 512).unwrap();
                     std::fs::write(
                         format!("{dir}/timeline-{name}-rows.json"),
                         serde_json::to_vec_pretty(&rows).unwrap(),
@@ -164,7 +164,7 @@ fn capture_builtin_panels() {
                     )
                     .unwrap();
                 }
-                if panel == "export" && (std::env::var_os("PM_PANEL_CAPTURE_QUEUE").is_some() || export_view.as_deref().is_some_and(|v|v != "empty")) {
+                if panel == "export" && (std::env::var_os("GS_PANEL_CAPTURE_QUEUE").is_some() || export_view.as_deref().is_some_and(|v|v != "empty")) {
                     let ticket = r.runtime.observe_render_queue(serde_json::json!([
                         {"id":1,"name":"Opening","format":"mp4","path":"/Exports/Opening.mp4","status":"Rendering","progress":0.42,"error":""},
                         {"id":2,"name":"Logo","format":"prores","profile":"422","path":"/Exports/Logo.mov","status":"Pending","progress":0.,"error":""},
@@ -194,7 +194,7 @@ fn capture_builtin_panels() {
                         wait_export_publication(r.runtime.observe_render_queue(serde_json::json!([])).unwrap());
                     }
                     wait_export_publication(r.runtime.observe_export_destination(serde_json::json!({"path":"/Exports/Launch Film.mp4","format":"mp4"})).unwrap());
-                    if std::env::var_os("PM_PANEL_CAPTURE_QUEUE").is_some()
+                    if std::env::var_os("GS_PANEL_CAPTURE_QUEUE").is_some()
                         || export_view.as_deref().is_some_and(|v|v == "rendering" || v == "queue") {
                         let image = preview.path().join("frame.png");
                         image::RgbImage::from_fn(640, 360, |x, y| {
@@ -210,24 +210,24 @@ fn capture_builtin_panels() {
                             "elapsed":12.,"eta":17.,"preview":preview_key,
                         })).unwrap());
                     }
-                    if std::env::var_os("PM_PANEL_CAPTURE_QUEUE").is_some()
+                    if std::env::var_os("GS_PANEL_CAPTURE_QUEUE").is_some()
                         || export_view.as_deref().is_some_and(|v|v == "queue" || v == "empty") {
                         wait_export_publication(r.runtime.show_section("export", "queue").unwrap());
                     } else {
                         wait_export_publication(r.runtime.show("export").unwrap());
                     }
                 }
-                let h = std::env::var("PM_PANEL_CAPTURE_HEIGHT")
+                let h = std::env::var("GS_PANEL_CAPTURE_HEIGHT")
                     .ok()
                     .and_then(|v| v.parse::<f32>().ok())
                     .unwrap_or(h);
                 let _preset_profile = tempfile::tempdir().unwrap();
-                if panel == "fxbrowser" && std::env::var_os("PM_PRESET_CAPTURE").is_some() {
+                if panel == "fxbrowser" && std::env::var_os("GS_PRESET_CAPTURE").is_some() {
                     r.runtime.set_presets_folder(_preset_profile.path());
                     let folder = _preset_profile.path().join("presets");
                     std::fs::create_dir_all(&folder).unwrap();
                     std::fs::write(folder.join("move.json"),r#"{"schemaVersion":1,"id":"move","name":"Gentle Move","effects":[],"properties":[{"path":"opacity","channel":{"v":100,"kf":[]}}]}"#).unwrap();
-                    if std::env::var("PM_PRESET_CAPTURE").as_deref() == Ok("sheet") {
+                    if std::env::var("GS_PRESET_CAPTURE").as_deref() == Ok("sheet") {
                         let ticket = r
                             .runtime
                             .preset_sheet(serde_json::json!({"layer":"l0"}))
@@ -245,8 +245,8 @@ fn capture_builtin_panels() {
                     }
                 }
                 let capture_timeline = panel == "timeline"
-                    && std::env::var_os("PM_TIMELINE_HEADER_CAPTURE").is_some();
-                if capture_timeline && let Ok(mode) = std::env::var("PM_TIMELINE_CAPTURE_MODE") {
+                    && std::env::var_os("GS_TIMELINE_HEADER_CAPTURE").is_some();
+                if capture_timeline && let Ok(mode) = std::env::var("GS_TIMELINE_CAPTURE_MODE") {
                     assert!(matches!(mode.as_str(), "Layers" | "Tracks"));
                     wait_export_publication(r.runtime.timeline_action(
                         serde_json::json!({"type": "mode", "mode": mode}),
@@ -256,7 +256,7 @@ fn capture_builtin_panels() {
                 let hovered_job = match export_view.as_deref() {
                     Some("rendering") => Some("queue.job.3"),
                     Some("queue") => Some("queue.job.4"),
-                    _ if std::env::var_os("PM_PANEL_CAPTURE_QUEUE").is_some() => Some("queue.job.4"),
+                    _ if std::env::var_os("GS_PANEL_CAPTURE_QUEUE").is_some() => Some("queue.job.4"),
                     _ => None,
                 };
                 if panel == "export" && let Some(hovered_job) = hovered_job {
@@ -282,7 +282,7 @@ fn capture_builtin_panels() {
                 {
                     // Drive the same host wake that republishes completed encoder checks.
                     let summary = if export_view.as_deref() == Some("project") {
-                        "Synthetic Film.pmv"
+                        "Synthetic Film.gsv"
                     } else {
                         "300 frames · 10 s · 640×360"
                     };
@@ -383,7 +383,7 @@ fn capture_builtin_panels() {
                     }).unwrap();
                     cx.run_until_parked();
                 }
-                if std::env::var_os("PM_PANEL_CAPTURE_BOTTOM").is_some()
+                if std::env::var_os("GS_PANEL_CAPTURE_BOTTOM").is_some()
                     || panel == "export" && export_view.as_deref() == Some("settings-bottom")
                 {
                     window
@@ -441,17 +441,17 @@ fn capture_builtin_panels() {
 
 /// Headless before and after pictures from clicking a Tracks header's chevron.
 #[test]
-#[ignore = "writes PNGs; set PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_PANEL_CAPTURE"]
 fn capture_track_disclosure() {
     use crate::timeline_tests::{Recorder, Recording};
     use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, point};
-    use pm_panel_timeline::{RowId, TimelineClient, tracks, v4};
+    use gs_panel_timeline::{RowId, TimelineClient, tracks, v4};
     use serde_json::json;
     use std::rc::Rc;
     use std::time::{Duration, Instant};
 
-    let dir = std::env::var("PM_PANEL_CAPTURE")
-        .unwrap_or_else(|_| "/tmp/pm-shots/track-disclosure".into());
+    let dir = std::env::var("GS_PANEL_CAPTURE")
+        .unwrap_or_else(|_| "/tmp/gs-shots/track-disclosure".into());
     std::fs::create_dir_all(&dir).unwrap();
     let clip = |id: &str, name: &str, from: f64| {
         let animated = |channel: &str, value: i32| json!({
@@ -498,7 +498,7 @@ fn capture_track_disclosure() {
         "type": "disclosure", "id": v4::row_id(&RowId::Layer("b".into())), "open": true,
     }));
     let client =
-        TimelineClient::new(r.kernel.clone(), PROJECT, pm_kernel::Caller::native()).unwrap();
+        TimelineClient::new(r.kernel.clone(), PROJECT, gs_kernel::Caller::native()).unwrap();
     let layout = tracks::layout(&client.model.index, &client.model.reveal);
     assert_eq!(layout.video, 3);
     let lane = layout.item("b").unwrap().lane;
@@ -647,7 +647,7 @@ impl gpui::Render for Frame {
         gpui::div()
             .size_full()
             .bg(gpui::rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.view.clone())
             .children(self.timecode.as_ref().map(|(x, y, tokens, timecode)| {
                 gpui::div().absolute().left(*x).top(*y)
@@ -693,7 +693,7 @@ impl gpui::Render for ThreadsCaptureFrame {
             .flex()
             .flex_col()
             .bg(gpui::rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(
                 gpui::div()
                     .h(px(self.header_height))
@@ -704,23 +704,23 @@ impl gpui::Render for ThreadsCaptureFrame {
 }
 
 /// Headless pictures of Agent panel states for design review: each
-/// `<state>.json` in `PM_AGENT_STATES` holds the panel's own commits (the
+/// `<state>.json` in `GS_AGENT_STATES` holds the panel's own commits (the
 /// JS view rendered from a fixture publication), painted here at the
 /// popover's size by the real renderer.
-/// `PM_AGENT_STATES=… PM_PANEL_CAPTURE=… cargo test -p pm-native-app capture_agent_states -- --ignored`
+/// `GS_AGENT_STATES=… GS_PANEL_CAPTURE=… cargo test -p gs-native-app capture_agent_states -- --ignored`
 #[test]
-#[ignore = "writes PNGs; set PM_AGENT_STATES and PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_AGENT_STATES and GS_PANEL_CAPTURE"]
 fn capture_agent_states() {
-    let timeline = std::env::var_os("PM_COMP_TAB_STATES").is_some();
-    let Ok(states) = std::env::var("PM_AGENT_STATES") else {
+    let timeline = std::env::var_os("GS_COMP_TAB_STATES").is_some();
+    let Ok(states) = std::env::var("GS_AGENT_STATES") else {
         return;
     };
-    let dir = std::env::var("PM_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/pm-shots/panels".into());
+    let dir = std::env::var("GS_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/gs-shots/panels".into());
     std::fs::create_dir_all(&dir).unwrap();
-    if let Ok(path) = std::env::var("PM_AGENT_CAPTURE_THUMBNAIL") {
+    if let Ok(path) = std::env::var("GS_AGENT_CAPTURE_THUMBNAIL") {
         crate::media_thumbs::register("agent-capture", path.into());
     }
-    let panel = std::env::var("PM_CAPTURE_STATE_PANEL").or_else(|_| std::env::var("PM_CAPTURE_PANEL")).unwrap_or_else(|_| "agent".into());
+    let panel = std::env::var("GS_CAPTURE_STATE_PANEL").or_else(|_| std::env::var("GS_CAPTURE_PANEL")).unwrap_or_else(|_| "agent".into());
     let r = rig(&panel, 1);
     let mut files: Vec<_> = std::fs::read_dir(&states)
         .unwrap()
@@ -729,9 +729,9 @@ fn capture_agent_states() {
         .collect();
     files.sort();
     for file in files {
-        let commits: Vec<pm_surface::Commit> =
+        let commits: Vec<gs_surface::Commit> =
             serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        let mut surface = pm_surface::Surface::default();
+        let mut surface = gs_surface::Surface::default();
         for commit in commits {
             surface.apply(commit).unwrap();
         }
@@ -742,9 +742,9 @@ fn capture_agent_states() {
                 let tokens = Tokens::new(scheme, Accessibility::default());
                 let (w, h) = if panel == "settings" {
                     (
-                        (pm_shell::settings_window::min_size().0
-                            - pm_shell::settings_window::sidebar_width()) as f32,
-                        pm_shell::settings_window::min_size().1 as f32,
+                        (gs_shell::settings_window::min_size().0
+                            - gs_shell::settings_window::sidebar_width()) as f32,
+                        gs_shell::settings_window::min_size().1 as f32,
                     )
                 } else if timeline {
                     (900., 200.)
@@ -755,7 +755,7 @@ fn capture_agent_states() {
                 } else {
                     (tokens.metrics.agent_width, tokens.metrics.agent_height)
                 };
-                let first = pm_builtins::Publication {
+                let first = gs_builtins::Publication {
                     panel: panel.clone(),
                     generation: 1,
                     surface: surface.clone(),
@@ -775,7 +775,7 @@ fn capture_agent_states() {
                 );
                 let fill = if panel == "settings" {
                     tokens.colors.panel_secondary
-                } else if std::env::var_os("PM_PANEL_CAPTURE_DOCKED").is_some() {
+                } else if std::env::var_os("GS_PANEL_CAPTURE_DOCKED").is_some() {
                     // A docked panel, on the editor's panel ground.
                     tokens.colors.panel
                 } else {
@@ -808,7 +808,7 @@ fn capture_agent_states() {
                     cx.run_until_parked();
                     std::thread::sleep(std::time::Duration::from_millis(20));
                 }
-                if std::env::var_os("PM_AGENT_CAPTURE_THUMBNAIL").is_some()
+                if std::env::var_os("GS_AGENT_CAPTURE_THUMBNAIL").is_some()
                     && surface.nodes().values().any(|n| n.props.get("resource").and_then(serde_json::Value::as_str) == Some("agent-capture"))
                 {
                     let pictures = window.update(&mut cx, |_, window, _| window.rendered_primitive_counts().3).unwrap();
@@ -821,7 +821,7 @@ fn capture_agent_states() {
                         let id = input["anchor"].as_u64().unwrap();
                         let frame = window.update(&mut cx, |frame, _, cx| frame.view.read(cx).anchor_bounds(id)).unwrap()
                             .expect("composer picker anchored to a measured control");
-                        let rect = pm_shell::layout::Rect {
+                        let rect = gs_shell::layout::Rect {
                             x: f32::from(frame.origin.x), y: f32::from(frame.origin.y),
                             w: f32::from(frame.size.width), h: f32::from(frame.size.height),
                         };
@@ -843,12 +843,12 @@ fn capture_agent_states() {
 
 // G4: snapshots of the real ColorPanel, before and after, painted headlessly.
 #[test]
-#[ignore = "writes PNGs; set PM_COLOUR_STATES and PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_COLOUR_STATES and GS_PANEL_CAPTURE"]
 fn capture_colour_stack_states() {
-    let Ok(states) = std::env::var("PM_COLOUR_STATES") else {
+    let Ok(states) = std::env::var("GS_COLOUR_STATES") else {
         return;
     };
-    let dir = std::env::var("PM_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/pm-shots/panels".into());
+    let dir = std::env::var("GS_PANEL_CAPTURE").unwrap_or_else(|_| "/tmp/gs-shots/panels".into());
     std::fs::create_dir_all(&dir).unwrap();
     let r = rig("agent", 1);
     let mut files: Vec<_> = std::fs::read_dir(&states)
@@ -858,9 +858,9 @@ fn capture_colour_stack_states() {
         .collect();
     files.sort();
     for file in files {
-        let commits: Vec<pm_surface::Commit> =
+        let commits: Vec<gs_surface::Commit> =
             serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        let mut surface = pm_surface::Surface::default();
+        let mut surface = gs_surface::Surface::default();
         for commit in commits {
             surface.apply(commit).unwrap();
         }
@@ -871,7 +871,7 @@ fn capture_colour_stack_states() {
                 objc2::rc::autoreleasepool(|_| {
                     let tokens = Tokens::new(scheme, Accessibility::default());
                     let w = 360.;
-                    let first = pm_builtins::Publication {
+                    let first = gs_builtins::Publication {
                         panel: "agent".into(),
                         generation: 1,
                         surface: surface.clone(),
@@ -978,7 +978,7 @@ impl gpui::Render for ColourCaptureFrame {
         gpui::div()
             .size_full()
             .bg(gpui::rgb(self.fill))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(
                 gpui::div()
                     .id("colour-capture-body")
@@ -991,20 +991,20 @@ impl gpui::Render for ColourCaptureFrame {
 }
 
 #[test]
-#[ignore = "writes synthetic before/after PNGs; set PM_PANEL_CAPTURE"]
+#[ignore = "writes synthetic before/after PNGs; set GS_PANEL_CAPTURE"]
 fn capture_keyframe_reveal_from_properties() {
     use crate::timeline_surface::TimelineSurface;
     use crate::timeline_tests::{Recorder, Recording};
     use std::rc::Rc;
-    let dir = std::env::var("PM_PANEL_CAPTURE").expect("capture destination");
+    let dir = std::env::var("GS_PANEL_CAPTURE").expect("capture destination");
     std::fs::create_dir_all(&dir).unwrap();
     let mut r = rig("inspector", 4);
     r.kernel
         .call(
             PROJECT,
-            pm_kernel::Request::new(
-                pm_kernel::Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+            gs_kernel::Request::new(
+                gs_kernel::Caller::native(),
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["l0".into()],
                     add: false,
                 },
@@ -1037,7 +1037,7 @@ fn capture_keyframe_reveal_from_properties() {
     // Take the timeline's current accepted publication even when a later
     // Properties publication was emitted in the same batch.
     let first = first.expect("timeline publication");
-    let scheme_name = std::env::var("PM_NATIVE_APPEARANCE").unwrap_or_else(|_| "dark".into());
+    let scheme_name = std::env::var("GS_NATIVE_APPEARANCE").unwrap_or_else(|_| "dark".into());
     let scheme = if scheme_name == "light" { Scheme::Light } else { Scheme::Dark };
     let tokens = Tokens::new(scheme, Accessibility::default());
     let mut cx = HeadlessAppContext::with_platform(
@@ -1119,7 +1119,7 @@ fn capture_keyframe_reveal_from_properties() {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         let has_row = surface.read_with(&cx, |s, _| s.model().rows().iter().any(|r| matches!(&r.id,
-            pm_panel_timeline::RowId::Property { layer_id, channel } if layer_id == "l0" && channel == "opacity")));
+            gs_panel_timeline::RowId::Property { layer_id, channel } if layer_id == "l0" && channel == "opacity")));
         assert_eq!(has_row, phase == "after");
         cx.capture_screenshot(window.into())
             .unwrap()
@@ -1132,16 +1132,16 @@ fn capture_keyframe_reveal_from_properties() {
 /// growing body hosts. The updated surface's compact commit is applied only
 /// when the renderer reports the actual viewport crossing the threshold.
 #[test]
-#[ignore = "writes PNGs; set PM_THREADS_CAPTURE_STATES and PM_PANEL_CAPTURE"]
+#[ignore = "writes PNGs; set GS_THREADS_CAPTURE_STATES and GS_PANEL_CAPTURE"]
 fn capture_threads_layout() {
     #[derive(serde::Deserialize)]
     struct Fixture {
-        initial: Vec<pm_surface::Commit>,
-        compact: Vec<pm_surface::Commit>,
+        initial: Vec<gs_surface::Commit>,
+        compact: Vec<gs_surface::Commit>,
     }
-    let states = std::env::var("PM_THREADS_CAPTURE_STATES").unwrap();
-    let dir = std::env::var("PM_PANEL_CAPTURE").unwrap();
-    let before = std::env::var("PM_THREADS_CAPTURE_PHASE").unwrap() == "before";
+    let states = std::env::var("GS_THREADS_CAPTURE_STATES").unwrap();
+    let dir = std::env::var("GS_PANEL_CAPTURE").unwrap();
+    let before = std::env::var("GS_THREADS_CAPTURE_PHASE").unwrap() == "before";
     std::fs::create_dir_all(&dir).unwrap();
     // The panel publications are synthetic. No Agent account or profile is needed.
     let rig = rig("viewer", 1);
@@ -1151,7 +1151,7 @@ fn capture_threads_layout() {
             std::fs::File::open(format!("{states}/{hosting}.json")).unwrap(),
         )
         .unwrap();
-        let mut initial = pm_surface::Surface::default();
+        let mut initial = gs_surface::Surface::default();
         for commit in fixture.initial {
             initial.apply(commit).unwrap();
         }
@@ -1214,7 +1214,7 @@ fn capture_threads_layout() {
                     } else {
                         tokens.colors.floating
                     };
-                    let publication = |surface| pm_builtins::Publication {
+                    let publication = |surface| gs_builtins::Publication {
                         panel: "agent".into(),
                         generation: 1,
                         surface,

@@ -18,11 +18,11 @@ export function medianConfig(data: Data, env: CloudflareBindings, origin: string
     ],
     // Attached to a bug report: the service's own health, never a person's data.
     diagnostics: async () => ({
-      service: 'powermove-cloud',
+      service: 'gostudio-cloud',
       environment: env.ENVIRONMENT ?? 'unknown',
       database: await data.db.execute(sql`select 1`).then(() => 'up', () => 'down'),
       billing: env.STRIPE_SECRET_KEY ? 'configured' : 'off',
-      aero: env.AERO_PRICING ? 'configured' : 'off',
+      goagent: env.GOAGENT_PRICING ? 'configured' : 'off',
     }),
   });
 }

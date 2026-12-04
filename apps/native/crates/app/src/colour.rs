@@ -3,10 +3,10 @@
 //! file reads and rasterizing run on background threads.
 use crate::session::Controller;
 use gpui::{AppContext, Context, Entity, prelude::*};
-use pm_kernel::{Call, Caller, Command, Published, Request, WriteBody};
-use pm_model::{Map, Value};
-use pm_render::scopes::{ScopeConfig, ScopeFrame, ScopeMatrix, ScopeSignal, ScopeStage};
-use pm_shell::scopes::{
+use gs_kernel::{Call, Caller, Command, Published, Request, WriteBody};
+use gs_model::{Map, Value};
+use gs_render::scopes::{ScopeConfig, ScopeFrame, ScopeMatrix, ScopeSignal, ScopeStage};
+use gs_shell::scopes::{
     Counts, INVALID_FRAME, Kind, Menu, READ_FAILED, ScopesView, raster, reading,
 };
 use std::{
@@ -66,8 +66,8 @@ pub const CAMERA_LOGS: [CameraLog; 7] = [
 /// The video or image asset a layer shows.
 pub(crate) fn layer_asset(p: &Published, layer: &str) -> Option<String> {
     let root = p.snapshot.root()?;
-    let at = pm_kernel::model::find_layer(root, layer)?;
-    let node = pm_kernel::model::layer_at(root, &at)?;
+    let at = gs_kernel::model::find_layer(root, layer)?;
+    let node = gs_kernel::model::layer_at(root, &at)?;
     let value = node.get("d")?.get("asset")?.to_value();
     value.as_str().map(str::to_owned)
 }
@@ -94,12 +94,12 @@ pub(crate) fn edit_asset_interpretation(
         .get("assets")
         .and_then(|assets| assets.get(&asset_id))
         .and_then(|asset| asset.get("interpret"))
-        .map(pm_model::Node::to_value);
+        .map(gs_model::Node::to_value);
     let mut interpret = saved
         .and_then(|value| value.as_object().cloned())
         .unwrap_or_else(Map::new);
     edit(&mut interpret);
-    Ok(pm_kernel::MediaCommand::SetInterpretation {
+    Ok(gs_kernel::MediaCommand::SetInterpretation {
         asset_id,
         interpret: (!interpret.is_empty()).then_some(Value::Object(interpret)),
     }
@@ -144,8 +144,8 @@ fn open_lut_effect(
     missing: &std::collections::BTreeSet<String>,
 ) -> Option<String> {
     let root = p.snapshot.root()?;
-    let at = pm_kernel::model::find_layer(root, layer)?;
-    let effects = pm_kernel::model::layer_at(root, &at)?.get("fx")?.to_value();
+    let at = gs_kernel::model::find_layer(root, layer)?;
+    let effects = gs_kernel::model::layer_at(root, &at)?.get("fx")?.to_value();
     effects.as_array()?.iter().find_map(|effect| {
         let id = effect.get("id")?.as_str()?;
         let asset = effect
@@ -205,7 +205,7 @@ pub fn lut_commands(
     path: &Path,
     missing: &std::collections::BTreeSet<String>,
 ) -> Result<Vec<Command>, String> {
-    use pm_kernel::commands::effects::{
+    use gs_kernel::commands::effects::{
         AddEffect, EffectCommand, EffectPatch, saved_builtin_definition,
     };
     let mut input = Map::new();
@@ -225,7 +225,7 @@ pub fn lut_commands(
         },
         None => EffectCommand::Add(Box::new(AddEffect {
             layer_id: layer.to_owned(),
-            effect_id: pm_kernel::new_id("f"),
+            effect_id: gs_kernel::new_id("f"),
             definition: saved_builtin_definition(
                 &p.snapshot.document,
                 "applyColorLut",
@@ -243,7 +243,7 @@ pub fn lut_commands(
         })),
     };
     Ok(vec![
-        pm_kernel::MediaCommand::AddAsset {
+        gs_kernel::MediaCommand::AddAsset {
             asset_id: asset_id.to_owned(),
             asset: lut_asset(name, path),
         }
@@ -255,8 +255,8 @@ pub fn lut_commands(
 /// The first Color Wheels on `layer`, by effect id.
 fn color_wheels(p: &Published, layer: &str) -> Option<String> {
     let root = p.snapshot.root()?;
-    let at = pm_kernel::model::find_layer(root, layer)?;
-    let effects = pm_kernel::model::layer_at(root, &at)?.get("fx")?.to_value();
+    let at = gs_kernel::model::find_layer(root, layer)?;
+    let effects = gs_kernel::model::layer_at(root, &at)?.get("fx")?.to_value();
     effects.as_array()?.iter().find_map(|effect| {
         (effect.get("type")?.as_str()? == "colorWheels")
             .then(|| effect.get("id")?.as_str().map(str::to_owned))
@@ -271,12 +271,12 @@ fn color_wheels(p: &Published, layer: &str) -> Option<String> {
 pub fn cdl_commands(
     p: &Published,
     layer: &str,
-    cdl: &pm_color::cdl::Cdl,
+    cdl: &gs_color::cdl::Cdl,
     time: f64,
 ) -> Result<Vec<Command>, String> {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
-    use pm_kernel::commands::properties::{KeyMode, SetProperty};
-    let values = pm_color::cdl::to_wheels(cdl)?;
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
+    use gs_kernel::commands::properties::{KeyMode, SetProperty};
+    let values = gs_color::cdl::to_wheels(cdl)?;
     Ok(match color_wheels(p, layer) {
         Some(effect) => values
             .into_iter()
@@ -284,7 +284,7 @@ pub fn cdl_commands(
                 let mut set =
                     SetProperty::new(layer, &format!("{effect}.{key}"), Value::from(value), time);
                 set.mode = KeyMode::Auto;
-                pm_kernel::PropertyCommand::Set(set).into()
+                gs_kernel::PropertyCommand::Set(set).into()
             })
             .collect(),
         None => {
@@ -295,7 +295,7 @@ pub fn cdl_commands(
             vec![
                 EffectCommand::Add(Box::new(AddEffect {
                     layer_id: layer.to_owned(),
-                    effect_id: pm_kernel::new_id("f"),
+                    effect_id: gs_kernel::new_id("f"),
                     definition: saved_builtin_definition(
                         &p.snapshot.document,
                         "colorWheels",
@@ -320,12 +320,12 @@ pub fn cdl_commands(
 /// Export CDL: the correction `layer`'s first Color Wheels grades with at
 /// `time` (keys and expressions evaluated as the renderer does), named after
 /// the layer.
-pub fn layer_cdl(p: &Published, layer: &str, time: f64) -> Result<pm_color::cdl::Cdl, String> {
+pub fn layer_cdl(p: &Published, layer: &str, time: f64) -> Result<gs_color::cdl::Cdl, String> {
     let effect =
         color_wheels(p, layer).ok_or("The layer has no Color Wheels to export as a CDL.")?;
     let root = p.snapshot.root().ok_or("No project is open.")?;
-    let at = pm_kernel::model::find_layer(root, layer).ok_or("The layer is gone.")?;
-    let node = pm_kernel::model::layer_at(root, &at).ok_or("The layer is gone.")?;
+    let at = gs_kernel::model::find_layer(root, layer).ok_or("The layer is gone.")?;
+    let node = gs_kernel::model::layer_at(root, &at).ok_or("The layer is gone.")?;
     let fx = node.get("fx").map(|f| f.to_value()).unwrap_or(Value::Null);
     let params = fx
         .as_array()
@@ -337,10 +337,10 @@ pub fn layer_cdl(p: &Published, layer: &str, time: f64) -> Result<pm_color::cdl:
         .cloned()
         .unwrap_or(Value::Null);
     let open = p.snapshot.open_comp().map(|c| c.as_str().to_owned());
-    let mut mirror = pm_kernel::QueryMirror::new(p);
+    let mut mirror = gs_kernel::QueryMirror::new(p);
     let queries = mirror.queries();
     let mut failed = None;
-    let mut cdl = pm_color::cdl::from_wheels(|key| {
+    let mut cdl = gs_color::cdl::from_wheels(|key| {
         let raw = params.get(key).cloned().unwrap_or(Value::Null);
         let animated = raw
             .get("kf")
@@ -390,14 +390,14 @@ pub(crate) fn retain_lut(profile: &Path, path: &Path) -> Result<PathBuf, String>
     let size = std::fs::metadata(path)
         .map_err(|e| unreadable(e.to_string()))?
         .len();
-    if size > pm_color::lut::MAX_FILE_BYTES {
+    if size > gs_color::lut::MAX_FILE_BYTES {
         return Err("This LUT is too large.".into());
     }
     let text = std::fs::read_to_string(path).map_err(|e| unreadable(e.to_string()))?;
-    pm_color::lut::CubeLut::parse_format(lut_format(&path.to_string_lossy()), &text)
+    gs_color::lut::CubeLut::parse_format(lut_format(&path.to_string_lossy()), &text)
         .and_then(|lut| lut.gpu())
         .map_err(|e| unreadable(e.to_string()))?;
-    let archive = pm_kernel::media_archive::Archive::open(profile).map_err(|e| e.to_string())?;
+    let archive = gs_kernel::media_archive::Archive::open(profile).map_err(|e| e.to_string())?;
     let original = archive
         .retain_path(path, "text/plain", &AtomicBool::new(false))
         .map_err(|e| e.to_string())?;
@@ -489,7 +489,7 @@ pub(crate) fn scope_summary(frame: &ScopeFrame) -> serde_json::Value {
     let pq = frame.config.signal == ScopeSignal::Pq;
     let nits = |bin: usize| {
         pq.then(|| {
-            (pm_color::tonemap::pq_eotf(bin as f64 / (levels - 1) as f64) * 10.).round() / 10.
+            (gs_color::tonemap::pq_eotf(bin as f64 / (levels - 1) as f64) * 10.).round() / 10.
         })
     };
     let histogram = |bins: &[u32]| {
@@ -670,7 +670,7 @@ impl Controller {
             let start = this.update(cx, |v, cx| match retained {
                 Ok(retained) => {
                     let p = v.published.clone()?;
-                    let asset_id = pm_kernel::new_id("lut");
+                    let asset_id = gs_kernel::new_id("lut");
                     let missing = v.offline_media();
                     match lut_commands(&p, &layer, &asset_id, &name, &retained, &missing) {
                         // The media refresh resolves the new asset's sourcePath.
@@ -729,7 +729,7 @@ impl Controller {
                 .background_spawn(async move {
                     let text = std::fs::read_to_string(&path)
                         .map_err(|e| format!("The CDL can’t be read: {e}."))?;
-                    pm_color::cdl::parse(&text)
+                    gs_color::cdl::parse(&text)
                 })
                 .await;
             let start = this.update(cx, |v, cx| {
@@ -805,7 +805,7 @@ impl Controller {
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
-                    let text = pm_color::cdl::write(&cdl, pm_color::cdl::Layout::of(&name));
+                    let text = gs_color::cdl::write(&cdl, gs_color::cdl::Layout::of(&name));
                     std::fs::write(&path, text)
                         .map_err(|e| format!("The CDL can’t be written: {e}."))
                 })
@@ -999,7 +999,7 @@ impl Controller {
     /// Returns whether the panel stopped showing.
     fn scope_result(
         &mut self,
-        result: pm_engine_service::ScopeResult,
+        result: gs_engine_service::ScopeResult,
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(view) = self.scopes.view.clone() else {
@@ -1060,8 +1060,8 @@ impl Controller {
             .published
             .as_ref()
             .and_then(|p| p.snapshot.root())
-            .map_or(pm_protocol::color::ProjectOutput::Sdr, |root| {
-                pm_kernel::model::project_output(root)
+            .map_or(gs_protocol::color::ProjectOutput::Sdr, |root| {
+                gs_kernel::model::project_output(root)
             });
         if output == self.project_output {
             return;
@@ -1073,9 +1073,9 @@ impl Controller {
 }
 
 /// The viewer's default view for a project's Output: what its delivery shows.
-pub fn default_view(output: pm_protocol::color::ProjectOutput) -> crate::viewer2::OutputMode {
+pub fn default_view(output: gs_protocol::color::ProjectOutput) -> crate::viewer2::OutputMode {
     use crate::viewer2::OutputMode;
-    use pm_protocol::color::ProjectOutput;
+    use gs_protocol::color::ProjectOutput;
     match output {
         ProjectOutput::Sdr => OutputMode::Sdr,
         ProjectOutput::Pq => OutputMode::Pq,
@@ -1085,8 +1085,8 @@ pub fn default_view(output: pm_protocol::color::ProjectOutput) -> crate::viewer2
 
 /// The view after the Output changes from `was` to `now`.
 fn next_view(
-    was: pm_protocol::color::ProjectOutput,
-    now: pm_protocol::color::ProjectOutput,
+    was: gs_protocol::color::ProjectOutput,
+    now: gs_protocol::color::ProjectOutput,
     view: crate::viewer2::OutputMode,
 ) -> crate::viewer2::OutputMode {
     if view == default_view(was) {

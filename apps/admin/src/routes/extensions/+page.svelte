@@ -4,7 +4,7 @@
   let { data } = $props();
 </script>
 
-<svelte:head><title>Extensions · Powermove Admin</title></svelte:head>
+<svelte:head><title>Extensions · goStudio Admin</title></svelte:head>
 
 <header class="heading">
   <h1>Extensions</h1>

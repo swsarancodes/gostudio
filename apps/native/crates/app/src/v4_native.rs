@@ -16,7 +16,7 @@ struct MenuState {
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind=MainThreadOnly]
-    #[name="PMV4MenuTarget"]
+    #[name="GSV4MenuTarget"]
     #[ivars=MenuState]
     struct MenuTarget;
     unsafe impl NSObjectProtocol for MenuTarget {}
@@ -91,7 +91,7 @@ pub fn menu_at(
     // chosen by label, or the menu closes and the agent gets its items.
     if let Some(ns_window) = view.window()
         && let Some(choice) =
-            pm_shell::agent_menu::claim(&pm_shell::agent_menu_windows(&ns_window), options)
+            gs_shell::agent_menu::claim(&gs_shell::agent_menu_windows(&ns_window), options)
     {
         // After the caller's update returns, as a chosen row arrives.
         cx.defer(move |cx| choose(choice, cx));
@@ -118,7 +118,7 @@ pub fn menu_at(
             let edge = |p: gpui::Pixels| f32::from(p) as f64;
             menu.setMinimumWidth(edge(control.size.width));
             // The system pull-down's distance from its control.
-            let gap = pm_shell::scale().space.xs as f64;
+            let gap = gs_shell::scale().space.xs as f64;
             // The menu's top, from the window's top.
             let top = match place {
                 Place::Above(_) => edge(control.top()) - gap - menu.size().height,
@@ -134,9 +134,9 @@ pub fn menu_at(
     };
     // Development builds: an on-screen review's menu (opened with
     // `review/pointer`, captured in the background) closes itself after
-    // `PM_REVIEW_MENU_SECONDS`, so it never stays up over the owner's screen.
+    // `GS_REVIEW_MENU_SECONDS`, so it never stays up over the owner's screen.
     #[cfg(debug_assertions)]
-    if let Some(seconds) = std::env::var("PM_REVIEW_MENU_SECONDS")
+    if let Some(seconds) = std::env::var("GS_REVIEW_MENU_SECONDS")
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
     {
@@ -242,8 +242,8 @@ fn append_menu(
             .get("id")
             .and_then(Value::as_str)
             .filter(|c| !c.is_empty())
-            .and_then(pm_shell::menu::chord_for)
-            .map(|chord| pm_shell::menu::accelerator(&chord))
+            .and_then(gs_shell::menu::chord_for)
+            .map(|chord| gs_shell::menu::accelerator(&chord))
         {
             item.setKeyEquivalent(&NSString::from_str(&key));
             item.setKeyEquivalentModifierMask(objc2_app_kit::NSEventModifierFlags(flags as _));
@@ -261,24 +261,24 @@ fn append_menu(
     }
 }
 /// The same winning providers and saved recents used by the Effects panel.
-pub fn effect_options(state: &pm_kernel::state::StateSnapshot) -> Vec<Value> {
+pub fn effect_options(state: &gs_kernel::state::StateSnapshot) -> Vec<Value> {
     use serde_json::json;
     use std::collections::{BTreeMap, BTreeSet};
     let mut providers = BTreeMap::new();
     for entry in state.registries.get("effects").into_iter().flatten() {
         providers.insert(entry.id.clone(), &entry.definition);
     }
-    let item = |id: &str, definition: &pm_model::Value| json!({"id":id,"label":definition.get("label").and_then(pm_model::Value::as_str).unwrap_or(id)});
+    let item = |id: &str, definition: &gs_model::Value| json!({"id":id,"label":definition.get("label").and_then(gs_model::Value::as_str).unwrap_or(id)});
     let mut result = Vec::new();
     let mut seen = BTreeSet::new();
     let recent = state
         .settings
         .get("ext.builtin.effects")
-        .and_then(|v| v.get("pm.fx.recent"))
-        .and_then(pm_model::Value::as_array)
+        .and_then(|v| v.get("gs.fx.recent"))
+        .and_then(gs_model::Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(pm_model::Value::as_str)
+        .filter_map(gs_model::Value::as_str)
         .filter(|id| seen.insert((*id).to_owned()))
         .filter_map(|id| providers.get(id).map(|definition| item(id, definition)))
         .take(8)
@@ -290,7 +290,7 @@ pub fn effect_options(state: &pm_kernel::state::StateSnapshot) -> Vec<Value> {
     for (id, definition) in providers {
         let group = definition
             .get("group")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             .unwrap_or("");
         groups
             .entry(group.into())
@@ -349,11 +349,11 @@ mod menu_tests {
     }
     #[test]
     fn effect_groups_use_the_winning_provider_and_only_retained_recent_ids() {
-        use pm_kernel::{
+        use gs_kernel::{
             Writer,
             state::{Registration, StateOp, StateTransaction},
         };
-        let mut state = pm_kernel::state::StateSnapshot::default();
+        let mut state = gs_kernel::state::StateSnapshot::default();
         for (token, id, label, group) in [
             ("first", "a", "Old", "Blur"),
             ("second", "a", "New", "Light"),
@@ -372,7 +372,7 @@ mod menu_tests {
                                 generation: 1,
                             },
                             id: id.into(),
-                            definition: pm_model::json::parse(
+                            definition: gs_model::json::parse(
                                 &json!({"label":label,"group":group}).to_string(),
                             )
                             .unwrap(),
@@ -384,7 +384,7 @@ mod menu_tests {
         }
         std::sync::Arc::make_mut(&mut state.settings).insert(
             "ext.builtin.effects".into(),
-            pm_model::json::parse(r#"{"pm.fx.recent":["missing","a","a","b"]}"#).unwrap(),
+            gs_model::json::parse(r#"{"gs.fx.recent":["missing","a","a","b"]}"#).unwrap(),
         );
         let options = effect_options(&state);
         assert_eq!(options[0]["label"], "Recent");

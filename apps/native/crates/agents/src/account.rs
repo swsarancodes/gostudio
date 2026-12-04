@@ -1,5 +1,5 @@
 //! Provider sign-in. Each runtime owns its credentials inside its isolated home;
-//! Powermove only starts its login and reads who is connected. Every process runs
+//! goStudio only starts its login and reads who is connected. Every process runs
 //! on an account worker, so reading a status never waits.
 use crate::{
     Provider,
@@ -143,8 +143,8 @@ pub type Opener = dyn Fn(&str) -> Result<(), String> + Send + Sync;
 pub fn open_in_browser(url: &str) -> Result<(), String> {
     // A development or lane build never opens the person's browser (a
     // provider's sign-in page included): it says what it would have opened.
-    if cfg!(debug_assertions) || std::env::var_os("PM_NATIVE_NO_ORIGINAL").is_some() {
-        eprintln!("Powermove (development build) would open: {url}");
+    if cfg!(debug_assertions) || std::env::var_os("GS_NATIVE_NO_ORIGINAL").is_some() {
+        eprintln!("goStudio (development build) would open: {url}");
         return Ok(());
     }
     Command::new("/usr/bin/open")
@@ -163,8 +163,8 @@ pub struct Accounts {
     revision: AtomicU64,
     closed: AtomicBool,
     keys: Mutex<Keys>,
-    /// Aero on the Powermove account, and the refresh that last asked.
-    aero: Mutex<(crate::inference::Standing, u64)>,
+    /// goStudio Agent on the goStudio account, and the refresh that last asked.
+    goagent: Mutex<(crate::inference::Standing, u64)>,
 }
 /// API keys from Settings › Providers, for Claude Code and Codex.
 #[derive(Default)]
@@ -211,7 +211,7 @@ impl Accounts {
             revision: AtomicU64::new(1),
             closed: AtomicBool::new(false),
             keys: Mutex::default(),
-            aero: Mutex::default(),
+            goagent: Mutex::default(),
         })
     }
     pub fn revision(&self) -> u64 {
@@ -238,11 +238,11 @@ impl Accounts {
             .get(provider.name())
             .is_some_and(|s| s.finding_models)
     }
-    /// Reads who is signed in again (Try Again): for Aero, its plan, credits
+    /// Reads who is signed in again (Try Again): for goStudio Agent, its plan, credits
     /// and catalogue.
     pub fn refresh(self: &Arc<Self>, provider: Provider) {
-        if provider == Provider::Aero {
-            return self.refresh_aero();
+        if provider == Provider::GoAgent {
+            return self.refresh_goagent();
         }
         self.start(provider, Job::Refresh);
     }
@@ -327,29 +327,29 @@ impl Accounts {
             this.bump();
         });
     }
-    /// Where Aero stands: signed out, on Free, or its models and credits.
-    pub fn aero(&self) -> crate::inference::Standing {
-        self.aero.lock().unwrap().0.clone()
+    /// Where goStudio Agent stands: signed out, on Free, or its models and credits.
+    pub fn goagent(&self) -> crate::inference::Standing {
+        self.goagent.lock().unwrap().0.clone()
     }
-    /// Reads Aero's plan, credits and models from the Powermove account on a
+    /// Reads goStudio Agent's plan, credits and models from the goStudio account on a
     /// worker (the account changed, a turn spent credits). Switch off:
     /// nothing is read. The newest refresh's answer wins.
-    pub fn refresh_aero(self: &Arc<Self>) {
+    pub fn refresh_goagent(self: &Arc<Self>) {
         if !self.environment.providers() {
             return;
         }
         let asked = {
-            let mut aero = self.aero.lock().unwrap();
-            aero.1 += 1;
-            aero.1
+            let mut goagent = self.goagent.lock().unwrap();
+            goagent.1 += 1;
+            goagent.1
         };
         let this = self.clone();
         std::thread::spawn(move || {
             let standing = crate::inference::standing(&this.environment);
-            let mut aero = this.aero.lock().unwrap();
-            if aero.1 == asked && aero.0 != standing {
-                aero.0 = standing;
-                drop(aero);
+            let mut goagent = this.goagent.lock().unwrap();
+            if goagent.1 == asked && goagent.0 != standing {
+                goagent.0 = standing;
+                drop(goagent);
                 this.bump();
             }
         });
@@ -394,7 +394,7 @@ impl Accounts {
         }
         let this = self.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-agent-account".into())
+            .name("gs-agent-account".into())
             .spawn(move || {
                 let status = this.run(provider, job, &cancel);
                 let next = {
@@ -422,7 +422,7 @@ impl Accounts {
         let result = match provider {
             Provider::Chatgpt => self.chatgpt(job, cancel),
             Provider::Claude => self.claude(job, cancel, MODELS),
-            Provider::Compatible | Provider::Aero => Ok(Status::of(State::Disconnected, None)),
+            Provider::Compatible | Provider::GoAgent => Ok(Status::of(State::Disconnected, None)),
         };
         result.unwrap_or_else(|detail| Status::of(State::Unavailable, Some(detail)))
     }
@@ -547,7 +547,7 @@ impl Accounts {
         )?;
         peer.request(
             "initialize",
-            json!({"clientInfo":{"name":"powermove","title":"Powermove","version":self.environment.app_version},
+            json!({"clientInfo":{"name":"gostudio","title":"goStudio","version":self.environment.app_version},
                 "capabilities":{"experimentalApi":true}}),
             REQUEST,
         )?;
@@ -600,7 +600,7 @@ impl Accounts {
                 // A development build against the local fakes signs in on a
                 // loopback issuer; everything else only on OpenAI's own.
                 let fake = cfg!(debug_assertions)
-                    && self.environment.vars.get("PM_AGENT_FAKE_BROWSER").is_some_and(|v| v == "1")
+                    && self.environment.vars.get("GS_AGENT_FAKE_BROWSER").is_some_and(|v| v == "1")
                     && url.starts_with("http://127.0.0.1:");
                 let url = if fake { url.to_owned() } else { trusted_auth_url(url)? };
                 (self.open)(&url)?;
@@ -1150,7 +1150,7 @@ impl Peer {
         let stdout = child.stdout.take().ok_or("Runtime stdout is unavailable")?;
         let (sender, lines) = mpsc::channel();
         std::thread::Builder::new()
-            .name("pm-agent-account-read".into())
+            .name("gs-agent-account-read".into())
             .spawn(move || {
                 for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                     if sender.send(line).is_err() {
@@ -1387,7 +1387,7 @@ mod tests {
         fn new() -> Self {
             use std::os::unix::fs::PermissionsExt;
 
-            let root = std::env::temp_dir().join(format!("pm-claude-{}", crate::runtime::unique()));
+            let root = std::env::temp_dir().join(format!("gs-claude-{}", crate::runtime::unique()));
             std::fs::create_dir(&root).unwrap();
             let binary = root.join("claude");
             std::fs::write(
@@ -1664,7 +1664,7 @@ for line in sys.stdin:
     #[test]
     fn a_sign_in_during_a_refresh_runs_after_it_and_a_missing_model_list_still_connects() {
         use std::os::unix::fs::PermissionsExt;
-        let root = std::env::temp_dir().join(format!("pm-account-slow-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("gs-account-slow-{}", std::process::id()));
         std::fs::create_dir_all(root.join("home")).unwrap();
         let codex = root.join("codex");
         std::fs::write(&codex, SLOW_CODEX).unwrap();
@@ -1709,7 +1709,7 @@ for line in sys.stdin:
     #[test]
     fn codex_keeps_its_own_file_login_and_never_reads_the_persons() {
         use std::os::unix::fs::PermissionsExt as _;
-        let root = std::env::temp_dir().join(format!("pm-account-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("gs-account-{}", std::process::id()));
         let shared = root.join("home/.codex");
         std::fs::create_dir_all(&shared).unwrap();
         std::fs::write(shared.join("auth.json"), "{}").unwrap();
@@ -1728,7 +1728,7 @@ for line in sys.stdin:
             std::fs::metadata(&home).unwrap().permissions().mode() & 0o777,
             0o700
         );
-        // The person's own login is never copied in: they sign in inside Powermove.
+        // The person's own login is never copied in: they sign in inside goStudio.
         assert!(!home.join("auth.json").exists());
         let config = std::fs::read_to_string(home.join("config.toml")).unwrap();
         assert!(config.contains("cli_auth_credentials_store = \"file\""));
@@ -1737,7 +1737,7 @@ for line in sys.stdin:
     #[test]
     fn refresh_without_bundled_runtime_reports_disconnected_ready_for_on_demand_download() {
         let root = std::env::temp_dir().join(format!(
-            "pm-account-missing-{}",
+            "gs-account-missing-{}",
             crate::runtime::unique()
         ));
         let accounts = Accounts::new(

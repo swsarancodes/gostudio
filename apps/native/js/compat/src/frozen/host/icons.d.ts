@@ -1,2 +1,2 @@
 import type { Data } from "../../types";
-export function installIcons(PM: Data, window: Data): void;
+export function installIcons(GS: Data, window: Data): void;

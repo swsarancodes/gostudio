@@ -2,15 +2,15 @@
 //! outcomes and onboarding. `Flow` is the whole state machine and owns no thread
 //! or window, so every path is tested on synthetic profiles. `drive` runs it.
 //!
-//! Decisions: the app shares `pm_first_launch::default_paths` with the coordinator;
+//! Decisions: the app shares `gs_first_launch::default_paths` with the coordinator;
 //! a clean outcome goes straight to the editor, because the normal path takes no
 //! click. The full-screen migration shows once, on the launch that imports. A
 //! later launch never waits on the original app and shows no window for it
-//! (`pm_first_launch::later` holds the rule); newer work there comes in only
+//! (`gs_first_launch::later` holds the rule); newer work there comes in only
 //! when the person asks, with its progress in this window.
 use crate::extension_transfer::Update;
 use anyhow::Result;
-use pm_first_launch::{
+use gs_first_launch::{
     Config, DeltaPrepared, Event, KeychainDenied, Launch, LowDisk, Outcome, ProfileRefused, Step,
     later, onboarding_completed,
     secrets::MacKeychain,
@@ -20,9 +20,9 @@ use pm_first_launch::{
         migration::{Failure, Gate, Model, Report, bytes},
     },
 };
-use pm_kernel::locks::{ElectronOwner, electron_owner};
-use pm_services::surface_backing::onboarding::{Choice as Chosen, Onboarding, Step as Onboard};
-use pm_shell::welcome::{
+use gs_kernel::locks::{ElectronOwner, electron_owner};
+use gs_services::surface_backing::onboarding::{Choice as Chosen, Onboarding, Step as Onboard};
+use gs_shell::welcome::{
     Button, Choice, Frame, Progress, Row, Severity, SignInStage, StepRow,
 };
 use std::{
@@ -49,7 +49,7 @@ pub struct Plan {
     pub onboard: bool,
     /// Where other apps (Handy, Hex) keep speech models, under the same home:
     /// the speech step offers their copies.
-    pub speech_places: Option<pm_transcribe::found::Places>,
+    pub speech_places: Option<gs_transcribe::found::Places>,
 }
 impl Plan {
     /// Migration keeps its isolated-profile rules. Original-app discovery also
@@ -64,17 +64,17 @@ impl Plan {
             .filter(|home| !home.is_empty())
             .map(|home| PathBuf::from(home).join(APPLICATION_SUPPORT));
         let isolated = profile.is_some();
-        let defaults = support.as_deref().map(pm_first_launch::default_paths);
+        let defaults = support.as_deref().map(gs_first_launch::default_paths);
         let profile = profile.or_else(|| defaults.as_ref().map(|c| c.native_profile.clone()))?;
-        // Powermove Preview never brings anything in from the original app:
-        // its library is a copy of Powermove's (`crate::preview`).
-        let preview = pm_first_launch::preview::identity().preview;
+        // goStudio Preview never brings anything in from the original app:
+        // its library is a copy of goStudio's (`crate::preview`).
+        let preview = gs_first_launch::preview::identity().preview;
         let original = Self::original_source(
             &profile,
             electron.clone(),
             defaults.as_ref(),
             preview
-                || std::env::var_os("PM_NATIVE_NO_ORIGINAL").as_deref()
+                || std::env::var_os("GS_NATIVE_NO_ORIGINAL").as_deref()
                     == Some(std::ffi::OsStr::new("1")),
         );
         let config = match (electron, isolated) {
@@ -88,24 +88,24 @@ impl Plan {
         };
         let launch = config
             .as_ref()
-            .map_or(Launch::Fresh, pm_first_launch::detect);
+            .map_or(Launch::Fresh, gs_first_launch::detect);
         // A development review may walk onboarding on an isolated profile.
         let review =
-            cfg!(debug_assertions) && std::env::var_os("PM_NATIVE_REVIEW_ONBOARDING").is_some();
+            cfg!(debug_assertions) && std::env::var_os("GS_NATIVE_REVIEW_ONBOARDING").is_some();
         // Until this app's own onboarding finishes (its marker, never the
         // original app's, which comes across with a copied library): a
         // copy, or a quit in the middle of the steps, still leads to them.
         // The hub cache variables count only for this process's own home,
         // which a development build never looks in (only a review's scratch
-        // home, `PM_NATIVE_REVIEW_SPEECH_HOME`).
+        // home, `GS_NATIVE_REVIEW_SPEECH_HOME`).
         let own = home.as_deref() == std::env::var_os("HOME").as_deref();
         let speech_home = match own && cfg!(debug_assertions) {
-            true => std::env::var_os("PM_NATIVE_REVIEW_SPEECH_HOME"),
+            true => std::env::var_os("GS_NATIVE_REVIEW_SPEECH_HOME"),
             false => home.clone(),
         };
         let real = own && !cfg!(debug_assertions);
         let speech_places = speech_home.and_then(|home| {
-            pm_transcribe::found::Places::with_env(|name| match name {
+            gs_transcribe::found::Places::with_env(|name| match name {
                 "HOME" => Some(home.clone()),
                 _ if real => std::env::var_os(name),
                 _ => None,
@@ -167,12 +167,12 @@ pub enum Message {
     Event(Event),
     /// A provider's sign-in changed: its line on the agent step, `None`
     /// for not connected.
-    Account(pm_agents::Provider, Option<String>),
-    /// Who is signed in to Powermove changed (name or email), `None` for
+    Account(gs_agents::Provider, Option<String>),
+    /// Who is signed in to goStudio changed (name or email), `None` for
     /// nobody: the account step shows it.
-    Powermove(Option<String>),
-    /// The account's billing changed: Aero's plan on the agent step.
-    AeroPlan(AeroPlan),
+    GoStudio(Option<String>),
+    /// The account's billing changed: goStudio Agent's plan on the agent step.
+    GoAgentPlan(GoAgentPlan),
     /// The account step's code went out, or why it didn't (the registry's
     /// error code: `network`, `api:rate_limited` …).
     CodeSent(Result<(), String>),
@@ -244,8 +244,8 @@ pub enum Effect {
     DeclineExtensions,
     /// Sign in to an agent's provider, as Settings › Providers does (the
     /// provider's own sign-in, in the browser).
-    Connect(pm_agents::Provider),
-    /// Checkout for Aero's plan (this id), in the browser.
+    Connect(gs_agents::Provider),
+    /// Checkout for goStudio Agent's plan (this id), in the browser.
     Subscribe(String),
     /// The account step: email a code to this address (the sign-in sheet's
     /// own request, `cloud::send_code`).
@@ -260,7 +260,7 @@ pub enum Effect {
     /// countdown).
     After(Duration, &'static str),
     /// The account step's Continue with Google: the registry's page in the
-    /// browser, finished by the `powermove://auth` return link (the sign-in
+    /// browser, finished by the `gostudio://auth` return link (the sign-in
     /// sheet's own, `cloud::sign_in_with_google`).
     Google,
     /// Back from the browser: a late return link finds nothing waiting
@@ -270,7 +270,7 @@ pub enum Effect {
     /// app's opener), and the click in `onboarding_step`.
     Invite {
         url: &'static str,
-        action: pm_telemetry::events::StepAction,
+        action: gs_telemetry::events::StepAction,
         ms_on_step: u64,
     },
     /// Bring in the recent work the person asked for, before the library opens.
@@ -292,18 +292,18 @@ impl From<crate::sign_in::Effect> for Effect {
 #[derive(Debug)]
 pub(crate) struct Choices {
     pub timeline: String,
-    /// The agent's provider: `aero` is Powermove's own harness.
+    /// The agent's provider: `goagent` is goStudio's own harness.
     pub agent: String,
     /// The person chose an agent on its step (else it follows the sign-ins).
     pub agent_picked: bool,
-    /// The Powermove account's plan: what Aero's row offers on Free.
-    pub aero: AeroPlan,
-    /// Maybe Later on Aero's plan card.
+    /// The goStudio account's plan: what goStudio Agent's row offers on Free.
+    pub goagent: GoAgentPlan,
+    /// Maybe Later on goStudio Agent's plan card.
     pub offer_later: bool,
     /// The speech models to download once the library is open, one after
     /// another in the order asked for; none unless the person asks.
     pub speech: Vec<String>,
-    /// Star Powermove on GitHub was clicked: kept as the `communityStarred`
+    /// Star goStudio on GitHub was clicked: kept as the `communityStarred`
     /// setting, so the app never asks for a star again.
     pub starred: bool,
     /// Speech models another app on this Mac has (id: the app), once a look
@@ -311,16 +311,16 @@ pub(crate) struct Choices {
     pub found:
         std::sync::Arc<std::sync::OnceLock<std::collections::BTreeMap<String, &'static str>>>,
 }
-/// Powermove's community, offered on onboarding's last step.
-pub(crate) const DISCORD_URL: &str = "https://discord.gg/5N7Pum4bEN";
-pub(crate) const GITHUB_URL: &str = "https://github.com/iterative-computer/powermove";
+/// goML's website, offered on onboarding's last step.
+pub(crate) const GOML_URL: &str = "https://goml.io";
+pub(crate) const GITHUB_URL: &str = "https://github.com/goml/gostudio";
 /// The setting a GitHub star click leaves (a later star ask reads it).
 pub(crate) const COMMUNITY_STARRED: &str = "communityStarred";
-/// Aero's plan as the account's billing has it: not read yet (or signed
+/// goStudio Agent's plan as the account's billing has it: not read yet (or signed
 /// out), Free with the plan the backend offers (its id, name and price), or
 /// on a plan.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) enum AeroPlan {
+pub(crate) enum GoAgentPlan {
     #[default]
     Unknown,
     Offer {
@@ -332,7 +332,7 @@ pub(crate) enum AeroPlan {
     },
     On(String),
 }
-impl AeroPlan {
+impl GoAgentPlan {
     /// From the account fact's billing (`cloud::fact`).
     pub(crate) fn from_fact(billing: &serde_json::Value) -> Self {
         if billing["state"] != "ready" {
@@ -353,7 +353,7 @@ impl AeroPlan {
                 id: id.to_owned(),
                 name: name.to_owned(),
                 price: format!("${}.{:02}", cents / 100, cents % 100),
-                credits: pm_agents::inference::grouped(plan["credits"].as_u64().unwrap_or(0)),
+                credits: gs_agents::inference::grouped(plan["credits"].as_u64().unwrap_or(0)),
             },
             _ => Self::Unknown,
         }
@@ -361,7 +361,7 @@ impl AeroPlan {
 }
 impl Choices {
     /// The agent the step shows chosen: the person's pick; else Codex or
-    /// Claude Code when a sign-in to it already exists; else Aero.
+    /// Claude Code when a sign-in to it already exists; else goStudio Agent.
     pub(crate) fn agent_for(
         &self,
         accounts: &std::collections::BTreeMap<String, String>,
@@ -372,7 +372,7 @@ impl Choices {
         ["chatgpt", "claude"]
             .into_iter()
             .find(|p| accounts.contains_key(*p))
-            .unwrap_or("aero")
+            .unwrap_or("goagent")
             .to_owned()
     }
 }
@@ -380,9 +380,9 @@ impl Default for Choices {
     fn default() -> Self {
         Self {
             timeline: "layers".into(),
-            agent: "aero".into(),
+            agent: "goagent".into(),
             agent_picked: false,
-            aero: AeroPlan::default(),
+            goagent: GoAgentPlan::default(),
             offer_later: false,
             // Nothing downloads unless the person asks.
             speech: vec![],
@@ -412,10 +412,10 @@ pub struct Flow {
     /// of its Connect button.
     accounts: std::collections::BTreeMap<String, String>,
     /// A development review shows one frame and does nothing else
-    /// (`PM_NATIVE_REVIEW_FRAME`).
+    /// (`GS_NATIVE_REVIEW_FRAME`).
     review: bool,
-    /// Who is signed in to Powermove (name or email), for the account step.
-    powermove: Option<String>,
+    /// Who is signed in to goStudio (name or email), for the account step.
+    gostudio: Option<String>,
     /// The account step's email, then the code sent to it.
     sign_in: SignInFlow,
     /// The library opened and the first run handed off into the app: no
@@ -441,9 +441,9 @@ impl Flow {
         {
             let found = choices.found.clone();
             let _ = std::thread::Builder::new()
-                .name("pm-onboarding-speech-find".into())
+                .name("gs-onboarding-speech-find".into())
                 .spawn(move || {
-                    let catalog = pm_transcribe::store::catalog();
+                    let catalog = gs_transcribe::store::catalog();
                     let _ = found.set(places.scan(&catalog, &Default::default()));
                 });
         }
@@ -454,8 +454,8 @@ impl Flow {
             accounts: Default::default(),
             review: false,
             // Development builds: the account step as if signed in, for
-            // review (`PM_NATIVE_REVIEW_ACCOUNT=<name or email>`).
-            powermove: std::env::var("PM_NATIVE_REVIEW_ACCOUNT")
+            // review (`GS_NATIVE_REVIEW_ACCOUNT=<name or email>`).
+            gostudio: std::env::var("GS_NATIVE_REVIEW_ACCOUNT")
                 .ok()
                 .filter(|v| cfg!(debug_assertions) && !v.is_empty()),
             sign_in: SignInFlow::default(),
@@ -476,10 +476,10 @@ impl Flow {
     /// Where the launch starts.
     pub fn start(&mut self) -> Vec<Effect> {
         // Development builds: one first-launch frame on its own, for review
-        // (`PM_NATIVE_REVIEW_FRAME=consent|ready|low-disk|original-running|
+        // (`GS_NATIVE_REVIEW_FRAME=consent|ready|low-disk|original-running|
         // original-elsewhere|denied|library-failed`); nothing runs.
         #[cfg(debug_assertions)]
-        if let Ok(name) = std::env::var("PM_NATIVE_REVIEW_FRAME")
+        if let Ok(name) = std::env::var("GS_NATIVE_REVIEW_FRAME")
             && self.show_for_review(&name)
         {
             return vec![];
@@ -510,7 +510,7 @@ impl Flow {
         // have yet: look first (nothing shows unless there's something to
         // offer). After Not Now, only Settings › Storage asks.
         let declined = |c: &Config| {
-            pm_first_launch::extension_transfer::declined(&c.native_profile).unwrap_or(false)
+            gs_first_launch::extension_transfer::declined(&c.native_profile).unwrap_or(false)
         };
         if crate::extension_transfer::eligible(self.plan.original.as_ref())
             .is_some_and(|c| !declined(&c))
@@ -535,7 +535,7 @@ impl Flow {
     /// numbers. False for a name it doesn't know.
     #[cfg(debug_assertions)]
     fn show_for_review(&mut self, name: &str) -> bool {
-        use pm_first_launch::surfaces::migration::Summary;
+        use gs_first_launch::surfaces::migration::Summary;
         let summary = |projects| Summary {
             projects,
             history_refusals: 0,
@@ -560,7 +560,7 @@ impl Flow {
             "original-elsewhere" => self.model.gate = Gate::WaitingUnknown,
             "library-failed" => {
                 self.entry = Entry::Failed {
-                    details: "The library is in use by another copy of Powermove.".into(),
+                    details: "The library is in use by another copy of goStudio.".into(),
                 }
             }
             _ => return false,
@@ -606,15 +606,15 @@ impl Flow {
     }
     pub fn message(&mut self, message: Message) -> Vec<Effect> {
         match message {
-            Message::Powermove(identity) => {
+            Message::GoStudio(identity) => {
                 // A review's pretend account stays as it is.
-                if !(cfg!(debug_assertions) && std::env::var_os("PM_NATIVE_REVIEW_ACCOUNT").is_some()) {
-                    self.powermove = identity;
+                if !(cfg!(debug_assertions) && std::env::var_os("GS_NATIVE_REVIEW_ACCOUNT").is_some()) {
+                    self.gostudio = identity;
                 }
                 vec![]
             }
-            Message::AeroPlan(plan) => {
-                self.choices.aero = plan;
+            Message::GoAgentPlan(plan) => {
+                self.choices.goagent = plan;
                 vec![]
             }
             Message::CodeSent(result) => self.code_sent(result),
@@ -830,7 +830,7 @@ impl Flow {
     /// The account step's own actions; `None` for the step's ordinary ones
     /// (Back from the email, Not now).
     fn sign_in_action(&mut self, id: &str) -> Option<Vec<Effect>> {
-        let signed_in = self.powermove.is_some() && !self.sign_in.switching;
+        let signed_in = self.gostudio.is_some() && !self.sign_in.switching;
         let s = &mut self.sign_in;
         let none = Some(vec![]);
         // The account step's own: who is signed in already, another
@@ -898,9 +898,9 @@ impl Flow {
     fn verified(&mut self, result: Result<String, String>) -> Vec<Effect> {
         let effects = self.sign_in.verified(result);
         if self.sign_in.stage == SignInStage::Done
-            && !(cfg!(debug_assertions) && std::env::var_os("PM_NATIVE_REVIEW_ACCOUNT").is_some())
+            && !(cfg!(debug_assertions) && std::env::var_os("GS_NATIVE_REVIEW_ACCOUNT").is_some())
         {
-            self.powermove = Some(self.sign_in.email.clone());
+            self.gostudio = Some(self.sign_in.email.clone());
         }
         effects.into_iter().map(Effect::from).collect()
     }
@@ -937,9 +937,9 @@ impl Flow {
         if onboarding.step == Onboard::Workspace
             && let Some(invite) = id.strip_prefix("choose:")
         {
-            use pm_telemetry::events::StepAction;
+            use gs_telemetry::events::StepAction;
             let (url, action) = match invite {
-                "discord" => (DISCORD_URL, StepAction::Discord),
+                "website" => (GOML_URL, StepAction::Website),
                 "github_star" => {
                     self.choices.starred = true;
                     (GITHUB_URL, StepAction::GithubStar)
@@ -970,12 +970,12 @@ impl Flow {
             }
             return vec![];
         }
-        // Aero's plan card: Checkout for its plan, or Maybe Later.
+        // goStudio Agent's plan card: Checkout for its plan, or Maybe Later.
         if onboarding.step == Onboard::Agent {
             match id {
                 "offer:get" => {
-                    if let AeroPlan::Offer { id, .. } = &self.choices.aero {
-                        self.choices.agent = "aero".into();
+                    if let GoAgentPlan::Offer { id, .. } = &self.choices.goagent {
+                        self.choices.agent = "goagent".into();
                         self.choices.agent_picked = true;
                         return vec![Effect::Subscribe(id.clone())];
                     }
@@ -993,16 +993,16 @@ impl Flow {
             match onboarding.step {
                 Onboard::Agent => {
                     let provider = match row {
-                        "claude" => pm_agents::Provider::Claude,
-                        "chatgpt" => pm_agents::Provider::Chatgpt,
-                        // Aero on Free: Checkout for the plan offered, in the
+                        "claude" => gs_agents::Provider::Claude,
+                        "chatgpt" => gs_agents::Provider::Chatgpt,
+                        // goStudio Agent on Free: Checkout for the plan offered, in the
                         // browser; it comes back here, on that plan.
-                        _ if let AeroPlan::Offer { id, .. } = &self.choices.aero => {
-                            self.choices.agent = "aero".into();
+                        _ if let GoAgentPlan::Offer { id, .. } = &self.choices.goagent => {
+                            self.choices.agent = "goagent".into();
                             self.choices.agent_picked = true;
                             return vec![Effect::Subscribe(id.clone())];
                         }
-                        // Aero's Connect is the Powermove account's sign-in.
+                        // goStudio Agent's Connect is the goStudio account's sign-in.
                         _ => {
                             let _ = onboarding.back();
                             return vec![];
@@ -1028,7 +1028,7 @@ impl Flow {
             "not_now" if onboarding.step == Onboard::Account => {
                 let _ = onboarding.advance();
             }
-            // The last step's Open Powermove finishes onboarding; the
+            // The last step's Open goStudio finishes onboarding; the
             // invitations above it are optional.
             "continue" if onboarding.step == Onboard::Workspace => {
                 return self.onboarding_action("fresh");
@@ -1053,7 +1053,7 @@ impl Flow {
                     "model": match agent.as_str() {
                         "claude" => "claude-opus",
                         "compatible" => "compatible",
-                        "aero" => "auto",
+                        "goagent" => "auto",
                         _ => "gpt-5",
                     },
                 });
@@ -1237,24 +1237,24 @@ impl Flow {
             onboarding.step,
             &self.choices,
             &self.accounts,
-            self.powermove.as_deref(),
+            self.gostudio.as_deref(),
             self.error.clone(),
         );
         if onboarding.step == Onboard::Account {
-            sign_in_frame(&self.sign_in, self.powermove.as_deref(), &mut frame);
+            sign_in_frame(&self.sign_in, self.gostudio.as_deref(), &mut frame);
         }
         frame
     }
 }
 /// The account step as its sign-in stands: the email, the code sent to it,
 /// or the check; or who is signed in already.
-fn sign_in_frame(s: &SignInFlow, powermove: Option<&str>, frame: &mut Frame) {
+fn sign_in_frame(s: &SignInFlow, gostudio: Option<&str>, frame: &mut Frame) {
     {
-        let signed_in = powermove.filter(|_| !s.switching);
+        let signed_in = gostudio.filter(|_| !s.switching);
         if s.stage == SignInStage::Email
             && let Some(identity) = signed_in
         {
-            frame.title = "Your Powermove account".into();
+            frame.title = "Your goStudio account".into();
             frame.line = format!("Signed in as {identity}.");
             frame.buttons = vec![
                 Button::new("continue", "Continue"),
@@ -1317,8 +1317,8 @@ impl Flow {
             }
             (Entry::Entering, None) => Frame {
                 surface: "N003".into(),
-                title: pm_first_launch::surfaces::migration::LIBRARY_READY.into(),
-                status: Some("Opening Powermove…".into()),
+                title: gs_first_launch::surfaces::migration::LIBRARY_READY.into(),
+                status: Some("Opening goStudio…".into()),
                 spinner: true,
                 preview: Some("home".into()),
                 ..Frame::default()
@@ -1337,7 +1337,7 @@ pub(crate) fn step_frame(
     step: Onboard,
     choices: &Choices,
     accounts: &std::collections::BTreeMap<String, String>,
-    powermove: Option<&str>,
+    gostudio: Option<&str>,
     error: Option<String>,
 ) -> Frame {
     let row = |id: &str, label: &str, detail: &str| Choice {
@@ -1378,10 +1378,10 @@ pub(crate) fn step_frame(
             chosen: Some(choices.timeline.clone()),
             ..Frame::default()
         }),
-        // The Powermove account, before the agents' own sign-ins: create one
+        // The goStudio account, before the agents' own sign-ins: create one
         // or log in (the app's one sign-in, as Home and Settings open it), or
         // carry on without one (no network, or later from Settings).
-        // The Powermove account, before the agents' own sign-ins: an email,
+        // The goStudio account, before the agents' own sign-ins: an email,
         // then the code sent to it, in the window (`sign_in_frame`); or
         // carry on without one (no network, or later from Settings).
         Onboard::Account => {
@@ -1393,7 +1393,7 @@ pub(crate) fn step_frame(
                 preview: Some("home".into()),
                 ..Frame::default()
             };
-            sign_in_frame(&SignInFlow::default(), powermove, &mut frame);
+            sign_in_frame(&SignInFlow::default(), gostudio, &mut frame);
             frame
         }
         Onboard::Agent => continuing(Frame {
@@ -1405,31 +1405,31 @@ pub(crate) fn step_frame(
             choices: vec![
                 // The tag stands in for the detail: one short line under the
                 // name, clear of the row's Connect.
-                // Aero runs on the Powermove account: signed in, its name;
+                // goStudio Agent runs on the goStudio account: signed in, its name;
                 // signed out, Connect leads back to the account step.
                 // Signed in on Free: its plan to buy, right here; on a plan,
                 // the plan's name.
-                match (&choices.aero, powermove) {
-                    (AeroPlan::Offer { .. }, Some(_)) => Choice {
+                match (&choices.goagent, gostudio) {
+                    (GoAgentPlan::Offer { .. }, Some(_)) => Choice {
                         badge: Some("Recommended".into()),
-                        detail: Some("Runs on Powermove's inference.".into()),
+                        detail: Some("Runs on goStudio's inference.".into()),
                         pill: None,
                         status: None,
-                        ..agent("aero", "Aero", "", "powermove", "chatgpt")
+                        ..agent("goagent", "goStudio Agent", "", "gostudio", "chatgpt")
                     },
-                    (AeroPlan::On(plan), Some(_)) => Choice {
+                    (GoAgentPlan::On(plan), Some(_)) => Choice {
                         badge: Some("Recommended".into()),
-                        detail: Some("Runs on Powermove's inference.".into()),
+                        detail: Some("Runs on goStudio's inference.".into()),
                         pill: None,
                         status: Some(plan.clone()),
-                        ..agent("aero", "Aero", "", "powermove", "chatgpt")
+                        ..agent("goagent", "goStudio Agent", "", "gostudio", "chatgpt")
                     },
                     _ => Choice {
                         badge: Some("Recommended".into()),
                         detail: None,
-                        pill: powermove.is_none().then(|| "Connect".into()),
-                        status: powermove.map(str::to_owned),
-                        ..agent("aero", "Aero", "", "powermove", "chatgpt")
+                        pill: gostudio.is_none().then(|| "Connect".into()),
+                        status: gostudio.map(str::to_owned),
+                        ..agent("goagent", "goStudio Agent", "", "gostudio", "chatgpt")
                     },
                 },
                 agent(
@@ -1442,25 +1442,25 @@ pub(crate) fn step_frame(
                 agent("chatgpt", "Codex", "With your ChatGPT account.", "provider.chatgpt", "chatgpt"),
             ],
             chosen: Some(choices.agent_for(accounts)),
-            // Aero chosen on Free: its plan's card, to buy here.
-            offer: match (&choices.aero, powermove) {
+            // goStudio Agent chosen on Free: its plan's card, to buy here.
+            offer: match (&choices.goagent, gostudio) {
                 (
-                    AeroPlan::Offer {
+                    GoAgentPlan::Offer {
                         name,
                         price,
                         credits,
                         ..
                     },
                     Some(_),
-                ) if !choices.offer_later && choices.agent_for(accounts) == "aero" => {
-                    Some(pm_shell::welcome::Offer {
+                ) if !choices.offer_later && choices.agent_for(accounts) == "goagent" => {
+                    Some(gs_shell::welcome::Offer {
                         name: name.clone(),
                         price: price.clone(),
                         period: "per month".into(),
                         note: "Your editing agent, with inference included.".into(),
                         features: vec![(
                             format!("{credits} credits a month"),
-                            "Inference for Aero, run by Powermove".into(),
+                            "Inference for goStudio Agent, run by goStudio".into(),
                         )],
                         action: format!("Get {name}"),
                     })
@@ -1477,16 +1477,16 @@ pub(crate) fn step_frame(
             // as Settings › Speech words it (size, languages, captions). None
             // is preselected: nothing downloads unless asked. The word-timing
             // aligner follows the first model that lands, and the note says so.
-            let mut catalog = pm_transcribe::store::catalog();
+            let mut catalog = gs_transcribe::store::catalog();
             catalog.sort_by_key(|m| !m.recommended);
             // A model Handy or Hex already has offers that copy instead of
-            // its download (cloned and checked when Powermove opens).
+            // its download (cloned and checked when goStudio opens).
             let found = |id: &str| choices.found.get().and_then(|f| f.get(id)).copied();
             let rows: Vec<Choice> = catalog
                 .into_iter()
                 .map(|model| {
                     let queued = choices.speech.contains(&model.id);
-                    let mut facts = pm_builtins::speech::facts(&serde_json::json!({
+                    let mut facts = gs_builtins::speech::facts(&serde_json::json!({
                         "size": model.size(),
                         "languages": model.languages,
                         "languageCodes": model.language_codes,
@@ -1513,12 +1513,12 @@ pub(crate) fn step_frame(
                 })
                 .collect();
             let aligner =
-                pm_transcribe::store::format_bytes(pm_transcribe::store::aligner().size());
+                gs_transcribe::store::format_bytes(gs_transcribe::store::aligner().size());
             let note = (!choices.speech.is_empty()).then(|| {
                 if choices.speech.iter().all(|id| found(id).is_some()) {
-                    format!("Ready when Powermove opens. The Word Timing Aligner ({aligner}) downloads after it.")
+                    format!("Ready when goStudio opens. The Word Timing Aligner ({aligner}) downloads after it.")
                 } else {
-                    format!("Downloads start when Powermove opens, one at a time, then the Word Timing Aligner ({aligner}).")
+                    format!("Downloads start when goStudio opens, one at a time, then the Word Timing Aligner ({aligner}).")
                 }
             });
             continuing(Frame {
@@ -1536,17 +1536,17 @@ pub(crate) fn step_frame(
             })
         }
         // The last step (where the After Effects workspace import was, now
-        // scrapped): done, Powermove's community on offer, then the app.
-        // Open Powermove is the skip: both tiles are optional.
+        // scrapped): done, goStudio's community on offer, then the app.
+        // Open goStudio is the skip: both tiles are optional.
         Onboard::Workspace => Frame {
             surface: "S110".into(),
             back: Some("Back to Speech to Text".into()),
             title: "You’re all set".into(),
             outline: Some(steps_outline(Some(4))),
-            line: "Powermove is free and open source.".into(),
+            line: "goStudio is free and open source.".into(),
             // Two tiles, the whole tile the button: the mark and one label.
             choices: [
-                ("discord", "Join the Discord", "brand.discord"),
+                ("website", "Visit goML", "link"),
                 ("github_star", "Star on GitHub", "brand.github"),
             ]
             .map(|(id, label, mark)| Choice {
@@ -1559,16 +1559,16 @@ pub(crate) fn step_frame(
             chosen: None,
             tiles: true,
             preview: Some("welcome".into()),
-            buttons: vec![Button::new("continue", "Open Powermove")],
+            buttons: vec![Button::new("continue", "Open goStudio")],
             default: Some("continue".into()),
             error,
             ..Frame::default()
         },
         Onboard::Starting | Onboard::Complete => Frame {
             surface: "S110".into(),
-            title: "Opening Powermove".into(),
+            title: "Opening goStudio".into(),
             outline: Some(steps_outline(Some(4))),
-            status: Some("Opening Powermove…".into()),
+            status: Some("Opening goStudio…".into()),
             spinner: true,
             ..Frame::default()
         },
@@ -1577,8 +1577,8 @@ pub(crate) fn step_frame(
 
 /// What an agent's row says in place of its Connect button, as Settings ›
 /// Providers says it: `None` while it is not connected.
-fn account_line(status: &pm_agents::account::Status) -> Option<String> {
-    use pm_agents::account::State;
+fn account_line(status: &gs_agents::account::Status) -> Option<String> {
+    use gs_agents::account::State;
     match status.state {
         State::Connected => Some(match status.email.as_ref().or(status.plan.as_ref()) {
             Some(who) => format!("Connected · {who}"),
@@ -1594,9 +1594,9 @@ fn account_line(status: &pm_agents::account::Status) -> Option<String> {
 
 /// Account lines for only the providers whose sign-in the agent step started.
 fn account_updates(
-    accounts: &pm_agents::account::Accounts,
-    requested: &[pm_agents::Provider],
-) -> Vec<(pm_agents::Provider, Option<String>)> {
+    accounts: &gs_agents::account::Accounts,
+    requested: &[gs_agents::Provider],
+) -> Vec<(gs_agents::Provider, Option<String>)> {
     requested
         .iter()
         .copied()
@@ -1605,15 +1605,15 @@ fn account_updates(
 }
 
 /// The first run's four steps, the one under way (`None`: the Welcome).
-fn steps_outline(current: Option<usize>) -> pm_shell::welcome::Outline {
-    pm_shell::welcome::Outline {
+fn steps_outline(current: Option<usize>) -> gs_shell::welcome::Outline {
+    gs_shell::welcome::Outline {
         steps: ["Timeline", "Account", "Agent", "Speech Model"]
             .map(str::to_owned)
             .to_vec(),
         // Each step's own line, shortened.
         notes: [
             "Work the way you already do.",
-            "Your Powermove account.",
+            "Your goStudio account.",
             "It builds what you ask for, in the editor.",
             "Captions and transcripts, on this Mac.",
         ]
@@ -1629,7 +1629,7 @@ pub(crate) fn welcome_frame() -> Frame {
     Frame {
         surface: "S107".into(),
         animate: true,
-        title: "Welcome to Powermove".into(),
+        title: "Welcome to goStudio".into(),
         line: "A few quick steps, then your editor.\nYou can change any of them later.".into(),
         outline: Some(steps_outline(None)),
         centred: true,
@@ -1645,11 +1645,11 @@ fn library_failed_frame(details: &str) -> Frame {
     Frame {
         surface: "N001".into(),
         title: "Your library couldn’t open".into(),
-        line: "Nothing was changed. If Powermove is open in another window or on another account, quit it, then try again.".into(),
+        line: "Nothing was changed. If goStudio is open in another window or on another account, quit it, then try again.".into(),
         details: Some(details.to_owned()),
         preview: Some("home".into()),
         buttons: vec![
-            Button::new("quit", "Quit Powermove").leading(),
+            Button::new("quit", "Quit goStudio").leading(),
             Button::new("try_again", "Try Again"),
         ],
         default: Some("try_again".into()),
@@ -1658,7 +1658,7 @@ fn library_failed_frame(details: &str) -> Frame {
 }
 /// The bring-in the person asked for, in the first launch's language.
 fn recent_frame(recent: &Recent) -> Frame {
-    let quit = Button::new("quit", "Quit Powermove").leading();
+    let quit = Button::new("quit", "Quit goStudio").leading();
     match recent {
         Recent::Running { step, progress } => {
             let doing = match step {
@@ -1685,7 +1685,7 @@ fn recent_frame(recent: &Recent) -> Frame {
         Recent::Waiting => Frame {
             surface: "N001".into(),
             title: "Quit the original app".into(),
-            line: "Powermove brings in your recent work once the original app is closed. The original app stays unchanged.".into(),
+            line: "goStudio brings in your recent work once the original app is closed. The original app stays unchanged.".into(),
             status: Some("Waiting for the original app to quit…".into()),
             spinner: true,
             buttons: vec![quit, Button::new("open_native", "Open Without It")],
@@ -1708,7 +1708,7 @@ fn recent_frame(recent: &Recent) -> Frame {
                 ),
             },
             details: Some(details.clone()),
-            buttons: vec![quit, Button::new("open_native", "Open Powermove")],
+            buttons: vec![quit, Button::new("open_native", "Open goStudio")],
             default: Some("open_native".into()),
             preview: Some("home".into()),
                 ..Frame::default()
@@ -1779,11 +1779,11 @@ fn spawn_run_with_keychain(
             Ok(())
         };
         let result = match run {
-            Run::Ordinary => pm_first_launch::run(&config, hook),
-            Run::SkipConsent => pm_first_launch::skip_secret_consent(&config, hook),
-            Run::Folders(choice) => pm_first_launch::run_with_folder_access(&config, choice, hook),
+            Run::Ordinary => gs_first_launch::run(&config, hook),
+            Run::SkipConsent => gs_first_launch::skip_secret_consent(&config, hook),
+            Run::Folders(choice) => gs_first_launch::run_with_folder_access(&config, choice, hook),
             // Each attempt owns a fresh backend after the person’s click.
-            Run::WithConsent => pm_first_launch::resume_with_secret_consent(
+            Run::WithConsent => gs_first_launch::resume_with_secret_consent(
                 &config,
                 &mut keychain.unwrap_or_else(MacKeychain::after_user_consent),
                 hook,
@@ -1791,12 +1791,12 @@ fn spawn_run_with_keychain(
         };
         let finished = match classify(result) {
             Finished::Outcome(outcome @ Outcome::Complete { .. }) => {
-                let report = pm_first_launch::report::load(&native).map_err(|e| format!("{e:#}"));
+                let report = gs_first_launch::report::load(&native).map_err(|e| format!("{e:#}"));
                 Finished::Ready(outcome, report)
             }
             finished => finished,
         };
-        // `PM_NATIVE_MAIN_TRACE`: how the copy ended, for unattended checks.
+        // `GS_NATIVE_MAIN_TRACE`: how the copy ended, for unattended checks.
         crate::diag::line(serde_json::json!({"migration": format!("{finished:?}")
             .chars()
             .take(300)
@@ -1824,14 +1824,14 @@ fn classify(result: Result<Outcome>) -> Finished {
     }
     if error.downcast_ref::<KeychainDenied>().is_some()
         || error
-            .downcast_ref::<pm_first_launch::secrets::KeychainError>()
+            .downcast_ref::<gs_first_launch::secrets::KeychainError>()
             .is_some()
     {
         // The underlying backend error carries only a status and safe copy.
-        eprintln!("PM_KEYCHAIN consent failed: {error:#}");
+        eprintln!("GS_KEYCHAIN consent failed: {error:#}");
         return Finished::Denied(
             error
-                .downcast_ref::<pm_first_launch::secrets::KeychainError>()
+                .downcast_ref::<gs_first_launch::secrets::KeychainError>()
                 .map_or(
                     "macOS couldn’t read the sign-in key. Try again, or continue and sign in here.",
                     |e| e.message(),
@@ -1873,7 +1873,7 @@ pub fn write_marker(profile: &Path, choices: &serde_json::Value) -> std::io::Res
     use std::{io::Write, os::unix::fs::OpenOptionsExt};
     let mut record = choices.clone();
     record["version"] = 1.into();
-    let marker = pm_first_launch::ONBOARDING_MARKER;
+    let marker = gs_first_launch::ONBOARDING_MARKER;
     let target = profile.join(marker);
     let temporary = profile.join(format!("{marker}.{}.tmp", std::process::id()));
     let mut file = std::fs::OpenOptions::new()
@@ -1906,10 +1906,10 @@ pub fn later_store(plan: &Plan, events: impl FnMut(Event) -> Result<()>) -> Resu
 /// One window, one flow. With nothing to show, a later launch merges and opens.
 pub fn gate(
     plan: Plan,
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     tools: crate::mcp::Tools,
     server: Server,
-) -> pm_shell::Gate {
+) -> gs_shell::Gate {
     Box::new(move |finish, cx| {
         let (tx, rx) = async_channel::unbounded();
         let driver = Driver {
@@ -1933,11 +1933,11 @@ pub fn gate(
         driver.begin(rx, cx);
     })
 }
-pub type Server = Arc<std::sync::Mutex<Option<pm_mcp::transport::LoopbackServer>>>;
+pub type Server = Arc<std::sync::Mutex<Option<gs_mcp::transport::LoopbackServer>>>;
 #[derive(Clone)]
 struct Library {
     plan: Plan,
-    kernel: pm_kernel::KernelHandle,
+    kernel: gs_kernel::KernelHandle,
     tools: crate::mcp::Tools,
     server: Server,
     /// A retry after a later step failed must not attach a second time.
@@ -1951,11 +1951,11 @@ struct Opened {
     /// The merge before the attach stopped.
     later_failed: bool,
 }
-const LATER_FAILED: &str = "Recent changes from the original app couldn’t be brought in. Powermove will try again next launch.";
+const LATER_FAILED: &str = "Recent changes from the original app couldn’t be brought in. goStudio will try again next launch.";
 #[derive(Clone)]
 struct Driver {
     library: Library,
-    finish: pm_shell::Finish,
+    finish: gs_shell::Finish,
     pause: Arc<AtomicBool>,
     /// The worker's live bytes and folder prompt, polled while it runs.
     activity: Arc<Activity>,
@@ -1965,17 +1965,17 @@ struct Driver {
     tx: async_channel::Sender<Message>,
     /// The agent step's sign-ins, made when a person first presses Connect
     /// (nothing reads an account before that).
-    accounts: Rc<RefCell<Option<Arc<pm_agents::account::Accounts>>>>,
+    accounts: Rc<RefCell<Option<Arc<gs_agents::account::Accounts>>>>,
     /// Providers the person asked to connect on the agent step. `Accounts::new`
     /// starts every slot in `State::Checking`, so only requested providers are
     /// published back to the step.
-    connecting: Arc<std::sync::Mutex<Vec<pm_agents::Provider>>>,
+    connecting: Arc<std::sync::Mutex<Vec<gs_agents::Provider>>>,
 }
 /// Where the first run shows: the stage on the launch that onboards (the
 /// film, then the steps on its card), else the Welcome window.
 #[derive(Clone)]
 enum GateWindow {
-    Welcome(gpui::WindowHandle<pm_shell::welcome_view::WelcomeView>),
+    Welcome(gpui::WindowHandle<gs_shell::welcome_view::WelcomeView>),
     Stage(crate::first_run_stage::StageWindow),
 }
 impl GateWindow {
@@ -1997,7 +1997,7 @@ pub fn play_sound(id: &str, _: &mut gpui::App) {
 }
 impl Driver {
     /// Settings › Providers' sign-in for `provider`, from the agent step.
-    fn connect(&self, provider: pm_agents::Provider) {
+    fn connect(&self, provider: gs_agents::Provider) {
         {
             let mut connecting = self.connecting.lock().unwrap();
             if !connecting.contains(&provider) {
@@ -2006,18 +2006,18 @@ impl Driver {
         }
         let mut slot = self.accounts.borrow_mut();
         let accounts = slot.get_or_insert_with(|| {
-            let environment = pm_agents::launch::Environment::current(
+            let environment = gs_agents::launch::Environment::current(
                 self.library.plan.profile.clone(),
-                pm_mcp::catalog::names(),
-                pm_mcp::catalog::composition_names(),
+                gs_mcp::catalog::names(),
+                gs_mcp::catalog::composition_names(),
             );
             let tx = self.tx.clone();
             let connecting = self.connecting.clone();
-            let accounts = Arc::new(std::sync::OnceLock::<std::sync::Weak<pm_agents::account::Accounts>>::new());
+            let accounts = Arc::new(std::sync::OnceLock::<std::sync::Weak<gs_agents::account::Accounts>>::new());
             let reader = accounts.clone();
-            let made = pm_agents::account::Accounts::new(
+            let made = gs_agents::account::Accounts::new(
                 environment,
-                Arc::new(pm_agents::account::open_in_browser),
+                Arc::new(gs_agents::account::open_in_browser),
                 Arc::new(move || {
                     let Some(accounts) = reader.get().and_then(std::sync::Weak::upgrade) else {
                         return;
@@ -2035,16 +2035,16 @@ impl Driver {
     }
     fn begin(self, rx: async_channel::Receiver<Message>, cx: &mut gpui::App) {
         let effects = self.flow.borrow_mut().start();
-        // The account step shows who is signed in to Powermove: the stored
+        // The account step shows who is signed in to goStudio: the stored
         // session, read off the main thread, and every change after it.
         if self.library.plan.onboard {
             crate::cloud::init(self.library.plan.profile.clone(), cx);
             let tx = self.tx.clone();
-            let _ = tx.try_send(Message::Powermove(crate::cloud::identity(cx)));
+            let _ = tx.try_send(Message::GoStudio(crate::cloud::identity(cx)));
             crate::cloud::on_change(cx, move |identity, cx| {
-                let _ = tx.try_send(Message::Powermove(identity));
+                let _ = tx.try_send(Message::GoStudio(identity));
                 let billing = crate::cloud::fact(cx)["billing"].clone();
-                let _ = tx.try_send(Message::AeroPlan(AeroPlan::from_fact(&billing)));
+                let _ = tx.try_send(Message::GoAgentPlan(GoAgentPlan::from_fact(&billing)));
             });
         }
         self.show(cx);
@@ -2104,7 +2104,7 @@ impl Driver {
                 })
                 .unwrap_or(false),
             None if visible => {
-                let on_action: pm_shell::welcome_view::OnAction = Rc::new({
+                let on_action: gs_shell::welcome_view::OnAction = Rc::new({
                     let driver = self.clone();
                     move |id, cx| driver.step(|flow| flow.action(id), cx)
                 });
@@ -2134,8 +2134,8 @@ impl Driver {
                 let opened = if staged {
                     Err(anyhow::anyhow!("staged"))
                 } else {
-                    pm_shell::welcome_view::open_welcome(
-                        pm_shell::tokens(),
+                    gs_shell::welcome_view::open_welcome(
+                        gs_shell::tokens(),
                         frame,
                         on_action.clone(),
                         cx,
@@ -2152,7 +2152,7 @@ impl Driver {
                         // names (`--review-onboarding begin,continue`), never
                         // the last one, which finishes and writes.
                         #[cfg(debug_assertions)]
-                        if let Ok(steps) = std::env::var("PM_NATIVE_REVIEW_ONBOARDING") {
+                        if let Ok(steps) = std::env::var("GS_NATIVE_REVIEW_ONBOARDING") {
                             let ids: Vec<String> = steps
                                 .split(',')
                                 .filter(|s| {
@@ -2409,7 +2409,7 @@ impl Driver {
 impl Library {
     fn open(&self, choices: Option<serde_json::Value>) -> Result<Opened> {
         if !self.attached.load(Ordering::Acquire) {
-            if let Err(error) = pm_mcp::transport::request_headless_handoff(
+            if let Err(error) = gs_mcp::transport::request_headless_handoff(
                 &self.plan.profile,
                 std::time::Duration::from_secs(5),
             ) {
@@ -2432,7 +2432,7 @@ impl Library {
         if self.server.lock().unwrap().is_none() {
             let tools = self.tools.clone();
             let server =
-                pm_mcp::transport::LoopbackServer::start_with(&self.plan.profile, move || {
+                gs_mcp::transport::LoopbackServer::start_with(&self.plan.profile, move || {
                     tools.connect()
                 })?;
             *self.server.lock().unwrap() = Some(server);
@@ -2443,8 +2443,8 @@ impl Library {
             if let Some(provider) = choices["agent"]["provider"].as_str() {
                 let _pending = self
                     .kernel
-                    .state_transaction(pm_kernel::state::StateTransaction {
-                        ops: vec![pm_kernel::state::StateOp::Setting {
+                    .state_transaction(gs_kernel::state::StateTransaction {
+                        ops: vec![gs_kernel::state::StateOp::Setting {
                             key: "agentProvider".into(),
                             value: Some(provider.into()),
                         }],
@@ -2456,11 +2456,11 @@ impl Library {
             if choices[COMMUNITY_STARRED] == true {
                 let _pending = self
                     .kernel
-                    .state_transaction(pm_kernel::state::StateTransaction {
+                    .state_transaction(gs_kernel::state::StateTransaction {
                         expected_revision: None,
-                        ops: vec![pm_kernel::state::StateOp::Setting {
+                        ops: vec![gs_kernel::state::StateOp::Setting {
                             key: COMMUNITY_STARRED.into(),
-                            value: Some(pm_model::Value::Bool(true)),
+                            value: Some(gs_model::Value::Bool(true)),
                         }],
                     });
             }
@@ -2493,7 +2493,7 @@ impl Library {
         };
         let (tx, rx) = async_channel::bounded(1);
         std::thread::spawn(move || {
-            let result = pm_first_launch::delta_media(&config, |_| Ok(()));
+            let result = gs_first_launch::delta_media(&config, |_| Ok(()));
             if let Err(error) = &result {
                 eprintln!("Bringing in new media stopped: {error:#}");
             }
@@ -2513,10 +2513,10 @@ impl Library {
     }
 }
 /// Attach the app's native library, requesting a clean handoff if a headless
-/// `--powermove-mcp` host currently holds `library.lock` (including a startup
+/// `--gostudio-mcp` host currently holds `library.lock` (including a startup
 /// race where a headless MCP host acquires the lock right before attach, or a
-/// legacy pre-handoff `--powermove-mcp` process left over from an older build).
-fn attach_with_handoff(kernel: &pm_kernel::KernelHandle, profile: &Path) -> Result<()> {
+/// legacy pre-handoff `--gostudio-mcp` process left over from an older build).
+fn attach_with_handoff(kernel: &gs_kernel::KernelHandle, profile: &Path) -> Result<()> {
     let retry_attach = |timeout: std::time::Duration| -> Result<()> {
         let deadline = std::time::Instant::now() + timeout;
         loop {
@@ -2534,19 +2534,19 @@ fn attach_with_handoff(kernel: &pm_kernel::KernelHandle, profile: &Path) -> Resu
         Err(first) => {
             let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
             loop {
-                match pm_mcp::transport::request_headless_handoff(
+                match gs_mcp::transport::request_headless_handoff(
                     profile,
                     std::time::Duration::from_secs(5),
                 ) {
-                    Ok(pm_mcp::transport::HandoffOutcome::HandedOff) => {
+                    Ok(gs_mcp::transport::HandoffOutcome::HandedOff) => {
                         return retry_attach(std::time::Duration::from_secs(1));
                     }
-                    Ok(pm_mcp::transport::HandoffOutcome::NoHeadlessHost) => {
+                    Ok(gs_mcp::transport::HandoffOutcome::NoHeadlessHost) => {
                         if let Ok(()) = crate::mcp::attach(kernel, profile) {
                             return Ok(());
                         }
                         if std::time::Instant::now() >= deadline {
-                            if pm_mcp::transport::stop_legacy_headless_lock_holder(
+                            if gs_mcp::transport::stop_legacy_headless_lock_holder(
                                 profile,
                                 std::time::Duration::from_secs(2),
                             )
@@ -2568,12 +2568,12 @@ fn attach_with_handoff(kernel: &pm_kernel::KernelHandle, profile: &Path) -> Resu
     }
 }
 /// One of the last step's invitations: its link through the app's opener
-/// (a development or lane build logs it to `PM_FAKE_URL_LOG` instead), and
+/// (a development or lane build logs it to `GS_FAKE_URL_LOG` instead), and
 /// the click as that step's `onboarding_step`.
-pub(crate) fn open_invite(url: &str, action: pm_telemetry::events::StepAction, ms_on_step: u64) {
+pub(crate) fn open_invite(url: &str, action: gs_telemetry::events::StepAction, ms_on_step: u64) {
     crate::platform::open_url(url);
-    pm_telemetry::capture(pm_telemetry::Event::OnboardingStep(
-        pm_telemetry::events::OnboardingStep {
+    gs_telemetry::capture(gs_telemetry::Event::OnboardingStep(
+        gs_telemetry::events::OnboardingStep {
             step: "all_set",
             action,
             ms_on_step,
@@ -2648,19 +2648,19 @@ mod tests;
 mod step_frame_tests {
     use super::*;
 
-    /// The agent rows (Aero, Claude Code, Codex) offer Connect until a
-    /// sign-in answers; Aero's row follows the Powermove account.
+    /// The agent rows (goStudio Agent, Claude Code, Codex) offer Connect until a
+    /// sign-in answers; goStudio Agent's row follows the goStudio account.
     #[test]
     fn agent_rows_connect_and_show_a_sign_in() {
         let choices = Choices::default();
         let none = Default::default();
         let frame = step_frame(Onboard::Agent, &choices, &none, None, None);
         let ids: Vec<_> = frame.choices.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(ids, ["aero", "claude", "chatgpt"]);
-        assert_eq!(frame.choices[0].label, "Aero");
-        assert_eq!(frame.chosen.as_deref(), Some("aero"));
+        assert_eq!(ids, ["goagent", "claude", "chatgpt"]);
+        assert_eq!(frame.choices[0].label, "goStudio Agent");
+        assert_eq!(frame.chosen.as_deref(), Some("goagent"));
         assert!(frame.choices.iter().all(|c| c.pill.as_deref() == Some("Connect") && c.status.is_none()));
-        // A ChatGPT sign-in is Codex's only; the Powermove account is Aero's.
+        // A ChatGPT sign-in is Codex's only; the goStudio account is goStudio Agent's.
         let signed = std::collections::BTreeMap::from([("chatgpt".to_owned(), "Connected · a@b.c".to_owned())]);
         let frame = step_frame(Onboard::Agent, &choices, &signed, Some("ana@example.com"), None);
         for (choice, connected) in frame.choices.iter().zip([true, false, true]) {
@@ -2675,29 +2675,29 @@ mod step_frame_tests {
     #[test]
     fn connecting_one_agent_leaves_the_other_provider_untouched() {
         let dir = std::env::temp_dir().join(format!(
-            "pm-first-run-accounts-{}",
+            "gs-first-run-accounts-{}",
             std::process::id()
         ));
-        let environment = pm_agents::launch::Environment::current(dir, vec![], vec![]);
-        let accounts = pm_agents::account::Accounts::new(
+        let environment = gs_agents::launch::Environment::current(dir, vec![], vec![]);
+        let accounts = gs_agents::account::Accounts::new(
             environment,
             Arc::new(|_| Ok(())),
             Arc::new(|| {}),
         );
         // Fresh `Accounts::new` starts both slots in `State::Checking`.
         assert_eq!(
-            account_updates(&accounts, &[pm_agents::Provider::Chatgpt]),
-            vec![(pm_agents::Provider::Chatgpt, Some("Checking…".into()))]
+            account_updates(&accounts, &[gs_agents::Provider::Chatgpt]),
+            vec![(gs_agents::Provider::Chatgpt, Some("Checking…".into()))]
         );
         assert_eq!(
-            account_updates(&accounts, &[pm_agents::Provider::Claude]),
-            vec![(pm_agents::Provider::Claude, Some("Checking…".into()))]
+            account_updates(&accounts, &[gs_agents::Provider::Claude]),
+            vec![(gs_agents::Provider::Claude, Some("Checking…".into()))]
         );
         // Apply only the ChatGPT update into the onboarding flow: Claude keeps Connect.
         let mut flow = Flow::new(Plan {
             config: None,
             original: None,
-            profile: PathBuf::from("/tmp/pm-unused"),
+            profile: PathBuf::from("/tmp/gs-unused"),
             launch: Launch::Fresh,
             onboard: true,
             speech_places: None,
@@ -2706,7 +2706,7 @@ mod step_frame_tests {
         for action in ["begin", "continue", "not_now"] {
             flow.action(action);
         }
-        for (provider, line) in account_updates(&accounts, &[pm_agents::Provider::Chatgpt]) {
+        for (provider, line) in account_updates(&accounts, &[gs_agents::Provider::Chatgpt]) {
             flow.message(Message::Account(provider, line));
         }
         let frame = flow.frame();
@@ -2718,7 +2718,7 @@ mod step_frame_tests {
         assert_eq!(claude.pill.as_deref(), Some("Connect"));
     }
 
-    fn frame_offer(choices: &Choices) -> Option<pm_shell::welcome::Offer> {
+    fn frame_offer(choices: &Choices) -> Option<gs_shell::welcome::Offer> {
         step_frame(
             Onboard::Agent,
             choices,
@@ -2728,12 +2728,12 @@ mod step_frame_tests {
         )
         .offer
     }
-    /// Aero leads; it is chosen unless a Codex or Claude Code sign-in
+    /// goStudio Agent leads; it is chosen unless a Codex or Claude Code sign-in
     /// already exists (then that one), and the person's own pick wins. On
     /// Free its row offers the plan the backend lists, with its price; on a
     /// plan it names the plan.
     #[test]
-    fn aero_leads_offers_its_plan_on_free_and_follows_existing_sign_ins() {
+    fn goagent_leads_offers_its_plan_on_free_and_follows_existing_sign_ins() {
         let mut choices = Choices::default();
         let codex =
             std::collections::BTreeMap::from([("chatgpt".to_owned(), "Connected".to_owned())]);
@@ -2744,12 +2744,12 @@ mod step_frame_tests {
             Some("ana@example.com"),
             None,
         );
-        assert_eq!(frame.choices[0].id, "aero");
+        assert_eq!(frame.choices[0].id, "goagent");
         assert_eq!(frame.chosen.as_deref(), Some("chatgpt"));
         choices.agent_picked = true;
-        assert_eq!(choices.agent_for(&codex), "aero");
-        choices.aero = AeroPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":false,
-            "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]}));
+        assert_eq!(choices.agent_for(&codex), "goagent");
+        choices.goagent = GoAgentPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":false,
+            "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]}));
         let frame = step_frame(
             Onboard::Agent,
             &choices,
@@ -2757,14 +2757,14 @@ mod step_frame_tests {
             Some("ana@example.com"),
             None,
         );
-        // Aero chosen (no other sign-in): its plan's card, to buy here.
+        // goStudio Agent chosen (no other sign-in): its plan's card, to buy here.
         choices.agent_picked = false;
         let offer = frame_offer(&choices);
         assert_eq!(
             offer
                 .as_ref()
                 .map(|o| (o.name.as_str(), o.price.as_str(), o.action.as_str())),
-            Some(("Aerolite", "$9.99", "Get Aerolite"))
+            Some(("goStudio Agent Lite", "$9.99", "Get goStudio Agent Lite"))
         );
         assert_eq!(offer.unwrap().features[0].0, "1,000 credits a month");
         assert_eq!(frame.choices[0].pill, None);
@@ -2788,8 +2788,8 @@ mod step_frame_tests {
         // Signed out: Connect, whatever the plans.
         let frame = step_frame(Onboard::Agent, &choices, &Default::default(), None, None);
         assert_eq!(frame.choices[0].pill.as_deref(), Some("Connect"));
-        choices.aero = AeroPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":true,
-            "plan":{"id":"aerolite","name":"Aerolite"}}));
+        choices.goagent = GoAgentPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":true,
+            "plan":{"id":"goagentlite","name":"goStudio Agent Lite"}}));
         let frame = step_frame(
             Onboard::Agent,
             &choices,
@@ -2798,11 +2798,11 @@ mod step_frame_tests {
             None,
         );
         assert_eq!(frame.choices[0].pill, None);
-        assert_eq!(frame.choices[0].status.as_deref(), Some("Aerolite"));
+        assert_eq!(frame.choices[0].status.as_deref(), Some("goStudio Agent Lite"));
         // Buying here moves nothing: the row keeps its detail line.
         assert_eq!(
             frame.choices[0].detail.as_deref(),
-            Some("Runs on Powermove's inference.")
+            Some("Runs on goStudio's inference.")
         );
     }
 
@@ -2811,7 +2811,7 @@ mod step_frame_tests {
     /// shows; nothing downloads unless asked.
     #[test]
     fn the_speech_step_lists_every_catalogue_model() {
-        let mut catalog = pm_transcribe::store::catalog();
+        let mut catalog = gs_transcribe::store::catalog();
         assert!(catalog.len() >= 7, "{}", catalog.len());
         // The recommended ones lead, in the catalogue's order.
         catalog.sort_by_key(|m| !m.recommended);
@@ -2832,7 +2832,7 @@ mod step_frame_tests {
             assert!(row.status.is_none());
             let detail = row.detail.as_deref().unwrap();
             assert!(
-                detail.contains(&pm_transcribe::store::format_bytes(model.size())),
+                detail.contains(&gs_transcribe::store::format_bytes(model.size())),
                 "{detail}"
             );
             assert_eq!(
@@ -2887,14 +2887,14 @@ mod step_frame_tests {
         assert_eq!(
             frame.note.as_deref(),
             Some(
-                "Downloads start when Powermove opens, one at a time, then the Word Timing Aligner (378 MB)."
+                "Downloads start when goStudio opens, one at a time, then the Word Timing Aligner (378 MB)."
             )
         );
     }
 
     /// A model Handy already has offers its copy in place of the download:
     /// the pill says so, a press queues it like a download (the store clones
-    /// and checks it when Powermove opens), and nothing waits on the network.
+    /// and checks it when goStudio opens), and nothing waits on the network.
     #[test]
     fn the_speech_step_offers_another_apps_copy() {
         let mut choices = Choices::default();
@@ -2921,7 +2921,7 @@ mod step_frame_tests {
         assert_eq!(
             frame.note.as_deref(),
             Some(
-                "Ready when Powermove opens. The Word Timing Aligner (378 MB) downloads after it."
+                "Ready when goStudio opens. The Word Timing Aligner (378 MB) downloads after it."
             )
         );
         choices.speech.push("cohere-transcribe-03-2026".into());
@@ -2930,7 +2930,7 @@ mod step_frame_tests {
         assert_eq!(
             frame.note.as_deref(),
             Some(
-                "Downloads start when Powermove opens, one at a time, then the Word Timing Aligner (378 MB)."
+                "Downloads start when goStudio opens, one at a time, then the Word Timing Aligner (378 MB)."
             )
         );
     }
@@ -2945,7 +2945,7 @@ mod step_frame_tests {
             assert!(!title.ends_with('.'), "{title}");
             let words: Vec<_> = title.split(' ').skip(1).collect();
             assert!(
-                words.iter().all(|w| w.chars().next().is_some_and(char::is_lowercase) || *w == "Powermove"),
+                words.iter().all(|w| w.chars().next().is_some_and(char::is_lowercase) || *w == "goStudio"),
                 "{title}"
             );
         }

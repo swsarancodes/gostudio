@@ -271,7 +271,7 @@ impl MediaPanel {
             Input::CommitRename { id, value } => {
                 if self.renaming.as_ref() == Some(&id) {
                     self.renaming = None;
-                    let value = pm_model::json::js_trim(&value).to_owned();
+                    let value = gs_model::json::js_trim(&value).to_owned();
                     if !value.is_empty() && c.item_name(&id).is_some_and(|old| old != value) {
                         out.edit = Some(Edit::RenameItem { id, name: value });
                     }
@@ -925,7 +925,7 @@ impl MediaPanel {
                     return Err(Error::MissingItem);
                 }
                 out.edit = Some(Edit::CreateFolder {
-                    id: pm_kernel::new_id("f"),
+                    id: gs_kernel::new_id("f"),
                     name: "Untitled Folder".into(),
                     parent,
                 });
@@ -977,7 +977,7 @@ impl MediaPanel {
             DuplicateComposition(id) => {
                 out.edit = Some(Edit::DuplicateComposition {
                     id,
-                    new_id: pm_kernel::new_id("C"),
+                    new_id: gs_kernel::new_id("C"),
                 })
             }
             DeleteComposition(id) => out.edit = Some(Edit::DeleteComposition { id }),

@@ -18,18 +18,18 @@ const CHANNELS_3D = {
   "orientation.y": 0,
   "orientation.z": 0,
 };
-export function installModelFactories(PM: Data): void {
-  const uid = PM.uid;
+export function installModelFactories(GS: Data): void {
+  const uid = GS.uid;
 
   /** A property channel. v = static value, kf = sorted keyframes, expr = optional expression. */
   const P = (v: any, o: any = {}) => ({ v, kf: [], expr: null, ...o });
-  PM.P = P;
+  GS.P = P;
 
   const KF = (t: any, v: any, ease = "linear") => {
-    const { eo, ei } = PM.Ease.handles(ease);
+    const { eo, ei } = GS.Ease.handles(ease);
     return { t, v, eo, ei, hold: false, i: uid("k") };
   };
-  PM.KF = KF;
+  GS.KF = KF;
 
   const CH = {
     ...Object.fromEntries(
@@ -100,8 +100,8 @@ export function installModelFactories(PM: Data): void {
     ["Opacity", ["opacity"], "opacity"],
     ["Skew", ["skew"], "skew"],
   ];
-  PM.CH = CH;
-  PM.PAIRS = PAIRS;
+  GS.CH = CH;
+  GS.PAIRS = PAIRS;
 
   const BLENDS = [
     "normal",
@@ -114,7 +114,7 @@ export function installModelFactories(PM: Data): void {
     "lighten",
     "darken",
   ];
-  PM.BLENDS = BLENDS;
+  GS.BLENDS = BLENDS;
 
   const TYPE_META: any = {
     solid: { icon: "grid", color: "#4C8DFF", label: "Solid" },
@@ -158,13 +158,13 @@ export function installModelFactories(PM: Data): void {
     precomp: { icon: "layers", color: "#3FCF8E", label: "Precomp" },
     captions: { icon: "captions", color: "#F2C14E", label: "Captions" },
   };
-  PM.TYPE_META = TYPE_META;
+  GS.TYPE_META = TYPE_META;
 
   /* Parametric layer masks (rect / ellipse) living in layer space, fully animatable.
    Geometry follows the layer transform; feather is a signed-distance falloff. */
-  PM.MASK_SHAPES = ["rect", "ellipse"];
-  PM.mkMask = (shape = "rect", comp: any) => {
-    comp = comp || PM.proj;
+  GS.MASK_SHAPES = ["rect", "ellipse"];
+  GS.mkMask = (shape = "rect", comp: any) => {
+    comp = comp || GS.proj;
     const s = Math.round(Math.min(comp.w, comp.h) * 0.5);
     return {
       id: uid("K"),
@@ -242,7 +242,7 @@ export function installModelFactories(PM: Data): void {
     },
     text: (L: any, c: any) => {
       L.d = {
-        text: "Powermove",
+        text: "goStudio",
         boxWidth: P(0),
         boxHeight: P(0),
         font: "SF Pro Display",
@@ -281,7 +281,7 @@ export function installModelFactories(PM: Data): void {
       L.p["position.y"].v = 0;
     },
     shader: (L: any, c: any) => {
-      L.d = { code: PM.SHADER_TEMPLATE, w: c.w, h: c.h, uniforms: {} };
+      L.d = { code: GS.SHADER_TEMPLATE, w: c.w, h: c.h, uniforms: {} };
       L.p["anchor.x"].v = 0;
       L.p["anchor.y"].v = 0;
     },
@@ -321,8 +321,8 @@ export function installModelFactories(PM: Data): void {
     },
   };
 
-  PM.mkLayer = (type: any, opts: any = {}, comp: any) => {
-    comp = comp || PM.proj;
+  GS.mkLayer = (type: any, opts: any = {}, comp: any) => {
+    comp = comp || GS.proj;
     const L = baseLayer(type, opts.name || TYPE_META[type].label, comp);
     DEFAULTS[type] && DEFAULTS[type](L, comp);
     if (opts.d) Object.assign(L.d, opts.d);
@@ -352,7 +352,7 @@ export function installModelFactories(PM: Data): void {
     return L;
   };
 
-  PM.normalizeFill = (value: any, fallback = "#000000") => {
+  GS.normalizeFill = (value: any, fallback = "#000000") => {
     const color = (v: any) =>
       typeof v === "string" && /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(v)
         ? v.toUpperCase()
@@ -369,7 +369,7 @@ export function installModelFactories(PM: Data): void {
             ? stop.id
             : `stop-${index + 1}`,
         color: color(stop?.color),
-        position: PM.clamp(Number(stop?.position) || 0, 0, 100),
+        position: GS.clamp(Number(stop?.position) || 0, 0, 100),
       }))
       .sort((a: any, b: any) => a.position - b.position);
     if (!stops.length)
@@ -380,10 +380,10 @@ export function installModelFactories(PM: Data): void {
       stops.push({ id: "stop-2", color: stops[0].color, position: 100 });
     if (["solid", "none"].includes(type))
       stops = [{ ...stops[0], position: 0 }];
-    return { type, angle: PM.clamp(Number(raw.angle) || 0, -180, 180), stops };
+    return { type, angle: GS.clamp(Number(raw.angle) || 0, -180, 180), stops };
   };
 
-  PM.mkProject = (o: any = {}) => ({
+  GS.mkProject = (o: any = {}) => ({
     id: uid("P"),
     colorDepth: normalizeColorDepth(o.colorDepth),
     name: o.name || "Untitled",
@@ -392,7 +392,7 @@ export function installModelFactories(PM: Data): void {
     fps: o.fps || 30,
     dur: o.dur || 10,
     bg: o.bg || "#000000",
-    backgroundFill: PM.normalizeFill(o.backgroundFill, o.bg || "#000000"),
+    backgroundFill: GS.normalizeFill(o.backgroundFill, o.bg || "#000000"),
     /* The composition open in the Timeline; the others live in `comps`. */
     compId: uid("C"),
     compName: o.compName || o.name || "Comp 1",
@@ -410,13 +410,13 @@ export function installModelFactories(PM: Data): void {
     created: Date.now(),
   });
 
-  PM.cloneLayer = (L: any) => {
+  GS.cloneLayer = (L: any) => {
     const c = JSON.parse(JSON.stringify(L));
     c.id = uid("L");
     c.name =
       L.name.replace(/ (\d+)$/, "") +
       " " +
-      (PM.proj.layers.filter((x: any) =>
+      (GS.proj.layers.filter((x: any) =>
         x.name.startsWith(L.name.replace(/ \d+$/, "")),
       ).length +
         1);
@@ -448,13 +448,13 @@ export function installModelFactories(PM: Data): void {
     return c;
   };
 
-  PM.serialize = () =>
+  GS.serialize = () =>
     JSON.stringify(
-      { v: PM.version, proj: PM.proj, ws: PM.WS && PM.WS.current },
+      { v: GS.version, proj: GS.proj, ws: GS.WS && GS.WS.current },
       null,
       1,
     );
-  PM.deserialize = (json: any) => {
+  GS.deserialize = (json: any) => {
     const o = typeof json === "string" ? JSON.parse(json) : json;
     return o.proj || o;
   };

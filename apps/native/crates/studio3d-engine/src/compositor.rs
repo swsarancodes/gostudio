@@ -4,8 +4,8 @@ use crate::{
     extract::{SceneRequest, SceneSource},
     service::{RenderedScene, StudioService, Tier},
 };
-use pm_render::scene3d::provider::{Backend, Source as RenderSource};
-pub use pm_render::scene3d::provider::{Counters, Settings};
+use gs_render::scene3d::provider::{Backend, Source as RenderSource};
+pub use gs_render::scene3d::provider::{Counters, Settings};
 use std::sync::Arc;
 
 pub trait Source: SceneSource {
@@ -17,14 +17,14 @@ pub trait Source: SceneSource {
     }
     fn prewarm_materials(
         &self,
-        _renderer: &mut pm_render::Renderer,
+        _renderer: &mut gs_render::Renderer,
         _request: &SceneRequest,
     ) -> Result<(), String> {
         Ok(())
     }
     fn prepare_materials(
         &self,
-        _renderer: &mut pm_render::Renderer,
+        _renderer: &mut gs_render::Renderer,
         _request: &SceneRequest,
         _tier: Tier,
     ) -> Result<bool, String> {
@@ -43,8 +43,8 @@ struct Pass {
     traces: u64,
     splats: Option<crate::splats::Rasterizer>,
     splat_cache: Option<(SceneRequest, Vec<crate::splats::Layer>)>,
-    failures: Vec<pm_render::LayerFailure>,
-    capture: Option<pm_render::Renderer>,
+    failures: Vec<gs_render::LayerFailure>,
+    capture: Option<gs_render::Renderer>,
     prepared_materials: Option<(SceneRequest, Tier)>,
 }
 impl Pass {
@@ -106,7 +106,7 @@ impl Pass {
             .as_ref()
             .ok_or("Studio service is not attached")?;
         let capture = self.capture.get_or_insert_with(|| {
-            pm_render::Renderer::new(
+            gs_render::Renderer::new(
                 service.device().unwrap().clone(),
                 service.queue().unwrap().clone(),
             )
@@ -246,7 +246,7 @@ impl Pass {
     }
 }
 impl Backend for Pass {
-    fn layer_failures(&self) -> &[pm_render::LayerFailure] {
+    fn layer_failures(&self) -> &[gs_render::LayerFailure] {
         &self.failures
     }
     fn pick_surface(
@@ -255,7 +255,7 @@ impl Backend for Pass {
         tier: Tier,
         x: f32,
         y: f32,
-    ) -> Result<Option<pm_render::scene3d::provider::SurfaceHit>, String> {
+    ) -> Result<Option<gs_render::scene3d::provider::SurfaceHit>, String> {
         self.prepared_materials = None;
         self.prepare_materials(request, tier)?;
         self.service
@@ -275,7 +275,7 @@ impl Backend for Pass {
     }
     fn prewarm(
         &mut self,
-        document: &pm_render::scene3d::provider::Document,
+        document: &gs_render::scene3d::provider::Document,
         request: &SceneRequest,
         tier: Tier,
     ) {
@@ -290,7 +290,7 @@ impl Backend for Pass {
         {
             let capture = self
                 .capture
-                .get_or_insert_with(|| pm_render::Renderer::new(device.clone(), queue.clone()));
+                .get_or_insert_with(|| gs_render::Renderer::new(device.clone(), queue.clone()));
             capture.prewarm(document);
             let _ = self.source.prewarm_materials(capture, request);
             capture.prewarm_programs(document);

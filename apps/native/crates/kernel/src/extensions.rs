@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::document::Snapshot;
 use crate::tx::Writer;
-use pm_model::{Op, Value};
+use gs_model::{Op, Value};
 
 /// Runtime-owned resources (callback/shader handles etc.) are identified by
 /// writer and immutable definitions. Hosts retain the associated realm while

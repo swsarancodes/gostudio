@@ -3,16 +3,16 @@
 //! the old app's semantics (`editing.ts`, `anim.ts`, `temporal-ease.ts`,
 //! the timeline's dialogs).
 
-use pm_kernel::commands::keyframes::{
+use gs_kernel::commands::keyframes::{
     CopiedKey, EaseSide, EaseSpec, HandleValue, Interpolation, KeyframeSpec, ReplaceKeyframes,
     TemporalEase,
 };
-use pm_kernel::commands::properties::{KeyMode, SetProperty};
-use pm_kernel::{
+use gs_kernel::commands::properties::{KeyMode, SetProperty};
+use gs_kernel::{
     Command, CommandError, DocumentStore, KeyframeCommand, Origin, PropertyCommand,
     TransactionError,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Test", "compId": "C1", "compName": "Main",
@@ -54,8 +54,8 @@ fn store() -> DocumentStore {
 
 fn layer(store: &DocumentStore, id: &str) -> Value {
     let root = store.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, id).unwrap();
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, id).unwrap();
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 
 fn at<'v>(v: &'v Value, path: &[&str]) -> &'v Value {
@@ -205,14 +205,14 @@ fn static_text_size_keys_an_animated_anchor_at_the_playhead() {
 #[test]
 fn text_size_preserves_the_legacy_font_bounds_anchor_fraction() {
     let mut s = text_store(false, 30., 60.);
-    let mut patch = pm_model::Map::new();
+    let mut patch = gs_model::Map::new();
     patch.insert(
         "fontAnchorBounds",
         parse(r#"{"x0":-10,"x1":70,"y0":20,"y1":100}"#).unwrap(),
     );
     run(
         &mut s,
-        pm_kernel::ContentCommand::Set {
+        gs_kernel::ContentCommand::Set {
             layer_id: "t".into(),
             patch,
             time: 0.,
@@ -919,7 +919,7 @@ fn simplify_drops_only_constant_interior_keys() {
     run(
         &mut s,
         kc(KeyframeCommand::Simplify {
-            scope: pm_kernel::commands::keyframes::SimplifyScope::Layers(vec!["s1".into()]),
+            scope: gs_kernel::commands::keyframes::SimplifyScope::Layers(vec!["s1".into()]),
         }),
     );
     let k = keys(&s, "s1", "opacity");
@@ -941,7 +941,7 @@ fn simplify_drops_only_constant_interior_keys() {
     run(
         &mut s,
         kc(KeyframeCommand::Simplify {
-            scope: pm_kernel::commands::keyframes::SimplifyScope::All,
+            scope: gs_kernel::commands::keyframes::SimplifyScope::All,
         }),
     );
     assert_eq!(s.revision(), before);
@@ -1067,7 +1067,7 @@ fn unselected_playhead_key_and_layer_scoped_selection_stay_local() {
 /// `Ease.nameOf` of the handles), and a held key has none.
 #[test]
 fn every_menu_preset_reads_back_by_name() {
-    use pm_kernel::commands::keyframes::ease_preset;
+    use gs_kernel::commands::keyframes::ease_preset;
     let mut s = store();
     for name in [
         "linear", "easeIn", "easeOut", "easeInOut", "swish", "power", "expoOut", "backOut", "snap",
@@ -1102,9 +1102,9 @@ fn every_menu_preset_reads_back_by_name() {
 fn placing_a_keyframe_inside_a_curved_segment_preserves_value_and_speed_curve() {
     let eval_at = |s: &DocumentStore, t: f64| -> f64 {
         let kfs = keys(s, "anim", "opacity");
-        let node = pm_model::Node::from_value(Value::Array(kfs), 0);
-        let mut springs = pm_eval::easing::SpringTables::new();
-        pm_eval::keyframes::evaluate(Some(&node), t, false, &mut springs)
+        let node = gs_model::Node::from_value(Value::Array(kfs), 0);
+        let mut springs = gs_eval::easing::SpringTables::new();
+        gs_eval::keyframes::evaluate(Some(&node), t, false, &mut springs)
             .unwrap()
             .as_number()
             .unwrap()

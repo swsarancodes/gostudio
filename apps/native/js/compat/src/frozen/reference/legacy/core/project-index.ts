@@ -1,8 +1,8 @@
 // @ts-nocheck: verbatim reference source (scripts/freeze-reference.ts)
 import type { PMRegistry } from '../registry';
 
-export function layerPropertyChannels(PM: PMRegistry, layer: any): any[] {
-    if (typeof PM.allProps === 'function') return PM.allProps(layer).map((entry: any) => entry.prop);
+export function layerPropertyChannels(GS: PMRegistry, layer: any): any[] {
+    if (typeof GS.allProps === 'function') return GS.allProps(layer).map((entry: any) => entry.prop);
     const properties = [...Object.values(layer?.p || {})] as any[];
     for (const effect of layer?.fx || []) properties.push(...Object.values(effect?.p || {}));
     for (const mask of layer?.masks || []) properties.push(...Object.values(mask?.p || {}));
@@ -27,7 +27,7 @@ type CompIndex = {
 };
 
 /** Maintained, non-serializable indexes over the editable project graph. */
-export function installProjectIndex(PM: PMRegistry): void {
+export function installProjectIndex(GS: PMRegistry): void {
   let generation = 0;
   /* Bumped by every comp rebuild, so the flattened project view can tell in
      O(1) whether any composition below it changed shape. */
@@ -91,14 +91,14 @@ export function installProjectIndex(PM: PMRegistry): void {
 
 
   const ensureRoot = () => {
-    if (rootProject !== PM.proj) {
-      rootProject = PM.proj;
+    if (rootProject !== GS.proj) {
+      rootProject = GS.proj;
       flatLayers = null;
     }
     /* Refresh every composition index first: that is what notices a layer
        pushed straight into `comp.layers` and bumps `structure`. */
     const indexes: CompIndex[] = [];
-    visitProjects(PM.proj, comp => indexes.push(ensure(comp)));
+    visitProjects(GS.proj, comp => indexes.push(ensure(comp)));
     if (flatLayers && flatStructure === structure) return;
     flatLayers = [];
     for (const index of indexes) flatLayers.push(...index.layers);
@@ -113,7 +113,7 @@ export function installProjectIndex(PM: PMRegistry): void {
     keyframes = new Map();
     keyframeLayers = new Map();
     for (const layer of flatLayers || []) {
-      for (const property of layerPropertyChannels(PM, layer)) {
+      for (const property of layerPropertyChannels(GS, layer)) {
         for (const key of property?.kf || []) {
           if (typeof key?.i !== 'string') continue;
           keyframes.set(key.i, key);
@@ -138,10 +138,10 @@ export function installProjectIndex(PM: PMRegistry): void {
       keyframes = null;
       keyframeLayers = null;
     },
-    byId(id: any, comp: any = PM.curComp?.() || PM.proj) {
+    byId(id: any, comp: any = GS.curComp?.() || GS.proj) {
       return typeof id === 'string' ? ensure(comp).byId.get(id) || null : null;
     },
-    byName(name: any, comp: any = PM.proj) {
+    byName(name: any, comp: any = GS.proj) {
       const query = String(name || '').toLowerCase().trim();
       if (!query) return null;
       const index = ensure(comp);
@@ -154,14 +154,14 @@ export function installProjectIndex(PM: PMRegistry): void {
       return flatLayers!;
     },
     selectedLayers(ids: any[]) {
-      const index = ensure(PM.proj);
+      const index = ensure(GS.proj);
       return (ids || []).map(id => index.byId.get(id)).filter(Boolean);
     },
-    layersOfType(type: string, comp: any = PM.proj) {
+    layersOfType(type: string, comp: any = GS.proj) {
       return ensure(comp).byType.get(type) || [];
     },
     parentOptions(layer: any) {
-      const index = ensure(PM.proj);
+      const index = ensure(GS.proj);
       const blocked = new Set<any>([layer?.id]);
       const queue = [...(index.children.get(layer?.id) || [])];
       while (queue.length) {
@@ -171,10 +171,10 @@ export function installProjectIndex(PM: PMRegistry): void {
         queue.push(...(index.children.get(child.id) || []));
       }
       return index.layers
-        .filter(candidate => !blocked.has(candidate.id) && PM.TYPE_META?.[candidate.type]?.transform !== false)
+        .filter(candidate => !blocked.has(candidate.id) && GS.TYPE_META?.[candidate.type]?.transform !== false)
         .map(candidate => ({ v: candidate.id, label: String(candidate.name) }));
     },
-    activeAt(time: number, comp: any = PM.curComp?.() || PM.proj) {
+    activeAt(time: number, comp: any = GS.curComp?.() || GS.proj) {
       const intervals = ensure(comp).intervals;
       let low = 0, high = intervals.length;
       while (low < high) {
@@ -200,5 +200,5 @@ export function installProjectIndex(PM: PMRegistry): void {
     },
   };
 
-  PM.ProjectIndex = API;
+  GS.ProjectIndex = API;
 }

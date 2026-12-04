@@ -1,9 +1,9 @@
-# Expressions (`pm-expr`)
+# Expressions (`gs-expr`)
 
-Design notes for `engine/crates/pm-expr`, the native port of
+Design notes for `engine/crates/gs-expr`, the native port of
 `apps/desktop/src/renderer/src/legacy/core/expression.ts` (plan sections 3, 5
 rule 9, and 7). Everything here was measured on 2026-10-12 against Electron 44
-(Chromium 152, V8 15.2.124.13, Apple silicon), the runtime Powermove ships.
+(Chromium 152, V8 15.2.124.13, Apple silicon), the runtime goStudio ships.
 
 ## What the crate is
 
@@ -39,7 +39,7 @@ Public API, in short:
 | `Expression::evaluate(host, ctx) -> Evaluation` | result (`Value` or `EvalError` with V8's message) plus `Dependencies` |
 | `evaluate_channel(compiled, host, ctx)` | `evalProp`: replacement value or the `expressionErrors` message |
 | `Host` | read access to the document: `shape`, `element`, `property`; handle equality is object identity |
-| `JsonHost` | a `Host` over `pm_model::Value` trees (identity by address) |
+| `JsonHost` | a `Host` over `gs_model::Value` trees (identity by address) |
 | `Context` | `t`, `time`, `fps`, `frame`, `value`, `layer`, `comp`, `channel`, `idx` |
 | `Dialect::{Legacy, Native}` | `Native` (default) adds `frame`; `Legacy` is exactly `expression.ts` |
 | `expression_diagnostic`, `expression_names`, `to_js_string`, `jsmath` | editor helpers and V8-identical `Math` |
@@ -47,23 +47,23 @@ Public API, in short:
 ## `sample` and `motionPath` (main 2b1fa379a)
 
 `sample(layerId, channel, localTime)` reads another layer's raw channel
-(`PM.findProp`, keys evaluated without expressions, `localTime` defaulting to
+(`GS.findProp`, keys evaluated without expressions, `localTime` defaulting to
 `t`); `motionPath(layerId, channel, progress, start, end)` gives a position
 axis at an arc-length fraction of a layer's original position curves
 (`core/anim/motion-path.ts` `createPathTiming`). `expression.ts` converts the
 arguments (`String(args[0] ?? '')`, `Number(...)`) and calls the context's
 hooks, which `anim.ts` provides. Here the arguments are converted the same
 way and handed to `Host::sample` / `Host::motion_path`; a host without hooks
-answers `undefined`, as `context.sample?.()` does without one. pm-eval
+answers `undefined`, as `context.sample?.()` does without one. gs-eval
 implements both on `ExprContext` (`sample`, `motion_path`, and
 `motion_path::PathTiming` with V8's scaled Kahan `Math.hypot`), and the
-pm-wasm and pm-render adapters pass the context through. Both helpers read the
+gs-wasm and gs-render adapters pass the context through. Both helpers read the
 whole document (`Dependencies::document`), so neither the numeric plan nor a
 general binding ever folds them. A sampled object value (a path) is
 `undefined` through the adapters, which hand over primitives only. Unlike
 `anim.ts`, the timing table is not cached across evaluations.
 
-`pm-eval/tests/expression_helpers.rs` replays 3,480 cases written by
+`gs-eval/tests/expression_helpers.rs` replays 3,480 cases written by
 `tests/vectors/generate-expression-helper-vectors.ts` under Electron's V8
 (JavaScriptCore's `Math.hypot` differs in the last bit): every result
 bit-identical, every expression error message equal.
@@ -119,7 +119,7 @@ the last place on about 0.09% of inputs). What the crate does:
 | `exp` | a copy of pxfm's CORE-MATH port, every multiply-add fused | pxfm's accurate path returns wrong subnormals (exp(-709.6296676644124) gave 3.68e-309, V8 6.48e-309) |
 | `atan` | LLVM libc's `atan` ported line for line (revision 3ea89f43, the one Chromium 152 pins), FMA configuration | not correctly rounded; only the same algorithm matches |
 | `pow`, `**` | V8's ECMAScript special cases, then the platform `pow` natively | V8's `--use-std-math-pow` defaults to true (all platforms but AIX), so V8 calls `std::pow`, which on macOS is libsystem_m's |
-| `pow` on wasm32 | feature `js-pow`: import the embedding JavaScript's `Math.pow` (`pm_expr.pow`); otherwise a correctly rounded fallback | there is no platform `pow` in wasm; in the editor's renderer the import is V8's own |
+| `pow` on wasm32 | feature `js-pow`: import the embedding JavaScript's `Math.pow` (`gs_expr.pow`); otherwise a correctly rounded fallback | there is no platform `pow` in wasm; in the editor's renderer the import is V8's own |
 | `floor`, `ceil`, `abs`, `sqrt`, `sign`, `round`, `max`, `min` | exact operations with ECMAScript edge cases | |
 
 The LLVM `atan` port uses fused multiply-adds everywhere (as Chromium's arm64
@@ -131,8 +131,8 @@ The fallback `pow` (wasm32 without `js-pow`) handles every C99 Annex F special
 case itself; pxfm 0.1.30's `f_pow` gets `pow(NaN, 0)`, negative zero and
 negative infinite bases with non-integer exponents wrong, and rounds some
 subnormal results wrongly (`pow(2, -1075)` is 5e-324, not 0). It agrees with
-macOS's `pow` on 399,652 of 400,000 sampled inputs. `pm-wasm` should enable
-`js-pow` and provide `{ pm_expr: { pow: Math.pow } }` when instantiating.
+macOS's `pow` on 399,652 of 400,000 sampled inputs. `gs-wasm` should enable
+`js-pow` and provide `{ gs_expr: { pow: Math.pow } }` when instantiating.
 
 ## Parser recursion
 
@@ -151,12 +151,12 @@ thread); evaluation and diagnostics walk trees at most about 25 levels deep.
 
 Plan section 5 rule 9 adds an integer `frame`. In `Dialect::Native` (the
 default) `frame` is a known name whose value is `Context::frame`; the caller
-computes it with `pm_time` frame math (the composition frame index at `time`,
+computes it with `gs_time` frame math (the composition frame index at `time`,
 `frame_of(ticks)` at the composition rate), so the crate never rounds floats
 into frames. In `Dialect::Legacy` it is an unknown name evaluating to
 `undefined`, exactly as `expression.ts`. Expressions that do not mention
 `frame` behave identically in both (checked on every parity case). Until the
-editor's diagnostic comes from `pm-wasm`, `expression.ts` still rejects
+editor's diagnostic comes from `gs-wasm`, `expression.ts` still rejects
 `frame`, so users cannot type it yet.
 
 ## Dependencies
@@ -177,10 +177,10 @@ length and every element, converting an object probes its own `toString`.
 whether a change at a path (the node replaced or modified) can change the
 result.
 
-For `pm-eval`: when `layer` is an element of `comp.layers`, the same node is
+For `gs-eval`: when `layer` is an element of `comp.layers`, the same node is
 reachable under both roots; map a document write to both (`comp.layers[i].x`
 and `layer.x`) before asking `affected_by`. Identity must be stable across a
-write that does not replace a node (pm-model's reconciliation keeps nodes), and
+write that does not replace a node (gs-model's reconciliation keeps nodes), and
 `idx` is only computed when `Expression::needs_idx()` is true (as `anim.ts`
 does; otherwise it is 0).
 
@@ -191,7 +191,7 @@ the result does not change (37,313 perturbations, none changed a result).
 
 ## Parity harness
 
-`engine/crates/pm-expr/parity/run.ts` (bun; source `engine/env.sh` first):
+`engine/crates/gs-expr/parity/run.ts` (bun; source `engine/env.sh` first):
 
 1. bundles `expression.ts` with `Bun.build`;
 2. generates cases: curated edge cases (limits, errors, names, calls, quirks,
@@ -205,7 +205,7 @@ the result does not change (37,313 perturbations, none changed a result).
 4. sweeps 13 functions over 400,000 inputs each (`sweep.mjs`, mirrored by
    `tests/support/mod.rs`): the `Math` functions plus `random(value)` and
    `wiggle(value, 20, 7)` evaluated by `expression.ts`;
-5. runs `cargo test -p pm-expr --release --test parity` against the results;
+5. runs `cargo test -p gs-expr --release --test parity` against the results;
 6. builds `examples/wasm_parity.rs` for wasm32 and runs the same cases and sweep
    through it (`wasm.mjs`): with `js-pow` under V8, and without under bun.
 
@@ -245,14 +245,14 @@ The larger bounded cases spill through `smallvec`.
 
 The default `evaluate` still records the exact dynamic dependencies. The new
 `evaluate_untracked` avoids path allocations for hosts that invalidate every
-document revision or track their reads themselves. pm-wasm uses it: pm-eval
+document revision or track their reads themselves. gs-wasm uses it: gs-eval
 invalidates expression memos on document changes, and detached queries retain
-pm-model's read tracking. Literal host keys are converted to pm-model strings
+gs-model's read tracking. Literal host keys are converted to gs-model strings
 once per source; dynamic keys keep the ordinary conversion. Legacy-dialect
 expressions do not compute the inaccessible native `frame` input, or construct
 unused `ch` strings.
 
-Interned pm-eval plans retain the compiled source for both static and keyed
+Interned gs-eval plans retain the compiled source for both static and keyed
 bases, so hundreds of distinct resident expressions do not churn the shared
 256-source cache every frame. Nonempty keyframes still use the original exact
 keyframe evaluator. Memo keys remain revision plus the original f64 time bits;
@@ -276,7 +276,7 @@ resolves the composition once per batch and revalidates after any revision.
 
 The third pass exposes a guarded scalar-input entry on a bound numeric plan.
 It accepts local time, composition time and a numeric base only; any remaining
-document read or unavailable input declines to the complete evaluator. pm-eval
+document read or unavailable input declines to the complete evaluator. gs-eval
 uses finite answers only, at the exact validated revision, with no outstanding
 expression errors. That removes layer/scope resolution, address cloning and
 context construction for these warm channels. Non-finite answers, nonnumeric
@@ -328,17 +328,17 @@ index. Three changes close that:
   `layer.name == "Title" ? value + time : value`). Validation re-evaluates the
   substituted leaves and compares primitives (numbers by bits); kept leaves
   need no check. Leaves that read only `layer` and `idx` are layer-local and
-  fast-forward over other layers' leaf edits like numeric bindings. pm-wasm
+  fast-forward over other layers' leaf edits like numeric bindings. gs-wasm
   binds per slot (no pool), checks the bound index, and never uses a bound
   expression for tracked evaluation.
 - **The bytecode evaluator** compiles literal member keys (`a.b`, `a["b"]`,
   `a[0]`) with their conversions (`String(key)`, the forbidden-name, `length`,
   array-index and `Math` member lookups) into one `MemberKey` op, and its
-  value stack no longer initializes every slot per run. pm-wasm converts ASCII
+  value stack no longer initializes every slot per run. gs-wasm converts ASCII
   document strings with one exact allocation and matches interned literal
   keys by identity before comparing code units.
 
-pm-eval prepares a keyed expression channel's temporal track with its plan
+gs-eval prepares a keyed expression channel's temporal track with its plan
 (`evalKfs` rebuilt it on every evaluation), and takes the scalar plan for keyed
 bases and while other channels hold errors (clearing this channel's entry as
 `evaluate` does).
@@ -353,7 +353,7 @@ generated sources mixing the subset with constructs it must decline (strings,
 signed zeros, NaN, infinities, booleans, strings and objects, and other
 documents for general bindings whenever validation accepts them. It asserts
 coverage counts so a compiler that declines everything fails;
-`PM_EXPR_NUMERIC_SEEDS=n` soaks (60 seeds: 1.8 million sources). An
-incremental-engine fuzz (one pm-wasm engine kept across random edits against a
+`GS_EXPR_NUMERIC_SEEDS=n` soaks (60 seeds: 1.8 million sources). An
+incremental-engine fuzz (one gs-wasm engine kept across random edits against a
 fresh engine per revision, with conditional, helper and general sources) found
 no difference in 15,070,065 comparisons.

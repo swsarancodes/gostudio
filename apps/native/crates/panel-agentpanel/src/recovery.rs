@@ -1,6 +1,6 @@
 //! Durable request intent; process handles and computer grants never survive restart.
 use super::*;
-use pm_agents::launch::Request;
+use gs_agents::launch::Request;
 
 fn summary(record: &Value) -> String {
     let archived = record["conversation"]
@@ -37,7 +37,7 @@ fn summary(record: &Value) -> String {
         })
         .rev()
         .take(5)
-        .map(|s| pm_agents::trace::truncate(s, 180).to_owned())
+        .map(|s| gs_agents::trace::truncate(s, 180).to_owned())
         .collect::<Vec<_>>();
     if edits.is_empty() {
         record["nativeRunRequest"]["resumeSummary"].as_str().unwrap_or("Applied changes are not fully known from the saved checkpoint. Inspect the current project before continuing; existing edits are preserved.").to_owned()

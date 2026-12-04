@@ -38,40 +38,40 @@ export function extensionAPI(
   backends: Data,
   runtime: Data,
 ): ExtensionHandle {
-  const base = makePMFacades(realm.PM, realm);
+  const base = makePMFacades(realm.GS, realm);
   const namespaces: Data = {};
   for (const key of new Set([...Object.keys(base), ...Object.keys(backends)]))
     namespaces[key] = mergeDescriptors(base[key], backends[key]);
   const unavailable = (family: string, members: string[]) =>
     mergeDescriptors(required(family, members), backends[family]);
   const readStorage = (owner: string): Data => {
-    if (!realm.PM.store?.get)
+    if (!realm.GS.store?.get)
       throw new HostError(
         "Unavailable",
-        "PM.store.get capability is not attached",
+        "GS.store.get capability is not attached",
       );
-    const value = realm.PM.store.get("ext." + owner, {});
+    const value = realm.GS.store.get("ext." + owner, {});
     return value && typeof value === "object" && !Array.isArray(value)
       ? value
       : {};
   };
   const writeStorage = (owner: string, value: Data): void => {
-    if (!realm.PM.store?.set)
+    if (!realm.GS.store?.set)
       throw new HostError(
         "Unavailable",
-        "PM.store.set capability is not attached",
+        "GS.store.set capability is not attached",
       );
-    realm.PM.store.set("ext." + owner, value);
+    realm.GS.store.set("ext." + owner, value);
   };
   const controlAPI = {
     anim: namespaces.anim,
     model: namespaces.model,
     transport: namespaces.transport,
-    project: mergeDescriptors(namespaces.project, { get: () => realm.PM.proj }),
+    project: mergeDescriptors(namespaces.project, { get: () => realm.GS.proj }),
     util: namespaces.util,
   };
   namespaces.ui = mergeDescriptors(namespaces.ui, {
-    icon: (name: string) => realm.PM.icon(name).outerHTML,
+    icon: (name: string) => realm.GS.icon(name).outerHTML,
     controls: mergeDescriptors(
       required("ui.controls", [
         "Segmented",
@@ -102,27 +102,27 @@ export function extensionAPI(
   });
   const deps = {
     ...namespaces,
-    pm: realm.PM,
+    gs: realm.GS,
     project: mergeDescriptors(namespaces.project, {
-      get: () => realm.PM.proj,
-      latest: () => realm.PM.proj,
-      revision: () => Number(realm.PM.proj.revision ?? 0),
+      get: () => realm.GS.proj,
+      latest: () => realm.GS.proj,
+      revision: () => Number(realm.GS.proj.revision ?? 0),
       apply: realm.edit.apply,
       selection: () => realm.selectionSnapshot(),
       undo: realm.history.undo,
       redo: realm.history.redo,
-      snapshot: async (time = realm.PM.time ?? 0, maxWidth = 480) =>
-        realm.PM.Export.snapshot(time, maxWidth),
+      snapshot: async (time = realm.GS.time ?? 0, maxWidth = 480) =>
+        realm.GS.Export.snapshot(time, maxWidth),
     }),
     history: realm.history,
     edit: realm.edit,
     workspace: mergeDescriptors(namespaces.workspace, realm.workspace),
     render: mergeDescriptors(namespaces.render, {
-      rasterAsync: async (...args: any[]) => realm.PM.raster(...args),
+      rasterAsync: async (...args: any[]) => realm.GS.raster(...args),
       renderFrameToAsync: async (...args: any[]) =>
-        realm.PM.renderFrameTo(...args),
+        realm.GS.renderFrameTo(...args),
       snapshotAsync: async (...args: any[]) =>
-        realm.PM.Export.snapshot(...args),
+        realm.GS.Export.snapshot(...args),
     }),
     assets: unavailable("assets", [
       "pick",
@@ -199,10 +199,10 @@ export function extensionAPI(
       return backends.palette.open(query);
     },
     state: backends.host?.state ?? {
-      doc: realm.PM.proj,
-      sel: realm.PM.sel,
+      doc: realm.GS.proj,
+      sel: realm.GS.sel,
       transport: backends.transport,
-      perf: realm.PM.perf,
+      perf: realm.GS.perf,
     },
     mount: (component: any, target: any, props: Data) => {
       const mode =
@@ -210,7 +210,7 @@ export function extensionAPI(
         backends.manifest?.nativeStyle ??
         "full";
       if (mode !== "full")
-        target.parentNode?.setAttribute("data-pm-style", mode);
+        target.parentNode?.setAttribute("data-gs-style", mode);
       if (backends.host?.mount)
         return backends.host.mount(component, target, props);
       const svelte = runtime.svelte;
@@ -241,10 +241,10 @@ export function extensionAPI(
       const panelId = /^panel (.+) (?:build|mount)$/.exec(label)?.[1];
       if (panelId) {
         for (const root of realm.document?.querySelectorAll(
-          "[data-pm-contribution]",
+          "[data-gs-contribution]",
         ) ?? []) {
-          if (root.getAttribute("data-pm-contribution") !== panelId) continue;
-          const body = root.querySelector("[data-pm-panel-body]");
+          if (root.getAttribute("data-gs-contribution") !== panelId) continue;
+          const body = root.querySelector("[data-gs-panel-body]");
           if (!body) break;
           panelFailure(
             body,
@@ -294,7 +294,7 @@ export function extensionAPI(
         typeof definition.build === "function"
           ? (body: any, instance: any) => {
               if (nativeStyle !== "full")
-                body.parentNode?.setAttribute("data-pm-style", nativeStyle);
+                body.parentNode?.setAttribute("data-gs-style", nativeStyle);
               return definition.build(body, instance);
             }
           : definition.build,

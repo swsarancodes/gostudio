@@ -1,13 +1,13 @@
 //! The shell's workspace store is the kernel's: the `workspaces`,
 //! `workspace`, `defaultWorkspace` settings and the project's saved
-//! workspace (`pm_shell::workspace`). Reads come from published state and
+//! workspace (`gs_shell::workspace`). Reads come from published state and
 //! never wait; writes go to the kernel without waiting for its answer.
 use crate::session::Controller;
-use pm_kernel::{
+use gs_kernel::{
     Caller, Request, WorkspaceCall,
     state::{StateOp, StateTransaction},
 };
-use pm_shell::workspace::{Store, Write, seeded};
+use gs_shell::workspace::{Store, Write, seeded};
 use std::{cell::RefCell, rc::Rc};
 
 /// The last store built and what it was built from: the kernel state
@@ -15,13 +15,13 @@ use std::{cell::RefCell, rc::Rc};
 #[derive(Default)]
 pub struct Cache(RefCell<Option<Built>>);
 /// The state revision and project workspace a store was built from.
-type Built = (u64, Option<pm_model::Value>, Rc<Store>);
+type Built = (u64, Option<gs_model::Value>, Rc<Store>);
 
-fn json(v: &pm_model::Value) -> serde_json::Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(v)).unwrap_or_default()
+fn json(v: &gs_model::Value) -> serde_json::Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(v)).unwrap_or_default()
 }
-fn model(v: &serde_json::Value) -> Option<pm_model::Value> {
-    pm_model::json::parse(&v.to_string()).ok()
+fn model(v: &serde_json::Value) -> Option<gs_model::Value> {
+    gs_model::json::parse(&v.to_string()).ok()
 }
 
 impl Controller {
@@ -44,7 +44,7 @@ impl Controller {
             state
                 .settings
                 .get(key)
-                .and_then(pm_model::Value::as_str)
+                .and_then(gs_model::Value::as_str)
                 .map(str::to_owned)
         };
         let stored = state
@@ -90,7 +90,7 @@ impl Controller {
                     );
                     return;
                 }
-                let id = after["id"].as_str().map(pm_model::Value::from);
+                let id = after["id"].as_str().map(gs_model::Value::from);
                 vec![
                     StateOp::Workspace {
                         record: next,
@@ -131,28 +131,28 @@ impl Controller {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     cx: &mut gpui::Context<Controller>,
 ) -> Option<gpui::AnyElement> {
     (id == "workspaces").then(|| render(v, bounds, cx))
 }
 fn render(
     v: &mut Controller,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
     cx: &mut gpui::Context<Controller>,
 ) -> gpui::AnyElement {
     use gpui::{prelude::*, *};
-    use pm_shell::workspace::{is_builtin, record_id, record_name};
+    use gs_shell::workspace::{is_builtin, record_id, record_name};
     let t = v.host.borrow().tokens.clone();
     let (c, m, ty) = (&t.colors, &t.metrics, &t.typography);
     let store = v.workspace_store();
     let current = store
         .project
         .as_ref()
-        .filter(|p| pm_shell::workspace::usable(p))
+        .filter(|p| gs_shell::workspace::usable(p))
         .and_then(|p| record_id(p))
         .or(store.current.as_deref())
-        .unwrap_or(pm_shell::workspace::FALLBACK)
+        .unwrap_or(gs_shell::workspace::FALLBACK)
         .to_owned();
     let button = |id: &'static str, label: &'static str, command: &'static str| {
         div()
@@ -277,14 +277,14 @@ fn render(
             div()
                 .text_size(px(ty.minimum))
                 .text_color(rgb(c.muted))
-                .child("Ask the Powermove agent to redesign or add an interface section."),
+                .child("Ask the goStudio agent to redesign or add an interface section."),
         )
         .into_any_element()
 }
 fn activate_name(v: &Controller, id: &str) -> String {
     v.workspace_store()
         .get(id)
-        .map(|r| pm_shell::workspace::record_name(r).to_owned())
+        .map(|r| gs_shell::workspace::record_name(r).to_owned())
         .unwrap_or_else(|| id.to_owned())
 }
 impl Controller {
@@ -322,20 +322,20 @@ impl Controller {
 
 #[cfg(test)]
 mod tests {
-    use pm_kernel::{
+    use gs_kernel::{
         Caller, KernelActor, KernelConfig, KernelHandle, OpenSource, Request, WorkspaceCall,
     };
-    use pm_shell::workspace;
+    use gs_shell::workspace;
     use serde_json::{Value, json};
 
-    fn model(v: &Value) -> pm_model::Value {
-        pm_model::json::parse(&v.to_string()).unwrap()
+    fn model(v: &Value) -> gs_model::Value {
+        gs_model::json::parse(&v.to_string()).unwrap()
     }
-    fn json(v: &pm_model::Value) -> Value {
-        serde_json::from_str(&pm_model::json::to_canonical_string(v)).unwrap()
+    fn json(v: &gs_model::Value) -> Value {
+        serde_json::from_str(&gs_model::json::to_canonical_string(v)).unwrap()
     }
     fn open(kernel: &KernelHandle, id: &str) {
-        let doc = pm_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
+        let doc = gs_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
         kernel
             .open(id, OpenSource::Untitled(doc))
             .wait()
@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn a_workspace_another_project_deleted_is_never_filed_again() {
-        use pm_kernel::state::{StateOp, StateTransaction};
+        use gs_kernel::state::{StateOp, StateTransaction};
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
         for id in ["A", "B"] {

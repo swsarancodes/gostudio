@@ -2,9 +2,9 @@
 
 Status: approved direction (Paper prototype, 2026-11-29). Owner of design calls: Opus design lead.
 Visual targets live outside the repo (screenshots are never committed):
-`~/Developer/pm-wt/vector-ux-shots/design/1-pen-drawing.png … 7-shape-animators.png`.
+`~/Developer/gs-wt/vector-ux-shots/design/1-pen-drawing.png … 7-shape-animators.png`.
 The frames show intent. The native look follows `language.md` and `tokens.md`:
-use `pm-design` tokens, never the hex values in the frames.
+use `gs-design` tokens, never the hex values in the frames.
 
 Inspiration: Figma's vector tools for drawing and editing; After Effects / Lottie shape layers for
 animation. Lottie export is **out of scope** (decided 2026-11-29).
@@ -195,7 +195,7 @@ Shortcuts are registered through the existing keymap so users can rebind them.
 ## 10. Agents
 
 Every capability above is reachable through the existing typed command layer (and therefore
-MCP / Aero), one undo step per command: draw/edit path points, set mirroring / corner radius,
+MCP / goStudio Agent), one undo step per command: draw/edit path points, set mirroring / corner radius,
 Path keyframes, morph target / start point / direction / matching, stroke style, gradients,
 animators (add / remove / reorder / set), follow path, stagger children, SVG import options
 (editable vs image), update from file. No Lottie export.

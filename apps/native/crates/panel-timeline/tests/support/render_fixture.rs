@@ -1,5 +1,5 @@
-use pm_design::Tokens;
-use pm_panel_timeline::render::*;
+use gs_design::Tokens;
+use gs_panel_timeline::render::*;
 pub fn viewport(t: &Tokens) -> Viewport {
     Viewport {
         width: 960.,

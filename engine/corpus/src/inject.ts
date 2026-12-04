@@ -1,6 +1,6 @@
 /**
  * Pure legacy modules the capture loads into the renderer beside the app's
- * own bundle. The renderer does not expose these functions on `PM`; bundling
+ * own bundle. The renderer does not expose these functions on `GS`; bundling
  * the same source files from the same commit gives the capture the code the
  * compositor runs, rather than hand-written copies.
  *
@@ -10,7 +10,7 @@
  * - `legacy/core/retiming.ts`: `sourceTime`, the one source-time mapping for
  *   video, precomps, and audio.
  *
- * Every function takes `PM` as an argument, so the bundles run against the
+ * Every function takes `GS` as an argument, so the bundles run against the
  * live app without sharing module state with it.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ const MAX_BUNDLE_BYTES = 64 * 1024;
 
 /** A single JavaScript expression that installs `globalThis.__corpusLegacy` and evaluates to true. */
 export async function legacyScript(): Promise<string> {
-  const dir = mkdtempSync(path.join(tmpdir(), 'powermove-engine-corpus-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'gostudio-engine-corpus-'));
   try {
     const entry = path.join(dir, 'legacy-entry.ts');
     writeFileSync(entry, [

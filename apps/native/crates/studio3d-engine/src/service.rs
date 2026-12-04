@@ -46,8 +46,8 @@ pub mod calibration;
 #[cfg(feature = "oidn")]
 thread_local! { static DENOISER: std::cell::RefCell<Option<crate::oidn::Denoiser>> = const { std::cell::RefCell::new(None) }; }
 
-pub use pm_render::scene3d::provider::{Denoise, Tier};
-pub use pm_render::scene3d::provider::SurfaceHit;
+pub use gs_render::scene3d::provider::{Denoise, Tier};
+pub use gs_render::scene3d::provider::SurfaceHit;
 
 pub struct LayerTexture {
     pub layer: String,
@@ -75,7 +75,7 @@ pub struct RenderedScene {
     pub adapter: String,
     pub hardware_rt: bool,
     pub timings: FrameTimings,
-    pub failures: Vec<pm_render::LayerFailure>,
+    pub failures: Vec<gs_render::LayerFailure>,
 }
 
 struct PreparedScene {
@@ -91,7 +91,7 @@ struct PreparedScene {
     resource_start: usize,
     adaptive: crate::environment::AdaptiveSampling,
     layers: Vec<String>,
-    failures: Vec<pm_render::LayerFailure>,
+    failures: Vec<gs_render::LayerFailure>,
 }
 
 /// The compositor's Fast path, attached on the shared worker device.

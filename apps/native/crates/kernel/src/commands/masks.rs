@@ -1,17 +1,17 @@
 //! Masks and vector paths.
 //!
-//! Ports `PM.mkMask` (`legacy/core/model.ts`), the inspector's mask rows,
+//! Ports `GS.mkMask` (`legacy/core/model.ts`), the inspector's mask rows,
 //! and the pen tool's edits (`extensions/viewer/path-editing.ts`): the
 //! viewer hit-tests and maps the pointer into the path's space; the core
 //! creates paths and vertices and the property commands move them.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::properties::{self, SetProperty};
 use super::{Cx, values};
 use crate::error::CommandError;
 
-/// Parametric mask shapes (`PM.MASK_SHAPES`).
+/// Parametric mask shapes (`GS.MASK_SHAPES`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MaskShape {
     Rect,
@@ -40,7 +40,7 @@ pub struct MaskPatch {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum MaskCommand {
-    /// A new parametric mask `mask_id` (`PM.mkMask`: centered square half
+    /// A new parametric mask `mask_id` (`GS.mkMask`: centered square half
     /// the composition's shorter side, feather 24, mode `add`). Label "Add
     /// Mask".
     Add {
@@ -259,11 +259,11 @@ impl MaskCommand {
                 let mut vx = Map::new();
                 vx.insert("id", values::s(vertex_id));
                 vx.insert("p", Value::Object(p));
-                let pm = values::obj(path);
-                if pm.get("vertices").and_then(Value::as_array).is_none() {
-                    pm.insert("vertices", Value::Array(Vec::new()));
+                let gs = values::obj(path);
+                if gs.get("vertices").and_then(Value::as_array).is_none() {
+                    gs.insert("vertices", Value::Array(Vec::new()));
                 }
-                pm.get_mut("vertices")
+                gs.get_mut("vertices")
                     .and_then(Value::as_array_mut)
                     .expect("made")
                     .push(Value::Object(vx));
@@ -316,7 +316,7 @@ fn mask_index(layer: &Value, id: &str) -> Option<usize> {
         .position(|m| values::text(m, "id") == Some(id))
 }
 
-/// `PM.mkMask(shape, comp)`.
+/// `GS.mkMask(shape, comp)`.
 fn make_mask(id: &str, shape: MaskShape, side: f64) -> Value {
     let size = values::js_round(side * 0.5);
     let mut p = Map::new();

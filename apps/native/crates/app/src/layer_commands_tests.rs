@@ -1,11 +1,11 @@
 //! Commands run on the real actor, and the picture is compared on the same
 //! export path the viewer renders through.
 use super::*;
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Reply,
     Request, SelectionCall, WriteBody,
 };
-use pm_protocol::{color::Precision, common::Size, common::Ticks};
+use gs_protocol::{color::Precision, common::Size, common::Ticks};
 use std::sync::Arc;
 
 const W: u32 = 96;
@@ -29,7 +29,7 @@ fn open(layers: &[String]) -> (KernelActor, KernelHandle) {
 }
 fn open_on(background: &str, layers: &[String]) -> (KernelActor, KernelHandle) {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(&format!(
+    let project = gs_model::json::parse(&format!(
         r##"{{"id":"synthetic","name":"Commands","compId":"root","w":{W},"h":{H},"fps":30,"dur":3,
         "colorDepth":16,"bg":"#000000","backgroundFill":{background},
         "assets":{{}},"comps":{{}},"layers":[{}]}}"##,
@@ -76,22 +76,22 @@ fn run(kernel: &KernelHandle, plan: Plan) {
     }
 }
 
-fn frame(kernel: &KernelHandle, renderer: &mut pm_render::Renderer, time: f64) -> Vec<f32> {
+fn frame(kernel: &KernelHandle, renderer: &mut gs_render::Renderer, time: f64) -> Vec<f32> {
     let p = kernel.published("synthetic").unwrap();
     renderer
         .set_main_effects_for_document(&p.snapshot.document)
         .unwrap();
-    let mut request = pm_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
+    let mut request = gs_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
     request.export = true;
-    request.output_kind = pm_render::OutputKind::Final;
-    let frame = pm_export::render::render_frame(
+    request.output_kind = gs_render::OutputKind::Final;
+    let frame = gs_export::render::render_frame(
         renderer,
         &p.snapshot.document,
         "root",
         Ticks::new((time * 705_600_000.).round() as i64).unwrap(),
         &request,
         &Default::default(),
-        &pm_export::render::Unrestricted,
+        &gs_export::render::Unrestricted,
         1,
         &std::sync::atomic::AtomicBool::new(false),
     )
@@ -123,14 +123,14 @@ fn draft(published: &Published, leave: bool) -> PrecomposeDraft {
 fn center_anchor_keeps_the_picture_with_undo() {
     let _pixels = PIXELS.lock().unwrap_or_else(|e| e.into_inner());
     let (_actor, kernel) = open(&[layer("a", "solid", 40., 20., 30., "#FF0000", "")]);
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = frame(&kernel, &mut renderer, 0.);
     let published = select(&kernel, &["a"]);
     run(&kernel, plan("centerAnchor", &published, 0.).unwrap());
     let moved = kernel.published("synthetic").unwrap();
     let root = moved.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-    let centered = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+    let centered = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
     let anchor = centered.get("p").unwrap().get("anchor.x").unwrap();
     assert_eq!(anchor.get("v").and_then(Value::as_f64), Some(12.));
     same(&original, &frame(&kernel, &mut renderer, 0.), "centered");
@@ -146,7 +146,7 @@ fn precompose_move_keeps_the_picture_and_releases_back() {
         layer("b", "solid", 50., 30., 15., "#00FF00", ""),
         layer("c", "solid", 10., 10., 0., "#0000FF", ""),
     ]);
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = frame(&kernel, &mut renderer, 0.);
     let published = select(&kernel, &["a", "b"]);
     let plan_ = precompose_plan(&published, &draft(&published, false), 0.);
@@ -223,7 +223,7 @@ fn precompose_leave_keeps_an_effect_on_the_outer_layer() {
     // so its antialiased rim differs from a directly drawn solid's.
     let source = layer("a", "solid", 40., 20., 0., "#2040A0", "").replace(r#","fx":[]"#, fx);
     let (_actor, kernel) = open(&[source]);
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = frame(&kernel, &mut renderer, 0.);
     let published = select(&kernel, &["a"]);
     let draft = draft(&published, true);
@@ -231,8 +231,8 @@ fn precompose_leave_keeps_an_effect_on_the_outer_layer() {
     run(&kernel, precompose_plan(&published, &draft, 0.));
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-    let kept = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+    let kept = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
     assert_eq!(kind(&kept), Some("precomp"));
     assert_eq!(kept.get("fx").unwrap().as_array().unwrap().len(), 1);
     same(
@@ -253,8 +253,8 @@ fn toggle_continuous_raster_turns_every_selected_precomp_on_then_off() {
     let flag = |kernel: &KernelHandle| {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-        pm_kernel::model::layer_at(root, &loc)
+        let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+        gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .to_value()
             .get("continuousRaster")
@@ -293,8 +293,8 @@ fn commands_with_nothing_to_act_on_are_not_handled() {
 
 #[test]
 fn a_font_registry_that_cannot_answer_refuses_the_split_and_writes_nothing() {
-    let broker = pm_text::host::FontBroker::new();
-    let fonts = pm_render::text::host::RenderFonts::new(broker.clone());
+    let broker = gs_text::host::FontBroker::new();
+    let fonts = gs_render::text::host::RenderFonts::new(broker.clone());
     broker.close();
     let actor = KernelActor::spawn(KernelConfig {
         text: Some(crate::text_host::text_host(&fonts)),
@@ -302,7 +302,7 @@ fn a_font_registry_that_cannot_answer_refuses_the_split_and_writes_nothing() {
     });
     let kernel = actor.handle();
     let source = layer("t", "text", 20., 30., 0., "#FFFFFF", "");
-    let project = pm_model::json::parse(&format!(
+    let project = gs_model::json::parse(&format!(
         r##"{{"id":"synthetic","name":"Text","compId":"root","w":{W},"h":{H},"fps":30,"dur":3,
         "bg":"#000000","assets":{{}},"comps":{{}},"layers":[{source}]}}"##
     ))
@@ -344,11 +344,11 @@ fn every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path() {
         r##"{"type":"solid","color":"#808080","angle":0,"stops":[]}"##,
         &[layer("a", "solid", 40., 20., 0., "#A04020", "")],
     );
-    let mut headless = pm_engine_service::Headless::new().unwrap();
+    let mut headless = gs_engine_service::Headless::new().unwrap();
     let size = Size::new(W, H);
-    let draw = |headless: &mut pm_engine_service::Headless, kernel: &KernelHandle| {
+    let draw = |headless: &mut gs_engine_service::Headless, kernel: &KernelHandle| {
         let p = kernel.published("synthetic").unwrap();
-        let scene = pm_engine_service::Scene {
+        let scene = gs_engine_service::Scene {
             doc: p.snapshot.document.clone(),
             comp: "root".into(),
             media: Default::default(),
@@ -370,7 +370,7 @@ fn every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path() {
     for entry in seeded {
         let p = kernel.published("synthetic").unwrap();
         let version = entry.definition.get("version").cloned();
-        let definition = pm_kernel::commands::effects::saved_builtin_definition(
+        let definition = gs_kernel::commands::effects::saved_builtin_definition(
             &p.snapshot.document,
             &entry.id,
             version.as_ref(),
@@ -385,8 +385,8 @@ fn every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path() {
                 count_keys: None,
                 label: "Add Effect".into(),
                 commands: vec![
-                    pm_kernel::EffectCommand::Add(Box::new(
-                        pm_kernel::commands::effects::AddEffect {
+                    gs_kernel::EffectCommand::Add(Box::new(
+                        gs_kernel::commands::effects::AddEffect {
                             layer_id: "a".into(),
                             effect_id: effect_id.clone(),
                             definition,
@@ -454,8 +454,8 @@ fn a_burst_of_nudges_squashes_into_one_undo_step() {
     let x = |kernel: &KernelHandle| {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-        let layer = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+        let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+        let layer = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
         layer
             .get("p")
             .unwrap()
@@ -521,14 +521,14 @@ fn a_nudge_moves_a_3d_layer_in_scene_units() {
     let model = r##"{"id":"m","type":"extension","name":"Cube","from":0,"dur":3,"on":true,
         "lock":false,"parent":null,"group":null,"blend":"normal","mblur":false,"masks":[],
         "p":{"position.x":{"v":0.3,"kf":[]},"position.y":{"v":0,"kf":[]},"position.z":{"v":0,"kf":[]}},
-        "d":{"definition":"powermove.3d.object","data":{"object":{"source":{"primitive":"box"}}}},
+        "d":{"definition":"gostudio.3d.object","data":{"object":{"source":{"primitive":"box"}}}},
         "fx":[]}"##;
     let (_actor, kernel) = open(&[model.to_string()]);
     let value = |kernel: &KernelHandle, channel: &str| {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        let loc = pm_kernel::model::find_layer(root, "m").unwrap();
-        let layer = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+        let loc = gs_kernel::model::find_layer(root, "m").unwrap();
+        let layer = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
         layer
             .get("p")
             .and_then(|p| p.get(channel))
@@ -606,7 +606,7 @@ fn host_rows_list_the_layers_a_layer_can_follow() {
             &serde_json::json!({"source": "layer-mattes", "layer": layer}),
         )
         .unwrap());
-        let mut mirror = pm_kernel::QueryMirror::new(&p);
+        let mut mirror = gs_kernel::QueryMirror::new(&p);
         let slow: Vec<Option<String>> = std::iter::once(None)
             .chain(
                 facts
@@ -684,7 +684,7 @@ fn viewer_arrow_nudges_use_comp_pixels_for_all_selected_layers_and_key_animation
     select(&kernel, &["a", "b"]);
     let evaluate = |id: &str, channel: &str| {
         let p = kernel.published("synthetic").unwrap();
-        pm_kernel::QueryMirror::new(&p)
+        gs_kernel::QueryMirror::new(&p)
             .queries()
             .evaluate(None, id, channel, 1.)
             .unwrap()
@@ -715,8 +715,8 @@ fn viewer_arrow_nudges_use_comp_pixels_for_all_selected_layers_and_key_animation
         if dx != 0. {
             let p = kernel.published("synthetic").unwrap();
             let root = p.snapshot.root().unwrap();
-            let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-            let value = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+            let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+            let value = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
             let keys = value
                 .get("p")
                 .unwrap()
@@ -741,7 +741,7 @@ fn viewer_arrow_nudges_use_comp_pixels_for_all_selected_layers_and_key_animation
 
 #[test]
 fn arrows_in_fields_never_dispatch_layer_nudge() {
-    use pm_shell::keyboard::{Effect, Key, Resolver};
+    use gs_shell::keyboard::{Effect, Key, Resolver};
     for chord in [
         "left",
         "right",
@@ -804,12 +804,12 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
     };
     let (_actor, kernel) = open(&[make("a", "#FF0000", 0.), make("b", "#0000FF", 1.5)]);
     let published = select(&kernel, &["a"]);
-    let commands = pm_kernel::commands::transition_edges::plan(
+    let commands = gs_kernel::commands::transition_edges::plan(
         published.snapshot.root().unwrap(),
         "a",
-        pm_kernel::commands::effects::Edge::Out,
-        Some(pm_kernel::commands::effects::TransitionSpec {
-            definition: pm_kernel::commands::effects::TransitionDefinition {
+        gs_kernel::commands::effects::Edge::Out,
+        Some(gs_kernel::commands::effects::TransitionSpec {
+            definition: gs_kernel::commands::effects::TransitionDefinition {
                 transition_type: "crossfade".into(),
                 params: vec![],
             },
@@ -827,7 +827,7 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
             body: WriteBody::Commands(commands),
         },
     );
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     for (time, expected) in [
         (1.25, [1., 0., 0., 1.]),
         (1.5, [0.5, 0., 0.5, 1.]),
@@ -839,7 +839,7 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
             assert!((got - expected).abs() < 0.01, "at {time}: {pixel:?}");
         }
         let publication = kernel.published("synthetic").unwrap();
-        let mut request = pm_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
+        let mut request = gs_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
         request.export = false;
         let preview = renderer
             .render(
@@ -847,7 +847,7 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
                 "root",
                 Ticks::new((time * 705_600_000.).round() as i64).unwrap(),
                 &request,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         same(
@@ -856,7 +856,7 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
             "paired preview and export",
         );
     }
-    let saved = pm_model::json::to_canonical_string(
+    let saved = gs_model::json::to_canonical_string(
         &kernel
             .published("synthetic")
             .unwrap()
@@ -869,7 +869,7 @@ fn paired_crossfade_is_not_a_dip_and_preview_matches_export() {
     kernel
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&saved).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&saved).unwrap()),
         )
         .wait()
         .unwrap()
@@ -901,7 +901,7 @@ fn paired_crossfade_handle_shortfalls_render_without_a_dip_or_held_frames() {
         (0.4, 0., 0.4, 0.),
     ] {
         let (_actor, kernel) = cut_with_handles(tail, head);
-        let mut renderer = pm_render::Renderer::headless().unwrap();
+        let mut renderer = gs_render::Renderer::headless().unwrap();
         for (progress, expected) in [
             (0., [1., 0., 0., 1.]),
             (0.5, [0.5, 0., 0.5, 1.]),
@@ -963,17 +963,17 @@ fn cut_with_handles(tail: f64, head: f64) -> (KernelActor, KernelHandle) {
     kernel
         .open(
             "synthetic",
-            OpenSource::Untitled(pm_model::json::parse(&project.to_string()).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .wait()
         .unwrap()
         .unwrap();
     let published = kernel.published("synthetic").unwrap();
-    let commands = pm_kernel::commands::transition_edges::plan(
+    let commands = gs_kernel::commands::transition_edges::plan(
         published.snapshot.root().unwrap(),
         "a",
-        pm_kernel::commands::effects::Edge::Out,
-        pm_kernel::commands::transition_edges::builtin_spec("crossfade"),
+        gs_kernel::commands::effects::Edge::Out,
+        gs_kernel::commands::transition_edges::builtin_spec("crossfade"),
         true,
     )
     .unwrap();
@@ -1019,25 +1019,25 @@ fn g2_transition_notice_distinguishes_shortening_from_a_real_shift() {
 
 #[test]
 fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
-    use pm_kernel::commands::timing::{TimeEdge, TimingCommand};
-    use pm_panel_timeline::render as paint;
+    use gs_kernel::commands::timing::{TimeEdge, TimingCommand};
+    use gs_panel_timeline::render as paint;
     struct Presenter;
     impl paint::ModelPresenter for Presenter {
-        fn accessibility_label(&self, _: &pm_panel_timeline::RowId) -> String {
+        fn accessibility_label(&self, _: &gs_panel_timeline::RowId) -> String {
             "Clip".into()
         }
-        fn layer_label(&self, _: &pm_panel_timeline::Layer) -> paint::Label {
+        fn layer_label(&self, _: &gs_panel_timeline::Layer) -> paint::Label {
             paint::Label::for_layer("precomp", None)
         }
-        fn media(&self, _: &pm_panel_timeline::Layer) -> paint::Media {
+        fn media(&self, _: &gs_panel_timeline::Layer) -> paint::Media {
             paint::Media::Ready
         }
-        fn interpolation(&self, _: &pm_panel_timeline::Key) -> paint::Interpolation {
+        fn interpolation(&self, _: &gs_panel_timeline::Key) -> paint::Interpolation {
             paint::Interpolation::Linear
         }
         fn track_accessibility_label(
             &self,
-            _: pm_panel_timeline::tracks::Area,
+            _: gs_panel_timeline::tracks::Area,
             _: usize,
         ) -> Option<String> {
             Some("Video 1".into())
@@ -1045,12 +1045,12 @@ fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
     }
     let _guard = PIXELS.lock().unwrap();
     let (_actor, kernel) = cut_with_handles(0.3, 0.3);
-    let mut renderer = pm_render::Renderer::headless().unwrap();
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
-    let check = |renderer: &mut pm_render::Renderer, cut: f64, effective: f64, shortened: bool| {
+    let mut renderer = gs_render::Renderer::headless().unwrap();
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
+    let check = |renderer: &mut gs_render::Renderer, cut: f64, effective: f64, shortened: bool| {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        let a = pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, "a").unwrap())
+        let a = gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, "a").unwrap())
             .unwrap();
         assert_eq!(
             a.get("transitionOut")
@@ -1070,9 +1070,9 @@ fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
                 .as_f64(),
             Some(-0.25)
         );
-        let mut model = pm_panel_timeline::TimelineModel::default();
+        let mut model = gs_panel_timeline::TimelineModel::default();
         model.sync(&p);
-        model.mode = pm_panel_timeline::TimelineMode::Tracks;
+        model.mode = gs_panel_timeline::TimelineMode::Tracks;
         model.rebuild_rows();
         let view = paint::Viewport {
             width: 1000.,
@@ -1128,7 +1128,7 @@ fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
                     "cut={cut} effective={effective} t={time}: {pixel:?}"
                 );
             }
-            let mut request = pm_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
+            let mut request = gs_render::RenderRequest::sized(Size::new(W, H), Precision::Float16);
             request.export = false;
             let preview = renderer
                 .render(
@@ -1136,7 +1136,7 @@ fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
                     "root",
                     Ticks::new((time * 705_600_000.).round() as i64).unwrap(),
                     &request,
-                    &pm_render::MapResolver::default(),
+                    &gs_render::MapResolver::default(),
                 )
                 .unwrap();
             same(
@@ -1177,7 +1177,7 @@ fn paired_crossfade_roll_refits_render_and_capsule_and_undo_restores_intent() {
                     time: 1.8,
                 }
                 .into(),
-                pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+                gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
                     "b", "c.trim", 0., 1.8,
                 ))
                 .into(),
@@ -1212,11 +1212,11 @@ fn paired_crossfade_short_clip_can_overlap_both_neighbours() {
                 label: Some("Add Transition".into()),
                 expected_revision: None,
                 body: WriteBody::Commands(vec![
-                    pm_kernel::EffectCommand::SetPairedTransition {
+                    gs_kernel::EffectCommand::SetPairedTransition {
                         left: left.into(),
                         right: right.into(),
                         offset: None,
-                        transition: pm_kernel::commands::transition_edges::builtin_spec(
+                        transition: gs_kernel::commands::transition_edges::builtin_spec(
                             "crossfade",
                         )
                         .map(Box::new),
@@ -1226,7 +1226,7 @@ fn paired_crossfade_short_clip_can_overlap_both_neighbours() {
             },
         );
     }
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let rgba = frame(&kernel, &mut renderer, 1.55);
     let pixel = &rgba[(4 * W as usize + 4) * 4..][..4];
     for (got, want) in pixel.iter().zip([0.1875, 0.5625, 0.25, 1.]) {

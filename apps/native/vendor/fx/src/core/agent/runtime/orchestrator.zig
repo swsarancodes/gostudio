@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patches P-STEPS, P-STOP): the
+// goStudio notice: modified from upstream fx (patches P-STEPS, P-STOP): the
 // step limit's exhaustion branch marks its finalization with a typed cause,
 // and a Stop hook that continued a turn is asked again at its next end.
 const std = @import("std");
@@ -10827,7 +10827,7 @@ fn processQueuedPromptLoop(
                         .content = synthetic,
                         .recovery_prompt = true,
                     });
-                    // Powermove (P-STOP): the gate is asked again at the
+                    // goStudio (P-STOP): the gate is asked again at the
                     // next terminal candidate; the embedder's handler bounds
                     // its own continuations (max_stop_continuations).
                     stop_state.dispatched = false;
@@ -13601,7 +13601,7 @@ fn processQueuedPromptLoop(
                         .content = synthetic,
                         .recovery_prompt = true,
                     });
-                    // Powermove (P-STOP): the gate is asked again at the
+                    // goStudio (P-STOP): the gate is asked again at the
                     // next terminal candidate; the embedder's handler bounds
                     // its own continuations (max_stop_continuations).
                     stop_state.dispatched = false;
@@ -13620,7 +13620,7 @@ fn processQueuedPromptLoop(
         .last_tool_call_name = last_tool_call_name,
         .last_tool_call_id = last_tool_call_id,
     });
-    // Powermove (P-STEPS): the cause travels typed, not in the notice text.
+    // goStudio (P-STEPS): the cause travels typed, not in the notice text.
     finalization.end_cause = .step_limit;
     try finishFailedTurnWithNotice(
         deps,

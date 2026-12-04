@@ -503,7 +503,7 @@ impl Tokens {
     }
     pub fn playhead(&self) -> Playhead {
         Playhead {
-            // Powermove orange, as v1: the ruler's one bright mark.
+            // goStudio orange, as v1: the ruler's one bright mark.
             color: self.colors.accent,
             halo: (self.colors.panel, 0.6),
             line: self.metrics.border,

@@ -1,8 +1,8 @@
 //! Light-tool values and absolute adjustments. Picking stays an explicit host
 //! capability; no guessed hit, fake reflection or hidden Fast fallback.
 use crate::{Result, invalid};
-use pm_kernel::{Published, QueryMirror};
-use pm_scene3d::{
+use gs_kernel::{Published, QueryMirror};
+use gs_scene3d::{
     from_model,
     light_tool::{self, Adjust, Kind, Snapshot},
     navigation::length,
@@ -32,7 +32,7 @@ fn current(p: &Published, time: f64) -> Result<Option<(Value, Snapshot, Kind)>> 
     let Some((index, l)) = crate::view::layer_by_id(comp, &p.selection.layers()[0]) else {
         return Ok(None);
     };
-    if pm_scene3d::layer_role(l) != Some(pm_scene3d::schema::Role::Light) {
+    if gs_scene3d::layer_role(l) != Some(gs_scene3d::schema::Role::Light) {
         return Ok(None);
     }
     let l = crate::view::layer_json(l)?;
@@ -74,9 +74,9 @@ fn models(p: &Published) -> Result<Vec<Value>> {
     let Ok(comp) = crate::view::composition(p) else {
         return Ok(vec![]);
     };
-    Ok(pm_kernel::model::layers_of(comp)
+    Ok(gs_kernel::model::layers_of(comp)
         .filter(|l| {
-            pm_scene3d::layer_role(l) == Some(pm_scene3d::schema::Role::Object)
+            gs_scene3d::layer_role(l) == Some(gs_scene3d::schema::Role::Object)
                 && l.get("d")
                     .and_then(|d| d.get("data")?.get("object")?.get("source")?.get("assetId"))
                     .and_then(crate::view::node_str)
@@ -97,7 +97,7 @@ pub(crate) fn projection(p: &Published, time: f64, settings: &Settings) -> Resul
     };
     if settings.add {
         return Ok(
-            json!({"settings":settings,"hint":format!("Click a model to add a {} there.",pm_scene3d::presentation::light_name(match settings.kind {"spot"=>Kind::Spot,"point"=>Kind::Point,"sun"=>Kind::Sun,_=>Kind::Area})),"rows":[],"models":models}),
+            json!({"settings":settings,"hint":format!("Click a model to add a {} there.",gs_scene3d::presentation::light_name(match settings.kind {"spot"=>Kind::Spot,"point"=>Kind::Point,"sun"=>Kind::Sun,_=>Kind::Area})),"rows":[],"models":models}),
         );
     }
     let mut rows = vec![
@@ -107,7 +107,7 @@ pub(crate) fn projection(p: &Published, time: f64, settings: &Settings) -> Resul
         rows.push(json!({"id":"size","label":"Size","value":s.width.max(s.height),"min":0.02,"max":40,"log":true,"tooltip":"Bigger softboxes give softer light and broader highlights."}));
     }
     if kind != Kind::Sun {
-        rows.push(json!({"id":"distance","label":"Distance","value":length(pm_scene3d::navigation::sub(s.position,s.target)),"min":0.1,"max":200,"log":true,"tooltip":"How far it sits from what it lights. Brightness on the product stays the same."}));
+        rows.push(json!({"id":"distance","label":"Distance","value":length(gs_scene3d::navigation::sub(s.position,s.target)),"min":0.1,"max":200,"log":true,"tooltip":"How far it sits from what it lights. Brightness on the product stays the same."}));
     }
     if kind == Kind::Spot {
         rows.push(json!({"id":"spread","label":"Spread","value":s.angle,"min":1,"max":89,"log":false,"tooltip":"How wide the spotlight’s beam is."}));
@@ -122,7 +122,7 @@ pub(crate) fn projection(p: &Published, time: f64, settings: &Settings) -> Resul
         rows.push(json!({"id":"temperature","label":"Temperature","value":k,"min":1800,"max":12000,"log":false,"unit":"K","tooltip":"Warm (low) to cool (high) light colour."}));
     }
     Ok(
-        json!({"settings":settings,"name":l["name"],"kind":pm_scene3d::presentation::light_name(kind),"locked":l["lock"]==true,"rows":rows,"models":models}),
+        json!({"settings":settings,"name":l["name"],"kind":gs_scene3d::presentation::light_name(kind),"locked":l["lock"]==true,"rows":rows,"models":models}),
     )
 }
 pub(crate) fn adjustment(p: &Published, time: f64, id: &str, arg: Value) -> Result<Value> {

@@ -2,7 +2,7 @@
 //!
 //! A [`Command`] is a *request*. [`Command::plan`] validates it against the
 //! transaction's scratch tree and turns it into engine operations
-//! ([`pm_model::Op`]); a command that cannot be planned changes nothing.
+//! ([`gs_model::Op`]); a command that cannot be planned changes nothing.
 //! Run commands through [`DocumentStore::execute`](crate::DocumentStore::execute)
 //! (one command, one undo step), [`DocumentStore::transact`](crate::DocumentStore::transact)
 //! (several commands, one undo step: later commands see earlier ones), or a
@@ -55,7 +55,7 @@
 //! * A channel is the old app's property key: `opacity`, `position.x`,
 //!   `scale.y`, `c.<content key>`, `<effectId>.<param>`, `<effectId>.$enabled`,
 //!   `m.<maskId>.<param>`, `l.blend`, `l.mblur`, `l.matteMode`, `u.<uniform>`,
-//!   `x.<extension param>`, `transitionIn.p.<param>` (`PM.findProp`).
+//!   `x.<extension param>`, `transitionIn.p.<param>` (`GS.findProp`).
 //!   A leading `properties.` or `transform.` is ignored, as before.
 //!
 //! # Adding a command (core owner only)
@@ -71,7 +71,7 @@
 //! 4. Write no inverse: the store captures each operation's inverse from the
 //!    scratch tree right before applying it.
 
-use pm_model::{Node, Op};
+use gs_model::{Node, Op};
 
 use crate::error::CommandError;
 
@@ -138,7 +138,7 @@ pub use transform::TransformCommand;
 /// `effect_added` and `layer_added` for the effects and layers a person's
 /// committed edit adds (telemetry; nothing when it is off).
 pub(crate) fn report_additions(commands: &[Command]) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     for command in commands {
@@ -147,13 +147,13 @@ pub(crate) fn report_additions(commands: &[Command]) {
                 // A built-in by its catalogue id; an extension's effect is
                 // "local" (no proof here that it came from the Store).
                 let kind = &add.definition.effect_type;
-                let effect_id = if pm_fx_defs::builtins().effect(kind).is_some() {
-                    pm_telemetry::Origin::builtin(kind)
+                let effect_id = if gs_fx_defs::builtins().effect(kind).is_some() {
+                    gs_telemetry::Origin::builtin(kind)
                 } else {
-                    pm_telemetry::Origin::LOCAL
+                    gs_telemetry::Origin::LOCAL
                 };
-                pm_telemetry::capture(pm_telemetry::Event::EffectAdded(
-                    pm_telemetry::EffectAdded { effect_id },
+                gs_telemetry::capture(gs_telemetry::Event::EffectAdded(
+                    gs_telemetry::EffectAdded { effect_id },
                 ));
             }
             Command::Layer(layers::LayerCommand::Add(add)) => {
@@ -162,7 +162,7 @@ pub(crate) fn report_additions(commands: &[Command]) {
                     .find(|t| **t == add.layer_type)
                     .copied()
                     .unwrap_or("other");
-                pm_telemetry::capture(pm_telemetry::Event::LayerAdded(pm_telemetry::LayerAdded {
+                gs_telemetry::capture(gs_telemetry::Event::LayerAdded(gs_telemetry::LayerAdded {
                     kind,
                 }));
             }
@@ -384,8 +384,8 @@ mod undo_roundtrip {
     //! builds also check each captured inverse against the real previous tree
     //! (`assert_inverse_restores` in the store).
 
-    use pm_model::json::parse;
-    use pm_model::{Map, Value};
+    use gs_model::json::parse;
+    use gs_model::{Map, Value};
 
     use super::*;
     use crate::DocumentStore;
@@ -491,22 +491,22 @@ mod undo_roundtrip {
     fn every_domain_undoes_and_redoes_exactly() {
         for command in commands() {
             let mut store = DocumentStore::new_untitled(parse(PROJECT).unwrap());
-            let before = store.root().map(pm_model::Node::to_value);
+            let before = store.root().map(gs_model::Node::to_value);
             store
                 .execute(command.clone(), Origin::Interface)
                 .unwrap_or_else(|e| panic!("{command:?}: {e}"))
                 .unwrap_or_else(|| panic!("{command:?} changed nothing"));
-            let after = store.root().map(pm_model::Node::to_value);
+            let after = store.root().map(gs_model::Node::to_value);
             assert_ne!(before, after, "{command:?}");
             store.undo().unwrap();
             assert_eq!(
-                store.root().map(pm_model::Node::to_value),
+                store.root().map(gs_model::Node::to_value),
                 before,
                 "undo {command:?}"
             );
             store.redo().unwrap();
             assert_eq!(
-                store.root().map(pm_model::Node::to_value),
+                store.root().map(gs_model::Node::to_value),
                 after,
                 "redo {command:?}"
             );

@@ -2,26 +2,26 @@
 // production host's admitted DOM, with no AppKit windows or real profile.
 #[derive(Default)]
 struct LibraryDomBatches(Vec<Value>);
-impl pm_compat_host::DomPanelHost for LibraryDomBatches {
+impl gs_compat_host::DomPanelHost for LibraryDomBatches {
     fn generation(&self) -> u64 {
         1
     }
-    fn create(&mut self, _: pm_compat_host::PanelSpec) -> pm_compat_host::Result<()> {
+    fn create(&mut self, _: gs_compat_host::PanelSpec) -> gs_compat_host::Result<()> {
         unreachable!()
     }
-    fn attach(&mut self, _: u64, _: pm_compat_host::PanelSlot) -> pm_compat_host::Result<()> {
+    fn attach(&mut self, _: u64, _: gs_compat_host::PanelSlot) -> gs_compat_host::Result<()> {
         unreachable!()
     }
-    fn detach(&mut self, _: u64) -> pm_compat_host::Result<()> {
+    fn detach(&mut self, _: u64) -> gs_compat_host::Result<()> {
         unreachable!()
     }
-    fn destroy(&mut self, _: u64) -> pm_compat_host::Result<()> {
+    fn destroy(&mut self, _: u64) -> gs_compat_host::Result<()> {
         unreachable!()
     }
-    fn focus(&mut self, _: u64, _: Option<u64>) -> pm_compat_host::Result<()> {
+    fn focus(&mut self, _: u64, _: Option<u64>) -> gs_compat_host::Result<()> {
         unreachable!()
     }
-    fn apply(&mut self, _: u64, _: u64, batch: Value) -> pm_compat_host::Result<()> {
+    fn apply(&mut self, _: u64, _: u64, batch: Value) -> gs_compat_host::Result<()> {
         self.0.push(batch);
         Ok(())
     }
@@ -29,7 +29,7 @@ impl pm_compat_host::DomPanelHost for LibraryDomBatches {
 fn library_enable_panel_probe(store: bool) {
     let root = tempfile::tempdir().unwrap();
     let copied = (!store)
-        .then(|| std::env::var("PM_LIBRARY_ANCHOR_COPY").ok())
+        .then(|| std::env::var("GS_LIBRARY_ANCHOR_COPY").ok())
         .flatten();
     let owner = if copied.is_some() {
         "anchor-point"
@@ -52,7 +52,7 @@ fn library_enable_panel_probe(store: bool) {
     );
     if store {
         fs::write(
-            extensions.join("synthetic-library/.powermove-store.json"),
+            extensions.join("synthetic-library/.gostudio-store.json"),
             r#"{"repoId":"synthetic-library","releaseId":"synthetic"}"#,
         )
         .unwrap();
@@ -77,7 +77,7 @@ fn library_enable_panel_probe(store: bool) {
         host.is_ready() && contributes(&host.publication(), "panels", panel)
     });
     let turn = |on| {
-        let tx = pm_kernel::state::switch_extension(&fixture.kernel.state(), owner, on).unwrap();
+        let tx = gs_kernel::state::switch_extension(&fixture.kernel.state(), owner, on).unwrap();
         fixture
             .kernel
             .state_transaction(tx)
@@ -158,7 +158,7 @@ fn library_enable_panel_probe(store: bool) {
         .host
         .place_panel(panel, Some([320., 60., 218., 300.]));
     fixture.until("Dock menu reopen publishes its body", &paints);
-    if let Ok(dir) = std::env::var("PM_LIBRARY_PROBE_CAPTURE") {
+    if let Ok(dir) = std::env::var("GS_LIBRARY_PROBE_CAPTURE") {
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             Path::new(&dir).join(if store {

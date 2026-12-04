@@ -1,0 +1,306 @@
+{
+ "generatedBy": "engine/crates/gs-model/tests/vectors/generate-container-vectors.ts",
+ "files": [
+  {
+   "name": "json-plain.gsv",
+   "ok": {
+    "format": "json",
+    "documentHash": "d79e39a63645e2339612bed6093373dbf1f4f14d72a316869529bbdf5d4297db",
+    "media": []
+   }
+  },
+  {
+   "name": "json-bom-invalid-utf8.gsv",
+   "ok": {
+    "format": "json",
+    "documentHash": "58a00145423375f8813d4849222b136fa89056cb29bfc599fdd462b758043bf5",
+    "media": []
+   }
+  },
+  {
+   "name": "json-invalid.gsv",
+   "error": "json"
+  },
+  {
+   "name": "tiny.gsv",
+   "error": "json"
+  },
+  {
+   "name": "gsv3.gsv",
+   "ok": {
+    "format": "gsv3",
+    "documentHash": "819141d9b44d54881748a2e25b196078b38944e6276b3f91e2b3c27fe59c3ad7",
+    "media": [
+     {
+      "id": "img",
+      "type": "image/png",
+      "offset": 625,
+      "length": 7,
+      "revision": null,
+      "sha256": null,
+      "dataSha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+     },
+     {
+      "id": "clip",
+      "type": "video/webm",
+      "offset": 632,
+      "length": 1000,
+      "revision": null,
+      "sha256": null,
+      "dataSha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gsv3-no-media.gsv",
+   "ok": {
+    "format": "gsv3",
+    "documentHash": "d79e39a63645e2339612bed6093373dbf1f4f14d72a316869529bbdf5d4297db",
+    "media": []
+   }
+  },
+  {
+   "name": "gsv3-truncated.gsv",
+   "error": "The project container is truncated."
+  },
+  {
+   "name": "gsv3-short-header.gsv",
+   "error": "The project container header is invalid."
+  },
+  {
+   "name": "gsv3-header-overrun.gsv",
+   "error": "The project container header is invalid."
+  },
+  {
+   "name": "gsv3-no-document.gsv",
+   "error": "The project container header is invalid."
+  },
+  {
+   "name": "gsv3-media-not-array.gsv",
+   "error": "The project container header is invalid."
+  },
+  {
+   "name": "gsv3-duplicate-ids.gsv",
+   "error": "The project container media index is invalid."
+  },
+  {
+   "name": "gsv3-range-overflow.gsv",
+   "error": "The project container media index is invalid."
+  },
+  {
+   "name": "gsv3-fractional-length.gsv",
+   "error": "The project container media index is invalid."
+  },
+  {
+   "name": "gsv3-negative-zero-offset.gsv",
+   "ok": {
+    "format": "gsv3",
+    "documentHash": "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862",
+    "media": [
+     {
+      "id": "x",
+      "type": "t",
+      "offset": 84,
+      "length": 2,
+      "revision": null,
+      "sha256": null,
+      "dataSha256": "a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gsv3-array-header.gsv",
+   "error": "The project container header is invalid."
+  },
+  {
+   "name": "gsv3-bad-json.gsv",
+   "error": "json"
+  },
+  {
+   "name": "gsv4.gsv",
+   "ok": {
+    "format": "gsv4",
+    "documentHash": "819141d9b44d54881748a2e25b196078b38944e6276b3f91e2b3c27fe59c3ad7",
+    "media": [
+     {
+      "id": "img",
+      "type": "image/png",
+      "offset": 485,
+      "length": 7,
+      "revision": "r1",
+      "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79",
+      "dataSha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+     },
+     {
+      "id": "clip",
+      "type": "video/webm",
+      "offset": 495,
+      "length": 1000,
+      "revision": "r2",
+      "sha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532",
+      "dataSha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gsv4-no-media.gsv",
+   "ok": {
+    "format": "gsv4",
+    "documentHash": "819141d9b44d54881748a2e25b196078b38944e6276b3f91e2b3c27fe59c3ad7",
+    "media": []
+   }
+  },
+  {
+   "name": "gsv4-short.gsv",
+   "error": "The project commit is truncated or invalid."
+  },
+  {
+   "name": "gsv4-bad-end-magic.gsv",
+   "error": "The project commit is truncated or invalid."
+  },
+  {
+   "name": "gsv4-bad-index-checksum.gsv",
+   "error": "The project index checksum does not match."
+  },
+  {
+   "name": "gsv4-index-offset-mismatch.gsv",
+   "error": "The project index is invalid."
+  },
+  {
+   "name": "gsv4-index-length-huge.gsv",
+   "error": "The project index is invalid."
+  },
+  {
+   "name": "gsv4-index-offset-fraction.gsv",
+   "error": "The project index is invalid."
+  },
+  {
+   "name": "gsv4-wrong-version.gsv",
+   "error": "The project index is invalid."
+  },
+  {
+   "name": "gsv4-document-too-short.gsv",
+   "error": "The project index is invalid."
+  },
+  {
+   "name": "gsv4-bad-hash-format.gsv",
+   "error": "The project media index is invalid."
+  },
+  {
+   "name": "gsv4-duplicate-media.gsv",
+   "error": "The project media index is invalid."
+  },
+  {
+   "name": "gsv4-empty-revision.gsv",
+   "error": "The project media index is invalid."
+  },
+  {
+   "name": "gsv4-long-id.gsv",
+   "error": "The project media index is invalid."
+  },
+  {
+   "name": "gsv4-id-at-limit.gsv",
+   "ok": {
+    "format": "gsv4",
+    "documentHash": "819141d9b44d54881748a2e25b196078b38944e6276b3f91e2b3c27fe59c3ad7",
+    "media": [
+     {
+      "id": "img",
+      "type": "image/png",
+      "offset": 485,
+      "length": 7,
+      "revision": "r1",
+      "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79",
+      "dataSha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+     },
+     {
+      "id": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "type": "video/webm",
+      "offset": 495,
+      "length": 1000,
+      "revision": "r2",
+      "sha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532",
+      "dataSha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gsv4-overlap.gsv",
+   "error": "The project records overlap."
+  },
+  {
+   "name": "gsv4-range-past-index.gsv",
+   "error": "The project media index is invalid."
+  },
+  {
+   "name": "gsv4-zero-length-overlap-ok.gsv",
+   "ok": {
+    "format": "gsv4",
+    "documentHash": "819141d9b44d54881748a2e25b196078b38944e6276b3f91e2b3c27fe59c3ad7",
+    "media": [
+     {
+      "id": "img",
+      "type": "image/png",
+      "offset": 485,
+      "length": 7,
+      "revision": "r1",
+      "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79",
+      "dataSha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+     },
+     {
+      "id": "clip",
+      "type": "video/webm",
+      "offset": 486,
+      "length": 0,
+      "revision": "r2",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "dataSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     }
+    ]
+   }
+  },
+  {
+   "name": "gsv4-document-corrupt.gsv",
+   "error": "The project content checksum does not match."
+  },
+  {
+   "name": "gsv4-media-corrupt.gsv",
+   "error": "The project content checksum does not match."
+  },
+  {
+   "name": "gsv4-document-not-json.gsv",
+   "error": "json"
+  },
+  {
+   "name": "gsv4-bare-project.gsv",
+   "ok": {
+    "format": "gsv4",
+    "documentHash": "d79e39a63645e2339612bed6093373dbf1f4f14d72a316869529bbdf5d4297db",
+    "media": [
+     {
+      "id": "img",
+      "type": "image/png",
+      "offset": 435,
+      "length": 7,
+      "revision": "r1",
+      "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79",
+      "dataSha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+     },
+     {
+      "id": "clip",
+      "type": "video/webm",
+      "offset": 445,
+      "length": 1000,
+      "revision": "r2",
+      "sha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532",
+      "dataSha256": "89f4ff56a25dd1db06a4ce6033603775d705fb96f30f8693733fef602a1ca532"
+     }
+    ]
+   }
+  }
+ ]
+}

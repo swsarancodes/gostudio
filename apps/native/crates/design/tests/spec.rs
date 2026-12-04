@@ -1,12 +1,12 @@
-//! Keeps pm-design, the design spec and the theme pipeline in step.
+//! Keeps gs-design, the design spec and the theme pipeline in step.
 //!
 //! - `docs/native/design/tokens.md` carries a generated table between markers.
 //!   It must equal what these tokens produce. Regenerate with
-//!   `PM_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p pm-design`.
+//!   `GS_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p gs-design`.
 //! - Every token needs a role sentence below; a new field without one fails.
 //! - The contrast and material rules in `language.md` are asserted here.
 //! - The JS theme pipeline may only target fields that `Tokens::PATCHABLE` lists.
-use pm_design::*;
+use gs_design::*;
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -191,7 +191,7 @@ const ROLES: &[(&str, &str)] = &[
     ("colors.muted", "Captions, metadata, placeholder, units"),
     (
         "colors.accent",
-        "Powermove orange: primary button, playhead, selection marks",
+        "goStudio orange: primary button, playhead, selection marks",
     ),
     ("colors.selected_text", "Text and glyphs on an accent fill"),
     (
@@ -485,7 +485,7 @@ const ROLES: &[(&str, &str)] = &[
 
     (
         "metrics.popover_radius",
-        "Corner of popovers Powermove frames itself (agent popover)",
+        "Corner of popovers goStudio frames itself (agent popover)",
     ),
     ("metrics.sheet_width", "Default sheet width"),
     ("metrics.agent_width", "Default agent panel width"),
@@ -1010,7 +1010,7 @@ fn token_table_matches_spec_doc() {
     let a = doc.find(begin).expect("begin marker") + begin.len();
     let b = doc.find(end).expect("end marker");
     let generated = table();
-    if std::env::var_os("PM_UPDATE_DESIGN_SNAPSHOT").is_some() {
+    if std::env::var_os("GS_UPDATE_DESIGN_SNAPSHOT").is_some() {
         let next = format!("{}{}{}", &doc[..a], generated, &doc[b..]);
         std::fs::write(&path, next).unwrap();
         return;
@@ -1018,7 +1018,7 @@ fn token_table_matches_spec_doc() {
     assert_eq!(
         doc[a..b],
         generated,
-        "tokens.md is stale: run PM_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p pm-design"
+        "tokens.md is stale: run GS_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p gs-design"
     );
     for (key, _) in ROLES {
         assert!(
@@ -1144,7 +1144,7 @@ fn neutrals_are_one_ink_over_a_ground() {
             c.hairline,
             c.focus,
         ] {
-            let (_, chroma, _) = pm_design::color::to_oklch(v);
+            let (_, chroma, _) = gs_design::color::to_oklch(v);
             assert!(chroma < 0.016, "#{v:06x} is tinted ({chroma:.3})");
         }
         // The text steps descend toward the panel: text, secondary, muted, faint.
@@ -1153,11 +1153,11 @@ fn neutrals_are_one_ink_over_a_ground() {
         assert!(steps[3] >= 2., "faint still reads as text");
     }
     // Dark is warm stone, light is cool paper: the identity v1 established.
-    let hue = |scheme| pm_design::color::to_oklch(Colors::of(scheme).panel).2;
+    let hue = |scheme| gs_design::color::to_oklch(Colors::of(scheme).panel).2;
     assert!((30. ..90.).contains(&hue(Scheme::Dark)));
     assert!((250. ..300.).contains(&hue(Scheme::Light)));
-    assert_eq!(pm_design::color::oklch(1., 0., 0.), 0xffffff);
-    assert_eq!(pm_design::color::oklch(0., 0., 0.), 0x000000);
+    assert_eq!(gs_design::color::oklch(1., 0., 0.), 0xffffff);
+    assert_eq!(gs_design::color::oklch(0., 0., 0.), 0x000000);
 }
 
 #[test]
@@ -1302,7 +1302,7 @@ fn theme_pipeline_targets_exist() {
         {
             assert!(
                 Tokens::PATCHABLE.contains(&part),
-                "themes/tokens.mjs targets {part}, which pm-design cannot patch"
+                "themes/tokens.mjs targets {part}, which gs-design cannot patch"
             );
             seen += 1;
         }

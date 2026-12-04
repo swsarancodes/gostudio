@@ -2,8 +2,8 @@
 //! Shell 3 (design review must-fixes): drop zones, tab-menu state, empty
 //! states, Workspace vocabulary, theme patches, document subtitle and SF Symbols.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{layout::*, menu, symbol, theme};
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{layout::*, menu, symbol, theme};
 use std::sync::Arc;
 
 fn tokens() -> Tokens {
@@ -103,7 +103,7 @@ fn tab_menu_checks_the_current_dock_and_says_workspace() {
     let window = cx
         .open_window(size(px(1440.), px(900.)), |_, cx| {
             cx.new(|cx| {
-                let mut v = pm_shell::view::Editor::new(t, None, cx);
+                let mut v = gs_shell::view::Editor::new(t, None, cx);
                 v.layout = Layout::preset("design");
                 v
             })
@@ -113,7 +113,7 @@ fn tab_menu_checks_the_current_dock_and_says_workspace() {
         .update(&mut cx, |v, _, cx| {
             // The original app's panel menu, then this app's Dock moves in
             // one submenu whose current edge carries the checkmark.
-            let dock_checked = |entries: &[pm_shell::MenuEntry]| -> Vec<String> {
+            let dock_checked = |entries: &[gs_shell::MenuEntry]| -> Vec<String> {
                 entries
                     .iter()
                     .filter(|e| e.label == "Dock")
@@ -262,10 +262,10 @@ fn theme_patch_applies_on_every_token_build_and_keeps_contrast_floors() {
 
 #[test]
 fn document_subtitle_shows_saving_then_edited_then_nothing() {
-    assert_eq!(pm_shell::document_subtitle(true, true), "Saving…");
-    assert_eq!(pm_shell::document_subtitle(false, true), "Saving…");
-    assert_eq!(pm_shell::document_subtitle(true, false), "Edited");
-    assert_eq!(pm_shell::document_subtitle(false, false), "");
+    assert_eq!(gs_shell::document_subtitle(true, true), "Saving…");
+    assert_eq!(gs_shell::document_subtitle(false, true), "Saving…");
+    assert_eq!(gs_shell::document_subtitle(true, false), "Edited");
+    assert_eq!(gs_shell::document_subtitle(false, false), "");
 }
 
 #[test]
@@ -353,7 +353,7 @@ fn a_panel_asked_back_before_it_registers_is_never_an_error() {
     let window = cx
         .open_window(size(px(1440.), px(900.)), |_, cx| {
             cx.new(|cx| {
-                let mut v = pm_shell::view::Editor::new(t, None, cx);
+                let mut v = gs_shell::view::Editor::new(t, None, cx);
                 v.layout = Layout::preset("design");
                 v
             })
@@ -388,7 +388,7 @@ fn a_parked_panel_comes_back_where_it_was() {
     let window = cx
         .open_window(size(px(1440.), px(900.)), |_, cx| {
             cx.new(|cx| {
-                let mut v = pm_shell::view::Editor::new(t, None, cx);
+                let mut v = gs_shell::view::Editor::new(t, None, cx);
                 v.layout = Layout::preset("design");
                 v
             })

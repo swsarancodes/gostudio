@@ -3,16 +3,16 @@ use crate::{
     HostEffect, ModelError, Plan, TimelineModel,
     interaction::{finite, frame},
 };
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     captions::CaptionEdit,
     keyframes::{KeyframeSpec, ReplaceKeyframes},
     layers::LayerPatch,
     properties::SetProperty,
 };
-use pm_kernel::{
+use gs_kernel::{
     Command, ContentCommand, GroupCommand, KeyframeCommand, LayerCommand, PropertyCommand,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug)]
@@ -252,7 +252,7 @@ impl TimelineModel {
                         layer_id: l.clone(),
                         channel: c.clone(),
                         time,
-                        key_id: pm_kernel::new_id("K"),
+                        key_id: gs_kernel::new_id("K"),
                         value: None,
                     }
                     .into(),
@@ -392,7 +392,7 @@ impl TimelineModel {
             other => return Err(ModelError::UnknownId(other.into())),
         };
         let mut plan = Plan::edit(commands, self.index.revision);
-        if let Some(pm_kernel::Call::Transact { label: slot, .. }) = plan.calls.first_mut() {
+        if let Some(gs_kernel::Call::Transact { label: slot, .. }) = plan.calls.first_mut() {
             *slot = Some(label.into());
         }
         Ok(plan)
@@ -415,7 +415,7 @@ impl TimelineModel {
                 DropMode::Before
             },
             time,
-            pm_kernel::Origin::Interface,
+            gs_kernel::Origin::Interface,
         )
     }
     pub fn import_drop(
@@ -531,7 +531,7 @@ impl TimelineModel {
         }
         Ok(Plan::edit(
             vec![
-                pm_kernel::CaptionCommand::Edit {
+                gs_kernel::CaptionCommand::Edit {
                     layer_id: layer.into(),
                     edit,
                 }
@@ -656,7 +656,7 @@ impl TimelineModel {
         &mut self,
         id: &str,
         modifiers: crate::Modifiers,
-    ) -> Result<(Vec<pm_kernel::Call>, bool), ModelError> {
+    ) -> Result<(Vec<gs_kernel::Call>, bool), ModelError> {
         self.index
             .layer(id)
             .ok_or_else(|| ModelError::UnknownId(id.into()))?;
@@ -678,7 +678,7 @@ impl TimelineModel {
         };
         Ok((
             vec![
-                pm_kernel::SelectionCall::Layers { ids, add: false }
+                gs_kernel::SelectionCall::Layers { ids, add: false }
                     .user()
                     .into(),
             ],
@@ -706,7 +706,7 @@ impl TimelineModel {
                 self.key_selection_active = false;
                 Plan {
                     calls: vec![
-                        pm_kernel::SelectionCall::Layers { ids, add: false }
+                        gs_kernel::SelectionCall::Layers { ids, add: false }
                             .user()
                             .into(),
                     ],
@@ -788,10 +788,10 @@ impl TimelineModel {
         target: &str,
         mode: DropMode,
         time: f64,
-        origin: pm_kernel::Origin,
+        origin: gs_kernel::Origin,
     ) -> Result<Plan, ModelError> {
-        use pm_kernel::{Call, WriteBody, model};
-        use pm_model::{Document, JsString, Op};
+        use gs_kernel::{Call, WriteBody, model};
+        use gs_model::{Document, JsString, Op};
         finite(time)?;
         if ids.is_empty() {
             return Ok(Plan::default());
@@ -914,16 +914,16 @@ impl TimelineModel {
     }
     /// Track stack and preferences commit together using the kernel's native
     /// operation transaction. Target checks, origin and revision are fenced;
-    /// document/history/journal authority stays in pm-kernel.
+    /// document/history/journal authority stays in gs-kernel.
     pub fn move_tracks(
         &self,
         ids: &[String],
         delta: f64,
         lanes: crate::tracks::LaneDelta,
-        origin: pm_kernel::Origin,
+        origin: gs_kernel::Origin,
     ) -> Result<Plan, ModelError> {
-        use pm_kernel::{Call, WriteBody, model};
-        use pm_model::{Document, JsString, Op, Patch};
+        use gs_kernel::{Call, WriteBody, model};
+        use gs_model::{Document, JsString, Op, Patch};
         if ids.is_empty() {
             return Ok(Plan::default());
         }
@@ -1144,7 +1144,7 @@ impl TimelineModel {
         set.preserve_hand_edits = false;
         set.mark_intent = true;
         if animated {
-            set.mode = pm_kernel::commands::properties::KeyMode::Keyframe;
+            set.mode = gs_kernel::commands::properties::KeyMode::Keyframe;
         }
         let mut commands = vec![PropertyCommand::Set(set.clone()).into()];
         if l.scale_linked {

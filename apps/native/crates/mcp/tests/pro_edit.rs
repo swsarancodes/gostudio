@@ -1,8 +1,8 @@
 #[path = "../../kernel/tests/pro_fixture.rs"]
 mod pro_fixture;
-use pm_kernel::{Caller, HistoryCall, KernelActor, OpenSource, Request};
-use pm_mcp::pro_edit::{ProEditSession, TOOL};
-use pm_model::Value;
+use gs_kernel::{Caller, HistoryCall, KernelActor, OpenSource, Request};
+use gs_mcp::pro_edit::{ProEditSession, TOOL};
+use gs_model::Value;
 use pro_fixture::*;
 use serde_json::{Value as Json, json};
 use std::{
@@ -13,7 +13,7 @@ use std::{
 struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(pm_kernel::new_id(tag));
+        let dir = std::env::temp_dir().join(gs_kernel::new_id(tag));
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir.canonicalize().unwrap())
     }
@@ -27,7 +27,7 @@ impl Drop for TempDir {
     }
 }
 fn value(v: Json) -> Value {
-    pm_model::json::parse(&v.to_string()).unwrap()
+    gs_model::json::parse(&v.to_string()).unwrap()
 }
 fn rpc(id: u32, args: Json) -> Json {
     json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":TOOL,"arguments":args}})
@@ -38,11 +38,11 @@ fn decoded(v: &Json) -> Json {
 fn process(messages: Vec<Json>, layers: Vec<Json>) -> Vec<Json> {
     let temp = TempDir::new("pro-mcp");
     let path = temp.path("project.json");
-    let source = pm_model::json::to_canonical_string(&pm_model::canonical::realize_project(root(
+    let source = gs_model::json::to_canonical_string(&gs_model::canonical::realize_project(root(
         &store(layers),
     )));
     std::fs::write(&path, &source).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_pm-pro-edit-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gs-pro-edit-mcp"))
         .arg("--project")
         .arg(&path)
         .stdin(Stdio::piped())
@@ -203,7 +203,7 @@ fn competing_clients_require_inspection_and_reopen_never_rebinds() {
     ));
     let call = |m: &mut ProEditSession, v: &Value| {
         let v = m.handle(v).unwrap();
-        serde_json::from_str::<Json>(&pm_model::json::to_canonical_string(&v)).unwrap()
+        serde_json::from_str::<Json>(&gs_model::json::to_canonical_string(&v)).unwrap()
     };
     assert_eq!(call(&mut first, &edit)["result"]["isError"], false);
     assert_eq!(call(&mut second, &edit)["result"]["isError"], true);
@@ -226,12 +226,12 @@ fn stdio_framing_reports_parse_errors_and_caps_input_size() {
     let path = temp.path("source.json");
     std::fs::write(
         &path,
-        pm_model::json::to_canonical_string(&pm_model::canonical::realize_project(root(&store(
+        gs_model::json::to_canonical_string(&gs_model::canonical::realize_project(root(&store(
             vec![],
         )))),
     )
     .unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_pm-pro-edit-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gs-pro-edit-mcp"))
         .arg("--project")
         .arg(&path)
         .stdin(Stdio::piped())
@@ -254,7 +254,7 @@ fn stdio_framing_reports_parse_errors_and_caps_input_size() {
         .collect();
     assert_eq!(lines[0]["error"]["code"], -32700);
     assert_eq!(lines[1]["id"], 2);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_pm-pro-edit-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gs-pro-edit-mcp"))
         .arg("--project")
         .arg(&path)
         .stdin(Stdio::piped())

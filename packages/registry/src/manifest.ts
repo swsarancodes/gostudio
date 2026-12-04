@@ -4,7 +4,7 @@
  *
  * An extension is a directory containing `manifest.json` and an entry module.
  * Built-ins ship inside the app bundle; user/project extensions live on disk and
- * are compiled by main (esbuild + svelte) and served over app://powermove/ext/.
+ * are compiled by main (esbuild + svelte) and served over app://gostudio/ext/.
  */
 
 export const EXTENSION_API_VERSION = 3 as const;
@@ -35,7 +35,7 @@ export const CONTRIBUTION_KINDS = [
 ] as const;
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
 
-export type ExtensionAuthor = 'powermove' | 'user' | 'agent';
+export type ExtensionAuthor = 'gostudio' | 'user' | 'agent';
 export type ExtensionScope = 'builtin' | 'user' | 'project';
 
 export interface ExtensionManifest {
@@ -166,7 +166,7 @@ export function parseManifest(raw: unknown): ManifestParse {
       return { ok: false, error: 'invalid "links" (up to 5 origins like "https://example.com")' };
   }
   const author = m.author;
-  if (author !== undefined && author !== 'powermove' && author !== 'user' && author !== 'agent') return { ok: false, error: 'invalid "author"' };
+  if (author !== undefined && author !== 'gostudio' && author !== 'user' && author !== 'agent') return { ok: false, error: 'invalid "author"' };
 
   const manifest: ExtensionManifest = { id, name, version, apiVersion };
   if (description) manifest.description = description;

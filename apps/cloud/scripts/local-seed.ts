@@ -33,14 +33,14 @@ async function seedUser(email: string, name: string, handle: string): Promise<st
 let judeToken: string;
 let maraToken: string;
 try {
-  judeToken = await seedUser('jude@localhost', 'Jude', 'powermove');
+  judeToken = await seedUser('jude@localhost', 'Jude', 'gostudio');
   maraToken = await seedUser('mara@localhost', 'Mara', 'mara');
   // Local only: jude@localhost can sign in to the admin panel (apps/admin).
   await pool.query(`insert into admins (user_id) select id from "user" where email = 'jude@localhost' on conflict do nothing`);
 } finally {
   await pool.end();
 }
-console.log(`POWERMOVE_REGISTRY_TOKEN=${judeToken}`);
+console.log(`GOSTUDIO_REGISTRY_TOKEN=${judeToken}`);
 console.log(`MARA_REGISTRY_TOKEN=${maraToken}`);
 
 if (process.argv.includes('--publish')) {
@@ -49,7 +49,7 @@ if (process.argv.includes('--publish')) {
   const { v1Desktop: desktop } = await import('./lib/v1-ref');
   const publisher = Bun.spawn(['bun', 'scripts/publish-builtins.mjs'], {
     cwd: desktop,
-    env: { ...process.env, POWERMOVE_REGISTRY_URL: workerUrl, POWERMOVE_REGISTRY_TOKEN: judeToken },
+    env: { ...process.env, GOSTUDIO_REGISTRY_URL: workerUrl, GOSTUDIO_REGISTRY_TOKEN: judeToken },
     stdout: 'inherit', stderr: 'inherit',
   });
   if (await publisher.exited !== 0) throw new Error('Built-ins publisher failed.');

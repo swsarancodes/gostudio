@@ -2,7 +2,7 @@
 //! same result (`js/v4/panels/color/contract.ts` ACTIONS, whose routes the
 //! panel's own test checks against this catalog): each is run here on a real
 //! project through the commands an agent sends.
-use pm_mcp::Automation;
+use gs_mcp::Automation;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -16,7 +16,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-grade"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-grade"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id = host
             .create_project(&json!({"name":"Synthetic grade"}))
@@ -38,18 +38,18 @@ impl Fixture {
     /// Plans `commands` as `apply_commands` does, with the app's seeded
     /// registries, and applies them; returns each command's result data.
     fn agent(&self, commands: Vec<Value>) -> Vec<Value> {
-        let state = pm_kernel::state::StateSnapshot::seeded();
+        let state = gs_kernel::state::StateSnapshot::seeded();
         let mut h = self.host.lock().unwrap();
         let project = h.read_document(&self.id).unwrap();
         let batch =
-            pm_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
+            gs_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
                 .unwrap();
         let revision = h.revision(&self.id).unwrap();
         h.apply_commands(
             &self.id,
             batch.commands,
             "Grade",
-            pm_kernel::Origin::Agent,
+            gs_kernel::Origin::Agent,
             revision,
             907,
         )
@@ -180,8 +180,8 @@ fn an_agent_relinks_the_lut_of_an_existing_effect() {
     assert_eq!(relinked["p"]["inputSpace"]["v"], 10);
     // A reference that is not a reference is refused by the kernel's check.
     let project = f.host.lock().unwrap().read_document(&f.id).unwrap();
-    let state = pm_kernel::state::StateSnapshot::seeded();
-    let bad = pm_mcp::commands::plan_with_definitions(
+    let state = gs_kernel::state::StateSnapshot::seeded();
+    let bad = gs_mcp::commands::plan_with_definitions(
         &project,
         &[],
         &[json!({"type":"set_effect","target":"clip","effect":lut,
@@ -196,7 +196,7 @@ fn an_agent_relinks_the_lut_of_an_existing_effect() {
             &f.id,
             batch.commands,
             "Grade",
-            pm_kernel::Origin::Agent,
+            gs_kernel::Origin::Agent,
             revision,
             907,
         )
@@ -207,7 +207,7 @@ fn an_agent_relinks_the_lut_of_an_existing_effect() {
     f.host
         .lock()
         .unwrap()
-        .undo(&f.id, pm_kernel::Origin::Agent, 907)
+        .undo(&f.id, gs_kernel::Origin::Agent, 907)
         .unwrap();
     assert_eq!(f.fx()[0], before);
 }
@@ -220,8 +220,8 @@ fn an_agent_writes_grading_values_the_controls_can_hold() {
     let f = Fixture::new();
     let refused = |commands: Vec<Value>| -> String {
         let project = f.host.lock().unwrap().read_document(&f.id).unwrap();
-        let state = pm_kernel::state::StateSnapshot::seeded();
-        match pm_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state)) {
+        let state = gs_kernel::state::StateSnapshot::seeded();
+        match gs_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state)) {
             Ok(_) => panic!("{commands:?} was accepted"),
             Err(e) => format!("{e:?}"),
         }
@@ -289,8 +289,8 @@ fn an_agent_adds_a_color_space_transform() {
     assert_eq!(fx["p"]["inputTransfer"]["v"], 10);
     assert_eq!(fx["p"]["sourcePeak"]["v"], 4000);
     let project = f.host.lock().unwrap().read_document(&f.id).unwrap();
-    let state = pm_kernel::state::StateSnapshot::seeded();
-    let refused = pm_mcp::commands::plan_with_definitions(
+    let state = gs_kernel::state::StateSnapshot::seeded();
+    let refused = gs_mcp::commands::plan_with_definitions(
         &project,
         &[],
         &[
@@ -364,7 +364,7 @@ fn undo_returns_every_grading_value_exactly() {
         f.host
             .lock()
             .unwrap()
-            .undo(&f.id, pm_kernel::Origin::Agent, 907)
+            .undo(&f.id, gs_kernel::Origin::Agent, 907)
             .unwrap();
         states.pop();
         assert_eq!(
@@ -382,11 +382,11 @@ fn undo_returns_every_grading_value_exactly() {
 #[test]
 fn a_grade_an_agent_got_wrong_is_refused_with_what_is_valid() {
     let f = Fixture::new();
-    let state = pm_kernel::state::StateSnapshot::seeded();
+    let state = gs_kernel::state::StateSnapshot::seeded();
     let refuse = |commands: Vec<Value>| {
         let h = f.host.lock().unwrap();
         let project = h.read_document(&f.id).unwrap();
-        pm_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
+        gs_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
             .err()
             .expect("refused")
             .message
@@ -465,11 +465,11 @@ fn workspace_state_says_each_parameter_scale_and_default() {
 #[test]
 fn text_content_in_other_tools_names_is_refused_with_the_right_keys() {
     let f = Fixture::new();
-    let state = pm_kernel::state::StateSnapshot::seeded();
+    let state = gs_kernel::state::StateSnapshot::seeded();
     let h = f.host.lock().unwrap();
     let project = h.read_document(&f.id).unwrap();
     let plan = |commands: Vec<Value>| {
-        pm_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
+        gs_mcp::commands::plan_with_definitions(&project, &[], &commands, 0., Some(&state))
     };
     let refused = plan(vec![
         json!({"type":"add_layer","layerType":"text","name":"Title",

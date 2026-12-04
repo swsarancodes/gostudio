@@ -5,12 +5,12 @@
 //! Synthetic fixtures only.
 mod common;
 use common::TempDir;
-use pm_kernel::{journal, persistence::DiskFormat, session::*, *};
-use pm_model::Value;
+use gs_kernel::{journal, persistence::DiskFormat, session::*, *};
+use gs_model::Value;
 use std::fs;
 
 fn value() -> Value {
-    pm_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
+    gs_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
 }
 fn kernel(root: &std::path::Path) -> Kernel {
     let mut k = Kernel::new(KernelConfig {
@@ -37,9 +37,9 @@ fn session(reply: ShellReply) -> SessionHandle {
 #[test]
 fn a_save_as_succeeds_beside_a_partial_an_interrupted_one_left() {
     let root = TempDir::new("save-as-partial");
-    let target = root.path("Paper-p7.pmv");
+    let target = root.path("Paper-p7.gsv");
     // What a Save As killed mid-write leaves: `.<name>.<uuid>.tmp`, partial.
-    let partial = root.path(".Paper-p7.pmv.4fcd1377-c02e-4592-a07a-81541068a759.tmp");
+    let partial = root.path(".Paper-p7.gsv.4fcd1377-c02e-4592-a07a-81541068a759.tmp");
     fs::write(&partial, vec![0x50u8; 1 << 20]).unwrap();
     let mut k = kernel(&root.0);
     let s = session(

@@ -1,6 +1,6 @@
 //! A real app MCP connection and a GPUI test timeline share a temporary project.
 use super::*;
-use pm_kernel::{KernelActor, KernelConfig, session::SessionSource};
+use gs_kernel::{KernelActor, KernelConfig, session::SessionSource};
 use serde_json::{Value, json};
 
 struct Session {
@@ -33,12 +33,12 @@ impl McpFixture {
         });
         host.open(
             PROJECT.into(),
-            SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap()),
+            SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .unwrap();
         host.save(host.current().unwrap(), None).unwrap();
         let tools = crate::mcp::Tools::new(host, profile.path().join("exports"));
-        if let Some(worker) = std::env::var_os("PM_TIMELINE_ENGINE_WORKER") {
+        if let Some(worker) = std::env::var_os("GS_TIMELINE_ENGINE_WORKER") {
             crate::mcp_services::connect_engine_with_executable(
                 &tools,
                 Default::default(),
@@ -102,7 +102,7 @@ fn call(tools: &mut crate::mcp::Connection, name: &str, args: Value) -> Value {
 // The normal Rust test executable uses libtest's main and cannot serve
 // --engine-job. Lane runs supply a separate headless worker.
 fn render_frame(tools: &mut crate::mcp::Connection, args: Value) {
-    if std::env::var_os("PM_TIMELINE_ENGINE_WORKER").is_some() {
+    if std::env::var_os("GS_TIMELINE_ENGINE_WORKER").is_some() {
         call(tools, "render_frames", args);
     }
 }
@@ -143,7 +143,7 @@ fn add_scene(tools: &mut crate::mcp::Connection) -> String {
 }
 
 fn row_id(layer: &str) -> String {
-    pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer(layer.into()))
+    gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer(layer.into()))
 }
 
 fn row_visible(stage: &mut Stage, layer: &str) -> bool {
@@ -241,7 +241,7 @@ fn timeline_mcp_reveal_shortcuts_keep_nested_names_and_strips_together(cx: &mut 
 
     for (keys, expected) in [("u m", "m.mask.x"), ("m u", "opacity")] {
         press_timeline_keys(&mut stage, keys, cx);
-        let property = pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Property {
+        let property = gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Property {
             layer_id: "l0".into(),
             channel: expected.into(),
         });
@@ -264,7 +264,7 @@ fn timeline_mcp_reveal_shortcuts_keep_nested_names_and_strips_together(cx: &mut 
         .kernel
         .call_blocking(
             PROJECT,
-            Request::new(Caller::native(), pm_kernel::SelectionCall::Clear),
+            Request::new(Caller::native(), gs_kernel::SelectionCall::Clear),
         )
         .unwrap();
     stage
@@ -312,12 +312,12 @@ fn timeline_mcp_reveal_shortcuts_keep_nested_names_and_strips_together(cx: &mut 
 
 #[gpui::test]
 fn timeline_mcp_reveal_shortcuts_keep_the_saved_project_interactive(cx: &mut TestAppContext) {
-    let Some(path) = std::env::var_os("PM_TIMELINE_MCP_PROJECT") else {
+    let Some(path) = std::env::var_os("GS_TIMELINE_MCP_PROJECT") else {
         return;
     };
     let opened =
-        pm_kernel::open_project(&std::path::PathBuf::from(path), Default::default()).unwrap();
-    let rig = crate::v4_view_tests::rig_source("timeline", pm_kernel::OpenSource::File(opened));
+        gs_kernel::open_project(&std::path::PathBuf::from(path), Default::default()).unwrap();
+    let rig = crate::v4_view_tests::rig_source("timeline", gs_kernel::OpenSource::File(opened));
     let mut stage = stage_opened(cx, rig, true);
     // With no layer selected, M can open every group and cross the
     // boundary between a retained outline and one that pages in rows.
@@ -349,7 +349,7 @@ fn timeline_mcp_reveal_shortcuts_keep_the_saved_project_interactive(cx: &mut Tes
             PROJECT,
             Request::new(
                 Caller::native(),
-                Call::Selection(pm_kernel::SelectionCall::Layers {
+                Call::Selection(gs_kernel::SelectionCall::Layers {
                     ids: vec![layer],
                     add: false,
                 }),
@@ -474,12 +474,12 @@ fn timeline_mcp_a_malformed_layer_does_not_take_down_the_timeline(cx: &mut TestA
 #[gpui::test]
 fn timeline_mcp_open_repairs_a_legacy_composition_map(cx: &mut TestAppContext) {
     let profile = tempfile::tempdir().unwrap();
-    let path = profile.path().join("composition.pmv");
+    let path = profile.path().join("composition.gsv");
     let mut project: Value = serde_json::from_str(&crate::v4_view_tests::project_json(1)).unwrap();
     project["comps"] = Value::Null;
     std::fs::write(&path, project.to_string()).unwrap();
-    let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
-    let rig = crate::v4_view_tests::rig_source("timeline", pm_kernel::OpenSource::File(opened));
+    let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
+    let rig = crate::v4_view_tests::rig_source("timeline", gs_kernel::OpenSource::File(opened));
     let mut stage = stage_opened(cx, rig, true);
     assert!(row_visible(&mut stage, "l0"));
     assert!(strip_visible(&stage, "l0"));
@@ -489,22 +489,22 @@ fn timeline_mcp_open_repairs_a_legacy_composition_map(cx: &mut TestAppContext) {
 /// The shell lays out the saved docks on TestPlatform. Only the Timeline
 /// needs a live panel here, so the fixture can run without AppKit.
 struct SavedWorkspaceDock {
-    store: Rc<pm_shell::workspace::Store>,
-    tokens: pm_design::Tokens,
-    runtime: std::sync::Arc<pm_builtins::Builtins>,
+    store: Rc<gs_shell::workspace::Store>,
+    tokens: gs_design::Tokens,
+    runtime: std::sync::Arc<gs_builtins::Builtins>,
     natives: Natives,
-    first: RefCell<Option<pm_builtins::Publication>>,
+    first: RefCell<Option<gs_builtins::Publication>>,
     view: RefCell<Option<Entity<SurfaceView>>>,
 }
 
-impl pm_shell::integration::Integration for SavedWorkspaceDock {
-    fn observe(&self, _: &mut gpui::Context<pm_shell::view::Editor>) {}
+impl gs_shell::integration::Integration for SavedWorkspaceDock {
+    fn observe(&self, _: &mut gpui::Context<gs_shell::view::Editor>) {}
 
-    fn command(&self, _: &pm_shell::Command, _: &mut Window, _: &mut App) -> bool {
+    fn command(&self, _: &gs_shell::Command, _: &mut Window, _: &mut App) -> bool {
         false
     }
 
-    fn workspaces(&self, _: &App) -> Option<Rc<pm_shell::workspace::Store>> {
+    fn workspaces(&self, _: &App) -> Option<Rc<gs_shell::workspace::Store>> {
         Some(self.store.clone())
     }
 
@@ -525,7 +525,7 @@ impl pm_shell::integration::Integration for SavedWorkspaceDock {
     fn panel(
         &self,
         id: &str,
-        rect: pm_shell::layout::Rect,
+        rect: gs_shell::layout::Rect,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<gpui::AnyElement> {
@@ -561,7 +561,7 @@ impl pm_shell::integration::Integration for SavedWorkspaceDock {
 }
 
 fn stage_saved_workspace(cx: &mut TestAppContext, rig: Rig, saved: Value) -> Stage {
-    use pm_shell::{view::Editor, workspace};
+    use gs_shell::{view::Editor, workspace};
     let published = rig.kernel.published(PROJECT).unwrap();
     let shell_tokens = tokens();
     let timeline_tokens =
@@ -641,8 +641,8 @@ fn assert_saved_workspace_timeline(
     let published = stage.rig.kernel.published(PROJECT).unwrap();
     let root = published.snapshot.root().unwrap();
     let comp = published.snapshot.render_comp();
-    let node = pm_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
-    let layers = pm_kernel::model::layers_of(node).count();
+    let node = gs_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
+    let layers = gs_kernel::model::layers_of(node).count();
     assert!(
         layers > 0,
         "expected the saved composition to contain layers"
@@ -665,12 +665,12 @@ fn assert_saved_workspace_timeline(
 
 #[gpui::test]
 fn timeline_mcp_saved_project_opens_on_the_viewers_composition(cx: &mut TestAppContext) {
-    let Some(path) = std::env::var_os("PM_TIMELINE_MCP_PROJECT") else {
+    let Some(path) = std::env::var_os("GS_TIMELINE_MCP_PROJECT") else {
         return;
     };
     let directory = tempfile::tempdir().unwrap();
     let profile = directory.path().join("profile");
-    let copy = directory.path().join("copy.pmv");
+    let copy = directory.path().join("copy.gsv");
     std::fs::copy(path, &copy).unwrap();
     // The supplied source stays read-only. The isolated library needs a
     // writable copy to exercise the same path as an ordinary reopen.
@@ -684,7 +684,7 @@ fn timeline_mcp_saved_project_opens_on_the_viewers_composition(cx: &mut TestAppC
     host.open(PROJECT.into(), SessionSource::File(copy))
         .unwrap();
     let opened = kernel.published(PROJECT).unwrap();
-    let saved = pm_model::json::to_canonical_string(&opened.workspace);
+    let saved = gs_model::json::to_canonical_string(&opened.workspace);
     let direct = assert_saved_workspace_timeline(cx, actor, &saved);
     host.close_headless().unwrap();
     drop(direct);
@@ -705,7 +705,7 @@ fn timeline_mcp_saved_project_opens_on_the_viewers_composition(cx: &mut TestAppC
     .unwrap();
     let restored = kernel.published(PROJECT).unwrap();
     assert_eq!(
-        pm_model::json::to_canonical_string(&restored.workspace),
+        gs_model::json::to_canonical_string(&restored.workspace),
         saved
     );
     let reopened = assert_saved_workspace_timeline(cx, actor, &saved);
@@ -941,20 +941,20 @@ fn timeline_mcp_capture_publication_sequence() {
     use gpui::{HeadlessAppContext, KeyDownEvent, Keystroke, size};
     use std::sync::Arc;
 
-    let Some(dir) = std::env::var_os("PM_TIMELINE_MCP_CAPTURE") else {
+    let Some(dir) = std::env::var_os("GS_TIMELINE_MCP_CAPTURE") else {
         return;
     };
     let dir = std::path::PathBuf::from(dir);
     for (theme, scheme) in [
-        ("light", pm_design::Scheme::Light),
-        ("dark", pm_design::Scheme::Dark),
+        ("light", gs_design::Scheme::Light),
+        ("dark", gs_design::Scheme::Dark),
     ] {
         let McpFixture {
             mut tools,
             rig,
             profile: _profile,
         } = McpFixture::new();
-        let tokens = pm_design::Tokens::new(scheme, Default::default());
+        let tokens = gs_design::Tokens::new(scheme, Default::default());
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(
                 gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load)
@@ -1104,7 +1104,7 @@ fn timeline_mcp_capture_publication_sequence() {
                 PROJECT,
                 Request::new(
                     Caller::native(),
-                    pm_kernel::SelectionCall::Layers {
+                    gs_kernel::SelectionCall::Layers {
                         ids: vec!["cursor".into()],
                         add: false,
                     },
@@ -1147,8 +1147,8 @@ fn timeline_mcp_capture_publication_sequence() {
                     Caller::native(),
                     Call::Transact {
                         label: Some("Lock Layer".into()),
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::Command::SetLayerLocked {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::Command::SetLayerLocked {
                                 layer_id: "l0".into(),
                                 locked: true,
                             },
@@ -1182,7 +1182,7 @@ fn strip_point(stage: &mut Stage, layer: &str, fraction: f64, inset: f64) -> Poi
 /// A strip dragged by its body moves, and by each edge trims, whatever the
 /// editor did before (agent session, reveal keys, undo).
 fn assert_strip_edits(stage: &mut Stage, layer: &str, cx: &mut TestAppContext) {
-    use pm_panel_timeline::render::Edge;
+    use gs_panel_timeline::render::Edge;
     fn edit_point(stage: &mut Stage, layer: &str, edge: Option<Edge>) -> Point<Pixels> {
         let (fraction, inset) = match edge {
             None => (0.5, 0.),
@@ -1322,12 +1322,12 @@ fn timeline_mcp_strips_move_and_trim_during_and_after_a_session(cx: &mut TestApp
 
 #[gpui::test]
 fn timeline_mcp_saved_project_strips_move_and_trim(cx: &mut TestAppContext) {
-    let Some(path) = std::env::var_os("PM_TIMELINE_MCP_PROJECT") else {
+    let Some(path) = std::env::var_os("GS_TIMELINE_MCP_PROJECT") else {
         return;
     };
     let opened =
-        pm_kernel::open_project(&std::path::PathBuf::from(path), Default::default()).unwrap();
-    let rig = crate::v4_view_tests::rig_source("timeline", pm_kernel::OpenSource::File(opened));
+        gs_kernel::open_project(&std::path::PathBuf::from(path), Default::default()).unwrap();
+    let rig = crate::v4_view_tests::rig_source("timeline", gs_kernel::OpenSource::File(opened));
     let mut stage = stage_opened(cx, rig, true);
     let locked = stage.surface.read_with(&stage.vcx, |t, _| {
         let layers = &t.model().index.layers;
@@ -1356,7 +1356,7 @@ fn timeline_mcp_saved_project_strips_move_and_trim(cx: &mut TestAppContext) {
             PROJECT,
             Request::new(
                 Caller::native(),
-                Call::Selection(pm_kernel::SelectionCall::Layers {
+                Call::Selection(gs_kernel::SelectionCall::Layers {
                     ids: vec![target.clone()],
                     add: false,
                 }),
@@ -1450,22 +1450,22 @@ fn timeline_mcp_main3_select_all_can_move_a_strip_with_a_locked_nested_layer(
     cx: &mut TestAppContext,
 ) {
     let (Some(path), Ok(comp_name), Ok(locked_id)) = (
-        std::env::var_os("PM_TIMELINE_MAIN3_PROJECT"),
-        std::env::var("PM_TIMELINE_LOCKED_COMP_NAME"),
-        std::env::var("PM_TIMELINE_LOCKED_LAYER"),
+        std::env::var_os("GS_TIMELINE_MAIN3_PROJECT"),
+        std::env::var("GS_TIMELINE_LOCKED_COMP_NAME"),
+        std::env::var("GS_TIMELINE_LOCKED_LAYER"),
     ) else {
         return;
     };
     let dir = tempfile::tempdir().unwrap();
-    let copy = dir.path().join("main3.pmv");
+    let copy = dir.path().join("main3.gsv");
     std::fs::copy(path, &copy).unwrap();
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
     kernel
         .open(
             PROJECT,
-            pm_kernel::OpenSource::File(
-                pm_kernel::open_project(&copy, Default::default()).unwrap(),
+            gs_kernel::OpenSource::File(
+                gs_kernel::open_project(&copy, Default::default()).unwrap(),
             ),
         )
         .wait()
@@ -1481,7 +1481,7 @@ fn timeline_mcp_main3_select_all_can_move_a_strip_with_a_locked_nested_layer(
         .unwrap()
         .iter()
         .find_map(|(id, comp)| {
-            (comp.get("name").and_then(pm_model::Value::as_str) == Some(comp_name.as_str()))
+            (comp.get("name").and_then(gs_model::Value::as_str) == Some(comp_name.as_str()))
                 .then(|| id.to_string_lossy())
         })
         .or_else(|| {
@@ -1491,7 +1491,7 @@ fn timeline_mcp_main3_select_all_can_move_a_strip_with_a_locked_nested_layer(
                 .and_then(|name| name.as_str().map(str::to_owned))
                 .as_deref()
                 == Some(comp_name.as_str()))
-            .then(|| pm_kernel::model::open_comp_id(root))
+            .then(|| gs_kernel::model::open_comp_id(root))
             .flatten()
         })
         .expect("fixture contains Main 3");
@@ -1615,9 +1615,9 @@ fn timeline_mcp_single_locked_strip_explains_the_lock_and_row_unlocks_in_one_ste
         .update(&mut stage.vcx, |t, cx| t.published(cx));
     stage.idle(cx);
     let published = stage.rig.kernel.published(PROJECT).unwrap();
-    assert!(!pm_kernel::model::list_layers(published.snapshot.root().unwrap(), None)[0].locked);
+    assert!(!gs_kernel::model::list_layers(published.snapshot.root().unwrap(), None)[0].locked);
     assert_eq!(published.history.entries, before + 1);
     stage.undo(cx);
     let published = stage.rig.kernel.published(PROJECT).unwrap();
-    assert!(pm_kernel::model::list_layers(published.snapshot.root().unwrap(), None)[0].locked);
+    assert!(gs_kernel::model::list_layers(published.snapshot.root().unwrap(), None)[0].locked);
 }

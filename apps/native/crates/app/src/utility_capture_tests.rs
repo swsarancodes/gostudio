@@ -12,10 +12,10 @@ pub(crate) fn capture_with_hover<V: Render + 'static>(
     hover: Option<&str>,
     make: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) {
-    let Ok(dir) = std::env::var("PM_UTILITY_CAPTURE") else {
+    let Ok(dir) = std::env::var("GS_UTILITY_CAPTURE") else {
         return;
     };
-    let scheme = std::env::var("PM_NATIVE_APPEARANCE").unwrap();
+    let scheme = std::env::var("GS_NATIVE_APPEARANCE").unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     let mut cx = HeadlessAppContext::with_platform(
         Arc::new(
@@ -29,13 +29,13 @@ pub(crate) fn capture_with_hover<V: Render + 'static>(
             ))
         },
     );
-    let t = pm_design::Tokens::new(
+    let t = gs_design::Tokens::new(
         if scheme == "dark" {
-            pm_design::Scheme::Dark
+            gs_design::Scheme::Dark
         } else {
-            pm_design::Scheme::Light
+            gs_design::Scheme::Light
         },
-        pm_design::Accessibility::default(),
+        gs_design::Accessibility::default(),
     );
     let m = t.metrics;
     let (w, h) = if name.starts_with("tasks") {
@@ -93,23 +93,23 @@ pub(crate) fn capture_with_hover<V: Render + 'static>(
 #[::core::prelude::v1::test]
 #[ignore = "writes synthetic review captures"]
 fn capture_utility_settings_search() {
-    let Ok(path) = std::env::var("PM_SETTINGS_CAPTURE_STATE") else {
+    let Ok(path) = std::env::var("GS_SETTINGS_CAPTURE_STATE") else {
         return;
     };
-    let commits: Vec<pm_surface::Commit> =
+    let commits: Vec<gs_surface::Commit> =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let mut surface = pm_surface::Surface::default();
+    let mut surface = gs_surface::Surface::default();
     for commit in commits {
         surface.apply(commit).unwrap();
     }
-    let first = pm_builtins::Publication {
+    let first = gs_builtins::Publication {
         panel: "settings".into(),
         generation: 1,
         surface: Arc::new(surface),
     };
     let rig = crate::v4_view_tests::rig("settings", 1);
     capture("settings-no-results", |window, cx| {
-        let tokens = pm_shell::tokens();
+        let tokens = gs_shell::tokens();
         let fill = tokens.colors.panel;
         let view = cx.new(|cx| {
             crate::v4_view::SurfaceView::new(
@@ -171,7 +171,7 @@ impl Render for ToastFrame {
         div()
             .size_full()
             .relative()
-            .bg(rgb(pm_shell::tokens().colors.panel))
+            .bg(rgb(gs_shell::tokens().colors.panel))
             .child(self.toast.clone())
     }
 }

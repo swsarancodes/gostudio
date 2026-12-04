@@ -1,10 +1,10 @@
 import { basename } from 'node:path';
-import { encodeCommit, encodeLoose, hashObject } from '@powermove/registry/git';
-import { parseManifest, type ExtensionManifest } from '@powermove/registry/manifest';
-import { walkDir } from '@powermove/registry/node';
-import { scanFiles } from '@powermove/registry/scan';
-import { snapshot, type SnapshotInput } from '@powermove/registry/snapshot';
-import type { Snapshot } from '@powermove/registry/snapshot';
+import { encodeCommit, encodeLoose, hashObject } from '@gostudio/registry/git';
+import { parseManifest, type ExtensionManifest } from '@gostudio/registry/manifest';
+import { walkDir } from '@gostudio/registry/node';
+import { scanFiles } from '@gostudio/registry/scan';
+import { snapshot, type SnapshotInput } from '@gostudio/registry/snapshot';
+import type { Snapshot } from '@gostudio/registry/snapshot';
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 type Category = 'panels' | 'effects' | 'transitions' | 'themes' | 'layers' | 'commands' | 'tools';
@@ -142,7 +142,7 @@ export async function publishExtensions(options: PublishExtensionsOptions): Prom
       if (!parent) throw new Error(`${coordinate}: existing repo has no release to use as parent`);
     } else if (detailResponse.status !== 404) failed(coordinate, 'repo lookup', detailResponse, await responseBody(detailResponse));
 
-    const identity = { name: options.handle, email: `${options.handle}@users.trypowermove.com`, time: Math.floor(Date.now() / 1000), tz: '+0000' };
+    const identity = { name: options.handle, email: `${options.handle}@users.gostudio.goml.io`, time: Math.floor(Date.now() / 1000), tz: '+0000' };
     const commitBody = encodeCommit({ tree: snap.treeSha, parents: parent ? [parent] : [], author: identity, committer: identity, message: `Publish ${coordinate}@${manifest.version}` });
     const commit = { sha: await hashObject('commit', commitBody), type: 'commit' as const, body: commitBody };
     await uploadObjects(fetcher, base, options.token!, coordinate, snap, commit, repoId);
@@ -166,8 +166,8 @@ export async function publishExtensions(options: PublishExtensionsOptions): Prom
 export function publishBuiltins(options: PublishBuiltinsOptions): Promise<BuiltinPlan[]> {
   return publishExtensions({
     ...options,
-    handle: 'powermove',
-    notes: options.notes ?? `Powermove ${options.appVersion}`,
+    handle: 'gostudio',
+    notes: options.notes ?? `goStudio ${options.appVersion}`,
     listing: (manifest) => ({
       name: manifest.name,
       tagline: manifest.description ?? manifest.name,

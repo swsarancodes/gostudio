@@ -1,7 +1,7 @@
 //! ⌘W in Separate Windows (w83 P1-3): the File menu names it Close Project but
 //! dispatches closeTab with closeTab's own key, so a page showing closes
 //! first and Home closes the window; Close Project stays its own command.
-use pm_shell::{keymap, menu};
+use gs_shell::{keymap, menu};
 
 fn close_items() -> Vec<menu::Item> {
     menu::menus()
@@ -16,7 +16,7 @@ fn close_items() -> Vec<menu::Item> {
 fn separate_windows_command_w_is_close_tab_with_its_own_key() {
     let default = menu::equivalent_accelerator("closeTab").unwrap();
     for tabs in [true, false] {
-        pm_shell::set_tabs_mode(tabs);
+        gs_shell::set_tabs_mode(tabs);
         let items = close_items();
         let w = items.iter().find(|i| i.chord == default).expect("⌘W is in the File menu");
         assert_eq!(w.command, "closeTab", "tabs {tabs}");
@@ -34,5 +34,5 @@ fn separate_windows_command_w_is_close_tab_with_its_own_key() {
         assert_eq!(w.chord, "Command-Shift-K", "tabs {tabs}");
         keymap::set_user(&[]);
     }
-    pm_shell::set_tabs_mode(true);
+    gs_shell::set_tabs_mode(true);
 }

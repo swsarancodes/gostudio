@@ -1,5 +1,5 @@
-import { ApiError } from '@powermove/registry/wire';
-import { UPLOAD_ENVELOPE } from '@powermove/registry/limits';
+import { ApiError } from '@gostudio/registry/wire';
+import { UPLOAD_ENVELOPE } from '@gostudio/registry/limits';
 
 const encoder = new TextEncoder();
 const bad = () => new ApiError({ error: 'bad_request', detail: 'malformed multipart body' });

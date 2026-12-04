@@ -4,14 +4,14 @@ use crate::{
     binding::{BindingSink, Bindings, Edit},
 };
 use accesskit::{Action, Live, NodeId, Role, Toggled};
-use pm_design::{Accessibility, Material, Scheme, Tokens};
+use gs_design::{Accessibility, Material, Scheme, Tokens};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 
 fn tokens() -> Tokens {
     Tokens::new(Scheme::Light, Accessibility::default())
 }
-// Synthetic host token table. Production must obtain these from the pm-design lane.
+// Synthetic host token table. Production must obtain these from the gs-design lane.
 fn table(t: &Tokens) -> DesignTokenTable {
     let mut v = serde_json::to_value(t).unwrap();
     for (name, number) in [
@@ -37,8 +37,8 @@ fn props(v: Value) -> Props {
 fn surface(kind: Component, extra: Value) -> Surface {
     let mut s = Surface::default();
     let mut patch = props(
-        json!({"data-pm-component": serde_json::to_value(kind).unwrap(), "label":"Authored label", "binding":"property",
-        "metadata":{"pmKit":{"kind":"transform"}},
+        json!({"data-gs-component": serde_json::to_value(kind).unwrap(), "label":"Authored label", "binding":"property",
+        "metadata":{"gsKit":{"kind":"transform"}},
         "style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}),
     );
     patch.extend(props(extra));
@@ -127,7 +127,7 @@ fn switch_requires_top_level_settings_root_and_is_a_regular_native_switch() {
     assert!(ax(&p, 1).supports_action(Action::Click));
     let mut nested = surface(Component::FormGroup, json!({}));
     nested.apply(Commit {base_revision:1,ops:vec![Op::Create{id:2,r#type:"div".into()},
-        Op::SetProps{id:2,patch:props(json!({"data-pm-component":"switch","label":"Bad switch","metadata":{"hostWindow":"settings"},"style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}))},
+        Op::SetProps{id:2,patch:props(json!({"data-gs-component":"switch","label":"Bad switch","metadata":{"hostWindow":"settings"},"style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}))},
         Op::InsertBefore{parent:1,id:2,before:None}]}).unwrap();
     assert!(
         validate_panel(&nested, &tokens(), &Layout::new())
@@ -139,7 +139,7 @@ fn switch_requires_top_level_settings_root_and_is_a_regular_native_switch() {
 fn a_sheet_row_takes_a_switch() {
     let mut sheet = surface(Component::SheetAnchor, json!({}));
     sheet.apply(Commit {base_revision:1,ops:vec![Op::Create{id:2,r#type:"div".into()},
-        Op::SetProps{id:2,patch:props(json!({"data-pm-component":"switch","label":"Motion Blur","value":true,"style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}))},
+        Op::SetProps{id:2,patch:props(json!({"data-gs-component":"switch","label":"Motion Blur","value":true,"style":{"minWidth":{"token":"metrics.hit"},"minHeight":{"token":"metrics.hit"}}}))},
         Op::InsertBefore{parent:1,id:2,before:None}]}).unwrap();
     assert!(
         !validate_panel(&sheet, &tokens(), &Layout::new())
@@ -165,7 +165,7 @@ fn secure_field_never_projects_values_or_text_actions() {
             .any(|d| d.code == "secureValueOnSurface")
     );
 }
-/// A host table from an older pm-design that lacks `name` (`group.field`).
+/// A host table from an older gs-design that lacks `name` (`group.field`).
 fn table_without(t: &Tokens, name: &str) -> DesignTokenTable {
     let mut v = serde_json::to_value(t).unwrap();
     let (group, field) = name.split_once('.').unwrap();
@@ -274,7 +274,7 @@ fn colour_well_and_popover_use_native_recipe_with_exact_geometry() {
     let p = panel(
         surface(
             Component::ColourWell,
-            json!({"metadata":{"pmKit":{"minimal":true}}}),
+            json!({"metadata":{"gsKit":{"minimal":true}}}),
         ),
         &t,
     );
@@ -291,7 +291,7 @@ fn colour_well_and_popover_use_native_recipe_with_exact_geometry() {
     let p = panel(
         surface(
             Component::ColourPopover,
-            json!({"metadata":{"pmKit":{"fill":true}}}),
+            json!({"metadata":{"gsKit":{"fill":true}}}),
         ),
         &t,
     );
@@ -317,7 +317,7 @@ fn gizmo_variants_use_dark_tokens_and_display_points_in_both_schemes() {
             let p = panel(
                 surface(
                     Component::ViewerGizmo,
-                    json!({"metadata":{"pmKit":{"kind":kind,"selected":true}}}),
+                    json!({"metadata":{"gsKit":{"kind":kind,"selected":true}}}),
                 ),
                 &t,
             );
@@ -433,7 +433,7 @@ fn banners_replace_dismiss_and_announce_with_severity() {
         let p = panel(
             surface(
                 Component::Banner,
-                json!({"metadata":{"pmKit":{"severity":severity}}}),
+                json!({"metadata":{"gsKit":{"severity":severity}}}),
             ),
             &tokens(),
         );
@@ -442,7 +442,7 @@ fn banners_replace_dismiss_and_announce_with_severity() {
     let p = panel(
         surface(
             Component::Banner,
-            json!({"metadata":{"pmKit":{"placement":"inline"}}}),
+            json!({"metadata":{"gsKit":{"placement":"inline"}}}),
         ),
         &tokens(),
     );
@@ -836,7 +836,7 @@ fn native_only_colour_and_secure_hosts_have_linux_command_doubles() {
 #[test]
 fn empty_state_symbol_is_decorative_in_ax() {
     let mut s = surface(Component::EmptyState, json!({}));
-    s.apply(Commit{base_revision:1,ops:vec![Op::Create{id:2,r#type:"div".into()},Op::SetProps{id:2,patch:props(json!({"data-pm-slot":"symbol","metadata":{"pmKit":{"symbol":"sidebar.trailing","decorative":true}}}))},Op::InsertBefore{parent:1,id:2,before:None}]}).unwrap();
+    s.apply(Commit{base_revision:1,ops:vec![Op::Create{id:2,r#type:"div".into()},Op::SetProps{id:2,patch:props(json!({"data-gs-slot":"symbol","metadata":{"gsKit":{"symbol":"sidebar.trailing","decorative":true}}}))},Op::InsertBefore{parent:1,id:2,before:None}]}).unwrap();
     let p = panel(s, &tokens());
     assert!(ax(&p, 2).is_hidden());
     assert_eq!(ax(&p, 1).role(), Role::Group);
@@ -855,7 +855,7 @@ fn menu_presentation_is_published_with_separators_details_and_measurement_sample
     let p = panel(
         surface(
             Component::PopUpButton,
-            json!({"metadata":{"pmKit":{"widthSample":"Auto (Quarter)","menu":[{"v":null,"label":"Auto","detail":"Lowers resolution while playing to keep up"},{"separator":true},{"v":false,"label":"Full","keyEquivalent":"⌘1"}]}}}),
+            json!({"metadata":{"gsKit":{"widthSample":"Auto (Quarter)","menu":[{"v":null,"label":"Auto","detail":"Lowers resolution while playing to keep up"},{"separator":true},{"v":false,"label":"Full","keyEquivalent":"⌘1"}]}}}),
         ),
         &tokens(),
     );
@@ -991,7 +991,7 @@ fn review_followups_use_gizmo_tokens_and_selected_tangent_colours() {
             ] {
                 let s = surface(
                     Component::ViewerGizmo,
-                    json!({"metadata":{"pmKit":{"kind":kind,"selected":selected,"hovered":hovered,"position":{"x":-10.25,"y":21.125}}}}),
+                    json!({"metadata":{"gsKit":{"kind":kind,"selected":selected,"hovered":hovered,"position":{"x":-10.25,"y":21.125}}}}),
                 );
                 let p = Panel::prepare(Arc::new(s), &t, &Layout::new(), None, false);
                 let Decoration::ViewerGizmo(g) = &p.decorations[&1] else {
@@ -1028,7 +1028,7 @@ fn review_recovery_empty_symbol_uses_warning_without_changing_default_empty_stat
     let t = tokens();
     for (metadata, expected) in [
         (json!({}), t.colors.muted),
-        (json!({"pmKit":{"severity":"warning"}}), t.colors.warning),
+        (json!({"gsKit":{"severity":"warning"}}), t.colors.warning),
     ] {
         let p = panel(
             surface(Component::EmptyState, json!({"metadata":metadata})),
@@ -1049,7 +1049,7 @@ fn review_banner_symbols_use_severity_and_dark_palette_only_over_media() {
             let p = panel(
                 surface(
                     Component::Banner,
-                    json!({"metadata":{"pmKit":{"placement":placement,"severity":severity}}}),
+                    json!({"metadata":{"gsKit":{"placement":placement,"severity":severity}}}),
                 ),
                 &t,
             );

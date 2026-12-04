@@ -3,7 +3,7 @@
 //! (`~/Library/Logs/DiagnosticReports/*.ips`). At the next launch, while
 //! sharing is on, recent reports of this bundle are read (bounded: newest
 //! [`MAX_SCAN`] files of the last week, each at most [`MAX_FILE_BYTES`]) and a
-//! report is sent only when it belongs to a recorded Powermove session that
+//! report is sent only when it belongs to a recorded goStudio session that
 //! was sending at the time (same process id and launch time): a crash of an
 //! MCP or engine process, a development run or an opted-out session never
 //! leaves. Each report is keyed by its incident id (the event uuid derives
@@ -176,22 +176,22 @@ pub fn event_uuid(incident: &str) -> String {
 #[cfg(test)]
 mod tests {
     pub const REPORT: &str = concat!(
-        r#"{"app_name":"powermove-native","bundleID":"com.zellzoi.powermove","app_version":"2.0.1","slice_uuid":"6030ab4f-66dd-3529-86e7-67196e0787b0","incident_id":"7CEEA3B7-C14D-4DD6-B2EC-BB8161C6EDEA","name":"powermove-native"}"#,
+        r#"{"app_name":"gostudio-native","bundleID":"io.goml.gostudio","app_version":"2.0.1","slice_uuid":"6030ab4f-66dd-3529-86e7-67196e0787b0","incident_id":"7CEEA3B7-C14D-4DD6-B2EC-BB8161C6EDEA","name":"gostudio-native"}"#,
         "\n",
-        r#"{"procPath":"/Users/jane/Applications/Powermove.app/Contents/MacOS/powermove-native",
+        r#"{"procPath":"/Users/jane/Applications/goStudio.app/Contents/MacOS/gostudio-native",
           "pid":4242,"procLaunch":"2026-11-24 20:44:47.0651 -0700","captureTime":"2026-11-24 20:44:58.2811 -0700",
           "exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_INVALID_ADDRESS at 0x0 Jane Secret Launch","message":"Jane Secret Launch"},
           "termination":{"indicator":"Segmentation fault: 11 Jane Secret Launch"},
-          "asi":{"libsystem_c.dylib":["abort() called for Jane Secret Launch.pmv"]},
+          "asi":{"libsystem_c.dylib":["abort() called for Jane Secret Launch.gsv"]},
           "faultingThread":1,
           "threads":[{"frames":[]},{"triggered":true,"name":"Jane Secret Launch","frames":[
             {"imageOffset":16,"symbol":"__pthread_kill","imageIndex":1},
             {"imageOffset":32,"symbol":"jane_secret_plugin","imageIndex":2},
-            {"imageOffset":4096,"symbol":"powermove_native::render","imageIndex":0},
+            {"imageOffset":4096,"symbol":"gostudio_native::render","imageIndex":0},
             {"imageOffset":18446744073709551615,"imageIndex":0}]}],
           "usedImages":[
             {"base":4294967296,"size":1048576,"uuid":"6030ab4f-66dd-3529-86e7-67196e0787b0",
-             "path":"/Users/jane/Applications/Powermove.app/Contents/MacOS/powermove-native","name":"powermove-native"},
+             "path":"/Users/jane/Applications/goStudio.app/Contents/MacOS/gostudio-native","name":"gostudio-native"},
             {"base":8589934592,"size":4096,"uuid":"11111111-2222-3333-4444-555555555555",
              "path":"/usr/lib/system/libsystem_kernel.dylib","name":"libsystem_kernel.dylib"},
             {"base":12884901888,"size":4096,"uuid":"21111111-2222-3333-4444-555555555555",
@@ -201,8 +201,8 @@ mod tests {
     /// Sol P0 (w99 review): a crash's text never leaves.
     #[test]
     fn panic_and_crash_text_never_leaves() {
-        assert!(super::parse(REPORT, "com.powermove.native.dev.x").is_none());
-        let report = super::parse(REPORT, "com.zellzoi.powermove").unwrap();
+        assert!(super::parse(REPORT, "io.goml.gostudio.native.dev.x").is_none());
+        let report = super::parse(REPORT, "io.goml.gostudio").unwrap();
         assert_eq!(report.pid, 4242);
         let props = &report.properties;
         assert_eq!(props["crash"], true);
@@ -228,7 +228,7 @@ mod tests {
         // anonymous placeholders (the two inner ones folded into one).
         assert_eq!(frames.len(), 3);
         assert!(frames[0].get("instruction_addr").is_none());
-        assert_eq!(frames[1]["function"], "powermove_native::render");
+        assert_eq!(frames[1]["function"], "gostudio_native::render");
         assert_eq!(frames[1]["instruction_addr"], "0x100001000");
         assert!(frames[2].get("instruction_addr").is_none());
     }
@@ -249,8 +249,8 @@ mod tests {
         let found = super::candidates(dir.path(), now);
         assert_eq!(found.len(), super::MAX_SCAN);
         assert!(found.iter().all(|p| !p.ends_with("big.ips")));
-        let a = super::parse(&super::read(&found[0]).unwrap(), "com.zellzoi.powermove").unwrap();
-        let b = super::parse(&super::read(&found[1]).unwrap(), "com.zellzoi.powermove").unwrap();
+        let a = super::parse(&super::read(&found[0]).unwrap(), "io.goml.gostudio").unwrap();
+        let b = super::parse(&super::read(&found[1]).unwrap(), "io.goml.gostudio").unwrap();
         assert_eq!(a.incident, b.incident);
         assert_eq!(
             super::event_uuid(&a.incident),
@@ -258,7 +258,7 @@ mod tests {
         );
         // A version that isn't plain numbers is not sent.
         let odd = REPORT.replace(r#""app_version":"2.0.1""#, r#""app_version":"2.0 Jane""#);
-        let props = super::parse(&odd, "com.zellzoi.powermove")
+        let props = super::parse(&odd, "io.goml.gostudio")
             .unwrap()
             .properties;
         assert!(props.get("crashed_app_version").is_none());

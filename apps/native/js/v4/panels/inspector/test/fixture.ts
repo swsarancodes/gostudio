@@ -55,7 +55,7 @@ export function snapshot(): InspectorSnapshot {
   };
 }
 /** Synthetic model double only. Real authored edits are tested by v4_adapter.rs
- * against pm-panel-inspector and an actual KernelActor. */
+ * against gs-panel-inspector and an actual KernelActor. */
 export class ModelDouble implements InspectorModel {
   readonly updates: [string, Json][] = [];
   readonly intents: Intent[] = [];

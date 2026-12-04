@@ -30,10 +30,10 @@ describe('macOS download metadata', () => {
 
   test('parses latest-mac.yml manifest into the latest DMG URL', () => {
     const parsed = parseLatestMacManifest(
-      `version: 2.0.5\nfiles:\n  - url: Powermove-2.0.5-mac-arm64.zip\npath: Powermove-2.0.5-mac-arm64.zip\n`,
+      `version: 2.0.5\nfiles:\n  - url: goStudio-2.0.5-mac-arm64.zip\npath: goStudio-2.0.5-mac-arm64.zip\n`,
     );
     assert.deepEqual(parsed, {
-      href: 'https://github.com/iterative-computer/powermove/releases/download/v2.0.5/Powermove-2.0.5-mac-arm64.dmg',
+      href: 'https://github.com/goml/gostudio/releases/download/v2.0.5/goStudio-2.0.5-mac-arm64.dmg',
       version: '2.0.5',
     });
     assert.equal(parseLatestMacManifest('version: 2.0.5\n'), null);
@@ -42,12 +42,12 @@ describe('macOS download metadata', () => {
   test('prefers the unthrottled latest-mac.yml manifest and falls back to the REST API', async () => {
     const manifestFetcher = (async (url: string | URL) => {
       if (String(url).endsWith('latest-mac.yml')) {
-        return new Response('version: 2.0.6\npath: Powermove-2.0.6-mac-arm64.zip\n', { status: 200 });
+        return new Response('version: 2.0.6\npath: goStudio-2.0.6-mac-arm64.zip\n', { status: 200 });
       }
       return new Response('{}', { status: 403 });
     }) as typeof fetch;
     assert.deepEqual(await fetchLiveDownload(manifestFetcher), {
-      href: 'https://github.com/iterative-computer/powermove/releases/download/v2.0.6/Powermove-2.0.6-mac-arm64.dmg',
+      href: 'https://github.com/goml/gostudio/releases/download/v2.0.6/goStudio-2.0.6-mac-arm64.dmg',
       version: '2.0.6',
     });
 
@@ -56,12 +56,12 @@ describe('macOS download metadata', () => {
         return new Response('not found', { status: 404 });
       }
       return new Response(
-        JSON.stringify([{ draft: false, tag_name: 'v2.0.7', assets: [asset('Powermove-2.0.7-mac-arm64.dmg')] }]),
+        JSON.stringify([{ draft: false, tag_name: 'v2.0.7', assets: [asset('goStudio-2.0.7-mac-arm64.dmg')] }]),
         { status: 200 },
       );
     }) as typeof fetch;
     assert.deepEqual(await fetchLiveDownload(apiFallbackFetcher), {
-      href: 'https://example.com/Powermove-2.0.7-mac-arm64.dmg',
+      href: 'https://example.com/goStudio-2.0.7-mac-arm64.dmg',
       version: '2.0.7',
     });
   });

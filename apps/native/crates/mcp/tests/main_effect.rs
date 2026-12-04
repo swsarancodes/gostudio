@@ -1,4 +1,4 @@
-use pm_mcp::effect;
+use gs_mcp::effect;
 use serde_json::{Value, json};
 use std::{
     io::Write,

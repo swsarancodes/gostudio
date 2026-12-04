@@ -43,7 +43,7 @@ async function setup(
   }
   expect(done.status).toBe(200);
   const html = await done.text();
-  const match = html.match(/powermove:\/\/auth\?state=[^"<]+/);
+  const match = html.match(/gostudio:\/\/auth\?state=[^"<]+/);
   expect(match).not.toBeNull();
   const url = new URL(match![0].replaceAll('&amp;', '&'));
   return { app, state, verifier, token: url.searchParams.get('token')! };

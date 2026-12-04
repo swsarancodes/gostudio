@@ -2903,7 +2903,7 @@ pub struct Interactivity {
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_edge_fade_y: Pixels,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
-    /// Powermove P-SCROLL-LAYER: the content's drawing doesn't depend on the
+    /// goStudio P-SCROLL-LAYER: the content's drawing doesn't depend on the
     /// offset, so a step that only moves it replays the recorded content
     /// shifted (`crate::scroll_layer`).
     pub(crate) scroll_layer: bool,
@@ -3372,7 +3372,7 @@ impl Interactivity {
                         window.next_frame.tab_stops.insert(focus_handle);
                     }
 
-                    // Powermove: an assistive Press activates the element's own click
+                    // goStudio: an assistive Press activates the element's own click
                     // handlers, as Return does, rather than a pointer click at its
                     // centre that a child with its own handler would take.
                     let a11y_click = (window.a11y.is_active()

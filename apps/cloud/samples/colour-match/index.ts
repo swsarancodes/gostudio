@@ -1,6 +1,6 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.commands.register({
     id: `${api.id}.run`, label: 'Check Colour Match connection', category: 'Colour Match',
     run: async () => {

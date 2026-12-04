@@ -1,19 +1,19 @@
 //! 3D MCP requests use the same kernel commands as native/extension clients.
 use crate::{Error, Result, commands::Batch, inspection::Evaluation};
-use pm_kernel::Scene3dCommand;
-use pm_scene3d::{schema, service};
+use gs_kernel::Scene3dCommand;
+use gs_scene3d::{schema, service};
 use serde_json::{Value, json};
 pub fn batch(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     args: &Value,
     selection: &[String],
     time: f64,
-    assets: &dyn pm_scene3d::geometry::AssetGeometry,
+    assets: &dyn gs_scene3d::geometry::AssetGeometry,
 ) -> Result<Batch> {
     let prepared = prepare_import_scale(snapshot, args, time, assets)?;
     let args = &prepared;
-    let command = if pm_scene3d::geometry::needs_geometry(args) {
-        let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+    let command = if gs_scene3d::geometry::needs_geometry(args) {
+        let geometry = gs_kernel::commands::scene3d::prepare_geometry(
             snapshot,
             None,
             &crate::model(args),
@@ -50,10 +50,10 @@ pub fn batch(
 /// Opt-in source scale is an ordinary layer transform. This leaves old
 /// projects and the renderer's shared normalized model resources unchanged.
 fn prepare_import_scale(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     args: &Value,
     time: f64,
-    assets: &dyn pm_scene3d::geometry::AssetGeometry,
+    assets: &dyn gs_scene3d::geometry::AssetGeometry,
 ) -> Result<Value> {
     let mut prepared = args.clone();
     let Some(keep) = prepared
@@ -87,7 +87,7 @@ fn prepare_import_scale(
         .root()
         .and_then(|r| r.get("assets"))
         .and_then(|a| a.get(id))
-        .map(|v| pm_scene3d::from_model(&v.to_value()))
+        .map(|v| gs_scene3d::from_model(&v.to_value()))
         .transpose()
         .map_err(Error::kernel)?
         .ok_or_else(|| Error::invalid("Imported model asset was not found"))?;
@@ -104,14 +104,14 @@ fn prepare_import_scale(
         .or_else(|| record["name"].as_str().and_then(name_extension))
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if !pm_scene3d::import::path::has_metre_units(&format) {
+    if !gs_scene3d::import::path::has_metre_units(&format) {
         return Err(Error::invalid(
             "Real-world import scale requires a model with known units",
         ));
     }
     let fit = assets.source_fit(id, &record).map_err(Error::kernel)?;
     let resolved =
-        pm_kernel::commands::scene3d::resolve_scene(snapshot, None, time).map_err(Error::kernel)?;
+        gs_kernel::commands::scene3d::resolve_scene(snapshot, None, time).map_err(Error::kernel)?;
     let value = |v: &Value| v.get("v").unwrap_or(v).clone();
     let world = resolved.scene["objects"]
         .as_array()
@@ -189,26 +189,26 @@ struct Evaluated<'a> {
     layers: &'a [Value],
 }
 impl service::Evaluator for Evaluated<'_> {
-    fn value(&mut self, l: &Value, path: &str, c: &Value, t: f64) -> pm_scene3d::Result<Value> {
+    fn value(&mut self, l: &Value, path: &str, c: &Value, t: f64) -> gs_scene3d::Result<Value> {
         let i = self
             .layers
             .iter()
             .position(|n| n["id"] == l["id"])
-            .ok_or_else(|| pm_scene3d::Error("Layer moved".into()))?;
+            .ok_or_else(|| gs_scene3d::Error("Layer moved".into()))?;
         self.ev
             .query("evP", i, t, json!({"key":path,"prop":c}))
-            .map_err(|e| pm_scene3d::Error(e.to_string()))
+            .map_err(|e| gs_scene3d::Error(e.to_string()))
     }
-    fn active(&mut self, l: &Value, t: f64) -> pm_scene3d::Result<bool> {
+    fn active(&mut self, l: &Value, t: f64) -> gs_scene3d::Result<bool> {
         let i = self
             .layers
             .iter()
             .position(|n| n["id"] == l["id"])
-            .ok_or_else(|| pm_scene3d::Error("Layer moved".into()))?;
+            .ok_or_else(|| gs_scene3d::Error("Layer moved".into()))?;
         self.ev
             .query("active", i, t, json!({}))
             .map(|v| v == true)
-            .map_err(|e| pm_scene3d::Error(e.to_string()))
+            .map_err(|e| gs_scene3d::Error(e.to_string()))
     }
 }
 pub fn evaluated_scene(p: &Value, time: f64, ev: &mut Evaluation) -> Result<Value> {
@@ -249,11 +249,11 @@ pub fn properties(l: &Value) -> Vec<(String, Value)> {
         &l["d"]["data"]["object"]
     };
     out.extend(
-        pm_scene3d::contract::channels(node)
+        gs_scene3d::contract::channels(node)
             .into_iter()
             .map(|(path, prop)| (path, prop.clone())),
     );
-    out.extend(pm_scene3d::extrusion::channels(l).into_iter().map(|(path,prop)|(path,prop.clone())));
+    out.extend(gs_scene3d::extrusion::channels(l).into_iter().map(|(path,prop)|(path,prop.clone())));
     out
 }
 

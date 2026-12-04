@@ -1,4 +1,4 @@
-//! The Powermove mark as a lit object over the dimmed desktop, drawn by one
+//! The goStudio mark as a lit object over the dimmed desktop, drawn by one
 //! Metal pass (`light.metal`) into GPUI textures: a warm gradient body with a
 //! bright rim under an exposure that starts white-hot, a bloom that breathes
 //! and the soft light it spills under it, all premultiplied over a clear
@@ -31,8 +31,8 @@ pub struct Light {
     pub soft: f32,
     /// The body's slow colour drift (0–1).
     pub iris: f32,
-    /// Clockwise rotation of the mark in radians (`0` = upright playhead;
-    /// `~2.58` = agent cursor pointing up-left).
+    /// Clockwise rotation of the mark in radians (`0` = upright goML mark;
+    /// `-135°` = agent cursor, its arrow pointing up-left).
     pub angle: f32,
     pub pad: f32,
     pub domain: [f32; 4],
@@ -232,193 +232,66 @@ impl LightState {
 }
 
 /// The mark's signed distance (mark units, negative inside) on a grid over
-/// `DOMAIN`: exact near the outline, a distance transform further out.
+/// `DOMAIN`. The goML mark from `assets/brand/wordmark.svg` is an orange disc
+/// with its G-arrow cut out; it is built from exact distances to a circle, a
+/// ring and the arrow's outline, joined with min/max, so the field never
+/// changes faster than the distance it stands for.
 pub(crate) fn mark_field(w: usize, h: usize) -> Vec<f32> {
     let [x0, y0, x1, y1] = DOMAIN.map(f64::from);
-    let unit = (x1 - x0) / w as f64;
-    let to_grid = |x: f64, y: f64| {
-        (
-            (x - x0) / unit - 0.5,
-            (y - y0) / ((y1 - y0) / h as f64) - 0.5,
-        )
-    };
-    // The sculpted Powermove playhead head from `assets/brand/wordmark.svg`,
-    // centred on (495, 334) and normalised to 112 mark units high so the Metal
-    // glow, rim light and zoom-out hug the exact top of the playhead.
-    const SCALE: f64 = 112.0 / 368.0;
-    let pt = |x: f64, y: f64| to_grid((x - 495.0) * SCALE, (y - 334.0) * SCALE);
-    let mut poly = Vec::new();
-    let line_to = |poly: &mut Vec<(f64, f64)>, a: (f64, f64), b: (f64, f64)| {
-        const SEG: usize = 24;
-        for k in 0..SEG {
-            let t = k as f64 / SEG as f64;
-            poly.push(pt(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
+    let (ux, uy) = ((x1 - x0) / w as f64, (y1 - y0) / h as f64);
+    // `wordmark.svg` units: the disc's centre and radius, the G ring's centre
+    // and radii. 112 mark units span the disc.
+    const CX: f64 = 38.674;
+    const CY: f64 = 57.6;
+    const R: f64 = 33.68;
+    const RX: f64 = 37.327;
+    const RI: f64 = 13.27;
+    const RO: f64 = 22.027;
+    let scale = 112.0 / (2. * R);
+    // The arrow and the ring's lower-right end, as one outline: the ring's
+    // bottom, the chevron's lower arm to the tip, the upper arm, the shaft.
+    const ARROW: [(f64, f64); 11] = [
+        (RX, CY + RO),
+        (43.688, 78.688),
+        (64.776, 57.6),
+        (45.999, 38.823),
+        (39.808, 45.015),
+        (48.014, 53.222),
+        (31.938, 53.222),
+        (31.938, 61.978),
+        (48.014, 61.978),
+        (39.264, 70.728),
+        (RX, CY + RI),
+    ];
+    let polygon = |x: f64, y: f64| {
+        let mut d = f64::INFINITY;
+        let mut inside = false;
+        for i in 0..ARROW.len() {
+            let (a, b) = (ARROW[i], ARROW[(i + 1) % ARROW.len()]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
+            d = d.min((a.0 + t * dx - x).hypot(a.1 + t * dy - y));
+            if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) / dy * dx {
+                inside = !inside;
+            }
         }
+        if inside { -d } else { d }
     };
-    let cubic_to = |poly: &mut Vec<(f64, f64)>,
-                        p0: (f64, f64),
-                        p1: (f64, f64),
-                        p2: (f64, f64),
-                        p3: (f64, f64)| {
-        const SEG: usize = 48;
-        for k in 0..SEG {
-            let t = k as f64 / SEG as f64;
-            let n = 1. - t;
-            let x = n * n * n * p0.0
-                + 3. * n * n * t * p1.0
-                + 3. * n * t * t * p2.0
-                + t * t * t * p3.0;
-            let y = n * n * n * p0.1
-                + 3. * n * n * t * p1.1
-                + 3. * n * t * t * p2.1
-                + t * t * t * p3.1;
-            poly.push(pt(x, y));
-        }
-    };
-    line_to(&mut poly, (346., 150.), (654., 150.));
-    cubic_to(&mut poly, (654., 150.), (690., 150.), (708., 176.), (708., 206.));
-    cubic_to(&mut poly, (708., 206.), (708., 226.), (702., 238.), (692., 251.));
-    line_to(&mut poly, (692., 251.), (628., 327.));
-    cubic_to(&mut poly, (628., 327.), (612., 346.), (606., 364.), (603., 386.));
-    line_to(&mut poly, (603., 386.), (592., 465.));
-    cubic_to(&mut poly, (592., 465.), (587., 498.), (560., 518.), (527., 518.));
-    cubic_to(&mut poly, (527., 518.), (501., 518.), (485., 504.), (472., 486.));
-    line_to(&mut poly, (472., 486.), (297., 248.));
-    cubic_to(&mut poly, (297., 248.), (286., 233.), (282., 220.), (282., 206.));
-    cubic_to(&mut poly, (282., 206.), (282., 174.), (306., 150.), (346., 150.));
-    let n = poly.len();
-    // Inside: non-zero winding along each row's centre.
-    let mut inside = vec![false; w * h];
+    let mut field = Vec::with_capacity(w * h);
     for row in 0..h {
-        let y = row as f64;
-        let mut crossings: Vec<(f64, i32)> = Vec::new();
-        for i in 0..n {
-            let (a, b) = (poly[i], poly[(i + 1) % n]);
-            if (a.1 <= y) != (b.1 <= y) {
-                let x = a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0);
-                crossings.push((x, if b.1 > a.1 { 1 } else { -1 }));
-            }
-        }
-        crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut wind = 0;
-        for pair in crossings.windows(2) {
-            wind += pair[0].1;
-            if wind != 0 {
-                let from = pair[0].0.ceil().max(0.) as isize;
-                let to = (pair[1].0.floor() as isize).min(w as isize - 1);
-                for col in from..=to {
-                    inside[row * w + col as usize] = true;
-                }
-            }
-        }
-    }
-    // Far: Euclidean distance transforms of each side (texels).
-    let outside_d = edt(&inside, w, h, true);
-    let inside_d = edt(&inside, w, h, false);
-    let mut field: Vec<f32> = (0..w * h)
-        .map(|i| {
-            let d = if inside[i] {
-                -(inside_d[i].sqrt() - 0.5)
-            } else {
-                outside_d[i].sqrt() - 0.5
-            };
-            (d * unit) as f32
-        })
-        .collect();
-    // Near: the exact distance to the outline within a few texels.
-    const BAND: f64 = 3.;
-    let mut near = vec![f64::INFINITY; w * h];
-    for i in 0..n {
-        let (a, b) = (poly[i], poly[(i + 1) % n]);
-        let (lx, hx) = (a.0.min(b.0) - BAND, a.0.max(b.0) + BAND);
-        let (ly, hy) = (a.1.min(b.1) - BAND, a.1.max(b.1) + BAND);
-        for row in ly.ceil().max(0.) as usize..=(hy.floor().max(0.) as usize).min(h - 1) {
-            for col in lx.ceil().max(0.) as usize..=(hx.floor().max(0.) as usize).min(w - 1) {
-                let (px, py) = (col as f64, row as f64);
-                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-                let len = dx * dx + dy * dy;
-                let t = if len > 0. {
-                    (((px - a.0) * dx + (py - a.1) * dy) / len).clamp(0., 1.)
-                } else {
-                    0.
-                };
-                let (ex, ey) = (a.0 + t * dx - px, a.1 + t * dy - py);
-                let d = (ex * ex + ey * ey).sqrt();
-                let at = row * w + col;
-                if d < near[at] {
-                    near[at] = d;
-                }
-            }
-        }
-    }
-    for (i, d) in near.iter().enumerate() {
-        if *d <= BAND {
-            field[i] = ((if inside[i] { -d } else { *d }) * unit) as f32;
+        for col in 0..w {
+            let mx = x0 + (col as f64 + 0.5) * ux;
+            let my = y0 + (row as f64 + 0.5) * uy;
+            let (x, y) = (CX + mx / scale, CY + my / scale);
+            let disc = (x - CX).hypot(y - CY) - R;
+            // The G's ring: its left half (cut straight at 12 and 6 o'clock),
+            // joined to the arrow, which carries its lower-right end.
+            let ring = ((x - RX).hypot(y - CY) - (RI + RO) / 2.).abs() - (RO - RI) / 2.;
+            let g = ring.max(x - RX).min(polygon(x, y));
+            field.push((disc.max(-g) * scale) as f32);
         }
     }
     field
-}
-
-/// Squared distance (texels) from each texel to the nearest texel where
-/// `mask == target` (Felzenszwalb and Huttenlocher).
-fn edt(mask: &[bool], w: usize, h: usize, target: bool) -> Vec<f64> {
-    const INF: f64 = 1e20;
-    let mut f: Vec<f64> = mask
-        .iter()
-        .map(|&m| if m == target { 0. } else { INF })
-        .collect();
-    let mut line = vec![0.; w.max(h)];
-    let mut out = vec![0.; w.max(h)];
-    let mut v = vec![0usize; w.max(h)];
-    let mut z = vec![0.; w.max(h) + 1];
-    let mut pass =
-        |f: &mut Vec<f64>, count: usize, len: usize, at: &dyn Fn(usize, usize) -> usize| {
-            for k in 0..count {
-                for i in 0..len {
-                    line[i] = f[at(k, i)];
-                }
-                dt1(&line[..len], &mut out[..len], &mut v, &mut z);
-                for i in 0..len {
-                    f[at(k, i)] = out[i];
-                }
-            }
-        };
-    pass(&mut f, h, w, &|row, col| row * w + col);
-    pass(&mut f, w, h, &|col, row| row * w + col);
-    f
-}
-fn dt1(f: &[f64], d: &mut [f64], v: &mut [usize], z: &mut [f64]) {
-    let n = f.len();
-    let mut k = 0;
-    v[0] = 0;
-    z[0] = f64::NEG_INFINITY;
-    z[1] = f64::INFINITY;
-    for q in 1..n {
-        // `z[0]` is −∞, so `k` never passes below zero.
-        let mut s;
-        loop {
-            let p = v[k];
-            s = ((f[q] + (q * q) as f64) - (f[p] + (p * p) as f64))
-                / (2. * q as f64 - 2. * p as f64);
-            if s <= z[k] {
-                k -= 1;
-            } else {
-                break;
-            }
-        }
-        k += 1;
-        v[k] = q;
-        z[k] = s;
-        z[k + 1] = f64::INFINITY;
-    }
-    k = 0;
-    for (q, out) in d.iter_mut().enumerate().take(n) {
-        while z[k + 1] < q as f64 {
-            k += 1;
-        }
-        let p = v[k];
-        *out = (q as f64 - p as f64).powi(2) + f[p];
-    }
 }
 
 #[cfg(test)]
@@ -440,10 +313,12 @@ mod tests {
             let row = ((y - y0) / (y1 - y0) * h as f32) as usize;
             field[row * w + col]
         };
-        // The stem's middle, inside; the corners of the field, far outside.
+        // The disc inside the G, inside; the G's ring, a hole; the corners of
+        // the field, far outside.
         assert!(at(-3., -20.) < 0., "{}", at(-3., -20.));
+        assert!(at(-30., 0.) > 0., "the G's ring is cut out: {}", at(-30., 0.));
         assert!(at(-90., -75.) > 30.);
-        assert!(at(0., 75.) > 5., "below the mark's notch");
+        assert!(at(0., 75.) > 5., "below the disc");
         // A distance field: neighbours differ by at most a texel's width.
         let unit = 192. / w as f32;
         for row in 1..h {

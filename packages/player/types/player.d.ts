@@ -1,6 +1,6 @@
-/** A portable Powermove scene (`scene.json`) for the browser player. */
+/** A portable goStudio scene (`scene.json`) for the browser player. */
 export interface WebScene {
-  format: 'powermove-web';
+  format: 'gostudio-web';
   version: 1;
   project: any;
   assets: Record<string, string>;
@@ -24,7 +24,7 @@ export interface PlayerOptions {
   onError?: (error: Error) => void;
 }
 
-export interface PowermovePlayer {
+export interface GoStudioPlayer {
   readonly duration: number;
   readonly currentTime: number;
   readonly playing: boolean;
@@ -39,11 +39,11 @@ export interface PowermovePlayer {
 }
 
 /** Create a WebGL2 player bound to `options.canvas`. Rejects if WebGL2, fonts, or media are unavailable. */
-export function createPlayer(options: PlayerOptions): Promise<PowermovePlayer>;
+export function createPlayer(options: PlayerOptions): Promise<GoStudioPlayer>;
 
 /**
  * A private scene-evaluation engine (property evaluation, easing, hierarchy, content resolution).
- * Never installs window.PM or editor UI and does not create a canvas. The engine is the desktop
+ * Never installs window.GS or editor UI and does not create a canvas. The engine is the desktop
  * app's loosely typed legacy core, so it is exposed as `any`.
  */
 export function createEngine(project: any): any;

@@ -1,12 +1,12 @@
 use anyhow::{Context, Result, ensure};
-use pm_engine_service::{Headless, Scene};
-use pm_kernel::{persistence::DiskFormat, session::*, *};
-use pm_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
-use pm_render::text::host::RenderFonts;
-use pm_text::host::{FontBroker, FontService};
+use gs_engine_service::{Headless, Scene};
+use gs_kernel::{persistence::DiskFormat, session::*, *};
+use gs_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
+use gs_render::text::host::RenderFonts;
+use gs_text::host::{FontBroker, FontService};
 use std::{path::PathBuf, sync::mpsc, time::Duration};
 
-/// Real corpus reads, kernel edits, PMV writes and engine frames. All writes temporary.
+/// Real corpus reads, kernel edits, GSV writes and engine frames. All writes temporary.
 pub fn run(manifest: PathBuf) -> Result<()> {
     let broker = FontBroker::new();
     // The command-line host pumps on main; a wake marker admits broker asks.
@@ -18,7 +18,7 @@ pub fn run(manifest: PathBuf) -> Result<()> {
     });
     let mut source = FontService::new().map_err(anyhow::Error::msg)?;
     let result = loop {
-        pm_text::host::serve(&mut source, broker.take_asks());
+        gs_text::host::serve(&mut source, broker.take_asks());
         match rx.try_recv() {
             Ok(result) => break result,
             Err(mpsc::TryRecvError::Disconnected) => anyhow::bail!("Smoke worker stopped"),
@@ -82,7 +82,7 @@ fn corpus(manifest: PathBuf, fonts: RenderFonts) -> Result<()> {
                 .context("No publication")?;
             let comp = p.snapshot.open_comp().context("No open composition")?;
             let root = p.snapshot.document.root().context("No document")?;
-            let c = pm_kernel::model::comp_node(root, Some(&comp)).context("No composition")?;
+            let c = gs_kernel::model::comp_node(root, Some(&comp)).context("No composition")?;
             let duration = c.get("dur").and_then(crate::node_number).unwrap_or(1.);
             let mut media = crate::media::for_session(
                 &p.snapshot,
@@ -154,7 +154,7 @@ fn corpus(manifest: PathBuf, fonts: RenderFonts) -> Result<()> {
                 "Opacity edit failed: {:?}",
                 ack.reply
             );
-            let save = temp.path().join(format!("roundtrip-{index}.pmv"));
+            let save = temp.path().join(format!("roundtrip-{index}.gsv"));
             ensure!(
                 matches!(
                     shell(

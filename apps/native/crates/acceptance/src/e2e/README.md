@@ -29,7 +29,7 @@ headless equivalents pass / 1 fails / 610 remain blocked**. Passing domain
 subsets and recording trait doubles never certify a UI/pixel declaration.
 The three complete headless equivalents are the frozen revision recovery,
 strip/library operations and selection-after-Undo/Redo scenarios. Their direct
-PM/agent-tool assertions have native actor/MCP equivalents; this does not
+GS/agent-tool assertions have native actor/MCP equivalents; this does not
 certify their enclosing app workflow or macOS launch/input/transport.
 
 `cargo test` has **36 tests**: the native checks and six ledger/report tests.
@@ -54,14 +54,14 @@ a passing supporting probe cannot certify complete application parity.
 Every shell starts with the lane environment:
 
 ```sh
-source /workspace/.tools/activate.sh; cd /workspace/powermove
+source /workspace/.tools/activate.sh; cd /workspace/gostudio
 cd apps/native
-cargo test --locked -p pm-acceptance
+cargo test --locked -p gs-acceptance
 cd ../..
 cargo test --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml
 cargo fmt --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml -- --check
 cargo clippy --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml --all-targets --no-deps -- -D warnings
-cargo run --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml --bin pm-e2e-triage > work/e2e/report.json
+cargo run --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml --bin gs-e2e-triage > work/e2e/report.json
 ```
 
 The JSON runner exits **1 for any measured failure**, **2 for unresolved
@@ -71,7 +71,7 @@ Checks run on a worker, including on macOS; no actor wait runs on main.
 An individual native check is inspectable/drivable by its registered ID:
 
 ```sh
-cargo run --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml --bin pm-e2e-triage -- --check easing_set_batch
+cargo run --locked --manifest-path apps/native/crates/acceptance/src/e2e/Cargo.toml --bin gs-e2e-triage -- --check easing_set_batch
 ```
 
 Filtered results cannot certify unexecuted parameter variants. In particular,
@@ -100,7 +100,7 @@ python3 apps/native/crates/acceptance/src/e2e/annotate.py --write
 | Keep the failed full-curve oracle and publish its failing result; do not modify production paths owned by other lanes | N3 authored intent exact; ownership; quirk policy |
 | Preserve fractional authored rates rather than old rounding | N1 professional rates; N3 exact timing; quirk policy |
 | Use a standalone child manifest and annotate existing CSV rows only | Lane ownership; preserve parallel acceptance work and its existing consumers |
-| Run checks on a worker; V8 logic/PM/sync services, native recorder pixels and remote-DOM WebKit panels remain the architecture | N8 no main-thread waits/Node/Chromium; N4/N6 unchanged extension contract |
+| Run checks on a worker; V8 logic/GS/sync services, native recorder pixels and remote-DOM WebKit panels remain the architecture | N8 no main-thread waits/Node/Chromium; N4/N6 unchanged extension contract |
 | Retain removed standalone-web-export declarations as owner-scoped evidence, without reinstating the removed feature | Recorded owner decision; N4/prune: retain remaining player/portable-export consumers |
 
 ## Still to verify
@@ -126,7 +126,7 @@ compares all 614 IDs, paths, lines, hashes, titles, workflows and native checks.
 All 396 specs and the frozen 370 roster remain unchanged. Run `annotate.py` to
 check and `annotate.py --write` only after reviewing an intentional link change.
 
-The strict Glide oracle is shared with `pm-acceptance::curve_oracle`; both reports
+The strict Glide oracle is shared with `gs-acceptance::curve_oracle`; both reports
 retain the same set_property failure and passing replace_keyframes variant.
 The 36 Rust tests pass; 29/1 executable product checks and 3/1/610 complete
 headless declaration results remain unchanged. See the dated section of
@@ -149,8 +149,8 @@ unchanged main Glide declaration retains its measured failure; 718 main
 complete declarations remain blocked. The union map retains 396 legacy rows and
 the frozen 370 roster, adding one current spec. No original ledger was removed.
 
-Run `pm-e2e-triage --reference v1.2.0 --check selection_preserves_redo` for the
-old complete headless check, or `pm-e2e-triage --check MAIN.MCP.list_projects.catalog`
+Run `gs-e2e-triage --reference v1.2.0 --check selection_preserves_redo` for the
+old complete headless check, or `gs-e2e-triage --check MAIN.MCP.list_projects.catalog`
 for a current schema-only check. Neither filtered result establishes app parity.
 
 Existing non-MAIN check IDs still select their original compatibility source when no explicit reference is given; result metadata identifies that scope. Full/default reports use main.

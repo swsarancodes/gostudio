@@ -9,8 +9,8 @@ const {cleanCommand}=evaluate(constants+body,['cleanCommand'],{COMMAND_JSON_LIMI
 if(input.tool==='select_layers') {
   const start=source.indexOf("  if (request.tool === 'select_layers') {");
   const end=source.indexOf("  if (request.tool === 'validate_effect') {",start);
-  const PM={sel:input.selection??{layers:[],keys:[],chan:null},L:id=>(input.layers??[]).find(l=>l.id===id),selectLayers:(ids,add)=>{PM.sel={layers:add?[...new Set([...PM.sel.layers,...ids])]:ids,keys:[],chan:null}}};
-  const {select}=evaluate('function select(request){'+source.slice(start,end)+'}', ['select'], {PM,liveToolTransactions:new Map(),liveToolObservations:new Map(),toolText:value=>value,clone:structuredClone,currentRevision:()=>0});
+  const GS={sel:input.selection??{layers:[],keys:[],chan:null},L:id=>(input.layers??[]).find(l=>l.id===id),selectLayers:(ids,add)=>{GS.sel={layers:add?[...new Set([...GS.sel.layers,...ids])]:ids,keys:[],chan:null}}};
+  const {select}=evaluate('function select(request){'+source.slice(start,end)+'}', ['select'], {GS,liveToolTransactions:new Map(),liveToolObservations:new Map(),toolText:value=>value,clone:structuredClone,currentRevision:()=>0});
   try{const result=select({tool:'select_layers',arguments:input.arguments});process.stdout.write(JSON.stringify({result:result.content[0]}));}
   catch(e){process.stdout.write(JSON.stringify({error:e.message}));}
   process.exit(0);
@@ -18,4 +18,4 @@ if(input.tool==='select_layers') {
 const raw=Array.isArray(input.commands)?input.commands:[];
 const commands=raw.map(cleanCommand);
 const invalid=commands.indexOf(null);
-process.stdout.write(JSON.stringify(invalid!==-1?{error:`Invalid or oversized command at index ${invalid}. No commands were applied. Each command must be valid JSON with a supported type and at most ${limit} characters.`}:!commands.length?{error:'No valid Powermove edit commands were supplied.'}:{commands}));
+process.stdout.write(JSON.stringify(invalid!==-1?{error:`Invalid or oversized command at index ${invalid}. No commands were applied. Each command must be valid JSON with a supported type and at most ${limit} characters.`}:!commands.length?{error:'No valid goStudio edit commands were supplied.'}:{commands}));

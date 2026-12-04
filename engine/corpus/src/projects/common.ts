@@ -59,7 +59,7 @@ export function testCard(b: Builder, options: { prefix?: string } = {}): Layer[]
   })));
   const text = b.add(b.layer('text', {
     name: `${prefix}Title`,
-    d: { text: 'Powermove 1.0', size: Math.round(comp.h * .11), weight: 700, color: '#FFFFFF', align: 'left', tracking: 0 },
+    d: { text: 'goStudio 1.0', size: Math.round(comp.h * .11), weight: 700, color: '#FFFFFF', align: 'left', tracking: 0 },
     p: { 'position.x': comp.w * .66, 'position.y': comp.h * .22 },
   }));
   return [art, ...chips, text];

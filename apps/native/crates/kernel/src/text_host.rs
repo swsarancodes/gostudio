@@ -1,7 +1,7 @@
 //! Text measurement for commands. The kernel owns no fonts; the application
 //! attaches a host, and a headless kernel refuses what needs type measured.
-use pm_eval::text_geom::{MeasuredLine, TextMeasure};
-use pm_text::compat::{GlyphLayout, TextContent};
+use gs_eval::text_geom::{MeasuredLine, TextMeasure};
+use gs_text::compat::{GlyphLayout, TextContent};
 use std::{fmt, sync::Arc};
 
 /// One font-registry view per command. Measuring may wait on the registry, so

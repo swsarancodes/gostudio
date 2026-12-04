@@ -20,15 +20,15 @@ def generate():
     chunks = [('image-bytes', 'image/png', png),
               ('opaque-unreachable', 'application/octet-stream', bytes(range(256)) * 4)]
     record = lambda data, offset: dict(offset=offset, length=len(data), sha256=hashlib.sha256(data).hexdigest())
-    body = b'PMV4\n' + document
+    body = b'GSV4\n' + document
     media = []
     for identity, kind, data in chunks:
         media.append(dict(id=identity, revision='synthetic-v1', type=kind, **record(data, len(body))))
         body += data
     index = encode(dict(version=4, document=record(document, 5), media=media))
-    footer = b'PMV4END\n' + struct.pack('<dI', len(body), len(index)) + bytes(12) + hashlib.sha256(index).digest()
+    footer = b'GSV4END\n' + struct.pack('<dI', len(body), len(index)) + bytes(12) + hashlib.sha256(index).digest()
     return body + index + footer
 
 
 if __name__ == '__main__':
-    Path(__file__).with_name('portable-media.pmv').write_bytes(generate())
+    Path(__file__).with_name('portable-media.gsv').write_bytes(generate())

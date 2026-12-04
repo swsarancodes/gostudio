@@ -589,15 +589,15 @@ impl<'a> BufferSlice<'a> {
             return;
         }
 
-        // Powermove: pm-perf counters.
+        // goStudio: gs-perf counters.
         match mode {
             MapMode::Read => {
-                crate::pm_counters::bump(crate::pm_counters::Counter::Readbacks);
-                crate::pm_counters::add(crate::pm_counters::Counter::ReadbackBytes, self.size);
+                crate::gs_counters::bump(crate::gs_counters::Counter::Readbacks);
+                crate::gs_counters::add(crate::gs_counters::Counter::ReadbackBytes, self.size);
             }
             MapMode::Write => {
-                crate::pm_counters::bump(crate::pm_counters::Counter::Uploads);
-                crate::pm_counters::add(crate::pm_counters::Counter::UploadBytes, self.size);
+                crate::gs_counters::bump(crate::gs_counters::Counter::Uploads);
+                crate::gs_counters::add(crate::gs_counters::Counter::UploadBytes, self.size);
             }
         }
         let end = self.offset + self.size;

@@ -1,15 +1,15 @@
 //! Numerical device-callback harness; not a physical speaker/scanout gate.
-use pm_engine_service::transport::{AvMeasurements, Transport};
-use pm_protocol::{
+use gs_engine_service::transport::{AvMeasurements, Transport};
+use gs_protocol::{
     clock::TransportCommand,
     common::{HostMicros, PlaybackRate, TICKS_PER_SECOND},
 };
 use std::time::{Duration, Instant};
 #[test]
 fn callback_audio_clock_and_presenter_share_one_line() {
-    let cache = pm_audio::SourceCache::new(1024 * 1024, 0);
-    let (mut playback, mut side) = pm_audio::playback::Playback::start_headless(
-        pm_audio::MixFormat::stereo(48_000),
+    let cache = gs_audio::SourceCache::new(1024 * 1024, 0);
+    let (mut playback, mut side) = gs_audio::playback::Playback::start_headless(
+        gs_audio::MixFormat::stereo(48_000),
         cache.clone(),
         Default::default(),
         48_000,
@@ -24,7 +24,7 @@ fn callback_audio_clock_and_presenter_share_one_line() {
         .unwrap();
     let mut presenter = Transport::new(TICKS_PER_SECOND / 30);
     let mut measurements = AvMeasurements::default();
-    let origin = pm_audio::clock::host_now_us() + 200_000;
+    let origin = gs_audio::clock::host_now_us() + 200_000;
     let mut out = [0f32; 1024];
     for i in 0..120u64 {
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -73,8 +73,8 @@ fn empty_av_samples_stay_unmeasured_and_bias_is_not_hidden() {
 /// Callback host times are the independent oracle (includes output latency).
 #[test]
 fn real_clip_loop_and_seek_keep_matched_device_epoch() {
-    use pm_audio::offline::{PcmFormat, WavWriter};
-    use pm_protocol::{
+    use gs_audio::offline::{PcmFormat, WavWriter};
+    use gs_protocol::{
         clock::SeekMode,
         common::{TickRange, Ticks},
     };
@@ -96,9 +96,9 @@ fn real_clip_loop_and_seek_keep_matched_device_epoch() {
         .collect();
     writer.write(0, &pcm).unwrap();
     writer.finish().unwrap();
-    let doc = pm_model::Document::new(
+    let doc = gs_model::Document::new(
         Some(
-            pm_model::json::parse(
+            gs_model::json::parse(
                 r#"{
         "id":"P","compId":"C","w":320,"h":180,"fps":60,"dur":1,
         "layers":[{"id":"a","type":"audio","name":"clip","from":0,"dur":1,"on":true,"solo":false,
@@ -110,9 +110,9 @@ fn real_clip_loop_and_seek_keep_matched_device_epoch() {
         ),
         1,
     );
-    let cache = pm_audio::SourceCache::new(8 << 20, 2);
-    let (mut playback, mut side) = pm_audio::playback::Playback::start_headless(
-        pm_audio::MixFormat::stereo(48_000),
+    let cache = gs_audio::SourceCache::new(8 << 20, 2);
+    let (mut playback, mut side) = gs_audio::playback::Playback::start_headless(
+        gs_audio::MixFormat::stereo(48_000),
         cache.clone(),
         Default::default(),
         48_000,
@@ -138,7 +138,7 @@ fn real_clip_loop_and_seek_keep_matched_device_epoch() {
         .unwrap();
     let mut presenter = Transport::new(TICKS_PER_SECOND / 60);
     presenter.command(TransportCommand::SetLoop { range: Some(range) }, 0);
-    let origin = pm_audio::clock::host_now_us() + 200_000;
+    let origin = gs_audio::clock::host_now_us() + 200_000;
     let mut measurements = AvMeasurements::default();
     let mut audible = 0;
     let mut wraps = 0;
@@ -173,7 +173,7 @@ fn real_clip_loop_and_seek_keep_matched_device_epoch() {
             std::thread::sleep(Duration::from_millis(1));
         }
         let host = origin + i * 10_000;
-        let wall = pm_audio::clock::host_now_us();
+        let wall = gs_audio::clock::host_now_us();
         if host > wall {
             std::thread::sleep(Duration::from_micros(host - wall));
         }

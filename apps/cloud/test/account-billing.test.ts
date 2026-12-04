@@ -5,12 +5,12 @@ import { stack, subscribe, type Stack } from './billing-helpers';
 import { user } from '../src/db/auth-schema';
 import { subscriptions } from '../src/db/schema';
 
-/* GAPS #2 and #3: deleting an account ends its Aerolite in Stripe first, and a failed payment answers its own code. */
+/* GAPS #2 and #3: deleting an account ends its goStudio Agent Lite in Stripe first, and a failed payment answers its own code. */
 
 const remove = (s: Stack) => s.request('/v1/me', { method: 'DELETE' });
 const accountRows = (s: Stack, data: Parameters<Parameters<typeof withData>[0]>[0]) => data.db.select({ id: user.id }).from(user).where(eq(user.id, s.user.id));
 const cancels = (s: Stack) => s.stripe.calls.filter(call => call.startsWith('DELETE /v1/subscriptions/'));
-const chat = (s: Stack) => s.request('/v2/aero/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
+const chat = (s: Stack) => s.request('/v2/goagent/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'hi' }] } });
 
 for (const [name, setup] of [
   ['an active plan', async (_s: Stack, _id: string) => {}],
@@ -45,7 +45,7 @@ test('deleting an account that never subscribed makes no Stripe call; one with o
     } finally { await s.stop(); }
     const t = await stack(data, 'checkout@example.com');
     try {
-      const r = await t.request('/v2/billing/checkout', { json: { plan: 'aerolite' } });
+      const r = await t.request('/v2/billing/checkout', { json: { plan: 'goagentlite' } });
       const sessionId = ((await r.json()) as { url: string }).url.split('/').at(-1)!;
       expect((await remove(t)).status).toBe(204);
       expect(cancels(t)).toEqual([]);

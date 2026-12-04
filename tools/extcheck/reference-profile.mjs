@@ -18,7 +18,7 @@ export async function prepareReferenceExtension(profile, source, id, store) {
   await cp(source, directory, { recursive: true });
   if (store)
     await writeFile(
-      path.join(directory, ".powermove-store.json"),
+      path.join(directory, ".gostudio-store.json"),
       JSON.stringify({ repoId: store.repoId, releaseId: store.releaseId }),
       { mode: 0o600 },
     );

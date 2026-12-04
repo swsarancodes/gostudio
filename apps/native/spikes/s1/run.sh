@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${PM_S1_ARTIFACT:?Download the CI artifact first}"
+: "${GS_S1_ARTIFACT:?Download the CI artifact first}"
 ./check.sh build
-bin="$HOME/Developer/pm-target/release/pm-native-s1-spike"
+bin="$HOME/Developer/gs-target/release/gs-native-s1-spike"
 # Hardened runtime + only allow-jit: the spike is statically linked.
 codesign --force --sign - --options runtime --entitlements jit-entitlements.plist "$bin"
 codesign --verify --strict "$bin"

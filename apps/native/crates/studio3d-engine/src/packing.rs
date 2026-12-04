@@ -1,5 +1,5 @@
 //! Pure adapters for the pinned engine's public scene contract.
-use pm_studio::{
+use gs_studio::{
     math::Vec3,
     scene::{GpuLight, GpuMaterial, Material, Scene},
 };

@@ -171,12 +171,12 @@ mod tests {
     use crate::UnknownRuntime;
 
     fn setup() -> (Catalog, ProjectBridge) {
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r#"{"compId":"C","compName":"Main","w":64,"h":64,"dur":10,"fps":30,"layers":[],"assets":{},"comps":{}}"#,
         ).unwrap();
         let catalog = Catalog::new(
             "P".into(),
-            pm_kernel::DocumentStore::new_untitled(project).snapshot(),
+            gs_kernel::DocumentStore::new_untitled(project).snapshot(),
         )
         .unwrap();
         let mut bridge = ProjectBridge::default();

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { HonoBase } from 'hono/hono-base';
 import { HTTPException } from 'hono/http-exception';
-import { ApiError } from '@powermove/registry/wire';
+import { ApiError } from '@gostudio/registry/wire';
 import { ZodError } from 'zod';
 import type { Env } from './env';
 import type { Data } from './db/client';
@@ -20,7 +20,7 @@ import { storeRoutes } from './routes/store';
 import { installRoutes } from './routes/installs';
 import { billing } from './routes/billing';
 import { stripeWebhook } from './routes/stripe-webhook';
-import { aero } from './routes/aero';
+import { goagent } from './routes/goagent';
 import { medianTools, support } from './routes/support';
 import { V2Error, v2Body } from './v2-error';
 import { productionProblems } from './production';
@@ -46,7 +46,7 @@ export function createApp(deps: {
     await next();
   });
   app.use('*', async (c, next) => {
-    const client = c.req.header('X-Powermove-Client');
+    const client = c.req.header('X-goStudio-Client');
     const version = client?.match(/^desktop\/(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/);
     if (version) {
       const current = version.slice(1, 4).map(Number);
@@ -126,7 +126,7 @@ export function createApp(deps: {
   ).route('/v1/repos', repoManagement).route('/v1/admin', adminRoutes).route('/v1/store', storeRoutes).route(
     '/v1/store',
     storeUtility,
-  ).route('/v1/installs', installRoutes).route('/v2/billing', billing).route('/v2/stripe/webhook', stripeWebhook).route('/v2/aero', aero).route('/v1/support', support).route('/v1/median', medianTools);
+  ).route('/v1/installs', installRoutes).route('/v2/billing', billing).route('/v2/stripe/webhook', stripeWebhook).route('/v2/goagent', goagent).route('/v1/support', support).route('/v1/median', medianTools);
   // The direct OAuth routes share the auth routes' per-IP edge limit.
   app.post('/v1/auth/sign-in/oauth2', async (c) => {
     await rateAuth(c);

@@ -122,7 +122,7 @@
           "request_id": "deny-1",
           "response": {
             "behavior": "deny",
-            "message": "Powermove does not allow Bash in this run."
+            "message": "goStudio does not allow Bash in this run."
           }
         }
       }
@@ -144,7 +144,7 @@
         "response": {
           "subtype": "error",
           "request_id": "unsupported",
-          "error": "Unsupported by Powermove."
+          "error": "Unsupported by goStudio."
         }
       }
     }

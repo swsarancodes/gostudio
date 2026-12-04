@@ -1,5 +1,5 @@
 mod support;
-use pm_native_migrate::{
+use gs_native_migrate::{
     indexeddb,
     migration::{self, Availability, Checkpoint, ClosureInput, OwnerKind, Reference, Status},
     snapshot::{BlobCopy, Snapshot},
@@ -261,7 +261,7 @@ fn sampled_fingerprint_deduplicates_small_files_and_checks_middle_end() {
         migration::sampled_fingerprint(&file).unwrap(),
         format!(
             "v2:3:{}",
-            hex::encode(Sha256::digest(b"powermove-media-v2\n3\nabc"))
+            hex::encode(Sha256::digest(b"gostudio-media-v2\n3\nabc"))
         )
     );
     fs::write(&file, vec![3; 400_000]).unwrap();

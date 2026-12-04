@@ -1,4 +1,4 @@
-# FFmpeg components Powermove uses today, checked by verify.sh against the
+# FFmpeg components goStudio uses today, checked by verify.sh against the
 # built ffmpeg's -protocols, -demuxers, -muxers, -decoders, -encoders,
 # -filters, -devices, and -hwaccels lists.
 #

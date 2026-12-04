@@ -10,7 +10,7 @@ fn main() {
         "cargo:rerun-if-changed={}",
         source.join("bun.lock").display()
     );
-    // `powermove/ui` re-exports the frozen v1-3 control math.
+    // `gostudio/ui` re-exports the frozen v1-3 control math.
     for file in ["arith.ts", "color-space.ts"] {
         println!(
             "cargo:rerun-if-changed={}",

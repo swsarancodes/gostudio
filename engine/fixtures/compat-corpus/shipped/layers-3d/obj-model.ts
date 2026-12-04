@@ -1,6 +1,6 @@
-import type { ExtensionLayerDefinition } from 'powermove';
+import type { ExtensionLayerDefinition } from 'gostudio';
 
-export const OBJ_MODEL_ID = 'powermove.3d.obj-model';
+export const OBJ_MODEL_ID = 'gostudio.3d.obj-model';
 
 export const OBJ_MODEL: ExtensionLayerDefinition = {
   id: OBJ_MODEL_ID,

@@ -2,5 +2,5 @@
 //! The release run also checks typing latency over 550 choices.
 fn main() {
     #[cfg(target_os = "macos")]
-    pm_shell::check_palette_typing();
+    gs_shell::check_palette_typing();
 }

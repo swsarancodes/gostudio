@@ -1,6 +1,6 @@
 # RFC 12: Priority classes and agent frame requests
 
-Status: draft, version 0. Module: `pm_protocol::priority`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::priority`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: Engine and platform (priority and
 slicing, section 27), with Export and agents for the agent-facing rules.
 
@@ -148,7 +148,7 @@ capture/conversion surface.
 
 ## Implementation (Phase 2 infrastructure)
 
-`pm_engine::priority::Scheduler`: one FIFO per class, the oldest item of
+`gs_engine::priority::Scheduler`: one FIFO per class, the oldest item of
 the highest runnable class first, generation and background paused during
 playback, every job-engine class sliced during playback, work for the other
 process refused, and the queue time reported with each item.
@@ -203,7 +203,7 @@ in the order is part of the contract.
 4. Whether `ExportSettings` should carry start timecode, reel name, file
    name tokens, and the overwrite policy (section 17, "Comfort"). Today the
    overwrite policy is in contract 14's destination request and the rest
-   belongs to `pm-export`'s preset model; decided with Phase 3b presets.
+   belongs to `gs-export`'s preset model; decided with Phase 3b presets.
    Decided (Phase 3b): start timecode, drop-frame, and reel travel in
    `ExportSettings.delivery`; file name tokens are expanded by the sheet before
    the save panel opens, and the overwrite policy stays in contract

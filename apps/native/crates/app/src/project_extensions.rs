@@ -2,9 +2,9 @@
 use gpui::{
     AppContext, AsyncApp, Bounds, WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
-use pm_compat_runner::host::ProjectScope;
-use pm_mcp::project_extensions::{Bundle, Entry, Status, available_locally, installed};
-use pm_shell::welcome::{Button, Frame, Row, Severity};
+use gs_compat_runner::host::ProjectScope;
+use gs_mcp::project_extensions::{Bundle, Entry, Status, available_locally, installed};
+use gs_shell::welcome::{Button, Frame, Row, Severity};
 use std::{
     fs,
     io::Write,
@@ -13,7 +13,7 @@ use std::{
     sync::Arc,
 };
 
-const ORIGIN: &str = ".powermove-project-origin.json";
+const ORIGIN: &str = ".gostudio-project-origin.json";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Choice {
@@ -30,7 +30,7 @@ pub struct Open {
 }
 
 impl Open {
-    pub fn prepare(extra: &pm_model::Map, profile: &Path) -> Self {
+    pub fn prepare(extra: &gs_model::Map, profile: &Path) -> Self {
         let library = installed(&crate::extensions::roots(profile));
         let mut warnings = vec![];
         let mut bundle = Bundle::read(extra).unwrap_or_else(|error| {
@@ -41,13 +41,13 @@ impl Open {
         });
         // Older exports could report the app's own 3D layers as a missing extension.
         bundle.entries.retain(|entry| {
-            !(entry.id == "powermove"
+            !(entry.id == "gostudio"
                 && entry.status == Status::Unavailable
                 && !entry.items.is_empty()
                 && entry
                     .items
                     .iter()
-                    .all(|item| item.definition.starts_with("powermove.")))
+                    .all(|item| item.definition.starts_with("gostudio.")))
         });
         let excluded = bundle.exclusions(&library);
         let mut required = vec![];
@@ -74,7 +74,7 @@ impl Open {
                     .files(&entry.id)
                     .and_then(|files| files.get("manifest.json"))
                     .and_then(|raw| serde_json::from_slice(raw).ok())
-                    .and_then(|raw| pm_compat_runner::manifest::parse(&raw).ok())
+                    .and_then(|raw| gs_compat_runner::manifest::parse(&raw).ok())
                     .is_some();
                 if valid {
                     required.push(entry.clone());
@@ -183,7 +183,7 @@ impl Open {
                     } else {
                         let root = Arc::new(
                             tempfile::Builder::new()
-                                .prefix("pm-project-extensions-")
+                                .prefix("gs-project-extensions-")
                                 .tempdir()?,
                         );
                         scope.root = Some(root.clone());
@@ -207,7 +207,7 @@ impl Open {
             }
         }
         if library_changed {
-            pm_compat_runner::host::rescan_all();
+            gs_compat_runner::host::rescan_all();
         }
         (scope, failures)
     }
@@ -267,7 +267,7 @@ fn install_library(
     // or the verified replacement. An intervening new install is refused.
     rename_install(&incoming, &destination, replace)?;
     if replace {
-        let previous = archive.join(pm_kernel::new_id(id));
+        let previous = archive.join(gs_kernel::new_id(id));
         if fs::rename(&incoming, &previous).is_err() {
             // The installed copy is already complete. Keep its predecessor
             // in the hidden staging folder if archiving it fails.
@@ -311,7 +311,7 @@ pub(crate) fn rename_install(source: &Path, destination: &Path, replace: bool) -
 
 pub fn sheet(
     frame: Frame,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     parent: gpui::AnyWindowHandle,
     cx: &mut AsyncApp,
 ) -> Option<async_channel::Receiver<Choice>> {
@@ -338,7 +338,7 @@ pub fn sheet(
             true
         });
         let handle = window.window_handle();
-        let action: pm_shell::welcome_view::OnAction = Rc::new(move |id, cx| {
+        let action: gs_shell::welcome_view::OnAction = Rc::new(move |id, cx| {
             let choice = match id {
                 "project" => Choice::Project,
                 "library" => Choice::Library,
@@ -351,7 +351,7 @@ pub fn sheet(
                 });
             }
         });
-        let view = cx.new(|cx| pm_shell::welcome_view::WelcomeView::new(tokens, frame, action, cx));
+        let view = cx.new(|cx| gs_shell::welcome_view::WelcomeView::new(tokens, frame, action, cx));
         view.update(cx, |view, cx| view.hold_focus(window, cx));
         view
     })
@@ -373,9 +373,9 @@ pub struct Inventory {
     _scope: ProjectScope,
 }
 impl Inventory {
-    pub fn new(controller: &crate::session::Controller, snapshot: &pm_kernel::Snapshot) -> Self {
+    pub fn new(controller: &crate::session::Controller, snapshot: &gs_kernel::Snapshot) -> Self {
         let state = controller.kernel.state();
-        let (mut owners, mut unavailable) = pm_mcp::project_extensions::catalog(&state);
+        let (mut owners, mut unavailable) = gs_mcp::project_extensions::catalog(&state);
         if let Some(host) = &controller.extensions.host {
             let published = host.publication();
             for (id, _, _) in &published.unavailable {
@@ -425,18 +425,18 @@ impl Inventory {
         }
     }
 
-    pub fn collect(&self, snapshot: &pm_kernel::Snapshot, include: bool) -> Bundle {
+    pub fn collect(&self, snapshot: &gs_kernel::Snapshot, include: bool) -> Bundle {
         let Some(root) = snapshot.root() else {
             return Bundle::default();
         };
         let mut extensions = installed(&self.roots);
-        for found in pm_compat_runner::discovery::scan(&self.roots) {
+        for found in gs_compat_runner::discovery::scan(&self.roots) {
             if let Some(extension) = extensions.get_mut(&found.id) {
                 extension.manifest = found.manifest.ok();
             }
         }
         Bundle::collect(
-            pm_mcp::project_extensions::references(root),
+            gs_mcp::project_extensions::references(root),
             &extensions,
             &self.owners,
             builtin_definitions(),
@@ -447,10 +447,10 @@ impl Inventory {
 }
 
 fn builtin_definitions() -> &'static std::collections::BTreeSet<(String, String)> {
-    use pm_protocol::definitions::DefinitionKind;
+    use gs_protocol::definitions::DefinitionKind;
     static SET: std::sync::LazyLock<std::collections::BTreeSet<(String, String)>> =
         std::sync::LazyLock::new(|| {
-            pm_render::effects::versions::builtin_snapshot()
+            gs_render::effects::versions::builtin_snapshot()
                 .definitions
                 .into_iter()
                 .map(|item| {
@@ -462,7 +462,7 @@ fn builtin_definitions() -> &'static std::collections::BTreeSet<(String, String)
                     (kind.into(), item.id.as_str().into())
                 })
                 .chain(
-                    pm_protocol::definitions::BUILTIN_3D_IDS
+                    gs_protocol::definitions::BUILTIN_3D_IDS
                         .into_iter()
                         .map(|id| ("layer".into(), id.into())),
                 )

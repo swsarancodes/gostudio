@@ -3,14 +3,14 @@
 //! runs each drag as one kernel gesture on a worker, never through V8.
 use crate::gizmo_layer::{Halo, Mark, Shape};
 use gpui::{prelude::*, *};
-use pm_engine_service::OverlayLine;
-use pm_kernel::{
+use gs_engine_service::OverlayLine;
+use gs_kernel::{
     Ack, Call, Caller, Command, GestureCall, KernelHandle, PropertyCommand, QueryMirror, Reply,
     Request, SelectionCall, WriteBody, commands::properties::SetProperty,
 };
-use pm_model::Value;
-use pm_panel_studio3d::viewport::Scene;
-use pm_panel_viewerchrome::{ZOOM_MAX, ZOOM_MIN};
+use gs_model::Value;
+use gs_panel_studio3d::viewport::Scene;
+use gs_panel_viewerchrome::{ZOOM_MAX, ZOOM_MIN};
 use std::{
     cell::Cell,
     collections::VecDeque,
@@ -169,7 +169,7 @@ impl ViewPlacement {
         self.local = true;
     }
     /// A publication's values, ignored while local ones are unwritten.
-    pub fn adopt(&mut self, navigation: &pm_panel_viewerchrome::Navigation) {
+    pub fn adopt(&mut self, navigation: &gs_panel_viewerchrome::Navigation) {
         if !self.local {
             self.zoom = (!navigation.fit).then_some(navigation.zoom);
             self.pan = [navigation.pan.x, navigation.pan.y];
@@ -313,21 +313,21 @@ pub trait Host: 'static {
     fn focus_group(&self, _: Option<String>, _: &mut App) {}
     /// Imported-model geometry for picking a part (snapshot-approved
     /// originals); `None` when no media host can load it.
-    fn scene3d_assets(&self, _: &App) -> Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
+    fn scene3d_assets(&self, _: &App) -> Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
         None
     }
     /// Reveal an imported model's material slot in Properties (a
     /// double-clicked model part); `None` leaves part focus.
     fn focus_part(&self, _: &str, _: Option<u64>, _: &mut App) {}
     /// The viewer's Free View for Studio 3D layers; `None` is the shot.
-    fn studio_view(&self, _: Option<pm_engine_service::studio::FreeView>, _: &mut App) {}
+    fn studio_view(&self, _: Option<gs_engine_service::studio::FreeView>, _: &mut App) {}
     /// The engine's surface pick at normalized composition coordinates, on
     /// the frame on screen. `None` when there's no viewer frame to ask.
     fn pick_surface(
         &self,
         _: [f32; 2],
         _: &App,
-    ) -> Option<async_channel::Receiver<Result<pm_engine_service::SurfaceReply, String>>> {
+    ) -> Option<async_channel::Receiver<Result<gs_engine_service::SurfaceReply, String>>> {
         None
     }
 }
@@ -529,7 +529,7 @@ struct StudioSceneCache {
 }
 struct StudioFrame {
     scene: Option<Arc<Scene>>,
-    layers: Vec<pm_kernel::LayerInfo>,
+    layers: Vec<gs_kernel::LayerInfo>,
     geometry: std::sync::Mutex<FrameGeometry>,
 }
 
@@ -580,7 +580,7 @@ pub struct GizmoSurface {
     studio_scene_cache: Option<StudioSceneCache>,
     kernel: KernelHandle,
     project: String,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     host: Rc<dyn Host>,
     poses: Arc<Vec<Pose>>,
     bounds: Bounds<Pixels>,
@@ -622,7 +622,7 @@ pub struct GizmoSurface {
     hot: Option<Hit>,
     fly_capture: Option<Rc<std::cell::Cell<bool>>>,
     part_assets_revision: Option<(u64, u64)>,
-    part_assets: Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>>,
+    part_assets: Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>>,
     /// Holds the keyboard while flying, so held keys report their release.
     focus: Option<FocusHandle>,
     refreshing: bool,
@@ -655,7 +655,7 @@ pub struct GizmoSurface {
     pen_space: bool,
     pen_snaps: Option<Vec<[f64; 2]>>,
     pen_keys: Vec<String>,
-    pen_stroke: Option<pm_kernel::commands::vector::VectorStylePatch>,
+    pen_stroke: Option<gs_kernel::commands::vector::VectorStylePatch>,
     pen_stroke_source: Option<(String, String)>,
     pen_time: f64,
     pen_added_key: Option<f64>,
@@ -691,7 +691,7 @@ pub(crate) fn rotate_cursor(degrees: f64) -> CursorStyle {
     use objc2_foundation::{NSData, NSPoint, NSSize};
     let step = ((degrees / 15.).round() as i64).rem_euclid(24) as u64;
     gpui_macos::register_cursor((1 << 40) | step, || {
-        let png = pm_shell::icons::rotate_cursor_png(step as f32 * 15.)?;
+        let png = gs_shell::icons::rotate_cursor_png(step as f32 * 15.)?;
         let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(&png))?;
         image.setSize(NSSize::new(24., 24.));
         Some(NSCursor::initWithImage_hotSpot(
@@ -722,13 +722,13 @@ pub(crate) fn project_plane(m: &[f64; 9], p: [f64; 2]) -> Option<[f64; 2]> {
 }
 /// Legacy focal length in pixels (the outermost 3D group owns perspective).
 fn comp_focal_length(
-    root: &pm_model::Node,
-    list: &[pm_kernel::model::LayerInfo],
+    root: &gs_model::Node,
+    list: &[gs_kernel::model::LayerInfo],
     id: &str,
     mirror: &mut QueryMirror,
     time: f64,
 ) -> f64 {
-    let comp = pm_kernel::model::comp_node(root, None).unwrap_or(root);
+    let comp = gs_kernel::model::comp_node(root, None).unwrap_or(root);
     let w = comp
         .get("w")
         .and_then(|v| v.to_value().as_f64())
@@ -744,8 +744,8 @@ fn comp_focal_length(
         if guard > 64 {
             break;
         }
-        let is_g3d = pm_kernel::model::find_layer(root, g)
-            .and_then(|at| pm_kernel::model::layer_at(root, &at))
+        let is_g3d = gs_kernel::model::find_layer(root, g)
+            .and_then(|at| gs_kernel::model::layer_at(root, &at))
             .and_then(|n| n.get("threeD"))
             .and_then(|v| v.to_value().as_bool())
             == Some(true);
@@ -769,7 +769,7 @@ fn comp_focal_length(
 }
 
 /// Active non-group descendants of `group_id` in `list`.
-fn group_descendants(list: &[pm_kernel::model::LayerInfo], group_id: &str) -> Vec<String> {
+fn group_descendants(list: &[gs_kernel::model::LayerInfo], group_id: &str) -> Vec<String> {
     let parent_group: std::collections::HashMap<&str, Option<&str>> = list
         .iter()
         .filter(|l| l.kind == "group")
@@ -800,10 +800,10 @@ fn group_descendants(list: &[pm_kernel::model::LayerInfo], group_id: &str) -> Ve
 /// Project a 2D box `[x0, y0, x1, y1]` through `plane_matrix` for 2.5D 3D
 /// layers or 2D `world_matrix` for flat layers.
 pub(crate) fn project_box(
-    q: &mut pm_kernel::QueryContext,
+    q: &mut gs_kernel::QueryContext,
     id: &str,
     time: f64,
-    bounds: pm_kernel::Bounds,
+    bounds: gs_kernel::Bounds,
 ) -> Option<([[f64; 2]; 4], Option<[f64; 9]>)> {
     let local = [
         [bounds.x0, bounds.y0],
@@ -891,7 +891,7 @@ impl Pose {
     }
     fn to_local(&self, p: [f64; 2]) -> Option<[f64; 2]> {
         if let Some(plane) = &self.plane {
-            let inv = pm_eval::space3d::inverse_plane(plane)?;
+            let inv = gs_eval::space3d::inverse_plane(plane)?;
             project_plane(&inv, p)
         } else {
             inverse_point(&self.world, p)
@@ -922,17 +922,17 @@ impl Pose {
         }
     }
 }
-fn read_at(p: &pm_kernel::Published, time: f64) -> Option<Vec<Pose>> {
+fn read_at(p: &gs_kernel::Published, time: f64) -> Option<Vec<Pose>> {
     let root = p.snapshot.root()?;
-    let list = pm_kernel::model::list_layers(root, None);
+    let list = gs_kernel::model::list_layers(root, None);
     let mut geometry = FrameGeometry::new(QueryMirror::new(p));
     Some(read_poses(p, time, root, &list, &mut geometry))
 }
 fn read_poses(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     time: f64,
-    root: &pm_model::Node,
-    list: &[pm_kernel::LayerInfo],
+    root: &gs_model::Node,
+    list: &[gs_kernel::LayerInfo],
     geometry: &mut FrameGeometry,
 ) -> Vec<Pose> {
     let FrameGeometry { query: mirror, groups } = geometry;
@@ -944,7 +944,7 @@ fn read_poses(
     let layers: std::collections::HashMap<_, _> =
         list.iter().map(|layer| (layer.id.as_str(), layer)).collect();
     let comp = p.snapshot.open_comp();
-    let nodes = pm_kernel::model::comp_node(root, comp.as_deref()).and_then(|comp| comp.get("layers"));
+    let nodes = gs_kernel::model::comp_node(root, comp.as_deref()).and_then(|comp| comp.get("layers"));
     let layer_node = |id: &str| nodes?.at(layers.get(id)?.index);
     let mut poses = vec![];
     for id in selected {
@@ -971,7 +971,7 @@ fn read_poses(
         };
         if kind == "group"
             && (matches!(bounds, Ok(None))
-                || (matches!(bounds, Err(pm_kernel::QueryError::NeedsFonts | pm_kernel::QueryError::NeedsInk))
+                || (matches!(bounds, Err(gs_kernel::QueryError::NeedsFonts | gs_kernel::QueryError::NeedsInk))
                     && crate::text_host::render_fonts().is_none()))
         {
             // The frame key includes font availability. Do not cache a
@@ -1079,11 +1079,11 @@ fn read_poses(
             if own_3d
                 && let Ok(world_pos) = mirror.queries().world_3d(None, id, time, true)
             {
-                let parent3d = pm_eval::space3d::multiply(
+                let parent3d = gs_eval::space3d::multiply(
                     &world_pos,
-                    &pm_eval::space3d::translation(0.0, 0.0, -position_z),
+                    &gs_eval::space3d::translation(0.0, 0.0, -position_z),
                 );
-                if let Some(parent_inv) = pm_eval::space3d::inverse3d(&parent3d) {
+                if let Some(parent_inv) = gs_eval::space3d::inverse3d(&parent3d) {
                     let parent_tilted = parent3d[2].abs() > 1e-4
                         || parent3d[6].abs() > 1e-4
                         || parent3d[8].abs() > 1e-4
@@ -1296,7 +1296,7 @@ impl GizmoSurface {
     pub fn new(
         kernel: KernelHandle,
         project: String,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
         host: Rc<dyn Host>,
     ) -> Self {
         Self {
@@ -1350,8 +1350,8 @@ impl GizmoSurface {
             cancelled_press: None,
             space_hand: false,
             space_panned: false,
-            rulers: viewer_rulers::Rulers { guides_locked: pm_shell::viewer_preference("PowermoveGuidesLocked", false), ..Default::default() },
-            snapping_enabled: pm_shell::viewer_preference("PowermoveViewerSnapping", true),
+            rulers: viewer_rulers::Rulers { guides_locked: gs_shell::viewer_preference("GoStudioGuidesLocked", false), ..Default::default() },
+            snapping_enabled: gs_shell::viewer_preference("GoStudioViewerSnapping", true),
             cursor: CursorStyle::Arrow,
             hot: None,
             focus: None,
@@ -1449,7 +1449,7 @@ impl GizmoSurface {
         changed |= self.studio.selected.len() != n;
         let part_layer = published
             .as_ref()
-            .and_then(|p| pm_panel_studio3d::properties::active_part(&p.selection))
+            .and_then(|p| gs_panel_studio3d::properties::active_part(&p.selection))
             .map(|(layer, _)| layer);
         if self.studio.part.is_some() && part_layer.is_none() {
             self.studio.part = None;
@@ -1497,7 +1497,7 @@ impl GizmoSurface {
         let published = self.kernel.published(&self.project);
         let assets = published
             .as_ref()
-            .filter(|p| pm_panel_studio3d::properties::active_part(&p.selection).is_some())
+            .filter(|p| gs_panel_studio3d::properties::active_part(&p.selection).is_some())
             .and_then(|p| {
                 let revision = p.snapshot.root()?.get("assets")?.rev();
                 let source = (p.snapshot.doc_id, revision);
@@ -1532,7 +1532,7 @@ impl GizmoSurface {
             let (p, frame_read) = published.zip(scene_read)?;
             let root = p.snapshot.root()?;
             let frame = frame_read.get_or_init(|| {
-                let layers = pm_kernel::model::list_layers(root, None);
+                let layers = gs_kernel::model::list_layers(root, None);
                 let text_ids: std::collections::HashSet<&str> = layers
                     .iter()
                     .filter(|l| matches!(l.kind.as_str(), "text" | "captions"))
@@ -1541,7 +1541,7 @@ impl GizmoSurface {
                 let mut local_mirror = QueryMirror::new(&p);
                 // The viewport probe returns immediately for a flat
                 // comp, before resolving or converting its layers.
-                let scene = pm_panel_studio3d::viewport::scene_with_bounds(&p, time, |id| {
+                let scene = gs_panel_studio3d::viewport::scene_with_bounds(&p, time, |id| {
                     if text_ids.contains(id) {
                         crate::text_host::query(&p, |q| q.bounds(None, id, time))
                             .ok()
@@ -1591,9 +1591,9 @@ impl GizmoSurface {
                 })
                 .cloned()
                 .collect::<Vec<_>>();
-            let part = pm_panel_studio3d::properties::active_part(&p.selection).and_then(
+            let part = gs_panel_studio3d::properties::active_part(&p.selection).and_then(
                 |(layer, key)| {
-                    pm_panel_studio3d::viewport::model_part(
+                    gs_panel_studio3d::viewport::model_part(
                         &p.snapshot,
                         time,
                         layer,
@@ -1609,7 +1609,7 @@ impl GizmoSurface {
                 p.ui_state
                     .viewer
                     .get(k)
-                    .and_then(pm_model::Value::as_str)
+                    .and_then(gs_model::Value::as_str)
                     .map(str::to_owned)
             };
             Some((
@@ -1633,7 +1633,7 @@ impl GizmoSurface {
                         .viewer
                         .get("studioLookByComp")
                         .and_then(|m| m.get(&comp))
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .map(str::to_owned);
                     (comp, kept)
                 },
@@ -1820,7 +1820,7 @@ impl GizmoSurface {
             lines.extend(studio);
             marks.extend(studio_marks);
         }
-        lines.truncate(pm_engine_service::OverlayGeometry::MAX_LINES);
+        lines.truncate(gs_engine_service::OverlayGeometry::MAX_LINES);
         // The composition's rectangle in the viewer view (the gizmo covers it).
         let at = crate::gizmo_layer::Placement {
             origin: [
@@ -1872,12 +1872,12 @@ impl GizmoSurface {
     }
     pub fn toggle_snapping(&mut self, cx: &mut Context<Self>) {
         self.snapping_enabled = !self.snapping_enabled;
-        pm_shell::set_viewer_preference("PowermoveViewerSnapping", self.snapping_enabled);
+        gs_shell::set_viewer_preference("GoStudioViewerSnapping", self.snapping_enabled);
         cx.notify();
     }
     pub fn toggle_guides_locked(&mut self, cx: &mut Context<Self>) {
         self.rulers.toggle_locked();
-        pm_shell::set_viewer_preference("PowermoveGuidesLocked", self.rulers.guides_locked);
+        gs_shell::set_viewer_preference("GoStudioGuidesLocked", self.rulers.guides_locked);
         cx.notify();
     }
     /// View ▸ Clear Guides.
@@ -2459,7 +2459,7 @@ impl GizmoSurface {
                 .background_executor()
                 .spawn(async move {
                     let p = kernel.published(&project)?;
-                    let options = pm_kernel::PickOptions {
+                    let options = gs_kernel::PickOptions {
                         include_locked: true,
                         focus_group: focused_group(&p),
                     };
@@ -2832,7 +2832,7 @@ impl GizmoSurface {
                     drag.poses
                         .iter()
                         .filter(|p| p.root && !p.locked)
-                        .map(|p| (p.id.clone(), pm_kernel::new_id("L")))
+                        .map(|p| (p.id.clone(), gs_kernel::new_id("L")))
                         .collect(),
                 );
             }
@@ -2914,7 +2914,7 @@ impl GizmoSurface {
         }
         self.queue.push_back(Job::Step(commands, true));
         // The viewer trace's input time; untraced, no timestamp is read.
-        if pm_engine_service::trace::enabled() {
+        if gs_engine_service::trace::enabled() {
             self.step_input
                 .get_or_insert_with(crate::session::Controller::event_time);
         }
@@ -3253,7 +3253,7 @@ impl GizmoSurface {
                                     .ok_or("Kernel closed")?
                                     .map_err(|e| e.to_string());
                             }
-                            (Job::Undo, _) => Call::History(pm_kernel::HistoryCall::EditorUndo { seal_left_open: false }),
+                            (Job::Undo, _) => Call::History(gs_kernel::HistoryCall::EditorUndo { seal_left_open: false }),
                             (Job::Begin(label), _) => GestureCall::Begin {
                                 label: label.into(),
                             }
@@ -3700,7 +3700,7 @@ fn inside(corners: &[[f64; 2]; 4], p: [f64; 2]) -> bool {
 fn on_copies(moves: Vec<Command>, copies: &[(String, String)]) -> Vec<Command> {
     let (layer_ids, new_ids): (Vec<String>, Vec<String>) = copies.iter().cloned().unzip();
     let mut out: Vec<Command> =
-        vec![pm_kernel::LayerCommand::Duplicate { layer_ids, new_ids }.into()];
+        vec![gs_kernel::LayerCommand::Duplicate { layer_ids, new_ids }.into()];
     out.extend(moves.into_iter().map(|command| match command {
         Command::Property(PropertyCommand::Set(mut set)) => {
             if let Some((_, copy)) = copies.iter().find(|(source, _)| *source == set.layer_id) {
@@ -3800,7 +3800,7 @@ fn commands(
                     let d = pose
                         .plane_pos
                         .as_ref()
-                        .and_then(pm_eval::space3d::inverse_plane)
+                        .and_then(gs_eval::space3d::inverse_plane)
                         .and_then(|inv| {
                             let a = project_plane(&inv, origin)?;
                             let b =
@@ -4039,12 +4039,12 @@ fn resize_shape(
     ]
 }
 fn geometry_query<T>(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     mirror: &mut QueryMirror,
-    mut read: impl FnMut(&mut pm_kernel::QueryContext) -> Result<T, pm_kernel::QueryError>,
-) -> Result<T, pm_kernel::QueryError> {
+    mut read: impl FnMut(&mut gs_kernel::QueryContext) -> Result<T, gs_kernel::QueryError>,
+) -> Result<T, gs_kernel::QueryError> {
     match read(mirror.queries()) {
-        Err(pm_kernel::QueryError::NeedsFonts | pm_kernel::QueryError::NeedsInk) => {
+        Err(gs_kernel::QueryError::NeedsFonts | gs_kernel::QueryError::NeedsInk) => {
             crate::text_host::query(p, read)
         }
         result => result,
@@ -4052,10 +4052,10 @@ fn geometry_query<T>(
 }
 
 fn viewer_pick(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     press: Press,
-    options: &pm_kernel::PickOptions,
-) -> Option<pm_kernel::PickHit> {
+    options: &gs_kernel::PickOptions,
+) -> Option<gs_kernel::PickHit> {
     geometry_query(p, &mut QueryMirror::new(p), |q| {
         q.pick(None, press.at[0], press.at[1], press.time, options)
     })
@@ -4065,16 +4065,16 @@ fn viewer_pick(
 /// A layer's box in the composition at `time`: its transformed bounds
 /// (perspective-projected through `planeMatrix` for 2.5D 3D layers, or
 /// screen-space union of projected descendants for 3D groups with 3D depth).
-fn outline(p: &pm_kernel::Published, id: &str, time: f64) -> Option<[[f64; 2]; 4]> {
+fn outline(p: &gs_kernel::Published, id: &str, time: f64) -> Option<[[f64; 2]; 4]> {
     let root = p.snapshot.root()?;
-    let loc = pm_kernel::model::find_layer(root, id)?;
-    let layer = pm_kernel::model::layer_at(root, &loc)?;
+    let loc = gs_kernel::model::find_layer(root, id)?;
+    let layer = gs_kernel::model::layer_at(root, &loc)?;
     let mut mirror = QueryMirror::new(p);
     if !mirror.queries().active(None, id, time).unwrap_or(false) {
         return None;
     }
     if layer.get("type").and_then(crate::node_string) == Some("group") {
-        let list = pm_kernel::model::list_layers(root, None);
+        let list = gs_kernel::model::list_layers(root, None);
         let descendants = group_descendants(&list, id);
         let mut any_3d_child = false;
         let mut lo = [f64::INFINITY; 2];
@@ -4135,28 +4135,28 @@ enum DoubleClick {
     /// Open the precomp's composition.
     Open(String),
 }
-pub(crate) fn focused_group(p: &pm_kernel::Published) -> Option<String> {
-    let id = pm_panel_timeline::focused_group_from_ui(&p.ui_state)?;
+pub(crate) fn focused_group(p: &gs_kernel::Published) -> Option<String> {
+    let id = gs_panel_timeline::focused_group_from_ui(&p.ui_state)?;
     let root = p.snapshot.root()?;
     let comp = p.snapshot.open_comp();
-    let comp = pm_kernel::model::comp_node(root, comp.as_deref())?;
-    pm_kernel::model::layers_of(comp)
+    let comp = gs_kernel::model::comp_node(root, comp.as_deref())?;
+    gs_kernel::model::layers_of(comp)
         .any(|layer| {
             layer.get("id").and_then(crate::node_string) == Some(id)
                 && layer.get("type").and_then(crate::node_string) == Some("group")
         })
         .then(|| id.to_owned())
 }
-fn double_click_action(p: &pm_kernel::Published, press: Press) -> Option<DoubleClick> {
+fn double_click_action(p: &gs_kernel::Published, press: Press) -> Option<DoubleClick> {
     let root = p.snapshot.root()?;
     let focus = focused_group(p);
-    let pick_opts = pm_kernel::PickOptions {
+    let pick_opts = gs_kernel::PickOptions {
         include_locked: false,
         focus_group: focus.clone(),
     };
     let hit = viewer_pick(p, press, &pick_opts)?
     .layer_id;
-    let layers = pm_kernel::model::list_layers(root, None);
+    let layers = gs_kernel::model::list_layers(root, None);
     let group_of = |id: &str| {
         layers
             .iter()
@@ -4212,8 +4212,8 @@ fn double_click_action(p: &pm_kernel::Published, press: Press) -> Option<DoubleC
         return Some(DoubleClick::EditPoints(hit));
     }
     if info.kind == "precomp" {
-        let loc = pm_kernel::model::find_layer(root, &hit)?;
-        let layer = pm_kernel::model::layer_at(root, &loc)?;
+        let loc = gs_kernel::model::find_layer(root, &hit)?;
+        let layer = gs_kernel::model::layer_at(root, &loc)?;
         let comp = layer.get("d")?.get("comp")?.to_value().as_str()?.to_owned();
         return Some(DoubleClick::Open(comp));
     }
@@ -4221,10 +4221,10 @@ fn double_click_action(p: &pm_kernel::Published, press: Press) -> Option<DoubleC
 }
 /// The top layer under a press. Groups the selection has not entered answer
 /// for their members; Command reaches the leaf (viewer.ts resolvePickTarget).
-fn pick_target(p: &pm_kernel::Published, press: Press) -> Option<Option<String>> {
+fn pick_target(p: &gs_kernel::Published, press: Press) -> Option<Option<String>> {
     let root = p.snapshot.root()?;
     let focus = focused_group(p);
-    let pick_opts = pm_kernel::PickOptions {
+    let pick_opts = gs_kernel::PickOptions {
         include_locked: false,
         focus_group: focus.clone(),
     };
@@ -4241,8 +4241,8 @@ fn pick_target(p: &pm_kernel::Published, press: Press) -> Option<Option<String>>
         return Some(Some(id));
     }
     let comp = p.snapshot.open_comp();
-    let comp = pm_kernel::model::comp_node(root, comp.as_deref())?;
-    let parents: std::collections::HashMap<_, _> = pm_kernel::model::layers_of(comp)
+    let comp = gs_kernel::model::comp_node(root, comp.as_deref())?;
+    let parents: std::collections::HashMap<_, _> = gs_kernel::model::layers_of(comp)
         .filter_map(|layer| {
             Some((
                 layer.get("id").and_then(crate::node_string)?,
@@ -4286,7 +4286,7 @@ const MARK_DARK: [f32; 4] = [14. / 255., 14. / 255., 14. / 255., 1.];
 const BOX_KEYLINE_ALPHA: f32 = 0.4;
 /// An outline edge as a device-pixel near-white hairline over a faint
 /// shadow (the selection's box, the hover outline).
-fn hairline(a: [f32; 2], b: [f32; 2], opacity: f32, t: &pm_design::Tokens) -> Mark {
+fn hairline(a: [f32; 2], b: [f32; 2], opacity: f32, t: &gs_design::Tokens) -> Mark {
     let m = &t.metrics;
     Mark {
         shape: Shape::To(b),
@@ -4318,7 +4318,7 @@ fn handle_turn(pose: &Pose) -> f32 {
 fn overlay(
     poses: &[Pose],
     frame: ViewFrame,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
     hot: Option<Hit>,
 ) -> (Vec<OverlayLine>, Vec<Mark>) {
     let m = &t.metrics;
@@ -4472,7 +4472,7 @@ impl Render for GizmoSurface {
                 );
             }))
             .on_drag_over::<crate::v4_view::PanelDrag>(move |style, drag, _, _| {
-                if (drag.panel == pm_builtins::PROJECT_PANEL
+                if (drag.panel == gs_builtins::PROJECT_PANEL
                     && crate::svg_drop::project_filename(drag).is_none())
                     || drag.panel == crate::timeline_surface::EFFECTS_PANEL
                 {
@@ -4483,7 +4483,7 @@ impl Render for GizmoSurface {
             })
             .on_drop(
                 cx.listener(|s, drag: &crate::v4_view::PanelDrag, window, cx| {
-                    if drag.panel == pm_builtins::PROJECT_PANEL {
+                    if drag.panel == gs_builtins::PROJECT_PANEL {
                         cx.stop_propagation();
                         let point = s
                             .host
@@ -4652,12 +4652,12 @@ impl Render for GizmoSurface {
 /// the scene with `u = 6 / height` units per pixel, x centred, y up, z out
 /// of the screen (`studio/extrusion.rs`); its depth runs back from its z.
 fn extruded_item(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     pose: &Pose,
     time: f64,
     width: f64,
     height: f64,
-) -> Option<pm_panel_studio3d::viewport::Item> {
+) -> Option<gs_panel_studio3d::viewport::Item> {
     let mut mirror = QueryMirror::new(p);
     let mut q = |k: &str, d: f64| {
         mirror
@@ -4710,24 +4710,24 @@ fn extruded_item(
         .snapshot
         .root()
         .and_then(|root| {
-            let at = pm_kernel::model::find_layer(root, &pose.id)?;
-            let l = pm_kernel::model::layer_at(root, &at)?.to_value();
-            l.get("name").and_then(pm_model::Value::as_str).map(str::to_owned)
+            let at = gs_kernel::model::find_layer(root, &pose.id)?;
+            let l = gs_kernel::model::layer_at(root, &at)?.to_value();
+            l.get("name").and_then(gs_model::Value::as_str).map(str::to_owned)
         })
         .unwrap_or_default();
     const IDENTITY: [f64; 16] = [
         1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
     ];
-    Some(pm_panel_studio3d::viewport::Item {
+    Some(gs_panel_studio3d::viewport::Item {
         id: pose.id.clone(),
-        role: pm_scene3d::schema::Role::Object,
+        role: gs_scene3d::schema::Role::Object,
         is_null: false,
         is_plane: false,
         name,
         locked: pose.locked,
         world: IDENTITY,
         parent_world: IDENTITY,
-        bounds: pm_scene3d::navigation::Bounds { min: lo, max: hi },
+        bounds: gs_scene3d::navigation::Bounds { min: lo, max: hi },
         box_corners,
         pivot: to_scene(position[0], position[1], position[2]),
         target: None,
@@ -4741,26 +4741,26 @@ fn extruded_item(
     })
 }
 /// A text or shape layer the 3D renderer draws with depth.
-pub(crate) fn is_extruded(p: &pm_kernel::Published, id: &str) -> bool {
+pub(crate) fn is_extruded(p: &gs_kernel::Published, id: &str) -> bool {
     p.snapshot.root().is_some_and(|root| {
-        pm_kernel::model::find_layer(root, id)
-            .and_then(|at| pm_kernel::model::layer_at(root, &at))
-            .map(|l| pm_scene3d::from_model(&l.to_value()).unwrap_or_default())
-            .is_some_and(|l| pm_scene3d::extrusion::enabled(&l))
+        gs_kernel::model::find_layer(root, id)
+            .and_then(|at| gs_kernel::model::layer_at(root, &at))
+            .map(|l| gs_scene3d::from_model(&l.to_value()).unwrap_or_default())
+            .is_some_and(|l| gs_scene3d::extrusion::enabled(&l))
     })
 }
-pub(crate) fn is_studio(p: &pm_kernel::Published, id: &str) -> bool {
+pub(crate) fn is_studio(p: &gs_kernel::Published, id: &str) -> bool {
     p.snapshot.root().is_some_and(|root| {
-        let Some(at) = pm_kernel::model::find_layer(root, id) else {
+        let Some(at) = gs_kernel::model::find_layer(root, id) else {
             return false;
         };
-        let Some(l) = pm_kernel::model::layer_at(root, &at) else {
+        let Some(l) = gs_kernel::model::layer_at(root, &at) else {
             return false;
         };
         if l.get("d")
             .and_then(|d| d.get("definition"))
             .and_then(|d| d.to_value().as_str().map(str::to_owned))
-            .is_some_and(|d| d.starts_with("powermove.3d."))
+            .is_some_and(|d| d.starts_with("gostudio.3d."))
         {
             return true;
         }
@@ -4794,7 +4794,7 @@ mod snapping_toggle_tests {
 }
 /// Whether `at` lies in the band along the viewer's edges that the dividers
 /// beside it take (their grab reaches `splitter_reach` into each side).
-fn on_divider_reach(bounds: Bounds<Pixels>, at: Point<Pixels>, t: &pm_design::Tokens) -> bool {
+fn on_divider_reach(bounds: Bounds<Pixels>, at: Point<Pixels>, t: &gs_design::Tokens) -> bool {
     let reach = px(t.metrics.splitter_reach + t.metrics.border);
     let (left, top) = (bounds.origin.x, bounds.origin.y);
     let (right, bottom) = (left + bounds.size.width, top + bounds.size.height);
@@ -4806,7 +4806,7 @@ mod divider_reach_tests {
     use gpui::{Bounds, point, px, size};
     #[test]
     fn a_press_along_the_viewers_edge_is_the_dividers() {
-        let t = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
         let b = Bounds::new(point(px(100.), px(50.)), size(px(600.), px(400.)));
         let reach = t.metrics.splitter_reach + t.metrics.border;
         assert!(super::on_divider_reach(b, point(px(100. + reach - 1.), px(200.)), &t));
@@ -4820,8 +4820,8 @@ mod divider_reach_tests {
 mod layer_drag_profile {
     use super::{Drag, GizmoSurface, Hit, Host, Navigate, Tool, ViewFrame, read_at, snap};
     use gpui::{App, AppContext, Bounds, Pixels, TestAppContext, Window};
-    use pm_engine_service::OverlayLine;
-    use pm_kernel::{
+    use gs_engine_service::OverlayLine;
+    use gs_kernel::{
         Call, Caller, Command, LayerCommand, PropertyCommand, Reply, Request, SelectionCall,
         WriteBody,
         commands::{layers::LayerPatch, properties::SetProperty},
@@ -4898,7 +4898,7 @@ mod layer_drag_profile {
             GizmoSurface::new(
                 kernel.clone(),
                 fixture::PROJECT.into(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 viewer.clone(),
             )
         });
@@ -4960,7 +4960,7 @@ mod layer_drag_profile {
             GizmoSurface::new(
                 kernel.clone(),
                 fixture::PROJECT.into(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 Rc::new(Viewer::new(fixture::TIME)),
             )
         });
@@ -4984,7 +4984,7 @@ mod layer_drag_profile {
         let key = crate::rows::key(&initial.snapshot);
         assert!(rows.accept(key, crate::rows::list(&initial.snapshot), Some(key)));
         let kept = rows.rows.clone();
-        let baseline = std::env::var_os("PM_PROFILE_DRAG_BASELINE").is_some();
+        let baseline = std::env::var_os("GS_PROFILE_DRAG_BASELINE").is_some();
         let mut before = Vec::new();
         let mut after = Vec::new();
         fixture::drag(&kernel, |p| {
@@ -5017,10 +5017,10 @@ mod layer_drag_profile {
 
             if baseline {
                 let start = Instant::now();
-                let _ = pm_panel_studio3d::viewport::scene(&p, 0.);
+                let _ = gs_panel_studio3d::viewport::scene(&p, 0.);
                 let panes = start.elapsed();
                 let start = Instant::now();
-                let _ = pm_panel_studio3d::viewport::scene_with_bounds(&p, fixture::TIME, |id| {
+                let _ = gs_panel_studio3d::viewport::scene_with_bounds(&p, fixture::TIME, |id| {
                     crate::text_host::query(&p, |q| q.bounds(None, id, fixture::TIME))
                         .ok()
                         .flatten()
@@ -5070,7 +5070,7 @@ mod layer_drag_profile {
             GizmoSurface::new(
                 kernel.clone(),
                 fixture::PROJECT.into(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 viewer.clone(),
             )
         });
@@ -5140,7 +5140,7 @@ mod layer_drag_profile {
                 .any(|item| item.id == SHAPE && item.is_plane)
         );
         let ids = ["solid", fixture::TEXT, SHAPE, GROUP];
-        let before = std::env::var_os("PM_PROFILE_SELECTION_BASELINE").is_some();
+        let before = std::env::var_os("GS_PROFILE_SELECTION_BASELINE").is_some();
         let mut uncached = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
         let mut cached = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
         let mut phases = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
@@ -5157,7 +5157,7 @@ mod layer_drag_profile {
                 if before {
                     let p = kernel.published(fixture::PROJECT).unwrap();
                     let start = Instant::now();
-                    std::hint::black_box(pm_kernel::model::list_layers(
+                    std::hint::black_box(gs_kernel::model::list_layers(
                         p.snapshot.root().unwrap(),
                         None,
                     ));

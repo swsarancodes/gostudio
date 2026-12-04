@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import TypeAxis from './TypeAxis.svelte';
   import { inspectorContext } from './context';
-  import { inspectFont, isAxisTag, type FontInspection, type FontStyle } from 'powermove';
+  import { inspectFont, isAxisTag, type FontInspection, type FontStyle } from 'gostudio';
 
   /* Variable font axes, in the inspector's own row grammar. A variable font
      shows one row per axis under a quiet "Type settings" heading. A static

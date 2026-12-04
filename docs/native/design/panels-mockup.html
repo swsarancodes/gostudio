@@ -1,20 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Powermove Native · panel states</title>
+<title>goStudio Native · panel states</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--
   Key states of every panel spec in docs/native/design/panels/. Colours and
-  metrics are pm-design tokens (tokens.md) plus the additions requested in
+  metrics are gs-design tokens (tokens.md) plus the additions requested in
   panels/README.md §6. Each card is drawn at 1:1 points. Icons approximate SF
   Symbols. Use the switch at the top for Dark, Light or both.
 -->
 <style>
 .dark{--win:#111111;--panel:#1A1A1A;--panel2:#161616;--viewer:#0E0E0E;--field:#262626;--float:#2C2C2C;--hover:#232323;--sep:#303030;
-  --t1:#F2F2F2;--t2:#B4B4B4;--t3:#949494;--acc:#FF6019;--acctx:#FF8A55;--wash:#3C241A;--onacc:#fff;--self:#3A3A3A;--ok:#3FCF8E;--warn:#F59E0B;--bad:#F36357;
+  --t1:#F2F2F2;--t2:#B4B4B4;--t3:#949494;--acc:#e47600;--acctx:#FF8A55;--wash:#3C241A;--onacc:#fff;--self:#3A3A3A;--ok:#3FCF8E;--warn:#F59E0B;--bad:#F36357;
   --lb-blue:#3B4250;--lb-violet:#4A3B6B;--lb-orange:#7A3A1F;--lb-green:#24503A;--lb-teal:#1F4B52;--lb-gray:#3A3A3A;--group:#2C2C2C;
   --glass:rgba(58,58,62,.52);--glass-rim:rgba(255,255,255,.12);--glass-hi:rgba(255,255,255,.14);--shadow:0 18px 48px rgba(0,0,0,.6);--frame:rgba(255,255,255,.09);color-scheme:dark}
 .light{--win:#EEEEF1;--panel:#FDFDFE;--panel2:#F5F5F7;--viewer:#E4E4E4;--field:#F3F3F6;--float:#FFFFFF;--hover:#EBEBEF;--sep:#D4D4D8;
-  --t1:#1B1D23;--t2:#52545A;--t3:#62646A;--acc:#F0580A;--acctx:#B93800;--wash:#FBE9E1;--onacc:#fff;--self:#D5D5DA;--ok:#117A52;--warn:#A15C00;--bad:#C22A1F;
+  --t1:#1B1D23;--t2:#52545A;--t3:#62646A;--acc:#DA6D00;--acctx:#B93800;--wash:#FBE9E1;--onacc:#fff;--self:#D5D5DA;--ok:#117A52;--warn:#A15C00;--bad:#C22A1F;
   --lb-blue:#C9D4E8;--lb-violet:#D8CFF0;--lb-orange:#F7CFB6;--lb-green:#C5E3D1;--lb-teal:#C2E2E3;--lb-gray:#DCDCE0;--group:#F3F3F6;
   --glass:rgba(255,255,255,.62);--glass-rim:rgba(20,22,28,.08);--glass-hi:rgba(20,22,28,.07);--shadow:0 18px 48px rgba(20,22,28,.22);--frame:rgba(20,22,28,.12);color-scheme:light}
 /* "over the image" always uses dark tokens (language §4) */
@@ -103,8 +103,8 @@ svg.s13{width:13px;height:13px}svg.s11{width:11px;height:11px}svg.s22{width:26px
 .ppop svg{color:var(--t3)}
 .ring{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--acc) 0 30%,transparent 0);-webkit-mask:radial-gradient(circle,transparent 6.2px,#000 6.6px);mask:radial-gradient(circle,transparent 6.2px,#000 6.6px);position:absolute}
 </style></head><body>
-<h1>Powermove Native — panel states</h1>
-<p class="lede">The pictures for the build specs in <a href="panels/README.md">panels/</a>. Every card is one panel at its default size, drawn with pm-design tokens. They show the states a lane must build and a reviewer will compare against: empty, selected, hover, focus, editing, mixed, error, drop target, working. Where a spec and a picture disagree, the spec wins. Over-the-image chrome (badges, overlay capsule, gizmos) uses dark tokens in light mode too — <a href="language.md">language §4</a>.</p>
+<h1>goStudio Native — panel states</h1>
+<p class="lede">The pictures for the build specs in <a href="panels/README.md">panels/</a>. Every card is one panel at its default size, drawn with gs-design tokens. They show the states a lane must build and a reviewer will compare against: empty, selected, hover, focus, editing, mixed, error, drop target, working. Where a spec and a picture disagree, the spec wins. Over-the-image chrome (badges, overlay capsule, gizmos) uses dark tokens in light mode too — <a href="language.md">language §4</a>.</p>
 <div class="switch"><button data-s="both" class="on">Dark and Light</button><button data-s="dark">Dark</button><button data-s="light">Light</button></div>
 <div id="out"></div>
 <script>
@@ -257,7 +257,7 @@ function viewer(state){
   const W=640,H=400,fw=520,fh=292,fx=60,fy=32+(H-32-fh)/2;
   const img=`<div style="position:absolute;left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px;overflow:hidden;background:radial-gradient(45% 60% at 30% 70%,rgba(160,70,30,.65),transparent 70%),radial-gradient(70% 70% at 50% 45%,#5a2a14,#24100a 75%,#140906)">
     <div style="position:absolute;left:0;right:0;top:118px;text-align:center;font:700 44px/1.1 -apple-system,'SF Pro Display',system-ui;letter-spacing:-1.5px;color:#f7f3ef">Make it move.</div>
-    ${state==='source'?'':`<div style="position:absolute;left:98px;top:110px;width:324px;height:60px;border:1px solid #FF6019;box-shadow:0 0 0 1px rgba(0,0,0,.4)">${[[-4,-4],[320,-4],[-4,56],[320,56],[158,-4],[158,56],[-4,26],[320,26]].map(([x,y])=>`<i style="position:absolute;left:${x}px;top:${y}px;width:7px;height:7px;background:#FF6019;box-shadow:0 0 0 1px #0E0E0E"></i>`).join('')}</div>`}</div>`;
+    ${state==='source'?'':`<div style="position:absolute;left:98px;top:110px;width:324px;height:60px;border:1px solid #e47600;box-shadow:0 0 0 1px rgba(0,0,0,.4)">${[[-4,-4],[320,-4],[-4,56],[320,56],[158,-4],[158,56],[-4,26],[320,26]].map(([x,y])=>`<i style="position:absolute;left:${x}px;top:${y}px;width:7px;height:7px;background:#e47600;box-shadow:0 0 0 1px #0E0E0E"></i>`).join('')}</div>`}</div>`;
   let bar,over='';
   if(state==='source') bar=`<span style="color:var(--t3)">Source:</span><span>VO_take03.wav</span><span style="color:var(--acctx);display:flex;align-items:center;gap:2px;margin-left:6px">${ic('left','s11')}Back to Composition</span><span style="flex:1"></span><span class="pop">Fit (54 %)${ic('chev','s11')}</span><span class="pop">Auto${ic('chev','s11')}</span>`;
   else bar=`<span style="flex:1"></span><span class="pop ${state==='bar'?'hov':''}" style="width:96px;justify-content:space-between">Fit (54 %)${ic('chev','s11')}</span><span class="pop" style="width:112px;justify-content:space-between">Auto (Half)${ic('chev','s11')}</span>`;
@@ -335,7 +335,7 @@ function settings(){
      ${sb('Project','doc')}${sb('General','gear',true)}${sb('Accounts','person')}${sb('Transcription','mic')}${sb('Extensions','puzzle')}</div>
    <div style="flex:1;background:var(--panel);padding:20px;overflow:hidden">
      <div style="text-align:center;font-size:13px;font-weight:600;margin:-10px 0 14px">General</div>
-     <div style="font-size:15px;font-weight:600">General</div><div style="font-size:13px;color:var(--t2);margin:6px 0 12px;line-height:1.45">How Powermove looks and works on this Mac.</div>
+     <div style="font-size:15px;font-weight:600">General</div><div style="font-size:13px;color:var(--t2);margin:6px 0 12px;line-height:1.45">How goStudio looks and works on this Mac.</div>
      <div style="font-size:13px;font-weight:600;margin-bottom:6px">Appearance</div>
      <div class="grp">${gr('Appearance','Follow your system setting, or pick a light or dark theme.',pp('Match System'))}${gr('Density','Spacing of panels, rows and controls.',pp('Normal'))}</div>
      <div style="font-size:13px;font-weight:600;margin:16px 0 6px">Playback</div>

@@ -30,7 +30,7 @@
   import { anchorPicker, mountOverlayOnBody } from './overlay';
   import { openPopoverMenu, type PopoverMenuHandle } from './popover-menu';
   import './controls.css';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
   let {
     api,
@@ -44,7 +44,7 @@
     bare = false,
     onclose
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     label?: string;

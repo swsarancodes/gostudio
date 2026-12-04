@@ -13,7 +13,7 @@ use std::{
 use objc2_core_graphics::{CGColor, CGColorSpace, CGMutablePath};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use objc2_quartz_core::{CALayer, CAShapeLayer, CATransaction};
-use pm_engine_service::OverlayLine;
+use gs_engine_service::OverlayLine;
 
 /// Where the lines go: the composition's rectangle in the viewer view's
 /// coordinates (points, top-left origin), and that view's size.
@@ -480,7 +480,7 @@ impl Locked {
         self.shown.push(revision);
         if crate::diag::enabled() {
             crate::diag::line(serde_json::json!({
-                "gizmo_box": revision, "via": via, "at": pm_engine_service::trace::now(),
+                "gizmo_box": revision, "via": via, "at": gs_engine_service::trace::now(),
             }));
         }
         let Some(layer) = self.layer.as_mut() else {
@@ -591,7 +591,7 @@ impl Lock {
     }
     /// For the viewer's present sync: holds the lock weakly, so a retired
     /// viewer's last frame never keeps the layers alive off the main thread.
-    pub fn sync(&self) -> pm_engine_service::PresentSync {
+    pub fn sync(&self) -> gs_engine_service::PresentSync {
         let lock: Weak<Mutex<Locked>> = Arc::downgrade(&self.0);
         Arc::new(move |stamp| {
             if let Some(lock) = lock.upgrade() {
@@ -881,7 +881,7 @@ mod tests {
         lock.retired(1);
         lock.draw(outline(Some(2)));
         let sync = lock.sync();
-        let stamp = |revision| pm_engine_service::Stamp {
+        let stamp = |revision| gs_engine_service::Stamp {
             generation: 1,
             doc_id: 1,
             revision,

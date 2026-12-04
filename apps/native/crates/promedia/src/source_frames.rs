@@ -73,14 +73,14 @@ impl FrameSource for SoftwareSourceFrames {
         if inspect(&self.source.path, info(&probe), &mut || Control::Continue)? != self.source {
             return Err(invalid("source changed before readback"));
         }
-        let timebase = pm_time::Rational::new(
+        let timebase = gs_time::Rational::new(
             i64::from(self.source.info.time_base.numerator),
             i64::from(self.source.info.time_base.denominator),
         )
         .map_err(|e| invalid(&e.to_string()))?;
-        let pts = pm_time::timebase_from_ticks(request.ticks, timebase)
+        let pts = gs_time::timebase_from_ticks(request.ticks, timebase)
             .map_err(|e| invalid(&e.to_string()))?;
-        if pm_time::ticks_from_timebase(pts, timebase).map_err(|e| invalid(&e.to_string()))?
+        if gs_time::ticks_from_timebase(pts, timebase).map_err(|e| invalid(&e.to_string()))?
             != request.ticks
         {
             return Err(invalid("requested time is not an exact source timestamp"));

@@ -524,7 +524,7 @@ mod tests {
             &profile,
             "file-browser",
             "ext.fs.writeText",
-            &json!({"path": file.to_string_lossy(), "content": "hi powermove"}),
+            &json!({"path": file.to_string_lossy(), "content": "hi gostudio"}),
         )
         .unwrap();
         run_worker_op(
@@ -542,7 +542,7 @@ mod tests {
             &json!({"path": file.to_string_lossy()}),
         )
         .unwrap();
-        assert_eq!(text, json!("hi powermove"));
+        assert_eq!(text, json!("hi gostudio"));
 
         let listed = run_worker_op(
             &profile,

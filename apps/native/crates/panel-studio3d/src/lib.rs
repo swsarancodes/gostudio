@@ -1,15 +1,15 @@
-//! Worker-side panel adapter. All document edits run on pm-kernel; no JS waits,
+//! Worker-side panel adapter. All document edits run on gs-kernel; no JS waits,
 //! document mirror writes, renderer substitutes, or platform handles live here.
 pub mod extrude;
 mod fields;
 mod light;
 pub mod view;
 pub mod viewport;
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, Command, GestureCall, KernelHandle, Published, QueryMirror, Reply, Request,
     Scene3dCommand, WriteBody,
 };
-use pm_scene3d::{from_model, to_model};
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 use std::sync::Arc;
 /// Properties' 3D section (3d-studio.md §8) for one selected 3D layer: its
@@ -22,14 +22,14 @@ pub mod properties {
         part_control, scatter_options, scene_summary, select_part, set_up_studio, shots,
     };
     use crate::{Result, view};
-    use pm_kernel::{Command, Published};
-    pub use pm_scene3d::schema::Role;
-    pub use pm_scene3d::service::presets as finishes;
+    use gs_kernel::{Command, Published};
+    pub use gs_scene3d::schema::Role;
+    pub use gs_scene3d::service::presets as finishes;
     use serde_json::Value;
     /// The role and its channel fields (stored keys, Title Case labels,
     /// ranges and groups), or `None` for a layer that isn't 3D.
     pub fn fields(layer: &Value) -> Option<(Role, Vec<Field>)> {
-        let role = pm_scene3d::schema::role(layer)?;
+        let role = gs_scene3d::schema::role(layer)?;
         Some((
             role,
             crate::fields::catalog(role.key(), &layer["d"]["data"]),
@@ -80,8 +80,8 @@ impl std::fmt::Display for Error {
     }
 }
 impl std::error::Error for Error {}
-impl From<pm_scene3d::Error> for Error {
-    fn from(e: pm_scene3d::Error) -> Self {
+impl From<gs_scene3d::Error> for Error {
+    fn from(e: gs_scene3d::Error) -> Self {
         Self(e.0)
     }
 }
@@ -124,7 +124,7 @@ pub struct Session {
     published: Option<Arc<Published>>,
     time: f64,
     pub tools: Tools,
-    free_pose: Option<pm_scene3d::navigation::Pose>,
+    free_pose: Option<gs_scene3d::navigation::Pose>,
     light_settings: light::Settings,
     gesture: Option<u64>,
     gesture_scope: Option<(u64, Option<String>, Vec<String>)>,
@@ -170,7 +170,7 @@ impl Session {
         width: f32,
         source: bool,
         overlay: bool,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
     ) -> Result<Value> {
         if !time.is_finite() || time < 0. || !width.is_finite() || width < 0. {
             return Err(invalid("Invalid Studio viewport or time"));
@@ -178,14 +178,14 @@ impl Session {
         let p = self.current()?;
         let comp = view::composition(&p)?;
         let layers =
-            pm_eval::node::array(comp.get("layers")).ok_or_else(|| invalid("No layers"))?;
-        let has_3d = layers.iter().any(|l| pm_scene3d::layer_role(l).is_some());
+            gs_eval::node::array(comp.get("layers")).ok_or_else(|| invalid("No layers"))?;
+        let has_3d = layers.iter().any(|l| gs_scene3d::layer_role(l).is_some());
         let mut inspector = None;
         if let [id] = p.selection.layers()
             && let Some((index, layer)) = view::layer_by_id(comp, id)
         {
-            inspector = Some(if pm_scene3d::layer_role(layer).is_some() {
-                let fps = pm_eval::node::number(comp.get("fps")).unwrap_or(30.);
+            inspector = Some(if gs_scene3d::layer_role(layer).is_some() {
+                let fps = gs_eval::node::number(comp.get("fps")).unwrap_or(30.);
                 view::inspector(
                     &p,
                     fps,
@@ -205,7 +205,7 @@ impl Session {
             .ui_state
             .viewer
             .get("studioPreview")
-            .and_then(pm_model::Value::as_str)
+            .and_then(gs_model::Value::as_str)
             == Some("quality");
         self.ticket = self
             .ticket
@@ -220,8 +220,8 @@ impl Session {
             "labels"
         };
         let value = json!({"ticket":self.ticket.to_string(),"project":self.project,"visible":has_3d&&!source,"layout":layout,"overlay":overlay,"tools":self.tools,"freePose":self.free_pose,
-            "quality":quality,"qualityStored":quality,"tier":p.ui_state.viewer.get("studioTier").and_then(pm_model::Value::as_str).unwrap_or("fast"),"orthographic":orthographic,"allowed":{"move":view::allow_transform(&p,"move").is_ok(),"rotate":view::allow_transform(&p,"rotate").is_ok(),"scale":view::allow_transform(&p,"scale").is_ok()},"inspector":inspector,
-            "lightPanel":if self.tools.light {light::projection(&p,time,&self.light_settings)?}else{Value::Null},"disclosures":p.ui_state.viewer.get("studioDisclosures").map(from_model).transpose()?.unwrap_or(json!({})),"finishes":pm_scene3d::service::presets(),"add":view::add_menu(),"shots":view::shots()});
+            "quality":quality,"qualityStored":quality,"tier":p.ui_state.viewer.get("studioTier").and_then(gs_model::Value::as_str).unwrap_or("fast"),"orthographic":orthographic,"allowed":{"move":view::allow_transform(&p,"move").is_ok(),"rotate":view::allow_transform(&p,"rotate").is_ok(),"scale":view::allow_transform(&p,"scale").is_ok()},"inspector":inspector,
+            "lightPanel":if self.tools.light {light::projection(&p,time,&self.light_settings)?}else{Value::Null},"disclosures":p.ui_state.viewer.get("studioDisclosures").map(from_model).transpose()?.unwrap_or(json!({})),"finishes":gs_scene3d::service::presets(),"add":view::add_menu(),"shots":view::shots()});
         self.published = Some(p);
         Ok(value)
     }
@@ -255,15 +255,15 @@ impl Session {
         .await?;
         Ok(())
     }
-    async fn write_ui(&self, p: &Arc<Published>, ui: pm_kernel::state::UiState) -> Result<()> {
+    async fn write_ui(&self, p: &Arc<Published>, ui: gs_kernel::state::UiState) -> Result<()> {
         let state = self.kernel.state();
         if !Arc::ptr_eq(p, &self.current()?) {
             return Err(invalid("Stale Studio UI state"));
         }
         self.kernel
-            .state_transaction(pm_kernel::state::StateTransaction {
+            .state_transaction(gs_kernel::state::StateTransaction {
                 expected_revision: Some(state.revision),
-                ops: vec![pm_kernel::state::StateOp::UiDocument {
+                ops: vec![gs_kernel::state::StateOp::UiDocument {
                     document: p.snapshot.doc_id,
                     project: self.project.clone(),
                     next: ui,
@@ -385,7 +385,7 @@ impl Session {
             ui.viewer
                 .as_object_mut()
                 .ok_or_else(|| invalid("Invalid viewer state"))?
-                .insert("studioTier", pm_model::Value::from(value));
+                .insert("studioTier", gs_model::Value::from(value));
             self.write_ui(&p, ui).await?;
             return Ok(());
         }
@@ -398,7 +398,7 @@ impl Session {
             ui.viewer
                 .as_object_mut()
                 .ok_or_else(|| invalid("Invalid viewer state"))?
-                .insert("studioPreview", pm_model::Value::from(value));
+                .insert("studioPreview", gs_model::Value::from(value));
             self.write_ui(&p, ui).await?;
             return Ok(());
         }
@@ -411,7 +411,7 @@ impl Session {
         &mut self,
         ticket: &str,
         operation: &str,
-        assets: &dyn pm_scene3d::geometry::AssetGeometry,
+        assets: &dyn gs_scene3d::geometry::AssetGeometry,
     ) -> Result<()> {
         let p = self.checked(ticket)?;
         let label = match operation {
@@ -420,7 +420,7 @@ impl Session {
             _ => return Err(invalid("Unknown Studio geometry command")),
         };
         let args = json!({"operation":operation});
-        let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+        let geometry = gs_kernel::commands::scene3d::prepare_geometry(
             &p.snapshot,
             p.snapshot.open_comp(),
             &to_model(&args),
@@ -446,7 +446,7 @@ impl Session {
         ticket: &str,
         asset: String,
         layer: String,
-        receipt: Arc<pm_scene3d::import::archive::Receipt>,
+        receipt: Arc<gs_scene3d::import::archive::Receipt>,
     ) -> Result<()> {
         let p = self.checked(ticket)?;
         let label = format!("Import {}", receipt.primary().name());
@@ -542,7 +542,7 @@ impl Session {
     pub async fn dispatch(
         &mut self,
         request: Value,
-        assets: &dyn pm_scene3d::geometry::AssetGeometry,
+        assets: &dyn gs_scene3d::geometry::AssetGeometry,
     ) -> Result<()> {
         let map = request
             .as_object()
@@ -584,12 +584,12 @@ impl Session {
     pub fn frame(
         &mut self,
         ticket: &str,
-        assets: &dyn pm_scene3d::geometry::AssetGeometry,
+        assets: &dyn gs_scene3d::geometry::AssetGeometry,
     ) -> Result<()> {
-        use pm_scene3d::navigation::{Bounds, Lens, Pose};
+        use gs_scene3d::navigation::{Bounds, Lens, Pose};
         let p = self.checked(ticket)?;
         let comp = p.snapshot.open_comp();
-        let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+        let geometry = gs_kernel::commands::scene3d::prepare_geometry(
             &p.snapshot,
             comp.clone(),
             &to_model(&json!({"operation":"auto_studio"})),
@@ -599,7 +599,7 @@ impl Session {
         )
         .map_err(|e| invalid(e.to_string()))?;
         let resolved =
-            pm_kernel::commands::scene3d::resolve_scene(&p.snapshot, comp.as_deref(), self.time)
+            gs_kernel::commands::scene3d::resolve_scene(&p.snapshot, comp.as_deref(), self.time)
                 .map_err(|e| invalid(e.to_string()))?;
         let c = view::composition(&p)?;
         let selected = p.selection.layers();
@@ -658,9 +658,9 @@ impl Session {
                 .as_f64()
                 .ok_or_else(|| invalid("Invalid camera lens"))
         };
-        let w = pm_eval::node::number(c.get("w"))
+        let w = gs_eval::node::number(c.get("w"))
             .ok_or_else(|| invalid("Invalid composition width"))?;
-        let h = pm_eval::node::number(c.get("h"))
+        let h = gs_eval::node::number(c.get("h"))
             .ok_or_else(|| invalid("Invalid composition height"))?;
         let lens = if cam["projection"] == "orthographic" {
             Lens::Orthographic {
@@ -691,7 +691,7 @@ impl Session {
             zoom: n("zoom")?,
         });
         start.validate()?;
-        self.free_pose = Some(pm_scene3d::navigation::frame(start, b, lens));
+        self.free_pose = Some(gs_scene3d::navigation::frame(start, b, lens));
         self.tools.free = true;
         self.published = None;
         Ok(())

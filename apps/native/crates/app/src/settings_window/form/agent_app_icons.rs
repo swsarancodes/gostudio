@@ -10,10 +10,10 @@ use objc2_foundation::{NSBundle, NSData, NSPoint, NSRect, NSSize, NSString};
 /// Every mark sits in one 24 pt squircle (a row is 44 pt, as on every page).
 /// The mark's side and the space after it (`Settings.app_icon`, `app_icon_gap`).
 pub(super) fn size() -> f64 {
-    pm_shell::scale().settings.app_icon as f64
+    gs_shell::scale().settings.app_icon as f64
 }
 fn gap() -> f64 {
-    pm_shell::scale().settings.app_icon_gap as f64
+    gs_shell::scale().settings.app_icon_gap as f64
 }
 
 struct Mark {
@@ -114,8 +114,8 @@ fn lit_tile(symbol: &str) -> Option<Retained<NSImage>> {
         "desktopcomputer" => "window",
         _ => "extensions",
     };
-    let light = pm_shell::settings_window::tile_image(glyph, false, size())?;
-    let dark = pm_shell::settings_window::tile_image(glyph, true, size())?;
+    let light = gs_shell::settings_window::tile_image(glyph, false, size())?;
+    let dark = gs_shell::settings_window::tile_image(glyph, true, size())?;
     let draw = block2::RcBlock::new(move |rect: NSRect| -> Bool {
         let names = unsafe {
             [

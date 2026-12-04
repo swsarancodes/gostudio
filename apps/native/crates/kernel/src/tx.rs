@@ -16,7 +16,7 @@
 //! | `EditGestureAPI` command mode, native drags | [`GestureCall`] (joinable gesture lease streaming provisional steps) |
 //! | `workspace.mutate` | [`WorkspaceCall::Mutate`] |
 //! | MCP / UI / agent edits | [`Call::Transact`] (optional expected revision) |
-//! | `PM.proj` raw writes, touches (write barrier flush) | [`Call::DirectWrite`] |
+//! | `GS.proj` raw writes, touches (write barrier flush) | [`Call::DirectWrite`] |
 //!
 //! # The rules (and the rule that picked each)
 //!
@@ -54,8 +54,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use pm_model::patch::{Patch, PathPart};
-use pm_model::{Document, JsString, Node, NodeKind, Op, Value};
+use gs_model::patch::{Patch, PathPart};
+use gs_model::{Document, JsString, Node, NodeKind, Op, Value};
 
 use crate::commands::Origin;
 use crate::document::{Applied, ChangeCause, DocumentStore, Snapshot, Step, WriteBody};
@@ -181,7 +181,7 @@ pub enum Call {
         expected_revision: Option<u64>,
         selection: SelectionCall,
     },
-    /// The write barrier's flush of direct `PM.proj` writes (per-path last
+    /// The write barrier's flush of direct `GS.proj` writes (per-path last
     /// writer wins plus validation). Never an undo step of its own; folds
     /// into an open entry, as today's snapshot diff picks it up.
     DirectWrite {
@@ -344,11 +344,11 @@ pub enum HistoryCall {
     /// the edit they wait for (see [`Project::wait_deadline`]).
     #[doc(hidden)]
     Lapse,
-    /// `PM.hist.undoIfTop(id)`.
+    /// `GS.hist.undoIfTop(id)`.
     UndoIfTop {
         entry: u64,
     },
-    /// `PM.hist.clear()`.
+    /// `GS.hist.clear()`.
     Clear,
 }
 
@@ -1340,10 +1340,10 @@ impl Project {
                 } else {
                     "agent"
                 };
-                pm_model::memory::apply(
+                gs_model::memory::apply(
                     &fields,
                     &operation,
-                    &pm_model::memory::Context { now, id, author },
+                    &gs_model::memory::Context { now, id, author },
                 )
                 .map_err(str::to_owned)
             }
@@ -1587,8 +1587,8 @@ impl Project {
         let before = preserved.as_ref().unwrap_or(before);
         if rebased {
             let after = self.store.current();
-            let forward = pm_model::ops::diff_node_ops(before.root(), after.root());
-            let inverse = pm_model::ops::diff_node_ops(after.root(), before.root());
+            let forward = gs_model::ops::diff_node_ops(before.root(), after.root());
+            let inverse = gs_model::ops::diff_node_ops(after.root(), before.root());
             if forward.is_empty() {
                 return false;
             }

@@ -195,7 +195,7 @@ export function corpusGlb(): Uint8Array {
   const bobValues = g.floats([1.1, .2, 0, 1.1, .6, 0, 1.1, .2, 0], 'VEC3');
   const bin = g.binary();
   const json = {
-    asset: { version: '2.0', generator: 'Powermove engine corpus generator' },
+    asset: { version: '2.0', generator: 'goStudio engine corpus generator' },
     extensionsUsed: ['KHR_materials_emissive_strength'],
     scene: 0,
     scenes: [{ name: 'Corpus', nodes: [0, 1, 2, 3] }],
@@ -406,7 +406,7 @@ export function corpusMaterialsGlb(): Uint8Array {
     'KHR_texture_transform', 'EXT_texture_webp', 'EXT_texture_avif', 'KHR_mesh_quantization', 'EXT_mesh_gpu_instancing', 'KHR_lights_punctual',
   ])].sort();
   const json = {
-    asset: { version: '2.0', generator: 'Powermove engine corpus generator' },
+    asset: { version: '2.0', generator: 'goStudio engine corpus generator' },
     extensionsUsed,
     extensionsRequired: ['KHR_mesh_quantization'],
     extensions: { KHR_lights_punctual: { lights: [
@@ -428,7 +428,7 @@ export function corpusMaterialsGlb(): Uint8Array {
 /** A Wavefront OBJ (a faceted gem with normals) for the legacy OBJ mesh layer. */
 export function corpusObj(): string {
   const gem = octahedron(.9);
-  const lines = ['# Powermove engine corpus OBJ', 'o Gem'];
+  const lines = ['# goStudio engine corpus OBJ', 'o Gem'];
   for (let i = 0; i < gem.positions.length; i += 3) lines.push(`v ${gem.positions.slice(i, i + 3).map(v => +v.toFixed(6)).join(' ')}`);
   for (let i = 0; i < gem.normals.length; i += 3) lines.push(`vn ${gem.normals.slice(i, i + 3).map(v => +v.toFixed(6)).join(' ')}`);
   for (let f = 0; f < gem.positions.length / 9; f++) {

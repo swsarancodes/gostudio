@@ -1,5 +1,5 @@
 /*
- * Functional smoke test for Powermove's FFmpeg build.
+ * Functional smoke test for goStudio's FFmpeg build.
  *
  *   bun engine/third_party/ffmpeg/smoke.ts [out-dir]
  *
@@ -22,8 +22,8 @@ import path from 'node:path';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const repo = path.resolve(here, '../../..');
-// The Electron app ships from main, not this branch; point PM_V1_REF at a v1 checkout (default /tmp/pm-ref-v1.2.0).
-const v1Root = process.env.PM_V1_REF ?? '/tmp/pm-ref-v1.2.0';
+// The Electron app ships from main, not this branch; point GS_V1_REF at a v1 checkout (default /tmp/gs-ref-v1.2.0).
+const v1Root = process.env.GS_V1_REF ?? '/tmp/gs-ref-v1.2.0';
 const out = path.resolve(process.argv[2] ?? path.join(here, 'out'));
 const ffmpeg = path.join(out, 'bin', 'ffmpeg');
 const ffprobe = path.join(out, 'bin', 'ffprobe');
@@ -110,7 +110,7 @@ function pixel(buffer: Buffer, width: number, x: number, y: number): number[] {
 /* ── fixtures ────────────────────────────────────────────── */
 
 const W = 640, H = 360;
-const dir = await mkdtemp(path.join(os.tmpdir(), 'pm-ffmpeg-smoke-'));
+const dir = await mkdtemp(path.join(os.tmpdir(), 'gs-ffmpeg-smoke-'));
 const font = ['/System/Library/Fonts/Menlo.ttc', '/System/Library/Fonts/SFNSMono.ttf'].find((file) => existsSync(file)) ?? null;
 const interview = path.join(dir, 'interview.mp4');
 const footage = path.join(dir, 'footage-4444.mov');
@@ -472,5 +472,5 @@ try {
 
 const failed = results.filter((result) => !result.pass);
 console.log(`\nsmoke: ${results.length - failed.length}/${results.length} passed`);
-if (process.env.PM_FFMPEG_SMOKE_REPORT) await writeFile(process.env.PM_FFMPEG_SMOKE_REPORT, JSON.stringify(results, null, 2));
+if (process.env.GS_FFMPEG_SMOKE_REPORT) await writeFile(process.env.GS_FFMPEG_SMOKE_REPORT, JSON.stringify(results, null, 2));
 process.exit(failed.length ? 1 : 0);

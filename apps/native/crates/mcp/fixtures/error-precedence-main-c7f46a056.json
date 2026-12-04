@@ -37,7 +37,7 @@
       "state": "none",
       "tool": "publish_extensions",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -61,7 +61,7 @@
       "state": "none",
       "tool": "import_media_to_timeline",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -91,7 +91,7 @@
       "state": "none",
       "tool": "orchestrator_capabilities",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -103,7 +103,7 @@
       "state": "none",
       "tool": "delegate_task",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -115,7 +115,7 @@
       "state": "none",
       "tool": "task_status",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -127,7 +127,7 @@
       "state": "none",
       "tool": "task_cancel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -139,7 +139,7 @@
       "state": "none",
       "tool": "task_send",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -151,7 +151,7 @@
       "state": "none",
       "tool": "thread_launch",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -163,7 +163,7 @@
       "state": "none",
       "tool": "thread_list",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -175,7 +175,7 @@
       "state": "none",
       "tool": "thread_read",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -187,7 +187,7 @@
       "state": "none",
       "tool": "thread_send",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -199,7 +199,7 @@
       "state": "none",
       "tool": "thread_watch",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -211,7 +211,7 @@
       "state": "none",
       "tool": "thread_unwatch",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -223,7 +223,7 @@
       "state": "none",
       "tool": "thread_cancel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -235,7 +235,7 @@
       "state": "none",
       "tool": "publish_visual_reply",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -247,7 +247,7 @@
       "state": "none",
       "tool": "get_timeline",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -265,7 +265,7 @@
       "state": "none",
       "tool": "edit_layer_strips",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -289,7 +289,7 @@
       "state": "none",
       "tool": "manage_project",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -307,7 +307,7 @@
       "state": "none",
       "tool": "save_project",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -331,7 +331,7 @@
       "state": "none",
       "tool": "export_video",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -355,7 +355,7 @@
       "state": "none",
       "tool": "get_3d_scene",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -373,7 +373,7 @@
       "state": "none",
       "tool": "edit_3d",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -397,7 +397,7 @@
       "state": "none",
       "tool": "fork_builtin_extension",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -415,7 +415,7 @@
       "state": "none",
       "tool": "get_project_state",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -433,7 +433,7 @@
       "state": "none",
       "tool": "project_memory",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -457,7 +457,7 @@
       "state": "none",
       "tool": "list_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -475,7 +475,7 @@
       "state": "none",
       "tool": "replace_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -499,7 +499,7 @@
       "state": "none",
       "tool": "import_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -523,7 +523,7 @@
       "state": "none",
       "tool": "manage_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -547,7 +547,7 @@
       "state": "none",
       "tool": "select_layers",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -571,7 +571,7 @@
       "state": "none",
       "tool": "inspect_creative_workspace",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -589,7 +589,7 @@
       "state": "none",
       "tool": "set_panel_layout",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -607,7 +607,7 @@
       "state": "none",
       "tool": "get_panel_layout",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -619,7 +619,7 @@
       "state": "none",
       "tool": "inspect_creative_extension",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -637,7 +637,7 @@
       "state": "none",
       "tool": "open_panel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -655,7 +655,7 @@
       "state": "none",
       "tool": "get_panel_state",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -673,7 +673,7 @@
       "state": "none",
       "tool": "interact_panel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -697,7 +697,7 @@
       "state": "none",
       "tool": "capture_panel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -715,7 +715,7 @@
       "state": "none",
       "tool": "computer_use_panel",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -739,7 +739,7 @@
       "state": "none",
       "tool": "get_workspace_state",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -757,7 +757,7 @@
       "state": "none",
       "tool": "render_frames",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -775,7 +775,7 @@
       "state": "none",
       "tool": "apply_commands",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -799,7 +799,7 @@
       "state": "none",
       "tool": "edit_video",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -823,7 +823,7 @@
       "state": "none",
       "tool": "rollback_changes",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -847,7 +847,7 @@
       "state": "none",
       "tool": "validate_effect",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -859,7 +859,7 @@
       "state": "none",
       "tool": "stage_fork_rebase",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -877,7 +877,7 @@
       "state": "none",
       "tool": "probe_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -895,7 +895,7 @@
       "state": "none",
       "tool": "sample_media_frames",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -913,7 +913,7 @@
       "state": "none",
       "tool": "media_contact_sheet",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -931,7 +931,7 @@
       "state": "none",
       "tool": "media_waveform",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -949,7 +949,7 @@
       "state": "none",
       "tool": "transcribe_media",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -967,7 +967,7 @@
       "state": "none",
       "tool": "check_project",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -985,7 +985,7 @@
       "state": "none",
       "tool": "store_search",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -997,7 +997,7 @@
       "state": "none",
       "tool": "store_extension",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -1009,7 +1009,7 @@
       "state": "none",
       "tool": "store_source",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -1021,7 +1021,7 @@
       "state": "none",
       "tool": "store_library",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "closed",
@@ -1033,7 +1033,7 @@
       "state": "none",
       "tool": "store_install",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1051,7 +1051,7 @@
       "state": "none",
       "tool": "store_update",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1069,7 +1069,7 @@
       "state": "none",
       "tool": "store_uninstall",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1087,7 +1087,7 @@
       "state": "none",
       "tool": "store_publish_prepare",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1105,7 +1105,7 @@
       "state": "none",
       "tool": "store_publish",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1123,7 +1123,7 @@
       "state": "none",
       "tool": "generate_captions",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "editor",
@@ -1147,7 +1147,7 @@
       "state": "none",
       "tool": "export_captions",
       "args": {},
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "app",
@@ -1161,7 +1161,7 @@
       "args": {
         "operation": "read"
       },
-      "error": "Call start_session before using Powermove tools."
+      "error": "Call start_session before using goStudio tools."
     },
     {
       "state": "project",
@@ -1169,7 +1169,7 @@
       "args": {
         "operation": "read"
       },
-      "error": "Unknown Powermove tool: invented_tool"
+      "error": "Unknown goStudio tool: invented_tool"
     },
     {
       "state": "editor",
@@ -1177,7 +1177,7 @@
       "args": {
         "operation": "read"
       },
-      "error": "Unknown Powermove tool: invented_tool"
+      "error": "Unknown goStudio tool: invented_tool"
     },
     {
       "state": "app",
@@ -1185,7 +1185,7 @@
       "args": {
         "operation": "read"
       },
-      "error": "Unknown Powermove tool: invented_tool"
+      "error": "Unknown goStudio tool: invented_tool"
     },
     {
       "state": "project",

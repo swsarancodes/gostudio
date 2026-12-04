@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     Automation, McpSession, Result,
     creative::{CreativePaths, CreativeReader, parse_workspace},
 };
@@ -17,7 +17,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-creative"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-creative"));
         fs::create_dir_all(&root).unwrap();
         let root = root.canonicalize().unwrap();
         let reader = CreativeReader::new(CreativePaths {
@@ -540,8 +540,8 @@ fn mcp_bodies_use_real_inventory_without_changing_kernel_or_edit_baseline() {
         host.apply_commands(
             &id,
             vec![
-                pm_kernel::CompCommand::Set {
-                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                gs_kernel::CompCommand::Set {
+                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                         name: Some("Synthetic foreign edit".into()),
                         ..Default::default()
                     }),
@@ -549,7 +549,7 @@ fn mcp_bodies_use_real_inventory_without_changing_kernel_or_edit_baseline() {
                 .into(),
             ],
             "Foreign edit",
-            pm_kernel::Origin::Agent,
+            gs_kernel::Origin::Agent,
             revision,
             777,
         )

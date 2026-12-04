@@ -6,7 +6,7 @@
 use crate::disk;
 use anyhow::{Context, Result, ensure};
 use fs2::FileExt;
-use pm_kernel::{
+use gs_kernel::{
     library::parse_key,
     persistence::{DiskFormat, LibraryWriter},
 };

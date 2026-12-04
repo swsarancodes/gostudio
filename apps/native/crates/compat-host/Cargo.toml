@@ -1,5 +1,5 @@
 [package]
-name = "pm-compat-host"
+name = "gs-compat-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ publish = false
 macos-probes = []
 
 [dependencies]
-pm-design = { path = "../design" }
-pm-remote-dom = { path = "../remote-dom" }
-pm-store-host = { path = "../store-host" }
+gs-design = { path = "../design" }
+gs-remote-dom = { path = "../remote-dom" }
+gs-store-host = { path = "../store-host" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"

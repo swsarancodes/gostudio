@@ -1,9 +1,9 @@
 # RFC 09: Protocol codec and code generation
 
-Status: draft, version 0. Modules: `pm_protocol::envelope`, `codec`,
-`version`, `common`, `validate`, `ts`, and the `pm-protocol-gen` binary.
+Status: draft, version 0. Modules: `gs_protocol::envelope`, `codec`,
+`version`, `common`, `validate`, `ts`, and the `gs-protocol-gen` binary.
 Gates Phase 1; freezes when Phase 1 starts. Owner: Engine and platform
-(`pm-protocol`, section 27).
+(`gs-protocol`, section 27).
 
 ## Purpose
 
@@ -42,7 +42,7 @@ rationals), string ids (`DocumentId`, `CompositionId`, `LayerId`, `AssetId`,
 `decode_unvalidated`, `CodecError`, `MAX_MESSAGE_BYTES` (16 MiB),
 `MAX_DEPTH` (64).
 
-**Generation** (`ts`, `samples`, `pm-protocol-gen`): TypeScript generation
+**Generation** (`ts`, `samples`, `gs-protocol-gen`): TypeScript generation
 from `Envelope` and everything it references, drift detection, golden
 fixtures.
 
@@ -90,12 +90,12 @@ Every connection starts with `hello` from the side that opened it and
 `welcome` from the other side; both carry the peer role, `wire`, a source
 build id, and the largest message the sender accepts.
 
-The build id is `pm_protocol::version::SOURCE_BUILD`: `protocol-` and the
-first 16 hex digits of a SHA-256 over the `pm-protocol` sources, computed by
+The build id is `gs_protocol::version::SOURCE_BUILD`: `protocol-` and the
+first 16 hex digits of a SHA-256 over the `gs-protocol` sources, computed by
 the crate's `build.rs`. The generated TypeScript exports the same value as
 `PROTOCOL_BUILD`, and the regeneration check keeps the two equal. It
 replaces the draft's "git commit plus dirty flag", which made separately
-built peers from one dirty tree (main's bundle and the `pm-node` addon in
+built peers from one dirty tree (main's bundle and the `gs-node` addon in
 development) disagree or agree by accident; the source hash is equal exactly
 when the draft types are.
 
@@ -130,10 +130,10 @@ scope, and the versions in `ErrorDetail::UnsupportedVersion`.
    index functions fail the build when a variant is added without one, and
    a test checks that every request kind has a sample of the response kind
    that answers it.
-4. **Regeneration is a no-op.** `pm-protocol-gen` writes the TypeScript
+4. **Regeneration is a no-op.** `gs-protocol-gen` writes the TypeScript
    types to `apps/desktop/src/shared/engine-protocol/` and one MessagePack
-   fixture per sample to `engine/crates/pm-protocol/tests/fixtures/wire/`.
-   `cargo test -p pm-protocol` fails when regenerating would change either
+   fixture per sample to `engine/crates/gs-protocol/tests/fixtures/wire/`.
+   `cargo test -p gs-protocol` fails when regenerating would change either
    (missing, changed, or stale files), when a generated type exposes
    `bigint`, or when a generated field is snake_case.
 5. **TypeScript reads the same bytes.** `wire.test.ts` (vitest, hand-written
@@ -141,7 +141,7 @@ scope, and the versions in `ErrorDetail::UnsupportedVersion`.
    MessagePack reader (safe integers and finite floats only) and reads them
    through the generated types, checking field names, nulls, numbers, and
    `Uint8Array`s.
-6. **`pm-protocol` builds for `wasm32-unknown-unknown`** (for `pm-wasm`),
+6. **`gs-protocol` builds for `wasm32-unknown-unknown`** (for `gs-wasm`),
    with or without the `ts` feature.
 
 ## Versioning
@@ -158,7 +158,7 @@ primitives in `common`.
   load. The Rust cost is measured in RFC 02 (243 bytes, 1.2 µs decode
   without overlay, M4 Max). If main's decode is too slow, frame events can
   move to a fixed binary layout without changing the types.
-- **S5:** that `pm-wasm` encodes canonical patch batches and decodes
+- **S5:** that `gs-wasm` encodes canonical patch batches and decodes
   responses within its budget. The crate already builds for wasm32; S5
   measures it.
 - **Transport:** that Electron's `MessagePortMain` carries `Uint8Array`
@@ -177,6 +177,6 @@ primitives in `common`.
 3. Whether the TypeScript side gets a generated runtime validator (today it
    gets types; the engine validates everything it receives, and main
    validates what it forwards with these same Rust rules through
-   `pm-bridge`).
+   `gs-bridge`).
 4. Whether doc comments in the generated TypeScript should drop the Rust
    intra-doc link brackets (`[`WIRE_VERSION`]`). Cosmetic.

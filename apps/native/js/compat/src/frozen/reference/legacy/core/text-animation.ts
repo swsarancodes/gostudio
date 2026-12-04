@@ -60,13 +60,13 @@ export function animatorMode(animator: any): TextAnimatorMode {
   return animator?.mode === 'stagger' || animator?.mode === 'wave' ? animator.mode : 'range';
 }
 
-export function textControlValues(PM: any, layer: any, time: number) {
+export function textControlValues(GS: any, layer: any, time: number) {
   return ['animators', 'styles'].map(kind => (layer.d[kind] || [])
     .filter((item: any) => kind !== 'animators' || item.enabled !== false)
     .map((item: any) => ({
       ...item,
       p: Object.fromEntries(Object.entries(item.p || {}).map(([k, p]) =>
-        [k, PM.evP(layer, p, time, `${kind === 'animators' ? 'ta' : 'ts'}.${item.id}.${k}`)]))
+        [k, GS.evP(layer, p, time, `${kind === 'animators' ? 'ta' : 'ts'}.${item.id}.${k}`)]))
     })));
 }
 
@@ -135,10 +135,10 @@ export function animatorWeight(p: any, rank: number, count: number, shape: TextA
 
 const SPRING = { damping: 11, stiffness: 170, mass: 1 };
 /** Eased progress for a stagger unit. Back and Spring overshoot past 1. */
-export function easeProgress(PM: any, easing: string | undefined, progress: number): number {
+export function easeProgress(GS: any, easing: string | undefined, progress: number): number {
   const t = clamp01(progress);
   if (t <= 0 || t >= 1) return t;
-  const Ease = PM?.Ease;
+  const Ease = GS?.Ease;
   if (easing === 'spring') {
     if (!Ease?.spring) return 1 - Math.pow(1 - t, 3);
     const settle = Ease.springDuration(SPRING);
@@ -179,7 +179,7 @@ export function staggerWindow(values: any, count: number, order?: TextAnimatorOr
   return { start, duration, cascade, end: start + duration + cascade };
 }
 
-export function unitWeights(PM: any, layer: any, animator: any, values: any, count: number, time: number): number[] {
+export function unitWeights(GS: any, layer: any, animator: any, values: any, count: number, time: number): number[] {
   const mode = animatorMode(animator);
   const offset = Math.max(0, Math.floor(num(animator.unitOffset)));
   const total = Math.max(count + offset, Math.floor(num(animator.unitTotal)) || 0, 1);
@@ -194,7 +194,7 @@ export function unitWeights(PM: any, layer: any, animator: any, values: any, cou
       const duration = Math.max(0, num(values.duration, .5));
       const elapsed = local - num(values.delay) - rank * Math.max(0, num(values.stagger));
       const progress = duration > 0 ? elapsed / duration : elapsed >= 0 ? 1 : 0;
-      const eased = easeProgress(PM, animator.easing, progress);
+      const eased = easeProgress(GS, animator.easing, progress);
       w = animator.direction === 'out' ? eased : 1 - eased;
     } else if (mode === 'wave') {
       w = Math.sin(2 * Math.PI * (local * num(values.speed, 1) - rank * num(values.spread, 10) / 100));
@@ -212,8 +212,8 @@ function unitCount(layout: any, unit: TextAnimatorUnit): number {
 }
 
 /** Evaluate every enabled animator's values and per-unit weights. */
-export function textAnimationState(PM: any, layer: any, time: number, layout: any): { animators: TextAnimatorState[]; styles: any[] } {
-  const [animators, styles] = textControlValues(PM, layer, time);
+export function textAnimationState(GS: any, layer: any, time: number, layout: any): { animators: TextAnimatorState[]; styles: any[] } {
+  const [animators, styles] = textControlValues(GS, layer, time);
   return {
     styles,
     animators: animators.map((animator: any) => {
@@ -221,7 +221,7 @@ export function textAnimationState(PM: any, layer: any, time: number, layout: an
       const unit: TextAnimatorUnit = ['characters', 'words', 'lines'].includes(animator.unit)
         ? animator.unit : ['words', 'lines'].includes(values.unit) ? values.unit : 'characters';
       return { id: animator.id, mode: animatorMode(animator), unit, values,
-        weights: unitWeights(PM, layer, animator, values, unitCount(layout, unit), time) };
+        weights: unitWeights(GS, layer, animator, values, unitCount(layout, unit), time) };
     })
   };
 }
@@ -273,8 +273,8 @@ export function isIdentityGlyph(glyph: any): boolean {
  * baseline origin (x, y + baseline); scale, rotation and skew pivot around the
  * center of the glyph's unit, so words and lines transform as a whole.
  */
-export function animatedGlyphs(PM: any, layer: any, time: number, d: any, layout: any,
-  state = textAnimationState(PM, layer, time, layout)) {
+export function animatedGlyphs(GS: any, layer: any, time: number, d: any, layout: any,
+  state = textAnimationState(GS, layer, time, layout)) {
   const size = Math.max(1, num(d.size, 16)), pivotY = -size * .35;
   const glyphs = layout.characters.map((glyph: any) => {
     let style = { ...d };

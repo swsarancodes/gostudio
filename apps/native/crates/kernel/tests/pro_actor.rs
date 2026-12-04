@@ -1,14 +1,14 @@
 mod common;
 mod pro_fixture;
-use pm_kernel::pro_editing::{ProAction, ProReply, ProRequest};
-use pm_kernel::{
+use gs_kernel::pro_editing::{ProAction, ProReply, ProRequest};
+use gs_kernel::{
     Call, Caller, GestureCall, HistoryCall, KernelActor, KernelHandle, OpenSource, Reply, Request,
 };
-use pm_model::Value;
+use gs_model::Value;
 use pro_fixture::*;
 use serde_json::{Value as Json, json};
 fn value(v: Json) -> Value {
-    pm_model::json::parse(&v.to_string()).unwrap()
+    gs_model::json::parse(&v.to_string()).unwrap()
 }
 fn actor(layers: Vec<Json>) -> KernelActor {
     let a = KernelActor::spawn(Default::default());
@@ -52,8 +52,8 @@ fn tree(h: &KernelHandle) -> Value {
 fn get(h: &KernelHandle, id: &str) -> Value {
     let p = h.published("P").unwrap();
     let root = p.snapshot.document.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, id).unwrap();
-    pm_kernel::model::layer_at(root, &loc).unwrap().to_value()
+    let loc = gs_kernel::model::find_layer(root, id).unwrap();
+    gs_kernel::model::layer_at(root, &loc).unwrap().to_value()
 }
 fn undo(h: &KernelHandle) {
     assert!(matches!(
@@ -85,8 +85,8 @@ fn typed_roll_rejects_an_oversized_delta_without_mutation() {
     };
     assert!(matches!(
         ack.reply,
-        Reply::Throw(pm_kernel::KernelError::Transaction(
-            pm_kernel::TransactionError::Command(pm_kernel::CommandError::Invalid(_))
+        Reply::Throw(gs_kernel::KernelError::Transaction(
+            gs_kernel::TransactionError::Command(gs_kernel::CommandError::Invalid(_))
         ))
     ));
     assert_eq!(tree(&h), before);
@@ -186,7 +186,7 @@ fn stale_document_revision_locks_and_lost_ack_are_preserved() {
     );
     assert!(matches!(
         reply,
-        ProReply::Document(pm_kernel::Ack {
+        ProReply::Document(gs_kernel::Ack {
             reply: Reply::Throw(_),
             ..
         })
@@ -208,7 +208,7 @@ fn stale_document_revision_locks_and_lost_ack_are_preserved() {
     assert_eq!(tree(&h), after);
     assert!(matches!(
         h.pro_editing("P", stale.clone()).wait().unwrap().unwrap(),
-        ProReply::Document(pm_kernel::Ack {
+        ProReply::Document(gs_kernel::Ack {
             reply: Reply::Throw(_),
             ..
         })
@@ -263,7 +263,7 @@ fn monitor_marks_insert_and_overwrite_av_with_one_document_undo() {
 }
 #[test]
 fn marks_are_partial_state_fenced_and_do_not_lose_foreign_session_fields() {
-    use pm_kernel::state::{StateOp, StateTransaction};
+    use gs_kernel::state::{StateOp, StateTransaction};
     let a = actor(vec![]);
     let h = a.handle();
     let p = h.published("P").unwrap();
@@ -386,7 +386,7 @@ fn structured_native_arguments_reject_ambiguous_or_untrusted_inputs() {
 }
 #[test]
 fn actor_gesture_batches_still_cancel_or_commit_as_one_undo_step() {
-    use pm_kernel::commands::pro_edit::ProEditCommand;
+    use gs_kernel::commands::pro_edit::ProEditCommand;
     let a = actor(vec![
         clip("a", 0., 4., 0),
         clip("b", 4., 4., 0),
@@ -411,7 +411,7 @@ fn actor_gesture_batches_still_cancel_or_commit_as_one_undo_step() {
             panic!("{reply:?}")
         };
         for delta in [0.25, 0.5] {
-            let body = pm_kernel::Command::from(ProEditCommand::Slide {
+            let body = gs_kernel::Command::from(ProEditCommand::Slide {
                 previous_id: "a".into(),
                 layer_id: "b".into(),
                 next_id: "c".into(),
@@ -508,7 +508,7 @@ fn clock_tokens_and_composition_binding_refuse_stale_observations() {
                 Caller::native(),
                 Call::Transact {
                     label: None,
-                    body: pm_kernel::Command::from(pm_kernel::CompCommand::Create {
+                    body: gs_kernel::Command::from(gs_kernel::CompCommand::Create {
                         comp_id: "other".into(),
                         settings: Default::default(),
                     })
@@ -533,7 +533,7 @@ fn clock_tokens_and_composition_binding_refuse_stale_observations() {
             Caller::native(),
             Call::DirectWrite {
                 ops: vec![
-                    pm_model::patch::Patch::set(vec!["compId".into()], Value::from("other")).into(),
+                    gs_model::patch::Patch::set(vec!["compId".into()], Value::from("other")).into(),
                 ],
             },
         ),
@@ -573,8 +573,8 @@ fn decoded_trim_slip_and_unlink_are_undoable() {
     }
 }
 #[test]
-fn actor_source_edit_history_survives_pmv_save_and_reopen() {
-    use pm_kernel::{
+fn actor_source_edit_history_survives_gsv_save_and_reopen() {
+    use gs_kernel::{
         KernelConfig,
         persistence::DiskFormat,
         session::{SessionSource, ShellCall, ShellReply},
@@ -594,7 +594,7 @@ fn actor_source_edit_history_survives_pmv_save_and_reopen() {
     .wait()
     .unwrap()
     .unwrap();
-    let source = pm_model::canonical::realize_project(pro_fixture::root(&store(vec![clip(
+    let source = gs_model::canonical::realize_project(pro_fixture::root(&store(vec![clip(
         "tail", 4., 4., 0,
     )])));
     let reply = h
@@ -616,7 +616,7 @@ fn actor_source_edit_history_survives_pmv_save_and_reopen() {
         json!({"op":"sourceEdit","mode":"insert","targets":[{"media":"video","track":{"track":0},"layerId":"new-v"},{"media":"audio","track":{"track":1},"layerId":"new-a"}],"linkId":"pair","splits":[]}),
     );
     let after = tree(&h);
-    let path = root.join("source-edit.pmv");
+    let path = root.join("source-edit.gsv");
     let save = h
         .prepare_save(session.clone(), Some(path.clone()))
         .wait()
@@ -625,7 +625,7 @@ fn actor_source_edit_history_survives_pmv_save_and_reopen() {
     let completion = std::thread::spawn(move || save.run()).join().unwrap();
     h.finish_save(completion).wait().unwrap().unwrap();
     h.shell(ShellCall::Close(session)).wait().unwrap().unwrap();
-    let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
+    let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
     h.open("P", OpenSource::File(opened))
         .wait()
         .unwrap()
@@ -660,7 +660,7 @@ fn malformed_link_remains_inspectable_but_linked_edit_still_refuses() {
             &h,
             json!({"op":"move","layerIds":["orphan"],"delta":1.,"linked":true})
         ),
-        ProReply::Document(pm_kernel::Ack {
+        ProReply::Document(gs_kernel::Ack {
             reply: Reply::Throw(_),
             ..
         })
@@ -670,7 +670,7 @@ fn malformed_link_remains_inspectable_but_linked_edit_still_refuses() {
 
 #[test]
 fn source_mark_updates_preserve_unknown_fields_and_refuse_malformed_existing_payloads() {
-    use pm_kernel::state::{StateOp, StateTransaction};
+    use gs_kernel::state::{StateOp, StateTransaction};
     let a = actor(vec![]);
     let h = a.handle();
     let mut ui = h.published("P").unwrap().ui_state.clone();
@@ -726,7 +726,7 @@ fn source_mark_updates_preserve_unknown_fields_and_refuse_malformed_existing_pay
 
 #[test]
 fn source_refusal_retains_marks_playhead_and_document_while_success_publishes_both_facts() {
-    use pm_kernel::KernelEvent;
+    use gs_kernel::KernelEvent;
     let a = actor(vec![]);
     let h = a.handle();
     marks(&h);
@@ -739,7 +739,7 @@ fn source_refusal_retains_marks_playhead_and_document_while_success_publishes_bo
     assert!(matches!(
         refused,
         ProReply::SourceEdit {
-            ack: pm_kernel::Ack {
+            ack: gs_kernel::Ack {
                 reply: Reply::Throw(_),
                 ..
             },
@@ -765,6 +765,6 @@ fn source_refusal_retains_marks_playhead_and_document_while_success_publishes_bo
         matches!(events.recv_timeout(std::time::Duration::from_secs(2)).unwrap(),KernelEvent::Published{revision,..}if revision==p.revision())
     );
     assert!(
-        matches!(events.recv_timeout(std::time::Duration::from_secs(2)).unwrap(),KernelEvent::StateChanged{change:pm_kernel::state::StateChange::Ui{project},..}if project=="P")
+        matches!(events.recv_timeout(std::time::Duration::from_secs(2)).unwrap(),KernelEvent::StateChanged{change:gs_kernel::state::StateChange::Ui{project},..}if project=="P")
     );
 }

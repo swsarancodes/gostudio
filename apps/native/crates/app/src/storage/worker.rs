@@ -59,12 +59,12 @@ pub(super) fn action_state(bucket: Bucket, used: u64) -> (String, bool) {
 }
 
 fn exports_clear() -> bool {
-    !pm_engine_service::jobs::exports_running()
+    !gs_engine_service::jobs::exports_running()
         && !crate::export_coordinator::holding_export_inputs()
 }
 
 fn idle() -> bool {
-    exports_clear() && pm_engine_service::jobs::app_quiet_for(QUIET)
+    exports_clear() && gs_engine_service::jobs::app_quiet_for(QUIET)
 }
 
 pub(super) fn first_reclaimed(profile: &Path) -> Option<u64> {

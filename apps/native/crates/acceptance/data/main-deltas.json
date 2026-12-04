@@ -10,7 +10,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "Project workspace (agentDockMigration 3, custom docks, unknown field) round-trips untouched through V2 save and main's reader; profile projectWorkspace migrates exactly. pm-kernel tests/main_current.rs; pm-first-launch current_main_profile_records_migrate_*. Main's 4-6 migrations run in main on reopen; V2 workspace restore from these records not proven."
+      "evidence": "Project workspace (agentDockMigration 3, custom docks, unknown field) round-trips untouched through V2 save and main's reader; profile projectWorkspace migrates exactly. gs-kernel tests/main_current.rs; gs-first-launch current_main_profile_records_migrate_*. Main's 4-6 migrations run in main on reopen; V2 workspace restore from these records not proven."
     }
   },
   {
@@ -24,7 +24,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "Comp.memory/memoryEnabled:false written by main's memory tool round-trip untouched. pm-kernel tests/main_current.rs. Memory feature itself deferred (backlog: main features)."
+      "evidence": "Comp.memory/memoryEnabled:false written by main's memory tool round-trip untouched. gs-kernel tests/main_current.rs. Memory feature itself deferred (backlog: main features)."
     }
   },
   {
@@ -32,27 +32,27 @@
     "priority": " P03 HIGH",
     "commits": "`bf26d9b3e`",
     "expected": "Ordinary disk imports become verified source links; normal Save/Save As retain links, while portable Project export embeds available media. Pasted/generated/converted bytes stay owned; missing links remain editable and cannot block unrelated saves. `main/library-media.ts`, `host/library-media.ts`, `legacy/core/{media,project-file}.ts`, `shared/library-media.ts`; compare `apps/desktop/docs/project-files.md` directly with tag.",
-    "coverage_before_reference_change": "Partial \u2014 K PMV4 and E/P source/proxy provenance exist. Native source resolution, durable import/replacement/Undo, save/export closure and rollback must prove both linked and embedded cases. HIGH even though PMV magic is unchanged. **2026-11-04 data lane:** Data/model `424c30c42` + `65c497123`: verified main disk media import, explicit source-link provenance, linked Save/Save As, portable receipts with offline IDs, owned fallback bytes and raw metadata retention; production admission/resolver binding remains. ",
+    "coverage_before_reference_change": "Partial \u2014 K GSV4 and E/P source/proxy provenance exist. Native source resolution, durable import/replacement/Undo, save/export closure and rollback must prove both linked and embedded cases. HIGH even though GSV magic is unchanged. **2026-11-04 data lane:** Data/model `424c30c42` + `65c497123`: verified main disk media import, explicit source-link provenance, linked Save/Save As, portable receipts with offline IDs, owned fallback bytes and raw metadata retention; production admission/resolver binding remains. ",
     "owner": "delta-data",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d",
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "Linked asset (sourcePath, no range) stays a link and owned PNG stays embedded across V2 Save As; main's reader sees identical media. pm-kernel tests/main_current.rs"
+      "evidence": "Linked asset (sourcePath, no range) stays a link and owned PNG stays embedded across V2 Save As; main's reader sees identical media. gs-kernel tests/main_current.rs"
     }
   },
   {
     "id": "P04",
     "priority": " P04 HIGH",
     "commits": "`bf26d9b3e`",
-    "expected": "Disk gzip envelope `__powermoveDiskValue:1`, `encoding:gzip`, declared bytes and base64 data for project/history/session/journal/takes; decode bounds, lazy recompression and atomic queue. `main/{storage-codec,storage}.ts`.",
+    "expected": "Disk gzip envelope `__gostudioDiskValue:1`, `encoding:gzip`, declared bytes and base64 data for project/history/session/journal/takes; decode bounds, lazy recompression and atomic queue. `main/{storage-codec,storage}.ts`.",
     "coverage_before_reference_change": "Partial \u2014 K persistence/library and P first-launch decode/preserve gzip; real profiles, interrupted recovery and reverse handoff still need acceptance. **2026-11-04 data lane:** Data fixtures `424c30c42`: main gzip envelope exact decode, bounds/corruption failures and all five heavy value families exercised through existing codec; physical interrupted writes remain Mac work. ",
     "owner": "delta-data",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d",
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "Main FileStore gzip envelopes (project, takes) decode in first-launch migration; source profile byte-identical. pm-first-launch current_main_profile_records_migrate_*"
+      "evidence": "Main FileStore gzip envelopes (project, takes) decode in first-launch migration; source profile byte-identical. gs-first-launch current_main_profile_records_migrate_*"
     }
   },
   {
@@ -66,7 +66,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "storage-upgrade-v1.json from main's StorageUpgrade (paused at browser stage) kept byte for byte in the migration checkpoint. pm-first-launch current_main_profile_records_migrate_*"
+      "evidence": "storage-upgrade-v1.json from main's StorageUpgrade (paused at browser stage) kept byte for byte in the migration checkpoint. gs-first-launch current_main_profile_records_migrate_*"
     }
   },
   {
@@ -91,8 +91,8 @@
     "id": "P08",
     "priority": " P08 HIGH (carry)",
     "commits": "`16087057b`, `921687251`, `6cfdc59ae`, `87cdf3ea4`, `136f546d3`",
-    "expected": "Bounded large-document/media save/open, range-based PMV4 document, reliable whole-file hashing, transient macOS read recovery, async parsing/validation and lazy heavy store values. These are mostly baseline recovery/performance work; PMV4/PMV3/JSON support itself is already in the tag. `main/{project-files,project-document-validator,project-file-hash,storage}.ts`.",
-    "coverage_before_reference_change": "Partial \u2014 K has readers/checksums/streaming writer/history and P old-profile import. Validate large/low-space/concurrent saves and actual Mac filesystem behavior; never claim a new PMV5 format. **2026-11-04 data lane:** Formats `424c30c42` + `64528efad`: synthetic JSON, PMV3 and noncontiguous range PMV4 round-trip, whole-file/media hashing, future header/index metadata and checksum-validated archive ranges; Mac filesystem/large-profile qualification remains. ",
+    "expected": "Bounded large-document/media save/open, range-based GSV4 document, reliable whole-file hashing, transient macOS read recovery, async parsing/validation and lazy heavy store values. These are mostly baseline recovery/performance work; GSV4/GSV3/JSON support itself is already in the tag. `main/{project-files,project-document-validator,project-file-hash,storage}.ts`.",
+    "coverage_before_reference_change": "Partial \u2014 K has readers/checksums/streaming writer/history and P old-profile import. Validate large/low-space/concurrent saves and actual Mac filesystem behavior; never claim a new GSV5 format. **2026-11-04 data lane:** Formats `424c30c42` + `64528efad`: synthetic JSON, GSV3 and noncontiguous range GSV4 round-trip, whole-file/media hashing, future header/index metadata and checksum-validated archive ranges; Mac filesystem/large-profile qualification remains. ",
     "owner": "delta-data",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -107,7 +107,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "Main's saved Undo history (pending redo) replays in V2 equal to main's own replay through its hydrate; main imports and undoes V2's history. pm-kernel tests/main_current.rs"
+      "evidence": "Main's saved Undo history (pending redo) replays in V2 equal to main's own replay through its hydrate; main imports and undoes V2's history. gs-kernel tests/main_current.rs"
     }
   },
   {
@@ -157,7 +157,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "degrades safely",
-      "evidence": "Revisions current/legacy/99/unknown type preserved untouched; a revision newer than the build is bypassed and named in the viewer, refused by exports (pm-render effect_versions, pm-engine-service playback a_current_main_*). Historical rendering deferred (backlog)."
+      "evidence": "Revisions current/legacy/99/unknown type preserved untouched; a revision newer than the build is bypassed and named in the viewer, refused by exports (gs-render effect_versions, gs-engine-service playback a_current_main_*). Historical rendering deferred (backlog)."
     }
   },
   {
@@ -202,7 +202,7 @@
     "priority": " E05 HIGH",
     "commits": "`bf26d9b3e`",
     "expected": "New/revised color families: Tint + Swap Colors, Channel Mixer, Invert/Levels revisions, Levels (Individual Controls), Threshold, Shift Channels, Exposure, Tritone, Color Balance (HLS), Brightness & Contrast, Black & White. Straight/premultiplied alpha, signed HDR and channel persistence matter. `extensions/effects-basic/{color-correction,core-image,tonal}.ts`.",
-    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `pm_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `35ce14350` + application `b1bb0d036`: every current/historical color-family program passes independent signed-HDR/alpha/depth/control pixels, saved-channel reopen/reverse seek and decoded output. Tint Swap Colors executes through the actual v4 panel and actor as one Undo/Redo transaction. [Complete named test set](../engine/main-delta-fx.md#e05-saved-color-family-qualification). ",
+    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `gs_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `35ce14350` + application `b1bb0d036`: every current/historical color-family program passes independent signed-HDR/alpha/depth/control pixels, saved-channel reopen/reverse seek and decoded output. Tint Swap Colors executes through the actual v4 panel and actor as one Undo/Redo transaction. [Complete named test set](../engine/main-delta-fx.md#e05-saved-color-family-qualification). ",
     "owner": "delta-fx",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -211,7 +211,7 @@
     "priority": " E06 HIGH",
     "commits": "`bf26d9b3e`",
     "expected": "Gaussian Blur and Mosaic revisions, Unsharp Mask, Find Edges; wide kernels and layer-local cells preserve edges/HDR at cropped zoom. `extensions/effects-basic/spatial.ts`.",
-    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `pm_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `a5c080839`: all six saved spatial programs pass independent edge/HDR/alpha pixels at every working depth, exact crop/zoom and source-contract checks, wide kernels/cells, viewer/final equality and decoded export. Sampling pyramids retain separate lifetimes. [Complete named test set](../engine/main-delta-fx.md#e06-saved-spatial-family-qualification). ",
+    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `gs_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `a5c080839`: all six saved spatial programs pass independent edge/HDR/alpha pixels at every working depth, exact crop/zoom and source-contract checks, wide kernels/cells, viewer/final equality and decoded export. Sampling pyramids retain separate lifetimes. [Complete named test set](../engine/main-delta-fx.md#e06-saved-spatial-family-qualification). ",
     "owner": "delta-fx",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -220,7 +220,7 @@
     "priority": " E07 HIGH",
     "commits": "`bf26d9b3e`",
     "expected": "Revised Drop Shadow and Gradient Ramp: layer-coordinate softness/offset, Shadow Only, source-sized ramp/reset points and historical versions. `extensions/effects-basic/shadow-ramp.ts`.",
-    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `pm_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: renderer `a5c080839` + application `b1bb0d036`: both main shadow/ramp revisions retain their own pixels and controls; softness/offset, Shadow Only, owner coordinates and inherited transforms pass. Source-sized defaults, Reset at the playhead, Swap Colors and atomic Undo/Redo execute through the actual application. [Complete named test set](../engine/main-delta-fx.md#e07-saved-shadow-and-ramp-qualification). ",
+    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `gs_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: renderer `a5c080839` + application `b1bb0d036`: both main shadow/ramp revisions retain their own pixels and controls; softness/offset, Shadow Only, owner coordinates and inherited transforms pass. Source-sized defaults, Reset at the playhead, Swap Colors and atomic Undo/Redo execute through the actual application. [Complete named test set](../engine/main-delta-fx.md#e07-saved-shadow-and-ramp-qualification). ",
     "owner": "delta-fx",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -247,7 +247,7 @@
     "priority": " E10 HIGH",
     "commits": "`bf26d9b3e`",
     "expected": "Color Profile Converter (explicit D65/transfer/clipping) and signed HDR Compander; Channel Combiner's multichannel conversion revision. `extensions/effects-basic/{color-transforms,layer-compositing}.ts`.",
-    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `pm_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `35ce14350`: all saved profile/compander/combiner programs pass at 8/16/32-bit working depths, including signed HDR, alpha, explicit D65/transfer/clipping, all conversion channels and decoded PNG8/PNG16. [Complete named test set](../engine/main-delta-fx.md#e10-saved-color-conversion-qualification). ",
+    "coverage_before_reference_change": "Partial \u2014 Renderer and panel-model evidence pass at fx3 (`advanced_effects`, serial, on Metal; application tests in `builtins/src/tests/effect_delta.rs`). **Not product-closed:** the oracles run constant or synthetic inputs through `gs_render::Renderer`, decoded output is PNG only, and no whole project or Opus screen review stands behind it. Seeded definitions do reach the viewer path (`every_seeded_effect_adds_through_the_kernel_and_draws_in_the_viewer_path`). Prior record: `35ce14350`: all saved profile/compander/combiner programs pass at 8/16/32-bit working depths, including signed HDR, alpha, explicit D65/transfer/clipping, all conversion channels and decoded PNG8/PNG16. [Complete named test set](../engine/main-delta-fx.md#e10-saved-color-conversion-qualification). ",
     "owner": "delta-fx",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -271,7 +271,7 @@
     "current_main": {
       "reference": "6d5bceb63218b96e751d77ac0450a3a3f22293ec",
       "status": "preserved",
-      "evidence": "continuousRaster (precomp) and separateDimensions:false preserved untouched. pm-kernel tests/main_current.rs"
+      "evidence": "continuousRaster (precomp) and separateDimensions:false preserved untouched. gs-kernel tests/main_current.rs"
     }
   },
   {
@@ -423,7 +423,7 @@
     "priority": " U11",
     "commits": "`ba5a8742c`, `bf26d9b3e`, `4f5cf623d`",
     "expected": "Panel/sheet material, neutral dark chrome, title-case dialogs, aligned values; common header/row metrics, type/font/axis wells, titlebar tools/project title and in-place rename. `css/app.css`, `packages/tokens/tokens.css`, `shell/Titlebar.svelte`, Inspector/overlays.",
-    "coverage_before_reference_change": "Partial / Disposition \u2014 B/S models and D tokens/specs. Main visual choices are provisional source evidence, not instructions to alter pm-design. ",
+    "coverage_before_reference_change": "Partial / Disposition \u2014 B/S models and D tokens/specs. Main visual choices are provisional source evidence, not instructions to alter gs-design. ",
     "owner": "later UI lane",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },
@@ -441,7 +441,7 @@
     "priority": " U13 HIGH (carry)",
     "commits": "`16087057b`, `aff932bc2`",
     "expected": "8/16/32-bit working precision/settings; embedded/nested audio gains/mute and composition output gain, Mixer strips/undoable faders/solo/meters; source-time caption cues, captions inspector/timeline/edit/export/sidecars; transcription model selection/download/cancel/cache and onboarding handoff. `core/types/project.ts`, `captions/`, `transcription/`, `mixer/`. These already exist at tag, not newly discovered main features.",
-    "coverage_before_reference_change": "Partial \u2014 K caption command declarations (their planner still returns `NotImplemented`) and audio edit primitives, E `pm-captions`/audio, B cue/Mixer models; transcription/model host, complete UI and MCP caption generation remain open. N4 preserves all cues/words/gains/model preferences. **2026-11-04 data lane:** Data `6f53efa80` + `424c30c42`: precision, exact cue/word times, nested animated audio gain/mute, output gain and model preferences round-trip; renderer/transcription/caption UI and MCP bodies remain with their owners. ",
+    "coverage_before_reference_change": "Partial \u2014 K caption command declarations (their planner still returns `NotImplemented`) and audio edit primitives, E `gs-captions`/audio, B cue/Mixer models; transcription/model host, complete UI and MCP caption generation remain open. N4 preserves all cues/words/gains/model preferences. **2026-11-04 data lane:** Data `6f53efa80` + `424c30c42`: precision, exact cue/word times, nested animated audio gain/mute, output gain and model preferences round-trip; renderer/transcription/caption UI and MCP bodies remain with their owners. ",
     "owner": "later UI lane",
     "reference": "c7f46a05641b23944d3692c9d80f9677c7e1ef1d"
   },

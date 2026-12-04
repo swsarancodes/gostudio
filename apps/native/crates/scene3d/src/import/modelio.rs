@@ -89,15 +89,15 @@ type EmitNode = unsafe extern "C" fn(*mut c_void, usize, *const c_char, *const [
 type EmitImage = unsafe extern "C" fn(*mut c_void, *const u8, u32, u32) -> bool;
 
 unsafe extern "C" {
-    fn pm_scene3d_modelio_supports(ext: *const c_char) -> bool;
-    fn pm_scene3d_modelio_decode_image(
+    fn gs_scene3d_modelio_supports(ext: *const c_char) -> bool;
+    fn gs_scene3d_modelio_decode_image(
         data: *const u8,
         len: usize,
         color: bool,
         context: *mut c_void,
         emit: EmitImage,
     ) -> bool;
-    fn pm_scene3d_modelio_read_scene(
+    fn gs_scene3d_modelio_read_scene(
         path: *const c_char,
         context: *mut c_void,
         material: EmitMaterial,
@@ -127,7 +127,7 @@ fn decode_native_image(bytes: &[u8], color: bool) -> Option<RgbaImage> {
         }
     }
     let ok = unsafe {
-        pm_scene3d_modelio_decode_image(
+        gs_scene3d_modelio_decode_image(
             bytes.as_ptr(),
             bytes.len(),
             color,
@@ -142,12 +142,12 @@ pub fn supports(ext: &str) -> bool {
     !ext.is_empty()
         && ext.len() <= 16
         && ext.bytes().all(|b| b.is_ascii_alphanumeric())
-        && CString::new(ext).is_ok_and(|s| unsafe { pm_scene3d_modelio_supports(s.as_ptr()) })
+        && CString::new(ext).is_ok_and(|s| unsafe { gs_scene3d_modelio_supports(s.as_ptr()) })
 }
 
 pub fn convert(ext: &str, bytes: &[u8]) -> Result<Vec<u8>> {
     let scratch = tempfile::Builder::new()
-        .prefix("powermove-modelio-")
+        .prefix("gostudio-modelio-")
         .tempdir()
         .map_err(|e| Error(format!("Cannot create Model I/O scratch space: {e}")))?;
     let path = scratch.path().join(format!("source.{ext}"));
@@ -162,7 +162,7 @@ pub fn convert(ext: &str, bytes: &[u8]) -> Result<Vec<u8>> {
     // The bridge invokes callbacks synchronously and owns the arrays for the
     // duration of each call.
     let ok = unsafe {
-        pm_scene3d_modelio_read_scene(
+        gs_scene3d_modelio_read_scene(
             path.as_ptr(),
             (&mut output as *mut Output<'_>).cast(),
             emit_material,

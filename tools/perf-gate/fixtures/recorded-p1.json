@@ -1,5 +1,5 @@
 {
-  "schema": "powermove.perf-gate.fixture/v1",
+  "schema": "gostudio.perf-gate.fixture/v1",
   "synthetic": true,
   "description": "Synthetic recorded adapter-protocol responses for Linux policy tests. No Mac measurements.",
   "context": {

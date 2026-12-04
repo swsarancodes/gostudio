@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn references_include_nested_render_definitions_only() {
-    let project = pm_model::Document::new(Some(model_value(json!({
+    let project = gs_model::Document::new(Some(model_value(json!({
         "compId":"root",
         "layers":[{"id":"parent","type":"precomp","d":{"comp":"child"}}],
         "comps":{"child":{"layers":[
@@ -51,7 +51,7 @@ fn package_verification_covers_every_file() {
     ]);
     let hash = package_hash(&files);
     let bytes: usize = files.values().map(Vec::len).sum();
-    let mut extra = pm_model::json::Map::new();
+    let mut extra = gs_model::json::Map::new();
     extra.insert(
         MANIFEST,
         model_value(json!({"version":1,"entries":[Entry {
@@ -59,7 +59,7 @@ fn package_verification_covers_every_file() {
         }]}))
         .unwrap(),
     );
-    let write = |extra: &mut pm_model::json::Map, files: &Files| {
+    let write = |extra: &mut gs_model::json::Map, files: &Files| {
         let encoded: BTreeMap<_, _> = files
             .iter()
             .map(|(path, data)| (path, STANDARD.encode(data)))

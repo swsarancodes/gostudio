@@ -1,10 +1,10 @@
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, CompCommand, HistoryCall, KernelActor, KernelConfig, OpenSource, Origin,
     Reply, Request, WriteBody,
     state::{StateOp, StateTransaction},
 };
-use pm_model::{Value, json::parse};
-use pm_panel_viewerchrome::*;
+use gs_model::{Value, json::parse};
+use gs_panel_viewerchrome::*;
 const FIXTURE: &str = r##"{"id":"p","name":"Synthetic","compId":"c","w":1920,"h":1080,"fps":24,"dur":10,"work":[1,9],"bg":"#000000","layers":[{"id":"a","name":"A","type":"shape","from":0,"dur":10,"on":true,"p":{"opacity":{"v":100,"kf":[]}}},{"id":"b","name":"B","type":"shape","from":1,"dur":5,"lock":true,"p":{"opacity":{"v":100,"kf":[]}}}],"assets":{"video":{"kind":"video","name":"Synthetic"}},"comps":{}}"##;
 fn fixture() -> (KernelActor, Controller) {
     let actor = KernelActor::spawn(KernelConfig::default());
@@ -38,7 +38,7 @@ fn finish(submission: Submission) {
         Submission::Enqueued => panic!("expected kernel submission"),
     }
 }
-fn ui_edit(actor: &KernelActor, action: impl FnOnce(&mut pm_kernel::state::UiState)) {
+fn ui_edit(actor: &KernelActor, action: impl FnOnce(&mut gs_kernel::state::UiState)) {
     let state = actor.handle().state();
     let mut ui = actor.handle().published("p").unwrap().ui_state.clone();
     action(&mut ui);

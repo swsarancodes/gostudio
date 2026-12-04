@@ -4,7 +4,7 @@ use gpui::*;
 use objc2::{MainThreadMarker, msg_send};
 use objc2::{rc::Retained, runtime::AnyObject};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use pm_engine_service::layers::PlaybackLayers;
+use gs_engine_service::layers::PlaybackLayers;
 use std::{cell::RefCell, rc::Rc};
 /// When panels hear about the transport: every paused time change, and only
 /// the start and end of playback (S3: no GPUI repaint while playing).
@@ -25,14 +25,14 @@ impl PanelClock {
 /// The clock the head and timecode show: paused during a ruler scrub, the
 /// time the scrub last asked for (`asked`, seconds), not yet the viewer's.
 pub fn scrub_shown(
-    mut clock: pm_protocol::clock::ClockSample,
+    mut clock: gs_protocol::clock::ClockSample,
     playing: bool,
     asked: Option<f64>,
-) -> pm_protocol::clock::ClockSample {
+) -> gs_protocol::clock::ClockSample {
     if !playing
         && let Some(seconds) = asked.filter(|s| s.is_finite() && *s >= 0.)
-        && let Ok(ticks) = pm_protocol::common::Ticks::new(
-            (seconds * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
+        && let Ok(ticks) = gs_protocol::common::Ticks::new(
+            (seconds * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
         )
     {
         clock.media_time = ticks;
@@ -45,13 +45,13 @@ pub fn scrub_shown(
 /// `HostMicros`), never before the sample's own `host_time`. Paused, the
 /// sample's time.
 pub fn shown_at(
-    clock: &pm_protocol::clock::ClockSample,
+    clock: &gs_protocol::clock::ClockSample,
     vsync: Option<f64>,
     playing: bool,
-) -> pm_protocol::common::HostMicros {
+) -> gs_protocol::common::HostMicros {
     match vsync {
         Some(target) if playing && target.is_finite() && target > 0. => {
-            pm_protocol::common::HostMicros::new((target * 1e6) as u64)
+            gs_protocol::common::HostMicros::new((target * 1e6) as u64)
                 .map_or(clock.host_time, |t| t.max(clock.host_time))
         }
         _ => clock.host_time,
@@ -65,7 +65,7 @@ pub struct Slot {
 /// The native timecode layer's box: exactly the width of `00:00:00:00` in the
 /// timecode font (tabular digits, so every time fits), the slot the timeline's
 /// readout keeps for it, never over the frame rate beside it.
-pub fn timecode_slot(t: &pm_design::Tokens) -> Slot {
+pub fn timecode_slot(t: &gs_design::Tokens) -> Slot {
     let font = objc2_app_kit::NSFont::monospacedDigitSystemFontOfSize_weight(
         t.typography.timecode as f64,
         unsafe { objc2_app_kit::NSFontWeightMedium },
@@ -102,7 +102,7 @@ macro_rules! cg {
 #[derive(Default)]
 pub struct FrameOutline(Option<Retained<AnyObject>>);
 impl FrameOutline {
-    pub fn show(&mut self, host: &pm_shell::Host, visible: bool, color: u32, width: f32) {
+    pub fn show(&mut self, host: &gs_shell::Host, visible: bool, color: u32, width: f32) {
         let metal = host.viewer_layer();
         self.show_on(
             foreign_types::ForeignType::as_ptr(&metal) as *mut AnyObject,
@@ -257,11 +257,11 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
     let ticks = Rc::new(RefCell::new(None));
     let pending = ticks.clone();
     let tick_tx = tx.clone();
-    let hz = std::env::var("PM_NATIVE_VERIFY_HZ")
+    let hz = std::env::var("GS_NATIVE_VERIFY_HZ")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(120.);
-    let link = pm_engine_service::layers::DisplayLink::new(
+    let link = gs_engine_service::layers::DisplayLink::new(
         &host.borrow().gpui,
         hz,
         Rc::new(move |target, interval| {
@@ -278,15 +278,15 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
         }
     })
     .detach();
-    let current = Rc::new(RefCell::new(None::<pm_engine_service::Viewer>));
+    let current = Rc::new(RefCell::new(None::<gs_engine_service::Viewer>));
     let placed = current.clone();
     let main_output = entity.read(cx).main_output.clone();
     let crop = host.borrow().viewer_crop.clone();
-    let publish_output: Rc<dyn Fn(pm_engine_service::Output)> = Rc::new(move |output| {
+    let publish_output: Rc<dyn Fn(gs_engine_service::Output)> = Rc::new(move |output| {
         // Zoomed past its pane, the drawable is a window onto the canvas.
-        let output = pm_engine_service::Output {
+        let output = gs_engine_service::Output {
             crop: crop.get().map(
-                |[x, y, canvas_width, canvas_height]| pm_engine_service::Crop {
+                |[x, y, canvas_width, canvas_height]| gs_engine_service::Crop {
                     x,
                     y,
                     canvas_width,
@@ -302,7 +302,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
     });
     // A project owns this binding and its layer. Home must not keep the
     // old layer's drawable pool alive through the window-lifetime feed.
-    let mut binding = None::<pm_engine_service::layers::OutputBinding>;
+    let mut binding = None::<gs_engine_service::layers::OutputBinding>;
     let mut bound_layer = None;
     let weak = entity.downgrade();
     // The viewer's last status line shown (an error, or what a frame leaves
@@ -335,7 +335,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                 if new_viewer || bound_layer != Some(layer_id) {
                     bound_layer = Some(layer_id);
                     *current.borrow_mut() = Some(viewer.clone());
-                    binding = Some(pm_engine_service::layers::OutputBinding::new(
+                    binding = Some(gs_engine_service::layers::OutputBinding::new(
                         &host.borrow().window,
                         host.borrow().viewer_layer(),
                         publish_output.clone(),
@@ -352,10 +352,10 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                             .and_then(|(poster, doc)| Placeholder::over(&host.borrow().viewer_layer(), &poster, doc));
                     }
                     crate::diag::line(serde_json::json!({"placeholder": placeholder.is_some()}));
-                    if std::env::var_os("PM_ENGINE_TRACE").is_some() {
-                        let _ = viewer.command(pm_protocol::clock::TransportCommand::SetLoop { range: Some(pm_protocol::common::TickRange {
-                            start: pm_protocol::common::Ticks::ZERO,
-                            end: pm_protocol::common::Ticks::new((v.duration() * pm_protocol::common::TICKS_PER_SECOND as f64) as i64).unwrap_or(pm_protocol::common::Ticks::from_whole_seconds(1))
+                    if std::env::var_os("GS_ENGINE_TRACE").is_some() {
+                        let _ = viewer.command(gs_protocol::clock::TransportCommand::SetLoop { range: Some(gs_protocol::common::TickRange {
+                            start: gs_protocol::common::Ticks::ZERO,
+                            end: gs_protocol::common::Ticks::new((v.duration() * gs_protocol::common::TICKS_PER_SECOND as f64) as i64).unwrap_or(gs_protocol::common::Ticks::from_whole_seconds(1))
                         }) });
                     }
                 }
@@ -425,13 +425,13 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                 v.sync_studio_panes(cx);
                 if let Some(clock)=status.clock {
                     // Shuttling is a run too: the live timecode shows at every speed.
-                    let playing=status.wants_display && clock.state!=pm_protocol::clock::TransportState::Stopped;
+                    let playing=status.wants_display && clock.state!=gs_protocol::clock::TransportState::Stopped;
                     let playing_now = v.playing();
                     if last_playing_event != Some(playing_now) {
                         last_playing_event = Some(playing_now);
                         if let Some(runtime) = &v.builtins.runtime {
                             let seconds = clock.media_time.get() as f64
-                                / pm_protocol::common::TICKS_PER_SECOND as f64;
+                                / gs_protocol::common::TICKS_PER_SECOND as f64;
                             runtime.emit_event(
                                 "playback",
                                 &serde_json::json!({
@@ -452,7 +452,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                     let clock=scrub_shown(clock,playing,v.builtins.scrubbing.then_some(v.builtins.scrub_time).flatten());
                     let at=shown_at(&clock,vsync,playing);
                     let head_time=clock.media_time_at(at);
-                    let fraction=(head_time.get()as f64/pm_protocol::common::TICKS_PER_SECOND as f64/v.duration()).clamp(0.,1.);
+                    let fraction=(head_time.get()as f64/gs_protocol::common::TICKS_PER_SECOND as f64/v.duration()).clamp(0.,1.);
                     // One transaction for the engine's layer feed and this placement.
                     // The feed sets the playhead layer to a 1×1 progress frame; committed
                     // apart, a vsync between the two showed the head as that dot (gone).
@@ -501,7 +501,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                             if let Some(p)=&playhead { p.style(&host.tokens, scale); }
                         }
                         let geometry=v.builtins.timeline_place;
-                        let seconds=head_time.get()as f64/pm_protocol::common::TICKS_PER_SECOND as f64;
+                        let seconds=head_time.get()as f64/gs_protocol::common::TICKS_PER_SECOND as f64;
                         // Playing, the timeline pages to keep its head in sight (v1).
                         if playing && let Some(t)=&v.builtins.timeline { t.update(cx,|t,cx|t.follow_playhead(seconds,cx)); }
                         let (pps,scroll_time,column)=v.builtins.timeline.as_ref().map_or((100.,0.,0.),|t|t.read(cx).time_mapping());
@@ -578,8 +578,8 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
 /// The status line for layers a frame leaves out, by name, pointing at
 /// where the reason is (Properties shows each layer's own, in words).
 fn failures_line(
-    status: &pm_engine_service::ViewerStatus,
-    published: Option<&pm_kernel::Published>,
+    status: &gs_engine_service::ViewerStatus,
+    published: Option<&gs_kernel::Published>,
 ) -> Option<String> {
     let mut ids: Vec<&str> = vec![];
     for f in &status.layer_failures {
@@ -591,11 +591,11 @@ fn failures_line(
     let name = published
         .and_then(|p| {
             let root = p.snapshot.root()?;
-            let at = pm_kernel::model::find_layer(root, first)?;
-            let layer = pm_kernel::model::layer_at(root, &at)?.to_value();
+            let at = gs_kernel::model::find_layer(root, first)?;
+            let layer = gs_kernel::model::layer_at(root, &at)?.to_value();
             layer
                 .get("name")
-                .and_then(pm_model::Value::as_str)
+                .and_then(gs_model::Value::as_str)
                 .map(str::to_owned)
         })
         .filter(|n| !n.is_empty());
@@ -613,17 +613,17 @@ fn failures_line(
 #[cfg(test)]
 mod shown_at_tests {
     use super::{scrub_shown, shown_at};
-    use pm_protocol::clock::{ClockSample, TransportState};
-    use pm_protocol::common::{HostMicros, TICKS_PER_SECOND};
+    use gs_protocol::clock::{ClockSample, TransportState};
+    use gs_protocol::common::{HostMicros, TICKS_PER_SECOND};
 
     fn sample(state: TransportState, host_us: u64, media_s: i64) -> ClockSample {
         ClockSample {
-            seq: pm_protocol::common::Seq::new(1).unwrap(),
+            seq: gs_protocol::common::Seq::new(1).unwrap(),
             epoch: 1,
             state,
             host_time: HostMicros::new(host_us).unwrap(),
-            media_time: pm_protocol::common::Ticks::new(media_s * TICKS_PER_SECOND).unwrap(),
-            rate: pm_protocol::common::PlaybackRate::NORMAL,
+            media_time: gs_protocol::common::Ticks::new(media_s * TICKS_PER_SECOND).unwrap(),
+            rate: gs_protocol::common::PlaybackRate::NORMAL,
             output_latency_us: 0,
             sample_rate: 48_000,
             loop_range: None,
@@ -671,8 +671,8 @@ mod shown_at_tests {
 /// before Properties points the person at the Error Log.
 fn record_layer_failures(
     log: &mut crate::error_log::Log,
-    failures: &[pm_render::LayerFailure],
-    source: impl Fn(&pm_render::LayerFailure) -> String,
+    failures: &[gs_render::LayerFailure],
+    source: impl Fn(&gs_render::LayerFailure) -> String,
 ) {
     for failure in failures {
         let source = source(failure);
@@ -698,21 +698,21 @@ fn definition_failure_source(
     format!("Extension {owner} ({definition}), layer {layer}")
 }
 fn layer_failure_source(
-    failure: &pm_render::LayerFailure,
-    published: Option<&pm_kernel::Published>,
+    failure: &gs_render::LayerFailure,
+    published: Option<&gs_kernel::Published>,
     contributions: Option<&serde_json::Value>,
 ) -> String {
     let layer = published.and_then(|p| {
         let root = p.snapshot.root()?;
-        let comp = pm_kernel::model::comp_node(root, Some(&failure.composition)).unwrap_or(root);
-        let at = pm_kernel::model::find_layer(comp, &failure.layer)?;
-        Some(pm_kernel::model::layer_at(comp, &at)?.to_value())
+        let comp = gs_kernel::model::comp_node(root, Some(&failure.composition)).unwrap_or(root);
+        let at = gs_kernel::model::find_layer(comp, &failure.layer)?;
+        Some(gs_kernel::model::layer_at(comp, &at)?.to_value())
     });
     match layer
         .as_ref()
         .and_then(|layer| layer.get("d"))
         .and_then(|data| data.get("definition"))
-        .and_then(pm_model::Value::as_str)
+        .and_then(gs_model::Value::as_str)
     {
         Some(definition) => definition_failure_source(&failure.layer, definition, contributions),
         None => format!("Layer {}", failure.layer),
@@ -727,7 +727,7 @@ mod extension_compile_log_tests {
             serde_json::json!({"layers":[{"id":"macos.cursor","owner":"macos-cursor"}]});
         let source = definition_failure_source("cursor-1", "macos.cursor", Some(&contributions));
         assert!(source.contains("macos-cursor"));
-        let failures = vec![pm_render::LayerFailure {
+        let failures = vec![gs_render::LayerFailure {
             composition: "main".into(),
             layer: "cursor-1".into(),
             message: "shader compile failed\nline 33: cannot compare bool and float".into(),
@@ -794,7 +794,7 @@ struct ExtensionNotice {
 }
 
 impl ExtensionNotice {
-    fn line(&mut self, status: &pm_engine_service::ViewerStatus) -> Option<String> {
+    fn line(&mut self, status: &gs_engine_service::ViewerStatus) -> Option<String> {
         let disabled = || status.unavailable.iter().filter(|ext| ext.why == "is turned off");
         if self.previous.as_ref().is_none_or(|previous| {
             !disabled().map(|ext| ext.id.as_str()).eq(previous.iter().map(String::as_str))
@@ -823,7 +823,7 @@ impl ExtensionNotice {
 #[cfg(test)]
 mod extension_notice_tests {
     use super::ExtensionNotice;
-    use pm_engine_service::{ViewerStatus, resources::Unavailable};
+    use gs_engine_service::{ViewerStatus, resources::Unavailable};
 
     fn turned_off(id: &str, name: &str) -> Unavailable {
         Unavailable {
@@ -838,7 +838,7 @@ mod extension_notice_tests {
     fn words_status_names_the_extension_that_just_turned_off() {
         let mut status = ViewerStatus {
             missing_effects: ["old.effect", "tint.effect"].into_iter().map(|effect| {
-                pm_render::effects::versions::MissingEffect {
+                gs_render::effects::versions::MissingEffect {
                     effect: effect.into(), revision: None, layers: 1,
                 }
             }).collect(),

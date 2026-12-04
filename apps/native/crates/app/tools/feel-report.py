@@ -2,8 +2,8 @@
 """Input-to-photon summary of one interactive run (the feel lane's measure).
 
 Reads the two opt-in traces a run writes:
-  PM_FEEL_TRACE   GPUI windows: {"ui":kind,"input":t,"draw":t,"presented":t}
-  PM_ENGINE_TRACE the viewer:   per frame "input" (event) and "display" (glass)
+  GS_FEEL_TRACE   GPUI windows: {"ui":kind,"input":t,"draw":t,"presented":t}
+  GS_ENGINE_TRACE the viewer:   per frame "input" (event) and "display" (glass)
 Times are host seconds (NSEvent.timestamp / presentedTime clock). Prints, per
 input kind, p50/p95/max input-to-photon in ms and how many exceed one refresh,
 plus each window's paint cost (input to draw start, draw to glass).

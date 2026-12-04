@@ -1,5 +1,5 @@
 import type { Evaluation } from "../../eval/harness";
-import { Fragment } from "powermove-v4";
+import { Fragment } from "gostudio-v4";
 
 export async function evaluate(e: Evaluation) {
   await e.render(

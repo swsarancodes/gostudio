@@ -113,11 +113,11 @@ pub fn start(config: Config, mode: Mode) {
     }
     install_panic_hook();
     let spawned = std::thread::Builder::new()
-        .name("pm-telemetry".into())
+        .name("gs-telemetry".into())
         .spawn(move || Worker::new(config, mode).run(rx));
     if spawned.is_ok() {
         let _ = std::thread::Builder::new()
-            .name("pm-telemetry-hang".into())
+            .name("gs-telemetry-hang".into())
             .spawn(watch_hangs);
     }
 }
@@ -821,7 +821,7 @@ impl Worker {
     }
 }
 
-/// A development check (`PM_TELEMETRY_DEV`) sends only events marked
+/// A development check (`GS_TELEMETRY_DEV`) sends only events marked
 /// internal: the last check before anything leaves.
 fn admissible(internal: bool, record: &Record) -> bool {
     !internal || record.properties.get("is_internal") == Some(&Value::Bool(true))
@@ -901,7 +901,7 @@ fn install_panic_hook() {
                 generation(),
                 written,
             ));
-            if sent && std::thread::current().name() != Some("pm-telemetry") {
+            if sent && std::thread::current().name() != Some("gs-telemetry") {
                 let _ = on_disk.recv_timeout(PANIC_WAIT);
             }
             IN_PANIC.store(false, Relaxed);

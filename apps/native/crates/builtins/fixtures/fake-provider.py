@@ -18,7 +18,7 @@ def emit(value):
 def signed_in():
     if os.path.exists(flag('out')):
         return False
-    return os.environ.get('PM_FAKE_PROVIDER') != 'signed-out' or os.path.exists(flag('in'))
+    return os.environ.get('GS_FAKE_PROVIDER') != 'signed-out' or os.path.exists(flag('in'))
 
 
 def flag(state):
@@ -76,7 +76,7 @@ def work(turn, prompt):
 
 
 def working(turn):
-    step = float(os.environ.get('PM_FAKE_STEP', '1.4'))
+    step = float(os.environ.get('GS_FAKE_STEP', '1.4'))
     n = 0
 
     def item(kind, body):
@@ -117,7 +117,7 @@ def working(turn):
             emit({'method': 'item/completed', 'params': {**turn, 'item': {**it, 'status': 'failed' if entry[3] else 'completed',
                 'aggregatedOutput': entry[2], 'exitCode': entry[3]}}})
         elif kind == 'mcp':
-            it = item('mcpToolCall', {'server': 'powermove', 'tool': entry[1], 'arguments': {}})
+            it = item('mcpToolCall', {'server': 'gostudio', 'tool': entry[1], 'arguments': {}})
             emit({'method': 'item/started', 'params': {**turn, 'item': {**it, 'status': 'inProgress'}}})
             if wait(step):
                 return
@@ -169,7 +169,7 @@ def claude_control(subtype_request):
 
 def claude():
     json.loads(sys.stdin.readline())
-    if os.environ.get('PM_FAKE_PROVIDER') == 'approval':
+    if os.environ.get('GS_FAKE_PROVIDER') == 'approval':
         decision = claude_control({'tool_name': 'Bash', 'tool_use_id': 'tool', 'input': {'command': 'touch outside'}})
         answer = decision['behavior']
     else:
@@ -182,7 +182,7 @@ def claude():
 
 
 def codex():
-    mode = os.environ.get('PM_FAKE_PROVIDER', 'reply')
+    mode = os.environ.get('GS_FAKE_PROVIDER', 'reply')
     turn = {'threadId': 'thread', 'turnId': 'turn'}
     for line in sys.stdin:
         request = json.loads(line)
@@ -221,8 +221,8 @@ def codex():
         elif method == 'turn/start':
             emit({'id': request['id'], 'result': {'turn': {'id': 'turn', 'status': 'inProgress'}}})
             emit({'method': 'turn/started', 'params': {'threadId': 'thread', 'turn': {'id': 'turn'}}})
-            if os.environ.get('PM_FAKE_REQUESTS'):
-                with open(os.environ['PM_FAKE_REQUESTS'], 'a') as record:
+            if os.environ.get('GS_FAKE_REQUESTS'):
+                with open(os.environ['GS_FAKE_REQUESTS'], 'a') as record:
                     record.write(json.dumps({'cwd': os.getcwd(), 'request': request}) + '\n')
             prompt = request['params']['input'][0]['text']
             # Attachment metadata follows the brief; it is not a fixture command.
@@ -242,7 +242,7 @@ def codex():
                     'error': {'message': 'The model is overloaded right now. Please try again in a moment.'}}}})
             elif mode != 'hold' and not last.startswith('Hold:'):
                 if mode == 'slow':
-                    release = os.environ.get('PM_FAKE_CHILD_RELEASE')
+                    release = os.environ.get('GS_FAKE_CHILD_RELEASE')
                     if release and last == 'Child brief':
                         # The test observes the parent's held state before allowing
                         # this child to finish, rather than racing two sleeps.
@@ -250,14 +250,14 @@ def codex():
                         while not os.path.exists(release) and time.monotonic() < deadline:
                             time.sleep(0.005)
                     else:
-                        time.sleep(float(os.environ.get('PM_FAKE_DELAY', '0.4')))
+                        time.sleep(float(os.environ.get('GS_FAKE_DELAY', '0.4')))
                 elif last.startswith('Slow:'):
                     time.sleep(12)
                 if mode == 'reply_with_work':
                     command = {'id': 'cmd', 'type': 'commandExecution', 'command': 'ls -la'}
                     emit({'method': 'item/started', 'params': {**turn, 'item': {**command, 'status': 'inProgress'}}})
                     emit({'method': 'item/completed', 'params': {**turn, 'item': {
-                        **command, 'status': 'completed', 'aggregatedOutput': 'project.pmv', 'exitCode': 0}}})
+                        **command, 'status': 'completed', 'aggregatedOutput': 'project.gsv', 'exitCode': 0}}})
                 text = 'Saw: ' + request['params']['input'][0]['text'].split('\n')[-1]
                 emit({'method': 'item/agentMessage/delta', 'params': {**turn, 'itemId': 'answer', 'delta': text}})
                 emit({'method': 'item/completed', 'params': {**turn, 'item': {'id': 'answer', 'type': 'agentMessage', 'text': text}}})
@@ -266,7 +266,7 @@ def codex():
             # More input during the turn: acknowledged, written down for the
             # test, and answered so the conversation shows it arrived.
             text = request['params']['input'][0]['text']
-            log = os.environ.get('PM_FAKE_LOG')
+            log = os.environ.get('GS_FAKE_LOG')
             if log:
                 with open(log, 'a') as file:
                     file.write('steer ' + text + '\n')
@@ -292,12 +292,12 @@ def codex_exec():
     output = sys.argv[sys.argv.index('--output-last-message') + 1]
     emit({'type': 'thread.started', 'thread_id': 'exec-thread'})
     emit({'type': 'turn.started'})
-    if os.environ.get('PM_FAKE_PROVIDER') == 'hold' or last.startswith('Hold:'):
+    if os.environ.get('GS_FAKE_PROVIDER') == 'hold' or last.startswith('Hold:'):
         sys.stdin.read()
         return
     emit({'type': 'item.started', 'item': {'id': 'cmd', 'type': 'command_execution', 'command': 'ls -la', 'status': 'in_progress'}})
     emit({'type': 'item.completed', 'item': {'id': 'cmd', 'type': 'command_execution', 'command': 'ls -la',
-        'aggregated_output': 'project.pmv', 'exit_code': 0, 'status': 'completed'}})
+        'aggregated_output': 'project.gsv', 'exit_code': 0, 'status': 'completed'}})
     reply = json.dumps({'reply': 'Saw: ' + last})
     emit({'type': 'item.completed', 'item': {'id': 'answer', 'type': 'agent_message', 'text': reply}})
     with open(output, 'w') as file:
@@ -305,8 +305,8 @@ def codex_exec():
     emit({'type': 'turn.completed', 'usage': {'input_tokens': 1, 'output_tokens': 1}})
 
 
-if os.environ.get('PM_FAKE_RECORD') and '--allowedTools' in sys.argv:
-    with open(os.environ['PM_FAKE_RECORD'], 'w') as record:
+if os.environ.get('GS_FAKE_RECORD') and '--allowedTools' in sys.argv:
+    with open(os.environ['GS_FAKE_RECORD'], 'w') as record:
         json.dump(sys.argv, record)
 if sys.argv[1:2] == ['auth']:
     claude_auth(sys.argv[2])

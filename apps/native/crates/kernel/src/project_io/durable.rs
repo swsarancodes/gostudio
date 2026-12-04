@@ -1220,7 +1220,7 @@ mod probe_tests {
     /// rename refuses it, and the probe must not remove it either.
     #[test]
     fn the_probe_never_removes_a_file_it_found_under_its_free_name() {
-        let dir = std::env::temp_dir().join(format!("pm-probe-{}", random_uuid()));
+        let dir = std::env::temp_dir().join(format!("gs-probe-{}", random_uuid()));
         fs::create_dir_all(&dir).unwrap();
         let (a, b, taken) = (dir.join("a"), dir.join("b"), dir.join("taken"));
         fs::write(&a, b"a").unwrap();
@@ -2083,7 +2083,7 @@ impl Host<'_> {
 
 /// The extended attribute a retained version carries in the backups: the
 /// hash it was read with when it was replaced.
-const RETAINED_HASH: &str = "com.powermove.version-sha256";
+const RETAINED_HASH: &str = "io.goml.gostudio.version-sha256";
 
 #[cfg(target_os = "macos")]
 fn set_retained_hash(path: &Path, hash: &str) -> io::Result<()> {
@@ -2137,7 +2137,7 @@ fn retained_hash(_: &Path) -> Option<String> {
 /// until the copy is complete and verified: the private name of the file
 /// it is a copy of, which names the save's transaction. It is what makes an
 /// incomplete file at that name this save's own, not equal first bytes.
-const COPY_OF: &str = "com.powermove.copy-of";
+const COPY_OF: &str = "io.goml.gostudio.copy-of";
 
 #[cfg(target_os = "macos")]
 fn mark_copy(file: &File, source: &Path) -> bool {
@@ -2221,9 +2221,9 @@ fn into_backups(displaced: &Path, copy: &Path, hash: &str) -> Option<PathBuf> {
         return None;
     }
     set_retained_hash(displaced, hash).ok()?;
-    let stamp = name.split_once(".pmv")?.0;
+    let stamp = name.split_once(".gsv")?.0;
     for collision in key.collision + 1..key.collision + 100 {
-        let to = folder.join(format!("{stamp}.pmv-{collision}"));
+        let to = folder.join(format!("{stamp}.gsv-{collision}"));
         match sys::renamex(displaced, &to, sys::RENAME_EXCL) {
             Ok(()) => {
                 // The copy made before the save is the app's own, and the
@@ -2507,7 +2507,7 @@ fn publish_now(
                 // under a name the retention pass never prunes.
                 other => {
                     published.changed.extend(other.ok().map(|(kept, _)| kept));
-                    let _ = fs::rename(&changed, changed.with_extension("changed.pmv"));
+                    let _ = fs::rename(&changed, changed.with_extension("changed.gsv"));
                 }
             }
         }
@@ -2542,11 +2542,11 @@ fn publish_now(
 }
 
 /// Keeps `staged`, the finished new version (hash `hash`), in the folder
-/// `local` on this machine as `<hash>.pmv`, synced, and then drops the
+/// `local` on this machine as `<hash>.gsv`, synced, and then drops the
 /// local copies of earlier saves of the project. Returns where it is.
 fn local_copy(staged: &Path, local: &Path, hash: &str) -> Result<PathBuf, ProjectIoError> {
     fs::create_dir_all(local).map_err(|e| io_err(local, e))?;
-    let kept = local.join(format!("{hash}.pmv"));
+    let kept = local.join(format!("{hash}.gsv"));
     if !kept.is_file() {
         let writing = local.join(format!("{hash}.writing"));
         fs::copy(staged, &writing)
@@ -2567,7 +2567,7 @@ fn local_copy(staged: &Path, local: &Path, hash: &str) -> Result<PathBuf, Projec
 pub(crate) fn forget_local_copies(local: &Path, keep: Option<&Path>) {
     for entry in fs::read_dir(local).into_iter().flatten().flatten() {
         let path = entry.path();
-        if Some(path.as_path()) != keep && path.extension().is_some_and(|e| e == "pmv") {
+        if Some(path.as_path()) != keep && path.extension().is_some_and(|e| e == "gsv") {
             let _ = fs::remove_file(path);
         }
     }
@@ -2652,7 +2652,7 @@ fn stamp_millis(stamp: &[u8]) -> i64 {
 }
 
 /// A name this app gives a backup, the whole name and nothing else:
-/// `^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.pmv(?:-\d+)?$`.
+/// `^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.gsv(?:-\d+)?$`.
 /// Whether `name` is the file name of a version in a project's backups.
 pub(super) fn is_backup_name(name: &str) -> bool {
     !name.contains('/') && backup_key(name).is_some()
@@ -2660,7 +2660,7 @@ pub(super) fn is_backup_name(name: &str) -> bool {
 
 fn backup_key(name: &str) -> Option<BackupKey> {
     let b = name.as_bytes();
-    let shape = b"dddd-dd-ddTdd-dd-dd-dddZ.pmv";
+    let shape = b"dddd-dd-ddTdd-dd-dd-dddZ.gsv";
     if b.len() < shape.len() {
         return None;
     }
@@ -2729,7 +2729,7 @@ pub fn is_recovery_stage(name: &OsStr) -> bool {
     else {
         return false;
     };
-    name.ends_with(".pmv") && is_uuid_v4(tag)
+    name.ends_with(".gsv") && is_uuid_v4(tag)
 }
 
 /// Removes the empty staging files ([`temporary_sibling`]) a save cut short
@@ -3082,7 +3082,7 @@ use held::{Dir, Kind};
 fn backup_dir_err(path: &Path, e: std::io::Error) -> ProjectIoError {
     if e.kind() == std::io::ErrorKind::NotADirectory {
         ProjectIoError::Invalid(format!(
-            "{} is a link or a file, not a backup folder. Powermove keeps backups only in a real folder.",
+            "{} is a link or a file, not a backup folder. goStudio keeps backups only in a real folder.",
             path.display()
         ))
     } else {
@@ -3304,9 +3304,9 @@ pub(crate) fn backup(policy: &BackupPolicy, destination: &Path) -> Result<PathBu
     let mut collision = 0u32;
     loop {
         let name = if collision == 0 {
-            format!("{stamp}.pmv")
+            format!("{stamp}.gsv")
         } else {
-            format!("{stamp}.pmv-{collision}")
+            format!("{stamp}.gsv-{collision}")
         };
         let file = policy.directory.join(&name);
         match dir.copy_new(&source, name.as_ref()) {
@@ -3363,7 +3363,7 @@ fn backup_of_captured(captured: &Path) -> Option<PathBuf> {
 /// Generations earlier builds moved to `archived/` are older than every kept
 /// one and go too, so a project's backups stay bounded. Only regular files
 /// with the exact names the app writes are deleted; recovery copies
-/// (`*.recovery.pmv`) and anything else stay. Linked folders are refused or
+/// (`*.recovery.gsv`) and anything else stay. Linked folders are refused or
 /// skipped, never followed.
 pub(crate) fn retain(
     policy: &BackupPolicy,
@@ -3512,7 +3512,7 @@ mod tests {
         let build = |project: &str, millis: i64| {
             let root = backups.join(project);
             std::fs::create_dir_all(&root).unwrap();
-            let path = root.join(format!("{}.pmv", backup_stamp(millis)));
+            let path = root.join(format!("{}.gsv", backup_stamp(millis)));
             std::fs::write(&path, [0; 16]).unwrap();
             path
         };
@@ -3544,44 +3544,44 @@ mod tests {
             assert_eq!(stamp_millis(backup_stamp(millis).as_bytes()), millis);
         }
         let key = |name: &str| backup_key(name).map(|k| (k.millis, k.collision));
-        assert_eq!(key(&format!("{stamp}.pmv")), Some((1_793_489_885_123, 0)));
-        assert_eq!(key(&format!("{stamp}.pmv-3")), Some((1_793_489_885_123, 3)));
-        assert_eq!(key(&format!("{stamp}.pmv-")), None);
-        assert_eq!(key(&format!("{stamp}.pmv.recovery.pmv")), None);
-        assert_eq!(key("notes.pmv"), None);
+        assert_eq!(key(&format!("{stamp}.gsv")), Some((1_793_489_885_123, 0)));
+        assert_eq!(key(&format!("{stamp}.gsv-3")), Some((1_793_489_885_123, 3)));
+        assert_eq!(key(&format!("{stamp}.gsv-")), None);
+        assert_eq!(key(&format!("{stamp}.gsv.recovery.gsv")), None);
+        assert_eq!(key("notes.gsv"), None);
         // Collisions sort numerically: `-10` is newer than `-9`.
-        assert!(key(&format!("{stamp}.pmv-10")) > key(&format!("{stamp}.pmv-9")));
+        assert!(key(&format!("{stamp}.gsv-10")) > key(&format!("{stamp}.gsv-9")));
     }
 
     #[test]
     fn a_document_place_is_not_a_bundle_a_hidden_folder_or_a_system_folder() {
         for place in [
-            "/Volumes/Work/job/cut.pmv",
-            "/Users/someone/Movies/2026.11 final v1.2/cut.pmv",
-            "/Users/someone/Dropbox/job/cut.pmv",
-            "/private/tmp/job/cut.pmv",
+            "/Volumes/Work/job/cut.gsv",
+            "/Users/someone/Movies/2026.11 final v1.2/cut.gsv",
+            "/Users/someone/Dropbox/job/cut.gsv",
+            "/private/tmp/job/cut.gsv",
         ] {
             assert!(is_document_place(Path::new(place)), "{place}");
         }
         for place in [
-            "/Users/someone/.Trash/cut.pmv",
-            "/Volumes/Work/.Trashes/501/cut.pmv",
-            "/Users/someone/Tools/Thing.app/Contents/Resources/cut.pmv",
-            "/Users/someone/Pictures/Photos Library.photoslibrary/originals/cut.pmv",
-            "/Users/someone/work/.git/cut.pmv",
-            "/Applications/cut.pmv",
-            "/System/Library/cut.pmv",
+            "/Users/someone/.Trash/cut.gsv",
+            "/Volumes/Work/.Trashes/501/cut.gsv",
+            "/Users/someone/Tools/Thing.app/Contents/Resources/cut.gsv",
+            "/Users/someone/Pictures/Photos Library.photoslibrary/originals/cut.gsv",
+            "/Users/someone/work/.git/cut.gsv",
+            "/Applications/cut.gsv",
+            "/System/Library/cut.gsv",
         ] {
             assert!(!is_document_place(Path::new(place)), "{place}");
         }
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
             let library = home.join("Library");
-            assert!(!is_document_place(&library.join("Caches/x/cut.pmv")));
+            assert!(!is_document_place(&library.join("Caches/x/cut.gsv")));
             assert!(is_document_place(
-                &library.join("Mobile Documents/com~apple~CloudDocs/job/cut.pmv")
+                &library.join("Mobile Documents/com~apple~CloudDocs/job/cut.gsv")
             ));
             assert!(is_document_place(
-                &library.join("CloudStorage/Provider-Name/job/cut.pmv")
+                &library.join("CloudStorage/Provider-Name/job/cut.gsv")
             ));
         }
     }

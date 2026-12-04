@@ -80,13 +80,13 @@ impl DocumentSource {
         let mut bytes = vec![];
         std::fs::File::open(path)
             .map_err(|e| format!("Material image: {e}"))?
-            .take(pm_scene3d::import::MAX_BYTES as u64 + 1)
+            .take(gs_scene3d::import::MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
-        if bytes.len() > pm_scene3d::import::MAX_BYTES {
+        if bytes.len() > gs_scene3d::import::MAX_BYTES {
             return Err("Material image exceeds the import byte budget".into());
         }
-        let pixels = pm_scene3d::render::texture_rgba(&bytes).map_err(|e| e.to_string())?;
+        let pixels = gs_scene3d::render::texture_rgba(&bytes).map_err(|e| e.to_string())?;
         cache.retain(|_, pixels| pixels.strong_count() > 0);
         cache.insert(id.into(), Arc::downgrade(&pixels));
         Ok(pixels)
@@ -175,7 +175,7 @@ impl DocumentSource {
                 // matching textureCoordinates(original) in the source runtime.
                 let mut map = gpu.physical_maps[slot];
                 if map.info[0] < 0. {
-                    map = pm_studio3d_engine::scene::GpuTextureMap {
+                    map = gs_studio3d_engine::scene::GpuTextureMap {
                         info: [index, 0., 0., 0.],
                         u: [1., 0., 0., 0.],
                         v: [0., 1., 0., 0.],

@@ -333,7 +333,7 @@ impl SoftwareEncoder {
         })
     }
     /// Decode one exact ordinal into straight RGB code values (no LUT/display
-    /// transform). This is a Linux worker adapter, not pm-render E readback.
+    /// transform). This is a Linux worker adapter, not gs-render E readback.
     pub fn rgba_frame(
         &self,
         path: &Path,

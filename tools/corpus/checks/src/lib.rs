@@ -4,7 +4,7 @@ pub mod media;
 #[cfg(test)]
 mod tests {
     use super::media;
-    use pm_kernel::{Kernel, KernelConfig, LibraryStore, OpenSource};
+    use gs_kernel::{Kernel, KernelConfig, LibraryStore, OpenSource};
     use serde_json::{Value, json};
     use std::fs;
 
@@ -41,7 +41,7 @@ mod tests {
             .to_value()
             .unwrap();
         let published: Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&doc)).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&doc)).unwrap();
         let selected = media::project_assets(&published);
         assert_eq!(selected.as_object().unwrap().len(), 1);
         selected["clip"].clone()

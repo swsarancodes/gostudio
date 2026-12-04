@@ -1,7 +1,7 @@
 //! Semantic state only. Unknown compat/extension fields survive every merge.
 use crate::{Error, Navigation, Point, finite};
-use pm_kernel::state::UiState;
-use pm_model::{Map, Value};
+use gs_kernel::state::UiState;
+use gs_model::{Map, Value};
 
 pub(crate) fn number(value: &Value, key: &str, fallback: f64) -> Result<f64, Error> {
     match value.get(key) {

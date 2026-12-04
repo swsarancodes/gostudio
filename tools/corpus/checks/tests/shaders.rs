@@ -1,9 +1,9 @@
-use pm_corpus_checks::shaders;
-use pm_glsl::FailureStage;
+use gs_corpus_checks::shaders;
+use gs_glsl::FailureStage;
 use std::{fs, path::PathBuf};
 
 fn helper() -> PathBuf {
-    std::env::var_os("POWERMOVE_GLSL_COMPILER").expect("build pm-glsl-compiler and set POWERMOVE_GLSL_COMPILER; this test must use the real helper").into()
+    std::env::var_os("GOSTUDIO_GLSL_COMPILER").expect("build gs-glsl-compiler and set GOSTUDIO_GLSL_COMPILER; this test must use the real helper").into()
 }
 
 #[test]

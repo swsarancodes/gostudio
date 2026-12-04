@@ -1,4 +1,4 @@
-use pm_agents::{Access, ApprovalMode, approvals::Authority, claude, claude_launch::Options};
+use gs_agents::{Access, ApprovalMode, approvals::Authority, claude, claude_launch::Options};
 use serde_json::Value;
 #[test]
 fn native_claude_profiles_preserve_project_arguments_and_confine_editor_tools() {
@@ -43,7 +43,7 @@ fn native_claude_profiles_preserve_project_arguments_and_confine_editor_tools() 
                     "--disallowedTools" => "Bash,Monitor,PowerShell,Read,Glob,Grep,Write,Edit,NotebookEdit,WebSearch,WebFetch".into(),
                     _ => {
                         let mut config: Value = serde_json::from_str(&expected[i]).unwrap();
-                        config["mcpServers"].as_object_mut().unwrap().retain(|name, _| name == "powermove");
+                        config["mcpServers"].as_object_mut().unwrap().retain(|name, _| name == "gostudio");
                         config.to_string()
                     }
                 };

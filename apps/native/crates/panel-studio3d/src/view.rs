@@ -1,49 +1,49 @@
 //! Projections and typed commands for Opus 3d-studio.md. No renderer/UI fallback.
 use crate::{Result, fields, invalid};
-use pm_kernel::{Command, Published, QueryMirror, Scene3dCommand};
-use pm_scene3d::{
+use gs_kernel::{Command, Published, QueryMirror, Scene3dCommand};
+use gs_scene3d::{
     from_model,
     navigation::{Vec3, sub},
     schema::{self, Role},
     to_model,
 };
 use serde_json::{Value, json};
-pub(crate) fn node_str(node: &pm_model::Node) -> Option<&str> {
-    pm_eval::node::string(Some(node))?.as_str()
+pub(crate) fn node_str(node: &gs_model::Node) -> Option<&str> {
+    gs_eval::node::string(Some(node))?.as_str()
 }
-pub(crate) fn node_bool(node: &pm_model::Node) -> Option<bool> {
+pub(crate) fn node_bool(node: &gs_model::Node) -> Option<bool> {
     match node.kind() {
-        pm_model::NodeKind::Bool(value) => Some(*value),
+        gs_model::NodeKind::Bool(value) => Some(*value),
         _ => None,
     }
 }
-pub(crate) fn composition(p: &Published) -> Result<&pm_model::Node> {
+pub(crate) fn composition(p: &Published) -> Result<&gs_model::Node> {
     let root = p.snapshot.root().ok_or_else(|| invalid("No project"))?;
-    pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+    gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
         .ok_or_else(|| invalid("No composition"))
 }
 
 pub(crate) fn layer_by_id<'a>(
-    comp: &'a pm_model::Node,
+    comp: &'a gs_model::Node,
     id: &str,
-) -> Option<(usize, &'a pm_model::Node)> {
-    pm_kernel::model::layers_of(comp)
+) -> Option<(usize, &'a gs_model::Node)> {
+    gs_kernel::model::layers_of(comp)
         .enumerate()
         .find(|(_, layer)| layer.get("id").and_then(node_str) == Some(id))
 }
 
-pub(crate) fn layer_json(layer: &pm_model::Node) -> Result<Value> {
-    let mut fields = pm_scene3d::node_fields(
+pub(crate) fn layer_json(layer: &gs_model::Node) -> Result<Value> {
+    let mut fields = gs_scene3d::node_fields(
         layer,
         &["id", "type", "name", "from", "lock", "p", "locked_intent"],
     );
     if let Some(d) = layer.get("d") {
         fields.insert(
             "d",
-            pm_model::Value::Object(pm_scene3d::node_fields(d, &["definition", "data"])),
+            gs_model::Value::Object(gs_scene3d::node_fields(d, &["definition", "data"])),
         );
     }
-    Ok(from_model(&pm_model::Value::Object(fields))?)
+    Ok(from_model(&gs_model::Value::Object(fields))?)
 }
 
 fn selected(p: &Published) -> Result<Value> {
@@ -54,9 +54,9 @@ fn selected(p: &Published) -> Result<Value> {
         layer_by_id(composition(p)?, id).ok_or_else(|| invalid("Layer disappeared"))?;
     layer_json(layer)
 }
-fn first_camera(comp: &pm_model::Node) -> Option<&pm_model::Node> {
-    pm_kernel::model::layers_of(comp).find(|layer| {
-        pm_scene3d::layer_role(layer) == Some(Role::Camera)
+fn first_camera(comp: &gs_model::Node) -> Option<&gs_model::Node> {
+    gs_kernel::model::layers_of(comp).find(|layer| {
+        gs_scene3d::layer_role(layer) == Some(Role::Camera)
             && layer.get("on").and_then(node_bool) != Some(false)
     })
 }
@@ -81,7 +81,7 @@ pub(crate) fn allow_transform(p: &Published, action: &str) -> Result<()> {
             continue;
         }
         let role =
-            pm_scene3d::layer_role(l).ok_or_else(|| invalid("Not available for this layer."))?;
+            gs_scene3d::layer_role(l).ok_or_else(|| invalid("Not available for this layer."))?;
         let kind = l
             .get("d")
             .and_then(|d| d.get("data")?.get("light")?.get("type"))
@@ -146,14 +146,14 @@ pub fn shots() -> Value {
 fn contains(
     comp: &str,
     target: &str,
-    comps: &pm_model::Node,
+    comps: &gs_model::Node,
     seen: &mut std::collections::HashSet<String>,
 ) -> bool {
     if !seen.insert(comp.into()) {
         return false;
     }
     comps.get(comp).is_some_and(|comp| {
-        pm_kernel::model::layers_of(comp).any(|l| {
+        gs_kernel::model::layers_of(comp).any(|l| {
             l.get("id").and_then(node_str) == Some(target)
                 || [
                     l.get("comp"),
@@ -184,8 +184,8 @@ pub(crate) fn screen_options(p: &Published, target: &str) -> Result<Vec<Value>> 
     Ok(out)
 }
 
-pub(crate) fn named_compositions(comps: &pm_model::Node) -> Vec<(&str, &pm_model::Node)> {
-    let pm_model::NodeKind::Object(comps) = comps.kind() else {
+pub(crate) fn named_compositions(comps: &gs_model::Node) -> Vec<(&str, &gs_model::Node)> {
+    let gs_model::NodeKind::Object(comps) = comps.kind() else {
         return vec![];
     };
     let mut entries: Vec<_> = comps
@@ -288,8 +288,8 @@ pub fn dof_focus_options(
         "detail": "Keeps focus locked to the camera's point of interest."
     })];
     let mut matched: Option<String> = None;
-    for l in pm_kernel::model::layers_of(comp) {
-        if pm_scene3d::layer_role(l) != Some(Role::Object) || environment_node(l).is_some() {
+    for l in gs_kernel::model::layers_of(comp) {
+        if gs_scene3d::layer_role(l) != Some(Role::Object) || environment_node(l).is_some() {
             continue;
         }
         let Some(id) = l.get("id").and_then(node_str) else {
@@ -336,7 +336,7 @@ fn auto_orient(p: &Published, time: f64, l: &Value, id: &str, off: bool) -> Resu
             .sum::<f64>()
             .sqrt();
         let set = |path: &str, v: f64| -> Command {
-            let mut set = pm_kernel::commands::properties::SetProperty::new(
+            let mut set = gs_kernel::commands::properties::SetProperty::new(
                 id,
                 path,
                 to_model(&json!(v)),
@@ -346,7 +346,7 @@ fn auto_orient(p: &Published, time: f64, l: &Value, id: &str, off: bool) -> Resu
             // replaces values the person set by hand.
             set.preserve_hand_edits = false;
             set.mark_intent = true;
-            pm_kernel::PropertyCommand::Set(set).into()
+            gs_kernel::PropertyCommand::Set(set).into()
         };
         if off {
             let r = camera_rotation(sub(target, position));
@@ -382,14 +382,14 @@ fn auto_orient(p: &Published, time: f64, l: &Value, id: &str, off: bool) -> Resu
 pub fn fly_camera(
     p: &Published,
     time: f64,
-    _from: pm_scene3d::navigation::Pose,
-    to: pm_scene3d::navigation::Pose,
+    _from: gs_scene3d::navigation::Pose,
+    to: gs_scene3d::navigation::Pose,
 ) -> Result<(String, Vec<Command>)> {
     const IDENTITY: [f64; 16] = [
         1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
     ];
     let comp = composition(p)?;
-    let resolved = pm_kernel::commands::scene3d::resolve_scene(
+    let resolved = gs_kernel::commands::scene3d::resolve_scene(
         &p.snapshot,
         p.snapshot.open_comp().as_deref(),
         time,
@@ -413,10 +413,10 @@ pub fn fly_camera(
         .as_ref()
         .and_then(|r| r.parent_worlds.get(id).copied())
         .unwrap_or(IDENTITY);
-    let inv_parent = pm_scene3d::geometry::inverse(parent).unwrap_or(IDENTITY);
+    let inv_parent = gs_scene3d::geometry::inverse(parent).unwrap_or(IDENTITY);
     let parent_vec = |w: Vec3| -> Vec3 {
-        let a = pm_scene3d::render::gltf::math::apply(&inv_parent, w);
-        let o = pm_scene3d::render::gltf::math::apply(&inv_parent, [0.; 3]);
+        let a = gs_scene3d::render::gltf::math::apply(&inv_parent, w);
+        let o = gs_scene3d::render::gltf::math::apply(&inv_parent, [0.; 3]);
         sub(a, o)
     };
     let current_world_pos = resolved
@@ -432,14 +432,14 @@ pub fn fly_camera(
                 position[2] + delta[2],
             ]
         }
-        None => pm_scene3d::render::gltf::math::apply(&inv_parent, to.position),
+        None => gs_scene3d::render::gltf::math::apply(&inv_parent, to.position),
     };
     let set = |path: &str, v: f64| -> Command {
         let mut set =
-            pm_kernel::commands::properties::SetProperty::new(id, path, to_model(&json!(v)), time);
+            gs_kernel::commands::properties::SetProperty::new(id, path, to_model(&json!(v)), time);
         set.preserve_hand_edits = false;
         set.mark_intent = true;
-        pm_kernel::PropertyCommand::Set(set).into()
+        gs_kernel::PropertyCommand::Set(set).into()
     };
     let mut commands = vec![];
     for (i, path) in ["position.x", "position.y", "position.z"]
@@ -484,12 +484,12 @@ fn scene(p: &Published, time: f64, args: Value) -> Command {
     }
     .into()
 }
-pub fn active_part(selection: &pm_kernel::Selection) -> Option<(&str, &str)> {
+pub fn active_part(selection: &gs_kernel::Selection) -> Option<(&str, &str)> {
     let [layer] = selection.layers() else {
         return None;
     };
     let (key, owner) = selection.channel()?.strip_prefix("studioPart:")?.split_once(':')?;
-    (owner == layer && pm_scene3d::part_material::valid_part_key(key))
+    (owner == layer && gs_scene3d::part_material::valid_part_key(key))
         .then_some((layer.as_str(), key))
 }
 
@@ -515,7 +515,7 @@ fn part_edits(
     values: &Value,
 ) -> Result<Vec<Command>> {
     let mut out = vec![];
-    if let Some(data) = pm_scene3d::part_material::install_part(record, key, name)? {
+    if let Some(data) = gs_scene3d::part_material::install_part(record, key, name)? {
         out.push(
             Scene3dCommand::SetData {
                 layer_id: layer.into(),
@@ -529,7 +529,7 @@ fn part_edits(
         .ok_or_else(|| invalid("Invalid part transform"))?
     {
         let validated = schema::validate_channel("part", field, value.clone())?;
-        let mut set = pm_kernel::commands::properties::SetProperty::new(
+        let mut set = gs_kernel::commands::properties::SetProperty::new(
             layer,
             format!("pt.{key}.{field}"),
             to_model(&validated["v"]),
@@ -537,7 +537,7 @@ fn part_edits(
         );
         set.preserve_hand_edits = false;
         set.mark_intent = true;
-        out.push(pm_kernel::PropertyCommand::Set(set).into());
+        out.push(gs_kernel::PropertyCommand::Set(set).into());
     }
     Ok(out)
 }
@@ -550,7 +550,7 @@ pub fn part_control(
     name: &str,
     arg: Value,
 ) -> Result<(String, Vec<Command>)> {
-    use pm_scene3d::part_material::{TRANSFORM_FIELDS, reset_part};
+    use gs_scene3d::part_material::{TRANSFORM_FIELDS, reset_part};
     let record = selected(p)?;
     let layer = record["id"]
         .as_str()
@@ -597,11 +597,11 @@ pub fn part_control(
     ))
 }
 
-pub fn select_part(layer: &str, key: Option<&str>) -> Result<pm_kernel::SelectionCall> {
-    if key.is_some_and(|key| !pm_scene3d::part_material::valid_part_key(key)) {
+pub fn select_part(layer: &str, key: Option<&str>) -> Result<gs_kernel::SelectionCall> {
+    if key.is_some_and(|key| !gs_scene3d::part_material::valid_part_key(key)) {
         return Err(invalid("Choose a model part"));
     }
-    Ok(pm_kernel::SelectionCall::Channel(
+    Ok(gs_kernel::SelectionCall::Channel(
         key.map(|key| format!("studioPart:{key}:{layer}")),
     ))
 }
@@ -620,7 +620,7 @@ pub(crate) fn commands(
         let chosen = p.selection.layers().first().cloned();
         let comp = composition(p)?;
         let role_of =
-            |id: &str| layer_by_id(comp, id).and_then(|(_, layer)| pm_scene3d::layer_role(layer));
+            |id: &str| layer_by_id(comp, id).and_then(|(_, layer)| gs_scene3d::layer_role(layer));
         return match key {
             "preset" => {
                 let preset = arg.as_str().ok_or_else(|| invalid("Choose a light preset"))?;
@@ -630,7 +630,7 @@ pub(crate) fn commands(
                 if let Some(target) = target {
                     args["target"] = json!(target);
                 }
-                let name = pm_scene3d::light_tool::preset_placement(preset, [0.; 3], 1., [0., 0., 5.])
+                let name = gs_scene3d::light_tool::preset_placement(preset, [0.; 3], 1., [0., 0., 5.])
                     .map_err(|e| invalid(e.0))?
                     .name;
                 Ok((format!("Add {name}"), vec![scene(p, time, args)]))
@@ -645,7 +645,7 @@ pub(crate) fn commands(
                     vec![scene(
                         p,
                         time,
-                        json!({"operation":"update_light","target":light,"patch":{"p":{"color":pm_scene3d::light_tool::kelvin_hex(kelvin)}}}),
+                        json!({"operation":"update_light","target":light,"patch":{"p":{"color":gs_scene3d::light_tool::kelvin_hex(kelvin)}}}),
                     )],
                 ))
             }
@@ -681,7 +681,7 @@ pub(crate) fn commands(
     if id == "add" {
         let kind = arg.as_str().ok_or_else(|| invalid("Invalid layer kind"))?;
         if kind == "null" {
-            let (label, commands, _) = add_layer(p, time, "null", &pm_kernel::new_id("null"))?;
+            let (label, commands, _) = add_layer(p, time, "null", &gs_kernel::new_id("null"))?;
             return Ok((label, commands));
         }
         let args = match kind {
@@ -728,7 +728,7 @@ pub(crate) fn commands(
     if let Some(control) = id.strip_prefix("part.") {
         if let Some((key, field)) = control.split_once('.')
             && (field == "reset"
-                || pm_scene3d::part_material::TRANSFORM_FIELDS
+                || gs_scene3d::part_material::TRANSFORM_FIELDS
                     .iter()
                     .any(|(property, _)| *property == field))
         {
@@ -755,11 +755,11 @@ pub(crate) fn commands(
             return Err(invalid("Studio field outside range"));
         }
         let mut set =
-            pm_kernel::commands::properties::SetProperty::new(target, path, to_model(&arg), time);
+            gs_kernel::commands::properties::SetProperty::new(target, path, to_model(&arg), time);
         set.mark_intent = true;
         return Ok((
             format!("Change {}", spec.label),
-            vec![pm_kernel::PropertyCommand::Set(set).into()],
+            vec![gs_kernel::PropertyCommand::Set(set).into()],
         ));
     }
     if let Some(path) = id.strip_prefix("key.") {
@@ -774,7 +774,7 @@ pub(crate) fn commands(
         return Ok((
             format!("Keyframe {}", spec.label),
             vec![
-                pm_kernel::KeyframeCommand::Toggle {
+                gs_kernel::KeyframeCommand::Toggle {
                     layer_id: target.into(),
                     channel: path.into(),
                     time,
@@ -847,7 +847,7 @@ pub(crate) fn commands(
             return Ok((
                 format!(
                     "Finish: {}",
-                    pm_scene3d::service::presets()
+                    gs_scene3d::service::presets()
                         .as_array()
                         .unwrap()
                         .iter()
@@ -927,7 +927,7 @@ pub(crate) fn commands(
         (Role::Camera, "dof.enabled") => {
             let on = arg.as_bool().ok_or_else(|| invalid("Expected checkbox"))?;
             let set = |path: &str, v: f64| -> Command {
-                let mut set = pm_kernel::commands::properties::SetProperty::new(
+                let mut set = gs_kernel::commands::properties::SetProperty::new(
                     target,
                     path,
                     to_model(&json!(v)),
@@ -935,7 +935,7 @@ pub(crate) fn commands(
                 );
                 set.preserve_hand_edits = false;
                 set.mark_intent = true;
-                pm_kernel::PropertyCommand::Set(set).into()
+                gs_kernel::PropertyCommand::Set(set).into()
             };
             let has_blur_channel = l["d"]["data"]["camera"]["p"].get("blur").is_some();
             if on {
@@ -952,8 +952,8 @@ pub(crate) fn commands(
                         camera_channels(p, time, &l).unwrap_or(([0., 0., 6.], [0.; 3], [0.; 3]));
                     let mut subject = [0., 0., 0.];
                     if let Ok(comp) = composition(p) {
-                        for item in pm_kernel::model::layers_of(comp) {
-                            if pm_scene3d::layer_role(item) == Some(Role::Object)
+                        for item in gs_kernel::model::layers_of(comp) {
+                            if gs_scene3d::layer_role(item) == Some(Role::Object)
                                 && environment_node(item).is_none()
                                 && let Some(oid) = item.get("id").and_then(node_str)
                                 && let Ok(op) = object_position(p, time, oid)
@@ -1008,7 +1008,7 @@ pub(crate) fn commands(
             } else {
                 return Err(invalid("Invalid focus target"));
             };
-            let mut set = pm_kernel::commands::properties::SetProperty::new(
+            let mut set = gs_kernel::commands::properties::SetProperty::new(
                 target,
                 "camera.focusDistance",
                 to_model(&json!((dist * 1000.).round() / 1000.)),
@@ -1016,7 +1016,7 @@ pub(crate) fn commands(
             );
             set.preserve_hand_edits = false;
             set.mark_intent = true;
-            return Ok(("Focus Distance".into(), vec![pm_kernel::PropertyCommand::Set(set).into()]));
+            return Ok(("Focus Distance".into(), vec![gs_kernel::PropertyCommand::Set(set).into()]));
         }
         (Role::Camera, "dof.irisShape") => {
             let blades = match &arg {
@@ -1026,7 +1026,7 @@ pub(crate) fn commands(
             }
             .filter(|v| [0., 5., 6., 7., 8.].contains(v))
             .ok_or_else(|| invalid("Invalid Bokeh Shape"))?;
-            let mut set = pm_kernel::commands::properties::SetProperty::new(
+            let mut set = gs_kernel::commands::properties::SetProperty::new(
                 target,
                 "camera.irisShape",
                 to_model(&json!(blades)),
@@ -1034,7 +1034,7 @@ pub(crate) fn commands(
             );
             set.preserve_hand_edits = false;
             set.mark_intent = true;
-            return Ok(("Bokeh Shape".into(), vec![pm_kernel::PropertyCommand::Set(set).into()]));
+            return Ok(("Bokeh Shape".into(), vec![gs_kernel::PropertyCommand::Set(set).into()]));
         }
         (Role::Camera, "samples") => {
             if ![16, 64, 256, 1024].iter().any(|n| arg == *n)
@@ -1361,20 +1361,20 @@ fn scene_commands(
 /// unit envelope older imports were fitted into: enough to frame a studio
 /// set without loading the file.
 struct RetainedBounds;
-impl pm_scene3d::geometry::AssetGeometry for RetainedBounds {
+impl gs_scene3d::geometry::AssetGeometry for RetainedBounds {
     fn bounds(
         &self,
         _id: &str,
         record: &Value,
         _time: f64,
-    ) -> pm_scene3d::Result<pm_scene3d::navigation::Bounds> {
+    ) -> gs_scene3d::Result<gs_scene3d::navigation::Bounds> {
         if record["native3dBounds"]["version"] == 1
             && let Some(v) = record["native3dBounds"]["bounds"]
                 .as_array()
                 .filter(|a| a.len() == 6)
                 .and_then(|a| a.iter().map(Value::as_f64).collect::<Option<Vec<f64>>>())
         {
-            let b = pm_scene3d::navigation::Bounds {
+            let b = gs_scene3d::navigation::Bounds {
                 min: [v[0], v[1], v[2]],
                 max: [v[3], v[4], v[5]],
             };
@@ -1382,25 +1382,25 @@ impl pm_scene3d::geometry::AssetGeometry for RetainedBounds {
                 return Ok(b);
             }
         }
-        Ok(pm_scene3d::navigation::Bounds {
+        Ok(gs_scene3d::navigation::Bounds {
             min: [-1.; 3],
             max: [1.; 3],
         })
     }
 }
-pub(crate) fn setup_layers(comp: &pm_model::Node) -> Result<Vec<Value>> {
-    pm_kernel::model::layers_of(comp)
+pub(crate) fn setup_layers(comp: &gs_model::Node) -> Result<Vec<Value>> {
+    gs_kernel::model::layers_of(comp)
         .map(|layer| {
             let text = |key| layer.get(key).and_then(node_str);
             let mut row = json!({"id":text("id"),"name":text("name"),"type":text("type")});
-            if let Some(role) = pm_scene3d::layer_role(layer) {
+            if let Some(role) = gs_scene3d::layer_role(layer) {
                 row["d"]["definition"] = json!(role.definition());
             }
             if let Some(object) = layer.get("d").and_then(|d| d.get("data")?.get("object")) {
                 let mut info = json!({});
                 for kind in ["world", "fog", "terrain", "scatter"] {
                     if let Some(data) = object.get(kind)
-                        && matches!(data.kind(), pm_model::NodeKind::Object(_))
+                        && matches!(data.kind(), gs_model::NodeKind::Object(_))
                     {
                         info[kind] = if kind == "world" {
                             from_model(&data.to_value())?
@@ -1475,7 +1475,7 @@ pub fn set_up_studio(p: &Published, time: f64) -> Result<(String, Vec<Command>)>
                 .filter_map(|l| l["id"].as_str().map(str::to_owned)),
         )
         .collect();
-    let geometry = pm_kernel::commands::scene3d::prepare_geometry(
+    let geometry = gs_kernel::commands::scene3d::prepare_geometry(
         &p.snapshot,
         p.snapshot.open_comp(),
         &to_model(&args),
@@ -1504,7 +1504,7 @@ pub fn set_up_studio(p: &Published, time: f64) -> Result<(String, Vec<Command>)>
             .into()]
         .into_iter()
         .chain((!starter.is_empty()).then(|| {
-            pm_kernel::LayerCommand::Delete {
+            gs_kernel::LayerCommand::Delete {
                 layer_ids: starter,
             }
             .into()
@@ -1512,16 +1512,16 @@ pub fn set_up_studio(p: &Published, time: f64) -> Result<(String, Vec<Command>)>
         .collect(),
     ))
 }
-fn environment_node(layer: &pm_model::Node) -> Option<&'static str> {
+fn environment_node(layer: &gs_model::Node) -> Option<&'static str> {
     environment_of_object(layer.get("d")?.get("data")?.get("object")?)
 }
-fn environment_of_object(object: &pm_model::Node) -> Option<&'static str> {
+fn environment_of_object(object: &gs_model::Node) -> Option<&'static str> {
     ["world", "fog", "terrain", "scatter"]
         .into_iter()
         .find(|k| {
             matches!(
-                object.get(*k).map(pm_model::Node::kind),
-                Some(pm_model::NodeKind::Object(_))
+                object.get(*k).map(gs_model::Node::kind),
+                Some(gs_model::NodeKind::Object(_))
             )
         })
 }
@@ -1536,17 +1536,17 @@ pub fn scene_summary(p: &Published) -> Result<Option<Value>> {
     let mut lights = 0;
     let mut world = None;
     let mut terrain = false;
-    for layer in pm_kernel::model::layers_of(comp) {
+    for layer in gs_kernel::model::layers_of(comp) {
         let Some(content) = layer.get("d") else {
             continue;
         };
-        let role = pm_scene3d::role_from_content(content);
+        let role = gs_scene3d::role_from_content(content);
         has_role |= role.is_some();
         lights += usize::from(role == Some(Role::Light));
         let object = content.get("data").and_then(|data| data.get("object"));
         let current_world = object
             .and_then(|object| object.get("world"))
-            .filter(|w| matches!(w.kind(), pm_model::NodeKind::Object(_)));
+            .filter(|w| matches!(w.kind(), gs_model::NodeKind::Object(_)));
         world = world.or(current_world);
         let environment = object.and_then(environment_of_object);
         models += usize::from(role == Some(Role::Object) && environment.is_none());
@@ -1559,7 +1559,7 @@ pub fn scene_summary(p: &Published) -> Result<Option<Value>> {
     if let Some(quality) = comp.get("studioQuality") {
         policy["studioQuality"] = from_model(&quality.to_value())?;
     }
-    let quality = pm_scene3d::quality::get(&policy)?;
+    let quality = gs_scene3d::quality::get(&policy)?;
     let sky = world.map_or("none", |w| match w.get("mode").and_then(node_str) {
         Some("sky") => w.get("preset").and_then(node_str).unwrap_or("clear-noon"),
         Some(mode) => mode,
@@ -1673,7 +1673,7 @@ pub fn add_layer(
     // A light preset placed for the selected model (else the first) and the
     // shot: the same `light_preset` operation agents use headless.
     if let Some(preset) = kind.strip_prefix("preset:") {
-        let name = pm_scene3d::light_tool::preset_placement(preset, [0.; 3], 1., [0., 0., 5.])
+        let name = gs_scene3d::light_tool::preset_placement(preset, [0.; 3], 1., [0., 0., 5.])
             .map_err(|e| invalid(e.0))?
             .name;
         let chosen = p
@@ -1698,7 +1698,7 @@ pub fn add_layer(
         .ok_or_else(|| invalid("Unknown 3D layer"))?
         .1;
     if kind == "null" {
-        let mut properties = pm_model::Map::new();
+        let mut properties = gs_model::Map::new();
         for key in [
             "position.x",
             "position.y",
@@ -1707,17 +1707,17 @@ pub fn add_layer(
             "anchor.y",
             "anchor.z",
         ] {
-            properties.insert(key, pm_model::Value::Number(0.0));
+            properties.insert(key, gs_model::Value::Number(0.0));
         }
-        let mut content = pm_model::Map::new();
-        content.insert("studio3d", pm_model::Value::Bool(true));
-        let fps = pm_eval::node::number(comp.get("fps"))
+        let mut content = gs_model::Map::new();
+        content.insert("studio3d", gs_model::Value::Bool(true));
+        let fps = gs_eval::node::number(comp.get("fps"))
             .filter(|f| f.is_finite() && *f > 0.)
             .unwrap_or(30.);
-        let dur = pm_eval::node::number(comp.get("dur")).unwrap_or(5.);
+        let dur = gs_eval::node::number(comp.get("dur")).unwrap_or(5.);
         let from = (time * fps).round() / fps;
         let duration = (dur - from).max(1.);
-        let add = pm_kernel::commands::layers::AddLayer {
+        let add = gs_kernel::commands::layers::AddLayer {
             id: id.into(),
             layer_type: "null".into(),
             comp: None,
@@ -1737,9 +1737,9 @@ pub fn add_layer(
             track: None,
             time,
         };
-        let set_3d = pm_kernel::LayerCommand::Set {
+        let set_3d = gs_kernel::LayerCommand::Set {
             layer_id: id.into(),
-            patch: pm_kernel::commands::layers::LayerPatch {
+            patch: gs_kernel::commands::layers::LayerPatch {
                 three_d: Some(true),
                 time,
                 ..Default::default()
@@ -1747,7 +1747,7 @@ pub fn add_layer(
         };
         return Ok((
             format!("Add {label}"),
-            vec![pm_kernel::LayerCommand::Add(Box::new(add)).into(), set_3d.into()],
+            vec![gs_kernel::LayerCommand::Add(Box::new(add)).into(), set_3d.into()],
             id.into(),
         ));
     }
@@ -1812,9 +1812,9 @@ pub fn export_quality(comp: &Value, choice: Option<&str>) -> Option<(Value, Stri
     if !layers.iter().any(|l| schema::role(l).is_some()) {
         return None;
     }
-    let saved = pm_scene3d::quality::get(comp).ok()?;
+    let saved = gs_scene3d::quality::get(comp).ok()?;
     let policy = match choice {
-        Some(name) if name != "composition" => pm_scene3d::quality::preset(name).ok()?,
+        Some(name) if name != "composition" => gs_scene3d::quality::preset(name).ok()?,
         _ => saved,
     };
     let name = policy["preset"].as_str().unwrap_or("custom");
@@ -1909,7 +1909,7 @@ const FIRST_SHAPE: f64 = 0.37;
 /// [`FIRST_SHAPE`] of the frame's height seen by the default camera (no
 /// camera layer: at (3, 2, 6), aimed at the origin, 45° vertical view).
 fn first_shape_scale(kind: &str) -> Option<f64> {
-    let shape = pm_geom3d::primitives::Primitive::from_parameters(kind, &Default::default())?;
+    let shape = gs_geom3d::primitives::Primitive::from_parameters(kind, &Default::default())?;
     let positions = shape.geometry().positions;
     let eye = [0., 0., 6.];
     let len = |a: [f64; 3]| (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
@@ -2066,9 +2066,9 @@ pub fn add_models(
 pub fn scatter_options(p: &Published, scatter: &str, key: &str) -> Result<Vec<Value>> {
     let comp = composition(p)?;
     let mut out = vec![];
-    for l in pm_kernel::model::layers_of(comp) {
+    for l in gs_kernel::model::layers_of(comp) {
         let id = l.get("id").and_then(node_str);
-        if pm_scene3d::layer_role(l) != Some(Role::Object) || id == Some(scatter) {
+        if gs_scene3d::layer_role(l) != Some(Role::Object) || id == Some(scatter) {
             continue;
         }
         let env = environment_node(l);
@@ -2120,11 +2120,11 @@ mod model_part_tests {
 
     #[test]
     fn an_active_part_belongs_to_its_layer() {
-        let pm_kernel::SelectionCall::Channel(channel) = select_part("chair", Some("0_1")).unwrap()
+        let gs_kernel::SelectionCall::Channel(channel) = select_part("chair", Some("0_1")).unwrap()
         else {
             panic!("part selection channel");
         };
-        let selection = |layer: &str| pm_kernel::Selection::from_parts(
+        let selection = |layer: &str| gs_kernel::Selection::from_parts(
             vec![layer.into()], vec![], channel.clone(),
         );
         assert_eq!(active_part(&selection("chair")), Some(("chair", "0_1")));
@@ -2134,7 +2134,7 @@ mod model_part_tests {
 
     #[test]
     fn a_part_command_can_be_keyframed_and_undone() {
-        use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
+        use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
         let project = "part-test";
@@ -2151,19 +2151,19 @@ mod model_part_tests {
         transact(vec![scene(&read(), 0., json!({
             "operation":"add_object","id":"chair","object":{"source":{"assetId":"asset"}}
         }))]);
-        call(pm_kernel::SelectionCall::Layers { ids:vec!["chair".into()], add:false }.into());
+        call(gs_kernel::SelectionCall::Layers { ids:vec!["chair".into()], add:false }.into());
 
         let mut edits = part_commands(&read(), 0., "chair", "0_1", "Seat", &json!({"x":2})).unwrap();
-        edits.push(pm_kernel::KeyframeCommand::Toggle {
+        edits.push(gs_kernel::KeyframeCommand::Toggle {
             layer_id: "chair".into(), channel: "pt.0_1.x".into(), time: 0.,
-            key_id: pm_kernel::new_id("kf"), value: None,
+            key_id: gs_kernel::new_id("kf"), value: None,
         }.into());
         transact(edits);
         transact(commands(&read(), 1., "3d.part.0_1.x", json!(6)).unwrap().1);
 
         let x = |time| {
             let p = read();
-            let scene = pm_kernel::commands::scene3d::resolve_scene(
+            let scene = gs_kernel::commands::scene3d::resolve_scene(
                 &p.snapshot, p.snapshot.open_comp().as_deref(), time,
             ).unwrap();
             scene.scene["objects"].as_array().unwrap().iter()
@@ -2173,14 +2173,14 @@ mod model_part_tests {
         assert_eq!(x(0.), 2.);
         assert_eq!(x(0.5), 4.);
         assert_eq!(x(1.), 6.);
-        call(pm_kernel::HistoryCall::Undo.into());
+        call(gs_kernel::HistoryCall::Undo.into());
         assert_eq!(x(1.), 2.);
     }
 
     #[test]
     fn fly_camera_lands_on_exact_pose_despite_stale_from_and_rotation_offset() {
-        use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
-        use pm_scene3d::navigation::Pose;
+        use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Reply, Request, WriteBody};
+        use gs_scene3d::navigation::Pose;
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
         let project = "fly-camera-exact";
@@ -2227,14 +2227,14 @@ mod model_part_tests {
         )]);
         // Introduce a non-zero rotation.y (like real user projects) on a two-node
         // camera, plus pass a completely stale `from` pose to `fly_camera`.
-        let mut set_ry = pm_kernel::commands::properties::SetProperty::new(
+        let mut set_ry = gs_kernel::commands::properties::SetProperty::new(
             "cam",
             "rotation.y",
             to_model(&json!(0.375)),
             0.,
         );
         set_ry.preserve_hand_edits = false;
-        transact(vec![pm_kernel::PropertyCommand::Set(set_ry).into()]);
+        transact(vec![gs_kernel::PropertyCommand::Set(set_ry).into()]);
 
         let stale_from = Pose {
             position: [99., -42., 18.],
@@ -2254,7 +2254,7 @@ mod model_part_tests {
         transact(cmds);
 
         let p = read();
-        let resolved = pm_kernel::commands::scene3d::resolve_scene(
+        let resolved = gs_kernel::commands::scene3d::resolve_scene(
             &p.snapshot,
             p.snapshot.open_comp().as_deref(),
             0.,

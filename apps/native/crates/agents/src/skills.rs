@@ -1,7 +1,7 @@
 //! Editing skills: editorial taste (how tight a pause, which take survives,
 //! how far a punch-in goes) as short Markdown guides the person can edit.
 //!
-//! One library feeds every agent: Aero's `skill` tool, `pm.skills` in scripts
+//! One library feeds every agent: goStudio Agent's `skill` tool, `gs.skills` in scripts
 //! (Claude Code, Codex and MCP agents), the composer's `/` menu and a pinned
 //! `/name` request. The app ships the stock guides inside the binary; a guide
 //! of the same name in the profile's `Skills/<name>/SKILL.md` wins, and any
@@ -175,7 +175,7 @@ pub fn learn_in(profile: &Path, name: &str, preference: &str) -> io::Result<Path
     }
     let current = find_in(Some(profile), name).ok_or_else(|| {
         invalid(format!(
-            "No skill named \"{name}\". pm.skills.list() names them all."
+            "No skill named \"{name}\". gs.skills.list() names them all."
         ))
     })?;
     let mut text = current.text.trim_end().to_owned();
@@ -220,7 +220,7 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("pm-skills-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-skills-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

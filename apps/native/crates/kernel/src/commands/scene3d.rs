@@ -11,8 +11,8 @@ use super::{
 use crate::error::CommandError;
 #[path="scene3d_import.rs"]
 mod import_placement;
-use pm_model::Value;
-use pm_scene3d::{
+use gs_model::Value;
+use gs_scene3d::{
     operations::{Action, Plan},
     schema,
 };
@@ -42,7 +42,7 @@ pub enum Scene3dCommand {
         comp: Option<String>,
         asset_id: String,
         layer_id: String,
-        receipt: std::sync::Arc<pm_scene3d::import::archive::Receipt>,
+        receipt: std::sync::Arc<gs_scene3d::import::archive::Receipt>,
         time: f64,
         setup_studio: bool,
     },
@@ -50,7 +50,7 @@ pub enum Scene3dCommand {
     /// document edit or Undo entry. The host resolves the archive on a worker.
     BindImport {
         asset_id: String,
-        receipt: std::sync::Arc<pm_scene3d::import::archive::Receipt>,
+        receipt: std::sync::Arc<gs_scene3d::import::archive::Receipt>,
     },
     /// A geometry preflight tied to an immutable snapshot, prepared on a worker.
     ApplyPrepared {
@@ -59,7 +59,7 @@ pub enum Scene3dCommand {
         selection: Vec<String>,
         time: f64,
         autokey: bool,
-        geometry: pm_scene3d::geometry::EvaluatedGeometry,
+        geometry: gs_scene3d::geometry::EvaluatedGeometry,
     },
 }
 fn invalid(e: impl std::fmt::Display) -> CommandError {
@@ -82,7 +82,7 @@ impl Scene3dCommand {
                 let mut expected=import_metadata(asset_id,receipt);
                 if current.get("native3dBounds").is_none(){expected.as_object_mut().unwrap().remove("native3dBounds");}
                 if current.get("native3dMaterials").is_none(){expected.as_object_mut().unwrap().remove("native3dMaterials");}
-                if current != pm_scene3d::to_model(&expected) {
+                if current != gs_scene3d::to_model(&expected) {
                     return Err(invalid("3D import source changed; recover again"));
                 }
                 Ok(())
@@ -105,13 +105,13 @@ impl Scene3dCommand {
             ),
             Self::SetData { layer_id, data } => set_data(cx, layer_id, data.clone()),
             Self::Edit { layer_id, ops } => {
-                let raw = pm_scene3d::from_model(ops).map_err(invalid)?;
+                let raw = gs_scene3d::from_model(ops).map_err(invalid)?;
                 let list = raw.as_array().cloned().unwrap_or_else(|| vec![raw]);
                 for mut args in list {
                     if args.get("target").is_none() && args.get("id").is_none() {
                         args["target"] = serde_target(layer_id);
                     }
-                    apply(cx, None, &pm_scene3d::to_model(&args), &[], 0., false, None)?;
+                    apply(cx, None, &gs_scene3d::to_model(&args), &[], 0., false, None)?;
                 }
                 Ok(())
             }
@@ -159,7 +159,7 @@ fn guard(cx: &Cx<'_>, id: &str, path: &str) -> Result<(), CommandError> {
 fn set_data(cx: &mut Cx<'_>, id: &str, data: Value) -> Result<(), CommandError> {
     guard(cx, id, "3d")?;
     let (loc, mut l) = cx.layer(id)?;
-    let json = pm_scene3d::from_model(&l).map_err(invalid)?;
+    let json = gs_scene3d::from_model(&l).map_err(invalid)?;
     let role =
         schema::role(&json).ok_or_else(|| invalid("Choose a model, light or camera layer"))?;
     // Whole-content replacement may not overwrite any preserved content channel.
@@ -189,23 +189,23 @@ fn set_data(cx: &mut Cx<'_>, id: &str, data: Value) -> Result<(), CommandError> 
     {
         return Err(invalid("Preserved hand-edited 3D content"));
     }
-    let checked = schema::layer_data(role, pm_scene3d::from_model(&data).map_err(invalid)?)
+    let checked = schema::layer_data(role, gs_scene3d::from_model(&data).map_err(invalid)?)
         .map_err(invalid)?;
     values::obj(
         values::obj(&mut l)
             .get_mut("d")
             .ok_or_else(|| invalid("Missing content"))?,
     )
-    .insert("data", pm_scene3d::to_model(&checked));
+    .insert("data", gs_scene3d::to_model(&checked));
     cx.put_layer(&loc, l)
 }
 // The JSON planners need layer identities and ancestry for targeting and
 // live-source validation. Keep ordinary artwork payloads on the document.
 fn planning_composition(
-    comp: &pm_model::Node,
+    comp: &gs_model::Node,
     include_controls: bool,
 ) -> Result<serde_json::Value, CommandError> {
-    use pm_scene3d::node_fields;
+    use gs_scene3d::node_fields;
     let mut fields = node_fields(comp, &["id", "w", "h", "fps", "dur", "studioQuality"]);
     let layers = composition_layers(comp)?;
     let layers = layers
@@ -218,7 +218,7 @@ fn planning_composition(
                 ],
             );
             if let Some(d) = layer.get("d") {
-                let role = pm_scene3d::layer_role(layer);
+                let role = gs_scene3d::layer_role(layer);
                 let mut data = node_fields(d, &["definition"]);
                 if include_controls {
                     if role.is_some() {
@@ -254,11 +254,11 @@ fn planning_composition(
         })
         .collect();
     fields.insert("layers", Value::Array(layers));
-    pm_scene3d::from_model(&Value::Object(fields)).map_err(invalid)
+    gs_scene3d::from_model(&Value::Object(fields)).map_err(invalid)
 }
 
-fn composition_layers(comp: &pm_model::Node) -> Result<&[pm_model::Node], CommandError> {
-    pm_eval::node::array(comp.get("layers")).ok_or_else(|| invalid("No composition layers"))
+fn composition_layers(comp: &gs_model::Node) -> Result<&[gs_model::Node], CommandError> {
+    gs_eval::node::array(comp.get("layers")).ok_or_else(|| invalid("No composition layers"))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -269,29 +269,29 @@ fn apply(
     selection: &[String],
     time: f64,
     autokey: bool,
-    geometry: Option<&pm_scene3d::geometry::EvaluatedGeometry>,
+    geometry: Option<&gs_scene3d::geometry::EvaluatedGeometry>,
 ) -> Result<(), CommandError> {
     if !time.is_finite() {
         return Err(invalid("Invalid 3D time"));
     }
     let composition = cx.comp_node(comp)?;
     let mut json = planning_composition(composition, true)?;
-    let mut args = pm_scene3d::from_model(args).map_err(invalid)?;
+    let mut args = gs_scene3d::from_model(args).map_err(invalid)?;
     if args["operation"] == "add_camera"
         && args.get("camera").is_none()
         && args.get("patch").is_none()
-        && pm_eval::space3d::uses_default_25d_camera(crate::model::layers_of(composition))
+        && gs_eval::space3d::uses_default_25d_camera(crate::model::layers_of(composition))
         && !crate::model::layers_of(composition).any(|layer| {
-            pm_eval::parenting::Role3d::of(layer) == Some(pm_eval::parenting::Role3d::Camera)
+            gs_eval::parenting::Role3d::of(layer) == Some(gs_eval::parenting::Role3d::Camera)
         })
     {
         let width = json["w"].as_f64().unwrap_or(1920.);
         let height = json["h"].as_f64().unwrap_or(1080.);
-        let camera = pm_eval::space3d::default_camera_25d(width, height);
+        let camera = gs_eval::space3d::default_camera_25d(width, height);
         args["camera"] =
             serde_json::json!({"p":{"z":camera.position[2],"fov":camera.fov.clamp(1., 150.)}});
     }
-    if pm_scene3d::geometry::needs_geometry(&args) {
+    if gs_scene3d::geometry::needs_geometry(&args) {
         let geometry = geometry
             .ok_or_else(|| invalid("Prepare evaluated 3D geometry on a worker before editing"))?;
         if geometry.source != *cx.root()
@@ -305,7 +305,7 @@ fn apply(
     }
     json["_scene3dTime"] = serde_json::json!(time);
     let Plan { mut actions, .. } =
-        pm_scene3d::operations::plan(&json, &args, selection, &mut new_id).map_err(invalid)?;
+        gs_scene3d::operations::plan(&json, &args, selection, &mut new_id).map_err(invalid)?;
     // Content structural updates precede channel writes so a material-map edit
     // cannot restore the previous material channels later in the same plan.
     actions.sort_by_key(|a| {
@@ -322,7 +322,7 @@ fn apply(
                 let (loc, mut layer)=cx.layer_mut_checked(&id)?;
                 let before=layer.clone();
                 let content=values::obj(&mut layer).get_mut("d").ok_or_else(||invalid("Missing layer content"))?;
-                values::obj(content).insert("extrusion",pm_scene3d::to_model(&data));
+                values::obj(content).insert("extrusion",gs_scene3d::to_model(&data));
                 if cx.origin().is_generated() {
                     for (name,path) in all(&before) {
                         if properties::locked_intent(&before,&name) && channels::get(&before,&path)!=channels::get(&layer,&path) {
@@ -334,10 +334,10 @@ fn apply(
                 if enable_three_d { LayerCommand::Set {layer_id:id,patch:LayerPatch{three_d:Some(true),..Default::default()}}.plan(cx)?; }
             }
             Action::RenderQuality { quality } => {
-                let quality = pm_scene3d::quality::validate(quality).map_err(invalid)?;
+                let quality = gs_scene3d::quality::validate(quality).map_err(invalid)?;
                 let mut path = cx.comp_path(comp);
                 path.push("studioQuality".into());
-                cx.set(path, pm_scene3d::to_model(&quality))?;
+                cx.set(path, gs_scene3d::to_model(&quality))?;
             }
             Action::StagedData { id, data } => {
                 guard(cx, &id, "3d")?;
@@ -348,7 +348,7 @@ fn apply(
                         .get_mut("d")
                         .ok_or_else(|| invalid("Missing 3D content"))?,
                 )
-                .insert("data", pm_scene3d::to_model(&data));
+                .insert("data", gs_scene3d::to_model(&data));
                 if cx.origin().is_generated() {
                     for (name, path) in all(&before) {
                         if properties::locked_intent(&before, &name)
@@ -389,22 +389,22 @@ fn apply(
                         return Err(invalid("Parent is in another composition"));
                     }
                 }
-                let layer = pm_scene3d::service::new_layer(
+                let layer = gs_scene3d::service::new_layer(
                     &json, &id, &name, role, data, properties, visible, parent, time,
                 )
                 .map_err(invalid)?;
-                let mut layer = pm_scene3d::to_model(&layer);
+                let mut layer = gs_scene3d::to_model(&layer);
                 normalize_key_ids(&mut layer);
                 cx.insert_layer(comp, 0, layer)?;
             }
-            Action::Data { id, data } => set_data(cx, &id, pm_scene3d::to_model(&data))?,
+            Action::Data { id, data } => set_data(cx, &id, gs_scene3d::to_model(&data))?,
             Action::Channel { id, path, value } => {
                 guard(cx, &id, &path)?;
                 if value.is_object() {
                     let (loc, mut layer) = cx.layer_mut_checked(&id)?;
                     let p = channels::materialize(&mut layer, &path)
                         .ok_or_else(|| invalid(format!("Unknown 3D channel: {path}")))?;
-                    let mut value = pm_scene3d::to_model(&value);
+                    let mut value = gs_scene3d::to_model(&value);
                     if let Some(expr) = value
                         .get("expr")
                         .and_then(Value::as_str)
@@ -417,7 +417,7 @@ fn apply(
                     normalize_key_ids(&mut layer);
                     cx.put_layer(&loc, layer)?;
                 } else {
-                    let mut p = SetProperty::new(&id, &path, pm_scene3d::to_model(&value), time);
+                    let mut p = SetProperty::new(&id, &path, gs_scene3d::to_model(&value), time);
                     if autokey {
                         p.mode = KeyMode::Keyframe;
                     }
@@ -474,16 +474,16 @@ fn apply(
     // near+far pair may be temporarily invalid during the scratch sequence.
     let current = cx.comp_node(comp)?;
     for layer in crate::model::layers_of(current).filter(|layer| is_scene3d_layer(layer)) {
-        let keys: &[_] = if pm_scene3d::layer_role(layer).is_some() {
+        let keys: &[_] = if gs_scene3d::layer_role(layer).is_some() {
             &["type", "p"]
         } else {
             &["type"]
         };
-        let mut fields = pm_scene3d::node_fields(layer, keys);
+        let mut fields = gs_scene3d::node_fields(layer, keys);
         if let Some(d) = layer.get("d") {
             fields.insert(
                 "d",
-                Value::Object(pm_scene3d::node_fields(
+                Value::Object(gs_scene3d::node_fields(
                     d,
                     &["definition", "data", "extrusion"],
                 )),
@@ -491,7 +491,7 @@ fn apply(
         }
         validate_layer(&Value::Object(fields))?;
     }
-    pm_scene3d::contract::validate_composition(&planning_composition(current, true)?)
+    gs_scene3d::contract::validate_composition(&planning_composition(current, true)?)
         .map_err(invalid)?;
     Ok(())
 }
@@ -523,7 +523,7 @@ pub(crate) fn path(layer: &Value, channel: &str) -> Option<Vec<Step>> {
     let parts:Vec<_>=channel.split('.').collect();
     let extrusion=match parts.as_slice() {
         ["geo",field]=>Some(vec![key("d"),key("extrusion"),key("p"),key(field)]),
-        ["ms",surface,field] if pm_scene3d::extrusion::SURFACES.contains(surface)=>Some(vec![key("d"),key("extrusion"),key("surfaces"),key(surface),key("properties"),key(field)]),
+        ["ms",surface,field] if gs_scene3d::extrusion::SURFACES.contains(surface)=>Some(vec![key("d"),key("extrusion"),key("surfaces"),key(surface),key("properties"),key(field)]),
         _=>None,
     };
     if let Some(path)=extrusion {return channels::get(layer,&path).is_some().then_some(path);}
@@ -541,7 +541,7 @@ pub(crate) fn path(layer: &Value, channel: &str) -> Option<Vec<Step>> {
     ];
     let known = if def == schema::OBJECT || def == schema::LIGHT && prefix == "world" {
         match parts.as_slice() {
-            [kind, field] if pm_scene3d::contract::GROUPS.contains(kind) => {
+            [kind, field] if gs_scene3d::contract::GROUPS.contains(kind) => {
                 extra.extend([key(kind), key("p"), key(field)]);
                 true
             }
@@ -602,8 +602,8 @@ pub(crate) fn path(layer: &Value, channel: &str) -> Option<Vec<Step>> {
 }
 pub(crate) fn all(layer: &Value) -> Vec<(String, Vec<Step>)> {
     let mut out = vec![];
-    if layer.get("d").and_then(|d|d.get("extrusion")).is_some() && let Ok(json)=pm_scene3d::from_model(layer) {
-        for (name,_) in pm_scene3d::extrusion::channels(&json) {
+    if layer.get("d").and_then(|d|d.get("extrusion")).is_some() && let Ok(json)=gs_scene3d::from_model(layer) {
+        for (name,_) in gs_scene3d::extrusion::channels(&json) {
             if let Some(p)=path(layer,&name){out.push((name,p));}
         }
     }
@@ -640,9 +640,9 @@ pub(crate) fn all(layer: &Value) -> Vec<(String, Vec<Step>)> {
                 "object"
             },
         )
-    }) && let Ok(object) = pm_scene3d::from_model(object)
+    }) && let Ok(object) = gs_scene3d::from_model(object)
     {
-        for (name, _) in pm_scene3d::contract::channels(&object) {
+        for (name, _) in gs_scene3d::contract::channels(&object) {
             if let Some(p) = path(layer, &name) {
                 out.push((name, p));
             }
@@ -653,9 +653,9 @@ pub(crate) fn all(layer: &Value) -> Vec<(String, Vec<Step>)> {
 /// Whether [`validate_layer`] has anything to check on a stored layer: only
 /// 3D object, light and camera layers do. Read on the tree, so a transaction's
 /// validation never copies the other layers of a large composition.
-pub(crate) fn is_scene3d_layer(layer: &pm_model::Node) -> bool {
+pub(crate) fn is_scene3d_layer(layer: &gs_model::Node) -> bool {
     layer.get("d").and_then(|d| d.get("extrusion")).is_some()
-        || pm_scene3d::layer_role(layer).is_some()
+        || gs_scene3d::layer_role(layer).is_some()
 }
 
 pub(crate) fn validate_layer(layer: &Value) -> Result<(), CommandError> {
@@ -666,7 +666,7 @@ pub(crate) fn validate_layer(layer: &Value) -> Result<(), CommandError> {
         ) {
             return Err(invalid("Only text and shape layers support extrusion"));
         }
-        pm_scene3d::extrusion::parse(&pm_scene3d::from_model(data).map_err(invalid)?)
+        gs_scene3d::extrusion::parse(&gs_scene3d::from_model(data).map_err(invalid)?)
             .map_err(invalid)?;
     }
     let definition = layer
@@ -679,7 +679,7 @@ pub(crate) fn validate_layer(layer: &Value) -> Result<(), CommandError> {
     ) {
         return Ok(());
     }
-    let j = pm_scene3d::from_model(layer).map_err(invalid)?;
+    let j = gs_scene3d::from_model(layer).map_err(invalid)?;
     if let Some(role) = schema::role(&j) {
         schema::layer_data(role, j["d"]["data"].clone()).map_err(invalid)?;
         for (alias, path) in schema::TRANSFORMS {
@@ -706,9 +706,9 @@ pub(crate) fn validate_layer(layer: &Value) -> Result<(), CommandError> {
 /// Load-time upgrade, preserving the entire original layer in the document.
 /// Unrecognized data stays present with a diagnostic; it is never replaced by
 /// blank geometry or a capability claim.
-fn upgrade_project(document: &pm_model::Document) -> pm_model::Document {
-    fn projection(comp: &pm_model::Node) -> Option<pm_model::Map> {
-        let layers = pm_eval::node::array(comp.get("layers"))?;
+fn upgrade_project(document: &gs_model::Document) -> gs_model::Document {
+    fn projection(comp: &gs_model::Node) -> Option<gs_model::Map> {
+        let layers = gs_eval::node::array(comp.get("layers"))?;
         if !layers.iter().any(old_3d_layer) {
             return None;
         }
@@ -728,11 +728,11 @@ fn upgrade_project(document: &pm_model::Document) -> pm_model::Document {
                     layer.to_value()
                 } else {
                     // The migration reads ordinary IDs to avoid collisions.
-                    Value::Object(pm_scene3d::node_fields(layer, &["id"]))
+                    Value::Object(gs_scene3d::node_fields(layer, &["id"]))
                 }
             })
             .collect();
-        let mut fields = pm_scene3d::node_fields(comp, &["fps", "dur", "w", "h"]);
+        let mut fields = gs_scene3d::node_fields(comp, &["fps", "dur", "w", "h"]);
         fields.insert("layers", Value::Array(layers));
         Some(fields)
     }
@@ -740,8 +740,8 @@ fn upgrade_project(document: &pm_model::Document) -> pm_model::Document {
         return document.clone();
     };
     let mut fields = projection(root).unwrap_or_default();
-    if let Some(pm_model::NodeKind::Object(comps)) = root.get("comps").map(pm_model::Node::kind) {
-        let comps: pm_model::Map = comps
+    if let Some(gs_model::NodeKind::Object(comps)) = root.get("comps").map(gs_model::Node::kind) {
+        let comps: gs_model::Map = comps
             .iter()
             .filter_map(|(id, comp)| Some((id.clone(), Value::Object(projection(comp)?))))
             .collect();
@@ -759,19 +759,19 @@ fn upgrade_project(document: &pm_model::Document) -> pm_model::Document {
         );
     }
     let projected = Value::Object(fields);
-    let mut json = match pm_scene3d::from_model(&projected) {
+    let mut json = match gs_scene3d::from_model(&projected) {
         Ok(json) => json,
         Err(error) => return retain_unrepresentable_3d(document, &error.to_string()),
     };
     let mut sampler = LegacySampler {
         queries: crate::queries::QueryContext::new(document),
     };
-    if pm_scene3d::migration::upgrade_project_with(&mut json, &mut sampler).is_err() {
+    if gs_scene3d::migration::upgrade_project_with(&mut json, &mut sampler).is_err() {
         return document.clone();
     }
-    let before = pm_model::Node::from_value(projected, 0);
-    let after = pm_model::Node::from_value(pm_scene3d::to_model(&json), 0);
-    let ops = pm_model::ops::diff_node_ops(Some(&before), Some(&after));
+    let before = gs_model::Node::from_value(projected, 0);
+    let after = gs_model::Node::from_value(gs_scene3d::to_model(&json), 0);
+    let ops = gs_model::ops::diff_node_ops(Some(&before), Some(&after));
     if ops.is_empty() {
         return document.clone();
     }
@@ -779,12 +779,12 @@ fn upgrade_project(document: &pm_model::Document) -> pm_model::Document {
     if upgraded.apply_ops(&ops).is_err() {
         return document.clone();
     }
-    pm_model::Document::reconciled_node(document, upgraded.root().cloned(), document.revision())
+    gs_model::Document::reconciled_node(document, upgraded.root().cloned(), document.revision())
 }
 // Keep the load-time diagnostic for any string the migration's JSON bridge
 // cannot read. The scan borrows the existing strings and never copies paths.
-fn has_unpaired_utf16(node: &pm_model::Node) -> bool {
-    use pm_model::NodeKind;
+fn has_unpaired_utf16(node: &gs_model::Node) -> bool {
+    use gs_model::NodeKind;
     match node.kind() {
         NodeKind::String(s) => s.as_str().is_none(),
         NodeKind::Array(items) => items.iter().any(has_unpaired_utf16),
@@ -796,13 +796,13 @@ fn has_unpaired_utf16(node: &pm_model::Node) -> bool {
 }
 
 fn retain_unrepresentable_3d(
-    document: &pm_model::Document,
+    document: &gs_model::Document,
     diagnostic: &str,
-) -> pm_model::Document {
-    use pm_model::patch::{Patch, PathPart};
+) -> gs_model::Document {
+    use gs_model::patch::{Patch, PathPart};
 
     fn mark_layers(
-        comp: &pm_model::Node,
+        comp: &gs_model::Node,
         prefix: &[PathPart],
         diagnostic: &str,
         patches: &mut Vec<Patch>,
@@ -819,14 +819,14 @@ fn retain_unrepresentable_3d(
                 Patch::set(path, value)
             };
             if layer.get("native3dArchive").is_none() {
-                let mut archive = pm_model::Map::new();
+                let mut archive = gs_model::Map::new();
                 archive.insert("version", Value::Number(1.));
                 archive.insert("source", layer.to_value());
                 patches.push(set(&["native3dArchive"], Value::Object(archive)));
             }
             patches.push(set(
                 &["d", "definition"],
-                Value::from("powermove.3d.unupgraded"),
+                Value::from("gostudio.3d.unupgraded"),
             ));
             patches.push(set(&["native3dUpgradeDiagnostic"], Value::from(diagnostic)));
             patches.push(set(
@@ -841,7 +841,7 @@ fn retain_unrepresentable_3d(
     };
     let mut patches = Vec::new();
     mark_layers(&root, &[], diagnostic, &mut patches);
-    if let Some(pm_model::NodeKind::Object(comps)) = root.get("comps").map(pm_model::Node::kind) {
+    if let Some(gs_model::NodeKind::Object(comps)) = root.get("comps").map(gs_model::Node::kind) {
         for (id, comp) in comps.iter() {
             mark_layers(
                 comp,
@@ -854,26 +854,26 @@ fn retain_unrepresentable_3d(
     if root.apply_patches(&patches, document.revision()).is_err() {
         return document.clone();
     }
-    pm_model::Document::reconciled_node(document, Some(root), document.revision())
+    gs_model::Document::reconciled_node(document, Some(root), document.revision())
 }
 struct LegacySampler {
     queries: crate::queries::QueryContext,
 }
-impl pm_scene3d::migration::LegacySampler for LegacySampler {
+impl gs_scene3d::migration::LegacySampler for LegacySampler {
     fn sample(
         &mut self,
         id: &str,
         key: &str,
         prop: &serde_json::Value,
         time: f64,
-    ) -> pm_scene3d::Result<serde_json::Value> {
+    ) -> gs_scene3d::Result<serde_json::Value> {
         let root = self
             .queries
             .document()
             .root()
-            .ok_or_else(|| pm_scene3d::Error("No migration document".into()))?;
+            .ok_or_else(|| gs_scene3d::Error("No migration document".into()))?;
         let loc = crate::model::find_layer(root, id)
-            .ok_or_else(|| pm_scene3d::Error("Migration layer not found".into()))?;
+            .ok_or_else(|| gs_scene3d::Error("Migration layer not found".into()))?;
         let comp = loc
             .comp_id
             .or_else(|| crate::model::open_comp_id(root))
@@ -886,15 +886,15 @@ impl pm_scene3d::migration::LegacySampler for LegacySampler {
         let request = serde_json::json!({"op":"evP","comp":comp,"open":comp,"layer":loc.index,"key":key,"prop":prop,"t":time});
         let value = self
             .queries
-            .query(&pm_scene3d::to_model(&request))
-            .map_err(|e| pm_scene3d::Error(e.to_string()))?;
-        pm_scene3d::from_model(&value)
+            .query(&gs_scene3d::to_model(&request))
+            .map_err(|e| gs_scene3d::Error(e.to_string()))?;
+        gs_scene3d::from_model(&value)
     }
 }
 
 /// Whether the document or its history holds old 3D objects, read in place
 /// (a large project is not copied out just to learn it has none).
-pub(crate) fn needs_upgrade(document: &pm_model::Document, history: &crate::History) -> bool {
+pub(crate) fn needs_upgrade(document: &gs_model::Document, history: &crate::History) -> bool {
     fn value(v: &Value) -> bool {
         match v {
             Value::Object(m) => {
@@ -910,18 +910,18 @@ pub(crate) fn needs_upgrade(document: &pm_model::Document, history: &crate::Hist
     document.root().is_some_and(|root| {
         let has_old_layers = |comp| crate::model::layers_of(comp).any(old_3d_layer);
         has_old_layers(root)
-            || matches!(root.get("comps").map(pm_model::Node::kind),
-                Some(pm_model::NodeKind::Object(comps)) if comps.iter().any(|(_, comp)| has_old_layers(comp)))
+            || matches!(root.get("comps").map(gs_model::Node::kind),
+                Some(gs_model::NodeKind::Object(comps)) if comps.iter().any(|(_, comp)| has_old_layers(comp)))
     })
         || history
             .records()
             .iter()
             .filter(|r| r.forward.may_have_old_3d() || r.inverse.may_have_old_3d())
             .flat_map(|r| r.forward.iter().chain(r.inverse.iter()))
-            .any(|op| matches!(op, pm_model::Op::Leaf(p) if p.value.as_ref().is_some_and(value)))
+            .any(|op| matches!(op, gs_model::Op::Leaf(p) if p.value.as_ref().is_some_and(value)))
 }
 
-fn old_3d_layer(layer: &pm_model::Node) -> bool {
+fn old_3d_layer(layer: &gs_model::Node) -> bool {
     layer
         .get("d")
         .and_then(|d| d.get("definition"))
@@ -932,7 +932,7 @@ fn old_3d_layer(layer: &pm_model::Node) -> bool {
 fn is_old_3d(definition: &str) -> bool {
     matches!(
         definition,
-        schema::SCENE | schema::OBJECT | schema::LIGHT | schema::CAMERA | "powermove.3d.obj-model"
+        schema::SCENE | schema::OBJECT | schema::LIGHT | schema::CAMERA | "gostudio.3d.obj-model"
     )
 }
 
@@ -940,14 +940,14 @@ fn is_old_3d(definition: &str) -> bool {
 /// deterministic migration IDs make before/after diffs preserve Undo and Redo.
 /// Migrated undo is kept in the bounded history store, never in scene metadata.
 pub(crate) fn upgrade_document_history(
-    document: pm_model::Document,
+    document: gs_model::Document,
     history: crate::History,
-) -> (pm_model::Document, crate::History) {
+) -> (gs_model::Document, crate::History) {
     if !needs_upgrade(&document, &history) {
         return (document, history);
     }
     let upgraded = upgrade_project(&document);
-    if pm_eval::node::number(
+    if gs_eval::node::number(
         document
             .root()
             .and_then(|root| root.get("native3dHistoryVersion")),
@@ -986,8 +986,8 @@ pub(crate) fn upgrade_document_history(
             }
             let after = upgrade_project(&original);
             needed |= after.root() != original.root();
-            let forward = pm_model::ops::diff_node_ops(before.root(), after.root());
-            let inverse = pm_model::ops::diff_node_ops(after.root(), before.root());
+            let forward = gs_model::ops::diff_node_ops(before.root(), after.root());
+            let inverse = gs_model::ops::diff_node_ops(after.root(), before.root());
             next.push(
                 record.label.clone(),
                 record.origin,
@@ -1009,14 +1009,14 @@ pub(crate) fn upgrade_document_history(
     }
     let mut root = upgraded.root().cloned().expect("checked");
     let revision = upgraded.revision();
-    let mut patches = vec![pm_model::patch::Patch::set(
+    let mut patches = vec![gs_model::patch::Patch::set(
         vec!["native3dHistoryVersion".into()],
         Value::Number(1.),
     )];
     let history = match run {
         Ok(next) => next,
         Err(reason) => {
-            patches.push(pm_model::patch::Patch::set(
+            patches.push(gs_model::patch::Patch::set(
                 vec!["native3dHistoryIssue".into()],
                 Value::from(reason),
             ));
@@ -1026,7 +1026,7 @@ pub(crate) fn upgrade_document_history(
     root.apply_patches(&patches, revision)
         .expect("project metadata");
     (
-        pm_model::Document::reconciled_node(&upgraded, Some(root), revision),
+        gs_model::Document::reconciled_node(&upgraded, Some(root), revision),
         history,
     )
 }
@@ -1039,15 +1039,15 @@ pub fn prepare_geometry(
     args: &Value,
     selection: &[String],
     time: f64,
-    assets: &dyn pm_scene3d::geometry::AssetGeometry,
-) -> Result<pm_scene3d::geometry::EvaluatedGeometry, CommandError> {
+    assets: &dyn gs_scene3d::geometry::AssetGeometry,
+) -> Result<gs_scene3d::geometry::EvaluatedGeometry, CommandError> {
     let root = snapshot.root().ok_or_else(|| invalid("No project"))?;
     let resolved_comp = comp.clone().or_else(|| snapshot.open_comp());
     let comp_node = crate::model::comp_node(root, resolved_comp.as_deref())
         .ok_or_else(|| invalid("No composition"))?;
     let json = planning_composition(comp_node, false)?;
-    let args = pm_scene3d::from_model(args).map_err(invalid)?;
-    let ids = pm_scene3d::geometry::required_ids(&json, &args, selection).map_err(invalid)?;
+    let args = gs_scene3d::from_model(args).map_err(invalid)?;
+    let ids = gs_scene3d::geometry::required_ids(&json, &args, selection).map_err(invalid)?;
     let mut queries = crate::queries::QueryContext::new(&snapshot.document);
     let comp_id = comp
         .clone()
@@ -1067,7 +1067,7 @@ pub fn prepare_geometry(
         let layer =
             crate::model::layer_at(root, &loc).ok_or_else(|| invalid("3D layer not found"))?;
         let request = |op: &str| {
-            pm_scene3d::to_model(
+            gs_scene3d::to_model(
                 &serde_json::json!({"op":op,"comp":comp_id,"open":comp_id,"layer":loc.index,"t":time}),
             )
         };
@@ -1077,37 +1077,37 @@ pub fn prepare_geometry(
         let source = layer
             .get("d")
             .and_then(|d| d.get("data")?.get("object")?.get("source"));
-        let source = pm_scene3d::from_model(&source.map_or(Value::Null, pm_model::Node::to_value))
+        let source = gs_scene3d::from_model(&source.map_or(Value::Null, gs_model::Node::to_value))
             .map_err(invalid)?;
         if let Some(asset) = source["assetId"].as_str()
             && records.get(asset).is_none()
             && let Some(record) = root.get("assets").and_then(|assets| assets.get(asset))
         {
-            records[asset] = pm_scene3d::from_model(&record.to_value()).map_err(invalid)?;
+            records[asset] = gs_scene3d::from_model(&record.to_value()).map_err(invalid)?;
         }
-        let local = pm_scene3d::geometry::local_bounds(
+        let local = gs_scene3d::geometry::local_bounds(
             &source,
             assets,
             &records,
-            time - pm_eval::node::number(layer.get("from")).unwrap_or(0.),
+            time - gs_eval::node::number(layer.get("from")).unwrap_or(0.),
         )
         .map_err(invalid)?;
-        let world = pm_scene3d::geometry::matrix(
-            &pm_scene3d::from_model(&queries.query(&request("world3D")).map_err(invalid)?)
+        let world = gs_scene3d::geometry::matrix(
+            &gs_scene3d::from_model(&queries.query(&request("world3D")).map_err(invalid)?)
                 .map_err(invalid)?,
         )
         .map_err(invalid)?;
-        let parent = pm_scene3d::geometry::matrix(
-            &pm_scene3d::from_model(&queries.query(&request("parent3D")).map_err(invalid)?)
+        let parent = gs_scene3d::geometry::matrix(
+            &gs_scene3d::from_model(&queries.query(&request("parent3D")).map_err(invalid)?)
                 .map_err(invalid)?,
         )
         .map_err(invalid)?;
-        bounds[&id] = pm_scene3d::geometry::bounds_json(
-            pm_scene3d::geometry::transform(local, world).map_err(invalid)?,
+        bounds[&id] = gs_scene3d::geometry::bounds_json(
+            gs_scene3d::geometry::transform(local, world).map_err(invalid)?,
         );
-        parents[&id] = serde_json::json!(pm_scene3d::geometry::inverse(parent).map_err(invalid)?);
+        parents[&id] = serde_json::json!(gs_scene3d::geometry::inverse(parent).map_err(invalid)?);
     }
-    Ok(pm_scene3d::geometry::EvaluatedGeometry {
+    Ok(gs_scene3d::geometry::EvaluatedGeometry {
         source: root.clone(),
         comp,
         time,
@@ -1121,7 +1121,7 @@ fn import(
     comp: Option<&str>,
     asset_id: &str,
     layer_id: &str,
-    receipt: &pm_scene3d::import::archive::Receipt,
+    receipt: &gs_scene3d::import::archive::Receipt,
     time: f64,
     setup_studio: bool,
 ) -> Result<(), CommandError> {
@@ -1130,21 +1130,21 @@ fn import(
     }
     let empty = crate::model::layers_of(cx.comp_node(comp)?).all(|l| {
         !matches!(
-            pm_scene3d::layer_role(l),
+            gs_scene3d::layer_role(l),
             Some(schema::Role::Light | schema::Role::Camera)
         )
     });
     let metadata = import_metadata(asset_id, receipt);
     super::MediaCommand::AddAsset {
         asset_id: asset_id.into(),
-        asset: pm_scene3d::to_model(&metadata),
+        asset: gs_scene3d::to_model(&metadata),
     }
     .plan(cx)?;
     let args = serde_json::json!({"operation":"add_object","id":layer_id,"name":receipt.primary().name(),"object":{"source":{"assetId":asset_id},"useSourceMaterials":!receipt.primary().name().to_ascii_lowercase().ends_with(".obj")}});
     apply(
         cx,
         comp,
-        &pm_scene3d::to_model(&args),
+        &gs_scene3d::to_model(&args),
         &[],
         time,
         false,
@@ -1158,12 +1158,12 @@ fn import(
             let snapshot = crate::Snapshot {
                 doc_id: 0,
                 revision: 0,
-                document: std::sync::Arc::new(pm_model::Document::from_root(
+                document: std::sync::Arc::new(gs_model::Document::from_root(
                     Some(cx.root().clone()),
                     0,
                 )),
             };
-            let args = pm_scene3d::to_model(&operation);
+            let args = gs_scene3d::to_model(&operation);
             let geometry = prepare_geometry(
                 &snapshot,
                 comp.map(str::to_owned),
@@ -1177,7 +1177,7 @@ fn import(
     }
     Ok(())
 }
-fn original_ids(id: &str, receipt: &pm_scene3d::import::archive::Receipt) -> Vec<String> {
+fn original_ids(id: &str, receipt: &gs_scene3d::import::archive::Receipt) -> Vec<String> {
     let mut by_hash = std::collections::HashMap::from([(receipt.primary().hash(), id.to_string())]);
     receipt
         .originals()
@@ -1191,10 +1191,10 @@ fn original_ids(id: &str, receipt: &pm_scene3d::import::archive::Receipt) -> Vec
         })
         .collect()
 }
-fn import_metadata(id: &str, receipt: &pm_scene3d::import::archive::Receipt) -> serde_json::Value {
+fn import_metadata(id: &str, receipt: &gs_scene3d::import::archive::Receipt) -> serde_json::Value {
     let b = receipt.primary();
     let sources=receipt.originals().iter().zip(original_ids(id,receipt)).map(|(b,source_id)|serde_json::json!({"id":source_id,"name":b.name(),"mime":b.mime(),"size":b.length(),"sha256":b.hash()})).collect::<Vec<_>>();
-    serde_json::json!({"id":id,"name":b.name(),"kind":"model","format":b.name().rsplit('.').next().unwrap_or(""),"size":b.length(),"persisted":true,"revision":b.hash(),"native3dSources":sources,"native3dBounds":{"version":1,"bounds":pm_scene3d::geometry::bounds_json(receipt.bounds())},"native3dMaterials":pm_scene3d::import::material_slots_json(&receipt.model())})
+    serde_json::json!({"id":id,"name":b.name(),"kind":"model","format":b.name().rsplit('.').next().unwrap_or(""),"size":b.length(),"persisted":true,"revision":b.hash(),"native3dSources":sources,"native3dBounds":{"version":1,"bounds":gs_scene3d::geometry::bounds_json(receipt.bounds())},"native3dMaterials":gs_scene3d::import::material_slots_json(&receipt.model())})
 }
 pub(crate) fn import_media(command: &crate::Command) -> Vec<crate::project_io::MediaEntry> {
     let (asset_id, receipt) = match command {
@@ -1206,7 +1206,7 @@ pub(crate) fn import_media(command: &crate::Command) -> Vec<crate::project_io::M
         ) => (asset_id, receipt),
         _ => return vec![],
     };
-    let make = |id: String, b: &pm_scene3d::import::archive::Blob| crate::project_io::MediaEntry {
+    let make = |id: String, b: &gs_scene3d::import::archive::Blob| crate::project_io::MediaEntry {
         id: id.as_str().into(),
         media_type: b.mime().into(),
         revision: b.hash().into(),
@@ -1255,10 +1255,10 @@ pub(crate) fn collect_original_assets(value: &Value, ids: &mut std::collections:
 /// [`collect_original_assets`] over the document's own nodes: the same ids,
 /// without first copying the whole project into a value.
 pub(crate) fn collect_original_assets_in(
-    node: &pm_model::Node,
+    node: &gs_model::Node,
     ids: &mut std::collections::HashSet<String>,
 ) {
-    use pm_model::NodeKind;
+    use gs_model::NodeKind;
     match node.kind() {
         NodeKind::Object(map) => {
             if let Some(NodeKind::Array(sources)) = node.get("native3dSources").map(|n| n.kind()) {
@@ -1286,7 +1286,7 @@ pub(crate) fn collect_original_assets_in(
 #[cfg(test)]
 #[test]
 fn the_node_walk_finds_the_same_originals_as_the_value_walk() {
-    let value = pm_model::json::parse(
+    let value = gs_model::json::parse(
         r#"{"layers":[{"id":"a","native3dSources":[{"id":"o1"},{"id":2},{"x":1}]}],
             "comps":{"c":{"layers":[{"d":{"native3dSources":[{"id":"o2"}]}},
             {"native3dSources":{"id":"not-an-array"}}]}},"assets":{"o3":{}}}"#,
@@ -1294,7 +1294,7 @@ fn the_node_walk_finds_the_same_originals_as_the_value_walk() {
     .unwrap();
     let (mut a, mut b) = (Default::default(), Default::default());
     collect_original_assets(&value, &mut a);
-    collect_original_assets_in(&pm_model::Node::from_value(value, 1), &mut b);
+    collect_original_assets_in(&gs_model::Node::from_value(value, 1), &mut b);
     assert_eq!(a, b);
     assert_eq!(a.len(), 2);
 }
@@ -1312,8 +1312,8 @@ pub(crate) fn make_known_layer(
     id: &str,
     name: Option<&str>,
     comp: (f64, f64, f64),
-    content: &pm_model::Map,
-    properties: &pm_model::Map,
+    content: &gs_model::Map,
+    properties: &gs_model::Map,
 ) -> Option<Result<Value, CommandError>> {
     let role = match content.get("definition").and_then(Value::as_str) {
         Some(schema::OBJECT) => schema::Role::Object,
@@ -1330,7 +1330,7 @@ pub(crate) fn make_known_layer(
             return Err(invalid("Unsupported 3D definition version"));
         }
         let data = match content.get("data") {
-            Some(d) => pm_scene3d::from_model(d).map_err(invalid)?,
+            Some(d) => gs_scene3d::from_model(d).map_err(invalid)?,
             None => match role {
                 schema::Role::Object => {
                     serde_json::json!({"object":{"source":{"primitive":"box"}}})
@@ -1339,8 +1339,8 @@ pub(crate) fn make_known_layer(
                 schema::Role::Camera => serde_json::json!({"camera":{}}),
             },
         };
-        let props = pm_scene3d::from_model(&Value::Object(properties.clone())).map_err(invalid)?;
-        let mut layer = pm_scene3d::service::new_layer(
+        let props = gs_scene3d::from_model(&Value::Object(properties.clone())).map_err(invalid)?;
+        let mut layer = gs_scene3d::service::new_layer(
             &serde_json::json!({"w":comp.0,"h":comp.1,"dur":comp.2}),
             id,
             name.unwrap_or(match role {
@@ -1365,7 +1365,7 @@ pub(crate) fn make_known_layer(
                 layer["d"][k] = serde_json::json!(n);
             }
         }
-        let mut layer = pm_scene3d::to_model(&layer);
+        let mut layer = gs_scene3d::to_model(&layer);
         normalize_key_ids(&mut layer);
         Ok(layer)
     })())
@@ -1373,7 +1373,7 @@ pub(crate) fn make_known_layer(
 pub(crate) fn set_known_content(
     cx: &mut Cx<'_>,
     id: &str,
-    patch: &pm_model::Map,
+    patch: &gs_model::Map,
 ) -> Result<(), CommandError> {
     for (k, _) in patch.iter() {
         if !matches!(k.as_str(), Some("data" | "w" | "h" | "parameters")) {
@@ -1459,7 +1459,7 @@ pub fn resolve_scene(
     snapshot: &crate::Snapshot,
     comp: Option<&str>,
     time: f64,
-) -> Result<pm_scene3d::service::ResolvedScene, CommandError> {
+) -> Result<gs_scene3d::service::ResolvedScene, CommandError> {
     resolve_scene_with_camera(snapshot, comp, time, None)
 }
 /// A transient viewer camera selection; authored data and history are untouched.
@@ -1468,10 +1468,10 @@ pub fn resolve_scene_with_camera(
     comp: Option<&str>,
     time: f64,
     camera: Option<&str>,
-) -> Result<pm_scene3d::service::ResolvedScene, CommandError> {
+) -> Result<gs_scene3d::service::ResolvedScene, CommandError> {
     struct Evaluator<'a, 'scope, 'd> {
-        document: &'d pm_model::Document,
-        scope: Option<&'a mut pm_eval::Scope<'scope, 'd>>,
+        document: &'d gs_model::Document,
+        scope: Option<&'a mut gs_eval::Scope<'scope, 'd>>,
         queries: Option<crate::queries::QueryContext>,
         comp: &'a str,
         camera: Option<&'a str>,
@@ -1482,14 +1482,14 @@ pub fn resolve_scene_with_camera(
             &mut self,
             layer: &serde_json::Value,
             read: impl FnOnce(
-                &mut pm_eval::Scope<'_, 'd>,
-                &'d pm_model::Node,
-            ) -> pm_eval::js_sem::JsResult<T>,
-        ) -> Option<pm_scene3d::Result<T>> {
+                &mut gs_eval::Scope<'_, 'd>,
+                &'d gs_model::Node,
+            ) -> gs_eval::js_sem::JsResult<T>,
+        ) -> Option<gs_scene3d::Result<T>> {
             let index = *self.layer_indices.get(layer["id"].as_str()?)?;
             let scope = self.scope.as_deref_mut()?;
             let node = scope.layers().get(index)?;
-            Some(read(scope, node).map_err(|e| pm_scene3d::Error(e.message)))
+            Some(read(scope, node).map_err(|e| gs_scene3d::Error(e.message)))
         }
 
         fn query(
@@ -1498,11 +1498,11 @@ pub fn resolve_scene_with_camera(
             l: &serde_json::Value,
             t: f64,
             extra: serde_json::Value,
-        ) -> pm_scene3d::Result<serde_json::Value> {
+        ) -> gs_scene3d::Result<serde_json::Value> {
             let i = self
                 .layer_indices
                 .get(l["id"].as_str().unwrap_or_default())
-                .ok_or_else(|| pm_scene3d::Error("3D layer moved".into()))?;
+                .ok_or_else(|| gs_scene3d::Error("3D layer moved".into()))?;
             let mut request =
                 serde_json::json!({"op":op,"comp":self.comp,"open":self.comp,"layer":i,"t":t});
             for (k, v) in extra.as_object().unwrap() {
@@ -1511,19 +1511,19 @@ pub fn resolve_scene_with_camera(
             let value = self
                 .queries
                 .get_or_insert_with(|| crate::queries::QueryContext::new(self.document))
-                .query(&pm_scene3d::to_model(&request))
-                .map_err(|e| pm_scene3d::Error(e.to_string()))?;
-            pm_scene3d::from_model(&value)
+                .query(&gs_scene3d::to_model(&request))
+                .map_err(|e| gs_scene3d::Error(e.to_string()))?;
+            gs_scene3d::from_model(&value)
         }
     }
-    impl pm_scene3d::service::Evaluator for Evaluator<'_, '_, '_> {
+    impl gs_scene3d::service::Evaluator for Evaluator<'_, '_, '_> {
         fn value(
             &mut self,
             l: &serde_json::Value,
             path: &str,
             c: &serde_json::Value,
             t: f64,
-        ) -> pm_scene3d::Result<serde_json::Value> {
+        ) -> gs_scene3d::Result<serde_json::Value> {
             // QueryContext has no channel overrides. Mirror evP's constant case
             // without a WASM/JSON round trip for every default material/control.
             // Animated, expressed and malformed channels retain the evaluator.
@@ -1537,15 +1537,15 @@ pub fn resolve_scene_with_camera(
             }
             self.query("evP", l, t, serde_json::json!({"key":path,"prop":c}))
         }
-        fn active(&mut self, l: &serde_json::Value, t: f64) -> pm_scene3d::Result<bool> {
+        fn active(&mut self, l: &serde_json::Value, t: f64) -> gs_scene3d::Result<bool> {
             if let Some(camera) = &self.camera
-                && pm_scene3d::schema::role(l) == Some(pm_scene3d::schema::Role::Camera)
+                && gs_scene3d::schema::role(l) == Some(gs_scene3d::schema::Role::Camera)
             {
                 return Ok(l["id"] == *camera);
             }
             if let Some(result) = self.read(l, |scope, node| {
                 if node.get("on").and_then(crate::model::bool_of) == Some(false)
-                    || pm_eval::evaluator::outside_layer_span(node, t)
+                    || gs_eval::evaluator::outside_layer_span(node, t)
                 {
                     return Ok(false);
                 }
@@ -1559,14 +1559,14 @@ pub fn resolve_scene_with_camera(
     }
     // With no parent or group, no stack lookup is needed to evaluate the
     // model's world transform. The local transform still uses the evaluator.
-    fn has_ancestor(layer: &pm_model::Node) -> bool {
-        pm_eval::node::truthy(layer.get("parent")) || pm_eval::node::truthy(layer.get("group"))
+    fn has_ancestor(layer: &gs_model::Node) -> bool {
+        gs_eval::node::truthy(layer.get("parent")) || gs_eval::node::truthy(layer.get("group"))
     }
 
-    impl pm_scene3d::service::WorldEvaluator for Evaluator<'_, '_, '_> {
-        fn world(&mut self, l: &serde_json::Value, t: f64) -> pm_scene3d::Result<[f64; 16]> {
+    impl gs_scene3d::service::WorldEvaluator for Evaluator<'_, '_, '_> {
+        fn world(&mut self, l: &serde_json::Value, t: f64) -> gs_scene3d::Result<[f64; 16]> {
             if let Some(result) = self.read(l, |scope, node| {
-                use pm_eval::space3d::{IDENTITY4, multiply};
+                use gs_eval::space3d::{IDENTITY4, multiply};
                 if has_ancestor(node) {
                     scope.world3d(node, t, false)
                 } else {
@@ -1575,23 +1575,23 @@ pub fn resolve_scene_with_camera(
             }) {
                 return result;
             }
-            pm_scene3d::geometry::matrix(&self.query("world3D", l, t, serde_json::json!({}))?)
+            gs_scene3d::geometry::matrix(&self.query("world3D", l, t, serde_json::json!({}))?)
         }
-        fn parent(&mut self, l: &serde_json::Value, t: f64) -> pm_scene3d::Result<[f64; 16]> {
+        fn parent(&mut self, l: &serde_json::Value, t: f64) -> gs_scene3d::Result<[f64; 16]> {
             if let Some(result) = self.read(l, |scope, node| {
                 if has_ancestor(node) {
                     scope.parent3d(node, t, None)
                 } else {
-                    Ok(pm_eval::space3d::IDENTITY4)
+                    Ok(gs_eval::space3d::IDENTITY4)
                 }
             }) {
                 return result;
             }
-            pm_scene3d::geometry::matrix(&self.query("parent3D", l, t, serde_json::json!({}))?)
+            gs_scene3d::geometry::matrix(&self.query("parent3D", l, t, serde_json::json!({}))?)
         }
-        fn opacity(&mut self, l: &serde_json::Value, t: f64) -> pm_scene3d::Result<f64> {
+        fn opacity(&mut self, l: &serde_json::Value, t: f64) -> gs_scene3d::Result<f64> {
             if let Some(result) = self.read(l, |scope, node| {
-                if pm_eval::node::truthy(node.get("group")) {
+                if gs_eval::node::truthy(node.get("group")) {
                     scope.world_opacity(node, t)
                 } else {
                     scope.num(node, "opacity", t).map(|n| (n / 100.).clamp(0., 1.))
@@ -1601,13 +1601,13 @@ pub fn resolve_scene_with_camera(
                     if opacity.is_finite() {
                         Ok(opacity)
                     } else {
-                        Err(pm_scene3d::Error("Invalid opacity".into()))
+                        Err(gs_scene3d::Error("Invalid opacity".into()))
                     }
                 });
             }
             self.query("worldOpacity", l, t, serde_json::json!({}))?
                 .as_f64()
-                .ok_or_else(|| pm_scene3d::Error("Invalid opacity".into()))
+                .ok_or_else(|| gs_scene3d::Error("Invalid opacity".into()))
         }
     }
     let root = snapshot.root().ok_or_else(|| invalid("No project"))?;
@@ -1622,9 +1622,9 @@ pub fn resolve_scene_with_camera(
     let mut layers = Vec::new();
     for layer in source_layers {
         let content = layer.get("d");
-        let studio = content.and_then(pm_scene3d::role_from_content).is_some();
+        let studio = content.and_then(gs_scene3d::role_from_content).is_some();
         let extrusion = content.and_then(|d| d.get("extrusion"));
-        let null = pm_eval::node::is_str(layer.get("type"), "null")
+        let null = gs_eval::node::is_str(layer.get("type"), "null")
             && layer.get("threeD").and_then(crate::model::bool_of) == Some(true);
         if !studio && extrusion.is_none() && !null {
             continue;
@@ -1632,25 +1632,25 @@ pub fn resolve_scene_with_camera(
         if let Some(id) = layer.get("id").and_then(crate::model::str_of) {
             pending_ids.insert(id);
         }
-        let mut fields = pm_scene3d::node_fields(layer, &["id", "type", "threeD", "name"]);
-        let mut data = pm_model::Map::new();
+        let mut fields = gs_scene3d::node_fields(layer, &["id", "type", "threeD", "name"]);
+        let mut data = gs_model::Map::new();
         if studio {
-            for (key, value) in pm_scene3d::node_fields(layer, &["from", "dur", "p", "parent"]) {
+            for (key, value) in gs_scene3d::node_fields(layer, &["from", "dur", "p", "parent"]) {
                 fields.insert(key, value);
             }
-            data = pm_scene3d::node_fields(
+            data = gs_scene3d::node_fields(
                 content.expect("Studio definition"),
                 &["definition", "data"],
             );
             // Resolve only mask visibility. The world evaluator still sees
             // the original masks and their geometry.
-            if let Some(masks) = pm_eval::node::array(layer.get("masks")) {
+            if let Some(masks) = gs_eval::node::array(layer.get("masks")) {
                 fields.insert(
                     "masks",
                     Value::Array(
                         masks
                             .iter()
-                            .map(|mask| Value::Object(pm_scene3d::node_fields(mask, &["id", "on"])))
+                            .map(|mask| Value::Object(gs_scene3d::node_fields(mask, &["id", "on"])))
                             .collect(),
                     ),
                 );
@@ -1664,9 +1664,9 @@ pub fn resolve_scene_with_camera(
         }
         layers.push(Value::Object(fields));
     }
-    let mut evaluated = pm_scene3d::node_fields(c, &["studioQuality"]);
+    let mut evaluated = gs_scene3d::node_fields(c, &["studioQuality"]);
     evaluated.insert("layers", Value::Array(layers));
-    let c = pm_scene3d::from_model(&Value::Object(evaluated)).map_err(invalid)?;
+    let c = gs_scene3d::from_model(&Value::Object(evaluated)).map_err(invalid)?;
     let comp = comp.unwrap_or_else(|| {
         format!(
             "@root:{}",
@@ -1677,7 +1677,7 @@ pub fn resolve_scene_with_camera(
     if let Some(camera) = camera
         && !layers.iter().any(|l| {
             l["id"] == camera
-                && pm_scene3d::schema::role(l) == Some(pm_scene3d::schema::Role::Camera)
+                && gs_scene3d::schema::role(l) == Some(gs_scene3d::schema::Role::Camera)
         })
     {
         return Err(invalid("View camera layer is missing"));
@@ -1697,15 +1697,15 @@ pub fn resolve_scene_with_camera(
     }
     // Share one evaluator for activity, transforms and opacity. Animated
     // detached properties can still use the raw query path when needed.
-    let address = pm_eval::Comp::resolve(&snapshot.document, &comp).ok();
-    let mut eval = pm_eval::Evaluator::new()
-        .with_expressions(std::sync::Arc::new(pm_wasm::expr::PmExpressions));
+    let address = gs_eval::Comp::resolve(&snapshot.document, &comp).ok();
+    let mut eval = gs_eval::Evaluator::new()
+        .with_expressions(std::sync::Arc::new(gs_wasm::expr::GsExpressions));
     let mut scope = address.as_ref().map(|comp| {
-        let mut scope = pm_eval::Scope::open(&mut eval, comp);
+        let mut scope = gs_eval::Scope::open(&mut eval, comp);
         scope.memoize_transforms();
         scope
     });
-    pm_scene3d::service::resolve(
+    gs_scene3d::service::resolve(
         &c,
         time,
         &mut Evaluator {

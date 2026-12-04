@@ -1,7 +1,7 @@
 use crate::disk::{self, FileEntry};
 use anyhow::{Context, Result, ensure};
-use pm_kernel::library::{LibraryStore, StoreKey};
-use pm_native_migrate::snapshot::{BlobCopy, Snapshot};
+use gs_kernel::library::{LibraryStore, StoreKey};
+use gs_native_migrate::snapshot::{BlobCopy, Snapshot};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -50,7 +50,7 @@ impl Checkpoint {
     pub fn load(root: &Path) -> Result<Self> {
         let cp: Self = disk::json(&root.join("checkpoint.json"))?;
         ensure!(cp.version == 1, "unsupported checkpoint");
-        pm_native_migrate::source_access::begin_bytes(
+        gs_native_migrate::source_access::begin_bytes(
             cp.files
                 .values()
                 .chain(cp.chromium_payloads.values())
@@ -126,7 +126,7 @@ impl Checkpoint {
                         .unwrap_or_default()
                         .to_string_lossy()
                         .into_owned();
-                    (!name.starts_with("app_powermove_"), name)
+                    (!name.starts_with("app_gostudio_"), name)
                 });
                 for dir in dirs {
                     let name = dir.file_name().unwrap().to_string_lossy();
@@ -187,7 +187,7 @@ impl Checkpoint {
                 "source changed during checkpoint; retry after Electron quits"
             );
             ensure!(
-                !pm_kernel::locks::older_electron_running(source),
+                !gs_kernel::locks::older_electron_running(source),
                 "Electron started during checkpoint"
             );
             // Rehash the mutable file-store/source files, not merely timestamps.
@@ -215,7 +215,7 @@ impl Checkpoint {
                     if let Some(value) = store.read(&key)? {
                         logical_keys.insert(
                             key,
-                            blake3::hash(pm_model::json::to_canonical_string(&value).as_bytes())
+                            blake3::hash(gs_model::json::to_canonical_string(&value).as_bytes())
                                 .to_hex()
                                 .to_string(),
                         );
@@ -226,7 +226,7 @@ impl Checkpoint {
                 }
                 if let Some(old) = store.read("autosave")? {
                     let old = old.get("proj").unwrap_or(&old);
-                    if let Some(id) = old.get("id").and_then(pm_model::json::Value::as_str) {
+                    if let Some(id) = old.get("id").and_then(gs_model::json::Value::as_str) {
                         ids.insert(id.to_owned());
                     }
                 }

@@ -5,7 +5,7 @@
 //! transforms), the other half sits in a chain of nested precomps reached
 //! through precomp layers of the open composition.
 //!
-//! `cargo run -p pm-kernel --features synthetic --example scale_project -- 5000 out.pmv`
+//! `cargo run -p gs-kernel --features synthetic --example scale_project -- 5000 out.gsv`
 
 use std::fmt::Write as _;
 
@@ -16,8 +16,8 @@ pub const MAIN: &str = "main";
 const SECONDS: f64 = 60.0;
 
 /// A project of `layers` layers in the stored (v1) form.
-pub fn project(layers: usize) -> pm_model::Value {
-    pm_model::json::parse(&project_json(layers)).expect("synthetic project is JSON")
+pub fn project(layers: usize) -> gs_model::Value {
+    gs_model::json::parse(&project_json(layers)).expect("synthetic project is JSON")
 }
 
 /// Layer ids of the open composition, top to bottom.
@@ -206,7 +206,7 @@ mod tests {
     fn layer_counts_add_up() {
         for n in [100, 5000, 20_000] {
             let value = super::project(n);
-            let count = |layers: Option<&pm_model::Value>| {
+            let count = |layers: Option<&gs_model::Value>| {
                 layers.and_then(|l| l.as_array()).map_or(0, Vec::len)
             };
             let mut total = count(value.get("layers"));

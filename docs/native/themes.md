@@ -60,7 +60,7 @@ Compact/comfy overrides use the frozen foundation rather than a second palette.
 - An id-keyed surface snapshot, with separate base/decorations/highlight slots,
   inherited token values, custom-property dependencies/cycles and provenance.
 - All resolved v4 token values, typed representations where supported, a patch
-  for existing `pm-design::Tokens` fields, and required design additions.
+  for existing `gs-design::Tokens` fields, and required design additions.
 - Timeline track/gutter/text/line/accent inputs, gizmo accent and preview-corner
   state. Reversed timeline surfaces swap painter inputs, not project pixels.
 - Retained motion/compat rules and blockers for unsupported native features.
@@ -274,7 +274,7 @@ line, condition and surface. These dispositions apply to their owning document;
 | Same                              |  151 | `html[data-noscroll]`                                                   |           1 |
 | Same                              |  152 | `body`                                                                  |           1 |
 | Same                              |  153 | `input`, `textarea`, `[contenteditable]:not([contenteditable="false"])` |           3 |
-| Same                              |  154 | `.pm-view-error`                                                        |           1 |
+| Same                              |  154 | `.gs-view-error`                                                        |           1 |
 | `panels/agent/visual-reply.ts`    |   62 | `:root`, `html`, `body`, `*`, `button`, `input`, `select`, `a`          |           8 |
 
 Full paths and all **3,329 occurrences in 74 files** are in
@@ -290,7 +290,7 @@ verified. Unknown shell effects always require native implementation.
 | Pure V8 modules and asynchronous copied publication; Node only in tests                        | Adopted V8 architecture and N8; Linux cannot validate GPUI/WebKit.                                                                                                                            |
 | Exact selector ASTs, conditions, dependencies, operation ordering and original expressions     | N3 authored intent; N6 CSS/appearance behavior. Token copying alone loses geometry and cascade.                                                                                               |
 | All shell rules lower to semantic native operations; unsupported parts block certification     | N1/N2 and T1's mandatory shell translation; no shell compat edition.                                                                                                                          |
-| Typed additional tokens and explicit unrepresentable values instead of guessed colours/metrics | N3; current `pm-design` cannot encode every authored value.                                                                                                                                   |
+| Typed additional tokens and explicit unrepresentable values instead of guessed colours/metrics | N3; current `gs-design` cannot encode every authored value.                                                                                                                                   |
 | Owner/base/stack reducers, absent-value markers, conditional cleanup, private archive          | N4/N6 and D-STATE. A user edit or unknown state must survive disable/restart.                                                                                                                 |
 | Stable-id surface/geometry addressing, serializable diagnostics and generations                | N7 inspectability/driving by id; N3 rejects stale worker results.                                                                                                                             |
 | Keep Store token-only CSS/root-attribute restrictions; reject uppercase URL syntax too         | N6 preserves the permission boundary; N3/spec intent fixes a case-sensitive URL check rather than reproducing it. Token dictionaries retain the shipped path.                                 |
@@ -308,7 +308,7 @@ test runtime is Node v24.19.0; the isolated VM test supplies only V8 intrinsics.
 Run from the repository root:
 
 ```sh
-source /workspace/.tools/activate.sh; cd /workspace/powermove
+source /workspace/.tools/activate.sh; cd /workspace/gostudio
 node apps/native/js/themes/scripts/catalog.mjs --check
 node --test --test-reporter=tap apps/native/js/themes/test/*.test.mjs
 ```

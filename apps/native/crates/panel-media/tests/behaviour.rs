@@ -1,8 +1,8 @@
-use pm_kernel::{
+use gs_kernel::{
     Caller, DocumentStore, HistoryCall, KernelActor, KernelConfig, OpenSource, Reply, Request,
 };
-use pm_model::{Map, Value, json::parse};
-use pm_panel_media::*;
+use gs_model::{Map, Value, json::parse};
+use gs_panel_media::*;
 use std::{cell::Cell, collections::HashMap};
 
 const PROJECT: &str = r#"{
@@ -124,7 +124,7 @@ fn double(p: &mut MediaPanel, c: &Catalog, r: &Runtime, id: &str) -> Outcome {
     )
     .unwrap()
 }
-fn actor() -> (KernelActor, pm_kernel::KernelHandle, Catalog) {
+fn actor() -> (KernelActor, gs_kernel::KernelHandle, Catalog) {
     let a = KernelActor::spawn(KernelConfig::default());
     let h = a.handle();
     h.open("P", OpenSource::Untitled(parse(PROJECT).unwrap()))
@@ -134,7 +134,7 @@ fn actor() -> (KernelActor, pm_kernel::KernelHandle, Catalog) {
     let c = Catalog::published(&h.published("P").unwrap()).unwrap();
     (a, h, c)
 }
-fn applied(h: &pm_kernel::KernelHandle, edit: &PreparedEdit) {
+fn applied(h: &gs_kernel::KernelHandle, edit: &PreparedEdit) {
     let ack = edit.submit(h, Caller::native()).wait().unwrap().unwrap();
     assert!(
         matches!(ack.reply, Reply::Applied { changed: true, .. }),
@@ -142,16 +142,16 @@ fn applied(h: &pm_kernel::KernelHandle, edit: &PreparedEdit) {
         ack.reply
     );
 }
-fn current(h: &pm_kernel::KernelHandle) -> Catalog {
+fn current(h: &gs_kernel::KernelHandle) -> Catalog {
     Catalog::published(&h.published("P").unwrap()).unwrap()
 }
-fn history(h: &pm_kernel::KernelHandle, call: HistoryCall) {
+fn history(h: &gs_kernel::KernelHandle, call: HistoryCall) {
     h.call("P", Request::new(Caller::native(), call))
         .wait()
         .unwrap()
         .unwrap();
 }
-fn project(h: &pm_kernel::KernelHandle) -> Value {
+fn project(h: &gs_kernel::KernelHandle) -> Value {
     h.published("P")
         .unwrap()
         .snapshot
@@ -1544,7 +1544,7 @@ fn acknowledged_new_folder_starts_rename_and_failure_does_not() {
     assert_eq!(p.renaming.as_ref(), Some(&ItemId::Folder("new".into())));
     assert_eq!(p.selected_item(), Some(&ItemId::Folder("new".into())));
     let mut failed = ack;
-    failed.reply = Reply::Throw(pm_kernel::KernelError::Guard("synthetic refusal".into()));
+    failed.reply = Reply::Throw(gs_kernel::KernelError::Guard("synthetic refusal".into()));
     assert!(p.accept_edit(&edit, &failed, &next, &r).is_err());
 }
 
@@ -1912,7 +1912,7 @@ fn nested_delete_button_targets_unselected_asset_and_reveal_button_selects_it() 
 fn authored_order_drives_paging_keyboard_ranges_and_drag_payloads() {
     let mut root = parse(PROJECT).unwrap();
     root.as_object_mut().unwrap().insert(
-        pm_kernel::asset_order::FIELD,
+        gs_kernel::asset_order::FIELD,
         parse(r#"{"c":0,"b":1,"a":2,"d":3,"e":4}"#).unwrap(),
     );
     let snapshot = DocumentStore::new_untitled(root).snapshot();

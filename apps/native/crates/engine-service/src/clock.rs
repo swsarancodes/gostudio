@@ -1,7 +1,7 @@
 //! The presenter's transport clock (contract 6).
 //!
 //! The line "at host instant H the viewer shows media time M, advancing at
-//! rate R". With a document, pm-audio's device clock is the master (plan
+//! rate R". With a document, gs-audio's device clock is the master (plan
 //! section 15): the presenter follows its samples ([`TransportClock::follow`])
 //! and republishes them on this line, so the viewer sees one stream of
 //! samples whatever drives it. Without an audio device (or for the bridge
@@ -12,11 +12,11 @@
 //! loop range only wraps the media time a frame shows, and only once the
 //! run is inside the loop: a run from a playhead before the loop plays into
 //! it and then wraps, a run from past its end plays on (as the legacy
-//! transport and pm-audio do). A sample carries the loop range only while
+//! transport and gs-audio do). A sample carries the loop range only while
 //! the line is inside it (contract 6 invariant 2).
 
-use pm_protocol::clock::{ClockSample, SeekMode, TransportCommand, TransportState};
-use pm_protocol::common::{HostMicros, PlaybackRate, Seq, TICKS_PER_SECOND, TickRange, Ticks};
+use gs_protocol::clock::{ClockSample, SeekMode, TransportCommand, TransportState};
+use gs_protocol::common::{HostMicros, PlaybackRate, Seq, TICKS_PER_SECOND, TickRange, Ticks};
 
 /// How long after a play command the first frame is due when the viewer's
 /// timing is unknown (no vsync hint with its display latency yet), and
@@ -96,7 +96,7 @@ impl TransportClock {
         self.loop_range.filter(|r| {
             r.is_valid()
                 && if self.rate.num < 0 {
-                    // Mirror pm-audio: reverse runs enter from above, then
+                    // Mirror gs-audio: reverse runs enter from above, then
                     // keep wrapping after their unwrapped line passes zero.
                     self.run_start >= r.start.get() && media < r.end.get()
                 } else {
@@ -542,7 +542,7 @@ mod tests {
             );
         }
         assert!(sample.epoch > 1);
-        assert!(pm_protocol::validate::Validate::validate(&sample).is_ok());
+        assert!(gs_protocol::validate::Validate::validate(&sample).is_ok());
     }
 
     #[test]
@@ -786,7 +786,7 @@ mod tests {
         let sample = clock.sample(99_000_000);
         assert_eq!(sample.state, TransportState::Stopped);
         assert_eq!(sample.rate, PlaybackRate::STOPPED);
-        assert!(pm_protocol::validate::Validate::validate(&sample).is_ok());
+        assert!(gs_protocol::validate::Validate::validate(&sample).is_ok());
     }
 
     #[test]

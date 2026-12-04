@@ -12,7 +12,7 @@
   ],
   "recorder": {
     "file": "apps/native/crates/agents/scripts/capture-main-claude-launch.cjs",
-    "sha256": "ebf607297f743120dcb6433c3f0d100d2210dbaeffa472440f32a8fe663024a4"
+    "sha256": "9168781e1b3306ee640ec33531d61163a5e1537ebb4df4d8825353872e8a44e2"
   },
   "cases": [
     {
@@ -40,27 +40,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -75,7 +75,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -92,7 +92,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__external__*",
+        "Read,Glob,Grep,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__external__*",
         "--disallowedTools",
         "Bash,Monitor,PowerShell,Write,Edit,NotebookEdit",
         "--add-dir",
@@ -140,27 +140,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -175,7 +175,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -192,7 +192,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__external__*",
+        "Read,Glob,Grep,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__external__*",
         "--disallowedTools",
         "Bash,Monitor,PowerShell,Write,Edit,NotebookEdit",
         "--add-dir",
@@ -240,27 +240,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -275,7 +275,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -292,7 +292,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__external__*",
+        "Read,Glob,Grep,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__external__*",
         "--disallowedTools",
         "Bash,Monitor,PowerShell,Write,Edit,NotebookEdit",
         "--add-dir",
@@ -340,27 +340,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -375,7 +375,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -392,7 +392,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__external__*",
+        "Read,Glob,Grep,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__external__*",
         "--disallowedTools",
         "Bash,Monitor,PowerShell,Write,Edit,NotebookEdit",
         "--add-dir",
@@ -440,27 +440,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -475,7 +475,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -491,7 +491,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Bash,WebSearch,WebFetch,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__powermove__project_memory,mcp__external__*",
+        "Read,Glob,Grep,Bash,WebSearch,WebFetch,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__gostudio__project_memory,mcp__external__*",
         "--add-dir",
         "/synthetic/Extensions",
         "--system-prompt",
@@ -537,27 +537,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -572,7 +572,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -588,7 +588,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,WebSearch,WebFetch,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__powermove__project_memory,mcp__external__*",
+        "Read,Glob,Grep,WebSearch,WebFetch,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__gostudio__project_memory,mcp__external__*",
         "--add-dir",
         "/synthetic/Extensions",
         "--system-prompt",
@@ -634,27 +634,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -669,7 +669,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -685,7 +685,7 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,Bash,WebSearch,WebFetch,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__powermove__project_memory,mcp__external__*",
+        "Read,Glob,Grep,Bash,WebSearch,WebFetch,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__gostudio__project_memory,mcp__external__*",
         "--add-dir",
         "/synthetic/Extensions",
         "--system-prompt",
@@ -731,27 +731,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -766,7 +766,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -782,11 +782,11 @@
         "--tools",
         "default",
         "--allowedTools",
-        "Read,Glob,Grep,WebSearch,WebFetch,Skill,Agent,Task,mcp__powermove__get_project_state,mcp__powermove__project_memory,mcp__external__*",
+        "Read,Glob,Grep,WebSearch,WebFetch,Skill,Agent,Task,mcp__gostudio__get_project_state,mcp__gostudio__project_memory,mcp__external__*",
         "--add-dir",
         "/synthetic/Extensions",
         "--system-prompt",
-        "Synthetic original instructions\n\nSHELL NETWORK\nShell commands have full internet access.\n\nAPPROVALS\nThe sandbox confines writes to this workspace. When a command genuinely needs to run outside it, such as installing a font or writing to the user's home folder, retry that one command with dangerouslyDisableSandbox: true and a clear description. Powermove asks the user to approve it; if they decline, do not retry it.\n\nReturn the final answer only through the requested JSON schema.\n\nOriginal extra instructions"
+        "Synthetic original instructions\n\nSHELL NETWORK\nShell commands have full internet access.\n\nAPPROVALS\nThe sandbox confines writes to this workspace. When a command genuinely needs to run outside it, such as installing a font or writing to the user's home folder, retry that one command with dangerouslyDisableSandbox: true and a clear description. goStudio asks the user to approve it; if they decline, do not retry it.\n\nReturn the final answer only through the requested JSON schema.\n\nOriginal extra instructions"
       ],
       "message": {
         "type": "user",
@@ -828,27 +828,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -863,7 +863,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -920,27 +920,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -955,7 +955,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -1012,27 +1012,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -1047,7 +1047,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -1104,27 +1104,27 @@
         "instructions": "Synthetic original instructions",
         "additionalInstructions": "Original extra instructions",
         "nativeTools": {
-          "command": "/synthetic/Powermove",
+          "command": "/synthetic/goStudio",
           "args": [
-            "--powermove-mcp"
+            "--gostudio-mcp"
           ]
         },
         "externalMcpServers": {
           "external": {
             "command": "/synthetic/external"
           },
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": true,
         "effort": "high",
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -1139,7 +1139,7 @@
         "--include-partial-messages",
         "--verbose",
         "--mcp-config",
-        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"powermove\":{\"type\":\"stdio\",\"command\":\"/synthetic/Powermove\",\"args\":[\"--powermove-mcp\"]}}}",
+        "{\"mcpServers\":{\"external\":{\"command\":\"/synthetic/external\"},\"gostudio\":{\"type\":\"stdio\",\"command\":\"/synthetic/goStudio\",\"args\":[\"--gostudio-mcp\"]}}}",
         "--json-schema",
         "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
         "--model",
@@ -1189,18 +1189,18 @@
         "additionalInstructions": "",
         "nativeTools": null,
         "externalMcpServers": {
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": null,
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -1265,18 +1265,18 @@
         "additionalInstructions": "",
         "nativeTools": null,
         "externalMcpServers": {
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": null,
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },
@@ -1338,18 +1338,18 @@
         "additionalInstructions": "",
         "nativeTools": null,
         "externalMcpServers": {
-          "powermove": {
+          "gostudio": {
             "command": "/must-not-be-used"
           }
         },
         "askOutsideSandbox": false,
         "effort": null,
         "toolNames": [
-          "mcp__powermove__get_project_state",
-          "mcp__powermove__project_memory"
+          "mcp__gostudio__get_project_state",
+          "mcp__gostudio__project_memory"
         ],
         "inspectionToolNames": [
-          "mcp__powermove__get_project_state"
+          "mcp__gostudio__get_project_state"
         ],
         "shellNetworkInstructions": "Shell commands have full internet access."
       },

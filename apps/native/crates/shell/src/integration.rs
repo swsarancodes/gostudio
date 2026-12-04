@@ -69,7 +69,7 @@ pub trait Integration {
     fn extension_slot(
         &self,
         _id: &str,
-        _tokens: &pm_design::Tokens,
+        _tokens: &gs_design::Tokens,
         _window: &mut Window,
         _cx: &mut App,
     ) -> Vec<AnyElement> {

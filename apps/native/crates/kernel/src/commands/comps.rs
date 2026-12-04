@@ -2,13 +2,13 @@
 //!
 //! Ports `setComposition` and `setSceneParameter` of
 //! `legacy/core/editing.ts`, the work-area commands of the timeline (B, N,
-//! the ruler menu), `PM.Comps` (`legacy/core/compositions.ts`: create,
+//! the ruler menu), `GS.Comps` (`legacy/core/compositions.ts`: create,
 //! duplicate, delete, pre-compose) and the composition settings sheet
 //! (`legacy/ui/project-settings.ts`).
 
 use std::collections::HashSet;
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::{Cx, layers, track, values};
 use crate::error::CommandError;
@@ -35,7 +35,7 @@ pub struct CompPatch {
     pub duration: Option<f64>,
     /// `bg` (`#RRGGBB`); also replaces `backgroundFill` with a solid fill.
     pub background: Option<String>,
-    /// `backgroundFill` (`PM.normalizeFill`); `bg` follows its first stop.
+    /// `backgroundFill` (`GS.normalizeFill`); `bg` follows its first stop.
     pub background_fill: Option<Value>,
     /// 0–2.
     pub shutter: Option<f64>,
@@ -59,9 +59,9 @@ pub struct CompPatch {
     pub export_defaults: Option<Value>,
 }
 
-pub use pm_protocol::color::ProjectOutput;
+pub use gs_protocol::color::ProjectOutput;
 
-/// How Pre-compose treats the selection (`PM.Comps.precompose`).
+/// How Pre-compose treats the selection (`GS.Comps.precompose`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrecomposeMode {
     /// Move all attributes into the new composition.
@@ -95,7 +95,7 @@ pub enum CompCommand {
     /// "Composition Settings".
     Set { patch: Box<CompPatch> },
     /// The Composition Settings sheet and the Project panel's rename
-    /// (`PM.Comps.setSettings`/`writeSettings`) on any composition: a
+    /// (`GS.Comps.setSettings`/`writeSettings`) on any composition: a
     /// unique name (pre-comp layers still showing the old name follow it),
     /// size (users' `d.w`/`d.h` follow), frame rate 1–240, duration (the
     /// work area is kept inside), background `#RRGGBB`. Label "Composition
@@ -129,11 +129,11 @@ pub enum CompCommand {
     Create { comp_id: String, settings: NewComp },
     /// Register a complete composition copied from another project.
     AddCopy { comp_id: String, composition: Value },
-    /// Duplicate Composition (`PM.Comps.duplicate`): a copy under `new_id`
+    /// Duplicate Composition (`GS.Comps.duplicate`): a copy under `new_id`
     /// named `<name> 2` (unique), layers cloned with fresh layer and key ids
     /// and their links remapped. Label "Duplicate Composition".
     Duplicate { comp_id: String, new_id: String },
-    /// Delete Composition (`PM.Comps.remove`): pre-comp layers that use it go
+    /// Delete Composition (`GS.Comps.remove`): pre-comp layers that use it go
     /// with it (children parented to them are unparented), as in After
     /// Effects; the last composition cannot be deleted; deleting the open
     /// one opens `fallback` (default: the first other composition). Label
@@ -147,7 +147,7 @@ pub enum CompCommand {
     ReleasePrecomp { layer_id: String },
     /// Pre-compose (Cmd+Shift+C): moves the layers into a new composition
     /// `new_comp_id` and replaces them with one pre-comp layer
-    /// `precomp_layer_id`, keeping every rendered pixel (`PM.Comps.precompose`).
+    /// `precomp_layer_id`, keeping every rendered pixel (`GS.Comps.precompose`).
     /// Leave attributes takes one source layer; it keeps its id and turns
     /// into the pre-comp layer. `adjust_duration` fits the new composition to
     /// the moved layers. A host opens the composition afterwards.
@@ -256,7 +256,7 @@ fn hex_color(s: &str) -> bool {
     (h.len() == 6 || h.len() == 8) && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// `PM.normalizeFill(value, fallback)`.
+/// `GS.normalizeFill(value, fallback)`.
 pub(crate) fn normalize_fill(value: &Value, fallback: &str) -> Value {
     let color = |v: Option<&Value>| match v.and_then(Value::as_str) {
         Some(c) if hex_color(c) => values::s(&c.to_uppercase()),
@@ -490,8 +490,8 @@ fn set_composition(cx: &mut Cx<'_>, p: &CompPatch) -> Result<(), CommandError> {
 
 /// Every composition id.
 pub(super) fn comp_ids(cx: &Cx<'_>) -> Vec<String> {
-    match cx.root().get("comps").map(pm_model::Node::kind) {
-        Some(pm_model::NodeKind::Object(map)) => map
+    match cx.root().get("comps").map(gs_model::Node::kind) {
+        Some(gs_model::NodeKind::Object(map)) => map
             .keys()
             .filter_map(|k| k.as_str().map(str::to_owned))
             .collect(),
@@ -560,7 +560,7 @@ fn users(cx: &Cx<'_>, comp_id: &str) -> Vec<(String, String)> {
 fn write_settings(cx: &mut Cx<'_>, comp_id: &str, s: &NewComp) -> Result<(), CommandError> {
     let node = cx.comp_node(Some(comp_id))?.to_value();
     let mut path = cx.comp_path(Some(comp_id));
-    let at = |path: &mut Vec<pm_model::PathPart>, k: &str| {
+    let at = |path: &mut Vec<gs_model::PathPart>, k: &str| {
         let mut p = path.clone();
         p.push(k.into());
         p
@@ -827,7 +827,7 @@ pub(super) fn create(cx: &mut Cx<'_>, comp_id: &str, s: &NewComp) -> Result<(), 
     cx.set(vec!["comps".into(), comp_id.into()], Value::Object(m))
 }
 
-/// `PM.Comps.duplicate(id)`.
+/// `GS.Comps.duplicate(id)`.
 pub(super) fn duplicate(cx: &mut Cx<'_>, comp_id: &str, new_id: &str) -> Result<(), CommandError> {
     let mut copy = cx.comp_node(Some(comp_id))?.to_value();
     if comp_ids(cx).iter().any(|c| c == new_id) {
@@ -927,7 +927,7 @@ fn clone_layers(layers: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// `PM.Comps.release`: the carrier retains the pre-comp's identity and rig.
+/// `GS.Comps.release`: the carrier retains the pre-comp's identity and rig.
 fn release_precomp(cx: &mut Cx<'_>, layer_id: &str) -> Result<(), CommandError> {
     use super::{channels, timing};
     let (loc, layer) = cx.layer(layer_id)?;
@@ -977,7 +977,7 @@ fn release_precomp(cx: &mut Cx<'_>, layer_id: &str) -> Result<(), CommandError> 
     }
     let start = values::num(&layer, "from").unwrap_or(0.);
     let end = start + values::num(&layer, "dur").unwrap_or(0.);
-    let node = pm_model::Node::from_value(layer.clone(), 0);
+    let node = gs_model::Node::from_value(layer.clone(), 0);
     let (remap, source_start) = cx.kernel(loc.comp_id.as_deref(), |edit| {
         edit.read_with(&node, |scope, layer| {
             let remap = layer.get("d").and_then(|d| d.get("timeRemap"));
@@ -1010,7 +1010,7 @@ fn release_precomp(cx: &mut Cx<'_>, layer_id: &str) -> Result<(), CommandError> 
     if children.iter().any(|child| {
         matches!(
             child.get("d").and_then(|d| values::text(d, "definition")),
-            Some("powermove.3d.camera" | "powermove.3d.light")
+            Some("gostudio.3d.camera" | "gostudio.3d.light")
         )
     }) {
         return Err(invalid(
@@ -1110,7 +1110,7 @@ pub(super) fn new_id_for(prefix: &str) -> String {
     super::new_id(prefix)
 }
 
-/// `PM.Comps.remove(id)`.
+/// `GS.Comps.remove(id)`.
 fn delete(cx: &mut Cx<'_>, comp_id: &str, fallback: Option<&str>) -> Result<(), CommandError> {
     cx.comp_node(Some(comp_id))?;
     let all = comp_ids(cx);

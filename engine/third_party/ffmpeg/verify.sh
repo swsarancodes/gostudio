@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies a Powermove FFmpeg build (build.sh runs this at the end).
+# Verifies a goStudio FFmpeg build (build.sh runs this at the end).
 #
 #   engine/third_party/ffmpeg/verify.sh [out-dir]
 #
@@ -19,11 +19,11 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(cd "${1:-$HERE/out}" && pwd)" || { echo "error: no build output at ${1:-$HERE/out}" >&2; exit 1; }
-ARCH="${PM_FFMPEG_ARCH:-arm64}"
+ARCH="${GS_FFMPEG_ARCH:-arm64}"
 FFMPEG="$OUT/bin/ffmpeg"
 FFPROBE="$OUT/bin/ffprobe"
 COMPONENTS="$HERE/required-components.tsv"
-WORK="${PM_FFMPEG_WORK:-$HERE/work}"
+WORK="${GS_FFMPEG_WORK:-$HERE/work}"
 
 failures=0
 pass() { printf 'PASS  %s\n' "$*"; }

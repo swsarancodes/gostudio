@@ -3,7 +3,7 @@ use crate::{
     coverage::{self, Mask},
 };
 use kurbo::{Affine, BezPath, Point, Rect, Shape};
-use pm_vector::render::scene::{CoverageItem, ItemStyle};
+use gs_vector::render::scene::{CoverageItem, ItemStyle};
 use std::sync::Arc;
 
 const TILE: u32 = 16;
@@ -165,7 +165,7 @@ impl CpuRasterizer {
         for y in bounds.y..bounds.y + bounds.h {
             for x in bounds.x..bounds.x + bounds.w {
                 let s =
-                    pm_text::render::smoothing::apply(d.curve, f64::from(shape.get(x, y))) as f32;
+                    gs_text::render::smoothing::apply(d.curve, f64::from(shape.get(x, y))) as f32;
                 let c = clipmask.as_ref().map_or(s, |m| m.get(x, y));
                 if c == 0. {
                     continue;

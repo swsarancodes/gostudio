@@ -14,25 +14,25 @@ fn setup() -> KernelActor {
     actor
 }
 fn render(
-    kernel: &pm_kernel::KernelHandle,
-    renderer: &mut pm_render::Renderer,
+    kernel: &gs_kernel::KernelHandle,
+    renderer: &mut gs_render::Renderer,
     time: f64,
 ) -> Vec<f32> {
     let p = kernel.published("synthetic").unwrap();
-    let mut request = pm_render::RenderRequest::sized(
-        pm_protocol::common::Size::new(64, 64),
-        pm_protocol::color::Precision::Float16,
+    let mut request = gs_render::RenderRequest::sized(
+        gs_protocol::common::Size::new(64, 64),
+        gs_protocol::color::Precision::Float16,
     );
     request.export = true;
-    request.output_kind = pm_render::OutputKind::Final;
-    let frame = pm_export::render::render_frame(
+    request.output_kind = gs_render::OutputKind::Final;
+    let frame = gs_export::render::render_frame(
         renderer,
         &p.snapshot.document,
         "root",
-        pm_protocol::common::Ticks::new((time * 705_600_000.).round() as i64).unwrap(),
+        gs_protocol::common::Ticks::new((time * 705_600_000.).round() as i64).unwrap(),
         &request,
         &Default::default(),
-        &pm_export::render::Unrestricted,
+        &gs_export::render::Unrestricted,
         1,
         &std::sync::atomic::AtomicBool::new(false),
     )
@@ -40,22 +40,22 @@ fn render(
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
     frame.rgba
 }
-fn layer(kernel: &pm_kernel::KernelHandle) -> Value {
+fn layer(kernel: &gs_kernel::KernelHandle) -> Value {
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
     data::wire(
-        &pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, "pre").unwrap())
+        &gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, "pre").unwrap())
             .unwrap()
             .to_value(),
     )
 }
-fn history(kernel: &pm_kernel::KernelHandle, action: pm_kernel::HistoryCall) {
+fn history(kernel: &gs_kernel::KernelHandle, action: gs_kernel::HistoryCall) {
     let ack = kernel
         .call("synthetic", Request::new(Caller::native(), action))
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
 }
 fn publish(panels: &mut Builtins) {
     for (_, ticket) in panels.publish() {
@@ -66,7 +66,7 @@ fn publish(panels: &mut Builtins) {
 fn e12_application_continuous_raster_switch_reaches_saved_layer_and_sharp_export_with_undo() {
     let actor = setup();
     let kernel = actor.handle();
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = render(&kernel, &mut renderer, 0.);
     let mut panels = Builtins::new(kernel.clone(), "synthetic", || {}).unwrap();
     finish(panels.mount("inspector").unwrap());
@@ -100,9 +100,9 @@ fn e12_application_continuous_raster_switch_reaches_saved_layer_and_sharp_export
             assert_eq!(p, [expected; 4], "display-density stripe at {x},{y}");
         }
     }
-    history(&kernel, pm_kernel::HistoryCall::Undo);
+    history(&kernel, gs_kernel::HistoryCall::Undo);
     assert_eq!(render(&kernel, &mut renderer, 0.), original);
-    history(&kernel, pm_kernel::HistoryCall::Redo);
+    history(&kernel, gs_kernel::HistoryCall::Redo);
     assert_eq!(render(&kernel, &mut renderer, 0.), sharp);
     assert!(panels.take_errors().is_empty());
 }
@@ -110,23 +110,23 @@ fn e12_application_continuous_raster_switch_reaches_saved_layer_and_sharp_export
 fn e12_application_release_precomp_action_preserves_published_picture_and_undo_redo() {
     let actor = setup();
     let kernel = actor.handle();
-    let mut model = pm_panel_inspector::Inspector::new(
+    let mut model = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
     let request = model
         .set(
             Caller::native(),
-            pm_panel_inspector::Binding::Layer {
+            gs_panel_inspector::Binding::Layer {
                 layer: "pre".into(),
                 field: "continuousRaster".into(),
             },
-            pm_model::Value::Bool(true),
+            gs_model::Value::Bool(true),
             0.,
         )
         .unwrap();
     kernel.call("synthetic", request).wait().unwrap().unwrap();
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = render(&kernel, &mut renderer, 0.);
     let before = kernel
         .published("synthetic")
@@ -172,7 +172,7 @@ fn e12_application_release_precomp_action_preserves_published_picture_and_undo_r
             "released image at {time}"
         );
     }
-    history(&kernel, pm_kernel::HistoryCall::Undo);
+    history(&kernel, gs_kernel::HistoryCall::Undo);
     assert_eq!(
         kernel
             .published("synthetic")
@@ -183,7 +183,7 @@ fn e12_application_release_precomp_action_preserves_published_picture_and_undo_r
         before
     );
     assert_eq!(render(&kernel, &mut renderer, 0.), original);
-    history(&kernel, pm_kernel::HistoryCall::Redo);
+    history(&kernel, gs_kernel::HistoryCall::Redo);
     assert_eq!(layer(&kernel)["type"], "group");
     assert_eq!(render(&kernel, &mut renderer, 0.), original);
     assert!(panels.take_errors().is_empty());

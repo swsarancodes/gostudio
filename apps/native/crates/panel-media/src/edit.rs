@@ -1,9 +1,9 @@
 use crate::ValueMut;
 use crate::{Catalog, Error, ItemId, Stamp, object, text};
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, CompCommand, DocumentStore, KernelHandle, Origin, Pending, Request,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -97,12 +97,12 @@ impl PreparedEdit {
     pub fn request_with_media(
         &self,
         caller: Caller,
-        bindings: Vec<pm_kernel::MediaBinding>,
-        place: Vec<pm_kernel::Command>,
+        bindings: Vec<gs_kernel::MediaBinding>,
+        place: Vec<gs_kernel::Command>,
     ) -> Request {
         Request::new(
             caller,
-            Call::AdmitMedia(pm_kernel::MediaAdmission {
+            Call::AdmitMedia(gs_kernel::MediaAdmission {
                 expected_revision: self.stamp.revision,
                 project: self.next.clone(),
                 label: self.label.clone(),
@@ -118,7 +118,7 @@ impl PreparedEdit {
         &self,
         kernel: &KernelHandle,
         caller: Caller,
-    ) -> Pending<Result<pm_kernel::Ack, pm_kernel::KernelFailure>> {
+    ) -> Pending<Result<gs_kernel::Ack, gs_kernel::KernelFailure>> {
         kernel.call(&self.stamp.project, self.request(caller))
     }
 }
@@ -149,19 +149,19 @@ impl Catalog {
         let label = match edit {
             Edit::RenameItem { id, name } => {
                 let old = self.item_name(&id).ok_or(Error::MissingItem)?;
-                let name = pm_model::json::js_trim(&name);
+                let name = gs_model::json::js_trim(&name);
                 if name.is_empty() || name == old { return Err(Error::InvalidTarget); }
                 rename_label = Some(format!("Rename {old} to {name}"));
                 if let ItemId::Composition(comp_id) = &id {
                     next = self.command_next(Command::Comp(CompCommand::Settings {
                         comp_id: comp_id.clone(),
-                        settings: pm_kernel::commands::comps::NewComp { name: Some(name.into()), ..Default::default() },
+                        settings: gs_kernel::commands::comps::NewComp { name: Some(name.into()), ..Default::default() },
                     }))?;
                     if let Some(actual) = next.get("comps").and_then(|v| v.get(comp_id)).and_then(|v| text(v, "name")) {
                         rename_label = Some(format!("Rename {old} to {actual}"));
                     }
                 } else if let ItemId::Asset(asset_id) = &id {
-                    next = self.command_next(Command::Media(pm_kernel::MediaCommand::RenameAsset { asset_id: asset_id.clone(), name: name.into() }))?;
+                    next = self.command_next(Command::Media(gs_kernel::MediaCommand::RenameAsset { asset_id: asset_id.clone(), name: name.into() }))?;
                 } else {
                     let value = match &id {
                         ItemId::Asset(_) => unreachable!(),
@@ -192,7 +192,7 @@ impl Catalog {
                 if !self.folders.contains_key(&id) {
                     return Err(Error::MissingItem);
                 }
-                let name = pm_model::json::js_trim(&name);
+                let name = gs_model::json::js_trim(&name);
                 if !name.is_empty() {
                     field_mut(&mut next, "assetFolders", &id)?
                         .as_object_mut()
@@ -424,7 +424,7 @@ impl Catalog {
             added.push(id);
         }
         if replace.is_none() {
-            pm_kernel::asset_order::append(&mut next, &added);
+            gs_kernel::asset_order::append(&mut next, &added);
         }
         Ok(PreparedEdit {
             stamp: self.stamp.clone(),
@@ -467,7 +467,7 @@ fn set_folder(v: &mut Value, key: &str, id: Option<&str>) -> Result<(), Error> {
     Ok(())
 }
 fn unique_name(root: &Value, name: &str, parent: Option<&str>) -> String {
-    let base = pm_model::json::js_trim(name);
+    let base = gs_model::json::js_trim(name);
     let base = if base.is_empty() {
         "Untitled Folder"
     } else {

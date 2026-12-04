@@ -268,7 +268,7 @@ exports[`linked-Synced-grid: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -330,7 +330,7 @@ exports[`linked-Synced-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -358,7 +358,7 @@ exports[`linked-Synced-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -390,8 +390,8 @@ exports[`linked-Synced-grid: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -475,7 +475,7 @@ exports[`linked-Synced-grid: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -925,7 +925,7 @@ exports[`linked-Synced-list: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -987,7 +987,7 @@ exports[`linked-Synced-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -1015,7 +1015,7 @@ exports[`linked-Synced-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -1047,8 +1047,8 @@ exports[`linked-Synced-list: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -1132,7 +1132,7 @@ exports[`linked-Synced-list: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -1583,7 +1583,7 @@ exports[`linked-Syncing-grid: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -1645,7 +1645,7 @@ exports[`linked-Syncing-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -1673,7 +1673,7 @@ exports[`linked-Syncing-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -1705,8 +1705,8 @@ exports[`linked-Syncing-grid: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -1790,7 +1790,7 @@ exports[`linked-Syncing-grid: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -2240,7 +2240,7 @@ exports[`linked-Syncing-list: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -2302,7 +2302,7 @@ exports[`linked-Syncing-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -2330,7 +2330,7 @@ exports[`linked-Syncing-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -2362,8 +2362,8 @@ exports[`linked-Syncing-list: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -2447,7 +2447,7 @@ exports[`linked-Syncing-list: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -2898,7 +2898,7 @@ exports[`linked-NotFound-grid: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -2960,7 +2960,7 @@ exports[`linked-NotFound-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -2988,7 +2988,7 @@ exports[`linked-NotFound-grid: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -3020,8 +3020,8 @@ exports[`linked-NotFound-grid: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -3105,7 +3105,7 @@ exports[`linked-NotFound-grid: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -3555,7 +3555,7 @@ exports[`linked-NotFound-list: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -3617,7 +3617,7 @@ exports[`linked-NotFound-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -3645,7 +3645,7 @@ exports[`linked-NotFound-list: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -3677,8 +3677,8 @@ exports[`linked-NotFound-list: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -3762,7 +3762,7 @@ exports[`linked-NotFound-list: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -4132,7 +4132,7 @@ exports[`no-project: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -4194,7 +4194,7 @@ exports[`no-project: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": true,
                       "label": "Search Media",
                       "style": {
@@ -4222,7 +4222,7 @@ exports[`no-project: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": true,
                       "label": "Add",
                       "style": {
@@ -4255,8 +4255,8 @@ exports[`no-project: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",
@@ -4307,7 +4307,7 @@ exports[`no-project: op tree, real validator and AX projection 1`] = `
                   "attr": {
                     "symbol": "photo.on.rectangle",
                   },
-                  "data-pm-component": "empty-state",
+                  "data-gs-component": "empty-state",
                   "label": "No Project",
                   "role": "group",
                   "style": {
@@ -4567,7 +4567,7 @@ exports[`empty-project: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -4629,7 +4629,7 @@ exports[`empty-project: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -4657,7 +4657,7 @@ exports[`empty-project: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -4689,8 +4689,8 @@ exports[`empty-project: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",
@@ -4741,7 +4741,7 @@ exports[`empty-project: op tree, real validator and AX projection 1`] = `
                   "attr": {
                     "symbol": "folder",
                   },
-                  "data-pm-component": "empty-state",
+                  "data-gs-component": "empty-state",
                   "label": "Add media",
                   "role": "group",
                   "style": {
@@ -5079,7 +5079,7 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -5141,7 +5141,7 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -5169,7 +5169,7 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -5222,8 +5222,8 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
                   "attr": {
                     "symbol": "chevron.left",
                   },
-                  "data-pm-component": "toolbar-item",
-                  "data-pm-drop": "files",
+                  "data-gs-component": "toolbar-item",
+                  "data-gs-drop": "files",
                   "id": "media-crumb:0",
                   "label": "Media",
                   "preventDefault": {
@@ -5287,8 +5287,8 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
               [
                 "button",
                 {
-                  "data-pm-component": "toolbar-item",
-                  "data-pm-drop": "files",
+                  "data-gs-component": "toolbar-item",
+                  "data-gs-drop": "files",
                   "id": "media-crumb:1",
                   "label": "Shots",
                   "preventDefault": {
@@ -5337,8 +5337,8 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",
@@ -5389,7 +5389,7 @@ exports[`empty-folder: op tree, real validator and AX projection 1`] = `
                   "attr": {
                     "symbol": "folder",
                   },
-                  "data-pm-component": "empty-state",
+                  "data-gs-component": "empty-state",
                   "label": "This folder is empty",
                   "role": "group",
                   "style": {
@@ -5594,7 +5594,7 @@ exports[`restoring-before-delay: op tree, real validator and AX projection 1`] =
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -5656,7 +5656,7 @@ exports[`restoring-before-delay: op tree, real validator and AX projection 1`] =
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -5684,7 +5684,7 @@ exports[`restoring-before-delay: op tree, real validator and AX projection 1`] =
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -5716,8 +5716,8 @@ exports[`restoring-before-delay: op tree, real validator and AX projection 1`] =
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",
@@ -5926,7 +5926,7 @@ exports[`restoring-after-delay: op tree, real validator and AX projection 1`] = 
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -5988,7 +5988,7 @@ exports[`restoring-after-delay: op tree, real validator and AX projection 1`] = 
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -6016,7 +6016,7 @@ exports[`restoring-after-delay: op tree, real validator and AX projection 1`] = 
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -6048,8 +6048,8 @@ exports[`restoring-after-delay: op tree, real validator and AX projection 1`] = 
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",
@@ -6408,7 +6408,7 @@ exports[`loading-cards: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -6470,7 +6470,7 @@ exports[`loading-cards: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -6498,7 +6498,7 @@ exports[`loading-cards: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -6530,8 +6530,8 @@ exports[`loading-cards: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -7239,7 +7239,7 @@ exports[`importing-cards: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -7301,7 +7301,7 @@ exports[`importing-cards: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -7329,7 +7329,7 @@ exports[`importing-cards: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -7361,8 +7361,8 @@ exports[`importing-cards: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 2,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -8182,7 +8182,7 @@ exports[`selected: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -8244,7 +8244,7 @@ exports[`selected: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -8272,7 +8272,7 @@ exports[`selected: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -8304,8 +8304,8 @@ exports[`selected: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -8983,7 +8983,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -9045,7 +9045,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -9073,7 +9073,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -9105,8 +9105,8 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -9329,7 +9329,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "folder",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Show in Finder",
                                           "style": {
                                             "borderRadius": {
@@ -9360,7 +9360,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "plus",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Add Layer from Asset",
                                           "style": {
                                             "borderRadius": {
@@ -9391,7 +9391,7 @@ exports[`focus: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "trash",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Delete Media",
                                           "style": {
                                             "borderRadius": {
@@ -10000,7 +10000,7 @@ exports[`multi-select: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -10062,7 +10062,7 @@ exports[`multi-select: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -10090,7 +10090,7 @@ exports[`multi-select: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -10122,8 +10122,8 @@ exports[`multi-select: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 2,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -10738,7 +10738,7 @@ exports[`multi-select: op tree, real validator and AX projection 1`] = `
                   "attr": {
                     "symbol": "trash",
                   },
-                  "data-pm-component": "toolbar-item",
+                  "data-gs-component": "toolbar-item",
                   "label": "Delete selected media",
                   "style": {
                     "color": {
@@ -11111,7 +11111,7 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -11173,7 +11173,7 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -11201,7 +11201,7 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -11233,8 +11233,8 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -11527,7 +11527,7 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "plus",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Add Composition to Timeline",
                                           "style": {
@@ -11559,7 +11559,7 @@ exports[`disabled-composition: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "trash",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Delete Composition…",
                                           "style": {
@@ -11978,7 +11978,7 @@ exports[`offline: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -12040,7 +12040,7 @@ exports[`offline: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -12068,7 +12068,7 @@ exports[`offline: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -12100,8 +12100,8 @@ exports[`offline: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -12696,7 +12696,7 @@ exports[`unavailable: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -12758,7 +12758,7 @@ exports[`unavailable: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -12786,7 +12786,7 @@ exports[`unavailable: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -12818,8 +12818,8 @@ exports[`unavailable: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -13410,7 +13410,7 @@ exports[`unknown-original: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -13472,7 +13472,7 @@ exports[`unknown-original: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -13500,7 +13500,7 @@ exports[`unknown-original: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -13532,8 +13532,8 @@ exports[`unknown-original: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -14135,7 +14135,7 @@ exports[`unknown-after-delay: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -14197,7 +14197,7 @@ exports[`unknown-after-delay: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -14225,7 +14225,7 @@ exports[`unknown-after-delay: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -14257,8 +14257,8 @@ exports[`unknown-after-delay: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -14921,7 +14921,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -14983,7 +14983,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -15011,7 +15011,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": true,
                       "label": "Add",
                       "style": {
@@ -15079,8 +15079,8 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -15303,7 +15303,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "folder",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Show in Finder",
                                           "style": {
@@ -15335,7 +15335,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "plus",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Add Layer from Asset",
                                           "style": {
@@ -15367,7 +15367,7 @@ exports[`transport-error: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "trash",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Delete Media",
                                           "style": {
@@ -15786,7 +15786,7 @@ exports[`changed-source: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -15848,7 +15848,7 @@ exports[`changed-source: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -15876,7 +15876,7 @@ exports[`changed-source: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -15908,8 +15908,8 @@ exports[`changed-source: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -16526,7 +16526,7 @@ exports[`cloud-stored: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -16588,7 +16588,7 @@ exports[`cloud-stored: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -16616,7 +16616,7 @@ exports[`cloud-stored: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -16648,8 +16648,8 @@ exports[`cloud-stored: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -17324,7 +17324,7 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -17386,7 +17386,7 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -17414,7 +17414,7 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -17446,8 +17446,8 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -17722,7 +17722,7 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "icloud.and.arrow.down",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "disabled": true,
                                           "label": "Download from Cloud",
                                           "style": {
@@ -17754,7 +17754,7 @@ exports[`cloud-downloading: op tree, real validator and AX projection 1`] = `
                                           "attr": {
                                             "symbol": "trash",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Delete Media",
                                           "style": {
                                             "borderRadius": {
@@ -18183,7 +18183,7 @@ exports[`cloud-error: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -18245,7 +18245,7 @@ exports[`cloud-error: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -18273,7 +18273,7 @@ exports[`cloud-error: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -18305,8 +18305,8 @@ exports[`cloud-error: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -18938,7 +18938,7 @@ exports[`drag-source: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -19000,7 +19000,7 @@ exports[`drag-source: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -19028,7 +19028,7 @@ exports[`drag-source: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -19060,8 +19060,8 @@ exports[`drag-source: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -19851,7 +19851,7 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -19913,7 +19913,7 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -19941,7 +19941,7 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -19973,8 +19973,8 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 2,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -20058,7 +20058,7 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -20466,7 +20466,7 @@ exports[`external-drop: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "empty-state",
+                      "data-gs-component": "empty-state",
                       "label": "Add to Project Media",
                       "role": "group",
                       "style": {
@@ -20827,7 +20827,7 @@ exports[`folder-drop: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -20889,7 +20889,7 @@ exports[`folder-drop: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -20917,7 +20917,7 @@ exports[`folder-drop: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -20949,8 +20949,8 @@ exports[`folder-drop: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -21034,7 +21034,7 @@ exports[`folder-drop: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -21504,7 +21504,7 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -21566,7 +21566,7 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -21594,7 +21594,7 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -21626,8 +21626,8 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -21711,7 +21711,7 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
                               "Folder": "f",
                             },
                           },
-                          "data-pm-drop": "files",
+                          "data-gs-drop": "files",
                           "id": "media:{"Folder":"f"}",
                           "label": "Shots, folder, 4 items",
                           "metadata": {
@@ -21817,7 +21817,7 @@ exports[`rename: op tree, real validator and AX projection 1`] = `
                                 {
                                   "binding": "test:rename",
                                   "control": "text",
-                                  "data-pm-component": "text-field",
+                                  "data-gs-component": "text-field",
                                   "focusRequest": "media-rename:{"Folder":"f"}",
                                   "id": "media-rename:{"Folder":"f"}",
                                   "label": "Shots",
@@ -23657,7 +23657,7 @@ exports[`60000-items: op tree, real validator and AX projection 1`] = `
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -23719,7 +23719,7 @@ exports[`60000-items: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -23747,7 +23747,7 @@ exports[`60000-items: op tree, real validator and AX projection 1`] = `
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -23779,8 +23779,8 @@ exports[`60000-items: op tree, real validator and AX projection 1`] = `
                 "multiselectable": true,
                 "rowCount": 60000,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -26902,7 +26902,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -26964,7 +26964,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -26992,7 +26992,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -27024,8 +27024,8 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                 "multiselectable": true,
                 "rowCount": 1,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "child",
@@ -27228,7 +27228,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                                           "attr": {
                                             "symbol": "folder",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Show in Finder",
                                           "style": {
                                             "borderRadius": {
@@ -27259,7 +27259,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                                           "attr": {
                                             "symbol": "plus",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Add Layer from Asset",
                                           "style": {
                                             "borderRadius": {
@@ -27290,7 +27290,7 @@ exports[`hover actions appear, never become Tab stops and disappear during a dra
                                           "attr": {
                                             "symbol": "trash",
                                           },
-                                          "data-pm-component": "toolbar-item",
+                                          "data-gs-component": "toolbar-item",
                                           "label": "Delete Media",
                                           "style": {
                                             "borderRadius": {
@@ -27595,7 +27595,7 @@ exports[`search Escape clears, then closes; no-results copy uses exact query: no
           [
             "div",
             {
-              "data-pm-slot": "header",
+              "data-gs-slot": "header",
               "style": {
                 "alignItems": "center",
                 "display": "flex",
@@ -27657,7 +27657,7 @@ exports[`search Escape clears, then closes; no-results copy uses exact query: no
                       "attr": {
                         "symbol": "magnifyingglass",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "disabled": false,
                       "label": "Search Media",
                       "style": {
@@ -27688,7 +27688,7 @@ exports[`search Escape clears, then closes; no-results copy uses exact query: no
                       "attr": {
                         "symbol": "plus",
                       },
-                      "data-pm-component": "toolbar-item",
+                      "data-gs-component": "toolbar-item",
                       "label": "Add",
                       "style": {
                         "color": {
@@ -27735,7 +27735,7 @@ exports[`search Escape clears, then closes; no-results copy uses exact query: no
                 {
                   "binding": "test:search",
                   "control": "text",
-                  "data-pm-component": "text-field",
+                  "data-gs-component": "text-field",
                   "focusRequest": "media-search",
                   "id": "media-search",
                   "label": "Search media",
@@ -27787,8 +27787,8 @@ exports[`search Escape clears, then closes; no-results copy uses exact query: no
                 "multiselectable": true,
                 "rowCount": 0,
               },
-              "data-pm-component": "list",
-              "data-pm-drop": "files",
+              "data-gs-component": "list",
+              "data-gs-drop": "files",
               "label": "Project media",
               "metadata": {
                 "scrollOwner": "self",

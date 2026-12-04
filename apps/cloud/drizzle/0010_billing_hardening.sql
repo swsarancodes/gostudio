@@ -1,4 +1,4 @@
-CREATE TABLE "aero_blocks" (
+CREATE TABLE "goagent_blocks" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"reason" text NOT NULL,
 	"key" text,
@@ -23,7 +23,7 @@ CREATE TABLE "checkout_sessions" (
 );
 --> statement-breakpoint
 ALTER TABLE "credit_ledger" ADD COLUMN "revoked_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "aero_blocks" ADD CONSTRAINT "aero_blocks_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "goagent_blocks" ADD CONSTRAINT "goagent_blocks_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "billing_reversals" ADD CONSTRAINT "billing_reversals_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "checkout_sessions" ADD CONSTRAINT "checkout_sessions_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "credit_ledger_created_idx" ON "credit_ledger" USING btree ("created_at");

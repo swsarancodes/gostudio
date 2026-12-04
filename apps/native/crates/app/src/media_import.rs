@@ -2,7 +2,7 @@
 //! probing, byte retention and the kernel's reply all wait on a worker.
 use crate::{platform, session::Controller};
 use gpui::{App, Context};
-use pm_builtins::media_import::{ImportProgress, ImportRequest, Outcome, SvgPlacement, extensions};
+use gs_builtins::media_import::{ImportProgress, ImportRequest, Outcome, SvgPlacement, extensions};
 use serde_json::json;
 use std::{
     path::PathBuf,
@@ -12,7 +12,7 @@ use std::{
 #[derive(Debug)]
 struct ReceivedMedia(gpui_macos::ReceivedDrop);
 
-impl pm_builtins::media_import::ReceivedMedia for ReceivedMedia {
+impl gs_builtins::media_import::ReceivedMedia for ReceivedMedia {
     fn owns(&self, path: &std::path::Path) -> bool {
         self.0.owns(path)
     }
@@ -24,7 +24,7 @@ impl pm_builtins::media_import::ReceivedMedia for ReceivedMedia {
 
 pub(crate) fn lookup_received_drop(
     paths: &[PathBuf],
-) -> Option<Arc<dyn pm_builtins::media_import::ReceivedMedia>> {
+) -> Option<Arc<dyn gs_builtins::media_import::ReceivedMedia>> {
     Some(Arc::new(ReceivedMedia(
         gpui_macos::ReceivedDrop::for_paths(paths)?,
     )))
@@ -38,7 +38,7 @@ pub(crate) struct ExtensionImport {
 
 impl Controller {
     /// File ▸ Import…, Project panel Import and Replace. `place` adds a layer
-    /// per file at the playhead, as `PM.pickFiles` does. Import takes files
+    /// per file at the playhead, as `GS.pickFiles` does. Import takes files
     /// and folders: a folder of numbered frames, or one numbered frame with
     /// its run beside it, is offered as an image sequence (`plan_import`).
     pub(crate) fn pick_media(
@@ -113,8 +113,8 @@ impl Controller {
             return;
         }
         let model_extensions = [
-            pm_scene3d::import::path::EXTENSIONS,
-            pm_scene3d::import::path::UNSUPPORTED,
+            gs_scene3d::import::path::EXTENSIONS,
+            gs_scene3d::import::path::UNSUPPORTED,
         ]
         .concat();
         let rx = platform::import_paths(&self.host.borrow().window, false, true, &model_extensions);
@@ -145,9 +145,9 @@ impl Controller {
         };
         let pairs: Vec<(String, String)> = assets
             .into_iter()
-            .map(|a| (a, pm_kernel::new_id("L")))
+            .map(|a| (a, gs_kernel::new_id("L")))
             .collect();
-        match pm_panel_studio3d::properties::add_models(&published, self.time(), &pairs) {
+        match gs_panel_studio3d::properties::add_models(&published, self.time(), &pairs) {
             Ok((label, commands, select)) => self.run_layer_plan_at(
                 crate::layer_commands::Plan {
                     label,
@@ -305,7 +305,7 @@ impl Controller {
     /// media imports are sent to the Project panel by default.
     fn place_svg_files(&mut self, paths: &mut Vec<PathBuf>, cx: &mut Context<Self>) {
         let svg: Vec<_> = paths
-            .extract_if(.., |path| pm_builtins::media_import::is_svg_path(path))
+            .extract_if(.., |path| gs_builtins::media_import::is_svg_path(path))
             .collect();
         if !svg.is_empty() {
             self.import(
@@ -330,20 +330,20 @@ impl Controller {
     }
     /// The Tracks timeline as it is: several files imported to the
     /// playhead lie end to end there instead of on top of each other.
-    fn track_run(&self, cx: &App) -> Option<pm_builtins::media_import::TrackRun> {
-        use pm_panel_timeline::{TimelineMode, tracks::Area};
+    fn track_run(&self, cx: &App) -> Option<gs_builtins::media_import::TrackRun> {
+        use gs_panel_timeline::{TimelineMode, tracks::Area};
         let model = self.builtins.timeline.as_ref()?.read(cx).model();
         if model.mode != TimelineMode::Tracks {
             return None;
         }
-        let layout = pm_panel_timeline::tracks::layout(&model.index, &model.reveal);
+        let layout = gs_panel_timeline::tracks::layout(&model.index, &model.reveal);
         let occupied = layout
             .items
             .iter()
             .filter(|i| i.area != Area::Captions)
             .map(|i| (i.area == Area::Audio, i.lane as u32, i.from, i.from + i.duration))
             .collect();
-        Some(pm_builtins::media_import::TrackRun { occupied })
+        Some(gs_builtins::media_import::TrackRun { occupied })
     }
     /// Files dropped on the viewer: placed at the playhead, on top.
     pub(crate) fn drop_on_viewer(
@@ -428,7 +428,7 @@ impl Controller {
             return cx.notify();
         };
         if let Some(published) = &self.published {
-            let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+            let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
             if index.layer(&layer).is_some_and(|l| l.effectively_locked) {
                 self.show_locked_layer_toast_for(&layer, "add effect", cx);
                 return;
@@ -436,8 +436,8 @@ impl Controller {
         }
         let kind = self.published.as_ref().and_then(|p| {
             let root = p.snapshot.root()?;
-            let at = pm_kernel::model::find_layer(root, &layer)?;
-            let node = pm_kernel::model::layer_at(root, &at)?;
+            let at = gs_kernel::model::find_layer(root, &layer)?;
+            let node = gs_kernel::model::layer_at(root, &at)?;
             Some((
                 node.get("type")?.to_value().as_str()?.to_owned(),
                 node.get("name")
@@ -497,7 +497,7 @@ impl Controller {
         drop: &crate::timeline_surface::EffectDrop,
         cx: &mut Context<Self>,
     ) {
-        use pm_kernel::commands::effects::Edge;
+        use gs_kernel::commands::effects::Edge;
         let Some(published) = self.published.clone() else {
             return;
         };
@@ -510,7 +510,7 @@ impl Controller {
             return cx.notify();
         };
         let edge = drop.edge.unwrap_or(Edge::In);
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
         if let Some(locked_id) = std::iter::once(layer.as_str())
             .chain(drop.across.as_deref())
             .find(|id| index.layer(id).is_some_and(|l| l.effectively_locked))
@@ -534,15 +534,15 @@ impl Controller {
     /// a clip on its track ends where it starts. An audio clip fades in, or
     /// crossfades across its cut.
     pub(crate) fn add_default_transition(&mut self, cx: &mut Context<Self>) {
-        use pm_kernel::commands::effects::Edge;
+        use gs_kernel::commands::effects::Edge;
         const DEFAULT: &str = "crossfade";
         let Some(published) = self.published.clone() else {
             return;
         };
-        let mut view = pm_panel_timeline::TimelineModel::default();
+        let mut view = gs_panel_timeline::TimelineModel::default();
         view.restore_ui(&published.ui_state);
-        let tracks = view.mode == pm_panel_timeline::TimelineMode::Tracks;
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+        let tracks = view.mode == gs_panel_timeline::TimelineMode::Tracks;
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
         let clips: Vec<String> = published
             .selection
             .layers()
@@ -633,11 +633,11 @@ impl Controller {
     pub(crate) fn place_transition(
         &self,
         layer: &str,
-        edge: pm_kernel::commands::effects::Edge,
+        edge: gs_kernel::commands::effects::Edge,
         across: Option<&str>,
         id: &str,
     ) -> Result<crate::transitions::Placed, String> {
-        use pm_kernel::commands::effects::Edge;
+        use gs_kernel::commands::effects::Edge;
         let published = self.published.clone().ok_or("No open project")?;
         let state = self.kernel.state();
         if let Some(other) = across {
@@ -647,12 +647,12 @@ impl Controller {
             };
             let is_audio = |id| {
                 let root = published.snapshot.root()?;
-                let at = pm_kernel::model::find_layer(root, id)?;
-                let node = pm_kernel::model::layer_at(root, &at)?;
+                let at = gs_kernel::model::find_layer(root, id)?;
+                let node = gs_kernel::model::layer_at(root, &at)?;
                 Some(node.get("type")?.to_value().as_str()? == "audio")
             };
             if is_audio(outgoing) == Some(false) && is_audio(incoming) == Some(false) {
-                use pm_kernel::commands::effects::{EffectCommand, add_transition};
+                use gs_kernel::commands::effects::{EffectCommand, add_transition};
                 let EffectCommand::SetTransition { transition, .. } =
                     add_transition(&state, layer, edge, id, None).map_err(|e| e.to_string())?
                 else {
@@ -681,21 +681,21 @@ impl Controller {
             );
         }
         let kind = published.snapshot.root().and_then(|root| {
-            let at = pm_kernel::model::find_layer(root, layer)?;
-            Some(pm_kernel::model::layer_at(root, &at)?.get("type")?.to_value().as_str()?.to_owned())
+            let at = gs_kernel::model::find_layer(root, layer)?;
+            Some(gs_kernel::model::layer_at(root, &at)?.get("type")?.to_value().as_str()?.to_owned())
         });
-        let command: pm_kernel::Command = if kind.as_deref() == Some("audio") {
-            let mut patch = pm_model::Map::new();
+        let command: gs_kernel::Command = if kind.as_deref() == Some("audio") {
+            let mut patch = gs_model::Map::new();
             let field = if edge == Edge::In { "fadeIn" } else { "fadeOut" };
-            patch.insert(field, pm_model::Value::Number(0.5));
-            pm_kernel::ContentCommand::Set {
+            patch.insert(field, gs_model::Value::Number(0.5));
+            gs_kernel::ContentCommand::Set {
                 layer_id: layer.to_owned(),
                 patch,
                 time: self.time(),
             }
             .into()
         } else {
-            pm_kernel::commands::effects::add_transition(&state, layer, edge, id, None)
+            gs_kernel::commands::effects::add_transition(&state, layer, edge, id, None)
                 .map_err(|e| e.to_string())?
                 .into()
         };
@@ -723,7 +723,7 @@ impl Controller {
         let (Some(runtime), Some(published)) =
             (self.builtins.runtime.clone(), self.published.clone())
         else {
-            if let Some(view) = self.builtins.views.get(pm_builtins::PROJECT_PANEL).cloned() {
+            if let Some(view) = self.builtins.views.get(gs_builtins::PROJECT_PANEL).cloned() {
                 view.update(cx, |v, cx| v.end_drag(cx));
             }
             return;
@@ -739,11 +739,11 @@ impl Controller {
                 .spawn(async move {
                     let drag = runtime.project_drag()?;
                     let (assets, compositions) = match &drag.primary {
-                        pm_panel_media::ItemId::Composition(id) => (vec![], vec![id.clone()]),
+                        gs_panel_media::ItemId::Composition(id) => (vec![], vec![id.clone()]),
                         _ => (drag.assets, vec![]),
                     };
                     Some(
-                        pm_builtins::media_import::place_items_with_svg(
+                        gs_builtins::media_import::place_items_with_svg(
                             &published,
                             &assets,
                             &compositions,
@@ -765,7 +765,7 @@ impl Controller {
                 {
                     return;
                 }
-                if let Some(view) = v.builtins.views.get(pm_builtins::PROJECT_PANEL).cloned() {
+                if let Some(view) = v.builtins.views.get(gs_builtins::PROJECT_PANEL).cloned() {
                     view.update(cx, |v, cx| v.end_drag(cx));
                 }
                 if v.published.as_ref().is_none_or(|p| {
@@ -895,7 +895,7 @@ impl Controller {
         let (projects, media): (Vec<_>, Vec<_>) = paths.into_iter().partition(|path| {
             matches!(
                 path.extension().and_then(|x| x.to_str()),
-                Some("pmv" | "json")
+                Some("gsv" | "json")
             )
         });
         match projects.into_iter().next() {
@@ -925,15 +925,15 @@ impl Controller {
         cx: &mut Context<Self>,
     ) {
         let download = cx.background_executor().spawn(async move {
-            let response = pm_compat_runner::net::download(&url, 512 << 20, 600)
+            let response = gs_compat_runner::net::download(&url, 512 << 20, 600)
                 .map_err(|e| format!("The download failed: {e}"))?;
             if !(200..300).contains(&response.status) {
                 return Err(format!("The download returned {}", response.status));
             }
-            let extension = pm_compat_runner::files::media_extension(&response.body)
+            let extension = gs_compat_runner::files::media_extension(&response.body)
                 .ok_or("The download isn't an image, video, audio or 3D file")?;
-            let name = pm_compat_runner::files::download_name(&url, extension);
-            pm_compat_runner::files::stage(&response.body, &name).map_err(|e| e.to_string())
+            let name = gs_compat_runner::files::download_name(&url, extension);
+            gs_compat_runner::files::stage(&response.body, &name).map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let staged = download.await;
@@ -955,7 +955,7 @@ impl Controller {
         layer_definition: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let Some(path) = pm_compat_runner::files::path(file) else {
+        let Some(path) = gs_compat_runner::files::path(file) else {
             self.answer_import(
                 &ExtensionImport { answer, file },
                 Err("The file is no longer available"),
@@ -990,7 +990,7 @@ impl Controller {
         };
         let file = import.file;
         // Deleting a staged copy is disk work: never on the main thread.
-        std::thread::spawn(move || pm_compat_runner::files::release_staged(file));
+        std::thread::spawn(move || gs_compat_runner::files::release_staged(file));
         if let Some(host) = &self.extensions.host {
             host.answer(import.answer, value);
         }
@@ -1011,7 +1011,7 @@ impl Controller {
         multiple: bool,
         cx: &mut Context<Self>,
     ) {
-        let extensions = pm_builtins::media_import::accept_extensions(accept);
+        let extensions = gs_builtins::media_import::accept_extensions(accept);
         let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
         let rx = platform::import_paths(&self.host.borrow().window, false, multiple, &extensions);
         let executor = cx.background_executor().clone();
@@ -1023,13 +1023,13 @@ impl Controller {
                 .filter_map(|path| {
                     let meta = std::fs::metadata(&path).ok()?;
                     let name = path.file_name()?.to_string_lossy().into_owned();
-                    let kind = pm_builtins::media_import::classify(&path).map(|(_, mime)| mime);
+                    let kind = gs_builtins::media_import::classify(&path).map(|(_, mime)| mime);
                     let modified = meta
                         .modified()
                         .ok()
                         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                         .map_or(0, |d| d.as_millis() as u64);
-                    let token = pm_compat_runner::files::hold_picked(path);
+                    let token = gs_compat_runner::files::hold_picked(path);
                     Some(json!({"token":token.to_string(),"name":name,"type":kind.unwrap_or_default(),
                         "size":meta.len(),"lastModified":modified}))
                 })
@@ -1042,7 +1042,7 @@ impl Controller {
         })
         .detach();
     }
-    /// `PM.MediaStore.get`: the original file of a project asset, held like a
+    /// `GS.MediaStore.get`: the original file of a project asset, held like a
     /// picked file (read only when the extension reads it), or null.
     pub(crate) fn media_file_for_extension(
         &mut self,
@@ -1058,8 +1058,8 @@ impl Controller {
                     let path = path?;
                     let meta = std::fs::metadata(&path).ok().filter(|m| m.is_file())?;
                     let name = path.file_name()?.to_string_lossy().into_owned();
-                    let kind = pm_builtins::media_import::classify(&path).map(|(_, mime)| mime);
-                    let token = pm_compat_runner::files::hold_picked(path);
+                    let kind = gs_builtins::media_import::classify(&path).map(|(_, mime)| mime);
+                    let token = gs_compat_runner::files::hold_picked(path);
                     Some(json!({"token":token.to_string(),"name":name,"type":kind.unwrap_or_default(),
                         "size":meta.len(),"lastModified":0}))
                 })
@@ -1150,7 +1150,7 @@ impl Controller {
             let Ok(Some(host)) = this.update(cx, |v, _| done(v)) else {
                 return;
             };
-            host.borrow_mut().set_task(Some(pm_shell::TaskStatus {
+            host.borrow_mut().set_task(Some(gs_shell::TaskStatus {
                 title: "Import finished".into(),
                 finished: true,
                 ..Default::default()
@@ -1265,7 +1265,7 @@ pub(crate) fn svg_drop_placement(
     center: Option<(f64, f64)>,
     at: Option<f64>,
 ) -> SvgPlacement {
-    use pm_builtins::svg_import::SvgMode;
+    use gs_builtins::svg_import::SvgMode;
     SvgPlacement {
         mode: if alt {
             SvgMode::Image
@@ -1279,7 +1279,7 @@ pub(crate) fn svg_drop_placement(
 
 fn stage_pasted_svg(text: &str) -> Result<(tempfile::TempDir, PathBuf), String> {
     let dir = tempfile::Builder::new()
-        .prefix("powermove-paste-")
+        .prefix("gostudio-paste-")
         .tempdir()
         .map_err(|err| err.to_string())?;
     let path = dir.path().join("Pasted SVG.svg");
@@ -1300,7 +1300,7 @@ pub(crate) fn import_task(
     (done, total, file): (usize, usize, String),
     sequence: Option<String>,
     queued: usize,
-) -> pm_shell::TaskStatus {
+) -> gs_shell::TaskStatus {
     let mut title = match (total, &sequence) {
         (_, Some(_)) | (0, _) => "Importing…".to_owned(),
         (1, _) => "Importing 1 file".to_owned(),
@@ -1311,7 +1311,7 @@ pub(crate) fn import_task(
     }
     let progress =
         (sequence.is_none() && total > 0).then(|| done.min(total) as f32 / total as f32);
-    pm_shell::TaskStatus {
+    gs_shell::TaskStatus {
         title,
         detail: sequence.filter(|s| !s.is_empty()).unwrap_or(file),
         progress,
@@ -1349,7 +1349,7 @@ mod task_tests {
 pub(crate) fn pasted_files_hold_media(paths: &[PathBuf]) -> bool {
     paths
         .iter()
-        .any(|p| pm_builtins::media_import::classify(p).is_some() || p.is_dir())
+        .any(|p| gs_builtins::media_import::classify(p).is_some() || p.is_dir())
 }
 /// A copied picture as a PNG file in scratch that lasts until its import is done.
 pub(crate) fn stage_pasted_image(data: Vec<u8>, png: bool) -> Option<(tempfile::TempDir, PathBuf)> {
@@ -1359,7 +1359,7 @@ pub(crate) fn stage_pasted_image(data: Vec<u8>, png: bool) -> Option<(tempfile::
         platform::tiff_to_png(&data)?
     };
     let dir = tempfile::Builder::new()
-        .prefix("powermove-paste-")
+        .prefix("gostudio-paste-")
         .tempdir()
         .ok()?;
     let path = dir.path().join("Pasted Image.png");
@@ -1391,7 +1391,7 @@ pub(crate) fn plan_import(paths: Vec<PathBuf>, alt: bool) -> Brought {
             && plan.sequence.is_none()
             && !frames
                 .iter()
-                .any(|path| pm_builtins::media_import::is_svg_path(path))
+                .any(|path| gs_builtins::media_import::is_svg_path(path))
             && crate::media_sequence::candidate(&frames)
         {
             plan.sequence = Some((frames.clone(), frames));
@@ -1403,7 +1403,7 @@ pub(crate) fn plan_import(paths: Vec<PathBuf>, alt: bool) -> Brought {
         && plan.sequence.is_none()
         && !files
             .iter()
-            .any(|path| pm_builtins::media_import::is_svg_path(path)))
+            .any(|path| gs_builtins::media_import::is_svg_path(path)))
     .then(|| crate::media_sequence::offered(&files))
     .flatten()
     {
@@ -1421,7 +1421,7 @@ fn folder_frames(dir: &std::path::Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .map(|entry| entry.path())
-        .filter(|p| pm_builtins::media_import::classify(p).is_some() && p.is_file())
+        .filter(|p| gs_builtins::media_import::classify(p).is_some() && p.is_file())
         .collect();
     frames.sort();
     frames

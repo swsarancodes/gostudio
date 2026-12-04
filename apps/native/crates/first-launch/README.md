@@ -1,13 +1,13 @@
 # Extension transfer at startup
 
 For people whose native profile predates first-launch migration, offer to bring
-extensions from the original Powermove app. This also works without migration.json.
+extensions from the original goStudio app. This also works without migration.json.
 Nothing transfers until the person chooses to continue. This crate provides the
 mechanics; the app owns the startup and Settings screens.
 
 ## API
 
-Use `pm_first_launch::extension_transfer` and the existing `pm_first_launch::Config`
+Use `gs_first_launch::extension_transfer` and the existing `gs_first_launch::Config`
 (`electron_profile`, `native_profile`). Both paths are explicit. The source is read
 only; do not launch Electron or connect to it.
 
@@ -83,15 +83,15 @@ preserved; no shared or overlay directory is rewritten.
 Maintenance CLI (close the destination app first):
 
 ```sh
-pm-import-extensions --source '/path/to/original/profile' --profile '/path/to/native/profile'
+gs-import-extensions --source '/path/to/original/profile' --profile '/path/to/native/profile'
 ```
 
 The CLI copies only and explicitly reports that activation is unchecked. For real
-load results use the app callback above. Tests: `cargo test -p pm-first-launch`.
+load results use the app callback above. Tests: `cargo test -p gs-first-launch`.
 Compatibility evidence for a person’s installed library belongs outside this
 public repository; do not commit profile snapshots, private paths or reports.
 
 Synthetic app launches that must not discover the original app can set
-`PM_NATIVE_NO_ORIGINAL=1`. `PM_NATIVE_ELECTRON_PROFILE` selects a different
+`GS_NATIVE_NO_ORIGINAL=1`. `GS_NATIVE_ELECTRON_PROFILE` selects a different
 original source. Profile overrides alone keep full migration disabled when no
 explicit migration source is supplied, while allowing the extension offer and Storage.

@@ -91,12 +91,12 @@ export function activateRuntime(api: Data, trace: any[]): void {
     label: "Synthetic",
     run: () =>
       api.history.do("Synthetic raw edit", () => {
-        api.host.pm.proj.name = "Synthetic edit";
+        api.host.gs.proj.name = "Synthetic edit";
         return marker;
       }),
   });
   trace.push(api.commands.run("synthetic-edit") === marker);
-  trace.push(api.project.get() === api.host.pm.proj);
+  trace.push(api.project.get() === api.host.gs.proj);
   trace.push(api.project.undo(), api.project.redo());
   api.storage.set("synthetic", { value: 1 });
   trace.push(api.storage.get("synthetic"));

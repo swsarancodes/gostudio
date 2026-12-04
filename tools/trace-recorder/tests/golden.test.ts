@@ -35,5 +35,5 @@ test('synthetic goldens are complete, balanced, current and cover write/key/menu
     }
   }
   for(const name of ['history.do','history.begin','history.commit','history.cancel','history.external','history.undo','history.redo',
-    'edit.mutate','edit.begin','edit.commit','edit.cancel','gesture.once','workspace.mutate','PM.proj.direct','PM.touch','keymap.bubble','keymap.resolve','command.run'])expect(calls.has(name)).toBe(true);
+    'edit.mutate','edit.begin','edit.commit','edit.cancel','gesture.once','workspace.mutate','GS.proj.direct','GS.touch','keymap.bubble','keymap.resolve','command.run'])expect(calls.has(name)).toBe(true);
 });

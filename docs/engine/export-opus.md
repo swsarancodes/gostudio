@@ -95,7 +95,7 @@ which differs from the 1.6.1 release tag. The bundled libvpx is 1.17.0;
 level as five sixths of its size, whereas Chromium sets 600 of 1000 ms. These
 version and configuration differences remain risks outside the measured video
 fixtures; the observed Opus mismatch is not accepted parity. The
-opt-in `POWERMOVE_BACKGROUND_TEST=1` and `PM_EXPORT_INPUT_CAPTURE_DIR`
+opt-in `GOSTUDIO_BACKGROUND_TEST=1` and `GS_EXPORT_INPUT_CAPTURE_DIR`
 capture writes `native.rgba`, `native.i420`, and `native.f32` for paired input
 checks. The harness that sets the capture directory owns its cleanup.
 
@@ -105,7 +105,7 @@ sample identity. Under concurrent machine load, this native export took
 2,153 ms, versus 1,744 ms and 623 ms for the two legacy runs. Treat this
 as an observed speed regression for that run, not a stable performance ratio.
 
-**Bare CLI parity limit.** `pm-cli` calls `sink_for` without an `EncodeHost`, so
+**Bare CLI parity limit.** `gs-cli` calls `sink_for` without an `EncodeHost`, so
 it always uses the FFmpeg libvpx/libopus sink for WebM. Opaque VP9 matched all
 video packets in the measured 320×180 fixtures, but that result does not extend
 to VP8, other sizes, gradients, transparency, or bitrates. Even captured legacy

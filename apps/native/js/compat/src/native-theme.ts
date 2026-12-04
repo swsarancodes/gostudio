@@ -1,7 +1,7 @@
 /**
  * The active v1–3 theme for the native shell (plan 3.6.5): the shipped theme
  * translator, run in the trusted realm, turns its tokens and CSS into a patch
- * of pm-design token fields. Chrome, native panels and the host-injected WebKit kit take that patch.
+ * of gs-design token fields. Chrome, native panels and the host-injected WebKit kit take that patch.
  * Author rules override the WebKit base cascade layer. Both schemes are evaluated so the window can
  * follow its appearance without asking the realm again.
  */

@@ -1,4 +1,4 @@
-use pm_mcp::{
+use gs_mcp::{
     registration::{Action, ClaudeCli, Registration},
     registration_cli::NativeClaudeCli,
 };
@@ -18,7 +18,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pm-registration-cli"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gs-registration-cli"));
         for name in ["home", "profile", "apps"] {
             fs::create_dir_all(root.join(name)).unwrap();
         }
@@ -40,9 +40,9 @@ impl Fixture {
             self.root.clone(),
             BTreeMap::from([
                 ("PATH".into(), std::env::var("PATH").unwrap()),
-                ("PM_REGISTRATION_TEST_MODE".into(), mode.into()),
+                ("GS_REGISTRATION_TEST_MODE".into(), mode.into()),
                 (
-                    "PM_REGISTRATION_TEST_CONFIG".into(),
+                    "GS_REGISTRATION_TEST_CONFIG".into(),
                     self.config.to_str().unwrap().into(),
                 ),
             ]),
@@ -53,7 +53,7 @@ impl Fixture {
             self.root.join("home"),
             self.root.join("profile"),
             self.root
-                .join("Powermove Native.app/Contents/MacOS/powermove-native"),
+                .join("goStudio Native.app/Contents/MacOS/gostudio-native"),
             self.root.join("apps"),
         )
         .unwrap();
@@ -82,10 +82,10 @@ fn real_native_cli_connect_readback_disconnect_and_archive_original() {
     let config: Value = serde_json::from_slice(&fs::read(&f.config).unwrap()).unwrap();
     assert_eq!(config["foreign"], json!({"keep":true}));
     assert_eq!(
-        config["mcpServers"]["powermove"]["command"],
+        config["mcpServers"]["gostudio"]["command"],
         json!(
             f.root
-                .join("Powermove Native.app/Contents/MacOS/powermove-native")
+                .join("goStudio Native.app/Contents/MacOS/gostudio-native")
         )
     );
     assert_eq!(service.inspect()["clients"][0]["state"], "connected");
@@ -108,7 +108,7 @@ fn exit_success_without_config_publication_never_claims_registration() {
     );
     assert_eq!(
         result.err().unwrap().message,
-        "Claude Code did not publish the requested Powermove connection."
+        "Claude Code did not publish the requested goStudio connection."
     );
     assert_eq!(fs::read(&f.config).unwrap(), before);
 }

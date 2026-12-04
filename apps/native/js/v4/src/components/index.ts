@@ -1,4 +1,4 @@
-/** Native UI kit, language.md §§3,5–9,13,16. Host resolves tokens via pm-design. */
+/** Native UI kit, language.md §§3,5–9,13,16. Host resolves tokens via gs-design. */
 import { h, type ComponentChildren } from "preact";
 import { useContext, useId, useState } from "preact/hooks";
 import type { SurfaceProps } from "../jsx-runtime";
@@ -39,7 +39,7 @@ function kit(
 ) {
   return h(primitive, {
     ...props,
-    "data-pm-component": kind,
+    "data-gs-component": kind,
     style: { ...style, ...props.style },
   });
 }
@@ -60,14 +60,14 @@ export function InspectorRow(
       role: "group",
       label,
       children: [
-        leading ? h("div", { "data-pm-slot": "leading" }, leading) : null,
+        leading ? h("div", { "data-gs-slot": "leading" }, leading) : null,
         h(
           "text",
           {
             id,
             label,
             title: label,
-            "data-pm-slot": "label",
+            "data-gs-slot": "label",
             style: {
               color: token("colors.secondary"),
               fontSize: token("typography.label"),
@@ -84,10 +84,10 @@ export function InspectorRow(
         // sizes both slots).
         h(
           "div",
-          { "data-pm-slot": "value" },
+          { "data-gs-slot": "value" },
           h(Label.Provider, { value: id }, children),
         ),
-        trailing ? h("div", { "data-pm-slot": "trailing" }, trailing) : null,
+        trailing ? h("div", { "data-gs-slot": "trailing" }, trailing) : null,
       ],
     },
     {
@@ -422,7 +422,7 @@ export function DisclosureGroup(
     role: "group",
     children: [
       accessory || leading
-        ? h("div", { "data-pm-slot": "heading" }, [
+        ? h("div", { "data-gs-slot": "heading" }, [
             leading
               ? h(
                   "div",
@@ -439,7 +439,7 @@ export function DisclosureGroup(
               : null,
             button,
             accessory
-              ? h("div", { "data-pm-slot": "accessory" }, accessory)
+              ? h("div", { "data-gs-slot": "accessory" }, accessory)
               : null,
           ])
         : button,
@@ -537,7 +537,7 @@ export function SheetAnchor(props: Common & { anchor: number; open: boolean }) {
           role: "dialog",
           "aria-modal": true,
           focusScope: true,
-          "data-pm-system-placement": "system",
+          "data-gs-system-placement": "system",
         },
         {
           width: token("metrics.sheet_width"),
@@ -558,8 +558,8 @@ export function PopoverAnchor(
           ...rest,
           role: "dialog",
           focusScope: true,
-          "data-pm-dismiss-outside": true,
-          "data-pm-live-edit": true,
+          "data-gs-dismiss-outside": true,
+          "data-gs-live-edit": true,
           preventDefault: { keydown: ["Escape"] },
           onKeyDown: (event: SurfaceEvent) => {
             if (event.key === "Escape") {
@@ -588,7 +588,7 @@ export function ProgressRow(props: Common & { value?: number }) {
       ...props,
       role: "progressbar",
       "aria-valuenow": props.value,
-      "data-pm-indeterminate": props.value === undefined,
+      "data-gs-indeterminate": props.value === undefined,
       children: props.children ?? props.label,
     },
     {
@@ -616,8 +616,8 @@ export function EmptyState(
       children: [
         symbol
           ? h("div", {
-              "data-pm-slot": "symbol",
-              metadata: { pmKit: { symbol, decorative: true } },
+              "data-gs-slot": "symbol",
+              metadata: { gsKit: { symbol, decorative: true } },
             })
           : null,
         h(
@@ -671,17 +671,17 @@ export {
 // Design decision: the colour picker is
 // specified in panels/inspector.md §7 (host-provided popover); Toggle and Checkbox
 // sit at the leading edge of the value column; tree indentation follows the
-// system outline default until pm-design adds metrics.tree_indent (follow-up F2).
+// system outline default until gs-design adds metrics.tree_indent (follow-up F2).
 
 /** Additive metadata uses the frozen six-op contract; primitive schemas stay unchanged. */
 function kitMetadata(
   props: { metadata?: Record<string, Json> },
   value: Record<string, Json>,
 ): Record<string, Json> {
-  const previous = props.metadata?.pmKit;
+  const previous = props.metadata?.gsKit;
   return {
     ...props.metadata,
-    pmKit: {
+    gsKit: {
       ...(previous && typeof previous === "object" && !Array.isArray(previous)
         ? previous
         : {}),
@@ -988,7 +988,7 @@ export function FormRow(
         h(
           "div",
           {
-            "data-pm-slot": "label",
+            "data-gs-slot": "label",
             style: {
               display: "flex",
               flexDirection: "column",
@@ -1019,7 +1019,7 @@ export function FormRow(
         h(
           "div",
           {
-            "data-pm-slot": "control",
+            "data-gs-slot": "control",
             style: { display: "flex", flexShrink: 0, alignItems: "center" },
           },
           control,
@@ -1073,8 +1073,8 @@ export function ColourPopover(
       ...rest,
       role: "dialog",
       focusScope: true,
-      "data-pm-dismiss-outside": true,
-      "data-pm-live-edit": true,
+      "data-gs-dismiss-outside": true,
+      "data-gs-live-edit": true,
       metadata: kitMetadata(props, { fill: !!fill, nativeColourPicker: true }),
       preventDefault: { keydown: ["Escape"] },
       onKeyDown: (event: SurfaceEvent) => {
@@ -1147,8 +1147,8 @@ export function Banner(
     }),
     children: [
       h("div", {
-        "data-pm-slot": "symbol",
-        metadata: { pmKit: { symbol, decorative: true } },
+        "data-gs-slot": "symbol",
+        metadata: { gsKit: { symbol, decorative: true } },
       }),
       h("text", { style: text }, props.label),
       action,
@@ -1157,7 +1157,7 @@ export function Banner(
             label: "Dismiss",
             title: "Dismiss",
             onClick: onDismiss,
-            metadata: { pmKit: { symbol: "xmark" } },
+            metadata: { gsKit: { symbol: "xmark" } },
             style: {
               ...target,
               color: token("colors.secondary"),

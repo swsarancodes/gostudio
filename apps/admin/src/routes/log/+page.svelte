@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AdminLogEntry } from '@powermove/registry/wire';
+  import type { AdminLogEntry } from '@gostudio/registry/wire';
   import { actionLabel, time } from '$lib/format';
 
   let { data } = $props();
@@ -9,7 +9,7 @@
   const targetLabel = (target: AdminLogEntry['target']) => (target ? (target.label ?? target.id) : 'Unknown');
 </script>
 
-<svelte:head><title>Moderation log · Powermove Admin</title></svelte:head>
+<svelte:head><title>Moderation log · goStudio Admin</title></svelte:head>
 
 <header class="heading">
   <h1>Moderation log</h1>

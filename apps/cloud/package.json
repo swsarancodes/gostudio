@@ -1,9 +1,9 @@
 {
-  "name": "@powermove/cloud",
+  "name": "@gostudio/cloud",
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Powermove Cloud: the hosted backend (extension registry first). Hono on Cloudflare Workers.",
+  "description": "goStudio Cloud: the hosted backend (extension registry first). Hono on Cloudflare Workers.",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
@@ -33,7 +33,7 @@
     "@hono/zod-validator": "0.9.1",
     "@mediansh/agent-tools": "0.4.0",
     "@neondatabase/serverless": "1.1.0",
-    "@powermove/registry": "workspace:*",
+    "@gostudio/registry": "workspace:*",
     "ai": "7.0.177",
     "better-auth": "1.7.5",
     "drizzle-orm": "0.45.3",

@@ -1,4 +1,4 @@
-//! Streams the PMV4 document record straight from the canonical tree.
+//! Streams the GSV4 document record straight from the canonical tree.
 //!
 //! The old app wrote `{"v":..,"proj":..,"history":..,"ws":..}` with
 //! `JSON.stringify` (`legacy/app.ts`, `saveProject`). This writes the same
@@ -6,16 +6,16 @@
 //! serialization (`JSON.stringify` with keys in UTF-16 order), followed by
 //! any envelope members this version does not know, in canonical order.
 //!
-//! `proj` is the *stored* form: [`pm_model::canonical::realize_project`] of
+//! `proj` is the *stored* form: [`gs_model::canonical::realize_project`] of
 //! the canonical document, produced member by member from the shared tree
 //! instead of materializing a second copy of the project as a `Value`. A
 //! test checks the bytes equal `to_canonical_string(realize_project(..))`.
 
 use crate::asset_order;
-use pm_model::canonical::COMPOSITION_FIELDS as COMP_FIELDS;
-use pm_model::json::ObjectMap;
-use pm_model::json::write::{Sink, push_quoted, write_canonical};
-use pm_model::{JsString, Map, Node, NodeKind, Value};
+use gs_model::canonical::COMPOSITION_FIELDS as COMP_FIELDS;
+use gs_model::json::ObjectMap;
+use gs_model::json::write::{Sink, push_quoted, write_canonical};
+use gs_model::{JsString, Map, Node, NodeKind, Value};
 
 /// The envelope members around the project.
 pub(crate) struct DocumentParts<'a> {
@@ -233,8 +233,8 @@ pub(crate) fn write_document(parts: &DocumentParts<'_>, sink: &mut impl Sink) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_model::canonical::{canonical_project, realize_project};
-    use pm_model::json::{parse, to_canonical_string};
+    use gs_model::canonical::{canonical_project, realize_project};
+    use gs_model::json::{parse, to_canonical_string};
 
     fn realized(text: &str, had_comps: bool) -> (String, String) {
         let stored = parse(text).unwrap();

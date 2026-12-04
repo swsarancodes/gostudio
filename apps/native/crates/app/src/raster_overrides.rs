@@ -5,16 +5,16 @@
 //! come back to the store, which redraws. Base rasters (`render.raster`) are
 //! painted by the engine's own raster worker. Nothing here runs on the main
 //! thread or waits on the viewer.
-use pm_compat_runner::host::RasterInbox;
-use pm_compat_runner::{BaseRasterReply, BaseRasterRequest, RasterAnswer, RasterHooks};
-use pm_engine_service::EngineService;
-use pm_engine_service::compat::{
+use gs_compat_runner::host::RasterInbox;
+use gs_compat_runner::{BaseRasterReply, BaseRasterRequest, RasterAnswer, RasterHooks};
+use gs_engine_service::EngineService;
+use gs_engine_service::compat::{
     BaseRequest, CompatAnswer, CompatStore, Reply, hidden_raster, override_raster,
 };
-use pm_engine_service::jobs::{CompatJobNeed, CompatReply, JobSession, OverrideAnswers};
-use pm_kernel::{KernelHandle, Published};
-use pm_protocol::common::{PixelRect, TICKS_PER_SECOND};
-use pm_protocol::snapshot::CompatNeed;
+use gs_engine_service::jobs::{CompatJobNeed, CompatReply, JobSession, OverrideAnswers};
+use gs_kernel::{KernelHandle, Published};
+use gs_protocol::common::{PixelRect, TICKS_PER_SECOND};
+use gs_protocol::snapshot::CompatNeed;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -97,7 +97,7 @@ impl Progress {
 }
 
 pub(crate) struct Overrides {
-    rasters: Option<Arc<pm_engine_service::compat::LayerRasters>>,
+    rasters: Option<Arc<gs_engine_service::compat::LayerRasters>>,
     jobs: JobOverrides,
     windows: OverrideWindows,
 }
@@ -124,8 +124,8 @@ pub struct OverrideWindows(
 /// What a host without a window paints base rasters and canvas text with.
 #[derive(Clone)]
 pub(crate) struct Painters {
-    pub layers: Option<Arc<pm_engine_service::compat::LayerRasters>>,
-    pub fonts: pm_text::host::FontBroker,
+    pub layers: Option<Arc<gs_engine_service::compat::LayerRasters>>,
+    pub fonts: gs_text::host::FontBroker,
 }
 impl OverrideWindows {
     pub(crate) fn of(&self, doc_id: u64) -> Option<JobOverrides> {
@@ -140,11 +140,11 @@ impl OverrideWindows {
         self.1
             .get_or_init(|| {
                 let render = crate::text_host::render_fonts().unwrap_or_else(|| {
-                    pm_render::text::host::RenderFonts::new(pm_text::host::FontBroker::new())
+                    gs_render::text::host::RenderFonts::new(gs_text::host::FontBroker::new())
                 });
                 let fonts = render.broker.clone();
                 Painters {
-                    layers: pm_engine_service::compat::LayerRasters::start(Some(render)).ok(),
+                    layers: gs_engine_service::compat::LayerRasters::start(Some(render)).ok(),
                     fonts,
                 }
             })
@@ -581,7 +581,7 @@ impl Drop for Overrides {
 }
 /// A new publication: frames are drawn at its revision, and asked ahead a
 /// frame of its open composition at a time.
-pub(crate) fn published(engine: &EngineService, p: &pm_kernel::Published) {
+pub(crate) fn published(engine: &EngineService, p: &gs_kernel::Published) {
     let store = engine.compat(p.snapshot.doc_id);
     // An open gesture (a drag) first: its steps' revisions keep the answers
     // of the ones before to stand in.
@@ -592,7 +592,7 @@ pub(crate) fn published(engine: &EngineService, p: &pm_kernel::Published) {
         .root()
         .and_then(|root| {
             let open = p.snapshot.open_comp();
-            let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+            let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
             comp.get("fps")?.to_value().as_f64()
         })
         .filter(|fps| *fps > 0.)
@@ -603,7 +603,7 @@ pub(crate) fn published(engine: &EngineService, p: &pm_kernel::Published) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
 
     fn window(
         kernel: &KernelHandle,
@@ -627,7 +627,7 @@ mod tests {
         }
     }
     fn session(published: &Published) -> JobSession {
-        use pm_protocol::{color::*, common::*, priority::*};
+        use gs_protocol::{color::*, common::*, priority::*};
         let settings = ExportSettings {
             format: ExportFormat::PngStill { sixteen_bit: false },
             alpha: AlphaOutput::Straight,
@@ -647,7 +647,7 @@ mod tests {
             draft_from_proxies: false,
             delivery: Default::default(),
         };
-        let request = pm_engine_service::jobs::ExportRequest::new(
+        let request = gs_engine_service::jobs::ExportRequest::new(
             "job".into(),
             &published.snapshot,
             JobSpec::Export {
@@ -662,8 +662,8 @@ mod tests {
         JobSession::new(request)
     }
     fn overridden(session: &JobSession) -> bool {
-        matches!(&session.request.spec, pm_protocol::priority::JobSpec::Export { settings, .. }
-            if settings.delivery.compat.contains(&pm_protocol::snapshot::CompatSource::RasterOverride))
+        matches!(&session.request.spec, gs_protocol::priority::JobSpec::Export { settings, .. }
+            if settings.delivery.compat.contains(&gs_protocol::snapshot::CompatSource::RasterOverride))
     }
 
     /// An export waits for its extensions while they make progress, however
@@ -705,7 +705,7 @@ mod tests {
     fn a_project_without_a_window_is_answered_until_a_window_takes_over() {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"synthetic","name":"Jobs","compId":"root","w":64,"h":64,"fps":30,"dur":1,
             "bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
         )
@@ -758,7 +758,7 @@ mod tests {
     fn jobs_follow_the_window_that_answers_their_overrides() {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"synthetic","name":"Jobs","compId":"root","w":64,"h":64,"fps":30,"dur":1,
             "bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
         )

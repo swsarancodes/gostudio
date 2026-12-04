@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, EngineHook, McpSession, catalog, effect_lab, services::ToolOutput};
+use gs_mcp::{Automation, EngineHook, McpSession, catalog, effect_lab, services::ToolOutput};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -10,7 +10,7 @@ fn effect_lab_is_advertised() {
 
 struct RendererStub;
 impl EngineHook for RendererStub {
-    fn capture(&self, _: &pm_mcp::CaptureRequest) -> pm_mcp::Result<Value> {
+    fn capture(&self, _: &gs_mcp::CaptureRequest) -> gs_mcp::Result<Value> {
         panic!("effect lab must use its own engine adapter")
     }
 
@@ -19,7 +19,7 @@ impl EngineHook for RendererStub {
         request: &effect_lab::Request,
         context: &effect_lab::Context,
         _: &(dyn Fn() -> bool + Sync),
-    ) -> pm_mcp::Result<ToolOutput> {
+    ) -> gs_mcp::Result<ToolOutput> {
         assert!(context.project.is_none());
         assert_eq!(request.effect_id, "blur");
         assert_eq!(request.parameter_sets.len(), 3);
@@ -135,7 +135,7 @@ fn render_bounds_and_workspace_paths_are_enforced() {
 }
 
 /// A backdrop the schema doesn't take is refused with what it does take,
-/// so the next call is right (an Aero turn sent `backdrop: "composition"`
+/// so the next call is right (an goStudio Agent turn sent `backdrop: "composition"`
 /// six times against a bare "Invalid arguments.backdrop").
 #[test]
 fn a_wrong_backdrop_is_refused_with_the_shapes_it_takes() {

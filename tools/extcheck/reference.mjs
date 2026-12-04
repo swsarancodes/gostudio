@@ -11,7 +11,7 @@ import { CLOCK_FIXTURE, CLOCK_START } from "./clock-source.mjs";
 import { withBootClock } from "./startup-clock.mjs";
 
 delete process.env.ELECTRON_RUN_AS_NODE;
-delete process.env.POWERMOVE_E2E_LIVE;
+delete process.env.GOSTUDIO_E2E_LIVE;
 const input = [];
 for await (const chunk of process.stdin) input.push(chunk);
 const request = JSON.parse(Buffer.concat(input).toString());
@@ -56,9 +56,9 @@ try {
   session = await launchApp({
     userData: profile,
     env: {
-      POWERMOVE_TRACE_RECORDER: "1",
-      POWERMOVE_DISABLE_RUNTIME_UPDATES: "1",
-      POWERMOVE_NEW_ENGINE: "0",
+      GOSTUDIO_TRACE_RECORDER: "1",
+      GOSTUDIO_DISABLE_RUNTIME_UPDATES: "1",
+      GOSTUDIO_NEW_ENGINE: "0",
     },
   });
   await session.page.setViewportSize({ width: 1024, height: 768 });
@@ -82,13 +82,13 @@ try {
     throw Error("Missing/stale trace instrumentation");
   await withBootClock(session.page, async () => {
     await session.page.evaluate(async () => {
-      await window.PM.Kernel.loader.builtinsReady;
+      await window.GS.Kernel.loader.builtinsReady;
     });
     // builtinsReady intentionally resolves before user-extension discovery/compilation.
     await session.page
       .waitForFunction(
         (id) => {
-          const loader = window.PM.Kernel.loader;
+          const loader = window.GS.Kernel.loader;
           return (
             loader.activeIds().includes(id) ||
             loader
@@ -108,13 +108,13 @@ try {
       .catch(() => {});
   });
   const active = await session.page.evaluate(
-    (id) => window.PM.Kernel.loader.activeIds().includes(id),
+    (id) => window.GS.Kernel.loader.activeIds().includes(id),
     manifest.id,
   );
   if (store) {
     const trust = await session.page.evaluate(
       (id) =>
-        window.PM.Kernel.loader.records().find((record) => record.id === id)
+        window.GS.Kernel.loader.records().find((record) => record.id === id)
           ?.trust,
       manifest.id,
     );
@@ -145,7 +145,7 @@ try {
   if (!active) {
     console.error(
       await session.page.evaluate(
-        (id) => window.PM.Kernel.loader.records().filter((r) => r.id === id),
+        (id) => window.GS.Kernel.loader.records().filter((r) => r.id === id),
         manifest.id,
       ),
     );
@@ -159,8 +159,8 @@ try {
   );
   await session.page.evaluate(
     ({ request, revision, fingerprint, apiVersion }) => {
-      const PM = window.PM;
-      const project = PM.mkProject({
+      const GS = window.GS;
+      const project = GS.mkProject({
         name: "Synthetic extension check",
         w: 320,
         h: 180,
@@ -168,9 +168,9 @@ try {
         dur: 2,
       });
       project.created = 0;
-      PM.replaceProject(project);
-      PM.hist.clear();
-      PM.ProjectsScreen?.hide();
+      GS.replaceProject(project);
+      GS.hist.clear();
+      GS.ProjectsScreen?.hide();
       window.__PMTrace.start({
         scenario: request.case,
         synthetic: true,
@@ -206,28 +206,28 @@ try {
       result = await withBootClock(session.page, () =>
         session.page.evaluate(
           async ({ step, id }) => {
-            const PM = window.PM,
+            const GS = window.GS,
               trace = window.__PMTrace;
-            const api = PM.Kernel.api("synthetic-extcheck-driver");
+            const api = GS.Kernel.api("synthetic-extcheck-driver");
             if (step.op === "reload") {
               await trace.call("lifecycle.reload", [id], () =>
-                PM.Kernel.loader.reload(id),
+                GS.Kernel.loader.reload(id),
               );
-              return { active: PM.Kernel.loader.activeIds().includes(id) };
+              return { active: GS.Kernel.loader.activeIds().includes(id) };
             }
             if (step.op === "dispose") {
               await trace.call("lifecycle.dispose", [id], () =>
                 api.extensions.setEnabled(id, false),
               );
-              await PM.Kernel.loader.whenIdle?.();
-              return { active: PM.Kernel.loader.activeIds().includes(id) };
+              await GS.Kernel.loader.whenIdle?.();
+              return { active: GS.Kernel.loader.activeIds().includes(id) };
             }
             if (step.op === "seek") {
-              PM.pause();
-              trace.call("PM.setTime", [step.time], () =>
-                PM.setTime(step.time),
+              GS.pause();
+              trace.call("GS.setTime", [step.time], () =>
+                GS.setTime(step.time),
               );
-              return { time: PM.time };
+              return { time: GS.time };
             }
             if (step.op === "panel") {
               trace.call("panels.open", [step.id], () =>

@@ -4,7 +4,7 @@
 
    A quiet floating transport keeps playback controls together. */
 
-import type { PowermoveAPI, SourcePreview as KernelSourcePreview, ViewerService } from 'powermove';
+import type { GoStudioAPI, SourcePreview as KernelSourcePreview, ViewerService } from 'gostudio';
 
 export interface SourcePreview extends KernelSourcePreview {
   /** Show the asset (paused). Returns false if it can't be previewed. */
@@ -49,7 +49,7 @@ function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-export function installSourcePreview(api: PowermoveAPI, viewer: SourcePreviewHost, stage: HTMLElement): SourcePreview {
+export function installSourcePreview(api: GoStudioAPI, viewer: SourcePreviewHost, stage: HTMLElement): SourcePreview {
   const existing = stage.querySelector<HTMLElement>('#source-preview');
   /* Extension hot updates reinstall this controller in place. Dispose the old
      listeners and overlay, but keep the WebGL stage and Electron window. */

@@ -391,7 +391,7 @@ test("an empty composition: the layer area holds a centred, inset invitation; th
   ]);
   expect(
     buttons.children.every(
-      (b) => b.props["data-pm-component"] === "push-button",
+      (b) => b.props["data-gs-component"] === "push-button",
     ),
   ).toBe(true);
   expect(buttons.children[1].props.title).toBe("Shape (⇧⌘Y)");
@@ -553,7 +553,7 @@ test("60k projection mounts only the bounded native window and exposes full coun
   );
   expect(
     [...root.host.nodes.values()].filter(
-      (n) => n.props["data-pm-component"] === "tree-item",
+      (n) => n.props["data-gs-component"] === "tree-item",
     ),
   ).toHaveLength(30);
   expect(byId(root, "timeline:tracks").props.metadata).toMatchObject({

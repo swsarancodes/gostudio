@@ -1,11 +1,11 @@
 # Engine RFCs
 
 One file per contract (plan section 27). Each contract is a set of Rust types
-in `engine/crates/pm-protocol` with serde derives, a MessagePack encoding
+in `engine/crates/gs-protocol` with serde derives, a MessagePack encoding
 (contract 9), and generated TypeScript in
 `apps/desktop/src/shared/engine-protocol/`. The RFC states what the types
 mean, the invariants that types alone cannot express (checked by
-`pm_protocol::Validate`, which the decoder runs on every message), how the
+`gs_protocol::Validate`, which the decoder runs on every message), how the
 contract is versioned, what each Phase 0 spike must confirm before it
 freezes, and what is still open.
 
@@ -13,7 +13,7 @@ freezes, and what is still open.
 |---|---|---|---|---|---|
 | 1 | `EvaluatedScene` | `scene` | [01](01-evaluated-scene.md) | Phase 1 | Phase 1 start |
 | 2 | `FrameRequest` and `FrameDescriptor` | `frame` | [02](02-frame-request-and-descriptor.md) | Phase 2 | Phase 2 start |
-| 3 | The `pm-gpu` interop trait | `interop` | [03](03-gpu-interop.md) | Phase 2 | Phase 2 start |
+| 3 | The `gs-gpu` interop trait | `interop` | [03](03-gpu-interop.md) | Phase 2 | Phase 2 start |
 | 4 | Color | `color` | [04](04-color.md) | Phase 2 | Phase 2 start |
 | 5 | Patches (message envelope) | `patch` | [05](05-patches.md) | Phase 1 | Phase 1 start |
 | 6 | The playback clock | `clock` | [06](06-playback-clock.md) | Phase 2 | Phase 2 start |
@@ -44,9 +44,9 @@ Phase 2). A contract freezes when its first consumer phase starts.
   bump. Peers then negotiate the highest version both support
   (`version::negotiate`); a required contract with no common version fails
   the connection with `UnsupportedVersion`.
-- **Wire changes are visible in review.** `pm-protocol-gen` regenerates the
+- **Wire changes are visible in review.** `gs-protocol-gen` regenerates the
   TypeScript types and one golden MessagePack fixture per message kind
-  (`engine/crates/pm-protocol/tests/fixtures/wire/`). CI fails when either is
+  (`engine/crates/gs-protocol/tests/fixtures/wire/`). CI fails when either is
   stale, so every wire change shows up as a fixture diff.
 - **Readers ignore unknown map keys** (serde's default). An added optional
   field is readable by older readers, but it is still a version bump after
@@ -56,7 +56,7 @@ Phase 2). A contract freezes when its first consumer phase starts.
 
 ```sh
 source engine/env.sh && cd engine
-cargo run -p pm-protocol --bin pm-protocol-gen          # write
-cargo run -p pm-protocol --bin pm-protocol-gen -- --check   # verify only
-cargo test -p pm-protocol                                # includes the no-op check
+cargo run -p gs-protocol --bin gs-protocol-gen          # write
+cargo run -p gs-protocol --bin gs-protocol-gen -- --check   # verify only
+cargo test -p gs-protocol                                # includes the no-op check
 ```

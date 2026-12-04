@@ -72,13 +72,13 @@ pub fn expected_catalog() -> Value {
     // Live viewer guidance extends the frozen source by an exact pinned delta.
     let viewer = include_bytes!("../../mcp/fixtures/viewer-handles-native-catalog.json");
     assert_eq!(
-        pm_model::hash::sha256_hex(viewer),
-        "8a91a83136fe5583fdc864670e713f0233d1cf9025cc7a50357c0f58b68d6293"
+        gs_model::hash::sha256_hex(viewer),
+        "b4ffd2ac38dd450189d14a9f50c52030de7fa262dd5c92521bdbb5854cffa9d2"
     );
     let viewer: Value = serde_json::from_slice(viewer).unwrap();
     let extensions = include_bytes!("../../mcp/fixtures/extension-session-native-catalog.json");
     assert_eq!(
-        pm_model::hash::sha256_hex(extensions),
+        gs_model::hash::sha256_hex(extensions),
         "7d2bca96086ef06bc0807fb55e0fddfe79d295e66cd2f6f9772686d4519b1b06"
     );
     let extensions: Value = serde_json::from_slice(extensions).unwrap();
@@ -295,7 +295,7 @@ pub fn run(
             "W033",
             "main-tool-contract",
             "Exact pinned main plus owner-selected Studio name, description and input schema",
-            || exact(tool, pm_mcp::catalog::spec(name).unwrap_or(&Value::Null))
+            || exact(tool, gs_mcp::catalog::spec(name).unwrap_or(&Value::Null))
         );
         let (backing, mac) = if name == "project_memory" {
             ("delta-data:project-memory-index-and-tool".into(), false)
@@ -321,7 +321,7 @@ pub fn run(
                 ),
             )
         };
-        cases.push(blocked(format!("MAIN.MCP.{name}.behavior"),"W033","main-tool-behavior",&backing,format!("Execute the complete pinned main tool body, including lifecycle/results/error precedence: {}. {}",tool["description"].as_str().unwrap(),pm_mcp::catalog::backing(name)),mac));
+        cases.push(blocked(format!("MAIN.MCP.{name}.behavior"),"W033","main-tool-behavior",&backing,format!("Execute the complete pinned main tool body, including lifecycle/results/error precedence: {}. {}",tool["description"].as_str().unwrap(),gs_mcp::catalog::backing(name)),mac));
     }
     for field in [
         "tools",
@@ -336,7 +336,7 @@ pub fn run(
             "W033",
             "main-catalog-contract",
             "Exact pinned main plus owner-selected Studio catalog/allowlist/instruction/command/easing identity",
-            || exact(&expected[field], &pm_mcp::catalog::catalog()[field])
+            || exact(&expected[field], &gs_mcp::catalog::catalog()[field])
         );
     }
     check!(
@@ -408,7 +408,7 @@ pub fn run(
                 .unwrap()
                 .iter()
                 .find(|t| t["name"] == name);
-            if main.is_some() && main == pm_mcp::catalog::spec(name) {
+            if main.is_some() && main == gs_mcp::catalog::spec(name) {
                 check!(
                     format!("MAIN.support.{}", scenario.id),
                     scenario.workflow,
@@ -706,7 +706,7 @@ pub fn run(
         crate::runner::WorkflowResult {id:w.id.clone(),title:if w.id=="W072" {"Retain archived web-export preferences with the retired action absent".into()} else {w.title.clone()},status:if failed>0{Status::Fail}else{Status::BlockedBy},reason:"Pinned main full workflow remains blocked; narrower assertions retain their own verdicts".into(),passed,failed,blocked}
     }).collect();
     Ok(MainReport {
-        format: "powermove.acceptance.main",
+        format: "gostudio.acceptance.main",
         version: 2,
         reference: REFERENCE,
         compatibility_reference: LEGACY_REFERENCE,

@@ -30,7 +30,7 @@ const PROJECT_TOOLS: &str = "Read,Glob,Grep,Bash,WebSearch,WebFetch,Skill,Agent,
 const EDITOR_TOOLS: &str = "Skill,Agent,Task";
 const DISALLOWED: &str =
     "Bash,Monitor,PowerShell,Read,Glob,Grep,Write,Edit,NotebookEdit,WebSearch,WebFetch";
-const ASKING: &str = "APPROVALS\nThe sandbox confines writes to this workspace. When a command genuinely needs to run outside it, such as installing a font or writing to the user's home folder, retry that one command with dangerouslyDisableSandbox: true and a clear description. Powermove asks the user to approve it; if they decline, do not retry it.";
+const ASKING: &str = "APPROVALS\nThe sandbox confines writes to this workspace. When a command genuinely needs to run outside it, such as installing a font or writing to the user's home folder, retry that one command with dangerouslyDisableSandbox: true and a clear description. goStudio asks the user to approve it; if they decline, do not retry it.";
 const AUTO: &str = "APPROVALS\nThe sandbox confines writes to this workspace. When a command genuinely needs to run outside it, such as installing a font or writing to the user's home folder, retry that one command with dangerouslyDisableSandbox: true and a clear description. An automatic reviewer approves routine requests and may ask the user; if a request is declined, do not retry it.";
 impl Options {
     pub fn argv(&self, authority: &Authority) -> Result<Vec<String>, String> {
@@ -42,7 +42,7 @@ impl Options {
             .as_object()
             .cloned()
             .ok_or("Invalid external MCP servers")?;
-        external.remove("powermove");
+        external.remove("gostudio");
         if authority.access == Access::Editor {
             external.clear();
         }
@@ -58,7 +58,7 @@ impl Options {
                     .ok_or("Invalid native MCP descriptor")?
                     .clone(),
             );
-            external.insert("powermove".into(), server);
+            external.insert("gostudio".into(), server);
         }
         let asking = authority.access == Access::Project && self.ask_outside_sandbox;
         let auto = authority.access == Access::Project && authority.approval == ApprovalMode::Auto;

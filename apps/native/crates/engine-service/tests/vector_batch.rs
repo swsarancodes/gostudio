@@ -9,12 +9,12 @@
 //! opacity change samples the same local raster, which batching and the
 //! unbatched path reuse alike.
 #![cfg(feature = "kernel")]
-use pm_perf::Counter;
-use pm_protocol::{
+use gs_perf::Counter;
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer};
+use gs_render::{OutputKind, RenderRequest, Renderer};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -122,7 +122,7 @@ fn at_level(project: &mut Value, level: u32) {
     }
 }
 
-fn document(level: u32) -> Arc<pm_model::Document> {
+fn document(level: u32) -> Arc<gs_model::Document> {
     let mut inner = shapes("i", 10, 120, 80);
     // A shape past the inner composition's corner: clipped on both sides.
     inner.push(layer(
@@ -181,8 +181,8 @@ fn document(level: u32) -> Arc<pm_model::Document> {
         "params":{},"revision":0,"edits":[],"created":0});
     at_level(&mut project, level);
     Arc::new(
-        pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document
@@ -200,11 +200,11 @@ fn request(precision: Precision) -> RenderRequest {
 /// Pixels of `seconds`, and the frame's counters.
 fn draw(
     renderer: &mut Renderer,
-    doc: &pm_model::Document,
+    doc: &gs_model::Document,
     seconds: f64,
     precision: Precision,
-) -> (Vec<f32>, pm_perf::Counters) {
-    let before = pm_perf::snapshot();
+) -> (Vec<f32>, gs_perf::Counters) {
+    let before = gs_perf::snapshot();
     let ticks = Ticks::new((seconds * TICKS_PER_SECOND as f64).round() as i64).unwrap();
     let f = renderer
         .render(
@@ -212,10 +212,10 @@ fn draw(
             "main",
             ticks,
             &request(precision),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
-    let counters = pm_perf::snapshot().since(&before);
+    let counters = gs_perf::snapshot().since(&before);
     assert!(f.failures.is_empty(), "{:?}", f.failures);
     (renderer.read_rgba(&f).unwrap(), counters)
 }
@@ -224,9 +224,9 @@ fn draw(
 fn batched_vector_scenes_draw_the_unbatched_pixels_with_less_gpu_setup() {
     let doc = document(2);
     for precision in [Precision::Unorm8, Precision::Float16, Precision::Float32] {
-        let gpu = pm_gpu::Gpu::new("vector batch on").unwrap();
+        let gpu = gs_gpu::Gpu::new("vector batch on").unwrap();
         let mut batched = Renderer::new(gpu.device, gpu.queue);
-        let gpu = pm_gpu::Gpu::new("vector batch off").unwrap();
+        let gpu = gs_gpu::Gpu::new("vector batch off").unwrap();
         let mut alone = Renderer::new(gpu.device, gpu.queue);
         alone.set_vector_batching(false);
         let mut previous: Option<Vec<f32>> = None;
@@ -325,7 +325,7 @@ fn batched_vector_scenes_draw_the_unbatched_pixels_with_less_gpu_setup() {
 
 /// A 1280×720 composition of 60 larger animated shapes: more coverage than
 /// one sub-batch holds, so a frame batches in several sub-batches.
-fn large_document(level: u32) -> Arc<pm_model::Document> {
+fn large_document(level: u32) -> Arc<gs_model::Document> {
     let palette = ["#ED6A5A", "#F4B942", "#5BC0BE", "#6395F2", "#A57BE8"];
     let layers: Vec<Value> = (0..60)
         .map(|i| {
@@ -356,8 +356,8 @@ fn large_document(level: u32) -> Arc<pm_model::Document> {
         "params":{},"revision":0,"edits":[],"created":0});
     at_level(&mut project, level);
     Arc::new(
-        pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document
@@ -370,26 +370,26 @@ fn large_document(level: u32) -> Arc<pm_model::Document> {
 fn sub_batched_and_split_batches_draw_the_unbatched_pixels() {
     let doc = large_document(2);
     let draw_large = |renderer: &mut Renderer, seconds: f64| {
-        let before = pm_perf::snapshot();
+        let before = gs_perf::snapshot();
         let ticks = Ticks::new((seconds * TICKS_PER_SECOND as f64).round() as i64).unwrap();
         let mut r = RenderRequest::sized(Size::new(1280, 720), Precision::Float16);
         r.output_kind = OutputKind::Final;
         let f = renderer
-            .render(&doc, "main", ticks, &r, &pm_render::MapResolver::default())
+            .render(&doc, "main", ticks, &r, &gs_render::MapResolver::default())
             .unwrap();
-        let counters = pm_perf::snapshot().since(&before);
+        let counters = gs_perf::snapshot().since(&before);
         assert!(f.failures.is_empty(), "{:?}", f.failures);
         (renderer.read_rgba(&f).unwrap(), counters)
     };
     // (scratch bound, expectation): the standing bound sub-batches; a low
     // one splits batches and leaves some scenes to resolve alone.
     for limit in [None, Some(2u64 << 20)] {
-        let gpu = pm_gpu::Gpu::new("vector batch large on").unwrap();
+        let gpu = gs_gpu::Gpu::new("vector batch large on").unwrap();
         let mut batched = Renderer::new(gpu.device, gpu.queue);
         if let Some(bytes) = limit {
             batched.limit_vector_frame_scratch(bytes);
         }
-        let gpu = pm_gpu::Gpu::new("vector batch large off").unwrap();
+        let gpu = gs_gpu::Gpu::new("vector batch large off").unwrap();
         let mut alone = Renderer::new(gpu.device, gpu.queue);
         alone.set_vector_batching(false);
         for seconds in [0.4333, 1.7, 2.8] {
@@ -426,14 +426,14 @@ fn sub_batched_and_split_batches_draw_the_unbatched_pixels() {
     }
 }
 
-/// The benchmark fixture itself (`PM_VECTOR_BATCH_FIXTURE`: the canonical
+/// The benchmark fixture itself (`GS_VECTOR_BATCH_FIXTURE`: the canonical
 /// project JSON of the Public 2D Motion Grid), frames 0, 37 and 150 at
 /// 1920×1080: batched and unbatched pixels are identical. Skipped when the
 /// variable is not set.
 #[test]
 fn benchmark_fixture_frames_draw_the_unbatched_pixels() {
-    let Some(path) = std::env::var_os("PM_VECTOR_BATCH_FIXTURE") else {
-        eprintln!("PM_VECTOR_BATCH_FIXTURE not set; skipped");
+    let Some(path) = std::env::var_os("GS_VECTOR_BATCH_FIXTURE") else {
+        eprintln!("GS_VECTOR_BATCH_FIXTURE not set; skipped");
         return;
     };
     let text = std::fs::read_to_string(path).unwrap();
@@ -442,28 +442,28 @@ fn benchmark_fixture_frames_draw_the_unbatched_pixels() {
         .unwrap()
         .to_owned();
     let doc = Arc::new(
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&text).unwrap())
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&text).unwrap())
             .snapshot()
             .document
             .as_ref()
             .clone(),
     );
-    let gpu = pm_gpu::Gpu::new("fixture batched").unwrap();
+    let gpu = gs_gpu::Gpu::new("fixture batched").unwrap();
     let mut batched = Renderer::new(gpu.device, gpu.queue);
-    let gpu = pm_gpu::Gpu::new("fixture alone").unwrap();
+    let gpu = gs_gpu::Gpu::new("fixture alone").unwrap();
     let mut alone = Renderer::new(gpu.device, gpu.queue);
     alone.set_vector_batching(false);
     for frame in [0i64, 37, 150] {
         let ticks = Ticks::new(frame * (TICKS_PER_SECOND / 30)).unwrap();
         let read = |r: &mut Renderer| {
-            let before = pm_perf::snapshot();
+            let before = gs_perf::snapshot();
             let mut q = RenderRequest::sized(Size::new(1920, 1080), Precision::Unorm8);
             q.output_kind = OutputKind::Final;
             let f = r
-                .render(&doc, &main, ticks, &q, &pm_render::MapResolver::default())
+                .render(&doc, &main, ticks, &q, &gs_render::MapResolver::default())
                 .unwrap();
             assert!(f.failures.is_empty(), "{:?}", f.failures);
-            (r.read_rgba(&f).unwrap(), pm_perf::snapshot().since(&before))
+            (r.read_rgba(&f).unwrap(), gs_perf::snapshot().since(&before))
         };
         let (a, on) = read(&mut batched);
         let (b, off) = read(&mut alone);
@@ -491,9 +491,9 @@ fn benchmark_fixture_frames_draw_the_unbatched_pixels() {
 #[test]
 fn level1_source_rasters_are_reused_alike_batched_or_alone() {
     let doc = document(1);
-    let gpu = pm_gpu::Gpu::new("vector batch level 1 on").unwrap();
+    let gpu = gs_gpu::Gpu::new("vector batch level 1 on").unwrap();
     let mut batched = Renderer::new(gpu.device, gpu.queue);
-    let gpu = pm_gpu::Gpu::new("vector batch level 1 off").unwrap();
+    let gpu = gs_gpu::Gpu::new("vector batch level 1 off").unwrap();
     let mut alone = Renderer::new(gpu.device, gpu.queue);
     alone.set_vector_batching(false);
     let mut hits = 0;

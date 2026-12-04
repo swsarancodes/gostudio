@@ -1,4 +1,4 @@
-"""Explicit real compiler replay: PM_CORPUS_CHECKS and POWERMOVE_GLSL_COMPILER required."""
+"""Explicit real compiler replay: GS_CORPUS_CHECKS and GOSTUDIO_GLSL_COMPILER required."""
 import importlib.util
 import json
 import os
@@ -16,8 +16,8 @@ class RealTools(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             worker, helper = root/'worker', root/'helper'
-            shutil.copy2(os.environ['PM_CORPUS_CHECKS'], worker)
-            shutil.copy2(os.environ['POWERMOVE_GLSL_COMPILER'], helper)
+            shutil.copy2(os.environ['GS_CORPUS_CHECKS'], worker)
+            shutil.copy2(os.environ['GOSTUDIO_GLSL_COMPILER'], helper)
             frozen_root = root/'frozen'
             frozen_root.mkdir()
             frozen, compiler, identities = corpus.freeze_tools(worker, helper, frozen_root)

@@ -21,7 +21,7 @@ are excluded. Exploded views, place-on and soften belong to agent operations.
 | Use exact stable splat depth order; reject malformed/nonfinite input instead of reproducing WebGL errors or a quantization artifact | N3 spec over Chromium quirks |
 | Use Softbox, Spotlight, Bulb and Sun in model labels, retaining area/spot/point/sun on disk; use the design's failure/progress copy | design ownership and N6 stored types |
 
-`pm-scene3d` joins the existing `crates/*` workspace member glob. It reuses `pm-geom3d` for self-contained glTF decoding and primitive geometry.
+`gs-scene3d` joins the existing `crates/*` workspace member glob. It reuses `gs-geom3d` for self-contained glTF decoding and primitive geometry.
 An owned native OBJ/MTL/texture packer derives from that engine's importer,
 with Studio's 512 MiB ceiling; it no longer exports the Chromium-only source
 image/canvas metadata. Import limits are 10M triangles and 65,536 nodes.
@@ -44,7 +44,7 @@ integration. Those gates remain visible until verified below.
 Targeted Linux tests: 16 schema/document tests and 9 real-kernel tests pass,
 covering atomic failure, camera cross-field edits, locks/hand intent, full
 channel metadata, shot tracks, duplicate key identity, exact Undo/Redo and
-PMV save/reopen including Undo.
+GSV save/reopen including Undo.
 
 Work remains in progress: MCP dispatch/schema/readback, imported geometry
 bounds adapters, animated legacy upgrade, native CAD build/real fixtures,
@@ -91,7 +91,7 @@ On an import worker:
    bytes and **all** originals under immutable SHA-256 content names.
 3. A sealed receipt goes to `Scene3dCommand::Import`: it stages media resources,
    metadata, model and an optional initial Studio rig as one Undo entry.
-4. PMV save/reopen carries every original source reference through current and
+4. GSV save/reopen carries every original source reference through current and
    undone history states. Equal original/converted bytes share one media record.
    Undo never deletes the archive. Recovery uses worker-side `Archive::recover`
    and a verified `BindImport`, which adds no document revision or Undo entry.
@@ -126,7 +126,7 @@ nothing; diagnostics are available to agents.
 Every state of imported Undo/Redo history is upgraded deterministically, with
 labels and cursor retained and the full original logical history archived.
 Save/reopen does not rearchive or overwrite it. An unreplayable history stays
-archived with a visible issue instead of publishing unsafe inverses. PM model
+archived with a visible issue instead of publishing unsafe inverses. GS model
 lone UTF-16 code units are never rounded into replacement characters: when
 these prevent JSON schema conversion, known 3D layers retain exact original
 records and become explicitly failed upgrades; the project still opens/saves.
@@ -162,9 +162,9 @@ the fixtures. Existing frozen v1–3 fixtures remain intact.
 
 Linux verification covers real-kernel transactions, grouping rollback,
 parent-space geometry, navigation/light gestures, source-schema conformance,
-legacy animation and history, model/splat archive recovery and PMV bytes.
+legacy animation and history, model/splat archive recovery and GSV bytes.
 Native OpenCascade 7.9.3 additionally verifies actual STEP/IGES/BREP geometry,
-part names/colors/units, malformed input, and import/Undo/PMV reopen for each.
+part names/colors/units, malformed input, and import/Undo/GSV reopen for each.
 Final command counts and merged base are recorded in the branch handoff reply.
 
 ### Host and macOS boundaries
@@ -190,7 +190,7 @@ Linux passes are not evidence for AppKit/GPUI/WebKit/Metal behavior.
 
 Merged integration base `d7a0b01d430d7ec9977f52d784f047c027801b14` without
 conflicts; a final fetch/merge confirmed it remained current. Only package
-entries for pm-scene3d/kernel/MCP changed in the lane's lockfile diff; there
+entries for gs-scene3d/kernel/MCP changed in the lane's lockfile diff; there
 were no dependency upgrades. The member glob already includes the new crate.
 
 Commands below ran at the repository root after sourcing
@@ -199,9 +199,9 @@ Commands below ran at the repository root after sourcing
 ```sh
 /workspace/.tools/cad/bin/cmake -S apps/native/crates/scene3d/native -B work/cad-build -G Ninja -DCMAKE_PREFIX_PATH=/workspace/.tools/cad -DCMAKE_MAKE_PROGRAM=/workspace/.tools/cad/bin/ninja
 /workspace/.tools/cad/bin/cmake --build work/cad-build
-PM_SCENE3D_CAD_HELPER=/workspace/powermove/work/cad-build/pm-scene3d-cad PM_SCENE3D_CAD_FIXTURES=/workspace/powermove/work/cad-build/pm-scene3d-cad-fixtures cargo test --locked --manifest-path apps/native/Cargo.toml -p pm-scene3d -p pm-kernel -p pm-mcp --all-features --no-fail-fast
-cargo clippy --locked --manifest-path apps/native/Cargo.toml -p pm-scene3d -p pm-kernel -p pm-mcp --all-targets --all-features -- -D warnings
-cargo fmt --manifest-path apps/native/Cargo.toml -p pm-scene3d -p pm-kernel -p pm-mcp -- --check
+GS_SCENE3D_CAD_HELPER=/workspace/gostudio/work/cad-build/gs-scene3d-cad GS_SCENE3D_CAD_FIXTURES=/workspace/gostudio/work/cad-build/gs-scene3d-cad-fixtures cargo test --locked --manifest-path apps/native/Cargo.toml -p gs-scene3d -p gs-kernel -p gs-mcp --all-features --no-fail-fast
+cargo clippy --locked --manifest-path apps/native/Cargo.toml -p gs-scene3d -p gs-kernel -p gs-mcp --all-targets --all-features -- -D warnings
+cargo fmt --manifest-path apps/native/Cargo.toml -p gs-scene3d -p gs-kernel -p gs-mcp -- --check
 ```
 
 Final all-features result: **442 passed, 0 failed, 1 existing ignored**:
@@ -228,7 +228,7 @@ immutable surface parts. Its parts share static geometry, evaluate glTF pose and
 instance transforms at exact requested time, retain fit normalization and source
 material records, and expose bounded decoded embedded map layers. Geometry hashes
 cover positions, normals, UVs and indices independently of animated transforms.
-`pm-engine-service::studio::DocumentSource` consumes it for preview and the same
+`gs-engine-service::studio::DocumentSource` consumes it for preview and the same
 export-child reconstruction. Owned `.bin` caches use the retained asset format
 or historical import name for decoder selection, with bytes still read only
 from the approved media path.
@@ -239,7 +239,7 @@ Mac follow-up uses native OCCT 7.9.3 with a built, development-signed helper and
 independent STEP/IGES/BREP fixture generator. All four `native_cad` decoder tests
 and all three kernel `scene3d_native_import` tests pass. The real converted STEP
 also passes `metal_imported_step_keeps_xde_parts_preview_final_and_child_export`
-in the six-test Studio Metal suite (feature `pm-engine-service/native-cad-tests`),
+in the six-test Studio Metal suite (feature `gs-engine-service/native-cad-tests`),
 including exact repeated Final and decoded windowless child exports. This closes
 the imported-resource headless rendering boundary; signed distribution/helper
 packaging, complete Studio presentation and physical/visual gates remain open.

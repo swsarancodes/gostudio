@@ -2,12 +2,12 @@
 //! chord through the shipped resolver, a command, a menu row) into a real
 //! session, then saved to a project file and opened again by a second kernel.
 use crate::layer_commands::{Route, command_plan, route, transaction};
-use pm_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
-use pm_kernel::{
+use gs_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
+use gs_kernel::{
     Call, Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, Published, Request,
     SelectionCall,
 };
-use pm_model::Value;
+use gs_model::Value;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -40,7 +40,7 @@ fn open(dir: &std::path::Path, id: &str, source: SessionSource) -> (KernelActor,
 impl Desk {
     pub fn new(project: serde_json::Value) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let source = SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap());
+        let source = SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap());
         let (actor, session) = open(dir.path(), "desk", source);
         Self {
             dir,
@@ -63,7 +63,7 @@ impl Desk {
             )
             .unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "the kernel refused: {:?}",
             ack.reply
         );
@@ -107,8 +107,8 @@ impl Desk {
     pub fn selected(&self) -> Vec<String> {
         self.published().selection.layers().to_vec()
     }
-    pub fn layers(&self) -> Vec<pm_kernel::LayerInfo> {
-        pm_kernel::model::list_layers(self.published().snapshot.root().unwrap(), None)
+    pub fn layers(&self) -> Vec<gs_kernel::LayerInfo> {
+        gs_kernel::model::list_layers(self.published().snapshot.root().unwrap(), None)
     }
     /// The whole stored project, to compare states exactly.
     pub fn document(&self) -> Value {
@@ -116,7 +116,7 @@ impl Desk {
     }
     /// Saves to a project file and opens that file with a second kernel.
     pub fn reopened(&self) -> Reopened {
-        let file = self.dir.path().join("saved.pmv");
+        let file = self.dir.path().join("saved.gsv");
         let _ = std::fs::remove_file(&file);
         self.kernel()
             .shell(ShellCall::SaveAs {
@@ -144,11 +144,11 @@ pub(crate) struct Reopened {
 }
 pub(crate) fn layer_of(published: &Published, id: &str) -> Value {
     let root = published.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
-    pm_kernel::model::layer_at(root, &at).unwrap().to_value()
+    let at = gs_kernel::model::find_layer(root, id).unwrap_or_else(|| panic!("no layer {id}"));
+    gs_kernel::model::layer_at(root, &at).unwrap().to_value()
 }
 pub(crate) fn evaluate(published: &Published, id: &str, channel: &str, time: f64) -> f64 {
-    pm_kernel::QueryMirror::new(published)
+    gs_kernel::QueryMirror::new(published)
         .queries()
         .evaluate(None, id, channel, time)
         .unwrap()
@@ -225,22 +225,22 @@ fn the_null_chord_makes_a_null_object_as_the_shipped_app_made_it() {
 
 #[test]
 fn null_object_is_in_the_layer_menu_the_add_menu_and_the_palette_with_its_shortcut() {
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let (_, layer) = menus.iter().find(|(title, _)| *title == "Layer").unwrap();
     let row = layer
         .iter()
         .find(|item| item.command == "newNull")
         .expect("Layer > New Null Object");
     assert_eq!(row.label, "New Null Object");
-    assert_eq!(pm_shell::menu::glyphs(&row.chord), "⌥⇧⌘Y");
+    assert_eq!(gs_shell::menu::glyphs(&row.chord), "⌥⇧⌘Y");
     assert!(
-        pm_shell::ADD
+        gs_shell::ADD
             .iter()
             .any(|(command, _)| *command == "newNull")
     );
     // Every row of the toolbar's Add menu is a command something runs.
     let session = include_str!("session.rs");
-    for (command, _) in pm_shell::ADD.iter().filter(|(c, _)| !c.is_empty()) {
+    for (command, _) in gs_shell::ADD.iter().filter(|(c, _)| !c.is_empty()) {
         assert!(
             route(command, &[]).is_some() || session.contains(&format!("\"{command}\" =>")),
             "{command}"
@@ -307,7 +307,7 @@ fn add_expression_applies_the_sheets_text_to_the_rows_channels() {
 /// timeline shows its graph on that property and the layer's row opens.
 #[gpui::test]
 fn show_in_graph_editor_opens_the_timelines_graph_on_the_property(cx: &mut gpui::TestAppContext) {
-    use pm_panel_timeline::{GraphDisplay, RowId};
+    use gs_panel_timeline::{GraphDisplay, RowId};
     let mut s = crate::timeline_tests::stage(cx, 2);
     let model = |s: &crate::timeline_tests::Stage| s.surface.read_with(&s.vcx, |t, _| t.model());
     assert_eq!(model(&s).graph_display, GraphDisplay::DopeSheet);
@@ -663,7 +663,7 @@ fn copied_groups_keep_stack_order_and_import_nested_sources_in_one_step() {
 #[test]
 fn a_pasted_3d_model_brings_its_model_and_original_across_projects() {
     use crate::layer_commands::copy_layers;
-    use pm_scene3d::import::{self, ImportFile, archive::Archive};
+    use gs_scene3d::import::{self, ImportFile, archive::Archive};
     let archive_dir = tempfile::tempdir().unwrap();
     let archive = Archive::open(archive_dir.path()).unwrap();
     let stl = b"solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n";
@@ -678,7 +678,7 @@ fn a_pasted_3d_model_brings_its_model_and_original_across_projects() {
         json!({"id":id,"compId":"main","name":id,"w":32,"h":18,"fps":30,"dur":8,"assets":assets,"layers":[],"comps":{}})
     };
     let source = Desk::new(empty("source", json!({})));
-    let import = pm_kernel::Scene3dCommand::Import {
+    let import = gs_kernel::Scene3dCommand::Import {
         comp: None,
         asset_id: "model".into(),
         layer_id: "part".into(),
@@ -686,9 +686,9 @@ fn a_pasted_3d_model_brings_its_model_and_original_across_projects() {
         time: 0.,
         setup_studio: false,
     };
-    source.call(pm_kernel::Call::Transact {
+    source.call(gs_kernel::Call::Transact {
         label: Some("Import".into()),
-        body: pm_kernel::WriteBody::Commands(vec![import.into()]),
+        body: gs_kernel::WriteBody::Commands(vec![import.into()]),
         expected_revision: None,
     });
     let sources = |p: &Published, asset: &str| -> Vec<String> {
@@ -931,7 +931,7 @@ fn a_layer_in_a_locked_group_offers_unlock_group() {
 fn chordless_layer_commands_run_from_the_menu_bar() {
     let desk = Desk::new(menu_project());
     // `install_menus` sends a chosen row's command and arguments as listed.
-    let rows: Vec<(&str, pm_shell::menu::Item)> = pm_shell::menu::menus()
+    let rows: Vec<(&str, gs_shell::menu::Item)> = gs_shell::menu::menus()
         .into_iter()
         .flat_map(|(title, items)| items.into_iter().map(move |item| (title, item)))
         .collect();
@@ -947,7 +947,7 @@ fn chordless_layer_commands_run_from_the_menu_bar() {
             .find(|(_, item)| item.command == command)
             .unwrap_or_else(|| panic!("{command} has no menu row"));
         assert!(
-            !pm_shell::menu::DISPLAY_ONLY.contains(menu),
+            !gs_shell::menu::DISPLAY_ONLY.contains(menu),
             "{command} sits in {menu}, which lists keymap bindings only"
         );
         assert!(item.role.is_none() && item.chord.is_empty(), "{command}");
@@ -1020,7 +1020,7 @@ fn shift_delete_removes_the_selection_and_closes_the_time_it_took() {
     let after = desk.document();
     let again = desk.reopened();
     let reopened: Vec<_> =
-        pm_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
             .into_iter()
             .map(|l| (l.id, l.in_time, l.out_time))
             .collect();
@@ -1058,10 +1058,10 @@ fn ripple_delete_closes_each_removed_span_and_a_moving_group_carries_its_members
     desk.call(Call::Transact {
         label: None,
         expected_revision: None,
-        body: pm_kernel::WriteBody::Commands(vec![
-            pm_kernel::LayerCommand::Set {
+        body: gs_kernel::WriteBody::Commands(vec![
+            gs_kernel::LayerCommand::Set {
                 layer_id: "b".into(),
-                patch: pm_kernel::commands::layers::LayerPatch {
+                patch: gs_kernel::commands::layers::LayerPatch {
                     locked: Some(true),
                     ..Default::default()
                 },
@@ -1119,12 +1119,12 @@ fn option_page_keys_move_the_selected_layers_by_frames() {
     let moved = desk.layers()[0].in_time;
     let again = desk.reopened();
     assert_eq!(
-        pm_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)[0].in_time,
+        gs_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)[0].in_time,
         moved,
         "saved and reopened"
     );
     // The keys repeat while held.
-    let held = pm_shell::keyboard::shipped()
+    let held = gs_shell::keyboard::shipped()
         .into_iter()
         .filter(|b| b.command == "nudgeLayerTime")
         .all(|b| b.repeat);
@@ -1133,7 +1133,7 @@ fn option_page_keys_move_the_selected_layers_by_frames() {
 
 #[test]
 fn the_new_editing_rows_are_in_the_menus_with_their_keys() {
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let row = |menu: &str, command: &str, args: serde_json::Value| {
         let (_, items) = menus.iter().find(|(title, _)| *title == menu).unwrap();
         let args = args.as_array().cloned().unwrap();
@@ -1174,7 +1174,7 @@ fn the_new_editing_rows_are_in_the_menus_with_their_keys() {
 
 #[test]
 fn the_palette_lists_commands_with_arguments_and_commands_outside_the_menus() {
-    let rows = pm_shell::menu::palette_rows();
+    let rows = gs_shell::menu::palette_rows();
     let find = |label: &str| {
         rows.iter()
             .find(|(_, _, l)| l == label)
@@ -1207,7 +1207,7 @@ fn the_palette_lists_commands_with_arguments_and_commands_outside_the_menus() {
     ] {
         let (category, row, _) = find(label);
         assert_eq!(category, menu, "{label}");
-        let (name, sent) = pm_shell::menu::split_palette_command(&row);
+        let (name, sent) = gs_shell::menu::split_palette_command(&row);
         assert_eq!(
             (name, serde_json::Value::from(sent)),
             (command, args),
@@ -1238,7 +1238,7 @@ fn the_palette_lists_commands_with_arguments_and_commands_outside_the_menus() {
         }
     }
     // Safe areas and guides have After Effects' keys.
-    let keys = pm_shell::keyboard::shipped();
+    let keys = gs_shell::keyboard::shipped();
     let chord = |command: &str| {
         keys.iter()
             .find(|b| b.command == command)
@@ -1305,7 +1305,7 @@ fn align_and_distribute_run_on_the_selection_as_one_undo_step() {
 #[test]
 fn import_folder_is_live_in_the_file_menu_and_keeps_the_folders_as_media_folders() {
     // File ▸ Import Folder… is a live row whenever a project is open.
-    let (_, file) = pm_shell::menu::menus()
+    let (_, file) = gs_shell::menu::menus()
         .into_iter()
         .find(|(menu, _)| *menu == "File")
         .unwrap();
@@ -1341,12 +1341,12 @@ fn import_folder_is_live_in_the_file_menu_and_keeps_the_folders_as_media_folders
         document
     };
     let before = authored(&desk);
-    let panels = pm_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
+    let panels = gs_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
     let outcome = panels
         .import_media(
             desk.published().snapshot.doc_id,
             desk.dir.path(),
-            pm_builtins::media_import::ImportRequest {
+            gs_builtins::media_import::ImportRequest {
                 paths: vec![shots],
                 keep_folders: true,
                 ..Default::default()
@@ -1408,8 +1408,8 @@ fn pasting_a_copied_picture_or_file_makes_a_layer_at_the_playhead_stored_with_th
         document
     };
     let before = authored(&desk);
-    let panels = pm_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
-    let import = |request: pm_builtins::media_import::ImportRequest| {
+    let panels = gs_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
+    let import = |request: gs_builtins::media_import::ImportRequest| {
         panels
             .import_media(
                 desk.published().snapshot.doc_id,
@@ -1422,7 +1422,7 @@ fn pasting_a_copied_picture_or_file_makes_a_layer_at_the_playhead_stored_with_th
     // A screenshot on the pasteboard: staged as a PNG, imported at 2 s.
     let picture = crate::mcp_services::png(&[9; 4 * 32 * 18], 32, 18).unwrap();
     let (dir, path) = crate::media_import::stage_pasted_image(picture, true).unwrap();
-    let outcome = import(pm_builtins::media_import::ImportRequest {
+    let outcome = import(gs_builtins::media_import::ImportRequest {
         paths: vec![path],
         place_at: Some(2.),
         staged: Some(dir),
@@ -1472,7 +1472,7 @@ fn pasting_a_copied_picture_or_file_makes_a_layer_at_the_playhead_stored_with_th
     ]));
     // Copied files with no media among them are left to the app's own paste.
     assert!(!crate::media_import::pasted_files_hold_media(&[notes]));
-    import(pm_builtins::media_import::ImportRequest {
+    import(gs_builtins::media_import::ImportRequest {
         paths: vec![still.clone()],
         place_at: Some(2.),
         ..Default::default()
@@ -1486,7 +1486,7 @@ fn pasting_a_copied_picture_or_file_makes_a_layer_at_the_playhead_stored_with_th
 
 #[test]
 fn project_bins_native_edits_survive_save_reopen_and_history() {
-    use pm_panel_media::{Catalog, Edit};
+    use gs_panel_media::{Catalog, Edit};
     let desk = Desk::new(
         json!({"id":"bins","compId":"c","w":64,"h":64,"fps":30,"dur":1,"layers":[],"assets":{"a":{"id":"a","name":"A","kind":"image"}}}),
     );
@@ -1499,7 +1499,7 @@ fn project_bins_native_edits_survive_save_reopen_and_history() {
             .wait()
             .unwrap()
             .unwrap();
-        assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+        assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     };
     for edit in [
         Edit::CreateFolder {
@@ -1562,7 +1562,7 @@ fn linked_folder_save_reopen_resolves_in_place_without_retained_copy() {
         crate::mcp_services::png(&[12, 34, 56, 255], 1, 1).unwrap(),
     )
     .unwrap();
-    let panels = pm_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
+    let panels = gs_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
     panels
         .link_folders(
             desk.published().snapshot.doc_id,
@@ -1630,10 +1630,10 @@ fn assert_camera_entry(command: &str, args: &[serde_json::Value]) {
     assert_eq!(desk.layers().len(), 1);
     let ids = desk.selected();
     assert_eq!(ids.len(), 1);
-    let camera = pm_scene3d::from_model(&layer_of(&desk.published(), &ids[0])).unwrap();
+    let camera = gs_scene3d::from_model(&layer_of(&desk.published(), &ids[0])).unwrap();
     assert_eq!(camera["name"], "Camera");
     assert_eq!(camera["threeD"], true);
-    assert_eq!(camera["d"]["definition"], "powermove.3d.camera");
+    assert_eq!(camera["d"]["definition"], "gostudio.3d.camera");
     for (key, expected) in [("position.x", 0.), ("position.y", 0.), ("position.z", 6.)] {
         assert_eq!(camera["p"][key]["v"].as_f64(), Some(expected));
     }
@@ -1642,10 +1642,10 @@ fn assert_camera_entry(command: &str, args: &[serde_json::Value]) {
         Some(45.)
     );
     let published = desk.published();
-    let scene = pm_kernel::commands::scene3d::resolve_scene(&published.snapshot, None, 0.).unwrap();
+    let scene = gs_kernel::commands::scene3d::resolve_scene(&published.snapshot, None, 0.).unwrap();
     assert_eq!(scene.camera_id.as_deref(), Some(ids[0].as_str()));
     assert!(
-        pm_panel_studio3d::properties::scene_summary(&published)
+        gs_panel_studio3d::properties::scene_summary(&published)
             .unwrap()
             .is_some()
     );
@@ -1667,7 +1667,7 @@ fn assert_camera_entry(command: &str, args: &[serde_json::Value]) {
 #[test]
 fn camera_entry_layer_new() {
     assert!(
-        pm_shell::menu::menus()
+        gs_shell::menu::menus()
             .iter()
             .find(|(label, _)| *label == "Layer")
             .unwrap()
@@ -1675,7 +1675,7 @@ fn camera_entry_layer_new() {
             .iter()
             .any(|i| i.label == "New" && i.command == "newLayers")
     );
-    let row = pm_shell::menu::new_layers()
+    let row = gs_shell::menu::new_layers()
         .into_iter()
         .find(|i| i.label == "Camera")
         .unwrap();
@@ -1683,7 +1683,7 @@ fn camera_entry_layer_new() {
 }
 #[test]
 fn camera_entry_toolbar() {
-    let (command, _) = pm_shell::ADD
+    let (command, _) = gs_shell::ADD
         .iter()
         .find(|(_, label)| *label == "New Camera")
         .unwrap();
@@ -1767,7 +1767,7 @@ fn palette_effect_applies_to_selection_as_one_undo_step() {
     });
     // Only the always-mounted viewer is needed; the Effects panel stays closed.
     let mut runtime =
-        pm_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
+        gs_builtins::Builtins::new(desk.kernel(), &desk.session.project, || {}).unwrap();
     let ticket = runtime.mount("viewer").unwrap();
     crate::ticket::answer(
         ticket,

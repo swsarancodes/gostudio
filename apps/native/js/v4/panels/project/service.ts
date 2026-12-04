@@ -182,7 +182,7 @@ export function decodeReply(value: unknown, owner: Stamp): Reply {
   }
   return r;
 }
-/** Worker-side bridge to pm-panel-media. Documents change only after kernel ack. */
+/** Worker-side bridge to gs-panel-media. Documents change only after kernel ack. */
 export class ProjectService {
   view: Projection | null = null;
   error: unknown = null;

@@ -1,9 +1,9 @@
 //! Asynchronous viewer surface queries. GPU work stays on the render worker.
 use crate::{Shared, Stamp, Viewer, render, studio};
-use pm_protocol::common::Ticks;
+use gs_protocol::common::Ticks;
 use std::sync::Arc;
 
-pub use pm_render::scene3d::provider::SurfaceHit;
+pub use gs_render::scene3d::provider::SurfaceHit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceQueryKind {

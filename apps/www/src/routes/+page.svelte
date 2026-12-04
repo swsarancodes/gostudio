@@ -45,7 +45,7 @@
         <source srcset="/editor-window.webp" type="image/webp" />
         <img
           src="/editor-window.png"
-          alt="The Powermove editor with a project called Summer in Lisbon: a graded sunset over Lisbon with the title in the viewer, a Layers timeline with captions, title keyframes, lower thirds and shots, a Grade layer’s Color Wheels, Vignette and Film Grain, and an Aerolite agent turn that warmed the sunset and added a glow to the title."
+          alt="The goStudio editor with a project called Summer Drop: a dusk scene with a glowing SUMMER DROP title and a Made in goStudio caption in the viewer, a Layers timeline with captions, the title and the background plate, and the goStudio Agent panel beside it."
           width="1598"
           height="1030"
           fetchpriority="high"

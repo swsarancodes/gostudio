@@ -1,5 +1,5 @@
 /** Verbatim copy of the current reference's pure runtime closure: the legacy
- * runtime, the controls and the public `powermove` module. Run with Bun. */
+ * runtime, the controls and the public `gostudio` module. Run with Bun. */
 import { dirname, join, normalize, relative } from "node:path";
 const root = join(import.meta.dir, "../../../../..");
 const reference = "c7f46a05641b23944d3692c9d80f9677c7e1ef1d";
@@ -87,7 +87,7 @@ const blockOf = (text: string, from: string) => {
 };
 seen.set(
   "legacy/core/pure-model.ts",
-  `/* Selection and media timing of legacy/core/model.ts and media.ts. */\nimport { resolveContent } from "./content-properties";\nimport { clipCuesToEnd, rebaseCuesForStart } from "../../captions/model";\nimport { timelineService } from "./services";\nimport type { PMRegistry } from "../registry";\n${blockOf(model, "export function selectLayers")}\nexport function installMediaTiming(PM: any): void {\n${blockOf(media, "PM.MediaTiming = {")};\n}\n`,
+  `/* Selection and media timing of legacy/core/model.ts and media.ts. */\nimport { resolveContent } from "./content-properties";\nimport { clipCuesToEnd, rebaseCuesForStart } from "../../captions/model";\nimport { timelineService } from "./services";\nimport type { PMRegistry } from "../registry";\n${blockOf(model, "export function selectLayers")}\nexport function installMediaTiming(GS: any): void {\n${blockOf(media, "GS.MediaTiming = {")};\n}\n`,
 );
 queue.push(
   "captions/model.ts",
@@ -119,7 +119,7 @@ const slice = (from: string, to: string) => {
 };
 seen.set(
   "legacy/core/pure-util.ts",
-  `/* Pure math and time helpers of legacy/core/util.ts. */\nexport function install(PM: any): void {\n${slice("/* ── math", "PM.uid =")}${slice("/* Colours are", "/* ── event bus")}}\n`,
+  `/* Pure math and time helpers of legacy/core/util.ts. */\nexport function install(GS: any): void {\n${slice("/* ── math", "GS.uid =")}${slice("/* Colours are", "/* ── event bus")}}\n`,
 );
 const shaders = (await read("legacy/gl/shaders.ts"))!;
 const literal = (from: string) => {
@@ -130,7 +130,7 @@ const literal = (from: string) => {
 };
 seen.set(
   "legacy/gl/shader-prelude.ts",
-  `/* The effect and shader-layer preambles of legacy/gl/shaders.ts. */\nexport const GLSL_PRE = ${literal("const PRE = `")};\nexport const SHADER_HEADER = ${literal("PM.SHADER_HEADER = `")};\n`,
+  `/* The effect and shader-layer preambles of legacy/gl/shaders.ts. */\nexport const GLSL_PRE = ${literal("const PRE = `")};\nexport const SHADER_HEADER = ${literal("GS.SHADER_HEADER = `")};\n`,
 );
 await Bun.$`rm -rf ${target}`;
 // Type-only imports stay outside the closure, so the copies are not type-checked here.

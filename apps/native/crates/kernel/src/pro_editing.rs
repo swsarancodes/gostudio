@@ -15,7 +15,7 @@ use crate::{
     },
     state::{StateAck, StateOp, StateTransaction},
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 /// A native namespace, separate from the frozen v1–3/MCP vocabulary.
 pub const OPERATIONS: &[&str] = &[
@@ -421,7 +421,7 @@ impl SourceMonitor {
         Value::Object(m)
     }
 }
-fn comp_facts(root: &pm_model::Node, comp: Option<&str>) -> Result<(f64, f64), KernelFailure> {
+fn comp_facts(root: &gs_model::Node, comp: Option<&str>) -> Result<(f64, f64), KernelFailure> {
     let c =
         crate::model::comp_node(root, comp).ok_or_else(|| error("Composition is unavailable"))?;
     let n = |k| {
@@ -566,7 +566,7 @@ pub(crate) fn prepare(
         result.insert(
             "assetMetadata",
             root.get("assets")
-                .map(pm_model::Node::to_value)
+                .map(gs_model::Node::to_value)
                 .unwrap_or(Value::Null),
         );
         result.insert(

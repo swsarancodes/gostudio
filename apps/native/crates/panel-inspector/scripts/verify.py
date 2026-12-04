@@ -22,7 +22,7 @@ manifest.write_text(text)
 work = manifest.parent
 # The first check registers the local package in the COPY of the shared lock.
 # All registry dependency versions are inherited from the existing lockfile.
-subprocess.run(["cargo", "check", "--offline", "-p", "pm-panel-inspector"], cwd=work, check=True)
-subprocess.run(["cargo", "test", "--locked", "-p", "pm-panel-inspector", "-p", "pm-kernel"], cwd=work, check=True)
-subprocess.run(["cargo", "clippy", "--locked", "-p", "pm-panel-inspector", "--all-targets", "--no-deps", "--", "-D", "warnings"], cwd=work, check=True)
-subprocess.run(["cargo", "fmt", "-p", "pm-panel-inspector", "--check"], cwd=work, check=True)
+subprocess.run(["cargo", "check", "--offline", "-p", "gs-panel-inspector"], cwd=work, check=True)
+subprocess.run(["cargo", "test", "--locked", "-p", "gs-panel-inspector", "-p", "gs-kernel"], cwd=work, check=True)
+subprocess.run(["cargo", "clippy", "--locked", "-p", "gs-panel-inspector", "--all-targets", "--no-deps", "--", "-D", "warnings"], cwd=work, check=True)
+subprocess.run(["cargo", "fmt", "-p", "gs-panel-inspector", "--check"], cwd=work, check=True)

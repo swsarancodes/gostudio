@@ -1,4 +1,4 @@
-use pm_agents::context::*;
+use gs_agents::context::*;
 use serde_json::{Value, json};
 #[test]
 fn catalog_prioritizes_selection_then_mentioned_and_stays_bounded() {
@@ -124,7 +124,7 @@ fn ordinary_prompt_contains_testing_tool_effect_panel_and_theme_guidance() {
     assert!(!guidance("What is selected?").contains("EXTENSION COMPLETION"));
     for request in ["Create a mod", "Build an integration", "Use the sandbox"] {
         assert!(
-            guidance(request).contains("EXTENDING POWERMOVE"),
+            guidance(request).contains("EXTENDING GOSTUDIO"),
             "{request}"
         );
     }

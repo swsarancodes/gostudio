@@ -6,13 +6,13 @@ synthetic 500-layer project (p95 ≤ 33 ms pointer-to-pixel, at most one frame
 worse than today, idle and under load) and inspector edits during playback at
 1,000 layers (p95 ≤ 16 ms, no dropped frames). Builds on `tracer.md` (the
 edit path, the transport, the first profile), `bridge.md` (presentation, the
-viewer's jitter buffer), `pm-render.md` (the render graph), `pm-eval.md` (the
+viewer's jitter buffer), `gs-render.md` (the render graph), `gs-eval.md` (the
 evaluator's caches), section 8 (render graph, caching), and section 15
 (playback, render-ahead).
 
 The frame bridge and the viewer's presentation stay the bridge lane's; this
-lane changes the page's edit and query paths, pm-eval and pm-wasm hot paths,
-pm-render's compose cost, and the presenter's render-ahead schedule.
+lane changes the page's edit and query paths, gs-eval and gs-wasm hot paths,
+gs-render's compose cost, and the presenter's render-ahead schedule.
 
 ## Profile (before any change)
 
@@ -21,7 +21,7 @@ The reference MacBook Pro (M4 Max, 128 GB, macOS 27, 120 Hz built-in display),
 Electron 44, release addons, one Electron at a time under the machine lock,
 hidden and unfocused windows. The 1-minute load average was 6.5 to 7.7 from
 other lanes. Page profiles are V8 CPU profiles of the editor window taken
-through the harness (`PM_MEASURE_CPU_PROFILE`, 500 µs sampling,
+through the harness (`GS_MEASURE_CPU_PROFILE`, 500 µs sampling,
 `scripts/cpuprofile-summary.mjs`); the engine profile is macOS `sample` over
 `compose_bench` (1 ms sampling). Profiling adds overhead, so the latencies in
 this section are the profiled runs' and are not gate numbers.
@@ -42,7 +42,7 @@ The page's main thread, 20.5 s sampled over the 30 s run:
 | Where | ms | Note |
 |---|---|---|
 | idle | 5,606 | 27% (46% with the engine off) |
-| pm-wasm queries for the UI (`NativeApi.answer`) | 6,958 | 34% of the thread |
+| gs-wasm queries for the UI (`NativeApi.answer`) | 6,958 | 34% of the thread |
 | — `groupAncestors` | 3,312 | 2,183 from the timeline's `buildRows` (one per row per redraw) |
 | — `wouldCycle` | 2,175 | the inspector's parent menu (`parentOptions`, one per candidate layer per change) |
 | — `is3DLayer` | 930 | the move tool, per pointer move |
@@ -54,7 +54,7 @@ The page's main thread, 20.5 s sampled over the 30 s run:
 | Frame descriptors received (`receive`) | 405 | |
 
 The queries are what the engine path adds: with the flag on, the mirror's query
-routing is on and every synchronous query goes through pm-wasm (a JSON request,
+routing is on and every synchronous query goes through gs-wasm (a JSON request,
 the barrier's flush check, the identity registry, a JSON answer: 4 to 10 µs
 each). The legacy answers are memoized per animation version (`layer-groups.ts`)
 or are a few property reads. Structural queries dominate (`groupAncestors`,
@@ -65,17 +65,17 @@ drag changes none of them.
 ### Inspector edits during playback, 1,000 layers
 
 `tracer-edit-playback-engine-1000` with a profile (an Opacity edit through
-`PM.Edit.apply` every 250 ms for 60 s, as the Properties panel applies it):
+`GS.Edit.apply` every 250 ms for 60 s, as the Properties panel applies it):
 apply p50 46.9, p95 134.9 ms; edit to presented p50 162.2, p95 186.1 ms; 45
 of 1,793 frames dropped (the gate's run: 381).
 
-Per edit, from the 238 edits' 12,948 ms inside `PM.Edit.apply`:
+Per edit, from the 238 edits' 12,948 ms inside `GS.Edit.apply`:
 
 | Where | ms per edit | Note |
 |---|---|---|
 | Crash-recovery journal (`history:project-patch` → `projects.ts`) | 35.5 | reads the whole journal (`structuredClone`), measures it with `JSON.stringify`, clones and writes it again |
 | Composition tabs (`comp-tabs.ts` `render`) | 13.6 | rebuilt three times per edit (`history`, `layers`, `project`), each ending in `scrollIntoView`, a forced layout of the editor |
-| `PM.UIState.prune` | 1.7 | twice per edit, a walk of every layer and keyframe |
+| `GS.UIState.prune` | 1.7 | twice per edit, a walk of every layer and keyframe |
 | Viewer layout (`V.layout`) | 1.8 | |
 | The rest (history entry, scoped patches, write barrier) | about 2 | |
 
@@ -126,7 +126,7 @@ in `BTreeMap`s), `malloc`/`free` 13%, SipHash 4%.
 The presenter renders four frames ahead; frames queued at an older revision
 used to be shown, so an edit appeared up to five frames late.
 
-- **Engine** (`pm-node` `present/schedule.rs`, `render.rs`). Every document
+- **Engine** (`gs-node` `present/schedule.rs`, `render.rs`). Every document
   update while playing calls `Schedule::invalidate`. The schedule then renders
   the stale frames again, from the first one whose replacement can still reach
   the viewer before the frame starts showing (render cost plus delivery, the
@@ -165,7 +165,7 @@ window between an edit and its journal entry on disk by the serialization's few
 milliseconds; main already received the journal asynchronously
 (`ipcRenderer.send`).
 
-### pm-wasm queries for the UI
+### gs-wasm queries for the UI
 
 The barrier keeps `shapeRevision`: the revision of the last batch with an
 operation that can change a composition's shape (`changesShape`: the layer set
@@ -184,7 +184,7 @@ with a clone, at an unchanged shape, and a press that took its transform roots
 from the replaced objects read the undone state (a rotate after an undone resize
 wrote the resize's scale back, `history-identity.test.ts`). In a 500-layer drag (20.5 s sampled) the structural queries were
 6.6 s (timeline rows, the inspector's parent menu, the move tool) and are
-1.4 s after, most of it the barrier's flush of the drag itself; all pm-wasm
+1.4 s after, most of it the barrier's flush of the drag itself; all gs-wasm
 queries together went from 7.0 to 3.5 s, and the page's main thread from 27%
 to 43% idle.
 
@@ -194,25 +194,25 @@ the composition's 3D runtime for it (`core/scene3d/controller.ts`, 9% of the
 main thread during playback at 1,000 layers, flag on or off). It now draws the
 empty viewport once per stage rectangle and viewport preferences.
 
-### Compose cost (pm-eval, pm-render)
+### Compose cost (gs-eval, gs-render)
 
 | Change | Where |
 |---|---|
-| `Evaluator::ev` builds and hashes an expression-error key only when an error is recorded (12% of a frame) | `pm-eval` `evaluator.rs` |
+| `Evaluator::ev` builds and hashes an expression-error key only when an error is recorded (12% of a frame) | `gs-eval` `evaluator.rs` |
 | `L.from` is read only for keyframed channels | `evaluator.rs` |
-| `Scope::memoize_transforms`: each layer's local matrix per time and its group ancestors, for the scope's life (opt-in; the legacy evaluation window memoizes the same way). Group members no longer re-evaluate their groups' transforms | `pm-eval` `scope.rs`, `transform.rs`; enabled by `pm-render` `plan.rs` |
+| `Scope::memoize_transforms`: each layer's local matrix per time and its group ancestors, for the scope's life (opt-in; the legacy evaluation window memoizes the same way). Group members no longer re-evaluate their groups' transforms | `gs-eval` `scope.rs`, `transform.rs`; enabled by `gs-render` `plan.rs` |
 | `compositing_layers` reads each layer's group once (`LayerOwners`); one frame's passes over a composition share the owners, matte sources (a set instead of a scan per layer), and solo flag | `groups.rs`, `plan.rs` |
-| The passes' quad uniform buffers are reused across frames (`UniformPool`) | `pm-render` `exec.rs`, `renderer.rs` |
+| The passes' quad uniform buffers are reused across frames (`UniformPool`) | `gs-render` `exec.rs`, `renderer.rs` |
 
 Every number keeps the TypeScript expression order; the plan is the same data.
-`pm-eval` tests (parity vectors, invalidation, shadow), `pm-render` tests
+`gs-eval` tests (parity vectors, invalidation, shadow), `gs-render` tests
 (headless determinism, regions, corpus: 87 frames compared, 0 failed), and
-`pm-cli parity` (below) pass.
+`gs-cli parity` (below) pass.
 
 ## Measurements (after)
 
 Measured 2026-10-16 between 23:00 and 23:30 on the same Mac, Electron 44,
-release addons and pm-wasm built in the worktree, one Electron at a time under
+release addons and gs-wasm built in the worktree, one Electron at a time under
 the machine lock, hidden and unfocused. Other lanes were building and running
 their own Electron work (one at a time, under the same lock): the 1-minute load
 average was 6.8 to 12.1 during the runs (each summary records it). Two harness
@@ -282,11 +282,11 @@ Electron runs, against about 7 before, so the gains are if anything understated)
 
 ### Correctness
 
-- `pm-render` tests, all (corpus: 87 frames compared, 0 failed; headless
-  determinism at 16 and 32 bit); `pm-cli parity render`: 96 frames compared, 0
+- `gs-render` tests, all (corpus: 87 frames compared, 0 failed; headless
+  determinism at 16 and 32 bit); `gs-cli parity render`: 96 frames compared, 0
   failed, 125 projects routed, 3 skipped (legacy playback proxies).
-- `pm-eval` tests, all (TypeScript parity vectors, invalidation, the shadow
-  patch stream); `pm-node` tests, all (schedule: 10 tests, 3 new).
+- `gs-eval` tests, all (TypeScript parity vectors, invalidation, the shadow
+  patch stream); `gs-node` tests, all (schedule: 10 tests, 3 new).
 - vitest over `src/renderer`, `src/extensions`, `src/shared`: 3,360 passed.
 - e2e with Use New Engine on: `native-engine-tracer.spec.ts` and
   `native-engine.spec.ts` 12 of 12; `native-engine-tracer-measure.spec.ts` 9 of 9.
@@ -297,7 +297,7 @@ Electron runs, against about 7 before, so the gains are if anything understated)
   developer's Claude settings) and `import-image-sequence.spec.ts:7` at 12 and
   120 fps (R1, the intermittent export regression of the storage lane).
 - The same suite with the native evaluator in `audit` mode
-  (`VITE_POWERMOVE_NATIVE_EVALUATOR=audit`, `POWERMOVE_NATIVE_REPORT_FILE`;
+  (`VITE_GOSTUDIO_NATIVE_EVALUATOR=audit`, `GOSTUDIO_NATIVE_REPORT_FILE`;
   23:33 to 23:53): 530 passed, 2 failed (`chatgpt-connection.spec.ts:5`,
   `import-image-sequence.spec.ts:7` at 120 fps), 30 skipped. Dual answers:
   742,860 compared, 0 mismatched, 0 stale (the structural memo is off in dual
@@ -339,7 +339,7 @@ measured back to back on 2026-10-18 (same harness, `tracer-drag-engine-500-idle`
 `ce1541b8` is already slow: the regression came in with the merges the perf
 lane's branch did not have, not after it. The engine's per-frame trace now carries
 each revision's way to the render thread (`FrameTrace.revisions`, `work_start`,
-`cpu_us`; `POWERMOVE_BRIDGE_TRACE=1`), and the harness splits handled → render
+`cpu_us`; `GOSTUDIO_BRIDGE_TRACE=1`), and the harness splits handled → render
 start in four (`perf2t1`, load 11.6):
 
 | Hop (p50 / p99 ms) | |
@@ -351,7 +351,7 @@ start in four (`perf2t1`, load 11.6):
 | render start → GPU done | 8.24 / 10.83 (compose CPU 4.82) |
 
 The document step decides the view's route at every new revision
-(`ViewDocument::route` → `pm_render::capability::unsupported_with_fonts`), and the
+(`ViewDocument::route` → `gs_render::capability::unsupported_with_fonts`), and the
 check walked group membership by scanning the composition's layers for each step
 of each layer, allocating a string id per comparison (`enclosing_groups`, added by
 the motion lane in `77cec836` with 2.5D and motion-blur routing for group
@@ -368,7 +368,7 @@ the edits reached it. Two findings:
 - **Every move was two batches and two renders.** The engine's raw trace
   (`--keep`, `perf2raw`): 4,794 frames for 2,401 moves, each move's revisions
   posted about 0.5 ms apart. A drag's move sets `position.x`, then
-  `position.y`, and the write barrier flushes before each pm-wasm query in
+  `position.y`, and the write barrier flushes before each gs-wasm query in
   between, so the page sent two batches: the engine drew the first (the layer
   moved only horizontally) and the move's own batch waited for that render
   (posted → applied p50 2.09 ms, p99 2.65, with the render thread asleep 78%
@@ -378,19 +378,19 @@ the edits reached it. Two findings:
 
 | Change | Where | Effect |
 |---|---|---|
-| The capability check indexes a composition's group layers once (the first group layer with each id, as the scan found it) | `pm-render` `capability.rs` (`GroupIndex`); a test compares the walk with the scan on nested, duplicate, cyclic, missing, and numeric ids | routing 7.8 → 0.19 ms per revision (`compose_bench`); pass → render start 9.6 → 0.55 ms in the app |
-| Frames shown at the next refresh (paused edits, gestures) leave the render thread when submitted: a completion thread waits for the GPU, sends the descriptor the moment the work is done, and hands stats and trace back. At most two frames wait on the GPU; timed frames, frame requests, viewer states, GPU recovery, and shutdown drain it first | `pm-node` `present/complete.rs` (new), `present/render.rs` (`render` split into submit and `record_frame`), `present/mod.rs` | the next edit no longer waits for the previous frame's GPU work: applied-wait p50 4.7–5.5 → 3.2–3.5 ms |
-| **Draw reuse**: layers a paused frame's edit did not touch give back their draws from the last frame (below) | `pm-render` `reuse.rs` (new), `plan.rs` (`Build::reuse`, the hook in `comp_pass`), `renderer.rs` (`set_draw_reuse`, `clear_draw_reuse`, `draw_reuse_stats`); `pm-eval` `scope.rs` (`Scope::layer_index`); `pm-node` `present/compose.rs` turns it on around the viewer's frames | compose CPU p50 4.8 → 2.1 ms on a 500-layer drag (`compose_bench`) |
-| **Frame prefix**: the viewer's frame draws from a kept copy of the bottom of the last frame when it starts with the same draws (below) | `pm-render` `frame_prefix.rs` (new), `renderer.rs`, `exec.rs` (`render_draws` crate-visible), `media.rs` (`stamp` crate-visible) | a drag's compose with the GPU 5.3–5.5 → 1.2–3.3 ms, by the dragged layer's place in the stack (`compose_bench`) |
+| The capability check indexes a composition's group layers once (the first group layer with each id, as the scan found it) | `gs-render` `capability.rs` (`GroupIndex`); a test compares the walk with the scan on nested, duplicate, cyclic, missing, and numeric ids | routing 7.8 → 0.19 ms per revision (`compose_bench`); pass → render start 9.6 → 0.55 ms in the app |
+| Frames shown at the next refresh (paused edits, gestures) leave the render thread when submitted: a completion thread waits for the GPU, sends the descriptor the moment the work is done, and hands stats and trace back. At most two frames wait on the GPU; timed frames, frame requests, viewer states, GPU recovery, and shutdown drain it first | `gs-node` `present/complete.rs` (new), `present/render.rs` (`render` split into submit and `record_frame`), `present/mod.rs` | the next edit no longer waits for the previous frame's GPU work: applied-wait p50 4.7–5.5 → 3.2–3.5 ms |
+| **Draw reuse**: layers a paused frame's edit did not touch give back their draws from the last frame (below) | `gs-render` `reuse.rs` (new), `plan.rs` (`Build::reuse`, the hook in `comp_pass`), `renderer.rs` (`set_draw_reuse`, `clear_draw_reuse`, `draw_reuse_stats`); `gs-eval` `scope.rs` (`Scope::layer_index`); `gs-node` `present/compose.rs` turns it on around the viewer's frames | compose CPU p50 4.8 → 2.1 ms on a 500-layer drag (`compose_bench`) |
+| **Frame prefix**: the viewer's frame draws from a kept copy of the bottom of the last frame when it starts with the same draws (below) | `gs-render` `frame_prefix.rs` (new), `renderer.rs`, `exec.rs` (`render_draws` crate-visible), `media.rs` (`stamp` crate-visible) | a drag's compose with the GPU 5.3–5.5 → 1.2–3.3 ms, by the dragged layer's place in the stack (`compose_bench`) |
 | **One batch per run**: the page's engine connection holds a run's patch batches until the run ends and sends each session's contiguous batches of one origin as one; anything else it sends first sends the held ones, and snapshots send them before they wait | `engine-connection/patch-coalesce.ts` (new), `connection.ts` (`patches`, `sendPatches`), `session.ts` (`forward`), `install.ts` (the render transport's revision reads) | one render per move: 2,395 frames for 2,401 moves; posted → applied p50 2.09 → 0.02 ms |
 | Per-revision trace (revisions, pass start, compose CPU) and the harness hops that read it | `present/render.rs`, `scripts/frame-bridge-measure.mjs` | measurement only |
-| `PM_BENCH_ROUTES`, `PM_BENCH_LAYER` (one layer dragged), `PM_BENCH_REUSE=0` in `compose_bench` | `examples/compose_bench.rs` | measurement only |
+| `GS_BENCH_ROUTES`, `GS_BENCH_LAYER` (one layer dragged), `GS_BENCH_REUSE=0` in `compose_bench` | `examples/compose_bench.rs` | measurement only |
 | Today's viewer at each cadence rate (`tracer-playback-today-*`), A/V offsets by load event with histograms (`offsetNearMs`, `offsetHistMs`) | `scripts/frame-bridge-measure.mjs` | measurement only |
 | While the window is being resized (and 150 ms after its last step), the worker predicts the display 0.75 refreshes later (1.5 + 0.75 refreshes after its animation frame, plus 3.2 ms); idle prediction unchanged at 1.5 (1.75 was tried and put 208 of 1,433 frames outside ±10 ms at 23.976 fps idle) | `extensions/viewer/engine-present/presenter.ts` (`resizeLatencyRefreshes`, `noteResize`), `present-worker.ts` (`WORKER_RESIZE_LATENCY_REFRESHES`, the `resize` message), `worker-presenter.ts`, `presentation.ts` (a window `resize` notes the presenter); bridge lane's files, small edits | A/V under load (below) |
 
 ### Draw reuse
 
-A gesture makes a revision per pointer move. `pm_render::reuse` keeps, per
+A gesture makes a revision per pointer move. `gs_render::reuse` keeps, per
 composition pass, the draws each layer produced at the last frame and gives
 them back when nothing they were computed from changed; the plan is then the
 plan a fresh build makes, and so is every pixel.
@@ -409,7 +409,7 @@ plan a fresh build makes, and so is every pixel.
   to the root: assets, project settings); the time, the pass's size, scale,
   and precomp depth; the build's options (sampling, motion blur, video
   padding, view override); for an image, the path the asset resolver answers.
-- **Validity** uses the document's node revisions (`pm_model::doc`: a node's
+- **Validity** uses the document's node revisions (`gs_model::doc`: a node's
   revision moves whenever its subtree changes). Entries live one revision (the
   last frame's, the *stamp*). A kept draw is given back only when the closure,
   found again in this revision's document, is the same nodes (address and id)
@@ -417,7 +417,7 @@ plan a fresh build makes, and so is every pixel.
   stamp; when the composition's, open composition's, and root's fields other
   than `layers` and `comps` are unchanged since the stamp; and when the pass
   and options match and the media path is the same. A unique id found again
-  unchanged is the same logical layer (the argument `pm-eval`'s interned
+  unchanged is the same logical layer (the argument `gs-eval`'s interned
   properties make): moves keep revisions, anything created gets a new one.
 - **Scope**: off unless the caller turns it on. The composer turns it on only
   around the viewer's own frames of a view's long-lived document, which
@@ -426,19 +426,19 @@ plan a fresh build makes, and so is every pixel.
   A build at another time than the last one looks nothing up and keeps
   nothing (playback pays one comparison a frame); the first build at a new time
   stores, the next ones reuse.
-- **Tests** (`pm-render/tests/draw_reuse.rs`): a renderer with the reuse and
+- **Tests** (`gs-render/tests/draw_reuse.rs`): a renderer with the reuse and
   one without plan a document through seeded sequences of every kind of edit a
   kept draw could depend on (moves, opacity, parent and group changes,
   composition and asset fields, relinked media, expressions added and removed,
   duplicated ids, order, insert and delete, on/off, solo, track mattes, level
   2, 3D, resyncs, replaced documents, time): 62,100 frames, 511,774 draws
-  reused, every plan identical (`PM_REUSE_FUZZ=30`). The parity corpus (206
+  reused, every plan identical (`GS_REUSE_FUZZ=30`). The parity corpus (206
   projects, 3,398 frames, each first sample also drawn and read back) plans and
   draws identically with and without it.
 
 ### Frame prefix
 
-The top-level pass draws bottom to top into one target. `pm_render::frame_prefix`
+The top-level pass draws bottom to top into one target. `gs_render::frame_prefix`
 keeps a copy of that target after the frame's first draws when they are
 unchanged from the last frame (a drag leaves every layer below the dragged one
 as it was) and has the next frame that starts with the same draws copy it back
@@ -457,14 +457,14 @@ target are exact.
   and the plan's size. A frame that fails drops it.
 - **Tests**: 3,000 edited frames (drags with every other kind of edit between
   them), whole frames and the viewer's region of interest, read back bit for
-  bit against a renderer without it (`PM_REUSE_FRAMES=1500`); a still changed
+  bit against a renderer without it (`GS_REUSE_FRAMES=1500`); a still changed
   on disk under a kept copy (the test fails with the stamp check removed); the
   parity corpus as above.
 
 ### Channel memo
 
 Playback plans the same unchanged document at a new time each frame.
-`pm_eval`'s channel memo keeps what `PM.ev(L, key, T)` reads that does not
+`gs_eval`'s channel memo keeps what `GS.ev(L, key, T)` reads that does not
 depend on the time, per layer and channel, across those frames: the channel
 is falsy (`0`), static (`prop.v`), or a prepared temporal track (its value at
 `T - L.from`). It also keeps each layer's group ancestry and, when all eight
@@ -473,7 +473,7 @@ expression, a discrete or throwing track, a non-finite local time, channel
 hooks, pending expression errors) takes the ordinary path, which the memo
 mirrors read for read.
 
-- **Validity**: `pm_model::Document::edition`. Every constructor, clone, and
+- **Validity**: `gs_model::Document::edition`. Every constructor, clone, and
   mutation (`apply*`, `resync`) takes a new process-unique edition, and the
   document's fields are private, so no writer can change a node without one.
   While the edition holds, a node address names one node with one content;
@@ -485,13 +485,13 @@ mirrors read for read.
   reach it.
 - **Scope**: the renderer opens it around a frame's plan and closes it after
   (`Renderer::set_channel_memo` turns it off).
-- **Tests** (`pm-render/tests/channel_memo.rs`): a renderer with the memo and
+- **Tests** (`gs-render/tests/channel_memo.rs`): a renderer with the memo and
   one without plan seeded sequences of times and edits of every input a
   channel, an ancestry, or a local matrix reads; every plan identical, sampled
-  frames bit-identical (`PM_MEMO_FUZZ` lengthens it).
+  frames bit-identical (`GS_MEMO_FUZZ` lengthens it).
 
 `compose_bench` on the 500-layer project, a drag of one solid layer every frame
-(p50 ms, load 10 to 15; `PM_BENCH_LAYER=<n>` picks the n-th solid of the
+(p50 ms, load 10 to 15; `GS_BENCH_LAYER=<n>` picks the n-th solid of the
 composition's list; the last column is the top-level draws the frame did not
 draw again):
 
@@ -659,7 +659,7 @@ sources) would go beyond today and stays the open decision in `phase2-gate.md`.
 ### Real-project playback (wave 16)
 
 What each frame no longer repeats, by where the time went on real projects
-(`pm-engine-service --bench --project`, sampled):
+(`gs-engine-service --bench --project`, sampled):
 
 - **Text geometry**: resolved once per outline and scale bucket
   ([text-render.md](text-render.md), "Geometry reuse"), not per transform.
@@ -721,16 +721,16 @@ Kept small; listed for the owning lanes.
 
 Amendment 22 round (2026-10-18):
 
-- `pm-render` (GPU and render lane): `reuse.rs` and `frame_prefix.rs` (new
+- `gs-render` (GPU and render lane): `reuse.rs` and `frame_prefix.rs` (new
   modules), hooked in with small edits: `plan.rs` (`Build::reuse`, three
   `Build` fields crate-visible, the reuse call in `comp_pass`), `renderer.rs`
   (the reuse and prefix state, `set_draw_reuse`, `clear_draw_reuse`,
   `draw_reuse_stats`, `render_into` and `plan` build through
   `build_blender`), `exec.rs` (`render_draws` crate-visible), `media.rs`
   (`stamp` crate-visible), `lib.rs`; `tests/draw_reuse.rs` (new).
-- `pm-eval`: `scope.rs` (`Scope::layer_index`, a public view of the index the
+- `gs-eval`: `scope.rs` (`Scope::layer_index`, a public view of the index the
   scope already keeps).
-- `pm-render`: `capability.rs` (`GroupIndex`: group membership indexed once per
+- `gs-render`: `capability.rs` (`GroupIndex`: group membership indexed once per
   composition in the capability check; the derouter lane removes the check
   later).
 - Viewer (bridge lane): `extensions/viewer/engine-present/presenter.ts`
@@ -752,9 +752,9 @@ Earlier rounds:
 - 3D lane: `core/scene3d/controller.ts` (an empty viewport is drawn once).
 - Legacy core: `legacy/core/projects.ts` (the journal), `legacy/core/audio.ts`
   (the solo scan).
-- `pm-render`: `plan.rs` (memoized transforms, pass facts), `exec.rs` and
+- `gs-render`: `plan.rs` (memoized transforms, pass facts), `exec.rs` and
   `renderer.rs` (`UniformPool`).
-- `pm-node`: `present/schedule.rs` and `present/render.rs` (render-ahead
+- `gs-node`: `present/schedule.rs` and `present/render.rs` (render-ahead
   invalidation, `Stats.rerendered`), `examples/compose_bench.rs` (edit modes).
 - Measurement: `scripts/frame-bridge-measure.mjs` (a legacy edit-playback run;
   edit summaries without engine frames), `measure-app-main.ts` (CPU profiles of
@@ -767,14 +767,14 @@ Earlier rounds:
 ```sh
 source engine/env.sh
 cd apps/desktop && node scripts/build-engine-addon.mjs \
-  && node ../../engine/crates/pm-wasm/scripts/build.mjs && bun run build
-L=~/Library/Caches/powermove-engine/bin/pm-electron-lock
+  && node ../../engine/crates/gs-wasm/scripts/build.mjs && bun run build
+L=~/Library/Caches/gostudio-engine/bin/gs-electron-lock
 $L node scripts/frame-bridge-measure.mjs --tag perf --only \
   tracer-edit-playback-engine-1000,tracer-edit-playback-today-1000,tracer-drag-engine-500-idle,tracer-drag-today-500-idle,tracer-drag-engine-500-load,tracer-drag-today-500-load
 # A page profile of a run (V8 .cpuprofile), then its summary:
-PM_MEASURE_CPU_PROFILE=/tmp/drag.cpuprofile $L node scripts/frame-bridge-measure.mjs --skip-build --only tracer-drag-engine-500-idle
+GS_MEASURE_CPU_PROFILE=/tmp/drag.cpuprofile $L node scripts/frame-bridge-measure.mjs --skip-build --only tracer-drag-engine-500-idle
 node scripts/cpuprofile-summary.mjs /tmp/drag.cpuprofile --top 40
-PM_TRACER_MEASURE=1 $L bunx playwright test e2e/native-engine-tracer-measure.spec.ts --workers=1
+GS_TRACER_MEASURE=1 $L bunx playwright test e2e/native-engine-tracer-measure.spec.ts --workers=1
 
 # Amendment 22 round: engine and today alternating, display awake (the harness
 # refuses otherwise; --wait-display waits). The engine trace is on by default.
@@ -784,24 +784,24 @@ $L node scripts/frame-bridge-measure.mjs --skip-build --wait-display --tag perf2
   tracer-playback-engine-30,tracer-playback-today-30,tracer-playback-engine-25,tracer-playback-today-25,tracer-playback-engine-23976,tracer-playback-today-23976
 # (and the -load variants of each; app-latency-{engine,today}-{idle,load} for the pan)
 # The routing decision's cost, and a profile of it:
-PM_BENCH_ROUTES=3000 target/release/examples/compose_bench doc.json <composition> 3
+GS_BENCH_ROUTES=3000 target/release/examples/compose_bench doc.json <composition> 3
 # A drag of one layer with and without the draw reuse and the frame prefix:
-PM_BENCH_EDIT=drag PM_BENCH_LAYER=150 target/release/examples/compose_bench doc.json <composition> 300
-PM_BENCH_EDIT=drag PM_BENCH_LAYER=150 PM_BENCH_REUSE=0 target/release/examples/compose_bench doc.json <composition> 300
+GS_BENCH_EDIT=drag GS_BENCH_LAYER=150 target/release/examples/compose_bench doc.json <composition> 300
+GS_BENCH_EDIT=drag GS_BENCH_LAYER=150 GS_BENCH_REUSE=0 target/release/examples/compose_bench doc.json <composition> 300
 # (measured with CARGO_PROFILE_RELEASE_LTO=off for examples and tests: their
-# thin-LTO links failed on pm-media's bundled CrabbyAvif archive, not on kache,
+# thin-LTO links failed on gs-media's bundled CrabbyAvif archive, not on kache,
 # and the addons were not LTO'd at all; both fixed since, see release-build.md.)
 # The reuse's equivalence tests, longer:
-PM_REUSE_FUZZ=30 PM_REUSE_FRAMES=1500 cargo test --release -p pm-render --test draw_reuse
+GS_REUSE_FUZZ=30 GS_REUSE_FRAMES=1500 cargo test --release -p gs-render --test draw_reuse
 
-# Compose cost of a document (a synthetic project's PM.EngineDoc.snapshot().json):
-cd ../../engine && cargo build --release -p pm-node --example compose_bench
-PM_BENCH_EDIT=drag target/release/examples/compose_bench doc.json <composition> 240
+# Compose cost of a document (a synthetic project's GS.EngineDoc.snapshot().json):
+cd ../../engine && cargo build --release -p gs-node --example compose_bench
+GS_BENCH_EDIT=drag target/release/examples/compose_bench doc.json <composition> 240
 ```
 
 ## Perf3 implementation (2026-10-19, in progress)
 
-- `pm-eval` retains the ID index across value edits after validating each
+- `gs-eval` retains the ID index across value edits after validating each
   indexed member by address and node revision. Reorders, duplicate-ID edits,
   different documents and composition resolution paths still rebuild it.
   `index_identity`: 3 tests pass, including property edits followed by a
@@ -814,7 +814,7 @@ PM_BENCH_EDIT=drag target/release/examples/compose_bench doc.json <composition> 
 - A pass with no scene objects skips 2.5D ordering only when no layer of
   its entire composition has `threeD` set (including enclosing groups).
   Malformed nullish lists retain the original throwing lookup path.
-- `pm-render --test draw_reuse`: all 5 tests pass (seeded edited plans,
+- `gs-render --test draw_reuse`: all 5 tests pass (seeded edited plans,
   corpus plans, pixel-exact frames, on-disk image changes, and drag reuse).
   These are correctness checks; no performance gate is claimed from them.
 
@@ -858,7 +858,7 @@ change above also still needs its common-compositor-clock validation.
 ### Runner pixels in the viewer: every wait ends promptly
 
 A viewer frame that needs fallback runner pixels waits for them instead of
-drawing a stand-in (`pm_node::present::wait`). Every exit is explicit and
+drawing a stand-in (`gs_node::present::wait`). Every exit is explicit and
 prompt:
 
 - the pixels arrive: drawn;
@@ -870,34 +870,34 @@ prompt:
   draw deadlines) after the first ask (re-rendering never extends it); the
   timeout is a transient `unanswered` failure and the frame is drawn
   without it. `Stats::external_wait_timeouts` counts them.
-  `POWERMOVE_ENGINE_EXTERNAL_WAIT_MS` caps the bound (tests only).
+  `GOSTUDIO_ENGINE_EXTERNAL_WAIT_MS` caps the bound (tests only).
 
-Tests: `wait` unit tests (state, deadline, bound); pm-node
+Tests: `wait` unit tests (state, deadline, bound); gs-node
 `a_runner_failure_or_silence_never_freezes_the_viewer` (a lost context asks
 again at once, a second draws the frame at once and asks again after the
 250 ms backoff, silence times out at the 3 s cap).
 
 ### Repeating the paired perf3 rows
 
-All app commands below require the machine-wide `pm-electron-lock` wrapper,
+All app commands below require the machine-wide `gs-electron-lock` wrapper,
 `--workers=1` for Playwright, at least 40 GiB free before builds/launches, load
 at most 8, and an awake, unlocked display. Evidence defaults to `/tmp` for the
 new probes. These are measurement entry points, not completed gate results.
 
-- Cadence: `PM_FIXUPS2_MEASURE=1 PM_PERF3_RATES=30,25,23.976023976023978`
+- Cadence: `GS_FIXUPS2_MEASURE=1 GS_PERF3_RATES=30,25,23.976023976023978`
   with `e2e/path-mask-playback-measure.spec.ts`. It uses fixups2's common
-  `Graphics.Pipeline.DrawAndSwap` timeline for both paths. Set `PM_PERF3_HD=1`
-  for HD only; `PM_PERF3_SOLID=1` isolates pacing with an animated solid and is
+  `Graphics.Pipeline.DrawAndSwap` timeline for both paths. Set `GS_PERF3_HD=1`
+  for HD only; `GS_PERF3_SOLID=1` isolates pacing with an animated solid and is
   diagnostic only, not a replacement for the mask case.
-- Typing: `PM_TEXT_TYPING_MEASURE=1 PM_TEXT_TYPING_PAIRED=1` with
+- Typing: `GS_TEXT_TYPING_MEASURE=1 GS_TEXT_TYPING_PAIRED=1` with
   `e2e/native-engine-text-typing.spec.ts` (fonts lane harness, with p99,
   keydown/handler, patch/barrier revision, frame and worker traces added).
-- Mount: `PM_MOUNT_MEASURE=1` with
-  `e2e/native-engine-mount-measure.spec.ts`; `PM_MOUNT_PAIRS` controls repeats.
+- Mount: `GS_MOUNT_MEASURE=1` with
+  `e2e/native-engine-mount-measure.spec.ts`; `GS_MOUNT_PAIRS` controls repeats.
   It alternates which mode runs first, starts with no viewer, and records the
   page clock, playhead, and native line through the same mount probe.
 - Drag/pan/orbit: `scripts/frame-bridge-measure.mjs --max-load 8
-  --evidence-dir /tmp/powermove-perf3 --only <paired-run-names>`. Explicit
+  --evidence-dir /tmp/gostudio-perf3 --only <paired-run-names>`. Explicit
   `--only` order is preserved so today's row can immediately precede native.
   The orbit rows use the threed lane's measurement hooks and synthetic shadow
   scene; integrating its viewport runtime is a separate lane responsibility.
@@ -947,7 +947,7 @@ consume every answer, and the resident cache reports one miss and 134 hits.
 | Genuinely detached composition | 19.57 ms | 34.53 ns | Fails |
 
 The root wrapper no longer serializes a document or resets the evaluator (the
-reported regression was 62 ms/call). Repeated numeric answers retain pm-wasm's
+reported regression was 62 ms/call). Repeated numeric answers retain gs-wasm's
 last value after validating revision, scope, property, key and module health.
 Other runs put the root path at 40–43 ns versus 41–47 ns; a run at 36.5 versus
 33.2 ns and the final run above prevent claiming the strict performance line.
@@ -1007,11 +1007,11 @@ directly, without full-output multisampled RGBA storage.
   UHD 19.5 ms. These are test-harness timings, not viewer playback results.
 
 Reproduce with the opt-in `scope-bench.test.ts`, `engine-doc-boot.spec.ts` and
-`path-mask-playback-measure.spec.ts` (`PM_FIXUPS2_MEASURE=1`,
-`PM_FIXUPS2_EVIDENCE=<outside-repo-dir>`); Electron specs under pm-electron-lock.
-Rust selections: pm-wasm tests; pm-vector canvas2d and unit tests;
-pm-render path_masks plus corpus with `PM_RENDER_ONLY=composite/path-masks`,
-and text_corpus with `PM_TEXT_ONLY=composite/path-masks`.
+`path-mask-playback-measure.spec.ts` (`GS_FIXUPS2_MEASURE=1`,
+`GS_FIXUPS2_EVIDENCE=<outside-repo-dir>`); Electron specs under gs-electron-lock.
+Rust selections: gs-wasm tests; gs-vector canvas2d and unit tests;
+gs-render path_masks plus corpus with `GS_RENDER_ONLY=composite/path-masks`,
+and text_corpus with `GS_TEXT_ONLY=composite/path-masks`.
 
 
 ### Actual viewer playback (strict performance gate still fails)
@@ -1221,9 +1221,9 @@ are not a current pass/fail verdict for editor opening.
 | Detached repeated queries, 100 layers × 40 properties × five keys | 10.07 µs with exact arbitrary-reference validation; round-2 `scope.json` | Accepted by owner, round 3 |
 | Installed UI / opened editor | Five alternating off/on pairs, p50 and maximum, `e2e/engine-doc-boot.spec.ts` | Deferred by owner to the Phase 3c quiet-machine performance table; no new shared-machine timing claim |
 
-For the quiet-machine row, run the committed boot spec under `pm-electron-lock`
-with `PM_FIXUPS2_MEASURE=1`, an outside-repository `PM_FIXUPS2_EVIDENCE` directory,
-and `--workers=1`. Record load and all pair deltas; enable `PM_FIXUPS2_PROFILE=1`
+For the quiet-machine row, run the committed boot spec under `gs-electron-lock`
+with `GS_FIXUPS2_MEASURE=1`, an outside-repository `GS_FIXUPS2_EVIDENCE` directory,
+and `--workers=1`. Record load and all pair deltas; enable `GS_FIXUPS2_PROFILE=1`
 only for its separate profiling test. Reserve at least 40 GiB before build and
 every app launch.
 
@@ -1252,7 +1252,7 @@ question about whether a frozen canvas configuration was appropriate.
 After the integration merge, the rebuilt release addon speaks
 `protocol-2f8d7cab61015d02`. Both engines run the same animated feathered mask,
 Full resolution and adaptive quality off, with two seconds warmup and twelve
-seconds measured. One Electron process at a time runs under `pm-electron-lock`;
+seconds measured. One Electron process at a time runs under `gs-electron-lock`;
 the guard observed 67.37–68.04 GiB free before these four launches. The table
 uses the same Graphics.Pipeline receive → DrawAndSwap feedback parser for both
 canvas sinks. Worker-predicted display times and legacy submission times are
@@ -1294,16 +1294,16 @@ logs are outside Git in `/tmp/ne-fixups2-evidence/r3/` (`summary.json`,
 `path-mask-playback-r3.jsonl`, `mask-r3-*.trace.json`, `playback.log`,
 `viewer-unit.log`, `types-web.log`, `addon-build.log`). The opt-in spec passed in
 1.3 minutes; that means collection and functional/generation assertions passed,
-not that the timing comparison passed. `PM_FIXUPS2_RUN` gives evidence a unique
+not that the timing comparison passed. `GS_FIXUPS2_RUN` gives evidence a unique
 run tag; the extra hidden diagnostic is explicitly opt-in. After deleting
-`engine/target`, run with `POWERMOVE_PM_BRIDGE` pointing to the absolute built
-`apps/desktop/native/pm_bridge.node` path (as this run did), so the development
+`engine/target`, run with `GOSTUDIO_GS_BRIDGE` pointing to the absolute built
+`apps/desktop/native/gs_bridge.node` path (as this run did), so the development
 bridge remains available. The build target is deleted and all own app/build
 processes exited.
 
 ## fixups2 round 4: the rootComp wrapper view and fresh scope objects
 
-`scope-bench.test.ts` (opt-in `PM_FIXUPS2_MEASURE=1`), the same 100-layer fixture
+`scope-bench.test.ts` (opt-in `GS_FIXUPS2_MEASURE=1`), the same 100-layer fixture
 with 40 keyed channels per layer and one expression channel per layer that reads
 the scope (`param("amp") + (comp.params ? 1000 : 0) + comp.layers.length + time`),
 under the Electron lock, M4 Max shared with other lanes. Five samples alternate
@@ -1312,8 +1312,8 @@ native and today's order; each row asserts every answer equals today's. Medians
 
 | Scope, `evP` | Native | Today | No slower? |
 |---|---:|---:|---|
-| Fresh `rootComp` per `PM.curComp()`, keyed channel | 18.4 ns | 34.2 ns | Yes |
-| Held `rootComp` (`PM.scope = [Comps.get(id)]`), keyed | 18.5 ns | 34.0 ns | Yes |
+| Fresh `rootComp` per `GS.curComp()`, keyed channel | 18.4 ns | 34.2 ns | Yes |
+| Held `rootComp` (`GS.scope = [Comps.get(id)]`), keyed | 18.5 ns | 34.0 ns | Yes |
 | Held `rootComp`, expression, repeated time | 81.1 ns | 210.0 ns | Yes |
 | Fresh `rootComp`, expression, repeated time | 305.2 ns | 695.1 ns | Yes |
 | Partial wrapper `{ id, fps, layers }` made per call, keyed | 27.1 ns | 33.9 ns | Yes |
@@ -1325,13 +1325,13 @@ native and today's order; each row asserts every answer equals today's. Medians
 | No scope, expression, new time every call | 2.09 µs | 228.5 ns | **No** (see below) |
 
 The wrapper check costs nothing measurable here: keyed channels no longer call
-`PM.curComp()` at all, and an expression's check is about 30 ns of named reads and
+`GS.curComp()` at all, and an expression's check is about 30 ns of named reads and
 one for-in walk. "Repeated time" rows hit the per-channel numeric memo on the
 native side (today re-runs the compiled function).
 
 **Not from this lane, and not fixed here: an expression at a new time costs about
 2 µs natively against about 0.22 µs today, with or without a scope.** Every call
-crosses into pm-wasm and runs pm-expr's interpreter, where today runs a V8-compiled
+crosses into gs-wasm and runs gs-expr's interpreter, where today runs a V8-compiled
 function (expressions.md measures 0.5 to 0.9 µs inside Rust with document reads;
 the rest is the facade and the `expressionError` read-back per call). The two
 bottom rows show the wrapper view does not add to it (1.83 against 2.09 µs). This
@@ -1344,9 +1344,9 @@ call with scope and channel edits) and `detached.test.ts`.
 
 ## P6/B3 fixups: expression frames and async boot readiness (2026-10-19)
 
-P6 removes the unconditional error-string crossing, compiles pm-expr bytecode
+P6 removes the unconditional error-string crossing, compiles gs-expr bytecode
 once per source and retains it in each resident static/keyed expression plan.
-pm-wasm omits unused expression dependency tracing while keeping model-host
+gs-wasm omits unused expression dependency tracing while keeping model-host
 reads and exact revision/time invalidation. It interns literal host keys and
 avoids computing legacy-inaccessible `frame` and unused `ch` inputs.
 
@@ -1364,8 +1364,8 @@ four expression channels each, including arithmetic, params/comp/layer reads,
 Math and idx; five alternating pairs of 2,000 frames. It separately measures a
 single-channel fixture, asserts exact results and sums, writes every sample and
 checks load average <=8 before and after. It never turns a slow result into an
-allowed difference. Run it with `PM_FIXUPS3_MEASURE=1` and
-`PM_FIXUPS3_EVIDENCE=/tmp/ne-w5/fixups3-evidence` under pm-electron-lock.
+allowed difference. Run it with `GS_FIXUPS3_MEASURE=1` and
+`GS_FIXUPS3_EVIDENCE=/tmp/ne-w5/fixups3-evidence` under gs-electron-lock.
 
 B3 queues async agent/MCP/CLI tool requests, scripts, native menu and kernel
 input and project opens until EngineDoc is ready. Parsing/media restoration
@@ -1413,8 +1413,8 @@ functional tests.
   call inside the startup timing span; the harness now checks disk entirely
   outside that span, and the corrected final rerun was blocked by the lock.
 - App runs reused fixups2's matching-protocol native addons through explicit
-  absolute overrides; pm-wasm was rebuilt from this branch. The expression
-  results concern the renderer's actual pm-wasm facade. Rebuild integration's
+  absolute overrides; gs-wasm was rebuilt from this branch. The expression
+  results concern the renderer's actual gs-wasm facade. Rebuild integration's
   addons before treating a new startup run as the full Phase 3c timing gate.
 
 Evidence is outside Git: `/tmp/ne-w5/fixups3-evidence/` (first pairs),
@@ -1434,19 +1434,19 @@ and production EngineDoc facade into a temporary Node ESM bundle. No evaluator
 or expression helper is replaced. Only host services unrelated to evaluation
 (invalidation, notifications, asset lookup and bus transport) are inert; the bus
 still delivers listeners. Both evaluators run in the same Node process against
-independent, identical projects, with the production release pm-wasm. Electron
+independent, identical projects, with the production release gs-wasm. Electron
 and the shared Electron lock are absent from this inner loop.
 
 Run from the repository root after building the release module:
 
 ```sh
-node engine/crates/pm-wasm/scripts/build.mjs
-PM_BENCH_OUT=/tmp/expression-benchmark.json node apps/desktop/scripts/expression-benchmark.mjs
+node engine/crates/gs-wasm/scripts/build.mjs
+GS_BENCH_OUT=/tmp/expression-benchmark.json node apps/desktop/scripts/expression-benchmark.mjs
 ```
 
 The runner requires nice 0, at least 40 GiB free, and one-minute load <=8 before
 and after measurement. It waits up to 30 seconds for quiet and otherwise fails
-for a later retry. `PM_BENCH_FRAMES` overrides the default 4,000 frames per side
+for a later retry. `GS_BENCH_FRAMES` overrides the default 4,000 frames per side
 of each of nine alternating pairs. Each side first warms for 1,000 frames. The
 400-channel fixture is the same four sources on 100 layers as the Electron
 fixture above. Every frame changes time; signed zero and other reference times
@@ -1463,7 +1463,7 @@ re-binding are included. Cold/edit each have nine alternating pairs. All units
 are microseconds per frame (per call for the one-channel scalar case).
 
 Resident frame groups now prepare their numeric id buffer once. A warm frame
-calls only `pm_ev_batch(n, time)` and reads shared numeric result/status views;
+calls only `gs_ev_batch(n, time)` and reads shared numeric result/status views;
 there is no per-channel JS/wasm marshalling or hot-path string/JSON encoding.
 Scope switches and generic batch users restore the correct ids; buffer growth
 renews views. Scope-owned copies keep independent frame memos exact. Bound
@@ -1495,8 +1495,8 @@ and load with `protocol-25292d6fdfffb933`; no fixups2 addon is used in round 2.
 Native Rust and production `js-pow` wasm replay the unchanged saved Electron V8
 reference: 42,498 exact cases and all 13 × 400,000 math samples pass, including
 the new scalar-input comparisons. The wasm replay runs in Node against those
-saved V8 answers; it does not regenerate references with Node. pm-eval's 14
-vector/cache/identity tests and pm-wasm's engine/query tests pass, including the
+saved V8 answers; it does not regenerate references with Node. gs-eval's 14
+vector/cache/identity tests and gs-wasm's engine/query tests pass, including the
 new revision/type/error guard regression. EngineDoc's 101 unit/dual/audit tests
 pass (two opt-in benchmark skips); the earlier kernel/agent selection remains
 passing. Renderer typecheck has zero errors and the existing IconCropper
@@ -1519,14 +1519,14 @@ The Node runner now measures a single scene-parameter drag, one expression
 source edit, layer insertion, and layer removal independently. Each row has
 nine alternating pairs of 40 timed edits after 40 edit warmups per side, each
 including the production writer and
-the next frame at a new time. `PM_BENCH_EDIT_STEPS` changes that count. Source
-and structural edits use the real scoped `PM.Edit.apply`/history transaction;
+the next frame at a new time. `GS_BENCH_EDIT_STEPS` changes that count. Source
+and structural edits use the real scoped `GS.Edit.apply`/history transaction;
 parameter edits share the setter used by generated workspace controls. For
 structural rows, the opposite operation and its frame run outside the timed
 step, so insertion and removal each have a stable 400-expression baseline.
 Each step's frame sum and every channel's final answer must match exactly.
 The output includes median/p95, barrier operations, reintern counts and Rust
-plan counters. Optional `PM_BENCH_PROFILE=1` adds diagnostic timing around
+plan counters. Optional `GS_BENCH_PROFILE=1` adds diagnostic timing around
 flush/batch/frame; a profiled run cannot report a gate pass.
 
 Interned channel addresses survive leaf edits and structural changes when
@@ -1632,19 +1632,19 @@ index) ran the bytecode evaluator per frame, measured up to 45% slower than
 today; and the frame batch evaluated every resident id at each new time, so a
 project of sequential layers paid for inactive and deleted layers (2.5x slower
 reading 10 of 100 layers). Round 4 changes (details in `expressions.md`,
-`write-path.md`, `pm-eval.md`):
+`write-path.md`, `gs-eval.md`):
 
-- pm-expr's typed plan covers comparisons, `!`, `&&`/`||`, conditionals,
+- gs-expr's typed plan covers comparisons, `!`, `&&`/`||`, conditionals,
   `Math` constants and every numeric helper; other sources get a general
   binding (subexpressions without time/value/channel inputs evaluated once per
   revision, substituted when primitive, revalidated by re-evaluation). Literal
   member keys compile into one op; ASCII document strings convert with one
   allocation.
-- pm-eval prepares a keyed expression's temporal track with its plan (it was
+- gs-eval prepares a keyed expression's temporal track with its plan (it was
   rebuilt per evaluation: 186 versus 10 µs per native 400-channel frame) and
   serves keyed bases and documents with errors elsewhere from the scalar plan.
 - The renderer evaluates expression ids in runs that frames read
-  (`pm_ev_batch_range`), sized from the last epoch's in-order streaks and
+  (`gs_ev_batch_range`), sized from the last epoch's in-order streaks and
   limited to recently read members; lone channels use the scalar call.
 
 **Methodology.** `scripts/expression-benchmark.mjs` (Node 24.18.0, V8
@@ -1656,7 +1656,7 @@ layer per frame; each row has nine alternating 2,000-frame pairs, an
 sums, and must have native median and p95 at or below today. It also reports
 wasm ids evaluated per frame. **Node's V8 is not the shipping Electron 44 V8
 (15.2):** their `Math.sin` differs in the last bit for some inputs (the
-reviewer's `wiggle(2, 10) + value` at t = 17/30), while pm-expr matches
+reviewer's `wiggle(2, 10) + value` at t = 17/30), while gs-expr matches
 Electron's bit for bit. The Node runner's exactness guard and "today" timings
 are therefore Node-specific; it skips the sin-based `oscillators` suite, and
 its `numeric` fixture's `Math.sin(time)` passes the guard because of its
@@ -1725,10 +1725,10 @@ Native Rust alone (`ev_batch` over 400 ids, no JS) for orientation: numeric
 9.4 µs, helpers 12.4 µs, general 11.7 µs (was 119.4), keyed numeric 10.3 µs
 (was 186.1) per frame.
 
-Electron 44: the suite measurement (`PM_FIXUPS3_MEASURE=1`, every suite
+Electron 44: the suite measurement (`GS_FIXUPS3_MEASURE=1`, every suite
 including oscillators, five alternating 1,000-frame pairs per row, exact
 parity) and the five alternating time-to-UI/editor-open pairs run in the
-orchestrator's quiet measurement window under pm-electron-lock with this
+orchestrator's quiet measurement window under gs-electron-lock with this
 worktree's build (app bundle and release addons built from the final code;
 addons speak `protocol-25292d6fdfffb933`). One combined attempt (boot e2e, this
 suite, the five boot pairs, all under one lock acquisition:

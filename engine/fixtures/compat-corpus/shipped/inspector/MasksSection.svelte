@@ -3,7 +3,7 @@
   import AnimatedRow from './AnimatedRow.svelte';
   import ChannelRow from './ChannelRow.svelte';
   import PropertyStopwatch from './PropertyStopwatch.svelte';
-  import { isProperty } from 'powermove';
+  import { isProperty } from 'gostudio';
   import { evaluatedValue } from './multi-edit';
   import Icon from './Icon.svelte';
   import { inspectorRefresh } from './refresh.svelte.js';

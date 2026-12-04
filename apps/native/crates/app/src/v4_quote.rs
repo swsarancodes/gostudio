@@ -2,7 +2,7 @@
 #[cfg(test)]
 use ::core::prelude::v1::test;
 use gpui::*;
-use pm_surface::Id;
+use gs_surface::Id;
 use std::{cell::RefCell, collections::HashMap, ops::Range, rc::Rc};
 /// Byte boundaries in the source and in shaped text containing synthetic wrap points.
 /// Authored zero-width spaces remain part of the source; only inserted ones are skipped.
@@ -410,8 +410,8 @@ mod shaped_tests {
 }
 
 pub const CITE_COMMAND: &str = "agent.citeSelection";
-pub fn cite_binding() -> pm_shell::keyboard::Binding {
-    pm_shell::keyboard::Binding {
+pub fn cite_binding() -> gs_shell::keyboard::Binding {
+    gs_shell::keyboard::Binding {
         id: "native.agent.cite.selection".into(),
         chord: "cmd+shift+.".into(),
         command: CITE_COMMAND.into(),
@@ -428,7 +428,7 @@ pub fn cite_context(agent_prose: bool, focused: bool, range: Range<usize>) -> bo
 #[cfg(test)]
 mod resolver_tests {
     use super::*;
-    use pm_shell::keyboard::{Binding, Effect, Key, Resolver};
+    use gs_shell::keyboard::{Binding, Effect, Key, Resolver};
     #[test]
     fn selected_agent_prose_cites_before_pause_and_other_contexts_fall_through() {
         for (agent, focused, range, handled) in [

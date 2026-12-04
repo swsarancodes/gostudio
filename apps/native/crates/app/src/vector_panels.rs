@@ -1,19 +1,19 @@
 //! Native shortcut and chooser routes for the vector inspector and timeline.
 use crate::session::Controller;
 use gpui::{Context, Window};
-use pm_kernel::commands::vector::{PathEdit, VectorCommand};
-use pm_kernel::{Call, WriteBody};
-use pm_panel_timeline::vector::PathKeyTarget;
+use gs_kernel::commands::vector::{PathEdit, VectorCommand};
+use gs_kernel::{Call, WriteBody};
+use gs_panel_timeline::vector::PathKeyTarget;
 use serde_json::{Value, json};
 
 impl Controller {
     pub(crate) fn paste_shape_as_morph(
         &mut self,
-        layers: &[pm_model::Value],
+        layers: &[gs_model::Value],
         cx: &mut Context<Self>,
     ) -> bool {
         let [layer] = layers else { return false };
-        if layer.get("type").and_then(pm_model::Value::as_str) != Some("shape") {
+        if layer.get("type").and_then(gs_model::Value::as_str) != Some("shape") {
             return false;
         }
         let Some(target) = self
@@ -131,12 +131,12 @@ impl Controller {
         let Some(root) = published.snapshot.root() else {
             return false;
         };
-        let Some(location) = pm_kernel::model::find_layer(root, &target.layer) else {
+        let Some(location) = gs_kernel::model::find_layer(root, &target.layer) else {
             return false;
         };
         let mut items = vec![json!({"header":true,"label":"Morph to shape"})];
         items.extend(
-            pm_kernel::model::list_layers(root, location.comp_id.as_deref())
+            gs_kernel::model::list_layers(root, location.comp_id.as_deref())
                 .into_iter()
                 .filter(|layer| layer.kind == "shape" && layer.id != target.layer)
                 .map(|layer| json!({"id":layer.id,"label":layer.name})),
@@ -189,7 +189,7 @@ impl Controller {
             };
             let geometry = cx
                 .background_executor()
-                .spawn(async move { pm_builtins::svg_import::morph_geometry(&path) })
+                .spawn(async move { gs_builtins::svg_import::morph_geometry(&path) })
                 .await;
             let _ = owner.update(cx, |controller, cx| match geometry {
                 Ok(geometry) => controller.commit_morph_target(
@@ -218,7 +218,7 @@ impl Controller {
         else {
             return;
         };
-        let row = pm_panel_timeline::RowId::Property {
+        let row = gs_panel_timeline::RowId::Property {
             layer_id: target.layer.clone(),
             channel: target.channel.clone(),
         };
@@ -257,20 +257,20 @@ impl Controller {
 }
 
 fn copied_geometry(
-    published: &pm_kernel::Published,
+    published: &gs_kernel::Published,
     target: &PathKeyTarget,
-    layer: pm_model::Value,
+    layer: gs_model::Value,
     time: f64,
-) -> Result<pm_model::schema::PathGeometry, String> {
-    use pm_eval::{Comp, Evaluator, Scope, node};
-    use pm_model::schema::PathGeometry;
+) -> Result<gs_model::schema::PathGeometry, String> {
+    use gs_eval::{Comp, Evaluator, Scope, node};
+    use gs_model::schema::PathGeometry;
     let root = published.snapshot.root().ok_or("Open a composition")?;
-    let open = pm_kernel::model::render_comp_id(root).ok_or("Open a composition")?;
-    let loc = pm_kernel::model::find_layer(root, &target.layer).ok_or("Path layer was removed")?;
+    let open = gs_kernel::model::render_comp_id(root).ok_or("Open a composition")?;
+    let loc = gs_kernel::model::find_layer(root, &target.layer).ok_or("Path layer was removed")?;
     let comp = Comp::in_root(root, loc.comp_id.as_deref().unwrap_or(&open), 0)
         .map_err(|e| e.to_string())?;
     let project = Comp::in_root(root, &open, 0).map_err(|e| e.to_string())?;
-    let layer = pm_model::Node::from_value(layer, 0);
+    let layer = gs_model::Node::from_value(layer, 0);
     let mut evaluator = Evaluator::new();
     let mut scope = Scope::new(&mut evaluator, &comp, &project);
     let paths = node::array(node::member(layer.get("d"), "paths")).unwrap_or_default();
@@ -283,7 +283,7 @@ fn copied_geometry(
         let (_, matrices, _) = scope.path_geometry(&layer, time).map_err(|e| e.message)?;
         let mut contours = Vec::new();
         for (path, [a, b, c, d, tx, ty]) in paths.iter().zip(matrices) {
-            let Some(id) = node::string(path.get("id")).and_then(pm_model::JsString::as_str) else {
+            let Some(id) = node::string(path.get("id")).and_then(gs_model::JsString::as_str) else {
                 continue;
             };
             let shape = scope
@@ -373,7 +373,7 @@ impl Thumbnail {
 
     pub(crate) fn element(
         self: std::sync::Arc<Self>,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
     ) -> gpui::AnyElement {
         use gpui::{prelude::*, *};
         let ink = rgb(tokens.colors.secondary);

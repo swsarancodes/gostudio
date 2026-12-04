@@ -1,8 +1,8 @@
-use pm_kernel::commands::captions::{
+use gs_kernel::commands::captions::{
     AddCaptions, CaptionCommand, CaptionEdit, CaptionFormat, CueSource,
 };
-use pm_kernel::{Command, ContentCommand, DocumentStore, Origin};
-use pm_model::json::{Value, parse};
+use gs_kernel::{Command, ContentCommand, DocumentStore, Origin};
+use gs_model::json::{Value, parse};
 
 fn store() -> DocumentStore {
     DocumentStore::new_untitled(parse(r#"{"id":"P","name":"Synthetic","w":1920,"h":1080,"fps":25,"dur":20,"layers":[],"comps":{},"assets":{}}"#).unwrap())
@@ -125,9 +125,9 @@ fn text_and_style_edits_do_not_reveal_trimmed_tail_cues() {
     store.execute(add("caption"), Origin::Interface).unwrap();
     store
         .execute(
-            pm_kernel::LayerCommand::Set {
+            gs_kernel::LayerCommand::Set {
                 layer_id: "caption".into(),
-                patch: pm_kernel::commands::layers::LayerPatch {
+                patch: gs_kernel::commands::layers::LayerPatch {
                     duration: Some(2.),
                     ..Default::default()
                 },
@@ -219,7 +219,7 @@ fn invalid_and_locked_edits_leave_everything_unchanged() {
 #[test]
 fn content_patch_normalizes_and_preserves_opaque_fields() {
     let mut project =
-        pm_model::canonical::realize_project(store().snapshot().document.to_value().unwrap());
+        gs_model::canonical::realize_project(store().snapshot().document.to_value().unwrap());
     let mut s = store();
     s.execute(add("caption"), Origin::Interface).unwrap();
     let mut l = layer(&s);
@@ -279,15 +279,15 @@ fn srt_import_offsets_and_overlap_placement_are_admitted() {
         },
     );
     let root = s.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "caption").unwrap();
-    let l = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+    let loc = gs_kernel::model::find_layer(root, "caption").unwrap();
+    let l = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
     assert_eq!(cues(&l)[0].get("start").and_then(Value::as_f64), Some(2.));
 }
 
 #[test]
 fn generic_caption_layer_uses_visible_base_transform_and_height_scaled_content() {
     let mut store = store();
-    let mut command = pm_kernel::commands::layers::AddLayer {
+    let mut command = gs_kernel::commands::layers::AddLayer {
         id: "caption".into(),
         layer_type: "captions".into(),
         comp: None,
@@ -310,7 +310,7 @@ fn generic_caption_layer_uses_visible_base_transform_and_height_scaled_content()
     command.content=parse(r#"{"cues":[{"id":"a","start":1,"end":2,"text":"Synthetic"}],"style":{"size":72},"future":{"keep":true}}"#).unwrap().as_object().unwrap().clone();
     store
         .execute(
-            pm_kernel::LayerCommand::Add(Box::new(command)).into(),
+            gs_kernel::LayerCommand::Add(Box::new(command)).into(),
             Origin::Interface,
         )
         .unwrap();
@@ -399,7 +399,7 @@ fn nested_future_caption_fields_survive_timing_style_word_retirement_and_undo() 
     assert!(archive.iter().any(
         |cue| cue.get("id").and_then(Value::as_str) == Some("a") && cue.get("words").is_some()
     ));
-    assert!(pm_model::json::to_canonical_string(&edited).contains("\\udfff"));
+    assert!(gs_model::json::to_canonical_string(&edited).contains("\\udfff"));
     s.undo().unwrap();
     assert_eq!(layer(&s), moved);
     s.redo().unwrap();

@@ -1,6 +1,6 @@
 //! Development-only Linux/macOS conformance probe; no Node/app dependency.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     binding::{BindingSink, Edit},
     controls::Controls,
@@ -151,12 +151,12 @@ fn main() {
             })).collect::<Vec<_>>();
             Ok(
                 json!({"accepted":true, "revision":surface.revision(), "nodes":surface.nodes(), "diagnostics":panel.diagnostics,
-                "wireDiagnostics":wire, "accessibility":accessibility, "focusOrder":pm_surface::kit::focus_order(&surface), "edits":std::mem::take(&mut sink.0)}),
+                "wireDiagnostics":wire, "accessibility":accessibility, "focusOrder":gs_surface::kit::focus_order(&surface), "edits":std::mem::take(&mut sink.0)}),
             )
         })();
         println!(
             "{}",
-            pm_surface::inspection_json(match result {
+            gs_surface::inspection_json(match result {
                 Ok(value) => value,
                 Err(error) => json!({"accepted":false,"error":error}),
             })

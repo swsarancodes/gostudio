@@ -1,11 +1,11 @@
 //! Freeze the actor observation before launching a provider. Rendering is app-owned.
-use pm_agents::context;
-use pm_kernel::{KernelHandle, Published};
+use gs_agents::context;
+use gs_kernel::{KernelHandle, Published};
 use serde_json::{Value, json};
 use std::path::Path;
 pub type FrameCapture = dyn Fn(&str, u64, u64, f64) -> Result<Vec<u8>, String> + Send + Sync;
-fn json_value(v: &pm_model::Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(v)).unwrap_or(Value::Null)
+fn json_value(v: &gs_model::Value) -> Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(v)).unwrap_or(Value::Null)
 }
 pub fn append(
     kernel: &KernelHandle,
@@ -34,7 +34,7 @@ pub fn append(
         return;
     };
     let comp_id = p.snapshot.open_comp();
-    let Some(comp) = pm_kernel::model::comp_node(root, comp_id.as_deref()).or(Some(root)) else {
+    let Some(comp) = gs_kernel::model::comp_node(root, comp_id.as_deref()).or(Some(root)) else {
         return;
     };
     let comp = json_value(&comp.to_value());
@@ -43,7 +43,7 @@ pub fn append(
         .ui_state
         .transport
         .get("time")
-        .and_then(pm_model::Value::as_f64)
+        .and_then(gs_model::Value::as_f64)
         .unwrap_or(0.);
     let summary = json!({"id":p.snapshot.render_comp().as_str(),"name":comp["name"],"width":comp["w"],"height":comp["h"],"duration":comp["dur"],"fps":comp["fps"]});
     let catalog = context::catalog(summary, &layers, brief, p.selection.layers());
@@ -101,10 +101,10 @@ fn same_document(kernel: &KernelHandle, p: &Published) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
     fn actor() -> KernelActor {
         let actor = KernelActor::spawn(KernelConfig::default());
-        let project = pm_model::json::parse(r##"{"id":"context-fixture","name":"Context fixture","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"layers":[]}"##).unwrap();
+        let project = gs_model::json::parse(r##"{"id":"context-fixture","name":"Context fixture","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"layers":[]}"##).unwrap();
         actor
             .handle()
             .open("context-fixture", OpenSource::Untitled(project))

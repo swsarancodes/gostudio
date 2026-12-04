@@ -1,14 +1,14 @@
 use super::*;
-use pm_model::json::parse;
+use gs_model::json::parse;
 use serde_json::json;
-fn model(value: &Value) -> pm_model::Value {
+fn model(value: &Value) -> gs_model::Value {
     parse(&value.to_string()).unwrap()
 }
-fn json_value(value: &pm_model::Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).unwrap()
+fn json_value(value: &gs_model::Value) -> Value {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).unwrap()
 }
 fn document(p: &Published) -> Value {
-    let mut value = json_value(&pm_model::canonical::realize_project(
+    let mut value = json_value(&gs_model::canonical::realize_project(
         p.snapshot.document.to_value().unwrap(),
     ));
     value["revision"] = json!(p.revision());
@@ -53,7 +53,7 @@ impl Fixture {
             label: Some("UI edit".into()),
             body: WriteBody::Commands(vec![
                 CompCommand::Set {
-                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                         name: Some(format!(
                             "UI rename {}",
                             self.host.kernel.published("test").unwrap().revision()
@@ -100,8 +100,8 @@ fn thread_tools_page_the_durable_archive() {
         "updatedAt":5,"provider":"claude","access":"project","lastRunStatus":"completed",
         "lastRunId":"r1","conversation":[{"role":"user","text":long},
         {"role":"assistant","text":"Done."}]}]});
-    use pm_agents::persistence::Store;
-    let mut store = pm_panel_agentpanel::store::KernelStore::bind(fixture.host.kernel.clone())
+    use gs_agents::persistence::Store;
+    let mut store = gs_panel_agentpanel::store::KernelStore::bind(fixture.host.kernel.clone())
         .unwrap();
     assert!(store.get("agentThreads.test").unwrap().is_none());
     store.set("agentThreads.test", &archive).unwrap();
@@ -251,7 +251,7 @@ fn reopened_identity_and_editor_permissions_are_fenced() {
         c.dispatch("get_project_state", &json!({"indexOnly":true}))
             .unwrap_err()
             .message,
-        "Call start_session before using Powermove tools."
+        "Call start_session before using goStudio tools."
     );
     let mut c = f.connection();
     c.dispatch(
@@ -401,7 +401,7 @@ fn implemented_edits_keep_mcp_origin_in_durable_history() {
         .unwrap();
     f.host.kernel.sync().wait().unwrap();
     let recovery = f.host.kernel.recover("test", None, None).wait().unwrap();
-    let pm_kernel::journal::Recovery::Recovered(recovered) = recovery else {
+    let gs_kernel::journal::Recovery::Recovered(recovered) = recovery else {
         panic!("Expected a recoverable journal")
     };
     assert_eq!(
@@ -425,7 +425,7 @@ fn live_app_mcp_exports_unique_packed_library_files_without_adopting_a_destinati
             path.parent(),
             Some(f.host.profile.join("exports").as_path())
         );
-        let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
+        let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
         assert_eq!(
             opened.document.to_value(),
             before.snapshot.document.to_value()
@@ -448,9 +448,9 @@ fn live_app_mcp_exports_unique_packed_library_files_without_adopting_a_destinati
 #[test]
 fn live_app_ingress_and_actor_export_keep_authored_utf16_and_source_bytes() {
     let f = Fixture::new();
-    let source = f._root.path().join("utf16.pmv");
+    let source = f._root.path().join("utf16.gsv");
     let bytes =
-        include_bytes!("../../../../../engine/crates/pm-model/tests/fixtures/containers/pmv4.pmv");
+        include_bytes!("../../../../../engine/crates/gs-model/tests/fixtures/containers/gsv4.gsv");
     std::fs::write(&source, bytes).unwrap();
     let opened = f
         .host
@@ -459,7 +459,7 @@ fn live_app_ingress_and_actor_export_keep_authored_utf16_and_source_bytes() {
     assert_eq!(opened["projectId"], "utf16");
     let current = f.host.current().unwrap();
     let before = f.host.kernel.published(&current.project).unwrap();
-    let saved = f._root.path().join("actor-export.pmv");
+    let saved = f._root.path().join("actor-export.gsv");
     f.host
         .kernel
         .prepare_export(current, before.snapshot.doc_id, saved.clone())
@@ -468,13 +468,13 @@ fn live_app_ingress_and_actor_export_keep_authored_utf16_and_source_bytes() {
         .unwrap()
         .run()
         .unwrap();
-    let opened = pm_kernel::open_project(&saved, Default::default()).unwrap();
+    let opened = gs_kernel::open_project(&saved, Default::default()).unwrap();
     assert_eq!(
         opened.document.to_value(),
         before.snapshot.document.to_value()
     );
     assert!(
-        pm_model::json::to_canonical_string(&opened.document.to_value().unwrap())
+        gs_model::json::to_canonical_string(&opened.document.to_value().unwrap())
             .contains("\\ud800")
     );
     assert_eq!(std::fs::read(source).unwrap(), bytes);
@@ -487,7 +487,7 @@ fn queued_app_mcp_call_cannot_edit_a_reopened_document_with_the_same_project_id(
     assert!(f.host.kernel.close("test").wait().unwrap());
     f.host.kernel.open("test",OpenSource::Untitled(model(&json!({"id":"test","name":"Replacement","compId":"c","w":320,"h":180,"fps":30,"dur":2,"layers":[],"assets":{},"comps":{}})))).wait().unwrap().unwrap();
     let before = f.host.kernel.published("test").unwrap();
-    let mut automation = pm_mcp::Automation::fenced(&f.tools.automation, Some(retired)).unwrap();
+    let mut automation = gs_mcp::Automation::fenced(&f.tools.automation, Some(retired)).unwrap();
     let retired_request = automation.apply_commands(
         "test",
         vec![],
@@ -510,7 +510,7 @@ fn queued_app_mcp_call_cannot_edit_a_reopened_document_with_the_same_project_id(
 #[test]
 fn live_app_named_mcp_save_is_in_place_and_stale_document_saves_are_refused() {
     let f = Fixture::new();
-    let source = f._root.path().join("working.pmv");
+    let source = f._root.path().join("working.gsv");
     f.host
         .save(f.host.current().unwrap(), Some(source.clone()))
         .unwrap();
@@ -527,7 +527,7 @@ fn live_app_named_mcp_save_is_in_place_and_stale_document_saves_are_refused() {
         assert_eq!(after.path.as_ref(), Some(&source));
         assert_eq!(after.revision(), before.revision());
         assert!(!after.dirty);
-        let opened = pm_kernel::open_project(&source, Default::default()).unwrap();
+        let opened = gs_kernel::open_project(&source, Default::default()).unwrap();
         assert_eq!(
             opened.document.to_value(),
             before.snapshot.document.to_value()
@@ -626,7 +626,7 @@ fn app_agent_inputs_hide_disabled_active_and_retired_notes_without_deleting_them
             "test",
             Request::new(
                 Caller::native(),
-                pm_kernel::MemoryCall::SetEnabled {
+                gs_kernel::MemoryCall::SetEnabled {
                     expected: None,
                     enabled: false,
                 },
@@ -645,7 +645,7 @@ fn app_agent_inputs_hide_disabled_active_and_retired_notes_without_deleting_them
     let input: Value = serde_json::from_slice(
         &std::fs::read(
             PathBuf::from(started["workspace"].as_str().unwrap())
-                .join("inputs/powermove-project.json"),
+                .join("inputs/gostudio-project.json"),
         )
         .unwrap(),
     )
@@ -656,7 +656,7 @@ fn app_agent_inputs_hide_disabled_active_and_retired_notes_without_deleting_them
         next.dispatch("project_memory", &json!({"operation":"list"}))
             .unwrap_err()
             .message,
-        pm_mcp::memory::DISABLED
+        gs_mcp::memory::DISABLED
     );
     assert_eq!(
         next.dispatch("get_project_state", &json!({"indexOnly":true}))
@@ -683,7 +683,7 @@ fn app_memory_wire_keeps_split_utf16_emoji_through_reads_and_updates() {
     let decode = |wire: Value| {
         let wire: Value = serde_json::from_str(&wire.to_string()).unwrap();
         assert_eq!(wire["isError"], false, "{wire}");
-        pm_model::json::parse(wire["content"][0]["text"].as_str().unwrap()).unwrap()
+        gs_model::json::parse(wire["content"][0]["text"].as_str().unwrap()).unwrap()
     };
     let published = f.host.kernel.published("test").unwrap();
     let ack = f
@@ -693,9 +693,9 @@ fn app_memory_wire_keeps_split_utf16_emoji_through_reads_and_updates() {
             "test",
             Request::new(
                 Caller::native(),
-                pm_kernel::MemoryCall::Mutate {
+                gs_kernel::MemoryCall::Mutate {
                     expected: None,
-                    operation: pm_model::memory::Operation::Add {
+                    operation: gs_model::memory::Operation::Add {
                         kind: "decision".into(),
                         text: format!("{}😀", "x".repeat(599)).as_str().into(),
                         why: None,
@@ -831,12 +831,12 @@ fn window_jumps_import_completion_keeps_the_key_windows_project() {
     // A real import finishes in window 1 after window 2 took focus.
     let still = host.profile.join("focus-test.png");
     std::fs::write(&still, crate::mcp_services::png(&[20, 40, 60, 255], 1, 1).unwrap()).unwrap();
-    let panels = pm_builtins::Builtins::new(actor.handle(), &alpha.project, || {}).unwrap();
+    let panels = gs_builtins::Builtins::new(actor.handle(), &alpha.project, || {}).unwrap();
     let outcome = panels
         .import_media(
             actor.handle().published(&alpha.project).unwrap().snapshot.doc_id,
             &host.profile,
-            pm_builtins::media_import::ImportRequest {
+            gs_builtins::media_import::ImportRequest {
                 paths: vec![still],
                 ..Default::default()
             },
@@ -914,8 +914,8 @@ fn window_jumps_import_completion_keeps_the_key_windows_project() {
 #[test]
 fn a_connection_acts_as_the_run_that_launched_it() {
     struct Recorder(std::sync::Mutex<Vec<Value>>);
-    impl pm_mcp::automation::SurfaceHook for Recorder {
-        fn call(&self, _: &str, _: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    impl gs_mcp::automation::SurfaceHook for Recorder {
+        fn call(&self, _: &str, _: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
             self.0.lock().unwrap().push(args.clone());
             Ok(json!({}))
         }
@@ -926,7 +926,7 @@ fn a_connection_acts_as_the_run_that_launched_it() {
         let mut automation = f.tools.automation.lock().unwrap();
         automation.surfaces = Some(recorder.clone());
         automation.agent_grants = Some(Arc::new(|token: &str| {
-            pm_agents::launch::grants::resolve(token).map(|(run, _)| (run, "project".to_owned()))
+            gs_agents::launch::grants::resolve(token).map(|(run, _)| (run, "project".to_owned()))
         }));
     }
     let mut c = f.connection();
@@ -935,14 +935,14 @@ fn a_connection_acts_as_the_run_that_launched_it() {
         .dispatch("orchestrator_capabilities", &json!({}))
         .unwrap_err();
     assert!(
-        refused.message.contains("Powermove agent run"),
+        refused.message.contains("goStudio agent run"),
         "{}",
         refused.message
     );
     let grant =
-        pm_agents::launch::grants::issue("run-9", pm_agents::Access::Project, None).unwrap();
+        gs_agents::launch::grants::issue("run-9", gs_agents::Access::Project, None).unwrap();
     let mut c = f.connection();
-    pm_mcp::transport::ToolConnection::bind_agent_run(&mut c, grant.token());
+    gs_mcp::transport::ToolConnection::bind_agent_run(&mut c, grant.token());
     start(&mut c);
     c.dispatch("orchestrator_capabilities", &json!({})).unwrap();
     assert_eq!(recorder.0.lock().unwrap()[0]["agentRunId"], "run-9");
@@ -950,7 +950,7 @@ fn a_connection_acts_as_the_run_that_launched_it() {
     drop(grant);
     assert!(c.dispatch("orchestrator_capabilities", &json!({})).is_err());
     let mut forged = f.connection();
-    pm_mcp::transport::ToolConnection::bind_agent_run(&mut forged, "run-9");
+    gs_mcp::transport::ToolConnection::bind_agent_run(&mut forged, "run-9");
     assert!(
         forged
             .dispatch("start_session", &json!({"prompt":"x"}))
@@ -984,7 +984,7 @@ fn unwindowed_jobs_pin_enabled_local_and_store_effects() {
         )).unwrap();
         if store {
             std::fs::write(
-                folder.join(".powermove-store.json"),
+                folder.join(".gostudio-store.json"),
                 r#"{"repoId":"synthetic","releaseId":"synthetic"}"#,
             )
             .unwrap();
@@ -1024,7 +1024,7 @@ fn unwindowed_jobs_pin_enabled_local_and_store_effects() {
             .find(|d| d.id.as_str() == "synthetic-store.tint")
             .unwrap()
             .origin,
-        pm_protocol::definitions::DefinitionOrigin::Store
+        gs_protocol::definitions::DefinitionOrigin::Store
     );
     first.validate().unwrap();
     let entry = f.host.kernel.state().extensions["synthetic-local"].clone();
@@ -1069,7 +1069,7 @@ fn unwindowed_jobs_pin_enabled_local_and_store_effects() {
             .unwrap()
             .definitions
     );
-    let window = Arc::new(pm_engine_service::resources::ResourceSnapshot {
+    let window = Arc::new(gs_engine_service::resources::ResourceSnapshot {
         generation: 99,
         definitions: first.definitions.clone(),
         unavailable: first.unavailable.clone(),
@@ -1130,8 +1130,8 @@ fn a_cancelled_job_without_a_window_stops_waiting_for_its_extensions() {
 fn run_command_and_list_commands_reach_the_projects_window() {
     type Calls = std::sync::Mutex<Vec<(String, Option<String>, Value)>>;
     struct Recorder(Calls);
-    impl pm_mcp::automation::SurfaceHook for Recorder {
-        fn call(&self, tool: &str, project: Option<&str>, args: &Value) -> pm_mcp::Result<Value> {
+    impl gs_mcp::automation::SurfaceHook for Recorder {
+        fn call(&self, tool: &str, project: Option<&str>, args: &Value) -> gs_mcp::Result<Value> {
             self.0
                 .lock()
                 .unwrap()
@@ -1143,22 +1143,22 @@ fn run_command_and_list_commands_reach_the_projects_window() {
     let recorder = Arc::new(Recorder(Default::default()));
     f.tools.automation.lock().unwrap().surfaces = Some(recorder.clone());
     let mut c = f.connection();
-    let listed: Vec<String> = pm_mcp::transport::ToolConnection::list(&mut c)
+    let listed: Vec<String> = gs_mcp::transport::ToolConnection::list(&mut c)
         .unwrap()
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_owned))
         .collect();
-    // Scripts reach them (pm.commands); agents aren't listed them.
+    // Scripts reach them (gs.commands); agents aren't listed them.
     assert!(listed.contains(&"run_script".into()) && !listed.contains(&"run_command".into()));
     assert!(
-        pm_mcp::catalog::tools()
+        gs_mcp::catalog::tools()
             .iter()
             .all(|t| t["name"] != "run_command"),
         "the pinned catalog is unchanged"
     );
-    assert!(pm_mcp::catalog::names().contains(&"run_command".into()));
+    assert!(gs_mcp::catalog::names().contains(&"run_command".into()));
     start(&mut c);
     c.dispatch("list_commands", &json!({"query": "ripple"}))
         .unwrap();
@@ -1313,7 +1313,7 @@ fn headless_publication_loads_effect_before_first_add_effect() {
     let proof = tempfile::tempdir().unwrap();
     std::fs::copy(
         exported["path"].as_str().unwrap(),
-        proof.path().join("saved.pmv"),
+        proof.path().join("saved.gsv"),
     )
     .unwrap();
     let live = f.host.profile.join("extensions/cps-probe");
@@ -1333,8 +1333,8 @@ fn headless_publication_loads_effect_before_first_add_effect() {
                 "mcp::tests::extension_effect_reopen_child",
                 "--nocapture",
             ])
-            .env("PM_EXTENSION_REOPEN_PROOF", proof.path())
-            .env("PM_EXTENSION_REOPEN_MODE", mode)
+            .env("GS_EXTENSION_REOPEN_PROOF", proof.path())
+            .env("GS_EXTENSION_REOPEN_MODE", mode)
             .output()
             .unwrap();
         assert!(
@@ -1350,11 +1350,11 @@ fn headless_publication_loads_effect_before_first_add_effect() {
 
 #[test]
 fn extension_effect_reopen_child() {
-    let Some(root) = std::env::var_os("PM_EXTENSION_REOPEN_PROOF") else {
+    let Some(root) = std::env::var_os("GS_EXTENSION_REOPEN_PROOF") else {
         return;
     };
     let root = std::path::PathBuf::from(root);
-    let mode = std::env::var("PM_EXTENSION_REOPEN_MODE").unwrap();
+    let mode = std::env::var("GS_EXTENSION_REOPEN_MODE").unwrap();
     let f = Fixture::new();
     if mode != "removed" {
         let folder = f.host.profile.join("extensions/cps-probe");
@@ -1366,7 +1366,7 @@ fn extension_effect_reopen_child() {
     f.host
         .open(
             "restored".into(),
-            SessionSource::File(root.join("saved.pmv")),
+            SessionSource::File(root.join("saved.gsv")),
         )
         .unwrap();
     let published = f.host.kernel.published("restored").unwrap();
@@ -1379,8 +1379,8 @@ fn extension_effect_reopen_child() {
     if mode.starts_with("windowed-") {
         // A window's owner starts before the UI publishes its next resource
         // pin. Deliberately leave an old ready pin to guard that exact race.
-        window_host = Some(pm_compat_runner::host::ExtensionHost::start(
-            pm_compat_runner::host::HostConfig {
+        window_host = Some(gs_compat_runner::host::ExtensionHost::start(
+            gs_compat_runner::host::HostConfig {
                 kernel: f.host.kernel.clone(),
                 project: "restored".into(),
                 roots: crate::extensions::roots(&f.host.profile),
@@ -1396,7 +1396,7 @@ fn extension_effect_reopen_child() {
         ));
         crate::mcp_services::set_resources(
             published.snapshot.doc_id,
-            Some(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+            Some(Arc::new(gs_engine_service::resources::ResourceSnapshot {
                 generation: 1,
                 pending: mode == "windowed-pending",
                 ..Default::default()
@@ -1420,7 +1420,7 @@ fn extension_effect_reopen_child() {
             "the stale ready pin was refreshed"
         );
     }
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     renderer.set_bypass_missing_effects(true);
     assert!(
         renderer
@@ -1435,31 +1435,31 @@ fn extension_effect_reopen_child() {
             .any(|e| e.effect == "cps-probe.fx"),
         mode == "removed"
     );
-    let request = pm_render::RenderRequest::sized(
-        pm_protocol::common::Size::new(32, 18),
-        pm_protocol::color::Precision::Float16,
+    let request = gs_render::RenderRequest::sized(
+        gs_protocol::common::Size::new(32, 18),
+        gs_protocol::color::Precision::Float16,
     );
     let frame = renderer
         .render(
             &published.snapshot.document,
             "c",
-            pm_protocol::common::Ticks::new(0).unwrap(),
+            gs_protocol::common::Ticks::new(0).unwrap(),
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
     let effected = renderer.read_rgba(&frame).unwrap();
     let mut plain = document(&published);
     plain["layers"][0]["fx"] = json!([]);
-    let plain = pm_model::Document::new(Some(model(&plain)), 1);
+    let plain = gs_model::Document::new(Some(model(&plain)), 1);
     let frame = renderer
         .render(
             &plain,
             "c",
-            pm_protocol::common::Ticks::new(0).unwrap(),
+            gs_protocol::common::Ticks::new(0).unwrap(),
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     let plain = renderer.read_rgba(&frame).unwrap();
@@ -1522,7 +1522,7 @@ fn headless_v4_publication_registers_effects_in_the_live_catalog() {
             .iter()
             .any(|d| d.id.as_str() == "native-probe.fx")
     );
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     assert!(
         renderer
             .set_document_effects(&published.snapshot.document, &resources.definitions)
@@ -1664,10 +1664,10 @@ fn agent_native_plan_preserves_a_concurrent_editors_history_group() {
 }
 
 #[test]
-fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
-    use pm_agents::{
+fn goagent_repairs_a_compile_error_and_loads_the_published_extension() {
+    use gs_agents::{
         Access, Event, Provider, RunResult,
-        aero::{self, Model, Options, Reply},
+        goagent::{self, Model, Options, Reply},
         launch::Request as Launch,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1685,8 +1685,8 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
             .unwrap();
     }
     // Project frames need the app binary as the engine worker (libtest cannot
-    // serve --engine-job): lane runs pass it as PM_TIMELINE_ENGINE_WORKER.
-    let worker = std::env::var_os("PM_TIMELINE_ENGINE_WORKER");
+    // serve --engine-job): lane runs pass it as GS_TIMELINE_ENGINE_WORKER.
+    let worker = std::env::var_os("GS_TIMELINE_ENGINE_WORKER");
     let jobs = match &worker {
         Some(worker) => crate::mcp_services::connect_engine_with_executable(
             &fixture.tools,
@@ -1702,7 +1702,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
     }
     .unwrap();
     let frames = worker.is_some();
-    let scope = fixture.host.profile.join("aero/sessions/extension");
+    let scope = fixture.host.profile.join("goagent/sessions/extension");
     let host = fixture.tools.automation.clone();
     let source = include_str!("../../../js/compat/api-pack/samples/gradient-tint/index.ts");
     let manifest = include_str!("../../../js/compat/api-pack/samples/gradient-tint/manifest.json");
@@ -1738,7 +1738,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
             5 => tool(
                 "script",
                 "run",
-                json!({"script":"return await pm.extensions.publish({ extensions: [{ id: \"gradient-tint\", action: \"created\", summary: \"Gradient tint effect\" }] });"}),
+                json!({"script":"return await gs.extensions.publish({ extensions: [{ id: \"gradient-tint\", action: \"created\", summary: \"Gradient tint effect\" }] });"}),
             ),
             6 => {
                 // The publish probe rendered the effect over a reference clip.
@@ -1749,7 +1749,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
                 Reply::Tool {
                     name: "script".into(),
                     args: json!({"op":"run","revision":revision,
-                    "args":{"script":"await pm.effects.add(pm.ids.layer(\"plate\"), \"gradient-tint.effect\", {});"}}),
+                    "args":{"script":"await gs.effects.add(gs.ids.layer(\"plate\"), \"gradient-tint.effect\", {});"}}),
                 }
             }
             7 if frames => tool("look", "frames", json!({"times":[0.5],"width":160})),
@@ -1760,12 +1760,12 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
             _ => Reply::Text("Published the repaired gradient tint.".into()),
         }
     });
-    let report: aero::Report = Arc::new(|_| {});
-    let handle = aero::start(
+    let report: goagent::Report = Arc::new(|_| {});
+    let handle = goagent::start(
         Launch {
             run: "extension".into(),
             prompt: "Make a gradient tint effect.".into(),
-            provider: Provider::Aero,
+            provider: Provider::GoAgent,
             model: None,
             effort: None,
             access: Access::Project,
@@ -1786,7 +1786,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
             ..Options::development()
         },
         move |scope| {
-            pm_mcp::session::aero_tools::Tools::open(
+            gs_mcp::session::goagent_tools::Tools::open(
                 host,
                 "test",
                 None,
@@ -1794,7 +1794,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
                 Access::Project,
                 None,
             )
-            .map(|tools| Box::new(tools) as Box<dyn aero::Session>)
+            .map(|tools| Box::new(tools) as Box<dyn goagent::Session>)
             .map_err(|e| e.to_string())
         },
     );
@@ -1806,7 +1806,7 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
             Ok(_) | Err(std::sync::mpsc::TryRecvError::Empty) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(5))
             }
-            event => panic!("Aero did not complete: {event:?}"),
+            event => panic!("goStudio Agent did not complete: {event:?}"),
         }
     };
     assert_eq!(
@@ -1859,27 +1859,27 @@ fn aero_repairs_a_compile_error_and_loads_the_published_extension() {
     drop(jobs);
 }
 
-/// "Colour grade my footage to make it more cinematic" through Aero's real
+/// "Colour grade my footage to make it more cinematic" through goStudio Agent's real
 /// path (its drive loop, its tools, the app's tool host and renderer), with
-/// the calls a capable model makes knowing only Aero's descriptions and
+/// the calls a capable model makes knowing only goStudio Agent's descriptions and
 /// errors: find the grading effects, preview one on the footage, add Color
 /// Wheels and Color Curves, adjust, look and check. No call fails (an owner's
 /// turn failed eight: guessed effect ids and a string backdrop). Lane runs
-/// pass the app binary as PM_TIMELINE_ENGINE_WORKER for project frames, and
-/// PM_COLOUR_GRADE_STILLS for a folder to keep before/after stills in.
+/// pass the app binary as GS_TIMELINE_ENGINE_WORKER for project frames, and
+/// GS_COLOUR_GRADE_STILLS for a folder to keep before/after stills in.
 #[test]
-fn aero_colour_grades_footage_with_no_failed_call() {
+fn goagent_colour_grades_footage_with_no_failed_call() {
     use base64::Engine as _;
-    use pm_agents::{
+    use gs_agents::{
         Access, Event, Provider, RunResult,
-        aero::{self, Model, Options, Reply},
+        goagent::{self, Model, Options, Reply},
         launch::Request as Launch,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     let fixture = Fixture::new();
-    let worker = std::env::var_os("PM_TIMELINE_ENGINE_WORKER");
+    let worker = std::env::var_os("GS_TIMELINE_ENGINE_WORKER");
     let jobs = match &worker {
         Some(worker) => crate::mcp_services::connect_engine_with_executable(
             &fixture.tools,
@@ -1923,7 +1923,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
         .unwrap()
         .to_owned();
     let still = |name: &str| {
-        let Some(folder) = std::env::var_os("PM_COLOUR_GRADE_STILLS").filter(|_| frames) else {
+        let Some(folder) = std::env::var_os("GS_COLOUR_GRADE_STILLS").filter(|_| frames) else {
             return;
         };
         let out = fixture
@@ -1940,7 +1940,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
     };
     still("before.png");
 
-    let scope = fixture.host.profile.join("aero/sessions/grade");
+    let scope = fixture.host.profile.join("goagent/sessions/grade");
     let host = fixture.tools.automation.clone();
     let revisions = host.clone();
     let step = AtomicUsize::new(0);
@@ -1971,7 +1971,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
         }
         match i {
             0 => tool("script", "types", json!({"types":["overview"]})),
-            1 => tool("script", "run", json!({"script":"return pm.color.list().map((e) => e.id);"})),
+            1 => tool("script", "run", json!({"script":"return gs.color.list().map((e) => e.id);"})),
             2 => {
                 assert!(
                     text.contains("colorWheels") && text.contains("colorCurves"),
@@ -1982,9 +1982,9 @@ fn aero_colour_grades_footage_with_no_failed_call() {
             3 => tool("look", "frames", json!({"times":[0.5],"width":320})),
             4 => tool("look", "effect_lab", lab.clone()),
             5 => script(format!(
-                "const clip = pm.ids.layer({});\n\
-                 const wheels = await pm.effects.add(clip, \"colorWheels\", {{ temperature: 12, contrast: 18, saturation: 88, liftBlue: 0.04, gainRed: 1.06 }});\n\
-                 const curves = await pm.effects.add(clip, \"colorCurves\", {{ count: 4, x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.82, x3: 1, y3: 1 }});\n\
+                "const clip = gs.ids.layer({});\n\
+                 const wheels = await gs.effects.add(clip, \"colorWheels\", {{ temperature: 12, contrast: 18, saturation: 88, liftBlue: 0.04, gainRed: 1.06 }});\n\
+                 const curves = await gs.effects.add(clip, \"colorCurves\", {{ count: 4, x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.82, x3: 1, y3: 1 }});\n\
                  return [wheels.id, curves.id];",
                 json!(layer)
             )),
@@ -1997,21 +1997,21 @@ fn aero_colour_grades_footage_with_no_failed_call() {
                     .to_owned();
                 assert!(text.contains(&fx), "the script's reply names {fx}");
                 script(format!(
-                    "const [wheels] = await pm.effects.get(pm.ids.layer({}), \"colorWheels\");\nawait wheels.set({{ saturation: 92 }});",
+                    "const [wheels] = await gs.effects.get(gs.ids.layer({}), \"colorWheels\");\nawait wheels.set({{ saturation: 92 }});",
                     json!(layer)
                 ))
             }
             7 => tool("look", "frames", json!({"times":[0.5],"width":320})),
-            8 => tool("script", "run", json!({"script":"return await pm.project.check();"})),
+            8 => tool("script", "run", json!({"script":"return await gs.project.check();"})),
             _ => Reply::Text("Graded the footage with Color Wheels and an S-curve.".into()),
         }
     });
-    let report: aero::Report = Arc::new(|_| {});
-    let handle = aero::start(
+    let report: goagent::Report = Arc::new(|_| {});
+    let handle = goagent::start(
         Launch {
             run: "grade".into(),
             prompt: "Colour grade my footage to make it more cinematic.".into(),
-            provider: Provider::Aero,
+            provider: Provider::GoAgent,
             model: None,
             effort: None,
             access: Access::Project,
@@ -2032,7 +2032,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
             ..Options::development()
         },
         move |scope| {
-            pm_mcp::session::aero_tools::Tools::open(
+            gs_mcp::session::goagent_tools::Tools::open(
                 host,
                 "test",
                 None,
@@ -2040,7 +2040,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
                 Access::Project,
                 None,
             )
-            .map(|tools| Box::new(tools) as Box<dyn aero::Session>)
+            .map(|tools| Box::new(tools) as Box<dyn goagent::Session>)
             .map_err(|e| e.to_string())
         },
     );
@@ -2062,7 +2062,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
             Ok(_) | Err(std::sync::mpsc::TryRecvError::Empty) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(5))
             }
-            event => panic!("Aero did not complete: {event:?}"),
+            event => panic!("goStudio Agent did not complete: {event:?}"),
         }
     };
     assert!(failed.is_empty(), "failed calls: {failed:?}");
@@ -2098,7 +2098,7 @@ fn aero_colour_grades_footage_with_no_failed_call() {
 }
 
 /// The eval runner's evidence tools on the real app tool host, over the same
-/// stdio loop `powermove-native --listen` serves.
+/// stdio loop `gostudio-native --listen` serves.
 #[test]
 fn eval_host_seeks_times_an_effect_and_reports_registrations() {
     use std::io::Write;
@@ -2143,7 +2143,7 @@ fn eval_host_seeks_times_an_effect_and_reports_registrations() {
     let automation = fixture.tools.automation.clone();
     let profile = fixture.host.profile.clone();
     let served = std::thread::spawn(move || {
-        pm_mcp::aero_rpc::serve(
+        gs_mcp::goagent_rpc::serve(
             std::io::BufReader::new(reader),
             Lines(Vec::new(), sender),
             automation,
@@ -2170,7 +2170,7 @@ fn eval_host_seeks_times_an_effect_and_reports_registrations() {
         (answer["result"]["isError"] == true, text)
     };
     let init = send("initialize", json!({"protocolVersion":"2025-06-18"}));
-    let flags = &init["result"]["capabilities"]["experimental"]["powermoveEval"];
+    let flags = &init["result"]["capabilities"]["experimental"]["gostudioEval"];
     assert_eq!(flags["transitions"], true, "{flags}");
     assert_eq!(flags["evaluator"], false);
     let names: Vec<_> = send("tools/list", json!({}))["result"]["tools"]
@@ -2235,22 +2235,22 @@ fn eval_host_seeks_times_an_effect_and_reports_registrations() {
     served.join().unwrap().unwrap();
 }
 
-fn aero_tools(fixture: &Fixture, name: &str) -> pm_mcp::session::aero_tools::Tools {
-    let scope = fixture.host.profile.join("aero/sessions").join(name);
+fn goagent_tools(fixture: &Fixture, name: &str) -> gs_mcp::session::goagent_tools::Tools {
+    let scope = fixture.host.profile.join("goagent/sessions").join(name);
     std::fs::create_dir_all(&scope).unwrap();
-    pm_mcp::session::aero_tools::Tools::open(
+    gs_mcp::session::goagent_tools::Tools::open(
         fixture.tools.automation.clone(),
         "test",
         None,
         &scope,
-        pm_agents::Access::Project,
+        gs_agents::Access::Project,
         None,
     )
     .unwrap()
 }
 
-/// P1-3: the editor writes while Aero reads the project (the editor's
-/// writes reach the kernel actor directly, between Aero's reads). Every
+/// P1-3: the editor writes while goStudio Agent reads the project (the editor's
+/// writes reach the kernel actor directly, between goStudio Agent's reads). Every
 /// answer's data belongs to the revision it is stamped with.
 ///
 /// The editor writes once per read, racing it, and records its edit only
@@ -2269,7 +2269,7 @@ fn a_human_edit_between_reads_never_mislabels_project_state() {
     }
     const READS: u32 = 300;
     let fixture = Fixture::new();
-    let mut tools = aero_tools(&fixture, "race");
+    let mut tools = goagent_tools(&fixture, "race");
     let kernel = fixture.host.kernel.clone();
     let base = kernel.published("test").unwrap().revision();
     let shared = Arc::new((Mutex::new(Shared::default()), Condvar::new()));
@@ -2352,7 +2352,7 @@ fn human_rename(kernel: &KernelHandle, name: &str) -> u64 {
                     label: Some("UI edit".into()),
                     body: WriteBody::Commands(vec![
                         CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some(name.into()),
                                 ..Default::default()
                             }),
@@ -2367,14 +2367,14 @@ fn human_rename(kernel: &KernelHandle, name: &str) -> u64 {
         .revision
 }
 
-/// PM-737: the editor's commit is visible to Powermove's reads before the
+/// PM-737: the editor's commit is visible to goStudio's reads before the
 /// editor's own thread hears its ack. A read in that window is stamped with
 /// the new revision and carries the new name; the old race test compared it
 /// with an edit log that did not have the commit yet and failed.
 #[test]
 fn a_read_before_the_editor_hears_its_ack_is_stamped_with_that_edit() {
     let fixture = Fixture::new();
-    let mut tools = aero_tools(&fixture, "ack-window");
+    let mut tools = goagent_tools(&fixture, "ack-window");
     let kernel = fixture.host.kernel.clone();
     let mut log: Vec<(u64, String)> = Vec::new();
     for i in 1..=20 {
@@ -2403,11 +2403,11 @@ fn a_read_before_the_editor_hears_its_ack_is_stamped_with_that_edit() {
     }
 }
 
-/// An Aero script's import of a PNG registers the asset and places it as one
+/// An goStudio Agent script's import of a PNG registers the asset and places it as one
 /// edit that reports success at the revision it left; importing the same
 /// file again places a second layer and succeeds too (w177 review 2).
 #[test]
-fn aero_imports_media_and_reports_what_it_did() {
+fn goagent_imports_media_and_reports_what_it_did() {
     let fixture = Fixture::new();
     crate::mcp_services::connect_engine(&fixture.tools, Default::default(), Default::default())
         .unwrap();
@@ -2417,11 +2417,11 @@ fn aero_imports_media_and_reports_what_it_did() {
         crate::mcp_services::png(&[200, 40, 40, 255].repeat(16 * 16), 16, 16).unwrap(),
     )
     .unwrap();
-    let mut tools = aero_tools(&fixture, "import");
+    let mut tools = goagent_tools(&fixture, "import");
     for expected in 1..=2 {
         let revision = fixture.host.kernel.published("test").unwrap().revision();
         let script = format!(
-            "return await pm.media.add({}, {{ at: 0 }});",
+            "return await gs.media.add({}, {{ at: 0 }});",
             json!(png.to_str().unwrap())
         );
         let input = json!({"op":"run","revision":revision,"args":{"script":script}}).to_string();
@@ -2442,7 +2442,7 @@ fn captions_find_the_clips_of_the_named_composition() {
     fixture.ui(Call::Transact {
         label: Some("Media".into()),
         body: WriteBody::Commands(vec![
-            pm_kernel::MediaCommand::AddAsset {
+            gs_kernel::MediaCommand::AddAsset {
                 asset_id: "talk".into(),
                 asset: model(
                     &json!({"id":"talk","name":"Talk","kind":"video","dur":10,"w":320,"h":180,
@@ -2483,7 +2483,7 @@ fn captions_find_the_clips_of_the_named_composition() {
 }
 
 /// P1-5: the project is reopened (a new document under the same id) while
-/// an Aero run is bound to the old one: its next edit is a terminal
+/// an goStudio Agent run is bound to the old one: its next edit is a terminal
 /// conflict and the new document is untouched.
 #[test]
 fn reopening_the_project_during_a_run_never_edits_the_new_document() {
@@ -2496,7 +2496,7 @@ fn reopening_the_project_during_a_run_never_edits_the_new_document() {
             .dispatch("finish_session", &json!({"commit":true}))
             .unwrap();
     }
-    let mut tools = aero_tools(&fixture, "reopen");
+    let mut tools = goagent_tools(&fixture, "reopen");
     let revision = fixture.host.kernel.published("test").unwrap().revision();
     // Reopen the saved project: a new document under the same id.
     fixture.host.save(fixture.host.current().unwrap(), None).unwrap();
@@ -2516,7 +2516,7 @@ fn reopening_the_project_during_a_run_never_edits_the_new_document() {
         .unwrap();
     let _ = tools.script_read("get_project_state", json!({}));
     let edit = json!({"op":"run","revision":revision,"args":{"script":
-        "await pm.layers.set(pm.ids.layer(\"plate\"), { name: \"Old run\" });"}})
+        "await gs.layers.set(gs.ids.layer(\"plate\"), { name: \"Old run\" });"}})
     .to_string();
     let error = tools.call("script", &edit, &mut |_| false).unwrap_err();
     assert_eq!(error.code, "revision_conflict", "{}", error.message);
@@ -2546,13 +2546,13 @@ fn a_new_project_never_lists_another_open_projects_media() {
         crate::mcp_services::png(&[20, 40, 60, 255], 1, 1).unwrap(),
     )
     .unwrap();
-    let panels = pm_builtins::Builtins::new(f.host.kernel.clone(), "test", || {}).unwrap();
+    let panels = gs_builtins::Builtins::new(f.host.kernel.clone(), "test", || {}).unwrap();
     let open = f.host.kernel.published("test").unwrap();
     let outcome = panels
         .import_media(
             open.snapshot.doc_id,
             &f.host.profile,
-            pm_builtins::media_import::ImportRequest {
+            gs_builtins::media_import::ImportRequest {
                 paths: vec![still],
                 ..Default::default()
             },
@@ -2564,7 +2564,7 @@ fn a_new_project_never_lists_another_open_projects_media() {
     f.host.save(test.clone(), None).unwrap();
     let open = f.host.kernel.published("test").unwrap();
     assert_eq!(
-        pm_panel_media::Catalog::published(&open)
+        gs_panel_media::Catalog::published(&open)
             .unwrap()
             .assets
             .len(),
@@ -2604,27 +2604,27 @@ fn a_new_project_never_lists_another_open_projects_media() {
         .unwrap();
     for project in [&by_mcp, &by_menu] {
         let published = f.host.kernel.published(project).unwrap();
-        let catalog = pm_panel_media::Catalog::published(&published).unwrap();
+        let catalog = gs_panel_media::Catalog::published(&published).unwrap();
         assert!(
             catalog.assets.is_empty(),
             "{project}: {:?}",
             catalog.assets.keys()
         );
         // The Project panel lists the new project's composition and nothing else.
-        let mut panel = pm_panel_media::MediaPanel::default();
-        panel.refresh(&catalog, &pm_panel_media::UnknownRuntime);
+        let mut panel = gs_panel_media::MediaPanel::default();
+        panel.refresh(&catalog, &gs_panel_media::UnknownRuntime);
         let page = panel
-            .page(&catalog, &pm_panel_media::UnknownRuntime, 0, 100)
+            .page(&catalog, &gs_panel_media::UnknownRuntime, 0, 100)
             .unwrap();
         assert!(
             page.rows
                 .iter()
-                .all(|row| matches!(row.data, pm_panel_media::RowData::Composition(_))),
+                .all(|row| matches!(row.data, gs_panel_media::RowData::Composition(_))),
             "{project}: {:?}",
             page.rows
         );
         // Its saved file has no media either.
-        let saved = pm_kernel::LibraryStore::open(&f.host.profile)
+        let saved = gs_kernel::LibraryStore::open(&f.host.profile)
             .load(project)
             .unwrap()
             .expect("saved in the library")
@@ -2634,7 +2634,7 @@ fn a_new_project_never_lists_another_open_projects_media() {
     }
     // The open project keeps its own clip.
     assert_eq!(
-        pm_panel_media::Catalog::published(&f.host.kernel.published("test").unwrap())
+        gs_panel_media::Catalog::published(&f.host.kernel.published("test").unwrap())
             .unwrap()
             .assets
             .len(),
@@ -2660,7 +2660,7 @@ fn locked_library_attach_reports_clean_user_facing_message() {
         .expect_err("a second kernel must fail when the library is already locked");
     let message = err.to_string();
     assert!(
-        message.contains("currently open in another Powermove process"),
+        message.contains("currently open in another goStudio process"),
         "unexpected lock error: {message}"
     );
     assert!(
@@ -2697,42 +2697,42 @@ fn a_script_makes_a_video_from_dropped_off_footage() {
         .canonicalize()
         .unwrap();
     let script = format!(
-        r#"const added = await pm.media.add({path}, {{ place: false }});
-const music = await pm.media.add({tone}, {{ place: false }});
-const [footage] = await pm.media.understand(added.asset, {{ transcript: false }});
+        r#"const added = await gs.media.add({path}, {{ place: false }});
+const music = await gs.media.add({tone}, {{ place: false }});
+const [footage] = await gs.media.understand(added.asset, {{ transcript: false }});
 const half = footage.duration / 2;
-const clips = await pm.timeline.assemble([{{ media: added.asset, in: 0, out: half }}, {{ media: added.asset, in: half, out: footage.duration }}]);
-const cut = await pm.timeline.cut([[0.2, 0.4]]);
-const spoken = await pm.timeline.cut([[0.5, 0.9]], {{ words: [{{ text: "kept", start: 0.55, end: 0.85 }}] }});
-await pm.color.grade(clips, {{ look: "cinematic" }});
-const title = await pm.text.title("Dropped off", {{ kind: "lowerThird", subtitle: "Made by a script", duration: 1 }});
-const caps = await pm.captions.add([{{ start: 0.1, end: 0.4, text: "First part" }}, {{ start: 0.7, end: 1.0, text: "Second part" }}], {{ style: "whisper" }});
-const bed = await pm.audio.bed(music.asset, {{ under: 18 }});
-const videos = (await pm.layers.list({{ type: "video" }})).sort((a, b) => a.start - b.start);
-const tones = [bed, await pm.timeline.insert(music.asset, {{ at: 0 }})];
-await pm.audio.set(tones, {{ gain: 0.8 }});
-const gains = (await pm.layers.get(tones)).map((d) => d.properties.find((p) => p.path === "c.gain")?.value);
-const ducked = await pm.audio.duck(bed);
+const clips = await gs.timeline.assemble([{{ media: added.asset, in: 0, out: half }}, {{ media: added.asset, in: half, out: footage.duration }}]);
+const cut = await gs.timeline.cut([[0.2, 0.4]]);
+const spoken = await gs.timeline.cut([[0.5, 0.9]], {{ words: [{{ text: "kept", start: 0.55, end: 0.85 }}] }});
+await gs.color.grade(clips, {{ look: "cinematic" }});
+const title = await gs.text.title("Dropped off", {{ kind: "lowerThird", subtitle: "Made by a script", duration: 1 }});
+const caps = await gs.captions.add([{{ start: 0.1, end: 0.4, text: "First part" }}, {{ start: 0.7, end: 1.0, text: "Second part" }}], {{ style: "whisper" }});
+const bed = await gs.audio.bed(music.asset, {{ under: 18 }});
+const videos = (await gs.layers.list({{ type: "video" }})).sort((a, b) => a.start - b.start);
+const tones = [bed, await gs.timeline.insert(music.asset, {{ at: 0 }})];
+await gs.audio.set(tones, {{ gain: 0.8 }});
+const gains = (await gs.layers.get(tones)).map((d) => d.properties.find((p) => p.path === "c.gain")?.value);
+const ducked = await gs.audio.duck(bed);
 // Item 5: re-running duck replaces its own earlier keys instead of failing.
-const reducked = await pm.audio.duck(bed, {{ depth: 6 }});
+const reducked = await gs.audio.duck(bed, {{ depth: 6 }});
 const [first, second] = videos.map((l) => l.id);
 // Sound can't be retimed yet: the first clip's goes before its speed changes.
-if (videos[0].hasAudio) await pm.layers.remove([await pm.timeline.separateAudio(first)]);
-const beforeSpeed = (await pm.layers.list()).find((l) => l.id === second)!.start;
-const cueBefore = (await pm.captions.cues(caps))[1].start;
-const bedEndBefore = (await pm.layers.list()).find((l) => l.id === bed)!.end;
-const lengthBefore = (await pm.project.state()).composition.duration;
-await pm.timeline.speed(first, 2);
-const afterSpeed = (await pm.layers.list()).find((l) => l.id === second)!.start;
-const cueAfter = (await pm.captions.cues(caps))[1].start;
-const bedEndAfter = (await pm.layers.list()).find((l) => l.id === bed)!.end;
-const lengthAfter = (await pm.project.state()).composition.duration;
-const shots = await pm.media.shots(added.asset);
+if (videos[0].hasAudio) await gs.layers.remove([await gs.timeline.separateAudio(first)]);
+const beforeSpeed = (await gs.layers.list()).find((l) => l.id === second)!.start;
+const cueBefore = (await gs.captions.cues(caps))[1].start;
+const bedEndBefore = (await gs.layers.list()).find((l) => l.id === bed)!.end;
+const lengthBefore = (await gs.project.state()).composition.duration;
+await gs.timeline.speed(first, 2);
+const afterSpeed = (await gs.layers.list()).find((l) => l.id === second)!.start;
+const cueAfter = (await gs.captions.cues(caps))[1].start;
+const bedEndAfter = (await gs.layers.list()).find((l) => l.id === bed)!.end;
+const lengthAfter = (await gs.project.state()).composition.duration;
+const shots = await gs.media.shots(added.asset);
 // Item 4: real rendered mix loudness + target normalization with re-measure.
-const normalized = await pm.audio.mixLoudness({{ target: -16 }});
-const review = await pm.review({{ frames: false, transcript: false, rubric: {{ flashFrames: 2 }} }});
-const vertical = await pm.compositions.variant({{ name: "Vertical", width: 1080, height: 1920 }});
-const vertInfo = await pm.compositions.with(vertical, async (vp) => {{
+const normalized = await gs.audio.mixLoudness({{ target: -16 }});
+const review = await gs.review({{ frames: false, transcript: false, rubric: {{ flashFrames: 2 }} }});
+const vertical = await gs.compositions.variant({{ name: "Vertical", width: 1080, height: 1920 }});
+const vertInfo = await gs.compositions.with(vertical, async (vp) => {{
   const size = (await vp.project.state()).composition;
   const [tall] = await vp.layers.list({{ type: "video" }});
   const framed = await vp.layers.get(tall.id);
@@ -2746,7 +2746,7 @@ const vertInfo = await pm.compositions.with(vertical, async (vp) => {{
   const barX = barDetail.properties.find((p) => p.path === "position.x")?.value;
   return {{ size, scale, box, capStyle, barW, barX }};
 }});
-const again = await pm.review({{ composition: vertical, frames: false, transcript: false }});
+const again = await gs.review({{ composition: vertical, frames: false, transcript: false }});
 return {{ footage: {{ duration: footage.duration, orientation: footage.video?.orientation, transfer: footage.video?.color.transfer, channels: footage.audio?.channels, shots: footage.shots.length, thumbnails: footage.thumbnails.length }},
   clips: clips.length, removed: cut.removed, spokenRemoved: spoken.removed, title: title.bar !== null, bed: bed.length > 0, review: review.findings.map((f) => f.kind), reviewed: review.composition, again: again.composition, vertical,
   ducked: ducked.dips, reducked: reducked.dips, box: vertInfo.box, gains,
@@ -2859,7 +2859,7 @@ fn a_script_adds_an_effect_inside_another_composition() {
     let ran = connection
         .invoke(
             "run_script",
-            json!({"script":"const v = await pm.compositions.add({ name: 'Vertical', width: 1080, height: 1920 });\nreturn await pm.compositions.with(v, async (vp) => {\n  const s = await vp.layers.add('solid', { name: 'Plate' });\n  await vp.effects.add(s, 'blur', { amount: 4 });\n  return (await vp.effects.on(s)).map((e) => e.effect);\n});"}),
+            json!({"script":"const v = await gs.compositions.add({ name: 'Vertical', width: 1080, height: 1920 });\nreturn await gs.compositions.with(v, async (vp) => {\n  const s = await vp.layers.add('solid', { name: 'Plate' });\n  await vp.effects.add(s, 'blur', { amount: 4 });\n  return (await vp.effects.on(s)).map((e) => e.effect);\n});"}),
         )
         .unwrap();
     assert_eq!(ran["isError"], false, "{ran}");
@@ -2890,7 +2890,7 @@ fn opening_an_existing_project_makes_no_load_time_rewrite() {
              "d": {"asset": "a1", "w": 3840, "h": 2160, "trim": 0, "embeddedAudio": true}}
         ]
     });
-    let path = f._root.path().join("legacy.pmv");
+    let path = f._root.path().join("legacy.gsv");
     f.host
         .open("legacy".into(), SessionSource::New(model(&legacy)))
         .unwrap();
@@ -2915,13 +2915,13 @@ fn opening_an_existing_project_makes_no_load_time_rewrite() {
     assert!(after_doc["layers"][0]["d"].get("hasAudio").is_none());
 }
 
-/// Owner proof: an Aero run on a scratch profile runs `shell` (real `ffprobe`
+/// Owner proof: an goStudio Agent run on a scratch profile runs `shell` (real `ffprobe`
 /// on a video clip), reads and edits a file OUTSIDE the extension stage, and
-/// edits the Powermove project with `script`, streaming shell output into the
+/// edits the goStudio project with `script`, streaming shell output into the
 /// Agent panel trace.
 #[test]
-fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_with_script() {
-    use pm_agents::aero::{self, Model, Options, Reply};
+fn goagent_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_with_script() {
+    use gs_agents::goagent::{self, Model, Options, Reply};
     use std::sync::atomic::{AtomicUsize, Ordering};
     let f = Fixture::new();
     let _jobs = crate::mcp_services::connect_engine(
@@ -2940,8 +2940,8 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
     let note_file = notes_dir.join("cut-plan.txt");
     std::fs::write(&note_file, "TITLE: PENDING\nSTATUS: draft\n").unwrap();
 
-    // Locate ffprobe (PM_FFMPEG_DIR/bin/ffprobe or PATH).
-    let ffprobe = std::env::var("PM_FFMPEG_DIR")
+    // Locate ffprobe (GS_FFMPEG_DIR/bin/ffprobe or PATH).
+    let ffprobe = std::env::var("GS_FFMPEG_DIR")
         .ok()
         .map(|d| PathBuf::from(d).join("bin/ffprobe"))
         .filter(|p| p.exists())
@@ -2995,7 +2995,7 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
                             "op": "run",
                             "args": {
                                 "script": format!(
-                                    "const id = await pm.text.add({info:?}, {{ name: 'Probed Title', start: 0, duration: 2 }}); return id;"
+                                    "const id = await gs.text.add({info:?}, {{ name: 'Probed Title', start: 0, duration: 2 }}); return id;"
                                 ),
                                 "label": "Add probed title"
                             }
@@ -3009,14 +3009,14 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
         ..Options::development()
     };
 
-    let request = pm_agents::launch::Request {
-        run: "aero-proof".into(),
+    let request = gs_agents::launch::Request {
+        run: "goagent-proof".into(),
         prompt: "Probe the clip, update notes/cut-plan.txt, and add a title.".into(),
-        provider: pm_agents::Provider::Aero,
+        provider: gs_agents::Provider::GoAgent,
         model: Some("fake/model".into()),
         effort: None,
-        access: pm_agents::Access::Project,
-        approval: pm_agents::ApprovalMode::Auto,
+        access: gs_agents::Access::Project,
+        approval: gs_agents::ApprovalMode::Auto,
         computer_consent: false,
         workspace: workspace.clone(),
         images: vec![],
@@ -3024,15 +3024,15 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
         files: vec![],
         project: Some("test".into()),
     };
-    let scope = f._root.path().join("aero/sessions/proof");
+    let scope = f._root.path().join("goagent/sessions/proof");
     let tools_host = f.tools.automation.clone();
-    let handle = aero::start(
+    let handle = goagent::start(
         request.clone(),
         "sess-proof".into(),
         scope,
         options,
         move |session_scope| {
-            pm_mcp::session::aero_tools::Tools::open(
+            gs_mcp::session::goagent_tools::Tools::open(
                 tools_host,
                 "test",
                 None,
@@ -3040,7 +3040,7 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
                 request.access,
                 None,
             )
-            .map(|t| Box::new(t) as Box<dyn aero::Session>)
+            .map(|t| Box::new(t) as Box<dyn goagent::Session>)
             .map_err(|e| e.to_string())
         },
     );
@@ -3048,10 +3048,10 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
     let mut saw_shell_exit_zero = false;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let outcome = loop {
-        assert!(std::time::Instant::now() < deadline, "Aero proof timed out");
+        assert!(std::time::Instant::now() < deadline, "goStudio Agent proof timed out");
         match handle.try_event() {
-            Ok(pm_agents::Event::Completed { result, .. }) => break result,
-            Ok(pm_agents::Event::Trace { value, .. }) => {
+            Ok(gs_agents::Event::Completed { result, .. }) => break result,
+            Ok(gs_agents::Event::Trace { value, .. }) => {
                 if value["kind"] == "tool-start" && value["toolName"] == "shell" {
                     saw_shell_trace = true;
                 }
@@ -3063,11 +3063,11 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
             Err(std::sync::mpsc::TryRecvError::Empty) => {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => panic!("Aero handle closed"),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => panic!("goStudio Agent handle closed"),
         }
     };
     assert!(
-        matches!(outcome, pm_agents::RunResult::Success { .. }),
+        matches!(outcome, gs_agents::RunResult::Success { .. }),
         "{outcome:?}"
     );
     assert!(saw_shell_trace, "shell trace event missing");
@@ -3084,7 +3084,7 @@ fn aero_full_coding_agent_runs_ffprobe_edits_external_file_and_edits_project_wit
             .unwrap()
             .iter()
             .any(|l| l["name"] == "Probed Title"),
-        "Powermove script edit missing: {doc}"
+        "goStudio script edit missing: {doc}"
     );
 }
 
@@ -3103,7 +3103,7 @@ fn a_running_script_holds_no_project_fence() {
     let script = std::thread::spawn(move || {
         connection.invoke(
             "run_script",
-            json!({"script":"const s = await pm.project.state(); const t = Date.now(); while (Date.now() - t < 1500) {} return s.layerCount"}),
+            json!({"script":"const s = await gs.project.state(); const t = Date.now(); while (Date.now() - t < 1500) {} return s.layerCount"}),
         )
     });
     std::thread::sleep(std::time::Duration::from_millis(600));
@@ -3121,7 +3121,7 @@ mod friction;
 /// turned to portrait by its display matrix, 60 fps, made with the engine's
 /// FFmpeg (VideoToolbox). `None` where that FFmpeg is not installed.
 fn iphone_hlg_clip(folder: &std::path::Path) -> Option<std::path::PathBuf> {
-    let ffmpeg = std::path::PathBuf::from(std::env::var_os("PM_FFMPEG_DIR")?).join("bin/ffmpeg");
+    let ffmpeg = std::path::PathBuf::from(std::env::var_os("GS_FFMPEG_DIR")?).join("bin/ffmpeg");
     let stored = folder.join("stored.mov");
     let clip = folder.join("IMG_0001.MOV");
     let run = |args: &[&str]| {
@@ -3177,11 +3177,11 @@ fn iphone_hlg_clip(folder: &std::path::Path) -> Option<std::path::PathBuf> {
 /// clip (a user's render_frames failed inside a script): times past the end
 /// show the last frame and say so, every width comes back, and the person
 /// editing while frames render (a 4K HLG frame takes seconds) does not fail
-/// the look. Lane runs pass the app binary as PM_TIMELINE_ENGINE_WORKER
+/// the look. Lane runs pass the app binary as GS_TIMELINE_ENGINE_WORKER
 /// (project frames need the engine worker).
 #[test]
 fn a_script_looks_at_a_portrait_hlg_composition() {
-    let Some(worker) = std::env::var_os("PM_TIMELINE_ENGINE_WORKER") else {
+    let Some(worker) = std::env::var_os("GS_TIMELINE_ENGINE_WORKER") else {
         return;
     };
     let folder = tempfile::tempdir().unwrap();
@@ -3252,7 +3252,7 @@ fn a_script_looks_at_a_portrait_hlg_composition() {
                             label: Some("Person's edit".into()),
                             body: WriteBody::Commands(vec![
                                 CompCommand::Set {
-                                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                         background: Some(format!("#2020{:02x}", edits % 256)),
                                         ..Default::default()
                                     }),
@@ -3269,7 +3269,7 @@ fn a_script_looks_at_a_portrait_hlg_composition() {
         edits
     });
     let looked = run(
-        "const f = await pm.look.frames([0.25, 0.75, 1.25, 1.75], { width: 1080 }); return f.length;",
+        "const f = await gs.look.frames([0.25, 0.75, 1.25, 1.75], { width: 1080 }); return f.length;",
     );
     done.store(true, std::sync::atomic::Ordering::Release);
     assert!(editor.join().unwrap() > 0);
@@ -3277,7 +3277,7 @@ fn a_script_looks_at_a_portrait_hlg_composition() {
     // Past the end: the last frame (1.983 s at 60 fps), never a blank one at
     // the end itself, and the label says what was asked.
     let past = run(
-        "const f = await pm.look.frames([10, 90, 180, 300]); return f.map((x) => [x.time, x.label]);",
+        "const f = await gs.look.frames([10, 90, 180, 300]); return f.map((x) => [x.time, x.label]);",
     );
     assert_eq!(past.as_array().unwrap().len(), 1, "{past}");
     assert!(
@@ -3290,7 +3290,7 @@ fn a_script_looks_at_a_portrait_hlg_composition() {
     );
     for width in [640, 1080, 3840] {
         let n = run(&format!(
-            "return (await pm.look.frames([1], {{ width: {width} }})).length;"
+            "return (await gs.look.frames([1], {{ width: {width} }})).length;"
         ));
         assert_eq!(n, 1, "width {width}");
     }

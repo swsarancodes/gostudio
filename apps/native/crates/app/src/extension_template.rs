@@ -7,8 +7,8 @@ use gpui::App;
 use objc2::{AnyThread, runtime::AnyObject};
 use objc2_app_kit::{NSBezelStyle, NSButton, NSColor, NSForegroundColorAttributeName, NSWindow};
 use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
-use pm_compat_runner::manifest;
-use pm_design::Tokens;
+use gs_compat_runner::manifest;
+use gs_design::Tokens;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -217,7 +217,7 @@ pub(crate) fn open(
                     {
                         Ok(_) => {
                             sheet.close();
-                            pm_compat_runner::host::rescan_all();
+                            gs_compat_runner::host::rescan_all();
                             cx.update(created);
                             return;
                         }

@@ -132,7 +132,7 @@ says *do not build*. Reverse a default here and in the owning family file.
 |---|---|---|---|
 | 1 | The region-selection overlay exists in v1.2.0 code but nothing opens it. Ship it, or retire the row? | Specified, **do not build** until decided | S066 |
 | 2 | Native archives what v1.2.0 deleted (threads, and later takes and presets). Should people be able to restore those archives from the UI? | **Answered:** no restore UI; archives are kept | S060, S095, S103 |
-| 3 | v1.2.0 silently adds Powermove to the Claude desktop app's settings at launch. Keep that, or ask first? | **Answered:** ask first, at most once, only when Claude is installed; Settings changes it later | S070 |
+| 3 | v1.2.0 silently adds goStudio to the Claude desktop app's settings at launch. Keep that, or ask first? | **Answered:** ask first, at most once, only when Claude is installed; Settings changes it later | S070 |
 | 4 | v1.2.0 ships a `3D Layers` extension, but the 2026-10-29 product decision replaces it with a new 3D system. Does native v1 show the old 3D controls, and when does the new system get its design? | **Answered:** the new system ships with the rewrite, old projects upgrade automatically, no compat mode | S098 |
 | 5 | v1.2.0 plays its 9.8 s first-run animation as a full-screen overlay. Native plays it inside the Welcome window. Is that acceptable? | **Answered:** inside the window; the overlay is not ported | S107 |
 | 6 | Reverse migration isn't built. What do beta users get promised about going back? | **Answered:** no reverse migration; the original app refuses a native file it can't read, and the copy says so | N003 |
@@ -145,7 +145,7 @@ Answers to Q2–Q6 are from the owner, 2026-11-04 (see p0-decisions.md), and the
 
 ## 7. New tokens requested by these specs
 
-Added by the pm-design lane through tokens.md *How to change a token*. A lane blocks
+Added by the gs-design lane through tokens.md *How to change a token*. A lane blocks
 on the token; it does not substitute a literal.
 
 | Token | Value | Spec |

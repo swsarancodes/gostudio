@@ -235,14 +235,14 @@ mod tests {
     fn p(key: &str, kind: &str, range: Option<(f64, f64)>) -> Param {
         Param {
             key: key.into(),
-            label: pm_label(key),
+            label: gs_label(key),
             kind: kind.into(),
             min: range.map(|r| r.0),
             max: range.map(|r| r.1),
             advanced: None,
         }
     }
-    fn pm_label(key: &str) -> String {
+    fn gs_label(key: &str) -> String {
         match key {
             "centerX" => "Center X".into(),
             "centerY" => "Center Y".into(),

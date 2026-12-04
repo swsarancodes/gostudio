@@ -1,4 +1,4 @@
-use pm_panel_inspector::{input::*, *};
+use gs_panel_inspector::{input::*, *};
 #[test]
 fn arithmetic_absolute_negative_and_precedence() {
     assert_eq!(parse_draft("-2", -2.0).unwrap(), -2.0);
@@ -368,7 +368,7 @@ fn effect_navigation_extends_range_and_clamps_at_edges() {
 }
 #[test]
 fn smoothing_snaps_at_inclusive_detent_and_clamps() {
-    use pm_panel_inspector::content::smoothing_detent;
+    use gs_panel_inspector::content::smoothing_detent;
     for v in [58.0, 60.0, 62.0] {
         assert_eq!(smoothing_detent(v).unwrap(), 60.0);
     }
@@ -378,7 +378,7 @@ fn smoothing_snaps_at_inclusive_detent_and_clamps() {
 }
 #[test]
 fn face_selection_prefers_slope_then_nearest_weight() {
-    use pm_panel_inspector::content::*;
+    use gs_panel_inspector::content::*;
     let faces = vec![
         FontFace {
             weight: 400.0,
@@ -399,8 +399,8 @@ fn face_selection_prefers_slope_then_nearest_weight() {
 }
 #[test]
 fn recursive_audio_detection_handles_video_missing_and_cycles() {
-    use pm_model::json::parse;
-    use pm_panel_inspector::content::*;
+    use gs_model::json::parse;
+    use gs_panel_inspector::content::*;
     let comps=parse(r#"{"a":{"layers":[{"type":"precomp","d":{"comp":"b"}}]},"b":{"layers":[{"type":"video","d":{"asset":"V","embeddedAudio":true}}]},"cycle":{"layers":[{"type":"precomp","d":{"comp":"cycle"}}]},"silent":{"layers":[{"type":"video","d":{"asset":"V","embeddedAudio":false}}]}}"#).unwrap();
     assert!(precomp_carries_audio("a", &comps));
     for id in ["missing", "cycle", "silent", ""] {

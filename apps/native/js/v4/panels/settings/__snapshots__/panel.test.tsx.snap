@@ -103,10 +103,10 @@ exports[`selected: six-op tree snapshot passes the real Rust wire and kit valida
               text "Subscriptions"
           div group label="Subscriptions"
             div form-group group label="Subscriptions"
-              div group settings.row.account.aerolite label="Aerolite"
+              div group settings.row.account.goagentlite label="goStudio Agent Lite"
                 div
                   text
-                    text "Aerolite"
+                    text "goStudio Agent Lite"
                 div
               div group settings.row.account.chatgpt label="ChatGPT"
                 div
@@ -868,10 +868,10 @@ exports[`60k-extensions: six-op tree snapshot passes the real Rust wire and kit 
               text "Store"
           div group label="Store"
             div form-group group label="Store"
-              div group label="Powermove Store"
+              div group label="goStudio Store"
                 div
                   text
-                    text "Powermove Store"
+                    text "goStudio Store"
                 div
                   button push-button label="Open Store"
                     text "Open Store"
@@ -1012,18 +1012,18 @@ exports[`shortcuts: six-op tree snapshot passes the real Rust wire and kit valid
                 div
                   button push-button label="Type a shortcut. Escape cancels."
                     text "Type a shortcut…"
-        div group label="Powermove"
+        div group label="goStudio"
           div
             text heading
-              text "Powermove"
-          div group label="Powermove"
-            div form-group group label="Powermove"
-              div group settings.shortcut.quit label="Quit Powermove"
+              text "goStudio"
+          div group label="goStudio"
+            div form-group group label="goStudio"
+              div group settings.shortcut.quit label="Quit goStudio"
                 div
                   text
-                    text "Quit Powermove"
+                    text "Quit goStudio"
                 div
-                  text label="Quit Powermove: macOS's key, not assignable"
+                  text label="Quit goStudio: macOS's key, not assignable"
                     text "⌘Q"
         div group label="Playback"
           div
@@ -1177,4 +1177,188 @@ exports[`transcription error wire/AX state 1`] = `
                   button push-button label="Retry"
                     text "Retry"
 Focus: ["Retry"]"
+`;
+
+exports[`hover-system-controls: six-op tree snapshot passes the real Rust wire and kit validators 1`] = `
+"root
+  div group settings label="Settings"
+    scroll group settings.detail label="General"
+      div group settings.section.general label="General"
+        div group label="Appearance"
+          div group label="Appearance"
+            div form-group group label="Appearance"
+              div group settings.row.appearance label="Appearance"
+                div
+                  text
+                    text "Appearance"
+                div
+        div group label="Playback"
+          div
+            text heading
+              text "Playback"
+          div group label="Playback"
+            div form-group group label="Playback"
+              div group settings.row.preview-memory label="Preview Memory Limit"
+                div
+                  text
+                    text "Preview Memory Limit"
+                  text
+                    text "Frames kept in memory so replays are instant."
+                div
+        div group label="Windows"
+          div
+            text heading
+              text "Windows"
+          div group label="Windows"
+            div form-group group label="Windows"
+              div group settings.row.open-projects-in label="Open Projects In"
+                div
+                  text
+                    text "Open Projects In"
+                div
+              div group settings.row.restore-windows label="Reopen Last Project on Launch"
+                div
+                  text
+                    text "Reopen Last Project on Launch"
+                div
+                  button switch switch label="Reopen Last Project on Launch" value=true disabled
+Focus: []"
+`;
+
+exports[`focus-system-rings: six-op tree snapshot passes the real Rust wire and kit validators 1`] = `
+"root
+  div group settings label="Settings"
+    scroll group settings.detail label="General"
+      div group settings.section.general label="General"
+        div group label="Appearance"
+          div group label="Appearance"
+            div form-group group label="Appearance"
+              div group settings.row.appearance label="Appearance"
+                div
+                  text
+                    text "Appearance"
+                div
+        div group label="Playback"
+          div
+            text heading
+              text "Playback"
+          div group label="Playback"
+            div form-group group label="Playback"
+              div group settings.row.preview-memory label="Preview Memory Limit"
+                div
+                  text
+                    text "Preview Memory Limit"
+                  text
+                    text "Frames kept in memory so replays are instant."
+                div
+        div group label="Windows"
+          div
+            text heading
+              text "Windows"
+          div group label="Windows"
+            div form-group group label="Windows"
+              div group settings.row.open-projects-in label="Open Projects In"
+                div
+                  text
+                    text "Open Projects In"
+                div
+              div group settings.row.restore-windows label="Reopen Last Project on Launch"
+                div
+                  text
+                    text "Reopen Last Project on Launch"
+                div
+                  button switch switch label="Reopen Last Project on Launch" value=true disabled
+Focus: []"
+`;
+
+exports[`drag-drop-not-applicable: six-op tree snapshot passes the real Rust wire and kit validators 1`] = `
+"root
+  div group settings label="Settings"
+    scroll group settings.detail label="General"
+      div group settings.section.general label="General"
+        div group label="Appearance"
+          div group label="Appearance"
+            div form-group group label="Appearance"
+              div group settings.row.appearance label="Appearance"
+                div
+                  text
+                    text "Appearance"
+                div
+        div group label="Playback"
+          div
+            text heading
+              text "Playback"
+          div group label="Playback"
+            div form-group group label="Playback"
+              div group settings.row.preview-memory label="Preview Memory Limit"
+                div
+                  text
+                    text "Preview Memory Limit"
+                  text
+                    text "Frames kept in memory so replays are instant."
+                div
+        div group label="Windows"
+          div
+            text heading
+              text "Windows"
+          div group label="Windows"
+            div form-group group label="Windows"
+              div group settings.row.open-projects-in label="Open Projects In"
+                div
+                  text
+                    text "Open Projects In"
+                div
+              div group settings.row.restore-windows label="Reopen Last Project on Launch"
+                div
+                  text
+                    text "Reopen Last Project on Launch"
+                div
+                  button switch switch label="Reopen Last Project on Launch" value=true disabled
+Focus: []"
+`;
+
+exports[`multi-select-not-applicable: six-op tree snapshot passes the real Rust wire and kit validators 1`] = `
+"root
+  div group settings label="Settings"
+    scroll group settings.detail label="General"
+      div group settings.section.general label="General"
+        div group label="Appearance"
+          div group label="Appearance"
+            div form-group group label="Appearance"
+              div group settings.row.appearance label="Appearance"
+                div
+                  text
+                    text "Appearance"
+                div
+        div group label="Playback"
+          div
+            text heading
+              text "Playback"
+          div group label="Playback"
+            div form-group group label="Playback"
+              div group settings.row.preview-memory label="Preview Memory Limit"
+                div
+                  text
+                    text "Preview Memory Limit"
+                  text
+                    text "Frames kept in memory so replays are instant."
+                div
+        div group label="Windows"
+          div
+            text heading
+              text "Windows"
+          div group label="Windows"
+            div form-group group label="Windows"
+              div group settings.row.open-projects-in label="Open Projects In"
+                div
+                  text
+                    text "Open Projects In"
+                div
+              div group settings.row.restore-windows label="Reopen Last Project on Launch"
+                div
+                  text
+                    text "Reopen Last Project on Launch"
+                div
+                  button switch switch label="Reopen Last Project on Launch" value=true disabled
+Focus: []"
 `;

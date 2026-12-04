@@ -3,17 +3,17 @@
 
 Drives a development app through its own MCP server, the way an agent's
 `computer_use_panel` does: pointer events dispatched into the window, each
-tagged for the feel probe (PM_FEEL_TRACE, GPUI windows) and the viewer's
-trace (PM_ENGINE_TRACE). Then prints feel-report.py's summary per gesture.
+tagged for the feel probe (GS_FEEL_TRACE, GPUI windows) and the viewer's
+trace (GS_ENGINE_TRACE). Then prints feel-report.py's summary per gesture.
 Measure release builds (`--profile soak` keeps the dev bundle's behaviour).
 
-  feel.py --launch --binary <target>/soak/powermove-native --project <copy.pmv> \
+  feel.py --launch --binary <target>/soak/gostudio-native --project <copy.gsv> \
           --root <scratch dir> --lane <name> [--only ...] [--hz 60]
       bundles the binary (scripts/bundle-dev.sh) under the bundle id
-      com.powermove.native.dev.<lane> with a wrapper that sets the traces,
+      io.goml.gostudio.native.dev.<lane> with a wrapper that sets the traces,
       copies the project into <root>, launches it in the background with
       cua-driver (no activation), measures, then quits it.
-  feel.py --app <Powermove.app> --profile <dir> --run <trace dir>
+  feel.py --app <goStudio.app> --profile <dir> --run <trace dir>
       measures an app already launched with both traces into <trace dir>.
 
 Gestures (timeline geometry is calibrated from two ruler clicks):
@@ -45,16 +45,16 @@ def launch(o):
     subprocess.run(["rm", "-rf", str(profile / "journals")], check=True)
     subprocess.run([str(HERE.parent.parent.parent / "scripts/bundle-dev.sh"), o.binary, str(root)],
                    check=True, capture_output=True)
-    app = root / "Powermove.app"
+    app = root / "goStudio.app"
     macos = app / "Contents/MacOS"
     subprocess.run(["/usr/libexec/PlistBuddy", "-c",
-                    f"Set :CFBundleIdentifier com.powermove.native.dev.{o.lane}", str(app / "Contents/Info.plist")],
+                    f"Set :CFBundleIdentifier io.goml.gostudio.native.dev.{o.lane}", str(app / "Contents/Info.plist")],
                    check=True)
-    (macos / "powermove-native").rename(macos / "powermove-native-bin")
-    wrapper = macos / "powermove-native"
+    (macos / "gostudio-native").rename(macos / "gostudio-native-bin")
+    wrapper = macos / "gostudio-native"
     wrapper.write_text(f"""#!/bin/bash
-export PM_NATIVE_MAIN_TRACE=1 PM_ENGINE_TRACE="{run}/engine.ndjson" PM_FEEL_TRACE="{run}/feel.ndjson"
-exec "$(dirname "$0")/powermove-native-bin" "$@" 2>"{run}/stderr.log"
+export GS_NATIVE_MAIN_TRACE=1 GS_ENGINE_TRACE="{run}/engine.ndjson" GS_FEEL_TRACE="{run}/feel.ndjson"
+exec "$(dirname "$0")/gostudio-native-bin" "$@" 2>"{run}/stderr.log"
 """)
     wrapper.chmod(0o755)
     copy = root / Path(o.project).name
@@ -69,8 +69,8 @@ exec "$(dirname "$0")/powermove-native-bin" "$@" 2>"{run}/stderr.log"
 def quit_app(lane, app):
     """A normal Quit; the run's edits leave the copy unsaved, so a save prompt
     may hold it: then the process is ended (its journal is cleared on launch)."""
-    exe = f"{app}/Contents/MacOS/powermove-native-bin"
-    subprocess.Popen(["osascript", "-e", f'tell application id "com.powermove.native.dev.{lane}" to quit'],
+    exe = f"{app}/Contents/MacOS/gostudio-native-bin"
+    subprocess.Popen(["osascript", "-e", f'tell application id "io.goml.gostudio.native.dev.{lane}" to quit'],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(40):
         if subprocess.run(["pgrep", "-f", exe], capture_output=True).returncode:
@@ -81,7 +81,7 @@ def quit_app(lane, app):
 
 class Mcp:
     def __init__(self, exe, profile):
-        self.p = subprocess.Popen([exe, "--powermove-mcp", "--profile", profile], stdin=subprocess.PIPE,
+        self.p = subprocess.Popen([exe, "--gostudio-mcp", "--profile", profile], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
         self.n = 0
         self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
@@ -145,8 +145,8 @@ def main():
         app, profile, run = launch(o)
         o.app, o.profile, o.run = str(app), str(profile), str(run)
     only = set(o.only.split(","))
-    exe = str(Path(o.app) / "Contents/MacOS/powermove-native")
-    if (Path(o.app) / "Contents/MacOS/powermove-native-bin").exists():
+    exe = str(Path(o.app) / "Contents/MacOS/gostudio-native")
+    if (Path(o.app) / "Contents/MacOS/gostudio-native-bin").exists():
         exe += "-bin"
     m = Mcp(exe, o.profile)
     m.call("start_session", prompt="feel measurement", access="project")

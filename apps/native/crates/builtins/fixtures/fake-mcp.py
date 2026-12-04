@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""Synthetic Powermove tool server over MCP stdio, standing in for
-`powermove-native --powermove-mcp --agent-run <grant>` in headless tests."""
+"""Synthetic goStudio tool server over MCP stdio, standing in for
+`gostudio-native --gostudio-mcp --agent-run <grant>` in headless tests."""
 import json
 import sys
 
@@ -13,7 +13,7 @@ for line in sys.stdin:
     method = message.get('method')
     if method == 'initialize':
         result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
-                  "serverInfo": {"name": "powermove", "version": "1"}}
+                  "serverInfo": {"name": "gostudio", "version": "1"}}
     elif method == 'tools/list':
         result = {"tools": [{"name": n, "description": f"The {n} tool.",
                              "inputSchema": {"type": "object", "properties": {}}} for n in TOOLS]}

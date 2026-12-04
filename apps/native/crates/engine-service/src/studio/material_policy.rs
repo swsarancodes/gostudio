@@ -2,7 +2,7 @@
 use super::*;
 
 pub(super) fn apply(
-    r: &pm_scene3d::service::ResolvedScene,
+    r: &gs_scene3d::service::ResolvedScene,
     instances: &mut [MeshInstance],
     scene: &mut Scene,
     materials: &mut Vec<GpuMaterial>,

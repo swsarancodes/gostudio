@@ -65,7 +65,7 @@
 //!
 //! **Format.** Heads and checkpoints carry `version` ([`FORMAT`]). A reader
 //! replays every version up to its own and refuses a newer one as made by a
-//! newer Powermove (the files are kept), instead of failing on a record it
+//! newer goStudio (the files are kept), instead of failing on a record it
 //! does not know. Version 2 added save points and ancestors with history
 //! identities.
 
@@ -79,22 +79,22 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use pm_model::json::{JsString, Map, Value, parse, to_canonical_string};
-use pm_model::ops::{ops_from_value, ops_to_value};
-use pm_model::patch::{patches_from_value, patches_to_value};
-use pm_model::{Document, Op};
+use gs_model::json::{JsString, Map, Value, parse, to_canonical_string};
+use gs_model::ops::{ops_from_value, ops_to_value};
+use gs_model::patch::{patches_from_value, patches_to_value};
+use gs_model::{Document, Op};
 
 use crate::commands::Origin;
 use crate::document::Tap;
 use crate::history::{History, HistoryRecord, HistorySnapshot};
 
-const JOURNAL_FORMAT: &str = "powermove-kernel-journal";
-const CHECKPOINT_FORMAT: &str = "powermove-kernel-checkpoint";
+const JOURNAL_FORMAT: &str = "gostudio-kernel-journal";
+const CHECKPOINT_FORMAT: &str = "gostudio-kernel-checkpoint";
 /// The journal and checkpoint version this build writes and the newest it
 /// reads.
 pub const FORMAT: u32 = 2;
 /// Why a journal from a newer build is not replayed.
-pub const NEWER_FORMAT: &str = "This recovery journal was made by a newer Powermove. Open the project there; the journal is kept.";
+pub const NEWER_FORMAT: &str = "This recovery journal was made by a newer goStudio. Open the project there; the journal is kept.";
 
 /// A document this size or larger checkpoints by journal size (`VERIFY_MIN_CHARS`).
 const LARGE_DOCUMENT_BYTES: u64 = 4 << 20;
@@ -273,7 +273,7 @@ impl Durability {
                 .flush_interval
                 .clamp(Duration::from_millis(1), Duration::from_millis(100));
             thread::Builder::new()
-                .name("pm-kernel-fsync".into())
+                .name("gs-kernel-fsync".into())
                 .spawn(move || {
                     loop {
                         let cycle = Instant::now();
@@ -308,7 +308,7 @@ impl Durability {
             let shared = shared.clone();
             let hold = config.hold_checkpoints.clone();
             thread::Builder::new()
-                .name("pm-kernel-checkpoint".into())
+                .name("gs-kernel-checkpoint".into())
                 .spawn(move || {
                     for job in rx {
                         match job {
@@ -495,7 +495,7 @@ fn sync_each(
     for (i, target) in targets.into_iter().enumerate() {
         let sent = tx.clone();
         let spawned = std::thread::Builder::new()
-            .name("pm-journal-sync".into())
+            .name("gs-journal-sync".into())
             .spawn(move || {
                 let _ = sent.send((i, target.sync().map_err(|e| e.to_string())));
             });
@@ -1287,7 +1287,7 @@ fn bases_of(m: &Map, base: &str) -> Vec<Ancestor> {
 }
 
 fn checksum(text: &str) -> String {
-    pm_model::hash::sha256_hex(text.as_bytes())[..16].to_owned()
+    gs_model::hash::sha256_hex(text.as_bytes())[..16].to_owned()
 }
 
 fn line(buf: &mut String, value: &Value) {
@@ -1382,7 +1382,7 @@ struct HashingFile<W: Write> {
     error: Option<io::Error>,
 }
 
-impl<W: Write> pm_model::json::write::Sink for HashingFile<W> {
+impl<W: Write> gs_model::json::write::Sink for HashingFile<W> {
     fn push_str(&mut self, s: &str) {
         use sha2::Digest;
         if self.error.is_some() {
@@ -1398,7 +1398,7 @@ impl<W: Write> pm_model::json::write::Sink for HashingFile<W> {
 /// `to_canonical_string` of `meta` with `history` set to `history.to_saved()`,
 /// the history written step by step from text each step made once.
 fn meta_line(meta: &Map, history: &HistorySnapshot) -> String {
-    use pm_model::json::write::write_canonical;
+    use gs_model::json::write::write_canonical;
     let mut keys: Vec<&JsString> = meta.keys().collect();
     let name = JsString::from("history");
     keys.push(&name);
@@ -1408,7 +1408,7 @@ fn meta_line(meta: &Map, history: &HistorySnapshot) -> String {
         if i > 0 {
             out.push(',');
         }
-        pm_model::json::write::push_quoted(key, &mut out);
+        gs_model::json::write::push_quoted(key, &mut out);
         out.push(':');
         if *key == name {
             history.write_saved(&mut out);
@@ -1444,14 +1444,14 @@ fn write_checkpoint(
             error: None,
         };
         match state.document.root() {
-            Some(root) => pm_model::json::write::write_canonical(root, &mut sink),
-            None => pm_model::json::write::Sink::push_str(&mut sink, "null"),
+            Some(root) => gs_model::json::write::write_canonical(root, &mut sink),
+            None => gs_model::json::write::Sink::push_str(&mut sink, "null"),
         }
         if let Some(e) = sink.error.take() {
             return Err(e);
         }
         sink.out.flush()?;
-        pm_model::hash::hex(&sink.hasher.finalize().into())
+        gs_model::hash::hex(&sink.hasher.finalize().into())
     };
     let mut meta = Map::new();
     meta.insert("format", Value::from(CHECKPOINT_FORMAT));
@@ -1497,7 +1497,7 @@ struct Loaded {
     revision: u64,
     base: String,
     bases: Vec<Ancestor>,
-    document: Option<pm_model::Node>,
+    document: Option<gs_model::Node>,
     history: LoadedHistory,
     workspace: Value,
 }
@@ -1542,10 +1542,10 @@ fn load_checkpoint(
         None => {
             let mut doc = Vec::new();
             file.read_to_end(&mut doc).ok()?;
-            if pm_model::hash::sha256_hex(&doc) != hash {
+            if gs_model::hash::sha256_hex(&doc) != hash {
                 return None;
             }
-            Some(pm_model::Node::parse_bytes(&doc, revision).ok()?)
+            Some(gs_model::Node::parse_bytes(&doc, revision).ok()?)
         }
     };
     let base = m.get("base")?.as_str()?.to_owned();
@@ -1997,7 +1997,7 @@ fn recover_session(session: &Path, base: Option<Base>) -> Result<Recovered, Stri
         .as_ref()
         .and_then(|d| d.get("compId"))
         .and_then(|id| match id.kind() {
-            pm_model::NodeKind::String(s) => s.as_str().map(str::to_owned),
+            gs_model::NodeKind::String(s) => s.as_str().map(str::to_owned),
             _ => None,
         });
     let history = match loaded.history {
@@ -2106,7 +2106,7 @@ impl Replay {
             }
             Some("metadata") => {
                 let ops = decode_ops(m.get("ops"))?;
-                if ops.iter().any(|op| !matches!(op, Op::Leaf(_)) || op.path().len()!=1 || !matches!(op.path().first(),Some(pm_model::patch::PathPart::Key(key)) if key.as_str().is_some_and(|key|crate::memory_metadata::ALL_FIELDS.contains(&key)))) {return Err("Invalid metadata journal path".into());}
+                if ops.iter().any(|op| !matches!(op, Op::Leaf(_)) || op.path().len()!=1 || !matches!(op.path().first(),Some(gs_model::patch::PathPart::Key(key)) if key.as_str().is_some_and(|key|crate::memory_metadata::ALL_FIELDS.contains(&key)))) {return Err("Invalid metadata journal path".into());}
                 self.document = crate::memory_metadata::apply(&self.document, &ops)?;
             }
             Some("push") => self.push(m)?,
@@ -2145,7 +2145,7 @@ mod durability_tests {
         // Observe the real background worker, without a barrier that would mask
         // a missing periodic flush. This is process/filesystem evidence only;
         // physical power-loss and F_FULLFSYNC verification require macOS.
-        let path = std::env::temp_dir().join(format!("pm-fsync-{}", crate::new_id("probe")));
+        let path = std::env::temp_dir().join(format!("gs-fsync-{}", crate::new_id("probe")));
         let file = File::create(&path).unwrap();
         let d = Durability::new(JournalConfig {
             flush_interval: Duration::from_secs(60),
@@ -2218,7 +2218,7 @@ mod durability_tests {
                 syncing: Mutex::new(()),
             })
         };
-        let dir = std::env::temp_dir().join(format!("pm-sync-each-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-sync-each-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let failing = target("Failing", File::from(OwnedFd::from(socket)));
         let stalled = target("Stalled", File::create(dir.join("s")).unwrap());
@@ -2348,7 +2348,7 @@ mod meta_line_tests {
 #[test]
 fn an_archived_predecessor_is_durable_where_it_went_before_it_leaves() {
     let root = std::env::temp_dir().join(format!(
-        "pm-archive-order-{}-{}",
+        "gs-archive-order-{}-{}",
         std::process::id(),
         crate::new_id("t")
     ));

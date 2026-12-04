@@ -28,22 +28,22 @@ HERE = Path(__file__).resolve().parent
 NATIVE = HERE.parent
 ROOT = NATIVE.parents[1]
 IDS = {
-    "cutover": "com.zellzoi.powermove",
-    "beta": "com.zellzoi.powermove.native-beta",
-    "dev": "com.powermove.native.dev",
-    # Powermove Preview: pre-release builds beside the shipping app, installed
+    "cutover": "io.goml.gostudio",
+    "beta": "io.goml.gostudio.native-beta",
+    "dev": "io.goml.gostudio.native.dev",
+    # goStudio Preview: pre-release builds beside the shipping app, installed
     # by hand. Its own name, id, profile and tinted icon; no URL scheme, no
-    # document types (projects keep opening in Powermove) and no Sparkle.
-    "preview": "com.powermove.native.preview",
+    # document types (projects keep opening in goStudio) and no Sparkle.
+    "preview": "io.goml.gostudio.native.preview",
 }
-PREVIEW_NAME = "Powermove Preview"
-PREVIEW_ICON = "PowermovePreview"
+PREVIEW_NAME = "goStudio Preview"
+PREVIEW_ICON = "GoStudioPreview"
 # The preview icon's background (light, dark): the same playhead on indigo.
 PREVIEW_FILLS = (
     ["extended-srgb:0.38039,0.35294,0.92157,1.00000", "extended-srgb:0.22745,0.19608,0.70588,1.00000"],
     ["extended-srgb:0.23529,0.20784,0.60784,1.00000", "extended-srgb:0.11765,0.09804,0.36078,1.00000"],
 )
-UTI = "com.zellzoi.powermove.project"
+UTI = "io.goml.gostudio.project"
 MACHO = {bytes.fromhex(m) for m in (
     "feedface", "cefaedfe", "feedfacf", "cffaedfe", "cafebabe", "bebafeca", "cafebabf", "bfbafeca"
 )}
@@ -101,12 +101,12 @@ def info(channel, version, build, sparkle_feed=None, sparkle_key=None, bundle_id
     if bool(sparkle_feed) != bool(sparkle_key):
         raise ValueError("Sparkle feed and public key must be provided together")
     if channel == "preview" and sparkle_feed:
-        raise ValueError("Powermove Preview is installed by hand and never takes Sparkle updates")
-    # A dev bundle may take a lane's own id (com.powermove.native.dev.<lane>).
-    if bundle_id and (channel != "dev" or not re.fullmatch(r"com\.powermove\.native\.dev(?:\.[A-Za-z0-9-]+)+", bundle_id)):
-        raise ValueError("only a dev bundle takes its own com.powermove.native.dev.<name> id")
+        raise ValueError("goStudio Preview is installed by hand and never takes Sparkle updates")
+    # A dev bundle may take a lane's own id (io.goml.gostudio.native.dev.<lane>).
+    if bundle_id and (channel != "dev" or not re.fullmatch(r"io\.goml\.gostudio\.native\.dev(?:\.[A-Za-z0-9-]+)+", bundle_id)):
+        raise ValueError("only a dev bundle takes its own io.goml.gostudio.native.dev.<name> id")
     value = {
-        "CFBundleName": "Powermove", "CFBundleDisplayName": "Powermove",
+        "CFBundleName": "goStudio", "CFBundleDisplayName": "goStudio",
         "CFBundleIdentifier": bundle_id or IDS[channel], "CFBundleExecutable": EXECUTABLE,
         "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version,
         "CFBundleVersion": build, "LSMinimumSystemVersion": "14.0",
@@ -116,7 +116,7 @@ def info(channel, version, build, sparkle_feed=None, sparkle_key=None, bundle_id
         "LSApplicationCategoryType": "public.app-category.graphics-design",
         "NSAccentColorName": "AccentColor", "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication", "CFBundleIconFile": "icon.icns",
-        "CFBundleIconName": "Powermove",
+        "CFBundleIconName": "goStudio",
     }
     if channel == "preview":
         value.update(CFBundleName=PREVIEW_NAME, CFBundleDisplayName=PREVIEW_NAME,
@@ -124,18 +124,18 @@ def info(channel, version, build, sparkle_feed=None, sparkle_key=None, bundle_id
         del value["CFBundleIconFile"]
     # Beta/dev remain isolated; only production takes the shipped associations.
     if channel == "cutover":
-        value["CFBundleURLTypes"] = [{"CFBundleURLName": "Powermove", "CFBundleURLSchemes": ["powermove"]}]
+        value["CFBundleURLTypes"] = [{"CFBundleURLName": "goStudio", "CFBundleURLSchemes": ["gostudio"]}]
         value["CFBundleDocumentTypes"] = [{
-            "CFBundleTypeName": "Powermove Project", "CFBundleTypeRole": "Editor",
-            "CFBundleTypeExtensions": ["pmv"], "LSItemContentTypes": [UTI],
-            "CFBundleTypeMIMETypes": ["application/vnd.powermove.project"],
+            "CFBundleTypeName": "goStudio Project", "CFBundleTypeRole": "Editor",
+            "CFBundleTypeExtensions": ["gsv"], "LSItemContentTypes": [UTI],
+            "CFBundleTypeMIMETypes": ["application/vnd.gostudio.project"],
             "CFBundleTypeIconFile": "document.icns", "LSTypeIsPackage": False,
         }]
         value["UTExportedTypeDeclarations"] = [{
             "UTTypeIdentifier": UTI, "UTTypeConformsTo": ["public.data"],
-            "UTTypeDescription": "Powermove Project", "UTTypeIconFile": "document.icns",
-            "UTTypeTagSpecification": {"public.filename-extension": ["pmv"],
-                                       "public.mime-type": "application/vnd.powermove.project"},
+            "UTTypeDescription": "goStudio Project", "UTTypeIconFile": "document.icns",
+            "UTTypeTagSpecification": {"public.filename-extension": ["gsv"],
+                                       "public.mime-type": "application/vnd.gostudio.project"},
         }]
     if sparkle_feed:
         # Sparkle checks once a day without asking first and, unless the person
@@ -178,14 +178,14 @@ def native_file(path):
 
 # The bundle's executable keeps V1's name. Squirrel.Mac (V1's updater) installs
 # the update as "<CFBundleExecutable>.app", so any other name would move a V1
-# user's /Applications/Powermove.app to a new path on the V2 update.
-EXECUTABLE = "Powermove"
-HELPERS = ("pm-store-helper", "pm-glsl-compiler")
-# pm-store-helper runs V8 inside its Seatbelt sandbox (store.sb allows
+# user's /Applications/goStudio.app to a new path on the V2 update.
+EXECUTABLE = "goStudio"
+HELPERS = ("gs-store-helper", "gs-glsl-compiler")
+# gs-store-helper runs V8 inside its Seatbelt sandbox (store.sb allows
 # dynamic-code-generation); under the hardened runtime V8 aborts with SIGTRAP
 # reserving its CodeRange unless this helper carries allow-jit.
 HELPER_ENTITLEMENTS = {
-    "pm-store-helper": HERE / "entitlements" / "store-helper.plist",
+    "gs-store-helper": HERE / "entitlements" / "store-helper.plist",
 }
 
 
@@ -233,15 +233,15 @@ def bundle(executable, destination, channel, version, build,
     # unless the compiler is given from another build.
     helpers = {helper: executable.with_name(helper) for helper in HELPERS}
     if glsl_compiler:
-        helpers["pm-glsl-compiler"] = Path(glsl_compiler)
+        helpers["gs-glsl-compiler"] = Path(glsl_compiler)
     for helper, source in helpers.items():
         if not source.is_file():
             raise ValueError(f"{helper} is missing at {source}")
         shutil.copy2(native_file(source), contents / "MacOS" / helper)
     # The media service resolves these beside the main executable. Their
     # build-tree rpath points at ../lib; distribution dylibs live in Frameworks.
-    ffmpeg_dir = Path(os.environ.get("PM_FFMPEG_DIR",
-        Path.home() / "Library/Caches/powermove-engine/ffmpeg/out"))
+    ffmpeg_dir = Path(os.environ.get("GS_FFMPEG_DIR",
+        Path.home() / "Library/Caches/gostudio-engine/ffmpeg/out"))
     for tool in ("ffmpeg", "ffprobe"):
         target = contents / "MacOS" / tool
         shutil.copy2(native_file(ffmpeg_dir / "bin" / tool), target)
@@ -256,7 +256,7 @@ def bundle(executable, destination, channel, version, build,
     libraries = sorted(p for p in (ffmpeg_dir / "lib").glob("lib*.dylib")
                        if re.fullmatch(r"lib\w+\.\d+\.dylib", p.name))
     if not libraries:
-        raise ValueError("FFmpeg libraries are missing from PM_FFMPEG_DIR/lib")
+        raise ValueError("FFmpeg libraries are missing from GS_FFMPEG_DIR/lib")
     for library in libraries:
         shutil.copyfile(library.resolve(strict=True), frameworks / library.name)
         (frameworks / library.name).chmod(0o755)
@@ -291,14 +291,14 @@ def bundle(executable, destination, channel, version, build,
     if channel != "preview":
         for name in ("icon.icns", "document.icns"):
             shutil.copy2(NATIVE / "bundle" / name, resources / name)
-    # Source catalog is owned by pm-design/Opus; never generate new colour values.
+    # Source catalog is owned by gs-design/Opus; never generate new colour values.
     shutil.copytree(NATIVE / "bundle" / "Assets.xcassets", resources / "Assets.xcassets")
     if compile_assets:
         command = ["xcrun", "actool", "--compile", resources, "--platform", "macosx",
                    "--minimum-deployment-target", "14.0", "--accent-color", "AccentColor",
                    "--output-partial-info-plist", resources / "asset-info.plist",
                    resources / "Assets.xcassets"]
-        icon_bundle = NATIVE / "bundle" / "Powermove.icon"
+        icon_bundle = NATIVE / "bundle" / "goStudio.icon"
         if channel == "preview":
             icon_bundle = preview_icon(icon_bundle, contents / f"{PREVIEW_ICON}.icon")
         if icon_bundle.is_dir():
@@ -312,7 +312,7 @@ def bundle(executable, destination, channel, version, build,
 
 
 def preview_icon(source, destination):
-    """Powermove Preview's icon: the app icon with its background tinted
+    """goStudio Preview's icon: the app icon with its background tinted
     indigo (the playhead and its trail stay), so the two apps never look alike."""
     shutil.copytree(source, destination)
     spec = json.loads((destination / "icon.json").read_text())
@@ -353,13 +353,13 @@ def nested_code(app):
 
 def sign(app, identity=None, *, adhoc_proof=False):
     macos()
-    identity = "-" if adhoc_proof else identity or os.environ.get("PM_CODESIGN_IDENTITY")
+    identity = "-" if adhoc_proof else identity or os.environ.get("GS_CODESIGN_IDENTITY")
     if not adhoc_proof and (not identity or identity.startswith("-")):
-        raise ValueError("set PM_CODESIGN_IDENTITY to a Developer ID identity in Keychain")
+        raise ValueError("set GS_CODESIGN_IDENTITY to a Developer ID identity in Keychain")
     app = Path(app).resolve(strict=True)
     if adhoc_proof:
         info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
-        if not re.fullmatch(r"com\.powermove\.(?:signature-proof|native\.dev)(?:\.[A-Za-z0-9-]+)*",
+        if not re.fullmatch(r"io\.goml\.gostudio\.(?:signature-proof|native\.dev)(?:\.[A-Za-z0-9-]+)*",
                             info.get("CFBundleIdentifier", "")):
             raise ValueError("ad-hoc proof signing is limited to proof and dev bundles")
     timestamp = "--timestamp=none" if adhoc_proof else "--timestamp"
@@ -390,7 +390,7 @@ def sign(app, identity=None, *, adhoc_proof=False):
 
 
 def verify_helpers(app):
-    """Verify bundled helper entitlements and that pm-store-helper boots V8
+    """Verify bundled helper entitlements and that gs-store-helper boots V8
     into macOS Seatbelt confinement under its signed runtime."""
     macos()
     app = Path(app).resolve(strict=True)
@@ -406,7 +406,7 @@ def verify_helpers(app):
         actual = plistlib.loads(output) if b"<?xml" in output else {}
         if actual != expected:
             raise ValueError(f"{name} entitlements mismatch: expected {expected}, got {actual}")
-    store_helper = app / "Contents/MacOS/pm-store-helper"
+    store_helper = app / "Contents/MacOS/gs-store-helper"
     init = json.dumps({
         "v": 1, "kind": "init", "cluster": "release-verify", "scope": "release-verify",
         "limits": {
@@ -419,13 +419,13 @@ def verify_helpers(app):
     frame = struct.pack("<I", len(init)) + init
     result = subprocess.run([str(store_helper)], input=frame, capture_output=True, timeout=15)
     if len(result.stdout) < 4:
-        raise ValueError(f"pm-store-helper failed to start (rc={result.returncode})")
+        raise ValueError(f"gs-store-helper failed to start (rc={result.returncode})")
     length = struct.unpack("<I", result.stdout[:4])[0]
     if len(result.stdout) < 4 + length:
-        raise ValueError("pm-store-helper returned a truncated ready frame")
+        raise ValueError("gs-store-helper returned a truncated ready frame")
     reply = json.loads(result.stdout[4:4 + length].decode("utf-8"))
     if reply.get("kind") != "ready" or reply.get("confinement", {}).get("seatbelt") is not True:
-        raise ValueError(f"pm-store-helper did not establish seatbelt confinement: {reply}")
+        raise ValueError(f"gs-store-helper did not establish seatbelt confinement: {reply}")
 
 
 CREATE_DMG = "create-dmg@8.1.0"
@@ -434,7 +434,7 @@ CREATE_DMG = "create-dmg@8.1.0"
 def dmg(app, destination):
     """The download DMG: create-dmg's window (the app beside an Applications
     link, the app icon on the disk), then signed with the Developer ID when
-    PM_CODESIGN_IDENTITY is set (Gatekeeper rejects an unsigned DMG, even
+    GS_CODESIGN_IDENTITY is set (Gatekeeper rejects an unsigned DMG, even
     notarized). create-dmg never signs; GraphicsMagick draws the disk icon."""
     macos()
     app = Path(app).resolve(strict=True)
@@ -448,12 +448,12 @@ def dmg(app, destination):
     staging = new_destination(destination.with_suffix(".dmg-staging"))
     staging.mkdir()
     run(["npx", "--yes", CREATE_DMG, "--no-code-sign", "--no-version-in-filename",
-         "--dmg-title", "Powermove", app, staging])
-    made = staging / "Powermove.dmg"
+         "--dmg-title", "goStudio", app, staging])
+    made = staging / "goStudio.dmg"
     if not made.is_file():
-        raise ValueError("create-dmg wrote no Powermove.dmg")
+        raise ValueError("create-dmg wrote no goStudio.dmg")
     made.rename(destination)
-    identity = os.environ.get("PM_CODESIGN_IDENTITY")
+    identity = os.environ.get("GS_CODESIGN_IDENTITY")
     if identity:
         run(["codesign", "--force", "--timestamp", "--sign", identity, destination])
     return destination
@@ -476,18 +476,18 @@ def notarize(artifact, profile=None):
     artifact = Path(artifact).resolve(strict=True)
     if artifact.suffix not in (".dmg", ".app"):
         raise ValueError("notarize/staple a local app or DMG")
-    # CI: an App Store Connect API key file (PM_NOTARY_KEY, _KEY_ID, _ISSUER).
+    # CI: an App Store Connect API key file (GS_NOTARY_KEY, _KEY_ID, _ISSUER).
     # A local operator: an existing notarytool Keychain profile.
-    api = [os.environ.get(name) for name in ("PM_NOTARY_KEY", "PM_NOTARY_KEY_ID", "PM_NOTARY_ISSUER")]
-    profile = profile or os.environ.get("PM_NOTARY_KEYCHAIN_PROFILE")
+    api = [os.environ.get(name) for name in ("GS_NOTARY_KEY", "GS_NOTARY_KEY_ID", "GS_NOTARY_ISSUER")]
+    profile = profile or os.environ.get("GS_NOTARY_KEYCHAIN_PROFILE")
     if all(api) and not profile:
         if not Path(api[0]).is_file():
-            raise ValueError("PM_NOTARY_KEY must name the API key file")
+            raise ValueError("GS_NOTARY_KEY must name the API key file")
         credentials = ["--key", api[0], "--key-id", api[1], "--issuer", api[2]]
     elif profile and not profile.startswith("-"):
         credentials = ["--keychain-profile", profile]
     else:
-        raise ValueError("set PM_NOTARY_KEY/_KEY_ID/_ISSUER or PM_NOTARY_KEYCHAIN_PROFILE")
+        raise ValueError("set GS_NOTARY_KEY/_KEY_ID/_ISSUER or GS_NOTARY_KEYCHAIN_PROFILE")
     submission = artifact
     if artifact.suffix == ".app":
         submission = transition_zip(artifact, artifact.with_suffix(".notary.zip"))
@@ -518,7 +518,7 @@ V1_REQUIREMENT = HERE / "v1-designated-requirement.txt"
 # electron-updater compares minimumSystemVersion with os.release(), the Darwin
 # kernel version, not the macOS version: macOS 14 is Darwin 23.
 DARWIN = {"14.0": "23.0.0"}
-ZIP_NAME = "Powermove-{version}-mac-arm64.zip"
+ZIP_NAME = "goStudio-{version}-mac-arm64.zip"
 
 
 def v1_requirement():
@@ -548,7 +548,7 @@ def continuity(app, run=run):
 
 def openssl():
     """OpenSSL 3 or later (Ed25519 raw verification); macOS's LibreSSL lacks it."""
-    for candidate in (os.environ.get("PM_OPENSSL"), "/opt/homebrew/opt/openssl@3/bin/openssl", "openssl"):
+    for candidate in (os.environ.get("GS_OPENSSL"), "/opt/homebrew/opt/openssl@3/bin/openssl", "openssl"):
         if candidate and shutil.which(candidate):
             version = subprocess.run([candidate, "version"], capture_output=True, text=True).stdout
             if re.match(r"OpenSSL (?:[3-9]|\d\d)\.", version):
@@ -611,9 +611,9 @@ def feeds(archive, destination, version, build, tag, repo, sign_update, key_file
     appcast = f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Powermove</title>
+    <title>goStudio</title>
     <item>
-      <title>Powermove {escape(version)}</title>
+      <title>goStudio {escape(version)}</title>
       <pubDate>{format_datetime(date)}</pubDate>
       <sparkle:version>{escape(build)}</sparkle:version>
       <sparkle:shortVersionString>{escape(version)}</sparkle:shortVersionString>
@@ -667,7 +667,7 @@ def symbols(executable, destination, version, build, run=run, line_tables=True):
     run(["posthog-cli"] + (["--dry-run"] if dry else []) + [
         "dsym", "upload", "--directory", destination,
         "--main-dsym", executable.name + ".dSYM",
-        "--release-name", "powermove", "--release-version", version, "--build", build,
+        "--release-name", "gostudio", "--release-version", version, "--build", build,
         "--skip-on-conflict"])
 
 
@@ -694,7 +694,7 @@ def main():
     create.add_argument("--claude-runtime", type=Path, help="The pinned native claude binary")
     create.add_argument("--codex-vendor", type=Path, help="The pinned vendor/<triple> tree")
     create.add_argument("--transcribe-runtime", type=Path, help="transcribe.cpp contract.json + dylibs")
-    create.add_argument("--bundle-id", help="dev bundles only: com.powermove.native.dev.<name>")
+    create.add_argument("--bundle-id", help="dev bundles only: io.goml.gostudio.native.dev.<name>")
     create.add_argument("--layout-only", action="store_true", help="Linux proof only; output cannot be distribution-signed")
     symbol_set = commands.add_parser("symbols")
     symbol_set.add_argument("--executable", required=True, type=Path)

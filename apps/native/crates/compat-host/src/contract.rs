@@ -145,7 +145,7 @@ pub enum HostEvent {
     /// `MacDomHost::add_fonts`.
     FontsLoaded(Vec<String>),
 }
-/// Narrow boundary for pm-remote-dom. Invoke only on the AppKit main thread.
+/// Narrow boundary for gs-remote-dom. Invoke only on the AppKit main thread.
 /// A successful send is admission, not a DOM-paint acknowledgement. The bridge
 /// owns node identity, snapshots, replay, event semantics and paint acknowledgements.
 pub trait DomPanelHost {

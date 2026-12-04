@@ -1,4 +1,4 @@
-use pm_remote_dom::{protocol::*, *};
+use gs_remote_dom::{protocol::*, *};
 use std::collections::BTreeMap;
 
 #[derive(Default)]

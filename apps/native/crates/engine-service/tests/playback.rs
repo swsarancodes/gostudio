@@ -1,7 +1,7 @@
 //! The viewer's playback path: what a frame asks of the renderer, and what the
 //! worker does when a layer, a decode or a deadline fails.
-use pm_engine_service::*;
-use pm_protocol::{
+use gs_engine_service::*;
+use gs_protocol::{
     clock::{SeekMode, TransportCommand as C},
     common::{PlaybackRate, TICKS_PER_SECOND, Ticks},
 };
@@ -17,18 +17,18 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 fn snapshot(project: &str) -> Snapshot {
-    let value = pm_model::json::parse(project).unwrap();
+    let value = gs_model::json::parse(project).unwrap();
     #[cfg(feature = "kernel")]
     {
-        pm_kernel::document::DocumentStore::new_untitled(value).snapshot()
+        gs_kernel::document::DocumentStore::new_untitled(value).snapshot()
     }
     #[cfg(not(feature = "kernel"))]
     {
         Snapshot {
             doc_id: 7,
             revision: 1,
-            document: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(value)),
+            document: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(value)),
                 1,
             )),
         }
@@ -84,7 +84,7 @@ fn config(s: Snapshot, media: MediaCatalog, output: Output) -> ViewerConfig {
         media,
         output,
         layer: None,
-        rate: pm_time::Rate::FPS_30,
+        rate: gs_time::Rate::FPS_30,
         end: Some(3 * TICKS_PER_SECOND),
         audio: false,
     }
@@ -99,7 +99,7 @@ fn output(width: u32, height: u32) -> Output {
     }
 }
 fn service(label: &str) -> EngineService {
-    EngineService::start(pm_gpu::Gpu::new(label).unwrap()).unwrap()
+    EngineService::start(gs_gpu::Gpu::new(label).unwrap()).unwrap()
 }
 fn wait(v: &Viewer, why: &str, done: impl Fn(&ViewerStatus) -> bool) -> ViewerStatus {
     let start = Instant::now();
@@ -140,8 +140,8 @@ fn red(p: [f64; 3]) -> bool {
 
 #[test]
 fn an_offline_clip_draws_its_card_and_leaves_the_rest_of_the_frame_on_screen() {
-    pm_perf::count_globally(true);
-    let counted = pm_perf::snapshot_global();
+    gs_perf::count_globally(true);
+    let counted = gs_perf::snapshot_global();
     let s = project("gone");
     let service = service("isolation");
     let v = service
@@ -167,12 +167,12 @@ fn an_offline_clip_draws_its_card_and_leaves_the_rest_of_the_frame_on_screen() {
     );
     // The card is painted on the GPU: the CPU fallback (seconds per frame in
     // a debug build) is never taken for it.
-    let drawn = pm_perf::snapshot_global().since(&counted);
+    let drawn = gs_perf::snapshot_global().since(&counted);
     assert!(
-        drawn.get(pm_perf::Counter::VectorCacheMisses) > 0,
+        drawn.get(gs_perf::Counter::VectorCacheMisses) > 0,
         "the card was resolved"
     );
-    assert_eq!(drawn.get(pm_perf::Counter::SvgFallbackFeature), 0);
+    assert_eq!(drawn.get(gs_perf::Counter::SvgFallbackFeature), 0);
 }
 
 #[test]
@@ -369,7 +369,7 @@ fn media_modes_choose_proxies_and_originals_per_clip() {
     let service = service("media-modes");
     let v = service.viewer(config(s, media, output(320, 180))).unwrap();
     let (frames, scope) = async_channel::bounded(1);
-    v.scopes(Some((pm_render::scopes::ScopeConfig::PANEL, frames)))
+    v.scopes(Some((gs_render::scopes::ScopeConfig::PANEL, frames)))
         .unwrap();
     let settled = |v: &Viewer, why: &str| {
         let stamp = v.stamp().unwrap();
@@ -379,7 +379,7 @@ fn media_modes_choose_proxies_and_originals_per_clip() {
     };
     // The next reading of a paused picture at the composition's size (the
     // refinement the viewer settles on) that `accept`s.
-    let reading = |why: &str, accept: &dyn Fn(&pm_render::scopes::ScopeFrame) -> bool| {
+    let reading = |why: &str, accept: &dyn Fn(&gs_render::scopes::ScopeFrame) -> bool| {
         let start = Instant::now();
         loop {
             if let Ok(frame) = scope.try_recv() {
@@ -536,14 +536,14 @@ fn extension_effects_from_the_resource_snapshot_render_natively() {
             && missing.error.is_none(),
         "an uninstalled effect is bypassed and reported: {missing:?}"
     );
-    let mut invert = pm_render::all_builtin_definitions()
+    let mut invert = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     invert.id = "ext.invert".into();
-    invert.origin = pm_protocol::definitions::DefinitionOrigin::Local;
-    v.resources(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+    invert.origin = gs_protocol::definitions::DefinitionOrigin::Local;
+    v.resources(Arc::new(gs_engine_service::resources::ResourceSnapshot {
         generation: 1,
         definitions: vec![invert],
         ..Default::default()
@@ -583,7 +583,7 @@ fn an_effect_still_loading_is_waited_for_never_bypassed() {
         .viewer(config(tinted, MediaCatalog::default(), output(320, 180)))
         .unwrap();
     let snapshot = |generation, definitions, pending| {
-        Arc::new(pm_engine_service::resources::ResourceSnapshot {
+        Arc::new(gs_engine_service::resources::ResourceSnapshot {
             generation,
             definitions,
             pending,
@@ -617,13 +617,13 @@ fn an_effect_still_loading_is_waited_for_never_bypassed() {
         Some("Still waiting: Acme Effects is loading (ext.invert)")
     );
     assert!(named.frame.is_none() && named.missing_effects.is_empty());
-    let mut invert = pm_render::all_builtin_definitions()
+    let mut invert = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     invert.id = "ext.invert".into();
-    invert.origin = pm_protocol::definitions::DefinitionOrigin::Local;
+    invert.origin = gs_protocol::definitions::DefinitionOrigin::Local;
     // Registered while others still load: drawn with it at once, and the
     // line about waiting for it goes with the wait, not when a frame lands.
     v.resources(snapshot(2, vec![invert], true)).unwrap();
@@ -672,12 +672,12 @@ fn the_viewer_names_the_installed_extension_that_provides_nothing_now() {
     let v = service
         .viewer(config(tinted, MediaCatalog::default(), output(320, 180)))
         .unwrap();
-    v.resources(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+    v.resources(Arc::new(gs_engine_service::resources::ResourceSnapshot {
         generation: 1,
-        unavailable: vec![pm_engine_service::resources::Unavailable {
+        unavailable: vec![gs_engine_service::resources::Unavailable {
             id: "ext".into(),
             name: "Acme Effects".into(),
-            why: "is off until Powermove restarts".into(),
+            why: "is off until goStudio restarts".into(),
             provides: vec![],
         }],
         ..Default::default()
@@ -688,7 +688,7 @@ fn the_viewer_names_the_installed_extension_that_provides_nothing_now() {
     });
     assert_eq!(
         drawn.notice().as_deref(),
-        Some("Acme Effects is off until Powermove restarts: ext.invert is bypassed on 1 layer")
+        Some("Acme Effects is off until goStudio restarts: ext.invert is bypassed on 1 layer")
     );
 }
 
@@ -710,7 +710,7 @@ fn a_frame_waiting_for_an_effect_draws_the_moment_it_registers() {
         .viewer(config(tinted, MediaCatalog::default(), output(320, 180)))
         .unwrap();
     let snapshot = |generation, definitions| {
-        Arc::new(pm_engine_service::resources::ResourceSnapshot {
+        Arc::new(gs_engine_service::resources::ResourceSnapshot {
             generation,
             definitions,
             pending: true,
@@ -722,13 +722,13 @@ fn a_frame_waiting_for_an_effect_draws_the_moment_it_registers() {
     // The wait line appears on a refusal some seconds in: its retries are a
     // second apart by now, and one has just been made.
     wait(&v, "the wait named", |s| s.error.is_some());
-    let mut invert = pm_render::all_builtin_definitions()
+    let mut invert = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     invert.id = "ext.invert".into();
-    invert.origin = pm_protocol::definitions::DefinitionOrigin::Local;
+    invert.origin = gs_protocol::definitions::DefinitionOrigin::Local;
     let registered = Instant::now();
     v.resources(snapshot(2, vec![invert])).unwrap();
     wait(&v, "the effect registered", |s| {
@@ -758,9 +758,9 @@ fn every_viewer_of_a_window_follows_its_extensions_as_they_load_and_reload() {
         ))
     };
     let service = service("window-feed");
-    let feed = pm_engine_service::resources::ResourceFeed::default();
+    let feed = gs_engine_service::resources::ResourceFeed::default();
     let publish = |generation, definitions, pending| {
-        feed.publish(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+        feed.publish(Arc::new(gs_engine_service::resources::ResourceSnapshot {
             generation,
             definitions,
             pending,
@@ -793,13 +793,13 @@ fn every_viewer_of_a_window_follows_its_extensions_as_they_load_and_reload() {
         }
         std::thread::sleep(Duration::from_millis(5));
     }
-    let mut invert = pm_render::all_builtin_definitions()
+    let mut invert = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     invert.id = "ext.invert".into();
-    invert.origin = pm_protocol::definitions::DefinitionOrigin::Local;
+    invert.origin = gs_protocol::definitions::DefinitionOrigin::Local;
     let centre = |v: &Viewer, why: &str| {
         v.capture_next().unwrap();
         let stamp = v.stamp().unwrap();
@@ -872,8 +872,8 @@ fn a_viewer_opened_while_extensions_load_never_draws_without_them() {
         )
     ));
     let service = service("fed-placement");
-    let feed = pm_engine_service::resources::ResourceFeed::new(Arc::new(
-        pm_engine_service::resources::ResourceSnapshot {
+    let feed = gs_engine_service::resources::ResourceFeed::new(Arc::new(
+        gs_engine_service::resources::ResourceSnapshot {
             generation: 1,
             pending: true,
             ..Default::default()
@@ -910,7 +910,7 @@ fn who_is_still_loading_changes_no_frame_or_render_identity() {
         .viewer(config(plain, MediaCatalog::default(), output(320, 180)))
         .unwrap();
     let loading = |generation, names: &[&str]| {
-        Arc::new(pm_engine_service::resources::ResourceSnapshot {
+        Arc::new(gs_engine_service::resources::ResourceSnapshot {
             generation,
             pending: true,
             loading: names
@@ -945,7 +945,7 @@ fn who_is_still_loading_changes_no_frame_or_render_identity() {
         "names alone drew a frame"
     );
     // The load ending is a change of pins: frames that waited may draw now.
-    v.resources(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+    v.resources(Arc::new(gs_engine_service::resources::ResourceSnapshot {
         generation: 4,
         ..Default::default()
     }))
@@ -954,7 +954,7 @@ fn who_is_still_loading_changes_no_frame_or_render_identity() {
 }
 
 /// A project saved by the shipped app at current main
-/// (`pm-kernel/tests/fixtures/main-current`) draws in the viewer: no error and
+/// (`gs-kernel/tests/fixtures/main-current`) draws in the viewer: no error and
 /// no hang, frames at several times, and what this build can't draw yet is
 /// bypassed and named (an effect type nothing provides, and a revision newer
 /// than this build), never dropped from the document.
@@ -962,11 +962,11 @@ fn who_is_still_loading_changes_no_frame_or_render_identity() {
 #[test]
 fn a_current_main_project_draws_and_names_what_this_build_bypasses() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../kernel/tests/fixtures/main-current/current.pmv");
-    let opened = pm_kernel::open_project(&path, Default::default()).unwrap();
-    let store = pm_kernel::DocumentStore::open(opened);
+        .join("../kernel/tests/fixtures/main-current/current.gsv");
+    let opened = gs_kernel::open_project(&path, Default::default()).unwrap();
+    let store = gs_kernel::DocumentStore::open(opened);
     let before =
-        pm_model::json::to_canonical_string(&store.snapshot().document.root().unwrap().to_value());
+        gs_model::json::to_canonical_string(&store.snapshot().document.root().unwrap().to_value());
     let service = service("main-current");
     let v = service
         .viewer(config(
@@ -1007,7 +1007,7 @@ fn a_current_main_project_draws_and_names_what_this_build_bypasses() {
         assert!(status.notice().is_some());
     }
     assert_eq!(
-        pm_model::json::to_canonical_string(&store.snapshot().document.root().unwrap().to_value()),
+        gs_model::json::to_canonical_string(&store.snapshot().document.root().unwrap().to_value()),
         before,
         "drawing never rewrites the document"
     );
@@ -1043,7 +1043,7 @@ fn looping_still(service: &EngineService, still: &std::path::Path) -> Viewer {
     ));
     let mut media = MediaCatalog::default();
     media.originals.insert("pic".into(), still.to_path_buf());
-    let range = pm_protocol::common::TickRange {
+    let range = gs_protocol::common::TickRange {
         start: Ticks::ZERO,
         end: Ticks::new(TICKS_PER_SECOND / 5).unwrap(),
     };
@@ -1098,7 +1098,7 @@ fn a_looping_frame_follows(save: impl Fn(&std::path::Path)) {
     let service = service("live-media");
     let v = looping_still(&service, &still);
     let (frames, inbox) = async_channel::bounded(1);
-    v.scopes(Some((pm_render::scopes::ScopeConfig::PANEL, frames)))
+    v.scopes(Some((gs_render::scopes::ScopeConfig::PANEL, frames)))
         .unwrap();
     // The scope's reading of a frame presented from now on.
     let shown = |inbox: &async_channel::Receiver<ScopeResult>| {
@@ -1144,7 +1144,7 @@ fn a_looping_frame_follows(save: impl Fn(&std::path::Path)) {
     let fresh = looping_still(&fresh_service, &still);
     let (frames, fresh_inbox) = async_channel::bounded(1);
     fresh
-        .scopes(Some((pm_render::scopes::ScopeConfig::PANEL, frames)))
+        .scopes(Some((gs_render::scopes::ScopeConfig::PANEL, frames)))
         .unwrap();
     assert_eq!(now, shown(&fresh_inbox));
     assert_eq!(v.status().error, None);

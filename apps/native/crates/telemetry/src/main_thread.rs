@@ -1,6 +1,6 @@
 //! The main thread's heartbeat and a one-shot stack sample of it, shared by
 //! the hang watchdog (telemetry) and the stall sampler of the diagnostics
-//! trace (`PM_NATIVE_MAIN_TRACE`). A beat is one relaxed atomic store; a
+//! trace (`GS_NATIVE_MAIN_TRACE`). A beat is one relaxed atomic store; a
 //! sample suspends the main thread for one frame-pointer walk (no allocation
 //! while it is suspended).
 use std::sync::OnceLock;
@@ -56,7 +56,7 @@ pub fn install() {
     QUEUE_BEAT.store(now_ms(), Ordering::Relaxed);
     #[cfg(target_os = "macos")]
     let _ = std::thread::Builder::new()
-        .name("pm-main-queue-beat".into())
+        .name("gs-main-queue-beat".into())
         .spawn(post_queue_beats);
 }
 

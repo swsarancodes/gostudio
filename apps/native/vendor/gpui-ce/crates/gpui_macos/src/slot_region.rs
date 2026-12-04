@@ -1,4 +1,4 @@
-//! Powermove P-SLOT-REGION: one clipping container per scrolling region that
+//! goStudio P-SLOT-REGION: one clipping container per scrolling region that
 //! holds hosted views (`gpui::slot_region`). A region's slots are children
 //! of its container's content view, placed in the region's content
 //! coordinates; a scroll moves only the content view's origin, in the same

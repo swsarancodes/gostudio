@@ -3,10 +3,10 @@
 use crate::mcp::Tools;
 use crate::raster_overrides::OverrideWindows;
 use anyhow::{Context, Result as AnyResult};
-use pm_engine_service::jobs::{ExportHandle, ExportRequest, JobSession};
-use pm_kernel::media_archive::Archive;
-use pm_kernel::{KernelHandle, Published};
-use pm_mcp::{
+use gs_engine_service::jobs::{ExportHandle, ExportRequest, JobSession};
+use gs_kernel::media_archive::Archive;
+use gs_kernel::{KernelHandle, Published};
+use gs_mcp::{
     CaptureRequest, EngineHook, Error, Result,
     export_jobs::Progress,
     media::{MediaRegistry, MediaState},
@@ -20,8 +20,8 @@ use pm_mcp::{
     },
     transport::ToolConnection,
 };
-use pm_model::json::to_canonical_string;
-use pm_protocol::{
+use gs_model::json::to_canonical_string;
+use gs_protocol::{
     color::{OutputColor, Precision},
     common::{FrameRate, SessionId, Size, TickRange, Ticks},
     priority::{AlphaOutput, ExportFormat, ExportSettings, JobSpec, JobState, QualityTier},
@@ -34,7 +34,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-type Resources = Arc<pm_engine_service::resources::ResourceSnapshot>;
+type Resources = Arc<gs_engine_service::resources::ResourceSnapshot>;
 /// Each open document's extension definitions (its window's), for the
 /// captures and exports agents start; a request copies them when it starts.
 static RESOURCES: Mutex<Option<HashMap<u64, Resources>>> = Mutex::new(None);
@@ -177,14 +177,14 @@ fn resources_of(
 /// saying the effect is still loading instead of showing the frame without it.
 fn bypasses_missing(
     look: bool,
-    resources: &pm_engine_service::resources::ResourceSnapshot,
+    resources: &gs_engine_service::resources::ResourceSnapshot,
 ) -> bool {
     look && !resources.pending
 }
 /// Install the production engine hosts. Call on a worker before serving.
 pub fn connect_engine(
     tools: &Tools,
-    activity: pm_engine_service::jobs::Activity,
+    activity: gs_engine_service::jobs::Activity,
     overrides: OverrideWindows,
 ) -> AnyResult<Arc<EngineJobs>> {
     connect_engine_with_executable(tools, activity, overrides, std::env::current_exe()?)
@@ -193,7 +193,7 @@ pub fn connect_engine(
 /// Shared service wiring for the app and an isolated engine-worker fixture.
 pub(crate) fn connect_engine_with_executable(
     tools: &Tools,
-    activity: pm_engine_service::jobs::Activity,
+    activity: gs_engine_service::jobs::Activity,
     overrides: OverrideWindows,
     executable: PathBuf,
 ) -> AnyResult<Arc<EngineJobs>> {
@@ -217,7 +217,7 @@ pub(crate) fn connect_engine_with_executable(
     automation.engine = Some(jobs.clone());
     let extensions = crate::extension_authoring::AppExtensions::new(tools.host.profile.clone());
     // Before any window scans: finish or undo a promotion a crash interrupted.
-    if let Err(error) = pm_mcp::extensions::recover_all(&extensions) {
+    if let Err(error) = gs_mcp::extensions::recover_all(&extensions) {
         eprintln!("Extension change recovery failed: {error}");
     }
     // Then every extension's history: first versions, then the person's saves.
@@ -229,14 +229,14 @@ pub(crate) fn connect_engine_with_executable(
 /// The Store's public read routes over the system HTTP stack, for
 /// `store_search`, `store_extension` and `store_source` (runs on MCP workers).
 struct StoreHttp;
-impl pm_mcp::store::StoreRead for StoreHttp {
-    fn get(&self, request: pm_mcp::store::Request) -> Result<pm_mcp::store::Response> {
+impl gs_mcp::store::StoreRead for StoreHttp {
+    fn get(&self, request: gs_mcp::store::Request) -> Result<gs_mcp::store::Response> {
         let failed = |message: &str| Error {
             code: "store_error".into(),
             message: message.into(),
             backing: Some("native Store transport".into()),
         };
-        let origin = url::Url::parse(pm_compat_runner::store_install::origin())
+        let origin = url::Url::parse(gs_compat_runner::store_install::origin())
             .map_err(|_| Error::invalid("Invalid Store origin"))?;
         let mut url = origin
             .join(&request.path)
@@ -244,7 +244,7 @@ impl pm_mcp::store::StoreRead for StoreHttp {
         if !request.path.starts_with("/v1/store/")
             || request.path.contains(['?', '#'])
             || url.origin() != origin.origin()
-            || request.max_bytes > pm_mcp::store::JSON_LIMIT
+            || request.max_bytes > gs_mcp::store::JSON_LIMIT
         {
             return Err(Error::invalid("Invalid native Store read request"));
         }
@@ -253,26 +253,26 @@ impl pm_mcp::store::StoreRead for StoreHttp {
         }
         // Never leaves the Store's origin, even by redirect. Transport errors
         // can carry hosts and system detail: none crosses MCP.
-        let response = pm_compat_runner::net::get_within(
-            pm_compat_runner::store_install::origin(),
+        let response = gs_compat_runner::net::get_within(
+            gs_compat_runner::store_install::origin(),
             url.as_str(),
             request.max_bytes,
             30,
         )
         .map_err(|e| match e {
-            pm_runtime_v8::Error::Host(m) if m.contains("sent elsewhere") => {
+            gs_runtime_v8::Error::Host(m) if m.contains("sent elsewhere") => {
                 failed("The Store redirected the read to another origin")
             }
             _ => failed("The Store didn't answer. Check the connection and try again."),
         })?;
-        Ok(pm_mcp::store::Response {
+        Ok(gs_mcp::store::Response {
             status: response.status,
             body: response.body,
         })
     }
 }
 struct HeadlessRuntime {
-    actor: pm_kernel::KernelActor,
+    actor: gs_kernel::KernelActor,
     tools: Tools,
     connection: crate::mcp::Connection,
 }
@@ -293,20 +293,20 @@ impl HeadlessRuntime {
 
 enum HeadlessMode {
     Idle,
-    Proxy(pm_mcp::transport::Bridge),
+    Proxy(gs_mcp::transport::Bridge),
     Headless(HeadlessRuntime),
     HandedOff,
 }
 
 struct HeadlessHandoff {
     mode: Arc<Mutex<HeadlessMode>>,
-    export_jobs: Arc<pm_mcp::export_jobs::ExportJobs>,
+    export_jobs: Arc<gs_mcp::export_jobs::ExportJobs>,
 }
-impl pm_mcp::transport::HandoffHandler for HeadlessHandoff {
+impl gs_mcp::transport::HandoffHandler for HeadlessHandoff {
     fn check(&self) -> Result<()> {
         if self.export_jobs.has_running() {
             return Err(Error::invalid(
-                "Powermove MCP is finishing a background export; try again once it completes.",
+                "goStudio MCP is finishing a background export; try again once it completes.",
             ));
         }
         Ok(())
@@ -327,7 +327,7 @@ impl pm_mcp::transport::HandoffHandler for HeadlessHandoff {
 fn wait_for_running_host(profile: &Path, timeout: Duration) -> Result<bool> {
     let deadline = Instant::now() + timeout;
     loop {
-        if pm_mcp::transport::has_running_host(profile)? {
+        if gs_mcp::transport::has_running_host(profile)? {
             return Ok(true);
         }
         if Instant::now() >= deadline {
@@ -341,11 +341,11 @@ struct AdaptiveSession {
     profile: PathBuf,
     exports: PathBuf,
     agent_run: Option<String>,
-    fonts: pm_render::text::host::RenderFonts,
+    fonts: gs_render::text::host::RenderFonts,
     mode: Arc<Mutex<HeadlessMode>>,
     /// Kept on the stdio thread (never dropped inside a LoopbackServer handoff
     /// thread) so `LoopbackServer::shutdown()` can join cleanly on EOF.
-    owned_servers: Vec<pm_mcp::transport::LoopbackServer>,
+    owned_servers: Vec<gs_mcp::transport::LoopbackServer>,
 }
 
 impl AdaptiveSession {
@@ -353,7 +353,7 @@ impl AdaptiveSession {
         profile: PathBuf,
         exports: PathBuf,
         agent_run: Option<String>,
-        fonts: pm_render::text::host::RenderFonts,
+        fonts: gs_render::text::host::RenderFonts,
     ) -> Self {
         Self {
             profile,
@@ -368,8 +368,8 @@ impl AdaptiveSession {
     fn start_headless(
         &self,
         launch: Option<PathBuf>,
-    ) -> anyhow::Result<(HeadlessRuntime, pm_mcp::transport::LoopbackServer)> {
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig {
+    ) -> anyhow::Result<(HeadlessRuntime, gs_mcp::transport::LoopbackServer)> {
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig {
             journal_root: Some(self.profile.join("journals")),
             backup_root: Some(self.profile.join("backups")),
             write_coordinator: Some(crate::file_coordination::system()),
@@ -377,13 +377,13 @@ impl AdaptiveSession {
             text: Some(crate::text_host::text_host(&self.fonts)),
             ..Default::default()
         });
-        let init = (|| -> anyhow::Result<(Tools, pm_mcp::transport::LoopbackServer)> {
+        let init = (|| -> anyhow::Result<(Tools, gs_mcp::transport::LoopbackServer)> {
             let host = crate::mcp::Host::new(actor.handle(), self.profile.clone());
             crate::mcp::attach(&host.kernel, &self.profile)?;
             if let Some(path) = launch {
                 host.open(
                     crate::session::stable_id(&path),
-                    pm_kernel::session::SessionSource::File(path),
+                    gs_kernel::session::SessionSource::File(path),
                 )?;
             }
             let tools = Tools::new(host, self.exports.clone());
@@ -408,7 +408,7 @@ impl AdaptiveSession {
                 mode: self.mode.clone(),
                 export_jobs,
             };
-            let server = pm_mcp::transport::LoopbackServer::start_headless_with(
+            let server = gs_mcp::transport::LoopbackServer::start_headless_with(
                 &self.profile,
                 move || shared.connect(),
                 handoff,
@@ -419,7 +419,7 @@ impl AdaptiveSession {
             Ok((tools, server)) => {
                 let mut connection = tools.connect();
                 if let Some(run) = self.agent_run.as_deref() {
-                    pm_mcp::transport::ToolConnection::bind_agent_run(&mut connection, run);
+                    gs_mcp::transport::ToolConnection::bind_agent_run(&mut connection, run);
                 }
                 Ok((
                     HeadlessRuntime {
@@ -433,7 +433,7 @@ impl AdaptiveSession {
             Err(error) => {
                 let _ = actor
                     .handle()
-                    .shell(pm_kernel::session::ShellCall::ReleaseLibrary)
+                    .shell(gs_kernel::session::ShellCall::ReleaseLibrary)
                     .wait();
                 actor.shutdown();
                 Err(error)
@@ -453,7 +453,7 @@ impl AdaptiveSession {
             HeadlessMode::Headless(_) => return Ok(()),
             HeadlessMode::Proxy(bridge) => {
                 if bridge.is_connected()
-                    || pm_mcp::transport::has_running_host(&self.profile)?
+                    || gs_mcp::transport::has_running_host(&self.profile)?
                 {
                     return Ok(());
                 }
@@ -465,8 +465,8 @@ impl AdaptiveSession {
             }
             HeadlessMode::Idle => {}
         }
-        if pm_mcp::transport::has_running_host(&self.profile)? {
-            let bridge = pm_mcp::transport::Bridge::open(&self.profile, self.agent_run.clone())?;
+        if gs_mcp::transport::has_running_host(&self.profile)? {
+            let bridge = gs_mcp::transport::Bridge::open(&self.profile, self.agent_run.clone())?;
             *mode = HeadlessMode::Proxy(bridge);
             return Ok(());
         }
@@ -479,7 +479,7 @@ impl AdaptiveSession {
             Err(error) => {
                 if wait_for_running_host(&self.profile, Duration::from_secs(1))? {
                     let bridge =
-                        pm_mcp::transport::Bridge::open(&self.profile, self.agent_run.clone())?;
+                        gs_mcp::transport::Bridge::open(&self.profile, self.agent_run.clone())?;
                     *mode = HeadlessMode::Proxy(bridge);
                     return Ok(());
                 }
@@ -489,7 +489,7 @@ impl AdaptiveSession {
     }
 }
 
-impl pm_mcp::transport::ToolConnection for AdaptiveSession {
+impl gs_mcp::transport::ToolConnection for AdaptiveSession {
     fn bind_agent_run(&mut self, token: &str) {
         self.agent_run = Some(token.to_owned());
         if let HeadlessMode::Headless(runtime) =
@@ -503,7 +503,7 @@ impl pm_mcp::transport::ToolConnection for AdaptiveSession {
         let mut mode = self.mode.lock().unwrap_or_else(|e| e.into_inner());
         match &mut *mode {
             HeadlessMode::Idle | HeadlessMode::HandedOff => {
-                Ok(json!(pm_mcp::catalog::served_tools()))
+                Ok(json!(gs_mcp::catalog::served_tools()))
             }
             HeadlessMode::Proxy(bridge) => bridge.list(),
             HeadlessMode::Headless(runtime) => runtime.connection.list(),
@@ -542,7 +542,7 @@ impl pm_mcp::transport::ToolConnection for AdaptiveSession {
 
 impl Drop for AdaptiveSession {
     fn drop(&mut self) {
-        let _ = pm_mcp::transport::ToolConnection::disconnect(self);
+        let _ = gs_mcp::transport::ToolConnection::disconnect(self);
     }
 }
 
@@ -555,7 +555,7 @@ pub fn headless(
 ) -> anyhow::Result<()> {
     crate::mcp_extensions::run(move |fonts| -> anyhow::Result<()> {
         if eval {
-            let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig {
+            let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig {
                 journal_root: Some(profile.join("journals")),
                 backup_root: Some(profile.join("backups")),
                 write_coordinator: Some(crate::file_coordination::system()),
@@ -568,7 +568,7 @@ pub fn headless(
             if let Some(path) = launch {
                 host.open(
                     crate::session::stable_id(&path),
-                    pm_kernel::session::SessionSource::File(path),
+                    gs_kernel::session::SessionSource::File(path),
                 )?;
             }
             let tools = Tools::new(host, exports);
@@ -585,10 +585,10 @@ pub fn headless(
                     })?;
             }
             let shared = tools.clone();
-            let server = pm_mcp::transport::LoopbackServer::start_unix_with(&profile, move || {
+            let server = gs_mcp::transport::LoopbackServer::start_unix_with(&profile, move || {
                 shared.connect()
             })?;
-            let result = pm_mcp::aero_rpc::serve(
+            let result = gs_mcp::goagent_rpc::serve(
                 std::io::BufReader::new(std::io::stdin()),
                 std::io::stdout().lock(),
                 tools.automation.clone(),
@@ -605,15 +605,15 @@ pub fn headless(
         if launch.is_some() {
             session.start_eager(launch)?;
         }
-        pm_mcp::transport::serve_stdio(std::io::stdin().lock(), std::io::stdout().lock(), session)
+        gs_mcp::transport::serve_stdio(std::io::stdin().lock(), std::io::stdout().lock(), session)
             .map_err(Into::into)
     })
 }
 struct ProjectExtensions {
-    v4: Option<Arc<pm_builtins::Builtins>>,
+    v4: Option<Arc<gs_builtins::Builtins>>,
     surfaces: HashMap<String, String>,
     project: String,
-    host: Arc<pm_compat_runner::host::ExtensionHost>,
+    host: Arc<gs_compat_runner::host::ExtensionHost>,
     /// Answers the raster overrides of this project's jobs, as a window's do.
     overrides: crate::raster_overrides::Overrides,
 }
@@ -629,7 +629,7 @@ impl Drop for ProjectExtensions {
 pub struct EngineJobs {
     kernel: KernelHandle,
     executable: PathBuf,
-    activity: pm_engine_service::jobs::Activity,
+    activity: gs_engine_service::jobs::Activity,
     profile: PathBuf,
     cache: PathBuf,
     progress: Mutex<HashMap<u64, Progress>>,
@@ -645,7 +645,7 @@ impl EngineJobs {
     pub fn new(
         kernel: KernelHandle,
         executable: PathBuf,
-        activity: pm_engine_service::jobs::Activity,
+        activity: gs_engine_service::jobs::Activity,
         profile: PathBuf,
         overrides: OverrideWindows,
     ) -> Arc<Self> {
@@ -682,14 +682,14 @@ impl EngineJobs {
         stop: &(dyn Fn() -> bool + Sync),
     ) -> AnyResult<Resources> {
         let settled = if wait {
-            pm_compat_runner::host::settle_document(
+            gs_compat_runner::host::settle_document(
                 published.snapshot.doc_id,
                 EXTENSIONS_WAIT,
                 &|| stop(),
             )
             .map_err(|error| match error {
-                pm_runtime_v8::Error::Host(message)
-                    if message == pm_compat_runner::host::WAIT_STOPPED =>
+                gs_runtime_v8::Error::Host(message)
+                    if message == gs_compat_runner::host::WAIT_STOPPED =>
                 {
                     anyhow::anyhow!(CAPTURE_STOPPED)
                 }
@@ -781,8 +781,8 @@ impl EngineJobs {
                     .and_then(std::sync::Weak::upgrade)
                     .map(|host| host.extension_exclusions(published.snapshot.doc_id))
                     .unwrap_or_default();
-                let host = Arc::new(pm_compat_runner::host::ExtensionHost::start_scoped(
-                    pm_compat_runner::host::HostConfig {
+                let host = Arc::new(gs_compat_runner::host::ExtensionHost::start_scoped(
+                    gs_compat_runner::host::HostConfig {
                         kernel: self.kernel.clone(),
                         project: published.project.clone(),
                         roots: crate::extensions::roots(&self.profile),
@@ -795,7 +795,7 @@ impl EngineJobs {
                         vars: Some(crate::extensions::vars_source(&self.profile)),
                         wake: Arc::new(|| {}),
                     },
-                    pm_compat_runner::host::ProjectScope {
+                    gs_compat_runner::host::ProjectScope {
                         excluded,
                         ..Default::default()
                     },
@@ -819,12 +819,12 @@ impl EngineJobs {
         let (generation, value) = host
             .wait_contributions(Duration::from_secs(60), stop)
             .map_err(|error| match error {
-                pm_runtime_v8::Error::Host(message)
-                    if message == pm_compat_runner::host::WAIT_STOPPED =>
+                gs_runtime_v8::Error::Host(message)
+                    if message == gs_compat_runner::host::WAIT_STOPPED =>
                 {
                     anyhow::anyhow!(CAPTURE_STOPPED)
                 }
-                pm_runtime_v8::Error::Host(message) => anyhow::anyhow!(message),
+                gs_runtime_v8::Error::Host(message) => anyhow::anyhow!(message),
                 error => anyhow::anyhow!(error),
             })?;
         // Native v4 extensions have their own isolate. Windowless MCP needs
@@ -836,7 +836,7 @@ impl EngineJobs {
                 .get_mut(&published.snapshot.doc_id)
                 .ok_or_else(|| anyhow::anyhow!("Extension project closed"))?;
             if entry.v4.is_none() && !wanted.is_empty() {
-                entry.v4 = Some(Arc::new(pm_builtins::Builtins::new(
+                entry.v4 = Some(Arc::new(gs_builtins::Builtins::new(
                     self.kernel.clone(),
                     &published.project,
                     || {},
@@ -890,7 +890,7 @@ impl EngineJobs {
                 }
             }
         }
-        Ok(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+        Ok(Arc::new(gs_engine_service::resources::ResourceSnapshot {
             generation,
             definitions: crate::extensions::native_effect_definitions(
                 runtime.as_deref(),
@@ -908,7 +908,7 @@ impl EngineJobs {
             // Render a private projection, without publishing editor navigation.
             let mut targeted = (*published).clone();
             targeted.snapshot =
-                pm_mcp::automation::composition_snapshot(&published.snapshot, comp)?;
+                gs_mcp::automation::composition_snapshot(&published.snapshot, comp)?;
             return Ok(Arc::new(targeted));
         }
         Ok(published)
@@ -942,7 +942,7 @@ impl EngineJobs {
         )?
         .catalog;
         let mut request = ExportRequest::new(
-            pm_kernel::new_id("export").as_str().into(),
+            gs_kernel::new_id("export").as_str().into(),
             &published.snapshot,
             JobSpec::Export {
                 session: SessionId::new(published.snapshot.doc_id)?,
@@ -983,8 +983,8 @@ impl EngineJobs {
 /// planner as a person's export.
 fn sheet_options(
     project: &serde_json::Value,
-    agent: &pm_mcp::services::VideoOptions,
-) -> Result<pm_promedia::export_panel::Options> {
+    agent: &gs_mcp::services::VideoOptions,
+) -> Result<gs_promedia::export_panel::Options> {
     let mut sheet = json!({
         "format": agent.format,
         "scale": 1,
@@ -1002,13 +1002,13 @@ fn sheet_options(
     for (key, value) in &agent.sheet {
         sheet[key] = value.clone();
     }
-    pm_builtins::delivery::options(&sheet).map_err(Error::invalid)
+    gs_builtins::delivery::options(&sheet).map_err(Error::invalid)
 }
 fn failed(error: impl std::fmt::Display) -> Error {
     Error {
         code: "export_failed".into(),
         message: error.to_string(),
-        backing: Some("pm-engine-service".into()),
+        backing: Some("gs-engine-service".into()),
     }
 }
 fn finish(handle: ExportHandle) -> Result<PathBuf> {
@@ -1024,7 +1024,7 @@ fn finished(handle: ExportHandle) -> Result<(PathBuf, Vec<String>)> {
             .map(|path| (PathBuf::from(path), notes))
             .ok_or_else(|| failed("Export completed without an output path")),
         _ => Err(failed(status.error.map(|e| e.message).unwrap_or_else(
-            || "Powermove lost contact with the export engine. Try again.".into(),
+            || "goStudio lost contact with the export engine. Try again.".into(),
         ))),
     }
 }
@@ -1045,10 +1045,10 @@ fn file_name(name: &str, extension: &str, replace: bool) -> String {
     if replace {
         return format!("{stem}.{extension}");
     }
-    format!("{stem}-{}.{extension}", pm_kernel::new_id("export"))
+    format!("{stem}-{}.{extension}", gs_kernel::new_id("export"))
 }
 impl ExportChild for EngineJobs {
-    fn video(&self, request: &VideoExportRequest) -> Result<pm_mcp::services::VideoDelivered> {
+    fn video(&self, request: &VideoExportRequest) -> Result<gs_mcp::services::VideoDelivered> {
         let frozen = &request.snapshot;
         let cancelled = || Error {
             code: "export_cancelled".into(),
@@ -1065,7 +1065,7 @@ impl ExportChild for EngineJobs {
         let project = &frozen.project;
         let options = sheet_options(project, &request.options)?;
         let time = project["time"].as_f64().unwrap_or(0.);
-        let plan = pm_builtins::delivery::plan(&published.snapshot, &options, time)
+        let plan = gs_builtins::delivery::plan(&published.snapshot, &options, time)
             .map_err(Error::invalid)?;
         let settings = plan
             .settings
@@ -1087,8 +1087,8 @@ impl ExportChild for EngineJobs {
                 .join(file_name(&name, options.format.extension(), replace));
         // Caption files beside the video, as a person's export writes them.
         let sidecar = match options.captions_sidecar.as_str() {
-            "srt" => Some(pm_captions::CaptionFormat::Srt),
-            "vtt" => Some(pm_captions::CaptionFormat::Vtt),
+            "srt" => Some(gs_captions::CaptionFormat::Srt),
+            "vtt" => Some(gs_captions::CaptionFormat::Vtt),
             _ => None,
         };
         let sidecars = sidecar
@@ -1183,7 +1183,7 @@ impl ExportChild for EngineJobs {
         let fps = settings_rate.num as f64 / settings_rate.den as f64;
         let result = finished(handle).and_then(|(path, notes)| {
             crate::export_coordinator::write_sidecars(&sidecars, replace).map_err(failed)?;
-            Ok(pm_mcp::services::VideoDelivered {
+            Ok(gs_mcp::services::VideoDelivered {
                 path,
                 size: Some(size),
                 fps: Some(fps),
@@ -1210,7 +1210,7 @@ pub(crate) fn frame_renderer(
     profile: PathBuf,
     overrides: OverrideWindows,
     capture: Capture,
-) -> AnyResult<pm_compat_runner::FrameRenderer> {
+) -> AnyResult<gs_compat_runner::FrameRenderer> {
     let jobs = EngineJobs::new(
         kernel.clone(),
         std::env::current_exe()?,
@@ -1236,7 +1236,7 @@ pub(crate) fn frame_renderer(
         move |published, request, resources| {
             let root = published.snapshot.root().ok_or("No open project")?;
             let open = published.snapshot.open_comp();
-            let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+            let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
             let fps = comp
                 .get("fps")
                 .and_then(|n| n.to_value().as_f64())
@@ -1246,7 +1246,7 @@ pub(crate) fn frame_renderer(
                 alpha: AlphaOutput::None,
                 motion_blur: request.motion_blur,
             };
-            // An extension's snapshot (renderFrameTo, PM.Export.snapshot) is a
+            // An extension's snapshot (renderFrameTo, GS.Export.snapshot) is a
             // delivery: offline media refuses, so no Media Offline card is ever
             // cached here or saved by an extension. Home's poster is a look at
             // the project and draws the card (its renderer is its own).
@@ -1279,22 +1279,22 @@ fn cached_frames(
     epoch: impl Fn(u64) -> Option<u64> + Send + Sync + 'static,
     pin: impl Fn(
         &Arc<Published>,
-        &pm_compat_runner::FrameRequest,
+        &gs_compat_runner::FrameRequest,
     ) -> std::result::Result<Resources, String>
     + Send
     + Sync
     + 'static,
     render: impl Fn(
         &Arc<Published>,
-        &pm_compat_runner::FrameRequest,
+        &gs_compat_runner::FrameRequest,
         Resources,
     ) -> std::result::Result<Vec<u8>, String>
     + Send
     + Sync
     + 'static,
-) -> pm_compat_runner::FrameRenderer {
+) -> gs_compat_runner::FrameRenderer {
     let cache: Mutex<std::collections::VecDeque<(String, Arc<Vec<u8>>)>> = Mutex::default();
-    Arc::new(move |request: &pm_compat_runner::FrameRequest| {
+    Arc::new(move |request: &gs_compat_runner::FrameRequest| {
         let published = match &request.published {
             Some(frozen) => frozen.clone(),
             None => kernel.published(&project).ok_or("No open project")?,
@@ -1358,7 +1358,7 @@ const CAPTURE_STOPPED: &str = "The frame capture was stopped";
 pub(crate) enum Capture {
     /// An agent's render_frames: a look at the project.
     AgentStill,
-    /// An extension's renderFrameTo or PM.Export.snapshot: a delivery.
+    /// An extension's renderFrameTo or GS.Export.snapshot: a delivery.
     ExtensionSnapshot,
     /// A composition sheet.
     Sheet,
@@ -1388,7 +1388,7 @@ fn frame(
     // Home's poster draws 3D at Draft: a card needs the picture, not a
     // clean render. A project with no 3D asks for nothing.
     let studio_quality = (matches!(capture, Capture::Poster)
-        && pm_engine_service::draws_studio(
+        && gs_engine_service::draws_studio(
             &published.snapshot.document,
             &published.snapshot.render_comp(),
         ))
@@ -1419,10 +1419,10 @@ fn frame_with(
     studio_quality: Option<serde_json::Value>,
     resources: Resources,
 ) -> AnyResult<Vec<u8>> {
-    let rate = pm_time::rate_from_document(None, fps)?.rate;
-    let start = pm_time::ticks_from_seconds(time)?;
+    let rate = gs_time::rate_from_document(None, fps)?.rate;
+    let start = gs_time::ticks_from_seconds(time)?;
     let span = rate.den() as f64 / rate.num() as f64;
-    let end = pm_time::ticks_from_seconds(time + span)?;
+    let end = gs_time::ticks_from_seconds(time + span)?;
     let output = tempfile::tempdir_in(jobs.cache.as_path())?;
     let destination = output.path().join("frame");
     let settings = ExportSettings {
@@ -1512,7 +1512,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 /// Import Media's kinds and types, plus the 3D models only agents import.
 fn media_type(path: &Path) -> Option<(&'static str, String)> {
-    if let Some(found) = pm_builtins::media_import::classify(path) {
+    if let Some(found) = gs_builtins::media_import::classify(path) {
         return Some(found);
     }
     let extension = path.extension()?.to_str()?.to_lowercase();
@@ -1527,24 +1527,24 @@ fn media_type(path: &Path) -> Option<(&'static str, String)> {
     };
     Some(("model", mime.into()))
 }
-use pm_kernel::media_archive::sampled_fingerprint as fingerprint;
+use gs_kernel::media_archive::sampled_fingerprint as fingerprint;
 impl MediaImporter for EngineJobs {
     fn update_svg(
         &self,
         frozen: &FrozenProject,
         layer: &str,
         writer: u32,
-    ) -> Result<pm_mcp::services::SvgUpdate> {
+    ) -> Result<gs_mcp::services::SvgUpdate> {
         let published = self.published(frozen)?;
-        pm_builtins::svg_import::update_from_file(
+        gs_builtins::svg_import::update_from_file(
             &self.kernel,
             &frozen.project_id,
             &published,
             &self.profile,
             layer,
-            pm_kernel::Caller::realm(writer, 1, pm_kernel::Origin::Mcp),
+            gs_kernel::Caller::realm(writer, 1, gs_kernel::Origin::Mcp),
         )
-        .map(|outcome| pm_mcp::services::SvgUpdate {
+        .map(|outcome| gs_mcp::services::SvgUpdate {
             revision: outcome.revision,
             notes: outcome.notes,
         })
@@ -1572,7 +1572,7 @@ impl MediaImporter for EngineJobs {
         if crate::colour::lut_file(path).is_some() {
             return self.import_lut(request, size);
         }
-        if let Some(error) = pm_scene3d::import::path::unsupported(path) {
+        if let Some(error) = gs_scene3d::import::path::unsupported(path) {
             return Err(Error::invalid(error));
         }
         let (kind, mut mime) =
@@ -1597,7 +1597,7 @@ impl MediaImporter for EngineJobs {
         }
         let environment = matches!(mime.as_str(), "image/vnd.radiance" | "image/x-exr");
         let image_size = environment
-            .then(|| pm_engine_service::studio::probe_environment(path))
+            .then(|| gs_engine_service::studio::probe_environment(path))
             .transpose()
             .map_err(|e| {
                 Error::invalid(format!("This environment image could not be read: {e}"))
@@ -1607,20 +1607,20 @@ impl MediaImporter for EngineJobs {
         // A relinked asset keeps reading its file's times as it did, so its
         // lengths are measured that way.
         let timing = match &request.replace {
-            Some(asset) => pm_builtins::media_import::asset_timing(project["assets"].get(asset)),
-            None => pm_media::clip::ClipTiming::Presentation,
+            Some(asset) => gs_builtins::media_import::asset_timing(project["assets"].get(asset)),
+            None => gs_media::clip::ClipTiming::Presentation,
         };
         let unreadable = |_| Error::invalid("This file could not be read as media.");
         // A still is read as Import Media reads it (its displayed size), not
         // by the container probe, which refuses stills it cannot address
         // (TGA).
         let still_size = (kind == "image" && !environment)
-            .then(|| pm_media::facts::media_facts_as(path, None, timing))
+            .then(|| gs_media::facts::media_facts_as(path, None, timing))
             .transpose()
             .map_err(unreadable)?
             .and_then(|facts| facts.display_size);
         let probe = (!matches!(kind, "model" | "image") && !environment)
-            .then(|| pm_media::probe::probe(path).map(|probed| probed.probe))
+            .then(|| gs_media::probe::probe(path).map(|probed| probed.probe))
             .transpose()
             .map_err(unreadable)?;
         let video = probe.as_ref().and_then(|probe| probe.video.as_ref());
@@ -1634,7 +1634,7 @@ impl MediaImporter for EngineJobs {
                 .or_else(|| {
                     video.map(|video| {
                         let reading =
-                            pm_media::interpret::resolve_video(video, &Default::default());
+                            gs_media::interpret::resolve_video(video, &Default::default());
                         let (w, h) = reading.display_size((video.width, video.height));
                         f64::from([w, h][i])
                     })
@@ -1649,7 +1649,7 @@ impl MediaImporter for EngineJobs {
             .is_some_and(|probe| probe.streams.iter().any(|stream| stream.audio.is_some()));
         let archive = Archive::open(&self.profile).map_err(failed)?;
         let prepared = (kind == "model")
-            .then(|| pm_scene3d::import::path::prepare(path))
+            .then(|| gs_scene3d::import::path::prepare(path))
             .transpose()
             .map_err(failed)?;
         let staged = prepared
@@ -1692,11 +1692,11 @@ impl MediaImporter for EngineJobs {
         };
         let published = self.published(&request.frozen)?;
         let placement =
-            |asset: &str| -> Result<Option<(String, pm_kernel::Command, Option<Vec<String>>)>> {
+            |asset: &str| -> Result<Option<(String, gs_kernel::Command, Option<Vec<String>>)>> {
                 let Some(options) = &request.svg else {
                     return Ok(None);
                 };
-                if !pm_builtins::media_import::is_svg_path(path) {
+                if !gs_builtins::media_import::is_svg_path(path) {
                     return Ok(None);
                 }
                 let root = published
@@ -1707,14 +1707,14 @@ impl MediaImporter for EngineJobs {
                     .comp
                     .clone()
                     .or_else(|| published.snapshot.open_comp());
-                let node = pm_kernel::model::comp_node(root, comp.as_deref())
+                let node = gs_kernel::model::comp_node(root, comp.as_deref())
                     .ok_or_else(|| Error::invalid("The target composition was removed."))?;
                 let number = |key: &str, fallback| {
                     node.get(key)
                         .and_then(|n| n.to_value().as_f64())
                         .unwrap_or(fallback)
                 };
-                let place = pm_builtins::svg_import::Placement {
+                let place = gs_builtins::svg_import::Placement {
                     file: &name,
                     source: Some(path),
                     asset,
@@ -1728,20 +1728,20 @@ impl MediaImporter for EngineJobs {
                 };
                 let bytes = std::fs::read(original.path()).map_err(failed)?;
                 if options.image {
-                    let size = pm_media::image::svg::SvgDocument::from_data(&bytes)
+                    let size = gs_media::image::svg::SvgDocument::from_data(&bytes)
                         .map_err(failed)?
                         .size();
-                    pm_builtins::svg_import::flat_image(asset, &name, size, &place)
+                    gs_builtins::svg_import::flat_image(asset, &name, size, &place)
                         .map(|(layer, command)| Some((layer, command, None)))
                         .map_err(Error::invalid)
                 } else {
-                    pm_builtins::svg_import::plan(&bytes, place)
+                    gs_builtins::svg_import::plan(&bytes, place)
                         .map(|(notice, command)| Some((notice.layer, command, Some(notice.notes))))
                         .map_err(Error::invalid)
                 }
             };
-        let same_bytes = |entry: &pm_kernel::project_io::MediaEntry| {
-            use pm_kernel::project_io::MediaSource::{Embedded, File, Memory};
+        let same_bytes = |entry: &gs_kernel::project_io::MediaEntry| {
+            use gs_kernel::project_io::MediaSource::{Embedded, File, Memory};
             match &entry.source {
                 File { sha256, .. } | Embedded { sha256, .. } => {
                     sha256.as_deref() == Some(original.hash())
@@ -1768,12 +1768,12 @@ impl MediaImporter for EngineJobs {
                 .kernel
                 .call(
                     &request.frozen.project_id,
-                    pm_kernel::Request::new(
-                        pm_kernel::Caller::realm(request.writer, 1, pm_kernel::Origin::Mcp),
-                        pm_kernel::Call::Transact {
+                    gs_kernel::Request::new(
+                        gs_kernel::Caller::realm(request.writer, 1, gs_kernel::Origin::Mcp),
+                        gs_kernel::Call::Transact {
                             label: Some("Import SVG".into()),
                             expected_revision: Some(published.revision()),
-                            body: pm_kernel::WriteBody::Commands(vec![command]),
+                            body: gs_kernel::WriteBody::Commands(vec![command]),
                         },
                     )
                     .with_document(published.snapshot.doc_id),
@@ -1781,7 +1781,7 @@ impl MediaImporter for EngineJobs {
                 .wait()
                 .ok_or_else(|| Error::unavailable("The app is closing."))?
                 .map_err(Error::kernel)?;
-            if let pm_kernel::Reply::Throw(error) = &reply.reply {
+            if let gs_kernel::Reply::Throw(error) = &reply.reply {
                 return Err(Error::kernel(error));
             }
             return Ok(imported(
@@ -1795,7 +1795,7 @@ impl MediaImporter for EngineJobs {
         let id = request
             .replace
             .clone()
-            .unwrap_or_else(|| pm_kernel::new_id("asset"));
+            .unwrap_or_else(|| gs_kernel::new_id("asset"));
         let previous = request
             .replace
             .as_ref()
@@ -1818,7 +1818,7 @@ impl MediaImporter for EngineJobs {
             metadata["audioDur"] = json!(
                 probe
                     .as_ref()
-                    .and_then(|probe| pm_media::facts::audio_duration(probe, timing))
+                    .and_then(|probe| gs_media::facts::audio_duration(probe, timing))
                     .unwrap_or(0.)
             );
         }
@@ -1826,7 +1826,7 @@ impl MediaImporter for EngineJobs {
         // when a person imports it; a relink keeps what was heard.
         let streams = probe
             .as_ref()
-            .map(pm_media::facts::audio_streams)
+            .map(gs_media::facts::audio_streams)
             .unwrap_or_default();
         if let Some(asset) = &request.replace {
             let old = published
@@ -1834,23 +1834,23 @@ impl MediaImporter for EngineJobs {
                 .root()
                 .and_then(|root| root.get("assets")?.get(asset)?.get("audioStreams"))
                 .and_then(|streams| {
-                    serde_json::from_str(&pm_model::json::to_canonical_string(&streams.to_value()))
+                    serde_json::from_str(&gs_model::json::to_canonical_string(&streams.to_value()))
                         .ok()
                 });
-            pm_builtins::media_import::relink_streams(
+            gs_builtins::media_import::relink_streams(
                 &mut metadata,
                 old.as_ref(),
                 &streams,
                 previous.as_ref(),
                 &original,
             );
-        } else if let Some(streams) = pm_media::facts::asset_audio_streams(&streams) {
+        } else if let Some(streams) = gs_media::facts::asset_audio_streams(&streams) {
             metadata["audioStreams"] = streams;
         }
         // As a person's import: a new clip's times address the file's
         // presentation; a replaced asset keeps the reading it was edited with.
         if request.replace.is_none() && matches!(kind, "video" | "audio") {
-            metadata["timing"] = json!(pm_media::clip::ClipTiming::imported());
+            metadata["timing"] = json!(gs_media::clip::ClipTiming::imported());
         }
         let (layer, place, report) = placement(&id)?
             .map_or((None, vec![], None), |(layer, command, report)| {
@@ -1869,11 +1869,11 @@ impl MediaImporter for EngineJobs {
 }
 impl EngineJobs {
     /// An image sequence, as File ▸ Import Image Sequence imports it
-    /// (`pm_builtins::media_import::choose_image_sequence`): one clip read in
+    /// (`gs_builtins::media_import::choose_image_sequence`): one clip read in
     /// place, its numbered files at `fps`, its manifest retained as its
     /// original. Replacing an asset with one relinks it to these files.
     fn import_sequence(&self, request: &MediaImport, fps: f64) -> Result<ImportedMedia> {
-        use pm_builtins::media_import::{SEQUENCE_MIME, choose_image_sequence};
+        use gs_builtins::media_import::{SEQUENCE_MIME, choose_image_sequence};
         let chosen = choose_image_sequence(&request.path, fps, &AtomicBool::new(false))
             .map_err(Error::invalid)?
             .ok_or_else(|| Error::unavailable("The import was cancelled."))?;
@@ -1914,7 +1914,7 @@ impl EngineJobs {
         // The same frames at the same rate are the same manifest bytes.
         if request.replace.is_none()
             && let Some(entry) = published.media.iter().find(|entry| {
-                use pm_kernel::project_io::MediaSource::{Embedded, File};
+                use gs_kernel::project_io::MediaSource::{Embedded, File};
                 matches!(&entry.source, File { sha256, .. } | Embedded { sha256, .. }
                     if sha256.as_deref() == Some(original.hash()))
                     && project["assets"][entry.id.to_string()].is_object()
@@ -1929,7 +1929,7 @@ impl EngineJobs {
         let id = request
             .replace
             .clone()
-            .unwrap_or_else(|| pm_kernel::new_id("asset"));
+            .unwrap_or_else(|| gs_kernel::new_id("asset"));
         let previous = request
             .replace
             .as_ref()
@@ -1963,18 +1963,18 @@ impl EngineJobs {
         published: &Published,
         id: &str,
         metadata: &serde_json::Value,
-        original: pm_kernel::media_archive::Original,
-        previous: Option<pm_kernel::media_archive::Original>,
-        place: Vec<pm_kernel::Command>,
+        original: gs_kernel::media_archive::Original,
+        previous: Option<gs_kernel::media_archive::Original>,
+        place: Vec<gs_kernel::Command>,
     ) -> Result<u64> {
         let catalog =
-            pm_panel_media::Catalog::published(published).map_err(|e| failed(format!("{e:?}")))?;
+            gs_panel_media::Catalog::published(published).map_err(|e| failed(format!("{e:?}")))?;
         let edit = catalog
             .prepare_import(
                 &catalog.stamp,
-                vec![pm_panel_media::StoredAsset {
+                vec![gs_panel_media::StoredAsset {
                     id: id.to_owned(),
-                    metadata: pm_model::json::parse(&metadata.to_string()).map_err(failed)?,
+                    metadata: gs_model::json::parse(&metadata.to_string()).map_err(failed)?,
                     original_version: original.version().into(),
                 }],
                 request.folder.clone(),
@@ -1982,7 +1982,7 @@ impl EngineJobs {
                 &[],
             )
             .map_err(|e| match e {
-                pm_panel_media::Error::MissingItem => {
+                gs_panel_media::Error::MissingItem => {
                     Error::invalid("Choose an existing media folder.")
                 }
                 other => failed(format!("{other:?}")),
@@ -1992,15 +1992,15 @@ impl EngineJobs {
             .root()
             .and_then(|root| root.get("assets"))
             .and_then(|assets| assets.get(id))
-            .map(pm_model::Node::to_value);
-        let writer = pm_kernel::Caller::realm(request.writer, 1, pm_kernel::Origin::Mcp);
+            .map(gs_model::Node::to_value);
+        let writer = gs_kernel::Caller::realm(request.writer, 1, gs_kernel::Origin::Mcp);
         let ack = self
             .kernel
             .call(
                 &request.frozen.project_id,
                 edit.request_with_media(
                     writer,
-                    vec![pm_kernel::MediaBinding {
+                    vec![gs_kernel::MediaBinding {
                         asset: id.to_owned(),
                         expected,
                         original,
@@ -2012,7 +2012,7 @@ impl EngineJobs {
             .wait()
             .ok_or_else(|| Error::unavailable("The app is closing."))?
             .map_err(Error::kernel)?;
-        if let pm_kernel::Reply::Throw(error) = &ack.reply {
+        if let gs_kernel::Reply::Throw(error) = &ack.reply {
             return Err(Error::kernel(error));
         }
         Ok(ack.revision)
@@ -2035,19 +2035,19 @@ impl EngineJobs {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let fingerprint = fingerprint(path, size).map_err(failed)?;
-        let id = pm_kernel::new_id("lut");
+        let id = gs_kernel::new_id("lut");
         let asset = crate::colour::lut_asset(&name, &retained);
-        let writer = pm_kernel::Caller::realm(request.writer, 1, pm_kernel::Origin::Mcp);
+        let writer = gs_kernel::Caller::realm(request.writer, 1, gs_kernel::Origin::Mcp);
         let ack = self
             .kernel
             .call(
                 &request.frozen.project_id,
-                pm_kernel::Request::new(
+                gs_kernel::Request::new(
                     writer,
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some("Import LUT".into()),
-                        body: pm_kernel::WriteBody::Commands(vec![
-                            pm_kernel::MediaCommand::AddAsset {
+                        body: gs_kernel::WriteBody::Commands(vec![
+                            gs_kernel::MediaCommand::AddAsset {
                                 asset_id: id.clone(),
                                 asset,
                             }
@@ -2061,7 +2061,7 @@ impl EngineJobs {
             .wait()
             .ok_or_else(|| Error::unavailable("The app is closing."))?
             .map_err(Error::kernel)?;
-        if let pm_kernel::Reply::Throw(error) = &ack.reply {
+        if let gs_kernel::Reply::Throw(error) = &ack.reply {
             return Err(Error::kernel(error));
         }
         Ok(ImportedMedia {
@@ -2086,7 +2086,7 @@ fn thread_summary(thread: &Value) -> Value {
     let messages = thread["conversation"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
-    pm_agents::conversation::for_agent(messages)
+    gs_agents::conversation::for_agent(messages)
         .into_iter()
         .rev()
         .find(|message| message.role == "assistant")
@@ -2103,7 +2103,7 @@ fn describe_thread(thread: &Value) -> Value {
 }
 impl ThreadArchive for EngineJobs {
     fn read(&self, tool: &str, project: Option<&str>, args: &Value) -> Result<Value> {
-        use pm_kernel::profile::{ProfileCall, ProfileReply};
+        use gs_kernel::profile::{ProfileCall, ProfileReply};
         let project_id = project.unwrap_or("builtin-application");
         let reply = self
             .kernel
@@ -2146,7 +2146,7 @@ impl ThreadArchive for EngineJobs {
             .skip(offset)
             .take(limit)
             .map(|(position, message)| {
-                let source = pm_agents::conversation::message_text(message)
+                let source = gs_agents::conversation::message_text(message)
                     .encode_utf16()
                     .collect::<Vec<_>>();
                 let end = (start + width).min(source.len());
@@ -2204,7 +2204,7 @@ impl EngineHook for EngineJobs {
     }
 
     fn eval_registrations(&self, project: &str, document: u64, revision: u64) -> Result<Value> {
-        use pm_protocol::definitions::DefinitionKind;
+        use gs_protocol::definitions::DefinitionKind;
         let published = self.published_at(project, document, revision)?;
         let resources = self.resources(&published, true, &never).map_err(failed)?;
         let host = self
@@ -2254,7 +2254,7 @@ impl EngineHook for EngineJobs {
         revision: u64,
         ids: &[String],
     ) -> Result<Value> {
-        use pm_protocol::definitions::DefinitionKind;
+        use gs_protocol::definitions::DefinitionKind;
         let published = self.published_at(project, document, revision)?;
         let resources = self.resources(&published, true, &never).map_err(failed)?;
         let registrations = self.eval_registrations(project, document, revision)?;
@@ -2370,8 +2370,8 @@ impl EngineHook for EngineJobs {
                     })
             })
             .collect::<Result<Vec<_>>>()?;
-        let mut disabled = pm_model::Document::new(
-            Some(pm_model::json::parse(&raw.to_string()).map_err(failed)?),
+        let mut disabled = gs_model::Document::new(
+            Some(gs_model::json::parse(&raw.to_string()).map_err(failed)?),
             revision + 1,
         );
         disabled.set_saving_app_version(original.saving_app_version().map(str::to_owned));
@@ -2383,11 +2383,11 @@ impl EngineHook for EngineJobs {
             &crate::media::cache_root(&self.profile),
         )
         .map_err(failed)?;
-        let resolver = pm_render::MapResolver {
+        let resolver = gs_render::MapResolver {
             paths: media.catalog.originals.into_iter().collect(),
             ..Default::default()
         };
-        let mut renderer = pm_render::Renderer::headless().map_err(failed)?;
+        let mut renderer = gs_render::Renderer::headless().map_err(failed)?;
         let failures = renderer
             .set_document_effects(original, &resources.definitions)
             .map_err(failed)?;
@@ -2397,14 +2397,14 @@ impl EngineHook for EngineJobs {
             ));
         }
         let mut request =
-            pm_render::RenderRequest::sized(Size::new(width, height), Precision::Float16);
+            gs_render::RenderRequest::sized(Size::new(width, height), Precision::Float16);
         request.export = true;
         let mut enabled_ms = Vec::new();
         let mut disabled_ms = Vec::new();
         for time in times {
             let ticks =
-                Ticks::new(pm_time::ticks_from_seconds(time).map_err(failed)?).map_err(failed)?;
-            let mut render = |tree: &pm_model::Document| -> Result<f64> {
+                Ticks::new(gs_time::ticks_from_seconds(time).map_err(failed)?).map_err(failed)?;
+            let mut render = |tree: &gs_model::Document| -> Result<f64> {
                 let started = Instant::now();
                 let frame = renderer
                     .render(tree, comp, ticks, &request, &resolver)
@@ -2438,11 +2438,11 @@ impl EngineHook for EngineJobs {
 
     fn render_effect_lab(
         &self,
-        request: &pm_mcp::effect_lab::Request,
-        context: &pm_mcp::effect_lab::Context,
+        request: &gs_mcp::effect_lab::Request,
+        context: &gs_mcp::effect_lab::Context,
         cancelled: &(dyn Fn() -> bool + Sync),
-    ) -> Result<pm_mcp::services::ToolOutput> {
-        use pm_mcp::effect_lab::Backdrop;
+    ) -> Result<gs_mcp::services::ToolOutput> {
+        use gs_mcp::effect_lab::Backdrop;
         let deadline = Instant::now() + EXTENSIONS_WAIT;
         let stop = || cancelled() || Instant::now() >= deadline;
 
@@ -2458,13 +2458,13 @@ impl EngineHook for EngineJobs {
             let mut published =
                 (*self.published_at(&frozen.id, frozen.document, frozen.revision)?).clone();
             published.snapshot =
-                pm_mcp::automation::composition_snapshot(&published.snapshot, composition_id)?;
+                gs_mcp::automation::composition_snapshot(&published.snapshot, composition_id)?;
             let published = Arc::new(published);
             let root = published
                 .snapshot
                 .root()
                 .ok_or_else(|| Error::invalid("No open project"))?;
-            let comp = pm_kernel::model::comp_node(root, Some(composition_id)).unwrap_or(root);
+            let comp = gs_kernel::model::comp_node(root, Some(composition_id)).unwrap_or(root);
             let number = |key| comp.get(key).and_then(|value| value.to_value().as_f64());
             let duration = number("dur").unwrap_or(10.);
             if *time >= duration {
@@ -2501,7 +2501,7 @@ impl EngineHook for EngineJobs {
     fn scene3d_assets(
         &self,
         frozen: &FrozenProject,
-    ) -> Result<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
+    ) -> Result<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
         let published = self.published(frozen)?;
         let media = crate::media::for_session(
             &published.snapshot,
@@ -2510,7 +2510,7 @@ impl EngineHook for EngineJobs {
             &crate::media::cache_root(&self.profile),
         )
         .map_err(failed)?;
-        Ok(Arc::new(pm_scene3d::geometry::FileAssets::new(
+        Ok(Arc::new(gs_scene3d::geometry::FileAssets::new(
             media.catalog.originals.into_iter().collect(),
         )))
     }
@@ -2552,7 +2552,7 @@ impl EngineHook for EngineJobs {
     }
     fn resolve_media(&self, request: &MediaRequest) -> Result<MediaSource> {
         let path = self.original(request)?;
-        let timing = pm_media::probe::probe_timing(&path).map_err(failed)?;
+        let timing = gs_media::probe::probe_timing(&path).map_err(failed)?;
         Ok(MediaSource {
             asset: request.asset.clone().unwrap_or_default(),
             duration: seconds(timing.duration_us),
@@ -2561,7 +2561,7 @@ impl EngineHook for EngineJobs {
         })
     }
     fn probe(&self, request: &MediaRequest, _: &MediaSource) -> Result<Probe> {
-        let probe = pm_media::probe::probe(&self.original(request)?)
+        let probe = gs_media::probe::probe(&self.original(request)?)
             .map_err(failed)?
             .probe;
         let fps = probe.video.as_ref().and_then(|video| {
@@ -2611,8 +2611,8 @@ impl EngineHook for EngineJobs {
     /// second (fewer on long windows) compared by a coarse luma grid and
     /// histogram; a sharp change starts a new visual state. Picks the longest
     /// states (up to `maximum`), each at its middle, with when it began.
-    fn scan(&self, r: &pm_mcp::media_tools::ScanRequest) -> Result<pm_mcp::media_tools::Scan> {
-        use pm_mcp::media_tools::{Scan, ScanPick};
+    fn scan(&self, r: &gs_mcp::media_tools::ScanRequest) -> Result<gs_mcp::media_tools::Scan> {
+        use gs_mcp::media_tools::{Scan, ScanPick};
         let span = (r.end - r.start).max(0.);
         let step = (span / 240.).max(0.5);
         let times: Vec<f64> = (0..)
@@ -2740,7 +2740,7 @@ impl EngineHook for EngineJobs {
             cells.push(decode_png(&bytes).map_err(failed)?);
         }
         let aspect = request.plan.cell_width as f64 / request.plan.cell_height as f64;
-        let plan = pm_mcp::media_tools::plan_sheet(
+        let plan = gs_mcp::media_tools::plan_sheet(
             cells.len(),
             aspect,
             Some(request.plan.columns).filter(|_| cells.len() == request.cells.len()),
@@ -2751,7 +2751,7 @@ impl EngineHook for EngineJobs {
         })
     }
     /// Loudness and silences of what the mix plays from the asset: its heard
-    /// streams on its clip's timeline (`pm_audio::waveform::clip_envelope`).
+    /// streams on its clip's timeline (`gs_audio::waveform::clip_envelope`).
     fn waveform(&self, request: &WaveformRequest) -> Result<Waveform> {
         const BUCKETS_PER_SECOND: f64 = 100.;
         let path = self.original(&request.request)?;
@@ -2762,14 +2762,14 @@ impl EngineHook for EngineJobs {
             .as_ref()
             .and_then(|asset| asset["id"].as_str())
             .and_then(|id| published.snapshot.root()?.get("assets")?.get(id));
-        let streams = pm_audio::graph::selected_streams(record);
+        let streams = gs_audio::graph::selected_streams(record);
         if streams.is_empty() {
             return Err(Error::invalid("This media's audio streams are all off."));
         }
-        let (envelope, rate) = pm_audio::waveform::clip_envelope(
+        let (envelope, rate) = gs_audio::waveform::clip_envelope(
             &path,
             &streams,
-            pm_audio::graph::clip_timing(record),
+            gs_audio::graph::clip_timing(record),
             BUCKETS_PER_SECOND,
         )
         .map_err(|_| Error::invalid("This media has no audio."))?;
@@ -2812,7 +2812,7 @@ impl EngineHook for EngineJobs {
         // Programme loudness of the same window, as a mixer reads it
         // (BS.1770 gated integrated loudness and loudness range).
         let blocks =
-            pm_audio::loudness::clip_blocks(&path, &streams, pm_audio::graph::clip_timing(record))
+            gs_audio::loudness::clip_blocks(&path, &streams, gs_audio::graph::clip_timing(record))
                 .map_err(|_| Error::invalid("This media has no audio."))?;
         let measured = blocks.loudness(
             (request.start * 10.).floor().max(0.) as usize,
@@ -2852,8 +2852,8 @@ impl EngineHook for EngineJobs {
     /// offline mixer and BS.1770 loudness + 4× oversampled true-peak meter.
     fn mix_loudness(
         &self,
-        request: &pm_mcp::media_tools::MixLoudnessRequest,
-    ) -> Result<pm_mcp::media_tools::MixLoudness> {
+        request: &gs_mcp::media_tools::MixLoudnessRequest,
+    ) -> Result<gs_mcp::media_tools::MixLoudness> {
         const RATE: u32 = 48_000;
         let published = self.published(&request.request.snapshot)?;
         let comp_id = published.snapshot.render_comp();
@@ -2866,12 +2866,12 @@ impl EngineHook for EngineJobs {
         .map_err(failed)?;
         let originals = media.catalog.originals;
         let resolver = move |asset_id: &str| originals.get(asset_id).cloned();
-        let cache = pm_audio::SourceCache::new(64 << 20, 0);
-        let result = (|| -> Result<pm_mcp::media_tools::MixLoudness> {
-            let graph = pm_audio::MixGraph::build(
+        let cache = gs_audio::SourceCache::new(64 << 20, 0);
+        let result = (|| -> Result<gs_mcp::media_tools::MixLoudness> {
+            let graph = gs_audio::MixGraph::build(
                 &published.snapshot.document,
                 &comp_id,
-                &mut pm_eval::Evaluator::new(),
+                &mut gs_eval::Evaluator::new(),
                 &cache,
                 &resolver,
             )
@@ -2882,7 +2882,7 @@ impl EngineHook for EngineJobs {
                 .round()
                 .max(first as f64) as i64;
             if end <= first || (graph.voices.is_empty() && graph.problems.is_empty()) {
-                return Ok(pm_mcp::media_tools::MixLoudness {
+                return Ok(gs_mcp::media_tools::MixLoudness {
                     integrated_lufs: None,
                     loudness_range_lu: None,
                     true_peak_db: None,
@@ -2897,16 +2897,16 @@ impl EngineHook for EngineJobs {
                 .iter()
                 .map(|(voice, _, message)| (voice.clone(), message.clone()))
                 .collect();
-            let mut mixer = pm_audio::Mixer::new(
-                pm_audio::MixFormat::stereo(RATE),
+            let mut mixer = gs_audio::Mixer::new(
+                gs_audio::MixFormat::stereo(RATE),
                 published.snapshot.document.clone(),
                 Arc::new(graph),
-                pm_eval::Evaluator::new(),
+                gs_eval::Evaluator::new(),
                 cache.clone(),
             );
-            let measured = pm_audio::loudness::measure_mix(&mut mixer, first, end).map_err(failed)?;
+            let measured = gs_audio::loudness::measure_mix(&mut mixer, first, end).map_err(failed)?;
             errors.extend(measured.errors);
-            Ok(pm_mcp::media_tools::MixLoudness {
+            Ok(gs_mcp::media_tools::MixLoudness {
                 integrated_lufs: measured.integrated_lufs,
                 loudness_range_lu: measured.loudness_range_lu,
                 true_peak_db: measured.true_peak_db,
@@ -2980,11 +2980,11 @@ fn sheet(cells: &[Rgba], plan: &SheetPlan) -> Result<Image> {
 impl EngineJobs {
     fn lab_definition(
         &self,
-        request: &pm_mcp::effect_lab::Request,
-        context: &pm_mcp::effect_lab::Context,
+        request: &gs_mcp::effect_lab::Request,
+        context: &gs_mcp::effect_lab::Context,
         stop: &(dyn Fn() -> bool + Sync),
-    ) -> Result<pm_protocol::definitions::DefinitionSnapshot> {
-        use pm_protocol::definitions::{DefinitionKind, DefinitionSnapshot};
+    ) -> Result<gs_protocol::definitions::DefinitionSnapshot> {
+        use gs_protocol::definitions::{DefinitionKind, DefinitionSnapshot};
         let find = |defs: &[DefinitionSnapshot]| {
             defs.iter()
                 .find(|definition| {
@@ -2997,7 +2997,7 @@ impl EngineJobs {
             // Stage and live start with the same files. Prefer an explicitly
             // selected draft, or a new/changed package named like its effect.
             context.stage.as_ref().and_then(|stage| {
-                pm_mcp::extensions::is_draft(stage, &request.effect_id)
+                gs_mcp::extensions::is_draft(stage, &request.effect_id)
                     .then_some(request.effect_id.as_str())
             })
         });
@@ -3007,7 +3007,7 @@ impl EngineJobs {
             })?;
             let scratch = tempfile::tempdir()?;
             let host = crate::extension_authoring::AppExtensions::new(self.profile.clone());
-            let manifest = pm_mcp::extensions::preview_source(&host, stage, id, scratch.path())?;
+            let manifest = gs_mcp::extensions::preview_source(&host, stage, id, scratch.path())?;
             let definitions =
                 crate::extension_authoring::effect_definitions(scratch.path(), &manifest)
                     .map_err(Error::invalid)?;
@@ -3030,7 +3030,7 @@ impl EngineJobs {
             return Ok(definition);
         }
         if let Some(definition) =
-            find(&pm_render::effects::versions::builtin_snapshot().definitions)
+            find(&gs_render::effects::versions::builtin_snapshot().definitions)
         {
             return Ok(definition);
         }
@@ -3051,9 +3051,9 @@ impl EngineJobs {
     fn lab_installed_definitions(
         &self,
         stop: &(dyn Fn() -> bool + Sync),
-    ) -> Result<Vec<pm_protocol::definitions::DefinitionSnapshot>> {
-        use pm_kernel::state::{StateOp, StateTransaction};
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    ) -> Result<Vec<gs_protocol::definitions::DefinitionSnapshot>> {
+        use gs_kernel::state::{StateOp, StateTransaction};
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
         let ops = self
             .kernel
@@ -3071,11 +3071,11 @@ impl EngineJobs {
             .wait()
             .ok_or_else(|| Error::unavailable("private extension loader"))?
             .map_err(Error::kernel)?;
-        let document = pm_model::json::parse(&pm_compat_runner::initial()["document"].to_string())
+        let document = gs_model::json::parse(&gs_compat_runner::initial()["document"].to_string())
             .map_err(Error::kernel)?;
         let project = "effect-lab";
         kernel
-            .open(project, pm_kernel::OpenSource::Untitled(document))
+            .open(project, gs_kernel::OpenSource::Untitled(document))
             .wait()
             .ok_or_else(|| Error::unavailable("private extension loader"))?
             .map_err(Error::kernel)?;
@@ -3115,7 +3115,7 @@ impl EngineJobs {
     /// layers read them), `width` × `height`, drawn by the renderer the way
     /// every other path reads the file: Interpret Footage, a v1 project's
     /// video reading (`videoColor`), the asset's timing and the image
-    /// sequence rule (`pm_render::footage`). Straight RGBA8 for the PNG.
+    /// sequence rule (`gs_render::footage`). Straight RGBA8 for the PNG.
     fn source_frames(
         &self,
         request: &MediaRequest,
@@ -3134,21 +3134,21 @@ impl EngineJobs {
             .root()
             .and_then(|root| root.get("assets"))
             .and_then(|assets| assets.get(id));
-        let interpretation = record.and_then(pm_render::footage::interpretation);
-        let sequence = record.is_some_and(pm_render::footage::is_sequence);
-        let mut renderer = pm_render::Renderer::headless().map_err(failed)?;
+        let interpretation = record.and_then(gs_render::footage::interpretation);
+        let sequence = record.is_some_and(gs_render::footage::is_sequence);
+        let mut renderer = gs_render::Renderer::headless().map_err(failed)?;
         times
             .iter()
             .map(|seconds| {
                 let time = Ticks::saturating_from_i128(
-                    (seconds * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i128,
+                    (seconds * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i128,
                 );
                 let mut pixels = renderer
                     .source_rgba8_export(
                         &path,
                         time,
                         Size::new(width, height),
-                        pm_protocol::snapshot::SourceFit::Stretch,
+                        gs_protocol::snapshot::SourceFit::Stretch,
                         interpretation.as_ref(),
                         sequence,
                     )
@@ -3176,7 +3176,7 @@ fn decibels(level: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_engine_service::resources::ResourceSnapshot;
+    use gs_engine_service::resources::ResourceSnapshot;
 
     /// Every Export sheet option an agent gives reaches the export as the
     /// sheet sets it; absent ones keep today's defaults.
@@ -3211,12 +3211,12 @@ mod tests {
     }
     #[test]
     fn an_agents_export_options_are_the_sheets() {
-        use pm_promedia::export_panel::{
+        use gs_promedia::export_panel::{
             AudioCoding, Codec, ColorTag, DynamicRange, Profile, Scale,
         };
         let project = json!({"w": 1920, "h": 1080, "fps": 29.97});
         let agent = |args: Value| {
-            let options = pm_mcp::services::VideoOptions::parse(&args).unwrap();
+            let options = gs_mcp::services::VideoOptions::parse(&args).unwrap();
             sheet_options(&project, &options)
         };
         let plain = agent(json!({})).unwrap();
@@ -3273,13 +3273,13 @@ mod tests {
         );
         // A choice the sheet does not offer is refused, as the sheet would.
         assert!(agent(json!({"quality": "best"})).is_err());
-        let refused = pm_mcp::services::VideoOptions::parse(&json!({"width": 1280})).unwrap_err();
+        let refused = gs_mcp::services::VideoOptions::parse(&json!({"width": 1280})).unwrap_err();
         assert!(
             refused.message.contains("custom size"),
             "{}",
             refused.message
         );
-        let refused = pm_mcp::services::VideoOptions::parse(
+        let refused = gs_mcp::services::VideoOptions::parse(
             &json!({"format": "prores", "profile": "422", "alpha": true}),
         )
         .unwrap_err();
@@ -3296,7 +3296,7 @@ mod tests {
             "{fresh}"
         );
         let parse = |args| {
-            pm_mcp::services::VideoOptions::parse(&args)
+            gs_mcp::services::VideoOptions::parse(&args)
                 .unwrap()
                 .replace
         };
@@ -3309,7 +3309,7 @@ mod tests {
         wait: bool,
     ) -> impl Fn(
         &Arc<Published>,
-        &pm_compat_runner::FrameRequest,
+        &gs_compat_runner::FrameRequest,
     ) -> std::result::Result<Resources, String> {
         move |published, request| {
             resources_of(published.snapshot.doc_id, wait, request.stop)
@@ -3349,15 +3349,15 @@ mod tests {
     #[test]
     fn a_kept_capture_is_never_served_after_its_effect_reloaded() {
         use std::sync::atomic::{AtomicUsize, Ordering};
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
         let project = json!({"id":"p","name":"Film","compId":"c","w":64,"h":36,"fps":25,"dur":1,
             "bg":"#000000","comps":{},"layers":[],"assets":{}});
         kernel
             .open(
                 "capture-cache",
-                pm_kernel::OpenSource::Untitled(
-                    pm_model::json::parse(&project.to_string()).unwrap(),
+                gs_kernel::OpenSource::Untitled(
+                    gs_model::json::parse(&project.to_string()).unwrap(),
                 ),
             )
             .wait()
@@ -3387,7 +3387,7 @@ mod tests {
             },
         );
         let ask = || {
-            capture(&pm_compat_runner::FrameRequest {
+            capture(&gs_compat_runner::FrameRequest {
                 time: 0.5,
                 width: 64,
                 height: 36,
@@ -3414,7 +3414,7 @@ mod tests {
         assert_eq!(renders.load(Ordering::Relaxed), 4);
         // A native provider changes while the compat host and document stay
         // unchanged. The first new pin must replace the kept frame anyway.
-        let mut definition = pm_render::all_builtin_definitions()
+        let mut definition = gs_render::all_builtin_definitions()
             .definitions
             .into_iter()
             .find(|d| d.glsl.is_some())
@@ -3491,15 +3491,15 @@ mod tests {
         assert_eq!(waiting.join().unwrap(), Err(Stopped));
         assert!(cancelled.elapsed() < Duration::from_secs(2));
         // A still whose task is stopped: no render is started for it.
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
         let project = json!({"id":"p","name":"Film","compId":"c","w":64,"h":36,"fps":25,"dur":1,
             "bg":"#000000","comps":{},"layers":[],"assets":{}});
         kernel
             .open(
                 "still-wait",
-                pm_kernel::OpenSource::Untitled(
-                    pm_model::json::parse(&project.to_string()).unwrap(),
+                gs_kernel::OpenSource::Untitled(
+                    gs_model::json::parse(&project.to_string()).unwrap(),
                 ),
             )
             .wait()
@@ -3516,7 +3516,7 @@ mod tests {
         );
         let started = Instant::now();
         let stop = move || started.elapsed() > Duration::from_millis(150);
-        let answer = still(&pm_compat_runner::FrameRequest {
+        let answer = still(&gs_compat_runner::FrameRequest {
             time: 0.,
             width: 64,
             height: 36,
@@ -3539,7 +3539,7 @@ mod tests {
 #[cfg(test)]
 mod relink_tests {
     use super::*;
-    use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::*};
+    use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::*};
 
     const RATE: usize = 48_000;
     const CLICKS: [usize; 3] = [4_800, 24_000, 14_400];
@@ -3559,8 +3559,8 @@ mod relink_tests {
         kernel
             .open(
                 "p",
-                pm_kernel::OpenSource::Untitled(
-                    pm_model::json::parse(&project.to_string()).unwrap(),
+                gs_kernel::OpenSource::Untitled(
+                    gs_model::json::parse(&project.to_string()).unwrap(),
                 ),
             )
             .wait()
@@ -3576,11 +3576,11 @@ mod relink_tests {
         let (published, _) = root_of(&kernel);
         // MCP freezes the realized composition, not the kernel's canonical storage.
         let project: Value = serde_json::from_str(&to_canonical_string(
-            &pm_model::canonical::realize_project(published.snapshot.document.to_value().unwrap()),
+            &gs_model::canonical::realize_project(published.snapshot.document.to_value().unwrap()),
         ))
         .unwrap();
         let request = MediaRequest {
-            operation: pm_mcp::services::MediaOperation::Probe,
+            operation: gs_mcp::services::MediaOperation::Probe,
             snapshot: FrozenProject {
                 project_id: "p".into(),
                 document_id: published.snapshot.doc_id,
@@ -3591,7 +3591,7 @@ mod relink_tests {
             layer: Some(project["layers"][0].clone()),
             arguments: json!({}),
         };
-        let result = pm_mcp::media_tools::run(jobs.as_ref(), &request)
+        let result = gs_mcp::media_tools::run(jobs.as_ref(), &request)
             .unwrap()
             .value;
         assert_eq!(result["asset"]["id"], "a");
@@ -3608,7 +3608,7 @@ mod relink_tests {
         // Asset inspection still uses source time and has no clip metadata.
         let mut asset_request = request.clone();
         asset_request.layer = None;
-        let asset_result = pm_mcp::media_tools::run(jobs.as_ref(), &asset_request)
+        let asset_result = gs_mcp::media_tools::run(jobs.as_ref(), &asset_request)
             .unwrap()
             .value;
         assert_eq!(asset_result["asset"]["id"], "a");
@@ -3617,11 +3617,11 @@ mod relink_tests {
     }
 
     fn ffmpeg_path() -> PathBuf {
-        std::env::var_os("PM_FFMPEG_DIR")
+        std::env::var_os("GS_FFMPEG_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var("HOME").unwrap())
-                    .join("Library/Caches/powermove-engine/ffmpeg/out")
+                    .join("Library/Caches/gostudio-engine/ffmpeg/out")
             })
             .join("bin/ffmpeg")
     }
@@ -3663,21 +3663,21 @@ mod relink_tests {
             "d":{"asset":asset,"trim":0,"speed":1,"embeddedAudio":true}}]);
         let source = PathBuf::from(root["assets"][asset]["sourcePath"].as_str().unwrap());
         let doc =
-            pm_model::Document::new(Some(pm_model::json::parse(&root.to_string()).unwrap()), 1);
-        let cache = pm_audio::SourceCache::new(64 << 20, 0);
+            gs_model::Document::new(Some(gs_model::json::parse(&root.to_string()).unwrap()), 1);
+        let cache = gs_audio::SourceCache::new(64 << 20, 0);
         let resolver = move |_: &str| Some(source.clone());
         let graph =
-            pm_audio::MixGraph::build(&doc, "c", &mut pm_eval::Evaluator::new(), &cache, &resolver)
+            gs_audio::MixGraph::build(&doc, "c", &mut gs_eval::Evaluator::new(), &cache, &resolver)
                 .unwrap();
-        let mut mixer = pm_audio::Mixer::new(
-            pm_audio::MixFormat::stereo(RATE as u32),
+        let mut mixer = gs_audio::Mixer::new(
+            gs_audio::MixFormat::stereo(RATE as u32),
             Arc::new(doc),
             Arc::new(graph),
-            pm_eval::Evaluator::new(),
+            gs_eval::Evaluator::new(),
             cache.clone(),
         );
         let mut left = vec![];
-        let summary = pm_audio::offline::render(&mut mixer, 0, RATE as i64, 4096, |_, inter| {
+        let summary = gs_audio::offline::render(&mut mixer, 0, RATE as i64, 4096, |_, inter| {
             left.extend(inter.iter().step_by(2).copied());
             Ok(())
         })
@@ -3747,7 +3747,7 @@ mod relink_tests {
         kernel
             .shell(ShellCall::Open {
                 id: "p".into(),
-                source: SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap()),
+                source: SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap()),
                 electron_profile: None,
             })
             .wait()
@@ -3763,7 +3763,7 @@ mod relink_tests {
         let frames = |id: &str| -> Vec<u8> {
             let (published, project) = root_of(&kernel);
             let request = MediaRequest {
-                operation: pm_mcp::services::MediaOperation::SampleFrames,
+                operation: gs_mcp::services::MediaOperation::SampleFrames,
                 snapshot: FrozenProject {
                     project_id: "p".into(),
                     document_id: published.snapshot.doc_id,
@@ -3818,7 +3818,7 @@ mod relink_tests {
         kernel
             .shell(ShellCall::Open {
                 id: "p".into(),
-                source: SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap()),
+                source: SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap()),
                 electron_profile: None,
             })
             .wait()
@@ -3884,7 +3884,7 @@ mod relink_tests {
     }
 
     /// An agent's relink keeps which audio streams are heard, exactly as a
-    /// person's does (`pm_builtins` tests the full table).
+    /// person's does (`gs_builtins` tests the full table).
     #[test]
     fn an_agent_relink_keeps_which_audio_streams_are_heard() {
         let dir = tempfile::tempdir().unwrap();
@@ -3916,7 +3916,7 @@ mod relink_tests {
         kernel
             .shell(ShellCall::Open {
                 id: "p".into(),
-                source: SessionSource::New(pm_model::json::parse(&project.to_string()).unwrap()),
+                source: SessionSource::New(gs_model::json::parse(&project.to_string()).unwrap()),
                 electron_profile: None,
             })
             .wait()

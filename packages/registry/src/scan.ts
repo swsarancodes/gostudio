@@ -4,7 +4,7 @@ export type ScanKind = 'openai_key' | 'anthropic_key' | 'aws_access_key' | 'gith
 export interface ScanFinding { path: string; line: number; kind: ScanKind; hard: boolean; waived?: string }
 export interface ScanResult { blocked: ScanFinding[]; waived: ScanFinding[] }
 export interface CapabilityFinding { path: string; line: number; capability: 'network' | 'clipboard' }
-export const WAIVER_COMMENT = /powermove-secret-ok:\s*(.{3,200})/;
+export const WAIVER_COMMENT = /gostudio-secret-ok:\s*(.{3,200})/;
 const textFile = /(?:\.(?:ts|js|mjs|svelte|json|md|txt|css|html|frag|vert|glsl|wgsl|yml|yaml|toml)|(?:^|\/)\.env[^/]*)$/i;
 const hardPatterns: [ScanKind, RegExp][] = [
   ['anthropic_key', /\bsk-ant-[A-Za-z0-9_-]{16,}\b/g],

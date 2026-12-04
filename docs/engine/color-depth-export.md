@@ -1,12 +1,12 @@
 # Color depth 8 export gate
 
-`engine/crates/pm-export/tests/color_depth_export.rs` uses a deterministic
+`engine/crates/gs-export/tests/color_depth_export.rs` uses a deterministic
 three-patch project saved with `colorDepth: 8`. Every job requests
 `Precision::Float32`, as the app's `wireSettings` does, and enables dither for
 8-bit PNG only (EXPORT-DITHER-1). The saved project depth still governs the
 native frame: the test checks every export plan's device target and an actual
 `Renderer::render` result for `Rgba8Unorm`. Jobs run through
-`pm-export::render::run_export`. A second scene has a half-alpha patch and a
+`gs-export::render::run_export`. A second scene has a half-alpha patch and a
 half-opacity overlap on green, exposing blend and alpha quantization that
 opaque flat colors cannot. Temporary directories are removed by `Drop` after
 success or failure.
@@ -54,6 +54,6 @@ sample-description box and sampled decoded pixels. ProRes 4444 straight and
 4444 XQ premultiplied are independently decoded to RGBA as well; their
 transparent, opaque, and half-alpha witnesses are 0/255/129 in both profiles.
 
-Run with `source engine/env.sh && cargo test -p pm-export --test
+Run with `source engine/env.sh && cargo test -p gs-export --test
 color_depth_export -j 4 -- --nocapture` from `engine/`. This gate requires
 macOS, VideoToolbox, and the pinned LGPL FFmpeg build.

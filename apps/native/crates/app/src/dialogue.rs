@@ -1,11 +1,11 @@
-//! Dialogue perception for agents (`pm.media.dialogue`, `pm.timeline.joins`
+//! Dialogue perception for agents (`gs.media.dialogue`, `gs.timeline.joins`
 //! and the cut gate): a recording's sound and its transcript read together
 //! once and kept per file, in memory and on disk, so every later read
 //! answers from cache. A word-timed transcript of a whole file is completed
 //! here as it finishes: each stretch with speech but no words is read again
 //! on its own and the words heard go back into the transcript.
 use crate::transcription::{self, Transcript};
-use pm_transcribe::{
+use gs_transcribe::{
     perception::{self as p, Levels, Room},
     pipeline::{Segment, Word},
 };
@@ -450,7 +450,7 @@ mod tests {
     /// and after a restart (memory empty) from the disk, in milliseconds.
     #[test]
     fn a_files_sound_is_read_once_and_kept_on_disk() {
-        let dir = std::env::temp_dir().join(pm_kernel::new_id("dialogue-cache"));
+        let dir = std::env::temp_dir().join(gs_kernel::new_id("dialogue-cache"));
         std::fs::create_dir_all(&dir).unwrap();
         let media = dir.join("talk.wav");
         wav(&media, 3.);

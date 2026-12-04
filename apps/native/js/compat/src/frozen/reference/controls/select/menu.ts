@@ -42,14 +42,14 @@ export function openSelectMenu(req: MenuRequest): MenuHandle {
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div');
-  el.className = 'pm-menu';
+  el.className = 'gs-menu';
   el.setAttribute('role', 'listbox');
   el.tabIndex = -1;
 
   // One hover layer glides between rows instead of each row painting its own
   // background (after beautiful-ui's GlideMenu and the command palette).
   const glider = document.createElement('div');
-  glider.className = 'pm-menu-glider';
+  glider.className = 'gs-menu-glider';
   glider.setAttribute('aria-hidden', 'true');
   el.append(glider);
   let gliderOn = false;
@@ -60,23 +60,23 @@ export function openSelectMenu(req: MenuRequest): MenuHandle {
   for (const [i, option] of req.options.entries()) {
     if (option.group && option.group !== group) {
       const heading = document.createElement('div');
-      heading.className = 'pm-menu-heading';
+      heading.className = 'gs-menu-heading';
       heading.setAttribute('role', 'presentation');
       heading.textContent = option.group;
       el.append(heading);
     }
     group = option.group;
     const item = document.createElement('div');
-    item.className = 'pm-menu-item';
+    item.className = 'gs-menu-item';
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(option.value === req.value));
     if (option.disabled) item.setAttribute('aria-disabled', 'true');
     const label = document.createElement('span');
-    label.className = 'pm-menu-label';
+    label.className = 'gs-menu-label';
     label.textContent = option.label;
     const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     check.setAttribute('viewBox', '0 0 16 16');
-    check.setAttribute('class', 'pm-menu-check');
+    check.setAttribute('class', 'gs-menu-check');
     check.innerHTML = '<path d="M3.5 8.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
     item.append(label, check);
     item.addEventListener('pointermove', () => { if (!picking) setActive(i); });

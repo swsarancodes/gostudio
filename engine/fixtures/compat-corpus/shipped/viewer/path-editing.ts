@@ -1,26 +1,26 @@
-import type { AffineMatrix, Channel, Layer, PowermoveAPI } from 'powermove';
-import { tracePath, pathTargets } from 'powermove';
+import type { AffineMatrix, Channel, Layer, GoStudioAPI } from 'gostudio';
+import { tracePath, pathTargets } from 'gostudio';
 
 type PathVertex = { id: string; p: Record<string, Channel> };
 type VectorPath = { id: string; name: string; parent: string | null; vertices: PathVertex[]; p: Record<string, Channel> };
 export interface PathEditingState { activePath: string | null; requestOverlay?(): void }
 
-function makeVectorPath(api: PowermoveAPI, name = 'Path'): VectorPath {
+function makeVectorPath(api: GoStudioAPI, name = 'Path'): VectorPath {
   const values = { x:0,y:0,rotation:0,scaleX:100,scaleY:100,closed:false,fill:'#E8E2CF',fillEnabled:true,fillOpacity:100,stroke:'#ffffff',strokeWidth:2,strokeOpacity:100,trimStart:0,trimEnd:100,trimOffset:0,copies:1,repeatX:30,repeatY:0,repeatRotation:0 };
   return { id:api.util.uid('path'),name,parent:null,vertices:[],p:Object.fromEntries(Object.entries(values).map(([key,value])=>[key,api.model.P(value)])) };
 }
 
-function makeVertex(api: PowermoveAPI, x: number, y: number): PathVertex {
+function makeVertex(api: GoStudioAPI, x: number, y: number): PathVertex {
   return { id:api.util.uid('v'),p:Object.fromEntries(Object.entries({x,y,inX:0,inY:0,outX:0,outY:0}).map(([key,value])=>[key,api.model.P(value)])) };
 }
 
-function pathValues(api: PowermoveAPI, layer: Layer, path: VectorPath, time: number, prefix=`g.${path.id}`): any {
+function pathValues(api: GoStudioAPI, layer: Layer, path: VectorPath, time: number, prefix=`g.${path.id}`): any {
   const values=Object.fromEntries(Object.entries(path.p).map(([key,prop])=>[key,api.anim.evP(layer,prop,time,`${prefix}.${key}`)]));
   const vertices=path.vertices.map(vertex=>Object.fromEntries(Object.entries(vertex.p).map(([key,prop])=>[key,Number(api.anim.evP(layer,prop,time,`${prefix}.v.${vertex.id}.${key}`))||0])));
   return {...values,vertices};
 }
 
-function groupMatrix(api: PowermoveAPI, layer: Layer, path: VectorPath, time: number, seen=new Set<string>()): AffineMatrix {
+function groupMatrix(api: GoStudioAPI, layer: Layer, path: VectorPath, time: number, seen=new Set<string>()): AffineMatrix {
   if(seen.has(path.id))return [1,0,0,1,0,0];seen.add(path.id);
   const value=pathValues(api,layer,path,time),r=value.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
   const local=[c*value.scaleX/100,s*value.scaleX/100,-s*value.scaleY/100,c*value.scaleY/100,value.x,value.y] as const;
@@ -28,7 +28,7 @@ function groupMatrix(api: PowermoveAPI, layer: Layer, path: VectorPath, time: nu
   return parent?api.anim.mul(groupMatrix(api,layer,parent,time,seen),local):[...local];
 }
 
-function targetTransform(api: PowermoveAPI,layer:any,target:any,time:number){
+function targetTransform(api: GoStudioAPI,layer:any,target:any,time:number){
   if(target.prefix.startsWith('g.'))return groupMatrix(api,layer,target.path,time);
   const mask=layer.masks.find((candidate:any)=>candidate.path===target.path),value=pathValues(api,layer,target.path,time,target.prefix);
   const read=(key:string)=>Number(api.anim.evP(layer,mask.p[key],time,`m.${mask.id}.${key}`))||0;
@@ -38,7 +38,7 @@ function targetTransform(api: PowermoveAPI,layer:any,target:any,time:number){
 
 function inverse(m:[number,number,number,number,number,number],p:any){const d=m[0]*m[3]-m[1]*m[2];return Math.abs(d)<1e-9?null:{x:(m[3]*(p.x-m[4])-m[2]*(p.y-m[5]))/d,y:(-m[1]*(p.x-m[4])+m[0]*(p.y-m[5]))/d};}
 
-export function drawEditablePaths(api:PowermoveAPI,c:CanvasRenderingContext2D,scale:number) {
+export function drawEditablePaths(api:GoStudioAPI,c:CanvasRenderingContext2D,scale:number) {
   if(api.services.get<{tool:string}>('tool')?.tool!=='pen')return;
   const time=api.transport.time();
   for(const layer of api.selection.layers().map(id=>api.model.layer(id)).filter((value):value is Layer=>!!value))for(const target of pathTargets(layer)){
@@ -52,7 +52,7 @@ export function drawEditablePaths(api:PowermoveAPI,c:CanvasRenderingContext2D,sc
   }
 }
 
-export function startPathEdit(api:PowermoveAPI,state:PathEditingState,event:any,pointer:(e:any)=>any,beginDrag:any,scale:number) {
+export function startPathEdit(api:GoStudioAPI,state:PathEditingState,event:any,pointer:(e:any)=>any,beginDrag:any,scale:number) {
   let layer=api.selection.first();if(layer?.lock)return;
   if(!layer || !['shape','text','solid','image','video','precomp','shader'].includes(layer.type)){
     const result=api.edit.apply({type:'add_layer',layerType:'shape',name:'Path',content:{paths:[]},properties:{'position.x':0,'position.y':0},select:true},{label:'New path layer',origin:'canvas'});

@@ -419,7 +419,7 @@ def table(data):
 
 def run(config, output, probe, call=invoke):
     data = dict(
-        schema="powermove.perf-gate.p1/v2",
+        schema="gostudio.perf-gate.p1/v2",
         mode="live",
         context=config["context"],
         attempts=[],
@@ -492,7 +492,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["p1"])
     parser.add_argument(
-        "--config", type=Path, default=os.environ.get("PM_PERF_GATE_CONFIG")
+        "--config", type=Path, default=os.environ.get("GS_PERF_GATE_CONFIG")
     )
     parser.add_argument(
         "--replay",
@@ -501,7 +501,7 @@ def main(argv=None):
     )
     parser.add_argument("--output", type=Path, help="New private directory under /tmp")
     args = parser.parse_args(argv)
-    output = args.output or Path(tempfile.mkdtemp(prefix="pm-gate-", dir="/tmp"))
+    output = args.output or Path(tempfile.mkdtemp(prefix="gs-gate-", dir="/tmp"))
     if args.output:
         if output.exists() or not output.resolve().is_relative_to(
             Path("/tmp").resolve()
@@ -511,7 +511,7 @@ def main(argv=None):
             )
         output.mkdir(mode=0o700, parents=True)
     data = dict(
-        schema="powermove.perf-gate.p1/v2",
+        schema="gostudio.perf-gate.p1/v2",
         mode="live",
         context={"hz": 120, "rig": "uncertified"},
         attempts=[],
@@ -520,7 +520,7 @@ def main(argv=None):
     try:
         if args.replay:
             data = json.loads(args.replay.read_text())
-            if data.get("schema") == "powermove.perf-gate.fixture/v1":
+            if data.get("schema") == "gostudio.perf-gate.fixture/v1":
                 data = expand_fixture(data)
             data["mode"] = "replay"
         else:
@@ -528,7 +528,7 @@ def main(argv=None):
                 raise RuntimeError("Live gates require macOS; no Mac run was attempted")
             if not args.config:
                 raise ValueError(
-                    "Set PM_PERF_GATE_CONFIG or --config to a prepared public workload configuration"
+                    "Set GS_PERF_GATE_CONFIG or --config to a prepared public workload configuration"
                 )
             config = validate(json.loads(Path(args.config).read_text()))
             data["context"] = config["context"]
@@ -554,7 +554,7 @@ def expand_fixture(fixture):
     import copy
 
     data = dict(
-        schema="powermove.perf-gate.p1/v2",
+        schema="gostudio.perf-gate.p1/v2",
         mode="replay",
         context=fixture["context"],
         baseline=fixture["baseline"],

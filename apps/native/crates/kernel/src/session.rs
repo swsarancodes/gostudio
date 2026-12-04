@@ -7,7 +7,7 @@ use crate::{
     persistence::{DiskFormat, LibraryWriter},
     project_io::{self, OpenOptions, SaveTarget},
 };
-use pm_model::json::{Map, Value};
+use gs_model::json::{Map, Value};
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -609,7 +609,7 @@ pub struct SaveJob {
     /// moved), for the save in place to adopt.
     ticket: Option<std::sync::Arc<project_io::FileVersion>>,
     snapshot: Option<(
-        std::sync::Arc<pm_model::Document>,
+        std::sync::Arc<gs_model::Document>,
         crate::history::HistorySnapshot,
     )>,
     warm: Box<dyn FnOnce() + Send>,
@@ -619,7 +619,7 @@ pub struct SaveJob {
 pub(crate) struct SaveRecoveryProof {
     edition: u64,
     history_steps: crate::history::SavedSteps,
-    pub(crate) stripped: std::sync::Arc<pm_model::Document>,
+    pub(crate) stripped: std::sync::Arc<gs_model::Document>,
     pub(crate) hash: String,
     pub(crate) history: String,
     pub(crate) rekeyed: bool,
@@ -769,7 +769,7 @@ fn realize(k: &Kernel, id: &str) -> Result<Value, KernelFailure> {
         .project(id)
         .ok_or_else(|| KernelFailure::NoProject(id.into()))?
         .store();
-    Ok(pm_model::canonical::realize_project(
+    Ok(gs_model::canonical::realize_project(
         store.snapshot().document.to_value().unwrap_or(Value::Null),
     ))
 }
@@ -784,14 +784,14 @@ fn with_identity(mut v: Value, id: &str, name: Option<&str>) -> Value {
 }
 /// The opened project's canonical document (the base recovery replays onto).
 /// A file's is shared, not copied.
-fn source_document(source: &OpenSource) -> pm_model::Document {
+fn source_document(source: &OpenSource) -> gs_model::Document {
     let value = match source {
         OpenSource::File(opened) => return opened.document.clone(),
         OpenSource::Library(lib) | OpenSource::LibraryWithFile { lib, .. } => lib.project.clone(),
         OpenSource::Untitled(value) => value.clone(),
         _ => Value::Null,
     };
-    pm_model::Document::new(Some(crate::model::to_canonical(value)), 1)
+    gs_model::Document::new(Some(crate::model::to_canonical(value)), 1)
 }
 // A durable rebase checkpoint after a clean close contains no unsaved work.
 // Compare history and workspace too; document equality alone would hide edits.
@@ -875,14 +875,14 @@ impl Kernel {
                                     Err(e) => return Err(failure(e)),
                                 };
                                 if apply_record {
-                                    let value = pm_model::json::parse(&text).map_err(failure)?;
+                                    let value = gs_model::json::parse(&text).map_err(failure)?;
                                     self.state.restore_durable(&value).map_err(failure)?;
                                 } else if !profile.join("kernel-state.pre-agent-storage.json")
                                     .try_exists().map_err(failure)?
                                 {
                                     // Current library settings win. Only Agent keys can be
                                     // recovered from the snapshot already applied in .23.
-                                    let value = pm_model::json::parse(&text).map_err(failure)?;
+                                    let value = gs_model::json::parse(&text).map_err(failure)?;
                                     self.restore_legacy_agent_settings(&value);
                                 }
                             }
@@ -929,7 +929,7 @@ impl Kernel {
                         self.library = Some(writer);
                         // Telemetry waits for this: Settings' sharing value,
                         // read from the library that just loaded.
-                        pm_telemetry::set_sharing(crate::kernel::share_usage(
+                        gs_telemetry::set_sharing(crate::kernel::share_usage(
                             self.state.settings.get(crate::kernel::SHARE_USAGE),
                         ));
                         Ok(ShellReply::Library(OpenDecision::Writable))
@@ -1156,9 +1156,9 @@ impl Kernel {
                 let unchanged = match &self.sessions[&handle.project].destination {
                     Destination::File(_) => !store.needs_save(),
                     Destination::Library(slot) => {
-                        if std::env::var_os("PM_SAVE_TRACE").is_some() {
+                        if std::env::var_os("GS_SAVE_TRACE").is_some() {
                             eprintln!(
-                                "PM_SAVE close {}: own slot {}, unsaved {}, as saved {}, upgraded {}, slot holds {}",
+                                "GS_SAVE close {}: own slot {}, unsaved {}, as saved {}, upgraded {}, slot holds {}",
                                 handle.project,
                                 slot == &handle.project,
                                 store.needs_save(),
@@ -1685,7 +1685,7 @@ impl Kernel {
             let comp = canonical.get("compId").and_then(Value::as_str);
             let imported = crate::History::import(&history, comp).unwrap_or_default();
             let mut store =
-                crate::DocumentStore::adopt(pm_model::Document::new(Some(canonical), 1), imported);
+                crate::DocumentStore::adopt(gs_model::Document::new(Some(canonical), 1), imported);
             store.inherit_file(file);
             store.set_workspace(Some(ws.clone()));
             let path = w
@@ -1694,7 +1694,7 @@ impl Kernel {
                 .parent()
                 .unwrap()
                 .join("recovery-files")
-                .join(format!("{id}.pmv"));
+                .join(format!("{id}.gsv"));
             std::fs::create_dir_all(path.parent().unwrap()).map_err(failure)?;
             let receipt = store
                 .prepare_save(
@@ -2116,7 +2116,7 @@ impl Kernel {
                         let since = project_io::local_time(l.at / 1000);
                         match l.why {
                             project_io::Undecided::Active => Some(format!(
-                                "This project is being saved right now by another copy of                                  Powermove on this Mac (user {}, since {since}). Nothing was                                  moved. Open it again when that save has finished.",
+                                "This project is being saved right now by another copy of                                  goStudio on this Mac (user {}, since {since}). Nothing was                                  moved. Open it again when that save has finished.",
                                 owner.user
                             )),
                             project_io::Undecided::Elsewhere => Some(format!(
@@ -2619,7 +2619,7 @@ impl Kernel {
         // this thread is worked out beside it instead, from now.
         if let Some(p) = self.project(&id) {
             let _ = std::thread::Builder::new()
-                .name("pm-save-warmup".into())
+                .name("gs-save-warmup".into())
                 .spawn(p.store().save_warmup());
         }
         let slot_current = slot_current
@@ -2723,7 +2723,7 @@ impl Kernel {
             .as_ref()
             .ok_or_else(|| failure("Attach a library to preserve recovery work"))?;
         let id = crate::new_id("recovery");
-        let v = pm_model::canonical::realize_project(
+        let v = gs_model::canonical::realize_project(
             recovered.document.to_value().unwrap_or(Value::Null),
         );
         // One suffix, however many times its work was recovered.
@@ -2746,7 +2746,7 @@ impl Kernel {
                 .parent()
                 .unwrap()
                 .join("recovery-files")
-                .join(format!("{id}.pmv"));
+                .join(format!("{id}.gsv"));
             std::fs::create_dir_all(path.parent().unwrap()).map_err(failure)?;
             let receipt = store
                 .prepare_save(
@@ -2935,7 +2935,7 @@ impl Kernel {
                 .parent()
                 .unwrap()
                 .join("recovery-files")
-                .join(format!("{slot}.pmv"));
+                .join(format!("{slot}.gsv"));
             std::fs::create_dir_all(path.parent().unwrap()).map_err(failure)?;
             let ws = self.project(id).unwrap().workspace().clone();
             let options = self.save_options(slot);
@@ -3588,14 +3588,14 @@ impl Kernel {
         // Read back with that version: no proof it is durable on the
         // server (it can come from a cache), so the copy stays, until a
         // later save's copy takes its place or a save is proven durable.
-        if local.join(format!("{hash}.pmv")).is_file() {
+        if local.join(format!("{hash}.gsv")).is_file() {
             return None;
         }
         std::fs::read_dir(&local)
             .ok()?
             .flatten()
             .map(|e| e.path())
-            .find(|p| p.extension().is_some_and(|e| e == "pmv"))
+            .find(|p| p.extension().is_some_and(|e| e == "gsv"))
     }
     /// The other version a save kept beside the project that its reply
     /// names: the one found at the path, else the first of the versions an
@@ -3935,7 +3935,7 @@ impl Kernel {
                 Recovery::Recovered(r) | Recovery::Copy { recovered: r, .. } => {
                     Ok(crate::library::LibraryProject {
                         id: id.into(),
-                        project: pm_model::canonical::realize_project(
+                        project: gs_model::canonical::realize_project(
                             r.document.to_value().unwrap_or(Value::Null),
                         ),
                         history: Some(r.history.snapshot().to_saved_packed()),
@@ -3958,7 +3958,7 @@ impl Kernel {
             .and_then(|w| w.store().read(&format!("projectMeta.{id}")).ok().flatten());
         Ok(crate::library::LibraryProject {
             id: id.into(),
-            project: pm_model::canonical::realize_project(
+            project: gs_model::canonical::realize_project(
                 opened.document.to_value().unwrap_or(Value::Null),
             ),
             history: opened.history.map(|h| h.snapshot().to_saved_packed()),
@@ -4029,8 +4029,8 @@ impl Kernel {
             .filter(|entry| !kept(entry))
             .map(|entry| entry.id.as_str().unwrap_or("?"))
             .collect();
-        if std::env::var_os("PM_SAVE_TRACE").is_some() {
-            eprintln!("PM_SAVE slot {slot}: renamed {renamed}, media not in the library {unstored:?}");
+        if std::env::var_os("GS_SAVE_TRACE").is_some() {
+            eprintln!("GS_SAVE slot {slot}: renamed {renamed}, media not in the library {unstored:?}");
         }
         !renamed && unstored.is_empty()
     }
@@ -4058,7 +4058,7 @@ impl Kernel {
 
 /// A library row's `name`, `w` and `h`, as the realized project has them
 /// (the open composition's size), read without realizing the document.
-fn entry_summary(root: Option<&pm_model::doc::Node>) -> Value {
+fn entry_summary(root: Option<&gs_model::doc::Node>) -> Value {
     let mut m = Map::new();
     let Some(root) = root else {
         return Value::Object(m);
@@ -4066,7 +4066,7 @@ fn entry_summary(root: Option<&pm_model::doc::Node>) -> Value {
     let comp = root
         .get("compId")
         .and_then(|id| match id.kind() {
-            pm_model::doc::NodeKind::String(s) => Some(s.clone()),
+            gs_model::doc::NodeKind::String(s) => Some(s.clone()),
             _ => None,
         })
         .and_then(|id| root.get("comps")?.get(id.as_str()?).cloned());

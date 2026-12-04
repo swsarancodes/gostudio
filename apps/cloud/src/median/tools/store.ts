@@ -41,7 +41,7 @@ export function storeTools(data: Data) {
         },
       },
       latestVersion: {
-        description: 'The latest Powermove release for Mac: its version, when it came out, the download link and the release notes link. Use it to tell someone whether they are up to date, or to give the download link to anyone stuck on an old version.',
+        description: 'The latest goStudio release for Mac: its version, when it came out, the download link and the release notes link. Use it to tell someone whether they are up to date, or to give the download link to anyone stuck on an old version.',
         risk: 'low',
         input: {},
         async execute() {

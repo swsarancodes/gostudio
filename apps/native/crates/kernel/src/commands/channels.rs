@@ -1,5 +1,5 @@
 //! Finding a property channel on a layer: `property(layer, path)` of
-//! `legacy/core/editing.ts` over `PM.findProp` and `PM.allProps` of
+//! `legacy/core/editing.ts` over `GS.findProp` and `GS.allProps` of
 //! `legacy/core/anim.ts`.
 //!
 //! A channel is addressed by the old key (`opacity`, `c.size`,
@@ -9,7 +9,7 @@
 //! `mode` and `on`), then returns the path of the channel object inside the
 //! layer.
 
-use pm_model::Value;
+use gs_model::Value;
 
 use super::values::{is_property, property};
 
@@ -117,7 +117,7 @@ fn index_by_id(list: Option<&Value>, id: &str) -> Option<usize> {
         .position(|item| item.get("id").and_then(Value::as_str) == Some(id))
 }
 
-/// Wraps `layer[path]` into `PM.P(value)` unless it already is a channel.
+/// Wraps `layer[path]` into `GS.P(value)` unless it already is a channel.
 fn wrap(layer: &mut Value, path: &[Step]) {
     if let Some(slot) = get_mut(layer, path)
         && !is_property(slot)
@@ -200,7 +200,7 @@ pub(crate) fn materialize(layer: &mut Value, channel: &str) -> Option<Vec<Step>>
             .and_then(Value::as_object_mut)
         && p.get(channel).is_none()
     {
-        let mut prop = pm_model::Map::new();
+        let mut prop = gs_model::Map::new();
         prop.insert("v", Value::Number(0.0));
         prop.insert("kf", Value::Array(Vec::new()));
         p.insert(channel, Value::Object(prop));
@@ -218,7 +218,7 @@ pub(crate) fn materialize(layer: &mut Value, channel: &str) -> Option<Vec<Step>>
             .and_then(Value::as_object_mut)
         && p.get("blur").is_none()
     {
-        let mut prop = pm_model::Map::new();
+        let mut prop = gs_model::Map::new();
         prop.insert("v", Value::Number(0.0));
         prop.insert("kf", Value::Array(Vec::new()));
         prop.insert("expr", Value::Null);
@@ -297,7 +297,7 @@ fn structured(layer: &Value, channel: &str) -> Option<Vec<Step>> {
     get(layer, &out).filter(|v| is_property(v)).map(|_| out)
 }
 
-/// `PM.findProp(layer, key) || layer.p[key]`, read only.
+/// `GS.findProp(layer, key) || layer.p[key]`, read only.
 pub(crate) fn find(layer: &Value, channel: &str) -> Option<Vec<Step>> {
     let found = |path: Vec<Step>| get(layer, &path).filter(|v| is_property(v)).map(|_| path);
     if let Some(path) = vector_nested(layer, channel) {
@@ -371,7 +371,7 @@ pub(crate) fn find(layer: &Value, channel: &str) -> Option<Vec<Step>> {
 
 /// Every channel of a layer that can hold keys: [`all`] and the vector path
 /// channels (`g.<path>…` on a shape layer's `d.paths`, `mp.<mask>…` on a
-/// mask's `path`), named as the timeline names them. v1's `PM.allProps`
+/// mask's `path`), named as the timeline names them. v1's `GS.allProps`
 /// with its `structuredProperties`.
 pub(crate) fn keyed(layer: &Value) -> Vec<(String, Vec<Step>)> {
     let mut out = all(layer);
@@ -450,7 +450,7 @@ fn direct_channels(
     }
 }
 
-/// Every channel of a layer with its key (`PM.allProps`, without the
+/// Every channel of a layer with its key (`GS.allProps`, without the
 /// structured and 3D scene channels).
 pub(crate) fn all(layer: &Value) -> Vec<(String, Vec<Step>)> {
     let mut out = super::scene3d::all(layer);

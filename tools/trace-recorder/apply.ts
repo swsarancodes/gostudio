@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 const root = path.resolve(import.meta.dir);
-const ref = path.resolve(process.argv[2] ?? '/tmp/pm-ref-v1.2.0');
+const ref = path.resolve(process.argv[2] ?? '/tmp/gs-ref-v1.2.0');
 const remove = process.argv.includes('--remove');
 const config = path.join(ref, 'apps/desktop/electron.vite.config.ts');
 const original = execFileSync('git', ['-C', ref, 'show', 'HEAD:apps/desktop/electron.vite.config.ts'], { encoding:'utf8' });
@@ -21,7 +21,7 @@ if (remove) {
   await copyFile(path.join(root,'overlay/transform.mjs'),path.join(ref,'apps/desktop/scripts/trace-recorder/transform.mjs'));
   const hash=createHash('sha256');
   for(const file of ['core.ts','overlay/runtime.ts','overlay/transform.mjs']) hash.update(await readFile(path.join(root,file)));
-  const runtime=(await readFile(path.join(root,'overlay/runtime.ts'),'utf8')).replace('__PM_TRACE_BUILD_FINGERPRINT__',hash.digest('hex'));
+  const runtime=(await readFile(path.join(root,'overlay/runtime.ts'),'utf8')).replace('__GS_TRACE_BUILD_FINGERPRINT__',hash.digest('hex'));
   await writeFile(path.join(ref,'apps/desktop/src/renderer/src/trace-recorder/runtime.ts'),runtime);
   await copyFile(path.join(root,'core.ts'),path.join(ref,'apps/desktop/src/renderer/src/trace-recorder/core.ts'));
   await writeFile(config,edited);

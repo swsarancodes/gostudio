@@ -1,9 +1,9 @@
 # Deterministic performance counters, benches, ratchets, and the 120 Hz rig
 
-> **Partly historical.** `pm-perfbench`, its ratchets and the pm-node
-> presenter counters were removed with the Electron app. The pm-perf counters
+> **Partly historical.** `gs-perfbench`, its ratchets and the gs-node
+> presenter counters were removed with the Electron app. The gs-perf counters
 > and the instrumented wgpu fork are current; native measurements use
-> `pm-engine-service --bench` ([engine-service.md](../native/engine-service.md))
+> `gs-engine-service --bench` ([engine-service.md](../native/engine-service.md))
 > and [tools/perf-gate](../../tools/perf-gate/README.md).
 
 The owner's goal (2026-10-22): make the engine measurably and permanently
@@ -17,12 +17,12 @@ Everything here is measured on the reference MacBook Pro (M4 Max, 128 GB, macOS 
 120 Hz panel), with other lanes building and running Electron at the same time;
 every measurement records its load.
 
-## The counters (`pm-perf`)
+## The counters (`gs-perf`)
 
-`engine/crates/pm-perf` is a fixed catalog of counters with no dependencies.
+`engine/crates/gs-perf` is a fixed catalog of counters with no dependencies.
 Each add increments a const-initialized thread-local cell (no lock, no
 allocation) and reads one relaxed flag; only while a bench has turned on
-`pm_perf::count_globally` does it also do a relaxed atomic add to a
+`gs_perf::count_globally` does it also do a relaxed atomic add to a
 process-wide total (every thread's counts). The app never turns the totals on,
 so in the shipped engine an add touches no cache line shared between threads.
 The counters are always on, in release builds too. A `Scope` diffs a thread's
@@ -41,24 +41,24 @@ The counters are always on, in release builds too. A `Scope` diffs a thread's
 | `gpu.uploads` / `gpu.upload_bytes` | `write_buffer`, `write_buffer_with`, `write_texture`, buffers created mapped, buffers mapped for writing |
 | `gpu.readbacks` / `gpu.readback_bytes` | buffers mapped for reading |
 | `gpu.copies`, `gpu.texture_to_buffer_bytes` | every recorded copy; the bytes of texture-to-buffer copies |
-| `cpu.heap_allocs` / `cpu.heap_alloc_bytes` | `pm_perf::CountingAlloc`, installed by bench and test binaries (growing `realloc`s count their new size) |
-| `engine.glsl_compiles` | GLSL programs through glslang (`pm-gpu` `glsl.rs`) |
+| `cpu.heap_allocs` / `cpu.heap_alloc_bytes` | `gs_perf::CountingAlloc`, installed by bench and test binaries (growing `realloc`s count their new size) |
+| `engine.glsl_compiles` | GLSL programs through glslang (`gs-gpu` `glsl.rs`) |
 | `engine.raster_requests` / `engine.raster_answers` | fallback runner jobs and their pixels |
-| `engine.layers_planned`, `engine.comp_passes` | layers planned from scratch; composition passes built (`pm-render` `plan.rs`) |
+| `engine.layers_planned`, `engine.comp_passes` | layers planned from scratch; composition passes built (`gs-render` `plan.rs`) |
 | `engine.svg_fallback.feature` / `.limit` / `.device` | SVG images drawn by the declared resvg fallback: an unsupported feature, a device or work limit, no float blending |
 | `cache.{pipeline,program,media,vector,text,draw_reuse,frame_prefix,bind_group,target_pool}.{hits,misses}` | effect pipelines per format, effect programs, media textures (stills and decoded frames), vector textures (shapes, masks, paths, SVG images), text rasters, layer draw reuse, the kept frame bottom, kept bind groups, pooled targets |
 
 **GPU calls without call-site edits.** `engine/third_party/wgpu` is wgpu
 30.0.1's front crate, vendored unchanged except one marked counter line in each
 resource creation, pass command, copy, upload, readback, and submit
-(`POWERMOVE.md` there lists every change), patched in with `[patch.crates-io]`.
+(`GOSTUDIO.md` there lists every change), patched in with `[patch.crates-io]`.
 Every engine crate, Vello included, counts without touching its call sites, so
 new code that goes through wgpu's API is counted. Not counted:
 `create_texture_from_hal` and `create_buffer_from_hal` (they wrap memory made
 elsewhere, such as IOSurface imports), and work below wgpu (`wgpu-hal` or Metal
-directly: `pm-gpu`'s `decode_in`, `bridge_out` and `device.rs`). `wgpu-core`,
+directly: `gs-gpu`'s `decode_in`, `bridge_out` and `device.rs`). `wgpu-core`,
 `wgpu-hal`, and `wgpu-types` are crates.io's. Moving to a new wgpu: copy the
-release in and re-apply the lines marked `Powermove: pm-perf counters`; the
+release in and re-apply the lines marked `goStudio: gs-perf counters`; the
 `[patch.crates-io]` applies to the whole workspace.
 
 **Overhead.** Measured, not assumed (`examples/counter_overhead.rs`,
@@ -66,15 +66,15 @@ release in and re-apply the lines marked `Powermove: pm-perf counters`; the
 add costs 2.6 ns on its thread (5.6 ns with the bench-only totals on, timed over
 50 million adds); `playback_500` makes 2,529 adds a frame, `drag_500` 1,661 a
 move, so the counters cost about 6.5 µs of a 6 to 15 ms frame (0.04 to 0.1%).
-A wall-clock A/B against a `pm-perf/noop` build (every add compiled out) cannot
+A wall-clock A/B against a `gs-perf/noop` build (every add compiled out) cannot
 resolve that on this machine: 10 pairs gave the counting build +4.4% on the
 frame p50, then 12 pairs with the order alternating gave it −5.5%. Both are the
 machine's noise; the micro measurement is the figure.
 
 **In the app.** The presenter's render thread counts each document frame's
-compose (`pm-node` `present/render.rs`): `Stats.work` (every frame) and
+compose (`gs-node` `present/render.rs`): `Stats.work` (every frame) and
 `Stats.workLast` (the last one) are in the engine's status report
-(`__powermoveNativeEngine.engine.report('interactive').presenter`). The heap
+(`__gostudioNativeEngine.engine.report('interactive').presenter`). The heap
 counters are zero there (the addon does not install the counting allocator).
 
 **The page.** The rig (below) installs hooks before the app's scripts run:
@@ -95,7 +95,7 @@ its guided configuration reports cycles and bottleneck shares rather than
 retired instructions, and scoping a count to a bench's span needs signposts;
 the counts above are what the ratchets use.
 
-## The benches (`pm-perfbench`)
+## The benches (`gs-perfbench`)
 
 Public, synthetic fixtures generated in code (`src/fixtures.rs`): the app's
 synthetic project ported to Rust with the same seeded generator (mulberry32,
@@ -104,7 +104,7 @@ twice, and nulls; two generated 256 × 256 PNGs), a text layer, the public
 `h264-aac.mp4` e2e fixture, and a generated 600,000-vertex GLB. Temporary files
 are removed on drop.
 
-The viewer benches drive the presenter's own path: `pm_node::present`'s view
+The viewer benches drive the presenter's own path: `gs_node::present`'s view
 document (replaced, then patched revision by revision), its routing decision at
 each revision, and the composer drawing the viewer's 1496 × 904 frame at
 DPR 2. Setup and two warm-up frames run before the counted span, except where
@@ -114,7 +114,7 @@ the cold work is the point.
 |---|---|---|
 | `playback_500` | frame | 120 consecutive playing frames of the 500-layer project |
 | `drag_500` | move | 60 paused moves of one solid (x and y), a revision each |
-| `inspector_edit_500` | edit | 60 paused moves as `PM.Edit.apply` writes them: the channel, the project's `revision`, an `edits` entry |
+| `inspector_edit_500` | edit | 60 paused moves as `GS.Edit.apply` writes them: the channel, the project's `revision`, an `edits` entry |
 | `edit_playback_500` | frame | an opacity edit every frame while 60 frames play |
 | `scrub_24` | seek | 24 exact paused seeks across the video, every length forward and back |
 | `export_120` | frame | 120 frames of the 500-layer project to H.264 1920 × 1080 (VideoToolbox; the file is written and removed) |
@@ -129,14 +129,14 @@ the cold work is the point.
 `examples/source_media.rs` is a diagnostic, not a ratcheted bench: it reports
 these counters and GPU-complete wall times for 24 scattered source-monitor
 seeks at 320×180 and a 24-frame 160×90 filmstrip of the public H.264 fixture
-(`PM_SOURCE_BENCH_MEDIA` selects another clip). The app's source workloads are
+(`GS_SOURCE_BENCH_MEDIA` selects another clip). The app's source workloads are
 gated end to end by `e2e/engine-source-performance.spec.ts`, which records
 this output beside its wall clocks.
 
 ```sh
 source engine/env.sh
-CARGO_BUILD_JOBS=2 nice -n 15 cargo build --manifest-path engine/Cargo.toml --release -p pm-perfbench --example source_media
-~/Library/Caches/powermove-engine/bin/pm-electron-lock engine/target/release/examples/source_media
+CARGO_BUILD_JOBS=2 nice -n 15 cargo build --manifest-path engine/Cargo.toml --release -p gs-perfbench --example source_media
+~/Library/Caches/gostudio-engine/bin/gs-electron-lock engine/target/release/examples/source_media
 ```
 
 Each bench reports the bench thread's counters (the ratchet's numbers), every
@@ -145,13 +145,13 @@ thread's (informational), and wall-clock per unit including the GPU
 
 ```sh
 source engine/env.sh
-cargo test -p pm-perfbench                                    # the ratchet
-PM_PERF_RATCHET=update cargo test -p pm-perfbench --test ratchet   # lower baselines
-cargo run --release -p pm-perfbench --example perfbench -- [bench ...] [--repeat N]
-cargo run --release -p pm-perfbench --example perfbench -- --correlate --repeat 3
-cargo run --release -p pm-perfbench --example alloc_sites -- playback_500 16 40
-cargo run --release -p pm-perfbench --example perfbench -- export_120 --job-qos   # at the job engine's QoS class
-cargo run --release -p pm-perfbench --example counter_overhead -- --micro          # the counters' own cost
+cargo test -p gs-perfbench                                    # the ratchet
+GS_PERF_RATCHET=update cargo test -p gs-perfbench --test ratchet   # lower baselines
+cargo run --release -p gs-perfbench --example perfbench -- [bench ...] [--repeat N]
+cargo run --release -p gs-perfbench --example perfbench -- --correlate --repeat 3
+cargo run --release -p gs-perfbench --example alloc_sites -- playback_500 16 40
+cargo run --release -p gs-perfbench --example perfbench -- export_120 --job-qos   # at the job engine's QoS class
+cargo run --release -p gs-perfbench --example counter_overhead -- --micro          # the counters' own cost
 ```
 
 `alloc_sites` samples every Nth heap allocation of a bench with a backtrace and
@@ -219,23 +219,23 @@ allocation bytes by 6 GB over 120 frames and moved the export by −34%.
 
 ## Ratchets
 
-`engine/crates/pm-perfbench/baselines.json` holds, per bench, its units (120
+`engine/crates/gs-perfbench/baselines.json` holds, per bench, its units (120
 frames, 24 seeks, ...) and the highest count allowed of every gated counter on
 two scopes: the bench thread (`thread`: the engine's render thread or the
 export's thread) and every thread (`all_threads`: decode, encoder and pool
 threads too, so work moved off the bench thread still counts).
-`cargo test -p pm-perfbench` (and so `cargo test --workspace`) runs every bench
+`cargo test -p gs-perfbench` (and so `cargo test --workspace`) runs every bench
 in the test profile and fails when:
 
 - any count on either scope rises above its baseline (each rise printed);
 - a bench measures other units than its baseline (cutting a bench's frames is
   not an improvement);
-- in a run of the whole set (`PM_PERF_ONLY` unset), a bench of the file did
-  not run (a removed or renamed bench); `PM_PERF_ONLY` must name real benches.
+- in a run of the whole set (`GS_PERF_ONLY` unset), a bench of the file did
+  not run (a removed or renamed bench); `GS_PERF_ONLY` must name real benches.
 
 GPU and engine counts are exact on both scopes (three consecutive full runs
-gave identical counts; `cargo test -p pm-perfbench -p pm-node`, which builds
-pm-node with its test hooks, too). The only tolerance is on the heap counters:
+gave identical counts; `cargo test -p gs-perfbench -p gs-node`, which builds
+gs-node with its test hooks, too). The only tolerance is on the heap counters:
 the render thread also runs wgpu-core's bookkeeping of submissions in flight,
 which allocates according to how far the GPU has got when a frame polls
 (measured spread over identical runs: up to 0.011% of allocations and 0.03% of
@@ -244,13 +244,13 @@ of times per run. Every heap counter has a 0.1% relative tolerance for that
 reason, on both scopes; `scrub_24`'s every-thread heap counts have 3% (its
 video decode thread allocates according to how far decoding ahead got: up to
 1.9% of allocations and 1.1% of bytes over 12 runs at load 29; a full run once
-measured 0.94% above its baseline). A run of some benches (`PM_PERF_ONLY`) can
+measured 0.94% above its baseline). A run of some benches (`GS_PERF_ONLY`) can
 count less than the whole set (state warmed by earlier benches: `scrub_24` alone
 allocates 1.39 MB on its thread against 1.49 MB in the whole run), so lower
 baselines from whole runs only. Each is listed with its evidence in
 `baselines.json`; every other count is exact.
 
-`PM_PERF_RATCHET=update` rewrites the file: every count that went down is
+`GS_PERF_RATCHET=update` rewrites the file: every count that went down is
 lowered and a new bench is recorded (printed, for review in the diff). It
 never raises a count, never changes a bench's units, never records a counter a
 known bench did not have, and refuses while a bench of the file did not run, so
@@ -262,9 +262,9 @@ assertions allocate); release counts differ in `cpu.*` only.
 **Where the ratchet runs.** Locally only, today. It needs Metal (on other
 platforms the test prints that it is macOS-only and passes), and no CI workflow
 runs the engine's `cargo test` (the `engine-wasm-identity` workflow builds and
-tests `pm-wasm` only). So a lane's PR is gated only when its author or reviewer
-runs `cargo test -p pm-perfbench` on a Mac. A macOS CI job needs the pinned
-toolchain and the LGPL FFmpeg build (`PM_FFMPEG_DIR`) on the runner, and the
+tests `gs-wasm` only). So a lane's PR is gated only when its author or reviewer
+runs `cargo test -p gs-perfbench` on a Mac. A macOS CI job needs the pinned
+toolchain and the LGPL FFmpeg build (`GS_FFMPEG_DIR`) on the runner, and the
 counts must be checked on the runner's GPU (the GPU counts are API calls and
 should match; the heap tolerance may not): not done here.
 
@@ -319,13 +319,13 @@ latencies between paths. The stepped operations are:
   their own frame grid, only refreshes that change the frame. This is the
   stepped twin of `playback_500`, but it does not exercise the playing path
   (the composer's playing mode, decode-ahead): the `playing` row does;
-- edit: one layer moved a pixel through `PM.Edit.apply`, paused;
+- edit: one layer moved a pixel through `GS.Edit.apply`, paused;
 - scrub: `scrub_24`'s 24 seeks on its document (the public `h264-aac.mp4`
   fitted to 1920 × 1080 under a sliding solid). A step ends at the engine's
   exact frame (stand-ins skipped), or, today, at the first presented frame
   after the video element completed its seek to that time;
 - typing: `typing_60`'s 60 keys into the 96 px title, each a `set_content`
-  through `PM.Edit.apply` (the document path both benches take; the canvas
+  through `GS.Edit.apply` (the document path both benches take; the canvas
   text tool's session is not driven).
 
 Per step it records the page's main-thread work (CDP `Performance.getMetrics`
@@ -336,7 +336,7 @@ engine's stats, its work counters and three times:
 
 - compose CPU (`composeUsTotal`: planning, encoding, submission);
 - span (`gpuUsTotal`): from the compose's start to the GPU finishing the frame
-  (`pm-node` `record_frame` measures `gpu_done − start`, so the span already
+  (`gs-node` `record_frame` measures `gpu_done − start`, so the span already
   contains the compose CPU);
 - GPU only: span − compose CPU.
 
@@ -357,12 +357,12 @@ edit, 13.0 ms before the reuse fix) were wrong and are withdrawn.
 
 Rows that are not frame steps:
 
-- **playing**: `PM.play()` for 3 s on the 500-layer project at 120 fps
-  (`PM_PERFBENCH_RIG_PLAY_FPS` for another rate): frames presented against the
+- **playing**: `GS.play()` for 3 s on the 500-layer project at 120 fps
+  (`GS_PERFBENCH_RIG_PLAY_FPS` for another rate): frames presented against the
   360 a 120 Hz display would show, distinct frame times on the bus, frames
   missing between the first and last shown (`droppedFrames`), the gaps between
   presentations (longest, and their standard deviation as judder), the time
-  from `PM.play()` to the bus event of the first frame after the playhead's
+  from `GS.play()` to the bus event of the first frame after the playhead's
   position at Play (`firstAdvanceMs`; with the trace, also when the display
   showed it, `display.firstAdvanceShownMs`), the page's animation-frame rate (the hidden test window's
   display link), and per presented frame the page's main thread and the
@@ -370,33 +370,33 @@ Rows that are not frame steps:
   counts engine direct callbacks, GPU draw completions, bus emissions,
   emissions passed over for a newer one, and pending reports at the
   measurement's boundaries. Presented counts completed draws reaching a
-  following rAF, not physical scanouts. With `PM_PERFBENCH_RIG_TRACE=<file>`
+  following rAF, not physical scanouts. With `GS_PERFBENCH_RIG_TRACE=<file>`
   the row also writes a per-frame trace there (outside the repository): the
   page's animation frames, reports and emissions; the viewer presenter's
   arrivals, draws and drops; the engine's per-frame record (render start, GPU
-  done, sent, the time it shows from; `POWERMOVE_BRIDGE_TRACE`); and viz's
+  done, sent, the time it shows from; `GOSTUDIO_BRIDGE_TRACE`); and viz's
   presentation feedback for each submitted canvas frame
   (`e2e/helpers/compositor-timing.ts`: which display frame showed it, and
-  submissions another one superseded). `PM_PERFBENCH_RIG_AUDIO=1` puts the
+  submissions another one superseded). `GS_PERFBENCH_RIG_AUDIO=1` puts the
   public tone under the project, so the engine's audio device drives the
-  line. `PM_PERFBENCH_RIG_ORDER=engine` runs
+  line. `GS_PERFBENCH_RIG_ORDER=engine` runs
   the engine first, for paired runs that alternate;
-- **open**: the 2,000-layer project saved to a `.pmv` by today's app, then
-  opened three times on each path through `PM.openProject`, each in a fresh app
+- **open**: the 2,000-layer project saved to a `.gsv` by today's app, then
+  opened three times on each path through `GS.openProject`, each in a fresh app
   on a small project: time to its first GPU-complete frame plus next rAF, the
   old bus endpoint (`oldFirstFrameMs`), and the page's main thread over it;
 - **export**: 120 frames of the 500-layer project at 30 fps to H.264 1920 × 1080
-  through the export sheet's `PM.Export.run` (`quality: 'high'`): wall time,
+  through the export sheet's `GS.Export.run` (`quality: 'high'`): wall time,
   frames in the file (ffprobe), the muxer tag (FFmpeg's `Lavf` is today's
   exporter; otherwise the job engine's AVAssetWriter), and the page's main
   thread.
 
 Fixtures: the synthetic project, the public clip, and the projects a manifest
-outside the repository names (`$PM_PERFBENCH_PRIVATE`: label, file,
+outside the repository names (`$GS_PERFBENCH_PRIVATE`: label, file,
 extensions folder; only labels are reported, and every copy is removed).
 
 ```sh
-PM_PERFBENCH_RIG=1 pm-electron-lock bunx playwright test e2e/perfbench-rig.spec.ts --workers=1 --global-timeout=0
+GS_PERFBENCH_RIG=1 gs-electron-lock bunx playwright test e2e/perfbench-rig.spec.ts --workers=1 --global-timeout=0
 ```
 
 Results are in the section "Results" below.
@@ -409,15 +409,15 @@ and paired wall-clock, and ratcheted.
 | Fix | Counts (before → after) | Wall-clock (release) |
 |---|---|---|
 | **Export reads through one staging buffer into a recycled target** (`Renderer::read_rgba_reusing`, `Renderer::recycle`; a single band is the frame) | `export_120`: buffer bytes 1.99 GB → 16.9 MB; textures 152 → 33 (2.33 GB → 359 MB); heap bytes 10.31 → 4.34 GB (−49.8 MB a frame) | 23.3–23.8 → 15.0–15.7 ms a frame (−34%; 3 runs each, load 12–15) |
-| **Hex colors parsed on the stack** (`pm-color`) | `playback_500` heap allocs 4,866,001 → 4,750,321 (−964 a frame) | within noise |
-| **Draw reuse kept across the project's provenance edits** (`revision`, `edits`; `pm-render` `reuse.rs`) | `inspector_edit_500`: layers planned 33,000 → 2,040; heap allocs 2.70 M → 0.85 M | 5.10–5.23 → 1.68–1.74 ms p50 an edit (−67%) |
-| **Composition passes' bind groups kept across frames** (`pm-render` `binds.rs`) | `playback_500` bind group creations 11,760 → 480 (98 → 4 a frame); heap −1,384 a frame | playback total −1.5% (5 alternating pairs, after faster in 4) |
+| **Hex colors parsed on the stack** (`gs-color`) | `playback_500` heap allocs 4,866,001 → 4,750,321 (−964 a frame) | within noise |
+| **Draw reuse kept across the project's provenance edits** (`revision`, `edits`; `gs-render` `reuse.rs`) | `inspector_edit_500`: layers planned 33,000 → 2,040; heap allocs 2.70 M → 0.85 M | 5.10–5.23 → 1.68–1.74 ms p50 an edit (−67%) |
+| **Composition passes' bind groups kept across frames** (`gs-render` `binds.rs`) | `playback_500` bind group creations 11,760 → 480 (98 → 4 a frame); heap −1,384 a frame | playback total −1.5% (5 alternating pairs, after faster in 4) |
 | **Each media file's stamp read once per frame and per routing check** (`media::StampFrame`) | `engine.file_stats` (a stat each): `playback_500` 4,320 → 240 (36 → 2 a frame), `drag_500` 3,372 → 240, `open_large_2000` 224 → 4 | after faster in 12 of 12 alternating pairs (playback −2% to −21%, drag −2% to −5%, inspector edit −2% to −8%; load 16) |
 | **Export pixel buffers circulate between render and encoder** (`Renderer::give_rgba`, three buffers) | `export_120` heap bytes 4.32 GB → 0.44 GB (−32.4 MB a frame) | total −5.3% (5 alternating pairs, after faster in 4; load 26–30) |
 | **The timeline's timecode changes its text in place** (`timeline.ts` `syncTime`; the node was replaced each tick, and a child list change rechecks the page's `:has()` rules) | Chromium trace of 44 playback steps: the forced `UpdateLayoutTree` under the timeline's size read, 1,236 elements and about 7.6 ms each, gone | rig playback, page main thread p50 today 11.11 → 4.96 ms (fit 3 → 236 of 244), engine 11.03 → 4.69 ms (load 49–56) |
 | **The titlebar keeps its tab list while its tabs show the same** (`Titlebar.svelte`; every edit rebuilt the keyed list, whose `animate:flip` measured each tab twice) | shell test: 5 unchanging edits measure no tab (20 before) | rig paused edit, page main thread p50 today 35.84 → 19.88 ms, engine 32.14 → 19.76 ms (load 42–45) |
 | **The home and settings screens' `body:has()` rules look at body's children only** (`app.css`, `settings.css`: `body:has(> #…-screen.on)`) | trace of 44 paused edits: `UpdateLayoutTree` 247.0 → 13.6 ms (1,257 → 4 elements each); no body subtree invalidation | rig paused edit, engine page main p50 19.76 → 17.58 ms (load 42 → 66) |
-| **Channel memo** (`pm-eval` `channel_memo`: a channel's static value or prepared track kept across an unchanged document's frames, by layer address, valid while `pm_model::Document::edition` holds) | `playback_500` heap allocs 4,549,081 → 4,342,681 (release, −1,720 a frame); plans identical | `playback_500` p50 median 8.82 → 7.16 ms (4 rounds, load 13–20); 6.05 → 5.25 ms (load 10) |
+| **Channel memo** (`gs-eval` `channel_memo`: a channel's static value or prepared track kept across an unchanged document's frames, by layer address, valid while `gs_model::Document::edition` holds) | `playback_500` heap allocs 4,549,081 → 4,342,681 (release, −1,720 a frame); plans identical | `playback_500` p50 median 8.82 → 7.16 ms (4 rounds, load 13–20); 6.05 → 5.25 ms (load 10) |
 | **Group ancestry kept by the same memo** | `playback_500` heap allocs 4,342,681 → 3,704,281 (−5,320 a frame) | median 12.48 → 11.60 ms (3 rounds, load 37–40) |
 | **Static local matrices kept by the same memo** (all eight channels static) | `playback_500` heap allocs 3,704,281 → 3,408,001 (−2,470 a frame) | within noise (6 pairs, load 10: medians 4.79 → 4.61 ms) |
 | **A nested composition planned the same twice renders once a frame** (`exec.rs` `comp_twins`: twins found before drawing, targets keyed by plan address, no plan copies; dropped when a motion-blur sample gives its targets back) | `playback_500` render passes 32 → 27 a frame, draws 548 → 498, uploads 32 → 27; heap 28,400 → 28,235 a frame | after faster in 5 of 6 pairs (median 6.93 → 6.64 ms, load 13) |
@@ -432,12 +432,12 @@ and pixels after its frame, an export's frames go through
 frame and a trim). Before, a job renderer kept a frame-sized target and staging
 buffer idle after an agent still.
 
-Correctness evidence: `pm-export` `tests/frame_reuse.rs` (eight successive
+Correctness evidence: `gs-export` `tests/frame_reuse.rs` (eight successive
 frames through one renderer equal a fresh renderer's bit for bit, opaque and
 transparent, f16 and f32) and `job_export` (sliced equals whole, pipeline equals
-render); `pm-color` (the stack parser equals the old one on 47,000 strings);
-`pm-render` `draw_reuse` with provenance edits in the fuzz (`PM_REUSE_FUZZ=8
-PM_REUSE_FRAMES=800`: every plan and frame identical); the pm-render corpus
+render); `gs-color` (the stack parser equals the old one on 47,000 strings);
+`gs-render` `draw_reuse` with provenance edits in the fuzz (`GS_REUSE_FUZZ=8
+GS_REUSE_FRAMES=800`: every plan and frame identical); the gs-render corpus
 (357 frames compared, 0 failed, none skipped) with headless, composite, effects
 and stills.
 
@@ -487,7 +487,7 @@ longer common endpoint, including the rig's WebGL fence polling and the next
 rAF's work; task counts are not application-only task counts. Stage values
 from the old endpoint cannot be treated as measurements of this longer span.
 
-Real playback (`PM.play`, 3 s, 500 layers at 120 fps). “Completed + rAF” counts
+Real playback (`GS.play`, 3 s, 500 layers at 120 fps). “Completed + rAF” counts
 completed draws reaching a following page rAF, not distinct physical scanouts.
 The old bus event counts/gaps are retained in the JSON.
 
@@ -531,7 +531,7 @@ What this says in this rerun:
   24–27) was 1.3–1.6 times slower than default class; the rest of the loaded
   in-app gap is not explained.
 
-An earlier V8 profile of paused-seek steps (`PM_PERFBENCH_RIG_PROFILE`, load
+An earlier V8 profile of paused-seek steps (`GS_PERFBENCH_RIG_PROFILE`, load
 11) put 17% of sampled page time (about 4.3 ms/frame) in the timeline's
 `getBoundingClientRect`: a forced layout after the engine path writes the
 DOM. This is historical profile evidence, not a new profile of A2. Private
@@ -593,9 +593,9 @@ The remaining gaps and uncertainties from the corrected rig (Results):
   Raising a user-started export to default class while nothing plays is a plan
   decision (invariant 10), not made here.
 - **Playback planning allocates about 38,000 times a frame** at 500 layers
-  (`alloc_sites playback_500`): JavaScript-string clones in `pm-eval`
+  (`alloc_sites playback_500`): JavaScript-string clones in `gs-eval`
   (`node.rs` `js_value`, `scope.rs` channel keys, `comp.rs` id keys: about
-  14,000), string conversions in `pm-render` `js.rs` (`member_string`,
+  14,000), string conversions in `gs-render` `js.rs` (`member_string`,
   `layer_id`, about 2,700), keyframe tracks prepared again on every read
   (`Evaluator::ev` → `keyframes::evaluate`: about 1,750 allocations, 350 track
   preparations), group ancestry (about 2,300), content resolution

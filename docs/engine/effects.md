@@ -4,34 +4,34 @@ Plan section 11 (all of it), section 8 (the watchdog; the effect pass and transi
 nodes), section 25 (the shader gate, the WebGL-unstable class), amendment 9, and
 contract 10. Code:
 
-- `engine/crates/pm-glsl`: the production form of spike S3's naga path
+- `engine/crates/gs-glsl`: the production form of spike S3's naga path
   (`docs/engine/spikes/S3.md`): limits, ES validation, normalize, glslang, the SPIR-V
   rewrites and bind check, naga; the translation cache; isolation under a deadline; the
-  fuzz target `pm-glsl-fuzz`.
-- `engine/crates/pm-render/src/effects/`: definitions (contract 10) and their programs,
+  fuzz target `gs-glsl-fuzz`.
+- `engine/crates/gs-render/src/effects/`: definitions (contract 10) and their programs,
   the renderer's effect host (`EffectHost for Effects`: the effect pass and transition
   nodes the compositor runs), GL's uniform binding rules, the E encode and decode around
   legacy programs, the GPU watchdog; `builtins.json` embeds the built-in snapshots.
-- `engine/crates/pm-render/src/composite/effects.rs` (the compositing lane's seam): where
+- `engine/crates/gs-render/src/composite/effects.rs` (the compositing lane's seam): where
   the chains run; see "Where effects run".
 - `apps/desktop/src/renderer/src/kernel/definition-snapshots.ts`,
   `engine-definitions.ts`: the kernel side (snapshots, the publisher, the session
   streams, shader meta from engine reports), installed only with "Use New Engine" on.
-- `engine/crates/pm-render/tools/effects/`: the shader corpus and its WebGL2
+- `engine/crates/gs-render/tools/effects/`: the shader corpus and its WebGL2
   references; `engine/corpus/src/projects/render-effects.ts`: the app-level corpus.
 
 The plan stays the authority.
 
 ## The pipeline
 
-`pm_glsl::prepare(fragment, line_offset)` runs steps 0 to 4 and returns `Prepared`
+`gs_glsl::prepare(fragment, line_offset)` runs steps 0 to 4 and returns `Prepared`
 (SPIR-V words and reflection, serializable); `Prepared::finish` runs step 5 (naga parse
 and validation, about 0.03 ms). `translate` does both.
 
 | Step | What | Where |
 |---|---|---|
 | 0 | Source limits: size, a budgeted GLSL ES preprocessor (macro expansion, statements), WebGL's identifier and struct-nesting rules, `#extension` placement | `limits::check_source` |
-| 1 | WebGL's compile and link: glslang's ES 3.00 front end on the unmodified program with `PM.VERT` | `compile::validate_es` |
+| 1 | WebGL's compile and link: glslang's ES 3.00 front end on the unmodified program with `GS.VERT` | `compile::validate_es` |
 | 2 | `#version 450`, precision removed, GLSL 4.50 and Vulkan keywords renamed, polyfills (`inverse`, `outerProduct`, `modf`, scalar `normalize`/`faceforward`/`reflect`/`refract`, `round`), line counts unchanged | `normalize` |
 | 3 | glslang, relaxed Vulkan rules, automatic bindings and locations | `compile::compile` |
 | 4 | Sampler arrays, distinct bindings, varyings by name, the fragment interface (narrow, array, and depth outputs; unused inputs), signed `%` as `OpSRem`, `uint` negation, `texelFetchOffset`, 2-row matrix strides, non-finite constants, the combined-sampler split; SPIR-V limits (call depth, recursion, private variables, uniform vectors); the bind check | `rewrite`, `limits::check_spirv`, `reflect::unbound_resources` |
@@ -39,10 +39,10 @@ and validation, about 0.03 ms). `translate` does both.
 | 6 | Cache by SHA-256 of (pipeline revision, glslang and naga versions, the device context, line offset, source): memory (512 entries) and disk (atomic JSON entries; a damaged or foreign entry is a miss); failures in memory only | `cache::Cache` |
 | 7 | Diagnostics in the author's lines (`WrappedGlsl::body_line_offset`); preamble lines are reported as line 0, "generated code" | `errors::map` |
 
-Pipeline creation (the Metal compiler) happens in pm-render on first use per target
+Pipeline creation (the Metal compiler) happens in gs-render on first use per target
 format; Metal's own cache makes later builds cheap.
 
-**ANGLE's Metal calls** (`pm_render::glsl`, 2026-10-19). Today's compositor
+**ANGLE's Metal calls** (`gs_render::glsl`, 2026-10-19). Today's compositor
 runs on ANGLE's Metal back end, which translates GLSL to its own MSL; Metal
 compiles both translations with fast math, and where the two call different
 built-ins they round differently. The engine no longer lets wgpu write the
@@ -61,31 +61,31 @@ comparison are kept outside the repository with the review evidence).
 | `pow` | `metal::pow` | `metal::powr` | `powr` |
 | `normalize` (vectors) | `metal::normalize` | `metal::fast::normalize` | `fast::normalize` |
 | `tanh` | `metal::tanh` | `metal::precise::tanh` | `precise::tanh` |
-| `round` | `metal::rint` (glslang and naga fold it into `roundEven`) | `metal::round` (ties away from zero) | `pm_glsl`'s `pm_round` polyfill (exact ties away from zero on every back end), whose Metal body is `return metal::round(x);` (`ANGLE_POLYFILLS`) |
+| `round` | `metal::rint` (glslang and naga fold it into `roundEven`) | `metal::round` (ties away from zero) | `gs_glsl`'s `gs_round` polyfill (exact ties away from zero on every back end), whose Metal body is `return metal::round(x);` (`ANGLE_POLYFILLS`) |
 | `radians`, `degrees` | `(x) * c` | `ANGLE_radians`: `c * x` | naga's `x * c` (the same IEEE product; the polyfill went with E-A1) |
 
 `round` is a correctness fix as well: `round(0.5)` was 0 in the engine and is
 1 in WebGL (`tests/effects.rs` `round_ties_away_from_zero_as_in_webgl`, which
-fails without the mapping). Since the second review (2026-10-19) `pm_round` no longer
+fails without the mapping). Since the second review (2026-10-19) `gs_round` no longer
 wraps `roundEven`: it computes ties away from zero itself (`t = trunc(x)`,
 then `t + sign(x)` where `abs(x - t) >= 0.5`; `x - t` is exact, so the
 largest float below 0.5 rounds to 0, which `floor(x + 0.5)` gets wrong), so a
 back end without the passthrough MSL (wgpu's own translation, e.g. a future
 DX12 path) rounds as WebGL too; on Metal the MSL writer replaces its body
-with ANGLE's `metal::round` (the same value). `pm_glsl::normalize::tests`
-`pm_round_rounds_ties_away_from_zero_exactly` (200,000 values and the edge
-cases against `f32::round`) and `pm_round_does_not_reach_a_back_end_as_ties_to_even`;
+with ANGLE's `metal::round` (the same value). `gs_glsl::normalize::tests`
+`gs_round_rounds_ties_away_from_zero_exactly` (200,000 values and the edge
+cases against `f32::round`) and `gs_round_does_not_reach_a_back_end_as_ties_to_even`;
 `glsl::tests::round_polyfill_reaches_naga_as_a_named_function` (each Metal
-overload body is the single call). Measured after the change (`effects_webgl`, `PM_SHADER_STATS=1`,
+overload body is the single call). Measured after the change (`effects_webgl`, `GS_SHADER_STATS=1`,
 `glsl-20261018-193347`): the same 16 variants not bit-exact as before it
 (none a `round` probe; every built-in variant bit-exact), and the shader
 gate on `shaders-20261018-022611` unchanged (507 of 522 match, 0 failures). The other calls ANGLE writes as its own helpers
 (`ANGLE_inverse`, `ANGLE_mod`, `ANGLE_outerProduct`, the scalar
 `faceforward`/`reflect`/`refract`/`distance`, `ANGLE_componentWiseMultiply`)
-have the same expressions as `pm_glsl`'s polyfills or naga's output; `dFdx`
+have the same expressions as `gs_glsl`'s polyfills or naga's output; `dFdx`
 and `dFdy` are ANGLE's `dfdx`/`dfdy` times its flip uniforms (±1 or 0),
 numerically the same as the engine's. Measured on `glsl-20261018-193347`
-(`effects_webgl`, `PM_SHADER_STATS=1`): variants not bit-exact against WebGL
+(`effects_webgl`, `GS_SHADER_STATS=1`): variants not bit-exact against WebGL
 went from 56 to 16 (every built-in effect and transition variant now
 bit-exact; Levels and Gradient were not), the rest within 1 CV at a few
 pixels of probes (`radians`/`degrees`, `halftone-fragcoord`,
@@ -121,7 +121,7 @@ renders nothing and `runEffects` skips it, so the engine skips it the same way
 (`Status::Refused`, reported as `ShaderCompile`). A failure in any later stage is
 engine-only: WebGL draws the program, so it runs in the decision 19 fallback runner with
 its textures (`Status::NeedsFallback`, reported as `NotHeadlessRenderable`; "The fallback
-runner" below). A renderer without a runner (`pm-cli`) names it as not
+runner" below). A renderer without a runner (`gs-cli`) names it as not
 headless-renderable. Nothing is drawn wrong, and nothing is routed.
 
 ## Where effects run
@@ -144,7 +144,7 @@ order: content, masks, effects, track matte, composite. The effects lane plugs i
   (`Feature::Definition` for an unknown id).
 - `EffectHost::prepare_transition` returns the **transition node** (`TransitionStep`):
   `activeTransition`'s edge and progress, with `prop ? evP : pd.def` parameters.
-  `transition_known` answers `PM.transitionDef` for the group boundary rule.
+  `transition_known` answers `GS.transitionDef` for the group boundary rule.
 
 At record time the compositor calls `EffectPasses::record(input, backdrop)` for a layer
 (input = the masked layer target; backdrop = the accumulator beneath it, given only when
@@ -156,10 +156,10 @@ a copy plus the draw; other modes: `FRAG_COMPOSITE`), then
 `TransitionPasses::record(before = acc, with_layer)` over the whole frame; `Ok(None)` (a
 program that cannot run) leaves `withLayer`, as `runTransition` returning null.
 
-Execution (`effects/exec.rs`) is in GL row order like every pm-render target:
+Execution (`effects/exec.rs`) is in GL row order like every gs-render target:
 
 - Each effect pass: a new buffer the size of the pass rectangle, cleared to
-  transparent, blending off, the quad through `PM.VERT`, the compositor's calls in
+  transparent, blending off, the quad through `GS.VERT`, the compositor's calls in
   order: `u_tex` = 0, `u_orig` = 1 (with `keepOrig`), `u_backdrop` = 2 (with
   `backdrop`), `u_m`, `u_res`, `u_uv`, `u_coordRes`, `u_pxOrigin`, `u_texel`, `u_time`,
   `u_pass`, then the parameters. GL's rules (`effects/program.rs`): a call of the wrong
@@ -182,7 +182,7 @@ backdrop with E before the first program and decodes the result after the last
 output decoded the same way, so every legacy program reads and writes E values; the
 compositing around it (the layer's composite, the adjustment's `FRAG_COMPOSITE`,
 `withLayer`) blends in linear light. Both passes divide by alpha only within
-(`PM_UNPREMULTIPLY_FLOOR`, 1]: legacy programs write alpha above 1 (Glow adds its light
+(`GS_UNPREMULTIPLY_FLOOR`, 1]: legacy programs write alpha above 1 (Glow adds its light
 over `u_orig`, so alpha reaches 1 + intensity) and color with zero alpha (chromatic
 aberration's fringes); such color is light and is converted per channel. The frame's
 output encode (`composite/ops.wgsl` `fs_encode_flip`) does the same, so a pixel no
@@ -222,11 +222,11 @@ effects are routed as before (`Feature::Effects`, `Feature::Transition`,
 |---|---|---|
 | Effect registered, program ready | drawn | drawn |
 | Effect id the document marks `missing` | skipped (fast path) | skipped (fast path) |
-| Effect id marked missing in the set (removal, omitted from a full update, `missing` of an embedded set) | `PM.FX[type]` undefined: skipped, layer buffer path | same |
-| Effect id unknown (no snapshot, not missing) | n/a | routed (`Feature::Definition`); contract 10: `pm-cli` fails only here |
+| Effect id marked missing in the set (removal, omitted from a full update, `missing` of an embedded set) | `GS.FX[type]` undefined: skipped, layer buffer path | same |
+| Effect id unknown (no snapshot, not missing) | n/a | routed (`Feature::Definition`); contract 10: `gs-cli` fails only here |
 | Effect id with no installed provider (native app) | n/a | viewer frames and agent stills: bypassed on its layer (`Renderer::set_isolate_layers` / `set_bypass_missing_effects`), named in the status line; exports refuse, naming it |
 | Program WebGL refuses | skipped | skipped, `ShaderCompile` reported |
-| Program WebGL draws, engine cannot translate | drawn | drawn by the fallback runner with its textures (viewer: the window's runner; jobs: a window's runner through the host); `NotHeadlessRenderable` reported; `pm-cli`: named failure, exit 4 |
+| Program WebGL draws, engine cannot translate | drawn | drawn by the fallback runner with its textures (viewer: the window's runner; jobs: a window's runner through the host); `NotHeadlessRenderable` reported; `gs-cli`: named failure, exit 4 |
 | Program the fallback runner refuses (WebGL refuses it too) | skipped | skipped, `ShaderCompile` reported |
 | Fallback draw past the runner's 10 s deadline | context lost | viewer: turned off, `WatchdogTimeout`; job: stops with a named error |
 | Watchdog overrun | n/a | skipped from the next frame, `WatchdogTimeout` reported |
@@ -237,14 +237,14 @@ effects are routed as before (`Feature::Effects`, `Feature::Transition`,
 `capability::unsupported_with_definitions` gives the same answer statically for routing
 consumers; `unsupported` and `unsupported_with_media` are unchanged (they list effects,
 transitions, and adjustment layers with effects). The Electron app's presenter
-(pm-node `present/document.rs`, removed with that app) routes with `unsupported_with_media` and, once the
+(gs-node `present/document.rs`, removed with that app) routes with `unsupported_with_media` and, once the
 session has definitions, ignores those three features; a definition it cannot draw
 fails the frame as unsupported and routes then; a definition only the runner draws does
 not: the presenter sends its request (and textures) to the window's runner and presents
 the frame once the pixels arrive, and a runner failure marks the program (skipped or
-turned off, reported) instead of routing (`present/render.rs`). Built-ins: `pm_render::builtin_definitions()` (the 16 effects and 4
+turned off, reported) instead of routing (`present/render.rs`). Built-ins: `gs_render::builtin_definitions()` (the 16 effects and 4
 transitions as the kernel snapshots them; a vitest fails when `builtins.json` drifts
-from the kernel; `bun engine/crates/pm-render/tools/effects/builtins.ts` rewrites it).
+from the kernel; `bun engine/crates/gs-render/tools/effects/builtins.ts` rewrites it).
 
 ## The watchdog
 
@@ -263,7 +263,7 @@ runs at the start of later frames), and a deterministic test hook.
   follows describes the enforced budget. Each effect instance, transition,
   shader layer, and extension fragment layer of a timed frame is timed
   between two marker dispatches (one-workgroup compute passes whose
-  end-of-pass sample is the timestamp, as `pm-export`'s `GpuSpan`: the first
+  end-of-pass sample is the timestamp, as `gs-export`'s `GpuSpan`: the first
   reads a texel of the program's input, the second of its output). The
   timestamps are resolved in a submission of their own once the frame's
   command buffer has completed (resolved in the frame's own command buffer,
@@ -279,8 +279,8 @@ runs at the start of later frames), and a deterministic test hook.
   embedded set that repeats an unchanged definition (session start, after a
   refused push, another view's set) keeps it off. `Effects::apply` forgets
   the records of a delta's upserts; the interactive engine loads full sets
-  per view, so the Electron app's pm-engine passed a delta's upserted ids to
-  `FramePresenter::definitions` and pm-node's `Composer::use_definitions`
+  per view, so the Electron app's gs-engine passed a delta's upserted ids to
+  `FramePresenter::definitions` and gs-node's `Composer::use_definitions`
   forgot them (both removed with that app).
 - **The hang guard** (every renderer, every frame, not only the one frame
   timed on the GPU), in two steps (review fix, 2026-10-18):
@@ -334,7 +334,7 @@ runs at the start of later frames), and a deterministic test hook.
 - **Policies.** `Policy::Interactive` (the viewer): the hang guard (and an
   enforced budget, which no production renderer sets), a disabled program
   is skipped. `Policy::Job` (export jobs and agent
-  stills; pm-node's job lanes set it and `reset` the watchdog per work item):
+  stills; gs-node's job lanes set it and `reset` the watchdog per work item):
   no per-program budget (today's exporter renders a slow effect slowly, and
   a job never skips a program) and, after a runaway, every later frame fails
   with `RenderError::Watchdog` naming the programs ("The render stopped:
@@ -352,7 +352,7 @@ runs at the start of later frames), and a deterministic test hook.
   draw on every frame; `an_enforced_budget_never_turns_a_built_in_off`;
   shader layers, the hang guard with user and built-in
   programs, the job policy, a frame judged while still running),
-  `pm-node/tests/definitions.rs`
+  `gs-node/tests/definitions.rs`
   `a_disabled_effect_stays_off_across_unrelated_pushes_and_other_views`.
   `Watchdog::set_clock` replaces the wall clock alone, so the real
   completion path (polls, callbacks, timestamps) is tested with time passing
@@ -366,12 +366,12 @@ runs at the start of later frames), and a deterministic test hook.
 
 Measured 2026-10-19 (M4 Max), after the budget became record-only and the
 viewer's hang budget 10 s: `tests/watchdog.rs` 12 of 12 tests passing in
-each of 10 runs; `pm-node/tests/definitions.rs` passing in 20 of 20 runs.
+each of 10 runs; `gs-node/tests/definitions.rs` passing in 20 of 20 runs.
 
 Measured 2026-10-18 (M4 Max): `tests/watchdog.rs` 5 of 5 tests passing in
-each of 10 runs before the review fix; 10 of 10 tests passing in each of 10 runs after it; `pm-node/tests/definitions.rs` passing in 20 of 20 runs
+each of 10 runs before the review fix; 10 of 10 tests passing in each of 10 runs after it; `gs-node/tests/definitions.rs` passing in 20 of 20 runs
 (plus one before them). The two failures issue A2 recorded (the first test
-failing and the pm-node test passing 1 in 6) did not reproduce on this tip
+failing and the gs-node test passing 1 in 6) did not reproduce on this tip
 before the change either, idle or with two `effects` test binaries running
 beside it (5 runs each): they depended on Metal writing every sample.
 
@@ -401,7 +401,7 @@ machine) runs in the renderer's own WebGL2 runner
    the named uniform is not active). It is keyed by everything that decides
    its pixels, the textures included. The runner's pixels go into a working
    target that continues the chain (`clamp` after it, as a native step).
-2. **Viewer** (pm-node `present/render.rs`). Without the pixels the frame is
+2. **Viewer** (gs-node `present/render.rs`). Without the pixels the frame is
    not presented (`RenderError::ShaderFallbackPending`): the presenter sends
    the request and then its textures in row bands
    (`ShaderFallbackMessage::Input`), the window's session collects them
@@ -410,7 +410,7 @@ machine) runs in the renderer's own WebGL2 runner
    `compile` (WebGL refuses it too) is skipped and reported as today's
    `runEffects` skips it; `watchdog` turns it off (`WatchdogTimeout`).
    Every other failure is transient and retried (below).
-3. **Jobs** (pm-node `jobs/fallback.rs`, contract 14). A job renderer waits
+3. **Jobs** (gs-node `jobs/fallback.rs`, contract 14). A job renderer waits
    on a `FallbackHost`: the lane writes the textures into the session's
    scratch cache area, sends `Request::ShaderFallback`, and main
    (`main/engine/shader-fallback-relay.ts`) reads them, runs the request in
@@ -426,7 +426,7 @@ machine) runs in the renderer's own WebGL2 runner
    runner not installed yet) for the next one, so a job does not wait the
    110 s answer timeout on a window that never heard it. A renderer with a host does not list
    `Feature::ShaderFallback` (`Renderer::unsupported_with_media`).
-4. **`pm-cli`** has no runner: such a program is a named, deterministic
+4. **`gs-cli`** has no runner: such a program is a named, deterministic
    "not headless-renderable" failure (exit 4).
 5. **Snapshots** (the render transport: `renderFrameTo`, `raster`, the
    thumbnails; 2026-10-19, with the merge of the bridge lane). A snapshot
@@ -450,7 +450,7 @@ machine) runs in the renderer's own WebGL2 runner
    specification), so the old tight poll always timed out in a real
    browser. `gl.finish()` uses Chromium's GPU watchdog for the blocking
    call; the runner also checks elapsed time before delivering pixels. A request whose textures did not come
-   fails as `internal` rather than drawing unsampled. Tests: pm-node
+   fails as `internal` rather than drawing unsampled. Tests: gs-node
    `snapshot.rs` `snapshots_send_an_effects_textures_to_main_ahead_of_the_answer`
    (every band on the host port before the answer, none on the window's,
    and the frame drawn with the runner's pixels); `fallback-inputs.test.ts`;
@@ -513,7 +513,7 @@ after three attempts and the viewer retried every 8 s, while today's
   which the job host reads back as `tooLarge`.
 - A malformed request (texture count or length) stays `size`, transient.
 - The protocol carries those sizes (second review, 2026-10-19):
-  `pm_protocol::shader_fallback::MAX_EDGE` was still 4,096, and every
+  `gs_protocol::shader_fallback::MAX_EDGE` was still 4,096, and every
   envelope is validated when it is encoded, so a job's `ShaderFallback`
   host request, a viewer's request, and their texture bands past 4,096 px
   could not be sent at all (the earlier 4,500 px test drove the renderer
@@ -555,7 +555,7 @@ compile, so a program WebGL takes long to compile draws once it has, as
 today's compositor waits for it (`shader-fallback.test.ts` "a program WebGL
 takes long to compile"). In a job, an answer that the program is still
 compiling does not count as an attempt: the job asks again for up to
-`pm_render::HOST_COMPILE_WAITS` (60) such answers, about ten minutes of
+`gs_render::HOST_COMPILE_WAITS` (60) such answers, about ten minutes of
 10 s deadlines, as today's exporter waits for its compile; past that it
 stops naming the program (`effects_fallback`
 `a_job_waits_for_a_program_webgl_takes_long_to_compile`,
@@ -589,9 +589,9 @@ Evidence (2026-10-18, M4 Max):
   draws the pixels; a job renderer waits on its host and matches the
   viewer; a refused program is skipped and reported once; a draw past the
   runner's deadline is turned off and stops a job; a job without a runner
-  fails naming the program), `pm-node/tests/shader_fallback.rs` (requests,
+  fails naming the program), `gs-node/tests/shader_fallback.rs` (requests,
   texture bands, and pixels end to end through a child engine),
-  `pm-node/tests/jobs.rs`
+  `gs-node/tests/jobs.rs`
   `effects_only_the_webgl_runner_draws_run_in_a_window_through_the_host`,
   `shader-fallback.test.ts` (texture bands, units, the chain, `u_orig` and
   `u_backdrop`, aliases, the draw deadline), `shader-fallback-relay.test.ts`
@@ -628,23 +628,23 @@ Kernel (`kernel/definition-snapshots.ts`):
   full set (`SessionDefinitions.stale`). A closed session's stream leaves the list
   `createEngineDefinitions` keeps.
 - `engine-definitions.ts` installs it with "Use New Engine" on: main's relay gets the
-  stream (`nativeEngine.pushDefinitions`), `PM.EngineDefinitions.session(send)` gives an
+  stream (`nativeEngine.pushDefinitions`), `GS.EngineDefinitions.session(send)` gives an
   engine session its own stream, and `GL.compileError` answers for engine reports too.
 
-Engine (`pm_render::effects::Effects`): applies updates in generation order
-(`pm_protocol::definitions::DefinitionSet`), translates what changed (a same-source
+Engine (`gs_render::effects::Effects`): applies updates in generation order
+(`gs_protocol::definitions::DefinitionSet`), translates what changed (a same-source
 re-push reuses the program; a changed one gets a fresh watchdog record, as does every
 upsert of a delta), and returns the per-definition failures
 (`DefinitionsApplied.failures`).
 
 **Program cache on disk.** `Renderer::set_program_cache_dir(dir)` keeps translated GLSL
-in `dir/glsl` (`pm_glsl::Cache`; 3D programs in `dir`). Main passes
+in `dir/glsl` (`gs_glsl::Cache`; 3D programs in `dir`). Main passes
 `<userData>/Engine Cache/Shader Cache` to the engine processes
-(`POWERMOVE_ENGINE_SHADER_CACHE`) and the interactive engine's composer uses it, so only
+(`GOSTUDIO_ENGINE_SHADER_CACHE`) and the interactive engine's composer uses it, so only
 the first launch translates the built-ins on the render thread. Measured
 (`tests/effects.rs`, release, M4 Max): the 20 built-ins in 120 ms cold, 1.4 ms from the
 folder. The folder outlives the engine build that wrote it, so every change to what
-`pm_glsl` emits bumps `pm_glsl::PIPELINE_REVISION`, which is part of every key and every
+`gs_glsl` emits bumps `gs_glsl::PIPELINE_REVISION`, which is part of every key and every
 entry: revision 2 added the `round` polyfill (ties away from zero; revision 1's SPIR-V
 rounded ties to even), revision 3 removed the `radians`/`degrees` polyfills. `cache::tests`
 `an_entry_written_under_an_earlier_revision_is_not_reused` plants revision 1 entries
@@ -659,7 +659,7 @@ of that definition (`shaderKey: extension:<id>`) and to `GL.compileError('fx:<id
 report older than one applied for the layer is ignored; a re-pushed definition clears
 its errors.
 
-**Jobs, stills, and `pm-cli`** (2026-10-18). Exports and agent stills draw
+**Jobs, stills, and `gs-cli`** (2026-10-18). Exports and agent stills draw
 effects, transitions, and extension layers instead of routing them:
 
 - Main's relay (`main/engine/definitions.ts`) versions each window's set.
@@ -675,24 +675,24 @@ effects, transitions, and extension layers instead of routing them:
   captured when they were queued (`<id>.definitions.json`, owner-only,
   removed with the job) and render with it after a relaunch.
 - Nothing is stale: the export sheet, the render queue, `export_video`'s
-  context, and `render_frames`' plan call `PM.EngineDefinitions.settle()`
+  context, and `render_frames`' plan call `GS.EngineDefinitions.settle()`
   first, which waits for queued extension reloads (`loader.whenIdle`) and
   flushes the publisher, so a publication reaches main (IPC from one
   renderer is ordered) before the render is asked for.
-- pm-engine: `JobDocument.definitions` is the session's
+- gs-engine: `JobDocument.definitions` is the session's
   `DefinitionSetSnapshot`, shared per session and generation, frozen with
   the document when the work is submitted.
-- pm-node's job lanes load that set into the lane renderer before planning
+- gs-node's job lanes load that set into the lane renderer before planning
   (`jobs/definitions.rs`; programs kept while their source is unchanged) and
   plan with the renderer's own capability check
-  (`pm_export::render::plan_export_for`, `StillRouting::check` with the
+  (`gs_export::render::plan_export_for`, `StillRouting::check` with the
   renderer; `Renderer::unsupported_with_media` now checks against the
   renderer's definitions when it holds them, and fonts when it has them:
   `capability::unsupported_for`). A session without definitions reports its
   effects unsupported, never drawn from a stale or built-in set.
 - **Compiled before acknowledged.** A `pushDefinitions` to a job session is
   answered by the job service's compile worker (`jobs/compile.rs`), in
-  arrival order: every upsert goes through `pm_glsl`, and every user
+  arrival order: every upsert goes through `gs_glsl`, and every user
   definition also has its GPU pipeline built (`Effects::build`), so
   `definitionsApplied.failures` is real (`shaderCompile` with diagnostics
   in the author's lines for programs WebGL refuses too;
@@ -706,7 +706,7 @@ effects, transitions, and extension layers instead of routing them:
   `valid: true` with a warning that headless renders cannot draw it, so the
   tool never accepts less than WebGL does. With the engine off the tool is
   unchanged.
-- **`pm-cli render`** draws with the built-in definitions, or with a
+- **`gs-cli render`** draws with the built-in definitions, or with a
   `--definitions` snapshot (the app's winning registrations; an override by
   id draws the fork's GLSL). An effect with no snapshot that is not marked
   missing fails naming it (exit 3, contract 10); one marked missing is
@@ -714,14 +714,14 @@ effects, transitions, and extension layers instead of routing them:
   headless-renderable, named per layer and definition, the same on every
   run (exit 4). The summary names the definitions' source.
 
-Evidence: `pm-node/tests/jobs.rs`
+Evidence: `gs-node/tests/jobs.rs`
 `agent_frames_and_exports_draw_the_definitions_their_session_holds` (no
 definitions: unsupported; the window's set: Invert drawn; an override by id
 draws the fork; disposing it restores the built-in; a removal skips it; an
 export with the set is done, one without it fails `unsupported` before
 anything is written) and
 `pushed_definitions_are_compiled_before_they_are_acknowledged`;
-`pm-cli/tests/definitions.rs` (4 tests); `main/engine/agent-jobs.test.ts`
+`gs-cli/tests/definitions.rs` (4 tests); `main/engine/agent-jobs.test.ts`
 ("definitions in the job engine", 5 tests: order and acknowledgment before
 submit, refusal fails the export, frame sessions after every publication
 and under concurrent batches, queue jobs, `compileDefinitions`);
@@ -731,7 +731,7 @@ and under concurrent batches, queue jobs, `compileDefinitions`);
 engine build: an effect registered in the same task as the export is drawn
 by the job engine, an override by id draws the override, disposing it
 restores the earlier registration, and the export is never the current
-exporter's). `pm-cli` warns when a project that draws definitions renders
+exporter's). `gs-cli` warns when a project that draws definitions renders
 with the built-in set (`rendering_with_the_built_in_set_warns_when_the_project_draws_definitions`),
 and the render queue logs a job whose definitions file cannot be read
 (`render-queue.test.ts`).
@@ -750,7 +750,7 @@ are the legacy compositor's again, so a shader layer it draws with broken
 GLSL shows its error in the Inspector as today. `engine:` keys exist only in
 engine reports and are always the engine's.
 Definition compile failures carry the definitions generation they were
-translated at in `FailureReport.revision` (pm-node `present/render.rs`); one
+translated at in `FailureReport.revision` (gs-node `present/render.rs`); one
 older than the session stream's latest push of that definition
 (`SessionDefinitions.changedAt`) is the translation of a set already
 replaced and is ignored. A shader layer the watchdog turned off shows as its
@@ -763,7 +763,7 @@ it draws without a report (`shaderKey`, the registered `definition`,
 
 ## Gates
 
-**Built-in formulas against f64** (gate-policy.md, "Effects"). `pm_reference::effects`
+**Built-in formulas against f64** (gate-policy.md, "Effects"). `gs_reference::effects`
 evaluates all sixteen built-in effects from their GLSL in f64: GL's `texture()`
 (bilinear between texel centres, clamp to edge), the ping-pong passes, `u_orig`.
 Where the formula leaves a value open the reference says so: a Posterize level at a
@@ -787,9 +787,9 @@ transitions and probes, within an f32-justified bound except where WebGL moves a
 itself. This offline gate replaced the app's first-use probe (DEFS-4, deleted with
 E-R1): a user program draws natively in its first frame, with no runner round trip.
 
-**Store GLSL.** Fuzz (`pm-glsl-fuzz`, worker process, per-input deadline), 2026-10-16:
+**Store GLSL.** Fuzz (`gs-glsl-fuzz`, worker process, per-input deadline), 2026-10-16:
 3,000 mutants of the corpus programs and 3,000 of the probes, and 17 resource bombs, with
-no crash, hang or panic (slowest 538 ms, a bomb). `cargo test -p pm-glsl` runs 300
+no crash, hang or panic (slowest 538 ms, a bomb). `cargo test -p gs-glsl` runs 300
 mutants and the probes' verdicts on every build (`tests/probes.rs`).
 
 ## Gaps
@@ -841,14 +841,14 @@ mutants and the probes' verdicts on every build (`tests/probes.rs`).
   costs one leaked thread past the deadline. The job engine's compile worker
   translates on its own thread, so a translation past the 20 s deadline
   delays later acknowledgments, not rendering.
-- **Device-loss recovery** for a true GPU hang is the device owner's (pm-node, pm-export)
+- **Device-loss recovery** for a true GPU hang is the device owner's (gs-node, gs-export)
   and not built here; the hang guard makes sure the program that hung is not
   submitted again once the system's GPU timeout ends it.
-- **Collect Project and `.pmv` files do not embed definitions yet** (the save
-  lane's packer): `pm-cli` takes them with `--definitions` or uses the
+- **Collect Project and `.gsv` files do not embed definitions yet** (the save
+  lane's packer): `gs-cli` takes them with `--definitions` or uses the
   built-ins; a project made with a fork of a built-in renders the built-in's
   GLSL without the flag.
-- **The engine process** (`pm-engine`) applies `pushDefinitions` to an
+- **The engine process** (`gs-engine`) applies `pushDefinitions` to an
   interactive session's `DefinitionSet` without translating, so that
   `definitionsApplied` carries no failures; the presenter translates and
   sends each failure as a `failure` event (definition scope, at its
@@ -877,7 +877,7 @@ entries through definition snapshots and ordinary animation channels. Renderer
 bindings sort a copy, preserve the authored collection order and emit named
 scalar uniforms (`u_<key>Count`, `u_<key>P0..P15`, `u_<key>C0..C15`). Zeroed tail
 slots prevent old stop data from surviving a shorter collection. The generated
-`pm_<key>(t)` function interpolates straight RGBA; the effect owns premultiplying
+`gs_<key>(t)` function interpolates straight RGBA; the effect owns premultiplying
 its output. Native GPU execution and the fallback runner use the same transport.
 Extension fragment layers use that transport too.
 

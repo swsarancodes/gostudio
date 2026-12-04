@@ -5,7 +5,7 @@ import {
   type HostPublication,
   type HostQuery,
   type Json,
-} from "powermove-v4";
+} from "gostudio-v4";
 import { nativeWire } from "./native-wire";
 
 /** Test-only native worker/KernelData double, never a JS document backend. Every

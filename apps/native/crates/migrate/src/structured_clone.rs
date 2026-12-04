@@ -1,4 +1,4 @@
-//! The data-only subset Chromium writes for Powermove media records. No V8 or
+//! The data-only subset Chromium writes for goStudio media records. No V8 or
 //! JavaScript executes. Unknown tags/versions, cycles, bad counts and out-of-range
 //! references fail closed; Blob/File indices remain references, never byte arrays.
 use crate::{

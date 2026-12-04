@@ -2,7 +2,7 @@
 //! A frame's layout grows with its elements, not with how deeply they nest.
 //! taffy 0.12 and 0.13 measured every level of nested flex columns again
 //! (twice the work per level): a Settings page of a few hundred rows took
-//! over half a second to lay out. vendor/taffy/POWERMOVE.md has the fix.
+//! over half a second to lay out. vendor/taffy/GOSTUDIO.md has the fix.
 use gpui::{
     AnyWindowHandle, AppContext as _, Context, IntoElement, ParentElement as _, Render,
     Styled as _, TestAppContext, Window, div, px,

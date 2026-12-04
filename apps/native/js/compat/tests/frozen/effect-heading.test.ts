@@ -4,15 +4,15 @@ import { expect, test } from 'bun:test';
 import { install } from '../../src/frozen/reference/legacy/core/anim';
 
 test('effect channel headings prefer the instance name, then definition label, then id', () => {
-  const PM: any = { Ease: {}, clamp: Math.min, effectDef: () => ({ label: 'Deep Glow' }) };
-  install(PM);
+  const GS: any = { Ease: {}, clamp: Math.min, effectDef: () => ({ label: 'Deep Glow' }) };
+  install(GS);
   const effect: any = { id: 'fx1', type: 'deep-glow-pop.effect', on: { v: true, kf: [] }, p: { exposure: { v: 1, kf: [] } } };
-  const groups = () => PM.allProps({ fx: [effect] }).map((row: any) => row.group);
+  const groups = () => GS.allProps({ fx: [effect] }).map((row: any) => row.group);
   expect(groups()).toEqual(['Deep Glow', 'Deep Glow']);
   effect.name = 'My Glow';
   expect(groups()).toEqual(['My Glow', 'My Glow']);
   effect.name = '';
-  PM.effectDef = () => undefined;
+  GS.effectDef = () => undefined;
   expect(groups()).toEqual(['deep-glow-pop.effect', 'deep-glow-pop.effect']);
 });
 
@@ -23,7 +23,7 @@ test('a registered extension supplies its display name through the real compatib
     realm.extension('synthetic-glow').api.effects.register({
       id: 'deep-glow-pop.effect', label: 'Deep Glow', group: 'Stylize', params: [], frag: 'o = src(v_uv);',
     });
-    const rows = realm.PM.allProps({ fx: [{ id: 'instance', type: 'deep-glow-pop.effect', p: { exposure: { v: 1, kf: [] } } }] });
+    const rows = realm.GS.allProps({ fx: [{ id: 'instance', type: 'deep-glow-pop.effect', p: { exposure: { v: 1, kf: [] } } }] });
     expect(rows[0].group).toBe('Deep Glow');
   } finally {
     realm.dispose();

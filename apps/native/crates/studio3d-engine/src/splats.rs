@@ -125,13 +125,13 @@ pub struct Rasterizer {
 impl Rasterizer {
     pub fn new(device: &wgpu::Device) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("pm Gaussian splats"),
+            label: Some("gs Gaussian splats"),
             source: wgpu::ShaderSource::Wgsl(include_str!("splats.wgsl").into()),
         });
         let attributes =
             wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x2,2=>Float32x2,3=>Float32x4];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pm Gaussian splats"),
+            label: Some("gs Gaussian splats"),
             layout: None,
             vertex: wgpu::VertexState {
                 module: &shader,
@@ -180,7 +180,7 @@ impl Rasterizer {
         }
         let projected = project(layer, target.width(), target.height())?;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("pm sorted Gaussian splats"),
+            label: Some("gs sorted Gaussian splats"),
             size: (projected.len() * size_of::<Projected>()).max(4) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
@@ -190,7 +190,7 @@ impl Rasterizer {
         }
         let view = target.create_view(&Default::default());
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("pm Gaussian splat layer"),
+            label: Some("gs Gaussian splat layer"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &view,
                 resolve_target: None,

@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-STEPS): the guard
+// goStudio notice: modified from upstream fx (patch P-STEPS): the guard
 // carries the turn's typed end cause to the embedder.
 const std = @import("std");
 const hooks = @import("../../hooks/hooks.zig");
@@ -42,7 +42,7 @@ pub const TurnFinalizationGuard = struct {
     lifecycle: LifecycleContext,
     state: State = .open,
     outcome: ?types.TurnPresentationOutcome = null,
-    /// Powermove (P-STEPS): set by the branch that ends the turn, when the
+    /// goStudio (P-STEPS): set by the branch that ends the turn, when the
     /// outcome alone does not say why (the step limit ends it as failed).
     end_cause: ?deps_mod.TurnEndCause = null,
     compacted_execution: execution_memory.CompactedExecutionBoundary = .{},

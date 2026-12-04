@@ -58,18 +58,18 @@ export function openPopoverMenu(req: PopoverMenuRequest): PopoverMenuHandle {
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div');
-  el.className = 'pm-menu pm-popover';
+  el.className = 'gs-menu gs-popover';
   el.setAttribute('role', 'menu');
   el.setAttribute('aria-label', req.label);
   el.tabIndex = -1;
 
   const glider = document.createElement('div');
-  glider.className = 'pm-menu-glider';
+  glider.className = 'gs-menu-glider';
   glider.setAttribute('aria-hidden', 'true');
   el.append(glider);
   let gliderOn = false;
   if (req.header) {
-    req.header.classList.add('pm-menu-header');
+    req.header.classList.add('gs-menu-header');
     el.append(req.header);
   }
 
@@ -77,29 +77,29 @@ export function openPopoverMenu(req: PopoverMenuRequest): PopoverMenuHandle {
   for (const entry of req.items) {
     if (entry === '-') {
       const sep = document.createElement('div');
-      sep.className = 'pm-menu-sep';
+      sep.className = 'gs-menu-sep';
       sep.setAttribute('role', 'separator');
       el.append(sep);
       continue;
     }
     const index = rows.length;
     const item = document.createElement('div');
-    item.className = 'pm-menu-item';
+    item.className = 'gs-menu-item';
     item.setAttribute('role', entry.checked === undefined ? 'menuitem' : 'menuitemradio');
     item.tabIndex = -1;
     const label = document.createElement('span');
-    label.className = 'pm-menu-label';
+    label.className = 'gs-menu-label';
     label.textContent = entry.label;
     if (entry.icon) {
-      entry.icon.classList.add('pm-menu-icon');
+      entry.icon.classList.add('gs-menu-icon');
       item.append(entry.icon);
     }
     if (entry.detail) {
       item.classList.add('has-detail');
       const text = document.createElement('span');
-      text.className = 'pm-menu-text';
+      text.className = 'gs-menu-text';
       const detail = document.createElement('span');
-      detail.className = 'pm-menu-detail';
+      detail.className = 'gs-menu-detail';
       detail.textContent = entry.detail;
       text.append(label, detail);
       item.append(text);
@@ -109,7 +109,7 @@ export function openPopoverMenu(req: PopoverMenuRequest): PopoverMenuHandle {
       item.setAttribute('aria-checked', String(entry.checked));
       const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       check.setAttribute('viewBox', '0 0 16 16');
-      check.setAttribute('class', 'pm-menu-check');
+      check.setAttribute('class', 'gs-menu-check');
       check.innerHTML = '<path d="M3.5 8.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
       item.append(check);
     }

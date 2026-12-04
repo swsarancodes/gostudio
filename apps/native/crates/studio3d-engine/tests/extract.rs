@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use pm_studio3d_engine::extract::{Extractor, MeshInstance, SceneInput, Transform};
-use pm_studio3d_engine::math::{Vec3, v3};
-use pm_studio3d_engine::mesh::Mesh;
-use pm_studio3d_engine::scene::preset;
+use gs_studio3d_engine::extract::{Extractor, MeshInstance, SceneInput, Transform};
+use gs_studio3d_engine::math::{Vec3, v3};
+use gs_studio3d_engine::mesh::Mesh;
+use gs_studio3d_engine::scene::preset;
 
 fn input() -> SceneInput {
     let mut scene = preset("hero", "space-gray", 0.).unwrap();
@@ -62,7 +62,7 @@ fn motion_reuses_blas_and_rebuilds_world_bounds() {
 
 #[test]
 fn world_cache_tracks_exact_hdr_pixels_and_settings() {
-    use pm_studio3d_engine::environment::EnvironmentMap;
+    use gs_studio3d_engine::environment::EnvironmentMap;
     let mut input = input();
     input.scene.world.hdri = Some(EnvironmentMap {
         width: 2,
@@ -268,7 +268,7 @@ fn malformed_vertex_and_face_arrays_are_refused() {
 
 #[test]
 fn distinct_vertex_attributes_never_alias_an_existing_geometry_binding() {
-    use pm_studio3d_engine::extract::VertexAttributes;
+    use gs_studio3d_engine::extract::VertexAttributes;
     let mesh = triangle();
     let mut input = input();
     let a = VertexAttributes {

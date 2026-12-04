@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
-pub const STORAGE_KEY: &str = "pm.easing.library.v1";
+pub const STORAGE_KEY: &str = "gs.easing.library.v1";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
     LibraryShape,

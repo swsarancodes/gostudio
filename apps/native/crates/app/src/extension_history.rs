@@ -1,11 +1,11 @@
-//! Every extension's local history (`pm_ext_history`), kept on one background
+//! Every extension's local history (`gs_ext_history`), kept on one background
 //! thread per profile. Its first pass gives every extension without history
 //! its first version exactly as it is; from then on it records each edit the
 //! person saves (in any editor) as their version. The backups older releases
 //! kept in `agent-change-history` are left as they are (storage maintenance
-//! ages them out). Agents, the Store and Powermove record their own versions
+//! ages them out). Agents, the Store and goStudio record their own versions
 //! where they write. Nothing here is shown, and no extension file is written.
-use pm_ext_history::{Author, History};
+use gs_ext_history::{Author, History};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -34,7 +34,7 @@ pub(crate) fn start(profile: PathBuf) {
         return;
     }
     let _ = std::thread::Builder::new()
-        .name("pm-extension-history".into())
+        .name("gs-extension-history".into())
         .spawn(move || {
             // SAFETY: sets only this thread's own scheduling class.
             unsafe {
@@ -45,7 +45,7 @@ pub(crate) fn start(profile: PathBuf) {
             let (app, you) = (Author::app(), Author::person(None));
             let (mut seen, mut failed) = (BTreeMap::new(), BTreeMap::new());
             loop {
-                pm_ext_history::quietly(|| {
+                gs_ext_history::quietly(|| {
                     keep(
                         &history,
                         &roots,
@@ -72,11 +72,11 @@ fn keep(
     first: (&Author, &str),
     edit: (&Author, &str),
 ) {
-    let folders = pm_ext_history::folders(roots);
+    let folders = gs_ext_history::folders(roots);
     seen.retain(|id, _| folders.contains_key(id));
     failed.retain(|id, _| folders.contains_key(id));
     for (id, folder) in folders {
-        let stamp = pm_ext_history::stamp(&folder);
+        let stamp = gs_ext_history::stamp(&folder);
         if seen.get(&id) == Some(&stamp) {
             continue;
         }
@@ -86,7 +86,7 @@ fn keep(
         {
             continue;
         }
-        let key = pm_ext_history::key(&folder, &id);
+        let key = gs_ext_history::key(&folder, &id);
         let Ok(_guard) = history.lock() else {
             continue;
         };
@@ -151,7 +151,7 @@ mod tests {
             log.iter()
                 .map(|v| (v.author.as_str(), v.message.as_str()))
                 .collect::<Vec<_>>(),
-            [("You", EDITED), ("Powermove", FIRST)]
+            [("You", EDITED), ("goStudio", FIRST)]
         );
     }
 
@@ -286,9 +286,9 @@ mod tests {
 
     #[test]
     fn quietly_keeps_a_panic_away_from_the_change() {
-        assert_eq!(pm_ext_history::quietly(|| 1), Some(1));
+        assert_eq!(gs_ext_history::quietly(|| 1), Some(1));
         assert_eq!(
-            pm_ext_history::quietly(|| -> u8 { panic!("history") }),
+            gs_ext_history::quietly(|| -> u8 { panic!("history") }),
             None
         );
     }

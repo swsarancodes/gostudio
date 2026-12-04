@@ -1,13 +1,13 @@
 # Billing
 
-Powermove's billing is run by Stripe for Iterative Computer, the company that makes Powermove. Powermove never sees your full card number.
+goStudio's billing is run by Stripe for goML, the company that makes goStudio. goStudio never sees your full card number.
 
-## How do I subscribe to Aerolite?
+## How do I subscribe to goStudio Agent Lite?
 
-1. Sign in to your Powermove Account (Settings › Account › Sign In…).
-2. In Settings › Account, choose Get Aerolite. You can also start from Subscribe in the agent panel.
+1. Sign in to your goStudio Account (Settings › Account › Sign In…).
+2. In Settings › Account, choose Get goStudio Agent Lite. You can also start from Subscribe in the agent panel.
 3. Stripe Checkout opens in your browser. The app shows "Waiting for checkout in your browser…".
-4. Pay in the browser. When you finish, the page says "You're subscribed" and sends you back to Powermove.
+4. Pay in the browser. When you finish, the page says "You're subscribed" and sends you back to goStudio.
 
 Your plan usually shows as active by the time you are back in the app. If it doesn't, give it a moment, or open Settings › Account again.
 
@@ -43,15 +43,15 @@ Your plan stays active until the end of the period you paid for. Settings › Ac
 
 ## What happens if a payment fails?
 
-If a renewal payment fails, Settings › Account shows "Payment failed" and "Update your payment method to keep Aerolite running." While the payment is failed, Aero can't use credits or extra usage (your extra usage stays on your account). Aero says "Your Aerolite payment didn't go through, so Aero can't run. Update your card in Settings › Account › Manage Billing…" (earlier versions of the app say "You're out of Aerolite credits" instead).
+If a renewal payment fails, Settings › Account shows "Payment failed" and "Update your payment method to keep goStudio Agent Lite running." While the payment is failed, goStudio Agent can't use credits or extra usage (your extra usage stays on your account). goStudio Agent says "Your goStudio Agent Lite payment didn't go through, so goStudio Agent can't run. Update your card in Settings › Account › Manage Billing…" (earlier versions of the app say "You're out of goStudio Agent Lite credits" instead).
 
 Update your card in Manage Billing…. When Stripe takes the payment, the new month's credits are added.
 
 ## How do I buy extra usage?
 
-Choose Add Extra Usage… in Settings › Account, under Extra Usage. It needs an active Aerolite plan. Stripe Checkout opens in your browser, with packs of 1,000 credits for $10 (plus any tax), 1 to 20 packs at a time. It is a one-time payment, and the receipt comes from Stripe. Extra usage never expires. See "Plans and credits".
+Choose Add Extra Usage… in Settings › Account, under Extra Usage. It needs an active goStudio Agent Lite plan. Stripe Checkout opens in your browser, with packs of 1,000 credits for $10 (plus any tax), 1 to 20 packs at a time. It is a one-time payment, and the receipt comes from Stripe. Extra usage never expires. See "Plans and credits".
 
-If your plan isn't active and paid, the app says "Extra usage needs an active Aerolite plan."
+If your plan isn't active and paid, the app says "Extra usage needs an active goStudio Agent Lite plan."
 
 ## Can I get a refund?
 
@@ -61,40 +61,40 @@ Good to know: if a plan payment is refunded or disputed, the credits for that mo
 
 ## I was charged twice
 
-Each account can have only one plan. If two checkouts complete by mistake, Powermove cancels the extra subscription and refunds what it was paid automatically. If you still see two charges after a day, Mallo hands this to the team.
+Each account can have only one plan. If two checkouts complete by mistake, goStudio cancels the extra subscription and refunds what it was paid automatically. If you still see two charges after a day, Mallo hands this to the team.
 
 ## The app says "You already have a plan"
 
-Your account already has Aerolite, perhaps bought in another window. Choose Manage Billing… to see it.
+Your account already has goStudio Agent Lite, perhaps bought in another window. Choose Manage Billing… to see it.
 
 ## Other billing messages
 
-- "Can't reach Powermove. Check your connection and try again." Your Mac is offline, or Powermove's service could not be reached.
+- "Can't reach goStudio. Check your connection and try again." Your Mac is offline, or goStudio's service could not be reached.
 - "Too many tries. Wait a moment and try again." You opened billing many times in a short while. Wait and try again.
-- "Powermove couldn't open your browser. Try again." Check that you have a default browser set.
+- "goStudio couldn't open your browser. Try again." Check that you have a default browser set.
 - "Billing couldn't open. Try again." Something else went wrong. If it keeps happening, Mallo hands this to the team.
-- "Couldn't load your plan." with Try Again. Powermove couldn't read your plan. Check your connection and choose Try Again.
+- "Couldn't load your plan." with Try Again. goStudio couldn't read your plan. Check your connection and choose Try Again.
 
 ## Can I switch to a bigger plan?
 
-Not right now. Aerolite is the only plan for sale.
+Not right now. goStudio Agent Lite is the only plan for sale.
 
 ## I deleted my account. Am I still being charged?
 
-Deleting your Powermove Account cancels your Aerolite subscription in Stripe right away, with no refund, so you are not charged again. Accounts deleted on or before November 28, 2026 may not have been cancelled this way. If you deleted your account and see a new charge, Mallo hands this to the team.
+Deleting your goStudio Account cancels your goStudio Agent Lite subscription in Stripe right away, with no refund, so you are not charged again. Accounts deleted on or before November 28, 2026 may not have been cancelled this way. If you deleted your account and see a new charge, Mallo hands this to the team.
 
 ## What can Mallo do with my billing?
 
-When you are signed in (open Help › Contact Support… in Powermove, or press Sign in on support.trypowermove.com, so Mallo knows it's you), Mallo can:
+When you are signed in (open Help › Contact Support… in goStudio, or press Sign in on support.gostudio.goml.io, so Mallo knows it's you), Mallo can:
 
 - check your plan, its status, renewal or end date, your credits and your extra usage,
 - list your recent invoices with links to view, download or pay them,
-- send you a link to the Stripe Customer Portal, or to checkout for Aerolite, after you say yes,
+- send you a link to the Stripe Customer Portal, or to checkout for goStudio Agent Lite, after you say yes,
 - undo a scheduled cancellation, after you say yes,
-- cancel Aerolite at the end of the period, refund an invoice, give you or adjust extra usage, or resume paused extra usage, once a person on the team approves it.
+- cancel goStudio Agent Lite at the end of the period, refund an invoice, give you or adjust extra usage, or resume paused extra usage, once a person on the team approves it.
 
 Mallo never asks for your card details. On the website without signing in, Mallo can answer questions but can't see your account.
 
 ## Who do I contact about billing?
 
-Tell Mallo what happened, including the email on your Powermove Account. Mallo hands billing problems it can't solve to the team. You can also email hello@iterative.computer.
+Tell Mallo what happened, including the email on your goStudio Account. Mallo hands billing problems it can't solve to the team. You can also email hello@goml.io.

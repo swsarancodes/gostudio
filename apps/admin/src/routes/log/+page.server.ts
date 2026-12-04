@@ -1,4 +1,4 @@
-import { Admin } from '@powermove/registry/wire';
+import { Admin } from '@gostudio/registry/wire';
 import { cloud } from '$lib/server/cloud';
 import { requireAdmin } from '$lib/server/session';
 import type { PageServerLoad } from './$types';

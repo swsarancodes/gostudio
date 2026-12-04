@@ -6,13 +6,13 @@ pub(crate) mod form;
 
 use crate::session::Controller;
 use gpui::*;
-use pm_shell::settings_window::{Event, Section, SettingsChrome};
+use gs_shell::settings_window::{Event, Section, SettingsChrome};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
 
 /// Settings follows the user's appearance and accessibility preferences.
-pub(crate) fn base_tokens(editor: &pm_design::Tokens) -> pm_design::Tokens {
-    pm_design::Tokens::new(editor.scheme, editor.accessibility)
+pub(crate) fn base_tokens(editor: &gs_design::Tokens) -> gs_design::Tokens {
+    gs_design::Tokens::new(editor.scheme, editor.accessibility)
 }
 
 thread_local! {
@@ -111,7 +111,7 @@ pub(crate) fn install(
     let chrome = Rc::new(SettingsChrome::install(view, tx)?);
     chrome.update_sidebar_appearance();
     // A check of the window as built, for any bundle (release included).
-    if let Some(path) = std::env::var_os("PM_NATIVE_SETTINGS_PROBE") {
+    if let Some(path) = std::env::var_os("GS_NATIVE_SETTINGS_PROBE") {
         let probe = chrome.clone();
         cx.spawn(async move |cx| {
             cx.background_executor()
@@ -415,14 +415,14 @@ impl Controller {
         chrome.set_search(input["query"].as_str().unwrap_or_default());
         if !active.is_empty() {
             self.builtins.settings_history.visit(active);
-            pm_shell::settings_window::remember_section(active);
+            gs_shell::settings_window::remember_section(active);
         }
     }
     /// What the panel is asked to do for `event` (and the runtime to ask).
     pub(crate) fn settings_intent(
         &mut self,
         event: Event,
-    ) -> Option<(std::sync::Arc<pm_builtins::Builtins>, Value)> {
+    ) -> Option<(std::sync::Arc<gs_builtins::Builtins>, Value)> {
         let intent = match event {
             Event::Select(id) => json!({ "select": id }),
             Event::Escape => json!({ "escape": true }),
@@ -448,7 +448,7 @@ mod tests {
     /// was picked still follows it (the acts stay in order).
     #[test]
     fn a_burst_of_typing_asks_once_with_the_latest_text() {
-        use pm_shell::settings_window::Event::*;
+        use gs_shell::settings_window::Event::*;
         let s = |t: &str| Search(t.into());
         assert_eq!(
             super::latest_searches(vec![s("p"), s("pr"), s("pro"), Select("media".into()), s("pro"), s("")]),
@@ -532,17 +532,17 @@ pub(crate) fn show_page(page: &'static str, cx: &mut App) {
 #[cfg(test)]
 #[::core::prelude::v1::test]
 fn settings_use_base_tokens_with_an_extension_theme_active() {
-    use pm_design::{Accessibility, Scheme, Tokens};
-    pm_shell::theme::set(vec![("colors.accent".into(), 0x123456 as f64)]).unwrap();
+    use gs_design::{Accessibility, Scheme, Tokens};
+    gs_shell::theme::set(vec![("colors.accent".into(), 0x123456 as f64)]).unwrap();
     let accessibility = Accessibility {
         reduce_motion: true,
         ..Default::default()
     };
     for scheme in [Scheme::Dark, Scheme::Light] {
         let base = Tokens::new(scheme, accessibility);
-        let themed = pm_shell::theme::tokens(scheme, accessibility);
+        let themed = gs_shell::theme::tokens(scheme, accessibility);
         assert_ne!(themed.colors.accent, base.colors.accent);
         assert_eq!(base_tokens(&themed), base);
     }
-    pm_shell::theme::clear();
+    gs_shell::theme::clear();
 }

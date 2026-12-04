@@ -1,12 +1,12 @@
 #!/bin/sh
-# Powermove notice: Powermove's own tool (design 2.7, POWERMOVE.md "Upstream
+# goStudio notice: goStudio's own tool (design 2.7, GOSTUDIO.md "Upstream
 # tracking"). Re-pins this tree to another upstream fx commit.
 #
 #   tools/sync.sh <upstream fx clone> <new commit>             merge, then derive
 #   tools/sync.sh --continue <upstream fx clone> <new commit>  after resolving
 #
 # 1. Reads the current pin from tools/closure.txt and checks that every
-#    vendored upstream file without a Powermove notice is upstream's file at
+#    vendored upstream file without a goStudio notice is upstream's file at
 #    that pin, so the notices name all of our changes.
 # 2. Exports our patch series (upstream's file at the pin against ours, for
 #    every upstream file carrying a notice) to $work/series.diff.
@@ -31,7 +31,7 @@ git -C "$upstream" cat-file -e "$old^{commit}" || { echo "sync: clone lacks the 
 
 # Upstream files we changed: a notice, and a file of that path upstream.
 patched=""
-for file in $(cd "$here" && grep -rl "Powermove notice" src | LC_ALL=C sort); do
+for file in $(cd "$here" && grep -rl "goStudio notice" src | LC_ALL=C sort); do
   git -C "$upstream" cat-file -e "$old:$file" 2>/dev/null && patched="$patched $file"
 done
 
@@ -39,7 +39,7 @@ if [ $resume -eq 0 ]; then
   for file in $(grep -v '^#' "$here/tools/closure.txt"); do
     case " $patched " in *" $file "*) continue ;; esac
     git -C "$upstream" show "$old:$file" | cmp -s - "$here/$file" ||
-      { echo "sync: $file differs from upstream $old but carries no Powermove notice" >&2; exit 1; }
+      { echo "sync: $file differs from upstream $old but carries no goStudio notice" >&2; exit 1; }
   done
 
   work=$(mktemp -d "${TMPDIR:-/tmp}/fx-sync.XXXXXX")
@@ -93,4 +93,4 @@ sed -i '' -e "s/^const upstream_commit = \".*\";$/const upstream_commit = \"$new
 
 changed=$(git -C "$upstream" diff --name-only "$old" "$new" -- build.zig build.zig.zon)
 [ -z "$changed" ] || echo "sync: upstream changed $(echo $changed): bring what the capi graph needs into ours by hand"
-echo "sync: $old -> $new done; update POWERMOVE.md (pin, closure count, patches) and run the Aero gates"
+echo "sync: $old -> $new done; update GOSTUDIO.md (pin, closure count, patches) and run the goStudio Agent gates"

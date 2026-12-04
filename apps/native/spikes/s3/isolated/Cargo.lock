@@ -3530,18 +3530,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
-name = "pm-audio"
+name = "gs-audio"
 version = "0.1.0"
 dependencies = [
  "cpal",
  "libc",
  "libm",
- "pm-eval",
- "pm-media",
- "pm-model",
- "pm-protocol",
- "pm-stretch",
- "pm-time",
+ "gs-eval",
+ "gs-media",
+ "gs-model",
+ "gs-protocol",
+ "gs-stretch",
+ "gs-time",
  "rubato",
  "serde",
  "serde_json",
@@ -3553,29 +3553,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-color"
+name = "gs-color"
 version = "0.1.0"
 dependencies = [
  "libm",
- "pm-protocol",
+ "gs-protocol",
 ]
 
 [[package]]
-name = "pm-eval"
+name = "gs-eval"
 version = "0.1.0"
 dependencies = [
  "libm",
- "pm-geom3d",
- "pm-model",
- "pm-text",
- "pm-time",
- "pm-vector",
+ "gs-geom3d",
+ "gs-model",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
  "serde_json",
  "skrifa",
 ]
 
 [[package]]
-name = "pm-export"
+name = "gs-export"
 version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
@@ -3592,40 +3592,40 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-io-surface",
  "objc2-video-toolbox",
- "pm-audio",
- "pm-eval",
- "pm-gpu",
- "pm-media",
- "pm-model",
- "pm-protocol",
- "pm-render",
- "pm-time",
+ "gs-audio",
+ "gs-eval",
+ "gs-gpu",
+ "gs-media",
+ "gs-model",
+ "gs-protocol",
+ "gs-render",
+ "gs-time",
  "png",
  "thiserror 2.0.21",
  "wgpu",
 ]
 
 [[package]]
-name = "pm-expr"
+name = "gs-expr"
 version = "0.1.0"
 dependencies = [
- "pm-model",
+ "gs-model",
  "pxfm",
  "smallvec",
 ]
 
 [[package]]
-name = "pm-geom3d"
+name = "gs-geom3d"
 version = "0.1.0"
 dependencies = [
  "gltf",
  "libm",
- "pm-model",
+ "gs-model",
  "serde_json",
 ]
 
 [[package]]
-name = "pm-glsl"
+name = "gs-glsl"
 version = "0.1.0"
 dependencies = [
  "glslang",
@@ -3638,7 +3638,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-gpu"
+name = "gs-gpu"
 version = "0.1.0"
 dependencies = [
  "glslang",
@@ -3648,9 +3648,9 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-io-surface",
  "objc2-metal 0.3.2",
- "pm-media",
- "pm-perf",
- "pm-protocol",
+ "gs-media",
+ "gs-perf",
+ "gs-protocol",
  "pollster 0.4.0",
  "rspirv",
  "thiserror 2.0.21",
@@ -3659,7 +3659,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-media"
+name = "gs-media"
 version = "0.1.0"
 dependencies = [
  "bindgen",
@@ -3668,8 +3668,8 @@ dependencies = [
  "image",
  "libc",
  "md-5",
- "pm-protocol",
- "pm-time",
+ "gs-protocol",
+ "gs-time",
  "resvg",
  "serde",
  "serde_json",
@@ -3678,16 +3678,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-model"
+name = "gs-model"
 version = "0.1.0"
 dependencies = [
- "pm-time",
+ "gs-time",
  "ryu-js",
  "sha2",
 ]
 
 [[package]]
-name = "pm-native-s3-spike"
+name = "gs-native-s3-spike"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3704,12 +3704,12 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
- "pm-export",
- "pm-gpu",
- "pm-model",
- "pm-protocol",
- "pm-render",
- "pm-time",
+ "gs-export",
+ "gs-gpu",
+ "gs-model",
+ "gs-protocol",
+ "gs-render",
+ "gs-time",
  "raw-window-handle",
  "serde_json",
  "wgpu",
@@ -3717,11 +3717,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-perf"
+name = "gs-perf"
 version = "0.1.0"
 
 [[package]]
-name = "pm-protocol"
+name = "gs-protocol"
 version = "0.1.0"
 dependencies = [
  "libm",
@@ -3734,26 +3734,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-render"
+name = "gs-render"
 version = "0.1.0"
 dependencies = [
  "blake3",
  "kurbo",
  "libm",
- "pm-color",
- "pm-eval",
- "pm-expr",
- "pm-geom3d",
- "pm-glsl",
- "pm-gpu",
- "pm-media",
- "pm-model",
- "pm-perf",
- "pm-protocol",
- "pm-studio",
- "pm-text",
- "pm-time",
- "pm-vector",
+ "gs-color",
+ "gs-eval",
+ "gs-expr",
+ "gs-geom3d",
+ "gs-glsl",
+ "gs-gpu",
+ "gs-media",
+ "gs-model",
+ "gs-perf",
+ "gs-protocol",
+ "gs-studio",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
  "png",
  "pollster 0.4.0",
  "regex",
@@ -3765,14 +3765,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-stretch"
+name = "gs-stretch"
 version = "0.1.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
-name = "pm-studio"
+name = "gs-studio"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
@@ -3784,7 +3784,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-text"
+name = "gs-text"
 version = "0.1.0"
 dependencies = [
  "harfrust 0.14.0",
@@ -3802,7 +3802,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parlance",
  "parley 0.12.0",
- "pm-color",
+ "gs-color",
  "png",
  "read-fonts 0.45.1",
  "serde",
@@ -3815,11 +3815,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-time"
+name = "gs-time"
 version = "0.1.0"
 
 [[package]]
-name = "pm-vector"
+name = "gs-vector"
 version = "0.1.0"
 dependencies = [
  "i_overlay",

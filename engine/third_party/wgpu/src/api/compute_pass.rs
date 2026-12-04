@@ -58,8 +58,8 @@ impl ComputePass<'_> {
     where
         Option<&'a BindGroup>: From<BG>,
     {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BindGroupBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BindGroupBinds);
         let bg: Option<&BindGroup> = bind_group.into();
         let bg = bg.map(|bg| &bg.inner);
         self.inner.set_bind_group(index, bg, offsets);
@@ -67,8 +67,8 @@ impl ComputePass<'_> {
 
     /// Sets the active compute pipeline.
     pub fn set_pipeline(&mut self, pipeline: &ComputePipeline) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineBinds);
         self.inner.set_pipeline(&pipeline.inner);
     }
 
@@ -91,8 +91,8 @@ impl ComputePass<'_> {
     ///
     /// `x`, `y` and `z` denote the number of work groups to dispatch in each dimension.
     pub fn dispatch_workgroups(&mut self, x: u32, y: u32, z: u32) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Dispatches);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Dispatches);
         self.inner.dispatch_workgroups(x, y, z);
     }
 
@@ -104,8 +104,8 @@ impl ComputePass<'_> {
         indirect_buffer: &Buffer,
         indirect_offset: BufferAddress,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Dispatches);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Dispatches);
         self.inner
             .dispatch_workgroups_indirect(&indirect_buffer.inner, indirect_offset);
     }

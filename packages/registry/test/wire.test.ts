@@ -49,7 +49,7 @@ const req: Record<string, unknown> = {
   'Installs.Add': { ...e, body: { repoId: id, releaseId: id } }, 'Installs.Delete': { ...e, params: { repoId: id } },
   'Publish.PutRelease': { ...e, params: coordinate, body: { version: '1.0.0', commitSha: sha, listing: { name: 'Name', tagline: 'Tag', category: 'effects' }, waivers: [] } }, 'Publish.Yank': { ...e, params: releaseCoordinate }, 'Publish.PatchRepo': { ...e, params: coordinate, body: { visibility: 'public' } }, 'Publish.DeleteRepo': { ...e, params: coordinate },
   'Admin.Moderate': { ...e, params: { repoId: id }, body: { action: 'hide', reason: 'Reason' } },
-  'Admin.SeedPublisher': { ...e, body: { handle: 'powermove', userId: 'user-1' } },
+  'Admin.SeedPublisher': { ...e, body: { handle: 'gostudio', userId: 'user-1' } },
   'Auth.WebStart': { ...e, query: { provider: 'google', state: 'a'.repeat(16), challenge: 'abc_-123' } }, 'Auth.WebDone': { ...e, query: { state: 'abc' } }, 'Auth.WebExchange': { ...e, body: { state: 'abc', token: 'tok', verifier: 'ver' } },
   'Admin.Publishers': { ...e, query: { q: 'mara' } }, 'Admin.Publisher': { ...e, params: { publisherId: id } }, 'Admin.SetVerified': { ...e, params: { publisherId: id }, body: { verified: true } },
   'Admin.Extensions': { ...e, query: { q: 'glass' } }, 'Admin.Extension': { ...e, params: { repoId: id } }, 'Admin.Grant': { ...e, body: { email: 'a@example.com' } }, 'Admin.Revoke': { ...e, params: { userId: 'user-1' } }, 'Admin.Log': { ...e, query: { limit: '50' } }

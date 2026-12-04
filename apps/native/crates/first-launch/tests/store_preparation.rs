@@ -1,5 +1,5 @@
 mod support;
-use pm_first_launch::store_preparation::{self as preparation, Store};
+use gs_first_launch::store_preparation::{self as preparation, Store};
 use serde_json::json;
 use std::fs;
 use support::*;
@@ -81,9 +81,9 @@ fn interrupted_restore_save_retains_attempt_and_publishes_current_history() {
 fn a_repeated_delta_keeps_no_copy_and_a_failed_capture_is_archived() {
     let temp = tempfile::tempdir().unwrap();
     let config = profile(&temp.path().canonicalize().unwrap());
-    pm_first_launch::run(&config, |_| Ok(())).unwrap();
-    pm_first_launch::run(&config, |_| Ok(())).unwrap();
-    pm_first_launch::run(&config, |_| Ok(())).unwrap();
+    gs_first_launch::run(&config, |_| Ok(())).unwrap();
+    gs_first_launch::run(&config, |_| Ok(())).unwrap();
+    gs_first_launch::run(&config, |_| Ok(())).unwrap();
     // Nothing changed, so nothing is owed: a capture that adds nothing can't pile up.
     assert_eq!(
         fs::read_dir(config.native_profile.join("first-launch-deltas"))
@@ -94,7 +94,7 @@ fn a_repeated_delta_keeps_no_copy_and_a_failed_capture_is_archived() {
     let capture = config.native_profile.join("retained.capture");
     fs::create_dir(&capture).unwrap();
     fs::write(capture.join("partial"), b"retained").unwrap();
-    pm_first_launch::Checkpoint::capture(
+    gs_first_launch::Checkpoint::capture(
         &config.electron_profile,
         &config.native_profile.join("retained"),
     )

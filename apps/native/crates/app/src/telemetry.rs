@@ -1,4 +1,4 @@
-//! Telemetry's place in the app (`pm-telemetry`): it starts before the first
+//! Telemetry's place in the app (`gs-telemetry`): it starts before the first
 //! window, beats the main thread's heartbeat for the hang watchdog, follows
 //! whether the app is active, and reports the launch once the first window
 //! has drawn. Release/dist builds compile it in (`--features telemetry`);
@@ -12,7 +12,7 @@ pub fn init(
     info_plist: Option<&str>,
     development: bool,
     device: &metal::Device,
-) -> pm_telemetry::Mode {
+) -> gs_telemetry::Mode {
     let marked = info_plist.is_some_and(|plist| {
         plist.contains("<key>PMRequireProfile</key>") || plist.contains("<key>PMLaneProfile</key>")
     });
@@ -34,11 +34,11 @@ pub fn init(
         })
         .unwrap_or((1, 1.));
     let device = device.clone();
-    pm_telemetry::init(pm_telemetry::Config {
+    gs_telemetry::init(gs_telemetry::Config {
         profile: profile.to_owned(),
         app_version: plist_string("CFBundleShortVersionString")
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned()),
-        build: env!("PM_BUILD_COMMIT").to_owned(),
+        build: env!("GS_BUILD_COMMIT").to_owned(),
         bundle_id: plist_string("CFBundleIdentifier"),
         headless: false,
         development: development || marked,
@@ -51,30 +51,30 @@ pub fn init(
 /// With the first window: the heartbeat, the app's activity, the launch
 /// report after the first frame, and the forced-failure checks.
 pub fn install(window: &mut gpui::Window, cx: &mut gpui::App) {
-    if !pm_telemetry::running() {
+    if !gs_telemetry::running() {
         return;
     }
-    pm_telemetry::main_thread::install();
-    gpui_macos::feel::observe(pm_telemetry::frame, pm_telemetry::note_input);
+    gs_telemetry::main_thread::install();
+    gpui_macos::feel::observe(gs_telemetry::frame, gs_telemetry::note_input);
     // Four beats a second: the watchdog calls a main thread hung after 2 s.
     let timer = cx.background_executor().clone();
     cx.spawn(async move |_| {
         loop {
-            pm_telemetry::main_thread::beat();
+            gs_telemetry::main_thread::beat();
             timer.timer(Duration::from_millis(250)).await;
         }
     })
     .detach();
     follow_activity();
-    let first_window_ms = pm_telemetry::since_process_start_ms();
+    let first_window_ms = gs_telemetry::since_process_start_ms();
     window.on_next_frame(move |window, _| {
         // The frame after the first one: the first has been presented.
         window.on_next_frame(move |_, _| {
-            pm_telemetry::launched(first_window_ms, pm_telemetry::since_process_start_ms());
+            gs_telemetry::launched(first_window_ms, gs_telemetry::since_process_start_ms());
         });
         window.refresh();
     });
-    if let Some(failure) = pm_telemetry::dev_failure() {
+    if let Some(failure) = gs_telemetry::dev_failure() {
         let timer = cx.background_executor().clone();
         cx.spawn(async move |_| {
             timer.timer(Duration::from_secs(5)).await;
@@ -84,11 +84,11 @@ pub fn install(window: &mut gpui::Window, cx: &mut gpui::App) {
     }
 }
 
-/// `PM_TELEMETRY_DEV_FAIL` (only with `PM_TELEMETRY_DEV=1`): the failures
+/// `GS_TELEMETRY_DEV_FAIL` (only with `GS_TELEMETRY_DEV=1`): the failures
 /// the end-to-end check forces on the main thread.
 fn force(failure: &str) {
     match failure {
-        "panic" => panic!("PM_TELEMETRY_DEV_FAIL forced panic"),
+        "panic" => panic!("GS_TELEMETRY_DEV_FAIL forced panic"),
         "abort" => std::process::abort(),
         // SAFETY: none; this is the forced segmentation fault the crash
         // report check needs.
@@ -96,7 +96,7 @@ fn force(failure: &str) {
         // The watchdog counts hangs only while the app is active; a lane app
         // stays in the background, so the check marks it active itself.
         "hang" => {
-            pm_telemetry::set_active(true);
+            gs_telemetry::set_active(true);
             std::thread::sleep(Duration::from_secs(3));
         }
         _ => {}
@@ -113,7 +113,7 @@ fn follow_activity() {
     ] {
         let block = block2::RcBlock::new(
             move |_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
-                pm_telemetry::set_active(active);
+                gs_telemetry::set_active(active);
             },
         );
         // SAFETY: a notification name constant; the observer lives for the
@@ -131,8 +131,8 @@ fn follow_activity() {
             let window = unsafe { note.as_ref() }
                 .object()
                 .and_then(|o| o.downcast::<objc2_app_kit::NSWindow>().ok());
-            pm_telemetry::note_settings_key(
-                window.is_some_and(|w| pm_shell::settings_window::is_settings(&w)),
+            gs_telemetry::note_settings_key(
+                window.is_some_and(|w| gs_shell::settings_window::is_settings(&w)),
             );
         },
     );
@@ -148,7 +148,7 @@ fn follow_activity() {
     };
     std::mem::forget(token);
     if let Some(mtm) = objc2::MainThreadMarker::new() {
-        pm_telemetry::set_active(objc2_app_kit::NSApplication::sharedApplication(mtm).isActive());
+        gs_telemetry::set_active(objc2_app_kit::NSApplication::sharedApplication(mtm).isActive());
     }
 }
 
@@ -156,7 +156,7 @@ fn follow_activity() {
 /// project on screen), its facts counted off the main thread.
 pub struct Opening {
     pub started: std::time::Instant,
-    pub source: pm_telemetry::OpenSource,
+    pub source: gs_telemetry::OpenSource,
     /// The kernel opened it; the next publication shows it.
     pub settled: bool,
 }
@@ -165,29 +165,29 @@ static NEXT_OPEN_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 
 /// A new project was made (it opens next, as `new`).
 pub fn project_created() {
-    if pm_telemetry::enabled() {
+    if gs_telemetry::enabled() {
         NEXT_OPEN_NEW.store(true, std::sync::atomic::Ordering::Relaxed);
-        pm_telemetry::capture(pm_telemetry::Event::ProjectCreated(
-            pm_telemetry::ProjectCreated {},
+        gs_telemetry::capture(gs_telemetry::Event::ProjectCreated(
+            gs_telemetry::ProjectCreated {},
         ));
     }
 }
 
 /// An open from Home or the library: a project made just before is `new`.
-pub fn home_source() -> pm_telemetry::OpenSource {
+pub fn home_source() -> gs_telemetry::OpenSource {
     if NEXT_OPEN_NEW.swap(false, std::sync::atomic::Ordering::Relaxed) {
-        pm_telemetry::OpenSource::New
+        gs_telemetry::OpenSource::New
     } else {
-        pm_telemetry::OpenSource::Recent
+        gs_telemetry::OpenSource::Recent
     }
 }
 
 /// An open by its kernel source (a file, the library, a new project).
-pub fn note_source(slot: &mut Option<Opening>, source: &pm_kernel::session::SessionSource) {
-    use pm_kernel::session::SessionSource;
+pub fn note_source(slot: &mut Option<Opening>, source: &gs_kernel::session::SessionSource) {
+    use gs_kernel::session::SessionSource;
     let source = match source {
-        SessionSource::File(_) => pm_telemetry::OpenSource::File,
-        SessionSource::New(_) => pm_telemetry::OpenSource::New,
+        SessionSource::File(_) => gs_telemetry::OpenSource::File,
+        SessionSource::New(_) => gs_telemetry::OpenSource::New,
         SessionSource::Library { .. } => home_source(),
     };
     match slot {
@@ -198,7 +198,7 @@ pub fn note_source(slot: &mut Option<Opening>, source: &pm_kernel::session::Sess
 
 /// A tool chosen (only the shipped tools are named).
 pub fn tool_selected(command: &str) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     let tool_id = match command {
@@ -212,41 +212,41 @@ pub fn tool_selected(command: &str) {
         "toolText" => "text",
         _ => return,
     };
-    pm_telemetry::capture(pm_telemetry::Event::ToolSelected(
-        pm_telemetry::ToolSelected { tool_id },
+    gs_telemetry::capture(gs_telemetry::Event::ToolSelected(
+        gs_telemetry::ToolSelected { tool_id },
     ));
 }
 
-pub fn opening(source: pm_telemetry::OpenSource) -> Option<Opening> {
-    pm_telemetry::enabled().then(|| Opening {
+pub fn opening(source: gs_telemetry::OpenSource) -> Option<Opening> {
+    gs_telemetry::enabled().then(|| Opening {
         started: std::time::Instant::now(),
         source,
         settled: false,
     })
 }
 
-pub fn project_opened(opening: Opening, published: std::sync::Arc<pm_kernel::Published>) {
+pub fn project_opened(opening: Opening, published: std::sync::Arc<gs_kernel::Published>) {
     let open_ms = opening.started.elapsed().as_millis() as u64;
     let _ = std::thread::Builder::new()
-        .name("pm-telemetry-open".into())
+        .name("gs-telemetry-open".into())
         .spawn(move || {
             let Some(facts) = Facts::of_published(&published) else {
                 return;
             };
-            pm_telemetry::capture(pm_telemetry::Event::ProjectOpened(
-                pm_telemetry::ProjectOpened {
+            gs_telemetry::capture(gs_telemetry::Event::ProjectOpened(
+                gs_telemetry::ProjectOpened {
                     source: opening.source,
                     open_ms,
-                    layer_count: pm_telemetry::count_bucket(facts.layers),
-                    comp_count: pm_telemetry::count_bucket(facts.comps),
-                    duration: pm_telemetry::duration_bucket(facts.duration),
+                    layer_count: gs_telemetry::count_bucket(facts.layers),
+                    comp_count: gs_telemetry::count_bucket(facts.comps),
+                    duration: gs_telemetry::duration_bucket(facts.duration),
                     fps: facts.fps as f32,
-                    resolution: pm_telemetry::resolution_bucket(
+                    resolution: gs_telemetry::resolution_bucket(
                         facts.width as u32,
                         facts.height as u32,
                     ),
                     has_3d: facts.has_3d,
-                    extension_effect_count: pm_telemetry::count_bucket(facts.extension_effects),
+                    extension_effect_count: gs_telemetry::count_bucket(facts.extension_effects),
                 },
             ));
         });
@@ -267,23 +267,23 @@ struct Facts {
 
 impl Facts {
     /// The composition it shows carries the frame and rate.
-    fn of_published(published: &pm_kernel::Published) -> Option<Facts> {
+    fn of_published(published: &gs_kernel::Published) -> Option<Facts> {
         let root = published.snapshot.root()?;
         let comp = published.snapshot.render_comp();
-        let main = pm_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
+        let main = gs_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
         Some(Facts::of(root, main))
     }
-    fn of(root: &pm_model::Node, main: &pm_model::Node) -> Facts {
-        use pm_model::NodeKind;
-        let number = |node: Option<&pm_model::Node>| match node.map(|n| n.kind()) {
+    fn of(root: &gs_model::Node, main: &gs_model::Node) -> Facts {
+        use gs_model::NodeKind;
+        let number = |node: Option<&gs_model::Node>| match node.map(|n| n.kind()) {
             Some(NodeKind::Number(n)) => *n,
             _ => 0.,
         };
-        let list = |node: Option<&pm_model::Node>| match node.map(|n| n.kind()) {
+        let list = |node: Option<&gs_model::Node>| match node.map(|n| n.kind()) {
             Some(NodeKind::Array(items)) => items.clone(),
             _ => Default::default(),
         };
-        let truthy = |node: Option<&pm_model::Node>| match node.map(|n| n.kind()) {
+        let truthy = |node: Option<&gs_model::Node>| match node.map(|n| n.kind()) {
             Some(NodeKind::Bool(b)) => *b,
             Some(NodeKind::Number(n)) => *n != 0.,
             _ => false,
@@ -295,7 +295,7 @@ impl Facts {
             height: number(main.get("h")),
             ..Default::default()
         };
-        let mut count = |layers: &[pm_model::Node]| {
+        let mut count = |layers: &[gs_model::Node]| {
             for layer in layers {
                 facts.layers += 1;
                 facts.has_3d |= truthy(layer.get("threeD"));
@@ -303,7 +303,7 @@ impl Facts {
                     let builtin = match effect.get("type").map(|t| t.kind()) {
                         Some(NodeKind::String(t)) => t
                             .as_str()
-                            .is_some_and(|t| pm_fx_defs::builtins().effect(t).is_some()),
+                            .is_some_and(|t| gs_fx_defs::builtins().effect(t).is_some()),
                         _ => true,
                     };
                     facts.extension_effects += usize::from(!builtin);
@@ -327,11 +327,11 @@ impl Facts {
 /// project, for a `hang`. The project is counted only if a hang comes, on the
 /// telemetry thread, from the kernel's publication at that moment.
 pub fn note_editor(
-    surface: pm_telemetry::Surface,
-    kernel: &pm_kernel::KernelHandle,
+    surface: gs_telemetry::Surface,
+    kernel: &gs_kernel::KernelHandle,
     project: Option<&str>,
 ) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     let facts = project.map(|project| {
@@ -340,26 +340,26 @@ pub fn note_editor(
             let published = kernel.published(&project)?;
             let facts = Facts::of_published(&published)?;
             Some((facts.layers, facts.has_3d))
-        }) as pm_telemetry::ProjectFacts
+        }) as gs_telemetry::ProjectFacts
     });
-    pm_telemetry::note_editor(surface, facts);
+    gs_telemetry::note_editor(surface, facts);
 }
 
 /// A save finished: how long it took, and the file's size (read off the
 /// main thread) when it went to a file.
 pub fn project_saved(ms: u64, file: Option<std::path::PathBuf>) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     let _ = std::thread::Builder::new()
-        .name("pm-telemetry-save".into())
+        .name("gs-telemetry-save".into())
         .spawn(move || {
             let size = match file.and_then(|f| std::fs::metadata(f).ok()) {
-                Some(meta) => pm_telemetry::size_bucket(meta.len()),
+                Some(meta) => gs_telemetry::size_bucket(meta.len()),
                 None => "library",
             };
-            pm_telemetry::capture(pm_telemetry::Event::ProjectSaved(
-                pm_telemetry::ProjectSaved { ms, size },
+            gs_telemetry::capture(gs_telemetry::Event::ProjectSaved(
+                gs_telemetry::ProjectSaved { ms, size },
             ));
         });
 }
@@ -371,25 +371,25 @@ pub fn panels_shown(
     open: &[&str],
     store_owner: impl Fn(&str) -> Option<String>,
 ) {
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     let now: std::collections::BTreeSet<String> = open.iter().map(|s| (*s).to_owned()).collect();
     if let Some(before) = seen.as_ref() {
         for id in now.difference(before) {
-            if !pm_shell::telemetry::take_requested(id) {
+            if !gs_shell::telemetry::take_requested(id) {
                 continue;
             }
-            let panel_id = if pm_shell::layout::PANELS.contains(&id.as_str()) {
-                pm_telemetry::Origin::builtin(id)
+            let panel_id = if gs_shell::layout::PANELS.contains(&id.as_str()) {
+                gs_telemetry::Origin::builtin(id)
             } else {
                 match store_owner(id) {
-                    Some(extension) => pm_telemetry::Origin::extension(&extension),
-                    None => pm_telemetry::Origin::LOCAL,
+                    Some(extension) => gs_telemetry::Origin::extension(&extension),
+                    None => gs_telemetry::Origin::LOCAL,
                 }
             };
-            pm_telemetry::capture(pm_telemetry::Event::PanelOpened(
-                pm_telemetry::PanelOpened { panel_id },
+            gs_telemetry::capture(gs_telemetry::Event::PanelOpened(
+                gs_telemetry::PanelOpened { panel_id },
             ));
         }
     }
@@ -399,16 +399,16 @@ pub fn panels_shown(
 /// An export under way: what `export_finished` adds its result to.
 pub struct ExportRun {
     started: std::time::Instant,
-    export: pm_telemetry::Export,
+    export: gs_telemetry::Export,
     seconds: f64,
 }
 
 pub fn export_started(
-    options: &pm_promedia::export_panel::Options,
+    options: &gs_promedia::export_panel::Options,
     frames: Option<u64>,
 ) -> Option<ExportRun> {
-    use pm_promedia::export_panel::Format;
-    if !pm_telemetry::enabled() {
+    use gs_promedia::export_panel::Format;
+    if !gs_telemetry::enabled() {
         return None;
     }
     let name = |value: &dyn std::fmt::Debug| format!("{value:?}").to_ascii_lowercase();
@@ -418,18 +418,18 @@ pub fn export_started(
         _ => "none".into(),
     };
     let seconds = frames.unwrap_or(0) as f64 / options.fps.max(1.);
-    let export = pm_telemetry::Export {
+    let export = gs_telemetry::Export {
         format: name(&options.format),
         codec,
-        resolution: pm_telemetry::resolution_bucket(options.width, options.height),
-        duration: pm_telemetry::duration_bucket(seconds),
+        resolution: gs_telemetry::resolution_bucket(options.width, options.height),
+        duration: gs_telemetry::duration_bucket(seconds),
         fps: options.fps as f32,
         render_ms: None,
         realtime_factor: None,
         result: None,
         error_kind: None,
     };
-    pm_telemetry::capture(pm_telemetry::Event::ExportStarted(export.clone()));
+    gs_telemetry::capture(gs_telemetry::Event::ExportStarted(export.clone()));
     Some(ExportRun {
         started: std::time::Instant::now(),
         export,
@@ -439,17 +439,17 @@ pub fn export_started(
 
 pub fn export_finished(
     run: ExportRun,
-    outcome: pm_telemetry::Outcome,
+    outcome: gs_telemetry::Outcome,
     error_kind: Option<&'static str>,
 ) {
     let render = run.started.elapsed().as_secs_f64();
     let mut export = run.export;
     export.render_ms = Some((render * 1000.) as u64);
-    export.realtime_factor = (outcome == pm_telemetry::Outcome::Ok && render > 0.)
+    export.realtime_factor = (outcome == gs_telemetry::Outcome::Ok && render > 0.)
         .then(|| (run.seconds / render) as f32);
     export.result = Some(outcome);
     export.error_kind = error_kind;
-    pm_telemetry::capture(pm_telemetry::Event::ExportFinished(export));
+    gs_telemetry::capture(gs_telemetry::Event::ExportFinished(export));
 }
 
 #[cfg(test)]
@@ -461,7 +461,7 @@ mod tests {
             "layers": [{"name": "Secret", "threeD": true, "fx": [{"type": "someone.glow"}]}, {}],
             "comps": {"c1": {"name": "Inner", "layers": [{}]}},
         });
-        let root = pm_model::Node::parse_bytes(value.to_string().as_bytes(), 0).unwrap();
+        let root = gs_model::Node::parse_bytes(value.to_string().as_bytes(), 0).unwrap();
         let facts = super::Facts::of(&root, &root);
         assert_eq!(
             facts,

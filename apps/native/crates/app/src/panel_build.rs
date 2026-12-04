@@ -226,7 +226,7 @@ impl State {
     }
     pub fn resolve(&self, now: std::time::Instant) -> f32 {
         if self.stage == Stage::Ready {
-            pm_design::dots::resolve(now.saturating_duration_since(self.changed).as_secs_f32())
+            gs_design::dots::resolve(now.saturating_duration_since(self.changed).as_secs_f32())
         } else {
             0.
         }

@@ -10,7 +10,7 @@ import { fixture } from "./fixtures";
 
 let executable: string;
 function wire() {
-  if (process.env.PM_AGENT_MODEL_WIRE) return process.env.PM_AGENT_MODEL_WIRE;
+  if (process.env.GS_AGENT_MODEL_WIRE) return process.env.GS_AGENT_MODEL_WIRE;
   if (!executable) {
     const manifest = fileURLToPath(
       new URL("../../../../Cargo.toml", import.meta.url),
@@ -28,7 +28,7 @@ function wire() {
       "--target-dir",
       target,
       "-p",
-      "pm-panel-agentpanel",
+      "gs-panel-agentpanel",
       "--example",
       "agent-panel-wire",
     ]);
@@ -130,7 +130,7 @@ test("actual Rust model through HostRouter/HostDataService drives Send, Stop, co
   await f.model.dispatch({ type: "setAccess", access: "full" });
   expect(f.model.inspect().snapshot.settings.access).toBe("auto");
   expect(f.pendingEffects).toBe(3);
-  const validated = Bun.spawnSync([process.env.PM_UI_KIT_WIRE!], {
+  const validated = Bun.spawnSync([process.env.GS_UI_KIT_WIRE!], {
     stdin: new TextEncoder().encode(
       commits.map((c) => JSON.stringify(c)).join("\n") + "\n",
     ),

@@ -85,7 +85,7 @@ test("all twelve toolbar buttons publish symbols the native renderer reads", asy
   for (const [id, symbol] of Object.entries(symbols)) {
     const { metadata } = f.node(`easing:${id}`).props;
     expect(metadata).toHaveProperty("symbol", symbol);
-    expect(metadata).not.toHaveProperty("pmKit.symbol");
+    expect(metadata).not.toHaveProperty("gsKit.symbol");
   }
   expect(f.node("easing:auto-apply").props.style).toMatchObject({
     color: { token: "colors.text" },
@@ -161,13 +161,13 @@ test("hover never applies; click sends one action and selects the matching tile"
   expect(f.actions).toEqual([]);
   expect(f.node("easing:status").props.label).toBe("Ease Out · 0% / 42%");
   expect(
-    (f.node("easing:curve").props.metadata as { pmKit: { preview?: number[] } })
-      .pmKit.preview,
+    (f.node("easing:curve").props.metadata as { gsKit: { preview?: number[] } })
+      .gsKit.preview,
   ).toEqual([0, 0, 0.58, 1]);
   await f.fire("easing:preset:easeOut", "pointerleave");
   expect(
-    (f.node("easing:curve").props.metadata as { pmKit: { preview?: number[] } })
-      .pmKit.preview,
+    (f.node("easing:curve").props.metadata as { gsKit: { preview?: number[] } })
+      .gsKit.preview,
   ).toBeUndefined();
   await f.fire("easing:preset:easeOut", "click");
   await f.settle();
@@ -200,9 +200,9 @@ test("native surface validator accepts selection, preview and apply publications
     },
   });
   await f.fire("easing:group:default", "click");
-  const validator = process.env.PM_SURFACE_WIRE;
+  const validator = process.env.GS_SURFACE_WIRE;
   if (!validator)
-    throw new Error("Set PM_SURFACE_WIRE to a prebuilt native validator");
+    throw new Error("Set GS_SURFACE_WIRE to a prebuilt native validator");
   const result = Bun.spawnSync([validator], {
     stdin: Buffer.from(
       f.commits.map((c) => JSON.stringify(c)).join("\n") + "\n",

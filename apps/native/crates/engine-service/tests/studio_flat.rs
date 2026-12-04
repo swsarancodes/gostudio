@@ -3,17 +3,17 @@
 //! has 2D layers leaves the layer below it and the layer above it visible (no
 //! studio floor, no visible sky).
 #![cfg(feature = "kernel")]
-use pm_engine_service::studio;
-use pm_kernel::{
+use gs_engine_service::studio;
+use gs_kernel::{
     Call, Caller, Command, KernelActor, KernelConfig, LayerCommand, OpenSource, Reply, Request,
     WriteBody,
 };
-use pm_protocol::{
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer};
-use pm_scene3d::{from_model, to_model};
+use gs_render::{OutputKind, RenderRequest, Renderer};
+use gs_scene3d::{from_model, to_model};
 use serde_json::{Value, json};
 
 const SIZE: u32 = 64;
@@ -38,7 +38,7 @@ fn transact(actor: &KernelActor, commands: Vec<Command>) {
     assert!(!matches!(ack.reply, Reply::Throw(_)), "{:?}", ack.reply);
 }
 fn solid(id: &str) -> Command {
-    LayerCommand::Add(Box::new(pm_kernel::commands::layers::AddLayer {
+    LayerCommand::Add(Box::new(gs_kernel::commands::layers::AddLayer {
         id: id.into(),
         layer_type: "solid".into(),
         comp: None,
@@ -99,7 +99,7 @@ fn cube_between_2d_layers(cube_first: bool) {
     }
     let published = actor.handle().published("p").unwrap();
     let (_, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
     transact(&actor, commands);
     if cube_first {
         transact(&actor, vec![solid("below")]);
@@ -138,8 +138,8 @@ fn cube_between_2d_layers(cube_first: bool) {
         }
     }
     // Few samples: this is about what shows, not how finely it's traced.
-    let quality = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    let quality = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &json!({"minSamples":4,"maxSamples":4,"noiseThreshold":0,"caustics":false}),
     )
     .unwrap();
@@ -149,7 +149,7 @@ fn cube_between_2d_layers(cube_first: bool) {
         root["studioQuality"] = quality;
     }
     root["colorDepth"] = json!(16);
-    let doc = pm_kernel::DocumentStore::new_untitled(to_model(&root))
+    let doc = gs_kernel::DocumentStore::new_untitled(to_model(&root))
         .snapshot()
         .document;
     let mut renderer = Renderer::headless().unwrap();
@@ -164,7 +164,7 @@ fn cube_between_2d_layers(cube_first: bool) {
             "c",
             Ticks::ZERO,
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -175,7 +175,7 @@ fn cube_between_2d_layers(cube_first: bool) {
     };
     let red = |p: [f32; 4]| p[0] > 0.9 && p[1] < 0.1 && p[2] < 0.1 && p[3] > 0.99;
     let green = |p: [f32; 4]| p[1] > 0.9 && p[0] < 0.1 && p[2] < 0.1;
-    if std::env::var_os("PM_STUDIO_FLAT_DUMP").is_some() {
+    if std::env::var_os("GS_STUDIO_FLAT_DUMP").is_some() {
         for y in (0..SIZE).step_by(4) {
             let row: String = (0..SIZE)
                 .step_by(2)
@@ -251,11 +251,11 @@ fn the_menu_cube_shadow_side_reads_against_its_lit_side() {
         .unwrap();
     let published = actor.handle().published("p").unwrap();
     let (_, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "box", "cube").unwrap();
     transact(&actor, commands);
     let published = actor.handle().published("p").unwrap();
     let (_, commands, _) =
-        pm_panel_studio3d::properties::add_layer(&published, 0., "camera", "cam").unwrap();
+        gs_panel_studio3d::properties::add_layer(&published, 0., "camera", "cam").unwrap();
     transact(&actor, commands);
     let published = actor.handle().published("p").unwrap();
     let mut root = from_model(&published.snapshot.root().unwrap().to_value()).unwrap();
@@ -278,8 +278,8 @@ fn the_menu_cube_shadow_side_reads_against_its_lit_side() {
         .unwrap_or(1.)
         * cube["p"]["scale.x"]["v"].as_f64().unwrap_or(100.)
         / 100.;
-    let quality = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    let quality = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &json!({"minSamples":16,"maxSamples":16,"noiseThreshold":0,"caustics":false}),
     )
     .unwrap();
@@ -289,7 +289,7 @@ fn the_menu_cube_shadow_side_reads_against_its_lit_side() {
         root["studioQuality"] = quality;
     }
     root["colorDepth"] = json!(16);
-    let doc = pm_kernel::DocumentStore::new_untitled(to_model(&root))
+    let doc = gs_kernel::DocumentStore::new_untitled(to_model(&root))
         .snapshot()
         .document;
     let h = side / 2.;
@@ -309,7 +309,7 @@ fn the_menu_cube_shadow_side_reads_against_its_lit_side() {
         };
         request.background = false;
         let frame = renderer
-            .render(&doc, "c", Ticks::ZERO, &request, &pm_render::MapResolver::default())
+            .render(&doc, "c", Ticks::ZERO, &request, &gs_render::MapResolver::default())
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
         let pixels = renderer.read_rgba(&frame).unwrap();

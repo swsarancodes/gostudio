@@ -579,7 +579,7 @@ mod tests {
     }
     fn link(url: &Url) -> String {
         let state = url.query_pairs().find(|(k, _)| k == "state").unwrap().1;
-        format!("powermove://auth?state={state}&token=test")
+        format!("gostudio://auth?state={state}&token=test")
     }
     /// A local stack's `http://127.0.0.1:<port>` registry is one only in a
     /// build that may use one (development, the `dev-cloud-origin` Sandbox);
@@ -617,8 +617,8 @@ mod tests {
         let (mut a, url) = auth();
         for bad in [
             "https://auth?state=x&token=t",
-            "powermove://auth?state=x&token=t",
-            "powermove://auth?state=&token=t",
+            "gostudio://auth?state=x&token=t",
+            "gostudio://auth?state=&token=t",
         ] {
             assert!(a.receive(bad, "https://example.com", 1).is_none());
             assert!(a.has_pending());

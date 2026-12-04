@@ -1,4 +1,4 @@
-use pm_acceptance::{fixture, keyboard, scenarios};
+use gs_acceptance::{fixture, keyboard, scenarios};
 macro_rules! checks {
     ($($name:ident => $id:literal),* $(,)?)=>{$(
         #[test] fn $name() {let s=scenarios::all().into_iter().find(|s|s.id==$id).unwrap();(s.run)().unwrap();}
@@ -30,12 +30,12 @@ fn corpus_json() {
     fixture::corpus_fixture("json").unwrap();
 }
 #[test]
-fn corpus_pmv3() {
-    fixture::corpus_fixture("pmv3").unwrap();
+fn corpus_gsv3() {
+    fixture::corpus_fixture("gsv3").unwrap();
 }
 #[test]
-fn corpus_pmv4() {
-    fixture::corpus_fixture("pmv4").unwrap();
+fn corpus_gsv4() {
+    fixture::corpus_fixture("gsv4").unwrap();
 }
 /// Shipped bindings with no v1.2.0 registry row in w1-keymap.md: native
 /// additions, pinned here (id, chord, command, arguments as JSON) so none
@@ -454,7 +454,7 @@ const NATIVE_BINDINGS: &[(&str, &str, &str, &str)] = &[
 ];
 #[test]
 fn every_shipped_binding_under_seven_routing_contexts() {
-    let c = pm_acceptance::catalog::Catalog::embedded().unwrap();
+    let c = gs_acceptance::catalog::Catalog::embedded().unwrap();
     let shipped = keyboard::production::shipped();
     assert_eq!(shipped.len(), 300);
     assert_eq!(c.bindings.len() + NATIVE_BINDINGS.len(), shipped.len());
@@ -466,7 +466,7 @@ fn every_shipped_binding_under_seven_routing_contexts() {
                     .iter()
                     .find(|n| n.0 == real.id)
                     .unwrap_or_else(|| panic!("{} is neither in the catalog nor pinned", real.id));
-                pm_acceptance::catalog::Binding {
+                gs_acceptance::catalog::Binding {
                     id: id.into(),
                     chord: chord.into(),
                     command: command.into(),
@@ -494,7 +494,7 @@ fn every_shipped_binding_under_seven_routing_contexts() {
 fn corpus_copy_refuses_symlinks_and_never_overwrites_source() {
     let source = fixture::Scratch::new().unwrap();
     let dest = fixture::Scratch::new().unwrap();
-    let path = source.0.join("synthetic.pmv");
+    let path = source.0.join("synthetic.gsv");
     std::fs::write(&path, b"not a project").unwrap();
     assert!(scenarios::corpus_copy(&path, 0).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), b"not a project");
@@ -503,7 +503,7 @@ fn corpus_copy_refuses_symlinks_and_never_overwrites_source() {
     assert!(dest.copy(&path, 0).is_err());
     #[cfg(unix)]
     {
-        let link = source.0.join("link.pmv");
+        let link = source.0.join("link.gsv");
         std::os::unix::fs::symlink(&path, &link).unwrap();
         assert!(dest.copy(&link, 1).is_err());
     }
@@ -516,7 +516,7 @@ fn fractional_fps_stays_exact_now_that_the_kernel_keeps_authored_rates() {
         .into_iter()
         .find(|s| s.id == "W071.fractional-rate")
         .unwrap();
-    let result = pm_acceptance::runner::execute(
+    let result = gs_acceptance::runner::execute(
         scenario.id,
         scenario.workflow,
         "supporting-probe",
@@ -525,7 +525,7 @@ fn fractional_fps_stays_exact_now_that_the_kernel_keeps_authored_rates() {
     );
     assert_eq!(
         result.status,
-        pm_acceptance::runner::Status::Pass,
+        gs_acceptance::runner::Status::Pass,
         "{}",
         result.reason
     );
@@ -533,6 +533,6 @@ fn fractional_fps_stays_exact_now_that_the_kernel_keeps_authored_rates() {
 
 #[test]
 fn frozen_replace_and_sequential_set_preserve_complete_authored_curves() {
-    pm_acceptance::curve_oracle::replace().unwrap();
-    pm_acceptance::curve_oracle::set().unwrap();
+    gs_acceptance::curve_oracle::replace().unwrap();
+    gs_acceptance::curve_oracle::set().unwrap();
 }

@@ -1,4 +1,4 @@
-use pm_native_migrate::media_reader::FileMedia;
+use gs_native_migrate::media_reader::FileMedia;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -51,7 +51,7 @@ fn flat_and_linked_ranges_keep_unknown_metadata_and_refuse_changed_or_unsafe_sou
     fs::remove_file(&source).unwrap();
     assert_eq!(
         adapter.status("media:linked").unwrap(),
-        pm_native_migrate::library_media::SourceStatus::Missing
+        gs_native_migrate::library_media::SourceStatus::Missing
     );
     std::os::unix::fs::symlink(root.join(&owned), &source).unwrap();
     assert!(adapter.read_range("media:linked", 0, 1).is_err());

@@ -9,8 +9,8 @@ import { medianConfig } from '../median/config';
 import { icons, page } from '../page';
 import { rateAuth, requireSession } from './session';
 
-/* Support (Median). The help center and Mallo's chat live on Median's site, support.trypowermove.com, which signs
-   visitors in with their Powermove account ("Your app" sign-in). Routes:
+/* Support (Median). The help center and Mallo's chat live on Median's site, support.gostudio.goml.io, which signs
+   visitors in with their goStudio account ("Your app" sign-in). Routes:
    - /v1/median: Mallo's tools. Median connects it with the bearer key and calls it signed; anything else is 401.
    - POST /v1/support/ticket: the desktop app, with its bearer session, asks for a short-lived single-use ticket.
    - GET /v1/support/open#ticket=…: the app opens this in the browser (a fragment, so the ticket never reaches a log).
@@ -23,8 +23,8 @@ import { rateAuth, requireSession } from './session';
 const TICKET_SECONDS = 120;
 /** The app's support cookie: long enough to press Sign in on the site, used once. */
 const VISIT_SECONDS = 30 * 60;
-const VISIT_COOKIE = '__Host-pm-support';
-const SITE = 'https://support.trypowermove.com';
+const VISIT_COOKIE = '__Host-gs-support';
+const SITE = 'https://support.gostudio.goml.io';
 const MEDIAN_REQUEST = /^[A-Za-z0-9._~-]{1,512}$/;
 
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -134,7 +134,7 @@ export const support = new Hono<Env>()
     return c.html(page({
       title: 'Opening support',
       nonce,
-      body: `<div class="badge">${icons.spinner}</div><h1>Opening support</h1><p>Taking you to Powermove support.</p><script nonce="${nonce}">
+      body: `<div class="badge">${icons.spinner}</div><h1>Opening support</h1><p>Taking you to goStudio support.</p><script nonce="${nonce}">
 const site=${site};const match=location.hash.match(/^#ticket=([A-Za-z0-9_-]{43})$/);history.replaceState(null,'',location.pathname);
 (match?fetch('/v1/support/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:match[1]})}).catch(()=>null):Promise.resolve()).then(()=>location.replace(site));
 </script>`,
@@ -189,7 +189,7 @@ const site=${site};const match=location.hash.match(/^#ticket=([A-Za-z0-9_-]{43})
     return c.html(page({
       title: 'Sign in to support', nonce,
       head: `<style nonce="${nonce}">${signInStyle}</style>`,
-      body: `<h1>Sign in to support</h1><p>Use your Powermove account, so Mallo can see your plan and billing.</p>
+      body: `<h1>Sign in to support</h1><p>Use your goStudio account, so Mallo can see your plan and billing.</p>
 <div class="stack"><a class="button" href="${escapeHtml(google)}">Continue with Google</a></div>
 <div class="or" role="separator">or</div>
 <div class="stack" id="email-step"><input id="email" type="email" autocomplete="email" placeholder="Email address" aria-label="Email address" required><button class="button quiet" id="send" type="button">Email me a code</button></div>
@@ -204,8 +204,8 @@ function human(ticket){return new Promise((resolve,reject)=>{const render=()=>tu
 callback:async(token)=>{try{if(!(await post('/v1/human/verify',{ticket,token})).response.ok)throw Error();const answer=await post('/v1/human/result',{ticket});if(!answer.body.clearance)throw Error();$('widget').innerHTML='';resolve(answer.body.clearance);}catch{reject();}}});
 if(window.turnstile)return render();const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.nonce=${JSON.stringify(nonce)};script.onload=render;script.onerror=reject;document.head.append(script);});}
 async function send(){const email=$('email').value.trim();if(!email){say('Enter your email address.','danger');return;}$('send').disabled=true;say('Sending a code…');
-try{let answer=await post('/v1/auth/email/send',{email},clearance?{'X-Powermove-Human':clearance}:{});
-if(answer.body.error==='human_verification_required'&&config.sitekey){say('A quick check first.');clearance=await human(answer.body.ticket);answer=await post('/v1/auth/email/send',{email},{'X-Powermove-Human':clearance});}
+try{let answer=await post('/v1/auth/email/send',{email},clearance?{'X-goStudio-Human':clearance}:{});
+if(answer.body.error==='human_verification_required'&&config.sitekey){say('A quick check first.');clearance=await human(answer.body.ticket);answer=await post('/v1/auth/email/send',{email},{'X-goStudio-Human':clearance});}
 if(!answer.response.ok)throw Error(answer.body.detail||'');$('email-step').hidden=true;$('code-step').hidden=false;$('code').focus();say('We sent a code to '+email+'.');}
 catch(error){say((error&&error.message)||'Couldn’t send the code. Try again.','danger');}finally{$('send').disabled=false;}}
 async function verify(){const otp=$('code').value.trim();$('verify').disabled=true;say('Signing in…');
@@ -214,7 +214,7 @@ catch(error){say((error&&error.message)||'Couldn’t verify the code. Try again.
 $('send').addEventListener('click',send);$('verify').addEventListener('click',verify);
 $('email').addEventListener('keydown',(e)=>{if(e.key==='Enter')send();});$('code').addEventListener('keydown',(e)=>{if(e.key==='Enter')verify();});
 </script>`,
-      foot: `In Powermove, Help ▸ Contact Support… signs you in for you. <a href="${escapeHtml(site)}">Continue without signing in</a>`,
+      foot: `In goStudio, Help ▸ Contact Support… signs you in for you. <a href="${escapeHtml(site)}">Continue without signing in</a>`,
     }));
   })
   .get('/google', async (c) => {

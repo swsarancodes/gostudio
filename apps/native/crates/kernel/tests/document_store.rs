@@ -6,10 +6,10 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use common::*;
-use pm_kernel::{
+use gs_kernel::{
     ChangeCause, Command, CommandError, DocumentStore, Origin, StoreEvent, TransactionError,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Test", "compId": "C1", "compName": "Main",
@@ -81,8 +81,8 @@ fn a_command_publishes_one_revision_and_one_undo_step() {
     assert_eq!(opacity_of(&store, "s1"), Some(40.0));
     // Snapshots are immutable: the old one still says 100.
     let root = before.document.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "s1").unwrap();
-    let old = pm_kernel::model::layer_at(root, &loc).unwrap();
+    let loc = gs_kernel::model::find_layer(root, "s1").unwrap();
+    let old = gs_kernel::model::layer_at(root, &loc).unwrap();
     assert_eq!(
         old.get("p")
             .unwrap()
@@ -91,7 +91,7 @@ fn a_command_publishes_one_revision_and_one_undo_step() {
             .get("v")
             .unwrap()
             .kind(),
-        &pm_model::NodeKind::Number(100.0)
+        &gs_model::NodeKind::Number(100.0)
     );
     assert_eq!(store.history().labels(), ["Change Opacity"]);
     assert!(store.is_dirty());
@@ -364,7 +364,7 @@ fn transactions_are_all_or_nothing() {
     let err = store
         .transact_with(
             &[opacity("s1", 1.0)],
-            pm_kernel::TransactOptions {
+            gs_kernel::TransactOptions {
                 expected_revision: Some(1),
                 ..Default::default()
             },
@@ -549,7 +549,7 @@ fn selection_is_by_id_and_survives_reorder() {
         change
             .ops
             .iter()
-            .all(|op| matches!(op, pm_model::Op::Order { .. })),
+            .all(|op| matches!(op, gs_model::Op::Order { .. })),
         "{:?}",
         change.ops
     );
@@ -663,12 +663,12 @@ fn queries_follow_the_committed_revision() {
     let [_, _, _, _, cx, cy] = q.world_matrix(None, "L00a", 0.0).unwrap();
     // The top layer is text: without fonts the pick must say so, not "miss".
     match q.pick(None, cx, cy, 0.0, &Default::default()) {
-        Err(pm_kernel::QueryError::NeedsFonts) => {}
+        Err(gs_kernel::QueryError::NeedsFonts) => {}
         other => assert!(other.is_ok(), "{other:?}"),
     }
     assert!(matches!(
         q.evaluate(None, "missing", "opacity", 0.0),
-        Err(pm_kernel::QueryError::LayerNotFound(_))
+        Err(gs_kernel::QueryError::LayerNotFound(_))
     ));
     assert_eq!(q.layers(None).len(), store.layers().len());
 
@@ -715,7 +715,7 @@ fn pick_binds_the_hit_to_a_stable_id() {
     let b = q.bounds(None, &ids[0], 0.0).unwrap().unwrap();
     // Bounds are in the layer's plane; the world matrix maps them to the
     // composition.
-    let to_comp = |q: &mut pm_kernel::QueryContext, id: &str, x: f64, y: f64| {
+    let to_comp = |q: &mut gs_kernel::QueryContext, id: &str, x: f64, y: f64| {
         let [a, b, c, d, e, f] = q.world_matrix(None, id, 0.0).unwrap();
         (a * x + c * y + e, b * x + d * y + f)
     };
@@ -861,7 +861,7 @@ fn evaluate_property_preserves_stop_collections_and_composition_context() {
         .evaluate_property(Some("C2"), "inner", "ramp.stops", 0.5)
         .unwrap();
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&pm_model::json::to_canonical_string(&value))
+        serde_json::from_str::<serde_json::Value>(&gs_model::json::to_canonical_string(&value))
             .unwrap(),
         stops
     );

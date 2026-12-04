@@ -1,7 +1,7 @@
 //! S087–S089/S093. v1.2.0 captions/CaptionsPanel.svelte and captions/install.ts.
-//! Immutable publication projections and real pm-captions sidecar adapter.
+//! Immutable publication projections and real gs-captions sidecar adapter.
 use super::DocumentStamp;
-use pm_captions::{CaptionCue, CaptionFormat, ParsedCaptions, WriteOptions};
+use gs_captions::{CaptionCue, CaptionFormat, ParsedCaptions, WriteOptions};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -105,7 +105,7 @@ pub fn follow(
     if !playing || editing || list_focused || !query.is_empty() {
         return None;
     }
-    let index = pm_captions::cue_index_at(&layer.cues, composition_time - layer.from)?;
+    let index = gs_captions::cue_index_at(&layer.cues, composition_time - layer.from)?;
     shown(layer, query).iter().position(|(i, _)| *i == index)
 }
 
@@ -215,7 +215,7 @@ pub fn split(
     if !composition_time.is_finite() {
         return Err(EditProblem::InvalidTime);
     }
-    let cue = pm_captions::cue_index_at(&layer.cues, composition_time - layer.from)
+    let cue = gs_captions::cue_index_at(&layer.cues, composition_time - layer.from)
         .and_then(|i| layer.cues.get(i))
         .ok_or(EditProblem::MissingCue)?;
     if selection.layer_id.as_ref() != Some(&layer.id) || !selection.cues.contains(&cue.id) {
@@ -238,7 +238,7 @@ pub struct Import {
 impl Import {
     /// File decoding is host-owned (UTF-8 with Windows-1252 fallback in tag).
     pub fn parse(stamp: DocumentStamp, text: String, name: String) -> Self {
-        let parsed = pm_captions::parse_captions(&text, None, &name);
+        let parsed = gs_captions::parse_captions(&text, None, &name);
         Self {
             stamp,
             original: text,
@@ -282,7 +282,7 @@ pub fn export(
         options.to = Some(to);
         options.rebase = from;
     }
-    Ok(pm_captions::format_captions(format, &layer.cues, &options))
+    Ok(gs_captions::format_captions(format, &layer.cues, &options))
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use crate::{
     render::{Frame, Rect, Scene},
     v4,
 };
-use pm_design::{Tokens, dots};
+use gs_design::{Tokens, dots};
 use std::collections::VecDeque;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

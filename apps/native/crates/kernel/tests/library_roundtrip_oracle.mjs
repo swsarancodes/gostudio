@@ -19,7 +19,7 @@ const slice=(start,end)=>{
 };
 const clone=projects.split('\n').find(line=>line.startsWith('const clone ='));
 assert(clone);
-const pm={store:{getAsync:async(key,fallback)=>{
+const gs={store:{getAsync:async(key,fallback)=>{
  try {
   const text=await fs.readFile(path.join(dir,'store',`${key}.json`),'utf8');
   return history.unpackStoredHistory(key,codec ? codec.decodeStorageJSON(text,1<<28).value : JSON.parse(text));
@@ -33,7 +33,7 @@ ${slice('R.unwrap =', '/** Upsert registry')}
 ${slice('R.getAsync =', '\nR.getStateAsync =')}
 ${slice('R.getStateAsync =', '\nR.getState =')}
 return {R,applyPatches};`;
-const {R,applyPatches}=new Function('PM','parseAsync','yieldTask',`return (${strip(`function build(){${body}}`)})();`)(pm,JSON.parse,async()=>{});
+const {R,applyPatches}=new Function('GS','parseAsync','yieldTask',`return (${strip(`function build(){${body}}`)})();`)(gs,JSON.parse,async()=>{});
 const expected=JSON.parse(await fs.readFile(path.join(dir,'expected.json'),'utf8'));
 const project=await R.getAsync('P');
 assert.deepEqual(project,expected.project);

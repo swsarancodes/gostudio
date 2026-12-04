@@ -1,16 +1,16 @@
-# RFC 03: The `pm-gpu` interop trait
+# RFC 03: The `gs-gpu` interop trait
 
-Status: draft, version 0. Module: `pm_protocol::interop`. Gates Phase 2;
-freezes when Phase 2 starts. Owner: GPU and render (`pm-gpu`), with Media
+Status: draft, version 0. Module: `gs_protocol::interop`. Gates Phase 2;
+freezes when Phase 2 starts. Owner: GPU and render (`gs-gpu`), with Media
 (decoder import) and Engine and platform (surface export through
-`pm-bridge`).
+`gs-bridge`).
 
 ## Purpose
 
 One trait owns every place pixels cross between the GPU device and
 something else (plan section 8, "Device"): decoder output import, shared
 surface export to the viewer, encoder input, and Blender surface import.
-`pm-gpu` implements it on wgpu (Metal first; DX12 and Vulkan later); tests
+`gs-gpu` implements it on wgpu (Metal first; DX12 and Vulkan later); tests
 implement it on the CPU. The serializable descriptors are what crosses
 processes; native objects (`CVPixelBuffer`, `IOSurfaceRef`, NT handles,
 `AVFrame`) stay behind associated types and never appear on the wire.
@@ -26,7 +26,7 @@ processes; native objects (`CVPixelBuffer`, `IOSurfaceRef`, NT handles,
 | `PlaneSpec` | Per-plane format and width and height divisors; `DecodedLayout::planes` lists them in import order |
 | `DecodedFrameDesc` | Size, layout, `ColorDescription` (contract 4), clean aperture |
 | `AdapterIdentity` | Metal `registryID` (decimal text, it is a u64), DXGI LUID, Vulkan UUID, or software; used to match Chromium's GPU process |
-| `PlatformSurface` | An IOSurface or NT handle sent once through `pm-bridge` and referred to by the bridge's index, or shared-memory CPU frames behind a capability handle (fallback B, the hidden host's Chromium viewer) |
+| `PlatformSurface` | An IOSurface or NT handle sent once through `gs-bridge` and referred to by the bridge's index, or shared-memory CPU frames behind a capability handle (fallback B, the hidden host's Chromium viewer) |
 | `SurfaceDescriptor`, `SurfacePool` | The viewer pool: one generation, 4 to 32 same-size, same-format surfaces, each imported once with `importSharedTexture` |
 | `SurfaceRequest`, `EncoderInputDesc`, `BlenderSurfaceDesc` | Inputs to `export_surface`, `encoder_input`, `import_blender_surface` |
 | `InteropCapabilities` | Adapter, zero-copy decode, shared surfaces, `rgba32float` filterable and blendable, ProRes hardware, maximum texture size |
@@ -104,13 +104,13 @@ trait methods; if it needs a method, that is a bump.
 
 ## Implementation notes (production bridge, Phase 2)
 
-- The export half is `pm_gpu::bridge_out`: `ExportedSurface::create` takes
+- The export half is `gs_gpu::bridge_out`: `ExportedSurface::create` takes
   this contract's `SurfaceRequest` and returns the IOSurface and the wgpu
   texture over it; `SurfacePool::descriptor` is this contract's
   `SurfacePool`. It is not yet a `GpuInterop` impl: `decode_in` (media) is
   the import half, and one impl over a shared device type waits for
   `encoder_input` and `import_blender_surface`.
-- `pm-gpu`'s `decode_in` is behind a default `decode-in` feature; the
+- `gs-gpu`'s `decode_in` is behind a default `decode-in` feature; the
   interactive engine's presenter builds without it so the engine addon does
   not link FFmpeg before media reaches the engine.
 - The viewer display transform rounds `rgbaf16` results to f16

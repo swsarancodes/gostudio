@@ -1,7 +1,7 @@
 # RFC 04: The color contract
 
-Status: draft, version 0. Module: `pm_protocol::color`. Gates Phase 2;
-freezes when Phase 2 starts. Owner: Color (`pm-color`).
+Status: draft, version 0. Module: `gs_protocol::color`. Gates Phase 2;
+freezes when Phase 2 starts. Owner: Color (`gs-color`).
 
 ## Purpose
 
@@ -9,7 +9,7 @@ How a source is read, how intermediates are encoded, how alpha and chroma
 are handled, how 3D output is tone mapped, what an output is tagged as, and
 which color inputs enter render cache keys (plan sections 8 and 9). The
 module also holds the **normative reference functions**: f64
-implementations through `libm` that `pm-color`, the GPU shaders, and the
+implementations through `libm` that `gs-color`, the GPU shaders, and the
 encoder-input shader must agree with within each bar's tolerance.
 
 ## Types

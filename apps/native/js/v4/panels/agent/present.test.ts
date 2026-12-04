@@ -281,15 +281,15 @@ test("thread nesting is stable for missing parents and cycles", () => {
   expect(threadPath(threads, "a").map((t) => t.id)).toEqual(["b", "a"]);
 });
 
-test("model ids read as names, never with a pm/ or provider prefix", () => {
-  expect(modelDisplayName("pm/anthropic/claude-opus-5-5")).toBe("Claude Opus 5.5");
-  expect(modelDisplayName("pm/anthropic/claude-opus-5.5")).toBe("Claude Opus 5.5");
-  expect(modelDisplayName("pm/openai/gpt-6.2-sol")).toBe("GPT-6.2 Sol");
-  expect(modelDisplayName("pm/openai/gpt-7-terra")).toBe("GPT-7 Terra");
-  expect(modelDisplayName("pm/google/gemini-4-ultra")).toBe("Gemini 4 Ultra");
+test("model ids read as names, never with a gs/ or provider prefix", () => {
+  expect(modelDisplayName("gs/anthropic/claude-opus-5-5")).toBe("Claude Opus 5.5");
+  expect(modelDisplayName("gs/anthropic/claude-opus-5.5")).toBe("Claude Opus 5.5");
+  expect(modelDisplayName("gs/openai/gpt-6.2-sol")).toBe("GPT-6.2 Sol");
+  expect(modelDisplayName("gs/openai/gpt-7-terra")).toBe("GPT-7 Terra");
+  expect(modelDisplayName("gs/google/gemini-4-ultra")).toBe("Gemini 4 Ultra");
   expect(modelDisplayName("llama3")).toBe("llama3");
-  const error = presentError("model pm/anthropic/claude-opus-5-5 is not available on your plan");
-  expect(error.message.includes("pm/")).toBe(false);
+  const error = presentError("model gs/anthropic/claude-opus-5-5 is not available on your plan");
+  expect(error.message.includes("gs/")).toBe(false);
 });
 test("a stopped turn folds whole behind “Stopped after”", () => {
   const trace = { id: "t", durationMs: 8_000, steering: false, stopped: true };
@@ -336,7 +336,7 @@ test("composition edits read as layers and the composition, never files (PM-763)
     status: "done",
     ...(output === undefined ? {} : { output: JSON.stringify(output) }),
   });
-  // An Aero turn: its calls are relabeled as the Powermove tools they ran.
+  // An goStudio Agent turn: its calls are relabeled as the goStudio tools they ran.
   expect(
     workSummary([
       tool("apply_commands", { changedLayerIds: ["a", "b"], newIds: [] }),
@@ -345,7 +345,7 @@ test("composition edits read as layers and the composition, never files (PM-763)
       tool("export_video"),
     ]),
   ).toBe("Edited 3 layers · transcribed speech · exported a video");
-  expect(workSummary([tool("mcp__powermove__apply_commands", "not json")])).toBe(
+  expect(workSummary([tool("mcp__gostudio__apply_commands", "not json")])).toBe(
     "Edited the composition",
   );
   expect(workSummary([tool("apply_commands", { changedLayerIds: ["a"], newIds: [] })])).toBe(
@@ -355,8 +355,8 @@ test("composition edits read as layers and the composition, never files (PM-763)
   expect(workSummary([tool("Edit", undefined, "src/a.ts")])).toBe("Edited 1 file");
 });
 
-test("Aero's ops read as a person would say them, failed or not (w187)", () => {
-  // As the Aero host traces them: the op's name, its generic label, and the
+test("goStudio Agent's ops read as a person would say them, failed or not (w187)", () => {
+  // As the goStudio Agent host traces them: the op's name, its generic label, and the
   // label the host words itself where the name can't (the previewed effect).
   const tool = (toolName: string, label: string, status = "done") => ({
     kind: "tool",
@@ -408,8 +408,8 @@ test("a failed script reads as its error, the failing call and its argument shap
   expect(scriptFailure(JSON.stringify([{ type: "text", text: FAILED_SCRIPT }]))).toEqual(plain);
   expect(scriptFailure(`Error: ${FAILED_SCRIPT}`)).toEqual(plain);
   // A throw in the script itself has no failing call: only its words.
-  const threw = JSON.stringify({ ok: false, trace: [], error: "Line 2: Error: pm.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { id: string }.", calls: "none" });
-  expect(scriptFailure(threw)).toEqual({ error: "pm.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { id: string }.", line: "Line 2", call: "", op: "", args: "", calls: 0 });
+  const threw = JSON.stringify({ ok: false, trace: [], error: "Line 2: Error: gs.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { id: string }.", calls: "none" });
+  expect(scriptFailure(threw)).toEqual({ error: "gs.look.source(of): expected { asset: MediaId } or { clip: LayerId }, got { id: string }.", line: "Line 2", call: "", op: "", args: "", calls: 0 });
   // Anything else is not a failed script.
   expect(scriptFailure('{"ok":true,"trace":[]}')).toBeUndefined();
   expect(scriptFailure("Permission denied")).toBeUndefined();
@@ -418,9 +418,9 @@ test("a failed script reads as its error, the failing call and its argument shap
 
 test("calls a turn left unfinished (continued, no endedAt) never read as failed or as a negative time", () => {
   const rows = activity([
-    step("s1", { kind: "tool", toolName: "mcp__powermove__run_script", label: "Run script", status: "done", startedAt: 1000, endedAt: 1400 }),
-    step("r1", { kind: "tool", toolName: "mcp__powermove__render_frames", label: "Render frames", detail: "Cwc6zcaq", status: "continued", startedAt: 5000 }),
-    step("s2", { kind: "tool", toolName: "mcp__powermove__run_script", label: "Run script", status: "continued", startedAt: 9000 }),
+    step("s1", { kind: "tool", toolName: "mcp__gostudio__run_script", label: "Run script", status: "done", startedAt: 1000, endedAt: 1400 }),
+    step("r1", { kind: "tool", toolName: "mcp__gostudio__render_frames", label: "Render frames", detail: "Cwc6zcaq", status: "continued", startedAt: 5000 }),
+    step("s2", { kind: "tool", toolName: "mcp__gostudio__run_script", label: "Run script", status: "continued", startedAt: 9000 }),
   ]);
   const group = rows[0]!;
   if (group.kind !== "tools") throw new Error("group");

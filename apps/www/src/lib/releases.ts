@@ -32,7 +32,7 @@ export function parseLatestMacManifest(yml: string): Download | null {
  */
 export async function fetchLatestManifest(fetcher: typeof fetch): Promise<Download> {
   const response = await fetcher(LATEST_MAC_MANIFEST, {
-    headers: { 'User-Agent': 'powermove-www' },
+    headers: { 'User-Agent': 'gostudio-www' },
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Latest manifest lookup failed: ${response.status}`);
@@ -43,7 +43,7 @@ export async function fetchLatestManifest(fetcher: typeof fetch): Promise<Downlo
 
 export async function fetchDownload(fetcher: typeof fetch): Promise<Download> {
   const response = await fetcher(`https://api.github.com/repos/${RELEASES_REPO}/releases?per_page=10`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'powermove-www' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'gostudio-www' },
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Release lookup failed: ${response.status}`);

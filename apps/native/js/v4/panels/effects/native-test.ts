@@ -22,7 +22,7 @@ function buildProbe() {
     { stdout: "pipe", stderr: "pipe" },
   );
   if (build.exitCode !== 0) throw new Error(build.stderr.toString());
-  return `${target}/debug/pm-panel-effects-conformance`;
+  return `${target}/debug/gs-panel-effects-conformance`;
 }
 // Build during module setup, outside an individual test's timeout. Cold Rust
 // compilation on either macOS or Linux is not panel interaction time.

@@ -1,7 +1,7 @@
 #![cfg(target_os = "macos")]
 //! Real GPUI element tree + P-HEADLESS Metal renderer. No AppKit windows/screens.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::{Accessibility, Scheme, Tokens};
 use std::sync::Arc;
 #[test]
 fn shell_window_appearance_matrix() {
@@ -49,8 +49,8 @@ fn shell_window_appearance_matrix() {
                     size(px(metrics.window_width), px(metrics.window_height)),
                     |_, cx| {
                         cx.new(|cx| {
-                            let mut v = pm_shell::view::Editor::new(tokens, None, cx);
-                            v.layout = pm_shell::layout::Layout::preset("design");
+                            let mut v = gs_shell::view::Editor::new(tokens, None, cx);
+                            v.layout = gs_shell::layout::Layout::preset("design");
                             v
                         })
                     },
@@ -122,9 +122,9 @@ fn shell_window_appearance_matrix() {
                 &image.get_pixel(500 * scale, 150 * scale).0[..3],
                 &rgb(expected.viewer)
             );
-            std::fs::create_dir_all("/tmp/pm-shots").unwrap();
+            std::fs::create_dir_all("/tmp/gs-shots").unwrap();
             image
-                .save(format!("/tmp/pm-shots/ptext-shell-headless-{name}.png"))
+                .save(format!("/tmp/gs-shots/ptext-shell-headless-{name}.png"))
                 .unwrap();
             outputs.push(image);
         }

@@ -1,6 +1,6 @@
-use pm_kernel::{KernelActor, KernelConfig, OpenSource};
-use pm_model::{Map, Value, json::parse};
-use pm_panel_inspector::{EffectClipboard, Inspector};
+use gs_kernel::{KernelActor, KernelConfig, OpenSource};
+use gs_model::{Map, Value, json::parse};
+use gs_panel_inspector::{EffectClipboard, Inspector};
 #[test]
 fn sixty_thousand_effect_parameters_evaluate_only_requested_window() {
     let mut project=parse(r#"{"id":"P","compId":"C","w":640,"h":360,"fps":30,"dur":10,"assets":{},"comps":{},"layers":[]}"#).unwrap();

@@ -1,4 +1,4 @@
-//! Powermove ▸ Check for Updates… through Sparkle 2, background updates, and
+//! goStudio ▸ Check for Updates… through Sparkle 2, background updates, and
 //! What's New (S112).
 //!
 //! A release bundle carries `Contents/Frameworks/Sparkle.framework` and, in its
@@ -35,8 +35,8 @@ use objc2::{
 };
 use objc2_app_kit::NSWindow;
 use objc2_foundation::{NSBundle, NSString};
-use pm_kernel::state::StateSnapshot;
-use pm_services::{
+use gs_kernel::state::StateSnapshot;
+use gs_services::{
     Result as ServiceResult, ServiceErrorCode,
     storage::ServiceStorage,
     surface_backing::maintenance::{Release, ReleaseClaim, ReleaseHost, WhatsNew},
@@ -64,10 +64,10 @@ const TICK: Duration = Duration::from_secs(1);
 /// After Relaunch Now, the toast stays away this long while the quit starts.
 const RELAUNCH_SETTLE: Duration = Duration::from_secs(10);
 const FIXTURE: &str = "update-feed.json";
-pub const RELEASES_PAGE: &str = "https://github.com/iterative-computer/powermove/releases";
+pub const RELEASES_PAGE: &str = "https://github.com/goml/gostudio/releases";
 /// The shipped app's identity: V1 and V2 stable share it, so V1's Squirrel.Mac
 /// updater swaps V2 in place (packaging/package.py `IDS["cutover"]`).
-pub const PRODUCTION_ID: &str = "com.zellzoi.powermove";
+pub const PRODUCTION_ID: &str = "io.goml.gostudio";
 
 /// What the development fixture holds: the release history for What's New.
 #[derive(Clone, Default, Deserialize)]
@@ -129,7 +129,7 @@ pub(crate) fn feed_allowed(feed: &str, has_key: bool, bundle: &str, shipping: bo
     let Ok(url) = url::Url::parse(feed) else {
         return false;
     };
-    let shipping_id = bundle == PRODUCTION_ID || bundle == pm_first_launch::BETA_BUNDLE_ID;
+    let shipping_id = bundle == PRODUCTION_ID || bundle == gs_first_launch::BETA_BUNDLE_ID;
     let loopback = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
@@ -147,7 +147,7 @@ pub(crate) fn feed_allowed(feed: &str, has_key: bool, bundle: &str, shipping: bo
 fn development_launch() -> bool {
     cfg!(debug_assertions)
         || std::env::args().any(|a| a == "--profile")
-        || ["PM_NATIVE_PROFILE", "PM_NATIVE_REQUIRE_PROFILE", "PM_NATIVE_NO_ORIGINAL"]
+        || ["GS_NATIVE_PROFILE", "GS_NATIVE_REQUIRE_PROFILE", "GS_NATIVE_NO_ORIGINAL"]
             .iter()
             .any(|name| std::env::var_os(name).is_some())
 }
@@ -174,7 +174,7 @@ pub(crate) fn available(cx: &App) -> bool {
 
 /// Download Updates Automatically, as the profile says: on unless turned off.
 pub(crate) fn auto_download(state: &StateSnapshot) -> bool {
-    state.settings.get(AUTO_DOWNLOAD) != Some(&pm_model::Value::Bool(false))
+    state.settings.get(AUTO_DOWNLOAD) != Some(&gs_model::Value::Bool(false))
 }
 
 /// Applies the profile's Download Updates Automatically if it changed.
@@ -237,7 +237,7 @@ fn sparkle_controller(delegate: &UpdaterDelegate) -> Option<Retained<AnyObject>>
     let has_key = info_string("SUPublicEDKey").is_some_and(|k| !k.trim().is_empty());
     let bundle = crate::platform::bundle_id().unwrap_or_default();
     if !feed_allowed(&feed, has_key, &bundle, !development_launch()) {
-        eprintln!("powermove: updates are off in this build (feed not allowed here)");
+        eprintln!("gostudio: updates are off in this build (feed not allowed here)");
         return None;
     }
     let frameworks = NSBundle::mainBundle().privateFrameworksPath()?;
@@ -245,7 +245,7 @@ fn sparkle_controller(delegate: &UpdaterDelegate) -> Option<Retained<AnyObject>>
     let framework = NSBundle::bundleWithPath(&NSString::from_str(path.to_str()?))?;
     // SAFETY: loads the bundle's own signed Sparkle.framework (its code runs here).
     if !unsafe { framework.load() } {
-        eprintln!("powermove: Sparkle.framework did not load; updates are off");
+        eprintln!("gostudio: Sparkle.framework did not load; updates are off");
         return None;
     }
     let class = AnyClass::get(c"SPUStandardUpdaterController")?;
@@ -289,7 +289,7 @@ define_class!(
     unsafe impl NSObjectProtocol for UpdaterDelegate {}
     impl UpdaterDelegate {
         /// SPUUpdaterDelegate: an automatically downloaded update is ready
-        /// and installs when the app quits. Powermove takes over showing it
+        /// and installs when the app quits. goStudio takes over showing it
         /// (YES): no Sparkle window, and Relaunch Now calls `install`.
         #[unsafe(method(updater:willInstallUpdateOnQuit:immediateInstallationBlock:))]
         fn will_install_on_quit(
@@ -372,10 +372,10 @@ fn busy(cx: &App) -> bool {
 }
 
 /// An export has not ended: running, or waiting its turn in the render queue.
-fn exporting(tasks: &[pm_promedia::tasks::Task]) -> bool {
+fn exporting(tasks: &[gs_promedia::tasks::Task]) -> bool {
     tasks
         .iter()
-        .any(|t| t.kind == pm_promedia::tasks::TaskKind::Export && !t.state.terminal())
+        .any(|t| t.kind == gs_promedia::tasks::TaskKind::Export && !t.state.terminal())
 }
 
 /// Sparkle handed over a prepared update.
@@ -520,7 +520,7 @@ fn say(window: &NSWindow, message: &str, informative: &str) {
     let _ = alert.sheet(window);
 }
 
-/// Powermove ▸ Check for Updates…: Sparkle's own check, window and notes.
+/// goStudio ▸ Check for Updates…: Sparkle's own check, window and notes.
 pub fn check_now(_profile: PathBuf, window: Retained<NSWindow>, cx: &mut App) {
     start_sparkle(cx);
     match cx
@@ -534,7 +534,7 @@ pub fn check_now(_profile: PathBuf, window: Retained<NSWindow>, cx: &mut App) {
         None => say(
             &window,
             "Couldn’t check for updates.",
-            "This build of Powermove doesn’t update itself.",
+            "This build of goStudio doesn’t update itself.",
         ),
     }
 }
@@ -643,8 +643,8 @@ fn present_when_free(
     })
     .detach();
 }
-/// Powermove ▸ What’s New…: opens the native What's New sheet on demand,
-/// using the local release fixture if present or Powermove 2.0's built-in notes.
+/// goStudio ▸ What’s New…: opens the native What's New sheet on demand,
+/// using the local release fixture if present or goStudio 2.0's built-in notes.
 pub fn show_whats_new(profile: PathBuf, window: Retained<NSWindow>, cx: &mut App) {
     let source = fixture(&profile);
     let current = current_version();
@@ -658,7 +658,7 @@ pub fn show_whats_new(profile: PathBuf, window: Retained<NSWindow>, cx: &mut App
     cx.spawn(async move |cx| {
         let releases = work.await;
         cx.update(|_| {
-            let t = pm_shell::tokens();
+            let t = gs_shell::tokens();
             let content = if releases.is_empty() {
                 crate::whats_new_sheet::WhatsNewContent::v2_default(&current, RELEASES_PAGE)
             } else {
@@ -675,7 +675,7 @@ pub fn show_whats_new(profile: PathBuf, window: Retained<NSWindow>, cx: &mut App
 }
 
 fn whats_new(claim: ReleaseClaim, _previous: &str, window: &NSWindow, cx: &mut App) {
-    let t = pm_shell::tokens();
+    let t = gs_shell::tokens();
     let content = crate::whats_new_sheet::WhatsNewContent::from_releases(
         &claim.releases,
         &claim.current,
@@ -709,7 +709,7 @@ impl ReleaseHost for Prefetched {
     }
     fn releases(&mut self) -> ServiceResult<Vec<Release>> {
         self.releases.clone().ok_or_else(|| {
-            pm_services::ServiceError::message(ServiceErrorCode::Offline, "no release notes")
+            gs_services::ServiceError::message(ServiceErrorCode::Offline, "no release notes")
         })
     }
     fn mark_seen(&mut self, version: &str) -> ServiceResult<()> {
@@ -721,11 +721,11 @@ impl ReleaseHost for Prefetched {
 #[cfg(test)]
 mod tests {
     use super::{Feed, Prefetched, current_version};
-    use pm_services::surface_backing::maintenance::{ReleaseHost, WhatsNew};
+    use gs_services::surface_backing::maintenance::{ReleaseHost, WhatsNew};
     #[test]
     fn fixture_feeds_read_github_release_objects() {
         let feed: Feed = serde_json::from_str(
-            r#"{"releases":[{"tag_name":"v9.0.0","name":"Powermove 9","body":"- Faster"},
+            r#"{"releases":[{"tag_name":"v9.0.0","name":"goStudio 9","body":"- Faster"},
                             {"tag_name":"v8.9.0-beta.1","prerelease":true},{"name":"no tag"}]}"#,
         )
         .unwrap();
@@ -736,14 +736,14 @@ mod tests {
     #[test]
     fn only_a_shipping_build_on_a_shipping_id_may_use_a_public_feed() {
         use super::{PRODUCTION_ID, feed_allowed};
-        let beta = pm_first_launch::BETA_BUNDLE_ID;
-        let public = "https://github.com/iterative-computer/powermove/releases/latest/download/appcast.xml";
+        let beta = gs_first_launch::BETA_BUNDLE_ID;
+        let public = "https://github.com/goml/gostudio/releases/latest/download/appcast.xml";
         assert!(feed_allowed(public, true, PRODUCTION_ID, true));
         assert!(feed_allowed(public, true, beta, true));
         // Development, lane and profile launches never contact the real feed.
         assert!(!feed_allowed(public, true, PRODUCTION_ID, false));
-        assert!(!feed_allowed(public, true, "com.powermove.native.dev", true));
-        assert!(!feed_allowed(public, true, "com.powermove.native.dev.w122-release", false));
+        assert!(!feed_allowed(public, true, "io.goml.gostudio.native.dev", true));
+        assert!(!feed_allowed(public, true, "io.goml.gostudio.native.dev.w122-release", false));
         // No key, plain HTTP, credentials or nonsense: never.
         assert!(!feed_allowed(public, false, PRODUCTION_ID, true));
         assert!(!feed_allowed("http://example.com/appcast.xml", true, PRODUCTION_ID, true));
@@ -751,10 +751,10 @@ mod tests {
         assert!(!feed_allowed("appcast.xml", true, PRODUCTION_ID, true));
         // A loopback feed is a local proof: development ids only.
         let local = "http://127.0.0.1:8765/appcast.xml";
-        assert!(feed_allowed(local, true, "com.powermove.native.dev.w122-release", false));
-        assert!(feed_allowed("http://[::1]:8765/appcast.xml", true, "com.powermove.native.dev", false));
+        assert!(feed_allowed(local, true, "io.goml.gostudio.native.dev.w122-release", false));
+        assert!(feed_allowed("http://[::1]:8765/appcast.xml", true, "io.goml.gostudio.native.dev", false));
         assert!(!feed_allowed(local, true, PRODUCTION_ID, true));
-        assert!(!feed_allowed("http://localhost.example.com/appcast.xml", true, "com.powermove.native.dev", false));
+        assert!(!feed_allowed("http://localhost.example.com/appcast.xml", true, "io.goml.gostudio.native.dev", false));
     }
     #[test]
     fn the_ready_toast_waits_for_exports_and_agent_runs() {
@@ -771,7 +771,7 @@ mod tests {
     #[test]
     fn a_queued_or_running_export_holds_the_toast_until_it_ends() {
         use super::{exporting, toast_wanted};
-        use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
+        use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
         let mut tasks = BackgroundTasks::default();
         let enqueue = |tasks: &mut BackgroundTasks, kind| {
             let spec = TaskSpec {
@@ -808,8 +808,8 @@ mod tests {
     #[test]
     fn updates_download_by_themselves_unless_turned_off() {
         use super::{AUTO_DOWNLOAD, auto_download};
-        use pm_kernel::state::{StateOp, StateSnapshot, StateTransaction};
-        let set = |value: Option<pm_model::Value>| {
+        use gs_kernel::state::{StateOp, StateSnapshot, StateTransaction};
+        let set = |value: Option<gs_model::Value>| {
             StateSnapshot::seeded()
                 .stage(StateTransaction {
                     ops: vec![StateOp::Setting {
@@ -822,15 +822,15 @@ mod tests {
                 .0
         };
         assert!(auto_download(&StateSnapshot::seeded()), "on by default");
-        assert!(!auto_download(&set(Some(pm_model::Value::Bool(false)))));
-        assert!(auto_download(&set(Some(pm_model::Value::Bool(true)))));
+        assert!(!auto_download(&set(Some(gs_model::Value::Bool(false)))));
+        assert!(auto_download(&set(Some(gs_model::Value::Bool(true)))));
         assert!(auto_download(&set(None)));
     }
     #[test]
     fn whats_new_after_an_update_reads_the_notes_kept_when_it_was_ready() {
         use super::installed_notes;
         let kept =
-            serde_json::json!({"version":"2.1.0","title":"Powermove 2.1","body":"- Faster export"});
+            serde_json::json!({"version":"2.1.0","title":"goStudio 2.1","body":"- Faster export"});
         let releases = installed_notes(Some(&kept), "2.1.0").expect("this version's notes");
         assert_eq!(releases.len(), 1);
         assert_eq!(releases[0].version, "v2.1.0");

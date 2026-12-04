@@ -47,7 +47,7 @@ test('a fresh page after a fault gets the whole document back, and events work',
   const d = shim.document;
   const panels = ['anchor-point', 'curve-editor'].map((id) => {
     const root = d.createElement('section');
-    root.setAttribute('data-pm-contribution', id);
+    root.setAttribute('data-gs-contribution', id);
     root.innerHTML = `<h2>${id}</h2><button>Reset</button>`;
     d.body.append(root);
     return root;
@@ -70,7 +70,7 @@ test('a fresh page after a fault gets the whole document back, and events work',
   await settle();
   const body = current.window.document.body;
   expect(body.innerHTML).toBe(d.body.innerHTML);
-  expect(body.querySelectorAll('[data-pm-contribution]').length).toBe(2);
+  expect(body.querySelectorAll('[data-gs-contribution]').length).toBe(2);
   expect(body.textContent).toContain('changed while no page applied');
   expect(stale.window.document.body.textContent).not.toContain('changed while');
 

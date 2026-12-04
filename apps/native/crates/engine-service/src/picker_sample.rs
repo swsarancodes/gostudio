@@ -1,6 +1,6 @@
 //! One-shot composition colour readback on the existing render worker.
 use crate::{Shared, Viewer, render};
-use pm_protocol::common::{Size, Ticks};
+use gs_protocol::common::{Size, Ticks};
 use std::sync::Arc;
 pub type Reply = Result<[f32; 4], String>;
 pub(crate) struct Pending {
@@ -103,20 +103,20 @@ mod tests {
     use super::*;
     #[test]
     fn colour_eyedropper_samples_headless_composition() {
-        let source=pm_model::json::parse(r##"{"id":"sample","compId":"c","w":8,"h":8,"fps":30,"dur":1,"bg":"#0A84FF","assets":{},"comps":{},"layers":[]}"##).unwrap();
+        let source=gs_model::json::parse(r##"{"id":"sample","compId":"c","w":8,"h":8,"fps":30,"dur":1,"bg":"#0A84FF","assets":{},"comps":{},"layers":[]}"##).unwrap();
         #[cfg(feature = "kernel")]
-        let snapshot = pm_kernel::document::DocumentStore::new_untitled(source).snapshot();
+        let snapshot = gs_kernel::document::DocumentStore::new_untitled(source).snapshot();
         #[cfg(not(feature = "kernel"))]
         let snapshot = crate::Snapshot {
             doc_id: 99,
             revision: 1,
-            document: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(source)),
+            document: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(source)),
                 1,
             )),
         };
         let service =
-            crate::EngineService::start(pm_gpu::Gpu::new("picker-known-pixel").unwrap()).unwrap();
+            crate::EngineService::start(gs_gpu::Gpu::new("picker-known-pixel").unwrap()).unwrap();
         let viewer = service
             .viewer(crate::ViewerConfig {
                 composition: snapshot.open_comp().unwrap(),
@@ -130,7 +130,7 @@ mod tests {
                     crop: None,
                 },
                 layer: None,
-                rate: pm_time::Rate::FPS_30,
+                rate: gs_time::Rate::FPS_30,
                 end: None,
                 audio: false,
             })

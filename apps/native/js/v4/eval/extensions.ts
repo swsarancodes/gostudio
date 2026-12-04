@@ -1,8 +1,8 @@
 // Development evaluation host: Refresh must be installed before creating any root.
-import "powermove-v4/refresh";
+import "gostudio-v4/refresh";
 import { Evaluation } from "./harness";
 import { exerciseOwner } from "./scenarios";
-import { createRoot } from "powermove-v4";
+import { createRoot } from "gostudio-v4";
 import { tasks } from "./tasks";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ import { OwnerHost, exerciseHostData } from "./host-fixture";
  * Counts are this coding-agent attempt, not human usability statistics or independent sessions.
  */
 export const consultations: Record<string, string[]> = {
-  "builtin-01": ["v4-api.md / powermove/ui", "public types:Row,NumField"],
+  "builtin-01": ["v4-api.md / gostudio/ui", "public types:Row,NumField"],
   "builtin-02": ["v4-api.md / protocol/IDs", "public types:JSX"],
   "builtin-03": ["v4-api.md / primitives/resources"],
   "builtin-04": ["v4-api.md / primitives/resources", "public types:JSX"],

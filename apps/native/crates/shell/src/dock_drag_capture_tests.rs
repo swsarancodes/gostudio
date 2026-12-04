@@ -4,14 +4,14 @@ use std::sync::Arc;
 
 #[::core::prelude::v1::test]
 fn dock_tabs_instant_drag_frames() {
-    let Some(dir) = std::env::var_os("PM_DOCK_TABS_CAPTURE") else {
+    let Some(dir) = std::env::var_os("GS_DOCK_TABS_CAPTURE") else {
         return;
     };
     let dir = std::path::PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (scheme, theme) in [
-        (pm_design::Scheme::Light, "light"),
-        (pm_design::Scheme::Dark, "dark"),
+        (gs_design::Scheme::Light, "light"),
+        (gs_design::Scheme::Dark, "dark"),
     ] {
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(gpui_parley::ParleyTextSystem::new(

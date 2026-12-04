@@ -1,12 +1,12 @@
 /** Same complete empty-project factory as the frozen reference driver. */
 import { installModelFactories } from "../../apps/native/js/compat/src/legacy/model";
 export function initial() {
-  const PM: any = {
+  const GS: any = {
     uid: (prefix: string) => (prefix === "P" ? "synthetic" : "synthetic-comp"),
     clamp: (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
   };
-  installModelFactories(PM);
-  const document = PM.mkProject({
+  installModelFactories(GS);
+  const document = GS.mkProject({
     name: "Synthetic extension check",
     w: 320,
     h: 180,

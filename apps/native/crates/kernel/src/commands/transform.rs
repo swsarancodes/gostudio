@@ -4,13 +4,13 @@
 //! Ports the arrow-key nudge (`extensions/keymap-default/keymap.ts`),
 //! Center Anchor (Cmd+Option+Home, double-click on the Pan Behind tool) and
 //! the alignment strip. Native alignment uses projected anchors; the frozen
-//! Electron strip and pm_edit::align retain their original bounds semantics.
+//! Electron strip and gs_edit::align retain their original bounds semantics.
 
 use super::properties::{self, SetProperty};
 use super::{Cx, values};
 use crate::error::CommandError;
 
-/// Alignment edge or center (`pm_edit::align::Mode`).
+/// Alignment edge or center (`gs_edit::align::Mode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlignMode {
     Left,
@@ -134,9 +134,9 @@ impl TransformCommand {
                 time,
             } => {
                 let spread = match spread {
-                    Spread::Position(m) => pm_edit::align::Spread::Position(kernel_mode(*m)),
-                    Spread::HorizontalSpace => pm_edit::align::Spread::HorizontalSpace,
-                    Spread::VerticalSpace => pm_edit::align::Spread::VerticalSpace,
+                    Spread::Position(m) => gs_edit::align::Spread::Position(kernel_mode(*m)),
+                    Spread::HorizontalSpace => gs_edit::align::Spread::HorizontalSpace,
+                    Spread::VerticalSpace => gs_edit::align::Spread::VerticalSpace,
                 };
                 align(cx, layer_ids, None, Some(spread), *time)
             }
@@ -144,7 +144,7 @@ impl TransformCommand {
     }
 }
 
-/// `nudgeSelection(PM, dx, dy)`: a world-space nudge mapped into each
+/// `nudgeSelection(GS, dx, dy)`: a world-space nudge mapped into each
 /// layer's parent space (`worldNudgeToLocal`), keyed when animated.
 fn nudge(
     cx: &mut Cx<'_>,
@@ -198,8 +198,8 @@ fn nudge(
     Ok(())
 }
 
-fn kernel_mode(m: AlignMode) -> pm_edit::align::Mode {
-    use pm_edit::align::Mode;
+fn kernel_mode(m: AlignMode) -> gs_edit::align::Mode {
+    use gs_edit::align::Mode;
     match m {
         AlignMode::Left => Mode::Left,
         AlignMode::HorizontalCenter => Mode::HCenter,
@@ -235,7 +235,7 @@ fn center_anchor_axes(
         let centered = cx.kernel(loc.comp_id.as_deref(), |edit| {
             edit.read(|s| {
                 let l = &s.layers()[index];
-                let Some(b) = s.bounds(l, time, &mut *measure, &mut pm_eval::bounds::NoHost)?
+                let Some(b) = s.bounds(l, time, &mut *measure, &mut gs_eval::bounds::NoHost)?
                 else {
                     return Ok(None);
                 };
@@ -247,7 +247,7 @@ fn center_anchor_axes(
                 let dy = next_y - cur_ay;
                 let x = s.channel(l, "position.x", time)?.to_number();
                 let y = s.channel(l, "position.y", time)?.to_number();
-                if pm_eval::node::truthy(pm_eval::node::member(Some(l), "threeD")) {
+                if gs_eval::node::truthy(gs_eval::node::member(Some(l), "threeD")) {
                     let cur_az = s.value3d(l, "anchor.z", time, 0.0)?;
                     let next_z = if center_x && center_y {
                         b.z.map_or(cur_az, |(z0, z1)| (z0 + z1) / 2.0)
@@ -302,10 +302,10 @@ fn center_anchor_axes(
 /// groups, parenting and perspective. The layer's own anchor cancels its own
 /// transform at this point, so its position is the point to project.
 fn position_plane<'d>(
-    s: &mut pm_eval::Scope<'_, 'd>,
-    layer: &'d pm_model::Node,
+    s: &mut gs_eval::Scope<'_, 'd>,
+    layer: &'d gs_model::Node,
     time: f64,
-) -> pm_eval::JsResult<pm_eval::space3d::Mat3> {
+) -> gs_eval::JsResult<gs_eval::space3d::Mat3> {
     if s.is_3d_layer(layer)? {
         s.plane_matrix(layer, time, true)
     } else {
@@ -317,12 +317,12 @@ fn position_plane<'d>(
 fn align(
     cx: &mut Cx<'_>,
     layer_ids: &[String],
-    mode: Option<pm_edit::align::Mode>,
-    spread: Option<pm_edit::align::Spread>,
+    mode: Option<gs_edit::align::Mode>,
+    spread: Option<gs_edit::align::Spread>,
     time: f64,
 ) -> Result<(), CommandError> {
-    use pm_edit::align::{Mode, Spread};
-    use pm_eval::space3d::{inverse_plane, project_point};
+    use gs_edit::align::{Mode, Spread};
+    use gs_eval::space3d::{inverse_plane, project_point};
     let time = values::finite(time, "time")?;
     let Some(first) = layer_ids.first() else {
         return Ok(());
@@ -341,7 +341,7 @@ fn align(
             let mut points = Vec::new();
             for &i in &indexes {
                 let l = &s.layers()[i];
-                if pm_eval::node::is_str(pm_eval::node::member(Some(l), "type"), "audio") {
+                if gs_eval::node::is_str(gs_eval::node::member(Some(l), "type"), "audio") {
                     continue;
                 }
                 let m = position_plane(s, l, time)?;

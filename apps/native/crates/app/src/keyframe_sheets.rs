@@ -39,7 +39,7 @@ pub fn property_label(track: &str) -> String {
         && let Ok(index) = index.parse::<usize>()
         && let Some(number) = index.checked_add(1)
     {
-        return pm_eval::address::vertex_label(number, channel);
+        return gs_eval::address::vertex_label(number, channel);
     }
     track
         .rsplit("p.")

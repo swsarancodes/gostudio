@@ -1,13 +1,13 @@
 //! Settings' visual pickers: each option a rounded tile on a wallpaper in
-//! Powermove's dusk, with a crisp mini window inside (traffic lights, clean
+//! goStudio's dusk, with a crisp mini window inside (traffic lights, clean
 //! panes) in the appearance it shows. The selected option is ringed by the
 //! shared selection ring (`ring::Ring`), the plan cards' too. Every size and
-//! colour is a token (`pm_design::Settings`, its `PickerPalette`, `Colors`).
+//! colour is a token (`gs_design::Settings`, its `PickerPalette`, `Colors`).
 use super::ring::{Ring, srgb};
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSImage};
 use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize};
-use pm_design::{Colors, Scheme, Settings, css};
+use gs_design::{Colors, Scheme, Settings, css};
 
 fn tokens(scheme: Scheme) -> Settings {
     Settings::of(scheme)
@@ -221,8 +221,8 @@ pub(super) fn image(kind: &str, option: &str, selected: bool) -> Option<Retained
         NSPoint::new(m, m),
         NSSize::new(s.picker_width as f64, s.picker_height as f64),
     );
-    let light = pm_shell::settings_window::svg_image(&svg(kind, option, false), tile.size)?;
-    let dark = pm_shell::settings_window::svg_image(&svg(kind, option, true), tile.size)?;
+    let light = gs_shell::settings_window::svg_image(&svg(kind, option, false), tile.size)?;
+    let dark = gs_shell::settings_window::svg_image(&svg(kind, option, true), tile.size)?;
     let radius = s.picker_radius as f64;
     let draw = block2::RcBlock::new(move |_: NSRect| -> objc2::runtime::Bool {
         let names = unsafe { [NSAppearanceNameAqua, NSAppearanceNameDarkAqua] };
@@ -237,7 +237,7 @@ pub(super) fn image(kind: &str, option: &str, selected: bool) -> Option<Retained
                 Scheme::Light
             };
             let accent = srgb(Colors::of(scheme).accent, 1.);
-            ring.stroke(&pm_shell::scale().radius, tile, radius, &accent);
+            ring.stroke(&gs_shell::scale().radius, tile, radius, &accent);
         }
         objc2::runtime::Bool::YES
     });
@@ -248,11 +248,11 @@ pub(super) fn image(kind: &str, option: &str, selected: bool) -> Option<Retained
 
 #[cfg(test)]
 mod tests {
-    /// Every picture is well-formed SVG; with `PM_PREVIEW_DIR` set, each is
+    /// Every picture is well-formed SVG; with `GS_PREVIEW_DIR` set, each is
     /// written there to look at.
     #[test]
     fn every_picture_is_an_svg() {
-        let out = std::env::var_os("PM_PREVIEW_DIR");
+        let out = std::env::var_os("GS_PREVIEW_DIR");
         for (kind, option) in [
             ("appearance", "system"),
             ("appearance", "light"),

@@ -1,4 +1,4 @@
-use pm_promedia::{codec::*, media::*};
+use gs_promedia::{codec::*, media::*};
 use std::{collections::VecDeque, io};
 struct Decode {
     info: MediaInfo,

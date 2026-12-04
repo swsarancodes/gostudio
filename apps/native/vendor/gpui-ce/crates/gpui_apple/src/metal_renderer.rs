@@ -1,4 +1,4 @@
-// Powermove modified: native S2 interop; see vendor/gpui-ce/POWERMOVE.md.
+// goStudio modified: native S2 interop; see vendor/gpui-ce/GOSTUDIO.md.
 use crate::metal_atlas::MetalAtlas;
 use anyhow::Result;
 use block::ConcreteBlock;
@@ -161,7 +161,7 @@ pub fn new_window_layer(transparent: bool) -> metal::MetalLayer {
     // The core-graphics and objc2-core-graphics wrappers retain the same CF type;
     // CAMetalLayer retains the color space before the local wrapper is dropped.
     unsafe { layer_object.setColorspace(Some(&*space.as_ptr().cast())) };
-    // Powermove: the layer is asked for a drawable off the main thread
+    // goStudio: the layer is asked for a drawable off the main thread
     // (`DrawableSource`) or inside AppKit's own synchronous paints; with the
     // timeout a full pool gives up after a second instead of waiting for ever.
     layer_object.setAllowsNextDrawableTimeout(true);
@@ -304,7 +304,7 @@ pub struct MetalRenderer {
     snapshot_value: u64,
     /// When the last scene was encoded (`release_idle_targets`).
     last_draw: Option<std::time::Instant>,
-    /// `PM_GPUI_PRESENT_TRACE`: how long the last draw waited for its drawable.
+    /// `GS_GPUI_PRESENT_TRACE`: how long the last draw waited for its drawable.
     pub acquire_seconds: f64,
     /// P-LAUNCH-TRACE: whether this window presented a drawable yet.
     presented_once: bool,
@@ -480,23 +480,23 @@ impl MetalRenderer {
         let layer = new_window_layer(transparent);
         layer.set_device(&device);
         layer.set_pixel_format(MTLPixelFormat::BGRA8Unorm);
-        // Powermove P-120 (PM-310): the shortest queue the system allows, and
+        // goStudio P-120 (PM-310): the shortest queue the system allows, and
         // each drawable goes to the compositor when it is ready rather than
         // queued for a vsync. With display sync, a window presenting every
         // refresh queues about four (34 ms from draw to glass at 120 Hz on a
-        // bare layer, 17 ms without); measured in Powermove, scrolling went
+        // bare layer, 17 ms without); measured in goStudio, scrolling went
         // from 35-42 to 27-29 ms input to screen, as evenly paced, and
         // playback holds its 24 fps without tearing. Frames stay driven by the
         // display link alone: drawing on input as well paced unevenly.
-        // `PM_GPUI_DISPLAY_SYNC=1` keeps the vsync queue; `PM_GPUI_DRAWABLES=3`
+        // `GS_GPUI_DISPLAY_SYNC=1` keeps the vsync queue; `GS_GPUI_DRAWABLES=3`
         // the third drawable.
-        let drawables = std::env::var("PM_GPUI_DRAWABLES")
+        let drawables = std::env::var("GS_GPUI_DRAWABLES")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .filter(|v| (2..=3).contains(v))
             .unwrap_or(2);
         layer.set_maximum_drawable_count(drawables);
-        let sync = std::env::var_os("PM_GPUI_DISPLAY_SYNC").is_some_and(|v| v == "1");
+        let sync = std::env::var_os("GS_GPUI_DISPLAY_SYNC").is_some_and(|v| v == "1");
         layer.set_display_sync_enabled(sync);
         // Allow texture reading for visual tests (captures screenshots without ScreenCaptureKit)
         layer.set_framebuffer_only(false);
@@ -1005,7 +1005,7 @@ impl MetalRenderer {
     }
 
     /// Acquires a drawable of the layer's size and encodes `scene` into it,
-    /// committing and presenting nothing (Powermove P-SLOT-REGION: hosted
+    /// committing and presenting nothing (goStudio P-SLOT-REGION: hosted
     /// views are published only once their frame is sure to present).
     /// `None` when there is no drawable or encoding failed: nothing was shown
     /// and nothing needs undoing.
@@ -1060,10 +1060,10 @@ impl MetalRenderer {
             DevicePixels(drawable_ref.texture().width() as i32),
             DevicePixels(drawable_ref.texture().height() as i32),
         );
-        // Powermove P-120: opt-in timestamps of the actual GPUI drawable, not a sibling viewer.
-        if std::env::var_os("PM_FRAME_PACING").is_some() {
+        // goStudio P-120: opt-in timestamps of the actual GPUI drawable, not a sibling viewer.
+        if std::env::var_os("GS_FRAME_PACING").is_some() {
             let handler = ConcreteBlock::new(|d: &metal::DrawableRef| {
-                println!("PM_GPUI_PRESENT {:.9}", d.presented_time());
+                println!("GS_GPUI_PRESENT {:.9}", d.presented_time());
             })
             .copy();
             drawable_ref.add_presented_handler(&handler);
@@ -1328,7 +1328,7 @@ impl MetalRenderer {
     /// it back or waiting: the scene is drawn into a reused full-size
     /// target, the region is blitted into the texture, and `snapshot_event`
     /// is signalled at the returned value when it is done. Snapshot
-    /// transitions (Powermove's wave) wait on that event on the GPU.
+    /// transitions (goStudio's wave) wait on that event on the GPU.
     pub fn render_scene_region_to_texture(
         &mut self,
         scene: &Scene,
@@ -3607,13 +3607,13 @@ mod tests {
     }
 }
 
-// Powermove opt-in CPU diagnostics; no timing/log work in ordinary draws.
-/// `PM_GPUI_PRESENT_TRACE=1`: one stderr line per window draw (which path it
+// goStudio opt-in CPU diagnostics; no timing/log work in ordinary draws.
+/// `GS_GPUI_PRESENT_TRACE=1`: one stderr line per window draw (which path it
 /// took, whether hosted views moved, the time on the main thread and the
 /// part of it spent waiting for a drawable). Off: no clock reads.
 pub fn present_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("PM_GPUI_PRESENT_TRACE").as_deref() == Ok("1"))
+    *ON.get_or_init(|| std::env::var("GS_GPUI_PRESENT_TRACE").as_deref() == Ok("1"))
 }
 
 fn measure_native<R>(label: &str, f: impl FnOnce() -> R) -> R {

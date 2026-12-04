@@ -4,7 +4,7 @@
 transcript of the clip and the clip's audio. Standard library only (audio is decoded with `ffmpeg`).
 
 ```sh
-python3 score.py <project.pmv | document.json | checkpoint-N.json> --reference <ref.json> --audio <clip> \
+python3 score.py <project.gsv | document.json | checkpoint-N.json> --reference <ref.json> --audio <clip> \
   [--comp NAME]... [--scope full|span] [--run-log calls.jsonl] [--wall S] \
   [--label L --model M --prompt P --commit C --scoreboard board.md] [--out result.json]
 python3 -m unittest discover -s apps/native/tools/editing-eval

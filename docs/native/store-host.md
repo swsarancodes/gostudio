@@ -1,6 +1,6 @@
 # Store view host (package 10)
 
-`apps/native/crates/store-host` is `pm-store-host`. It implements the policy,
+`apps/native/crates/store-host` is `gs-store-host`. It implements the policy,
 archive admission, install publication, permissions and view
 recovery that can run without WebKit. It has no Node, Chromium, V8, UI, kernel or
 engine dependency. **This is not a macOS WebKit adapter, Store distribution
@@ -13,7 +13,7 @@ p0-decisions.md wins over the original WebKit-owned runtime.
 
 ## Placement and identities
 
-Store logic/PM/services/canvas execute in a confined V8 helper. Only the bundled
+Store logic/GS/services/canvas execute in a confined V8 helper. Only the bundled
 remote-DOM applier executes in WebKit; extension scripts never enter the page.
 `ViewPlatform::enqueue` is the nonblocking boundary for a main-thread WebKit
 adapter. Worker-side archive/file/kernel methods must never run on main. They
@@ -64,7 +64,7 @@ The first-launch reader must:
 
 1. Wait for Electron to quit or obtain the existing consistent read-only profile
    snapshot, including LevelDB WAL/manifests, IndexedDB external blobs and unknown
-   records. Reuse `pm-first-launch`/`pm-native-migrate` snapshot and direct readers;
+   records. Reuse `gs-first-launch`/`gs-native-migrate` snapshot and direct readers;
    never open a live Chromium database with a second writer or start Electron.
 2. Select exact old app origins from the installed manifest IDs, not by slug
    prefix. Include any separately discovered Electron `Partitions/*` directories
@@ -95,8 +95,8 @@ pretending a new publisher signature existed.
 
 ## What exists in the app
 
-`pm-compat-runner` runs this design: `store_host` adopts an install the shipped app
-made (the `.powermove-store.json` marker) as a release with legacy provenance, and
+`gs-compat-runner` runs this design: `store_host` adopts an install the shipped app
+made (the `.gostudio-store.json` marker) as a release with legacy provenance, and
 starts it in its own confined helper. Its effects, transitions, layers, themes,
 status items, panels and commands land in the kernel registries; effects reach the
 engine with `origin: store`. Panels build in the helper's remote DOM and draw in a
@@ -120,7 +120,7 @@ signature: they arrive over the same channel as the bytes.
   keys sorted bytewise, 1–4,096 entries, ≤128 MiB in total. Paths are `/`-separated,
   ≤1,024 bytes, with no empty or dot-leading segment, no `\`, `:`, NUL or control
   characters. The archive itself is at most 64 MiB.
-- `signature` is Ed25519 (`verify_strict`) over the bytes `powermove.store-release.v1\0`
+- `signature` is Ed25519 (`verify_strict`) over the bytes `gostudio.store-release.v1\0`
   followed by compact `serde_json` of `statement` (no whitespace, fields in the order
   above, `files` keys sorted).
 - The private key stays server-side. Each `(publisher, key_id, public key)` the app
@@ -140,7 +140,7 @@ Installs the shipped app made keep running with legacy provenance.
 A native remote release carries `SignedRelease` with protocol format 1,
 publisher, key ID, extension/release IDs, archive SHA-256 and the complete sorted
 path → `{sha256,bytes}` inventory. Ed25519 `verify_strict` checks a host-pinned
-publisher/key pair over `powermove.store-release.v1\0` followed by deterministic
+publisher/key pair over `gostudio.store-release.v1\0` followed by deterministic
 serde struct JSON (field order is the declared struct order; inventory keys sort
 lexicographically). This is a new explicitly versioned wire format, not a claim
 that v1.2.0's registry already signs releases. The distribution/integration lane
@@ -245,7 +245,7 @@ archives or decisions.
 | `requires_trusted_realm` | Surface | Title/message | Buttons (in order) | Default / cancel |
 |---|---|---|---|---|
 | false | Window-modal sheet, attached below the toolbar | `Allow “Glass Blur” To:` (substitute signed display name) | `Don’t Allow`, `Allow` | Allow / Don’t Allow |
-| true | System `NSAlert`, warning style and warning symbol | `Give Glass Blur full access to Powermove?` (substitute signed display name) | `Trust`, `Cancel` | Cancel / Cancel |
+| true | System `NSAlert`, warning style and warning symbol | `Give Glass Blur full access to goStudio?` (substitute signed display name) | `Trust`, `Cancel` | Cancel / Cancel |
 
 The isolated sheet has one row per requested permission: SF Symbol, name and
 detail from `PERMISSION_COPY` in `permission/presentation.rs`. This is the
@@ -259,7 +259,7 @@ entire group; Cancel/Don’t Allow records denial. The Trust button is not the
 default, and Return must not grant Full Access.
 
 No UI, colour, metric or layout value is implemented in this crate. The AppKit
-adapter must use system sheet/alert placement and controls, `pm-design` tokens
+adapter must use system sheet/alert placement and controls, `gs-design` tokens
 for custom content, and the app AccentColor; only the isolated Allow button is
 the accent default. Linux tests validate the output contract, not an AppKit
 implementation. All resulting visual output remains provisional until design review.
@@ -270,7 +270,7 @@ omit an icon. `presentation()` always returns a title and publisher line:
 
 | Missing | Shown |
 |---|---|
-| Extension name | Sheet `Allow This Extension To:`; alert `Give this extension full access to Powermove?` |
+| Extension name | Sheet `Allow This Extension To:`; alert `Give this extension full access to goStudio?` |
 | Publisher name | `From an unidentified developer` (no badge) |
 | Icon | SF Symbol `puzzlepiece.extension` (`icon_symbol`), `secondary` colour |
 
@@ -331,7 +331,7 @@ permission membership alone does not certify those operation implementations.
 A host CSPRNG supplies a fresh hex nonce (32–128 chars); only that bundled
 applier executes. Network consent permits passive HTTPS style/font/image/media
 resources. V8 owns fetch/WebSocket/wasm; page connect-src is only its bound
-`pm-store://<full-key>` bridge. Workers/iframes/objects/base/form submission are
+`gs-store://<full-key>` bridge. Workers/iframes/objects/base/form submission are
 denied. Navigation, popups, upload/download, browser media permissions and JS
 modal dialogs must be denied by the platform delegate as well. The adapter must
 check opaque `location.origin` before declaring Ready; a message's origin field
@@ -388,9 +388,9 @@ The initial container lacked that script/toolchain; Rust 1.96.1, rustfmt,
 Clippy and gitleaks were provisioned outside the repo, under `/workspace/.tools`.
 
 ```sh
-cargo test --locked --manifest-path apps/native/Cargo.toml -p pm-store-host
-cargo clippy --locked --manifest-path apps/native/Cargo.toml -p pm-store-host --all-targets --no-deps -- -D warnings
-cargo fmt --manifest-path apps/native/Cargo.toml -p pm-store-host --check
+cargo test --locked --manifest-path apps/native/Cargo.toml -p gs-store-host
+cargo clippy --locked --manifest-path apps/native/Cargo.toml -p gs-store-host --all-targets --no-deps -- -D warnings
+cargo fmt --manifest-path apps/native/Cargo.toml -p gs-store-host --check
 ```
 
 Linux evidence: **88 contract tests pass** (72 existing + 16 review regression
@@ -414,7 +414,7 @@ Must verify on macOS / integrate in other owned lanes:
   Settings switches/revocation with kernel actor tickets; no main-thread I/O.
   Obtain design review of all rendered output and the missing-metadata TODO above.
 
-- Wire this policy into `pm-compat-host`/remote DOM and the kernel actor; use
+- Wire this policy into `gs-compat-host`/remote DOM and the kernel actor; use
   async tickets and a confined Store V8 helper with signed sandbox entitlements.
   Provision signed-release distribution/rotation and provenance-based unsigned
   legacy import. Add agent/MCP routing for these exact IDs/prompts/actions.

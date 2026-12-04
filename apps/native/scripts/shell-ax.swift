@@ -1,6 +1,6 @@
 // Inspect only the disposable native-shell test process supplied by PID.
 // Skips the system menu bar and its potentially private Recent Items.
-// swiftc shell-ax.swift -o /tmp/pm-a11y/shell-ax
+// swiftc shell-ax.swift -o /tmp/gs-a11y/shell-ax
 import AppKit
 import ApplicationServices
 

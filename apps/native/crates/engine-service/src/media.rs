@@ -22,13 +22,13 @@ impl MediaMap {
     }
 }
 
-impl pm_render::AssetResolver for MediaMap {
-    fn path(&self, asset: &str, _record: Option<&pm_model::Node>) -> Option<PathBuf> {
+impl gs_render::AssetResolver for MediaMap {
+    fn path(&self, asset: &str, _record: Option<&gs_model::Node>) -> Option<PathBuf> {
         self.0.get(asset).cloned().flatten()
     }
 }
 
-impl pm_audio::AssetResolver for MediaMap {
+impl gs_audio::AssetResolver for MediaMap {
     fn resolve(&self, asset: &str) -> Option<PathBuf> {
         self.0.get(asset).cloned().flatten()
     }

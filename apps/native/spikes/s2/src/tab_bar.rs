@@ -23,7 +23,7 @@ pub fn run() -> Result<()> {
     Application::with_platform(platform).run(move |cx| {
         let mut native = None;
         cx.open_window(
-            WindowOptions::new().tabbing_identifier(Some("pm-p120-probe".into())),
+            WindowOptions::new().tabbing_identifier(Some("gs-p120-probe".into())),
             |window, cx| {
                 let RawWindowHandle::AppKit(handle) = window.window_handle().unwrap().as_raw() else {
                     unreachable!()
@@ -38,7 +38,7 @@ pub fn run() -> Result<()> {
         let native: Retained<NSWindow> = native.unwrap();
         let mtm = objc2::MainThreadMarker::new().unwrap();
         let toolbar = NSToolbar::initWithIdentifier(
-            NSToolbar::alloc(mtm), &NSString::from_str("pm-p120-native-tabs"),
+            NSToolbar::alloc(mtm), &NSString::from_str("gs-p120-native-tabs"),
         );
         native.setToolbar(Some(&toolbar));
         native.setToolbarStyle(NSWindowToolbarStyle::UnifiedCompact);

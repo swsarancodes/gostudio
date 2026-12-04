@@ -5,7 +5,7 @@
   import { EditGesture, type EditBinding } from './gesture';
   import { rowLabelId } from './context';
   import './controls.css';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
   /* On/off as a two-segment control with a gliding pill, after dialkit's
      Toggle: the state is read as a word, not a switch position, and the
@@ -20,7 +20,7 @@
     mixed,
     variant = 'segmented'
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     label?: string;

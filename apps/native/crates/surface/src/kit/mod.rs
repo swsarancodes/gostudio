@@ -42,7 +42,7 @@ pub struct Panel {
 impl Panel {
     pub fn prepare(
         surface: Arc<Surface>,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         layout: &Layout,
         focus: Option<Id>,
         glass_available: bool,
@@ -54,14 +54,14 @@ impl Panel {
     /// remain neutral placeholders, reported in decorations and diagnostics.
     pub fn prepare_with_token_table(
         surface: Arc<Surface>,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         table: &DesignTokenTable,
         layout: &Layout,
         focus: Option<Id>,
         glass_available: bool,
     ) -> Self {
-        let dark = pm_design::Tokens::new(pm_design::Scheme::Dark, tokens.accessibility);
-        let image_tokens = if tokens.scheme == pm_design::Scheme::Dark {
+        let dark = gs_design::Tokens::new(gs_design::Scheme::Dark, tokens.accessibility);
+        let image_tokens = if tokens.scheme == gs_design::Scheme::Dark {
             tokens
         } else {
             &dark
@@ -80,8 +80,8 @@ impl Panel {
     /// custom dark-theme colours even while the window uses a light appearance.
     pub fn prepare_with_palettes(
         surface: Arc<Surface>,
-        tokens: &pm_design::Tokens,
-        image_tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
+        image_tokens: &gs_design::Tokens,
         table: &DesignTokenTable,
         layout: &Layout,
         focus: Option<Id>,

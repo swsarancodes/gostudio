@@ -3,10 +3,10 @@
 //! switch): accepted as settings, kept in the
 //! store, read back on the next launch.
 mod common;
-use pm_kernel::library::{NATIVE_KEYS, StoreKey, parse_key};
-use pm_kernel::persistence::{DiskFormat, LibraryWriter};
-use pm_kernel::state::{StateOp, StateSnapshot, StateTransaction, is_setting};
-use pm_model::json::parse;
+use gs_kernel::library::{NATIVE_KEYS, StoreKey, parse_key};
+use gs_kernel::persistence::{DiskFormat, LibraryWriter};
+use gs_kernel::state::{StateOp, StateSnapshot, StateTransaction, is_setting};
+use gs_model::json::parse;
 
 #[test]
 fn the_keymap_is_a_setting_that_is_stored_and_read_back() {
@@ -16,7 +16,7 @@ fn the_keymap_is_a_setting_that_is_stored_and_read_back() {
             "keymap",
             "openProjectsIn",
             "shareUsageData",
-            "homeAeroliteOfferDismissed",
+            "homeGoAgentLiteOfferDismissed",
             "communityStarred",
             "starNudge",
             "autoDownloadUpdates",
@@ -26,7 +26,7 @@ fn the_keymap_is_a_setting_that_is_stored_and_read_back() {
     assert!(is_setting("communityStarred"));
     assert!(is_setting("starNudge"));
     assert!(is_setting("shareUsageData"));
-    assert!(is_setting("homeAeroliteOfferDismissed"));
+    assert!(is_setting("homeGoAgentLiteOfferDismissed"));
     assert!(is_setting("keymap"));
     assert_eq!(parse_key("keymap"), Some(StoreKey::Static("keymap".into())));
     let keymap = parse(

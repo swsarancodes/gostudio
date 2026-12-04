@@ -1,7 +1,7 @@
 //! A suspended MCP write owns its session on a worker until release. The
 //! provider gets a held acknowledgement after four seconds, never a retry.
 use super::*;
-use pm_model::patch::PathPart;
+use gs_model::patch::PathPart;
 use std::{
     sync::{atomic::AtomicBool, mpsc},
     time::{Duration, Instant},
@@ -13,8 +13,8 @@ pub(super) struct PendingHold {
 fn overlaps(a: &[PathPart], b: &[PathPart]) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
-fn changed(before: &pm_kernel::Snapshot, after: &pm_kernel::Snapshot) -> Vec<Vec<PathPart>> {
-    pm_model::ops::diff_node_ops(before.root(), after.root())
+fn changed(before: &gs_kernel::Snapshot, after: &gs_kernel::Snapshot) -> Vec<Vec<PathPart>> {
+    gs_model::ops::diff_node_ops(before.root(), after.root())
         .iter()
         .map(|op| op.path().to_vec())
         .collect()
@@ -167,7 +167,7 @@ impl McpSession {
                         && view
                             .snapshot
                             .root()
-                            .is_none_or(|r| pm_kernel::model::find_layer(r, target).is_none())
+                            .is_none_or(|r| gs_kernel::model::find_layer(r, target).is_none())
                     {
                         return Err(Error {
                             code: "target_removed".into(),
@@ -197,7 +197,7 @@ impl McpSession {
                     active.time,
                     Some(&automation.state()),
                 )?;
-                let mut scratch = pm_kernel::DocumentStore::scratch(&view.snapshot);
+                let mut scratch = gs_kernel::DocumentStore::scratch(&view.snapshot);
                 scratch
                     .transact("Held write", Origin::Mcp, &batch.commands)
                     .map_err(Error::kernel)?;
@@ -216,8 +216,8 @@ impl McpSession {
                         .body
                 };
                 match body {
-                    pm_kernel::WriteBody::Commands(commands) => {
-                        let mut scratch = pm_kernel::DocumentStore::scratch(&view.snapshot);
+                    gs_kernel::WriteBody::Commands(commands) => {
+                        let mut scratch = gs_kernel::DocumentStore::scratch(&view.snapshot);
                         scratch
                             .transact("Held write", Origin::Mcp, &commands)
                             .map_err(Error::kernel)?;
@@ -227,7 +227,7 @@ impl McpSession {
                             .map(|r| r.forward.iter().map(|op| op.path().to_vec()).collect())
                             .unwrap_or_default()
                     }
-                    pm_kernel::WriteBody::Ops(ops) => {
+                    gs_kernel::WriteBody::Ops(ops) => {
                         ops.iter().map(|op| op.path().to_vec()).collect()
                     }
                 }
@@ -290,9 +290,9 @@ impl McpSession {
             // This worker only replays the four editing tools admitted above.
             // Panel tools stay on the parent session and use its trusted lease.
             panel_lease: None,
-            aero_project: None,
-            aero_revision: None,
-            aero_captions: false,
+            goagent_project: None,
+            goagent_revision: None,
+            goagent_captions: false,
             rolled_back: false,
             script_deadline: None,
             script_halt: None,
@@ -385,10 +385,10 @@ impl McpSession {
                 ) {
                     if baseline
                         .root()
-                        .is_some_and(|r| pm_kernel::model::find_layer(r, target).is_some())
+                        .is_some_and(|r| gs_kernel::model::find_layer(r, target).is_some())
                         && current
                             .root()
-                            .is_none_or(|r| pm_kernel::model::find_layer(r, target).is_none())
+                            .is_none_or(|r| gs_kernel::model::find_layer(r, target).is_none())
                     {
                         return Err(Error {
                             code: "target_removed".into(),
@@ -437,7 +437,7 @@ impl McpSession {
                                 json!({"status":"dropped","reason":"A dependent write cannot safely land by itself after the user's change."}),
                             );
                         };
-                        let mut scratch = pm_kernel::DocumentStore::scratch(&baseline);
+                        let mut scratch = gs_kernel::DocumentStore::scratch(&baseline);
                         scratch
                             .transact("Held command", Origin::Mcp, &planned.commands)
                             .map_err(Error::kernel)?;

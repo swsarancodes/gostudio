@@ -1,19 +1,19 @@
 //! N3/N4: synthetic v1.2 and gzip v1.3 library inputs, edited natively and
 //! reopened with the actual tagged project/history readers (development only).
 mod common;
-use pm_kernel::{
+use gs_kernel::{
     commands::comps::CompPatch,
     library::LibraryStore,
     persistence::{DiskFormat, encode_disk_value},
     session::{SessionSource, ShellCall, ShellReply},
     *,
 };
-use pm_model::json::{Value, parse, to_canonical_string};
+use gs_model::json::{Value, parse, to_canonical_string};
 use std::{fs, path::Path, process::Command as Process};
 
 fn oracle(root: &Path, tag: &str, expected: &Value) {
     fs::write(root.join("expected.json"), to_canonical_string(expected)).unwrap();
-    let runtime = std::env::var_os("PM_TEST_JS_RUNTIME").unwrap_or_else(|| "node".into());
+    let runtime = std::env::var_os("GS_TEST_JS_RUNTIME").unwrap_or_else(|| "node".into());
     let result = Process::new(runtime)
         .arg(common::crate_dir().join("tests/library_roundtrip_oracle.mjs"))
         .arg(root)
@@ -30,7 +30,7 @@ fn oracle(root: &Path, tag: &str, expected: &Value) {
 }
 fn expected(root: &Path) -> Value {
     let p = LibraryStore::open(root).load("P").unwrap().unwrap();
-    let mut m = pm_model::Map::new();
+    let mut m = gs_model::Map::new();
     m.insert("project", p.project);
     m.insert("history", p.history.unwrap());
     Value::Object(m)
@@ -55,7 +55,7 @@ fn v12_v13_library_roundtrip_through_tagged_readers_keeps_authored_values() {
                 .unwrap()
                 .insert("revision", Value::Number(100.0));
         }
-        let mut slot = pm_model::Map::new();
+        let mut slot = gs_model::Map::new();
         slot.insert("v", Value::from(tag.trim_start_matches('v')));
         slot.insert("proj", project.clone());
         if format == DiskFormat::V1_3 {
@@ -69,7 +69,7 @@ fn v12_v13_library_roundtrip_through_tagged_readers_keeps_authored_values() {
         }
         let input = encode_disk_value(&Value::Object(slot), format).unwrap();
         assert_eq!(
-            String::from_utf8_lossy(&input).contains("__powermoveDiskValue"),
+            String::from_utf8_lossy(&input).contains("__gostudioDiskValue"),
             format == DiskFormat::V1_3
         );
         fs::write(dir.path("store/project.P.json"), input).unwrap();

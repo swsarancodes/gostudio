@@ -7,12 +7,12 @@
 //! Either way it must name the extension, release and version the person
 //! chose, and an update must be newer than the one installed.
 use crate::{KernelStoreAdapter, StoreAuthority, net, store_host::STORE_MARKER};
-use pm_runtime_v8::{Error, Result};
-use pm_store_host::artifact::{FileArtifacts, SignedRelease, TrustStore};
+use gs_runtime_v8::{Error, Result};
+use gs_store_host::artifact::{FileArtifacts, SignedRelease, TrustStore};
 use serde_json::json;
 use std::{fs, path::Path};
 
-pub const ORIGIN: &str = "https://cloud.trypowermove.com";
+pub const ORIGIN: &str = "https://cloud.gostudio.goml.io";
 const MAX_ENVELOPE: usize = 8 * 1024 * 1024;
 const MAX_ARCHIVE: usize = 64 * 1024 * 1024;
 
@@ -20,20 +20,20 @@ const MAX_ARCHIVE: usize = 64 * 1024 * 1024;
 /// releases; extension or catalog input can never add to this list.
 const PINNED_KEYS: &[(&str, &str, [u8; 32])] = &[];
 
-/// Where Powermove Cloud is for a build that must never reach it: a
+/// Where goStudio Cloud is for a build that must never reach it: a
 /// loopback port nothing listens on (every request fails as offline).
 pub const OFFLINE_ORIGIN: &str = "http://127.0.0.1:9";
 
-/// The Powermove Cloud this build talks to (the Store, the account, its
-/// sessions and Aero's usage all use it). Development builds started with
+/// The goStudio Cloud this build talks to (the Store, the account, its
+/// sessions and goStudio Agent's usage all use it). Development builds started with
 /// `--dev-store-origin http://127.0.0.1:<port>/` read a fixture on this Mac.
 /// Otherwise only a release build that is not a lane's reaches [`ORIGIN`]:
-/// a development build and any lane-launched bundle (`PM_NATIVE_NO_ORIGINAL`,
+/// a development build and any lane-launched bundle (`GS_NATIVE_NO_ORIGINAL`,
 /// which every lane launch sets) get [`OFFLINE_ORIGIN`], so testing never
 /// touches the real cloud (owner, 2026-11-25). A build that may use a local
 /// development stack (debug, or the Sandbox's `dev-cloud-origin` feature)
-/// started with `PM_CLOUD_ORIGIN=http://127.0.0.1:<port>` runs its account,
-/// billing and Aero there; a shipped release never reads it.
+/// started with `GS_CLOUD_ORIGIN=http://127.0.0.1:<port>` runs its account,
+/// billing and goStudio Agent there; a shipped release never reads it.
 pub fn origin() -> &'static str {
     choose_origin(
         dev().map(|dev| dev.origin).or_else(local_cloud),
@@ -43,14 +43,14 @@ pub fn origin() -> &'static str {
 }
 /// Whether this build may run on a local development cloud.
 pub const LOCAL_CLOUD: bool = cfg!(debug_assertions) || cfg!(feature = "dev-cloud-origin");
-/// The local development cloud `PM_CLOUD_ORIGIN` names, when this build may
+/// The local development cloud `GS_CLOUD_ORIGIN` names, when this build may
 /// use one and it is plain HTTP on this Mac with a port, nothing else.
 fn local_cloud() -> Option<&'static str> {
     static LOCAL: std::sync::OnceLock<Option<&'static str>> = std::sync::OnceLock::new();
     *LOCAL.get_or_init(|| {
         local_cloud_from(
             LOCAL_CLOUD,
-            std::env::var("PM_CLOUD_ORIGIN").ok().as_deref(),
+            std::env::var("GS_CLOUD_ORIGIN").ok().as_deref(),
         )
         .map(|origin| &*Box::leak(origin.into_boxed_str()))
     })
@@ -67,10 +67,10 @@ fn local_cloud_from(allowed: bool, raw: Option<&str>) -> Option<String> {
         && url.fragment().is_none())
     .then(|| url.as_str().trim_end_matches('/').to_owned())
 }
-/// Launched by a lane (`pm-gui` and the lane launchers set this on every
+/// Launched by a lane (`gs-gui` and the lane launchers set this on every
 /// lane app), whatever the build.
 pub fn lane_launch() -> bool {
-    std::env::var_os("PM_NATIVE_NO_ORIGINAL").is_some()
+    std::env::var_os("GS_NATIVE_NO_ORIGINAL").is_some()
 }
 fn choose_origin(dev: Option<&'static str>, debug: bool, lane: bool) -> &'static str {
     match dev {
@@ -96,12 +96,12 @@ fn dev() -> Option<&'static DevStore> {
     {
         static DEV: std::sync::OnceLock<Option<DevStore>> = std::sync::OnceLock::new();
         DEV.get_or_init(|| {
-            let origin = std::env::var("PM_DEV_STORE_ORIGIN").ok()?;
+            let origin = std::env::var("GS_DEV_STORE_ORIGIN").ok()?;
             let url = url::Url::parse(&origin).ok()?;
             if url.scheme() != "http" || url.host_str() != Some("127.0.0.1") || url.path() != "/" {
                 return None;
             }
-            let key = std::env::var("PM_DEV_STORE_KEY").ok().and_then(|raw| {
+            let key = std::env::var("GS_DEV_STORE_KEY").ok().and_then(|raw| {
                 let mut parts = raw.splitn(3, ':');
                 let (publisher, key, hex) = (parts.next()?, parts.next()?, parts.next()?);
                 let mut bytes = [0u8; 32];
@@ -130,8 +130,8 @@ pub fn signed() -> bool {
 }
 
 /// Why a release was not installed, in words a person can act on.
-fn refusal(error: pm_store_host::Error) -> Error {
-    use pm_store_host::Error as Store;
+fn refusal(error: gs_store_host::Error) -> Error {
+    use gs_store_host::Error as Store;
     Error::Host(match error {
         Store::Integrity(_) => {
             "This release's signature doesn't match its files, so it wasn't installed.".into()
@@ -198,11 +198,11 @@ pub fn install_verified(
     archive: &[u8],
     trust: &TrustStore,
 ) -> Result<String> {
-    let verified = pm_store_host::artifact::verify(
+    let verified = gs_store_host::artifact::verify(
         release,
         archive,
         trust,
-        pm_store_host::artifact::Limits::default(),
+        gs_store_host::artifact::Limits::default(),
     )
     .map_err(refusal)?;
     commit(kernel, profile, namespace, request, &verified)
@@ -216,9 +216,9 @@ fn commit(
     profile: &Path,
     namespace: &str,
     request: &Request,
-    verified: &pm_store_host::artifact::VerifiedRelease,
+    verified: &gs_store_host::artifact::VerifiedRelease,
 ) -> Result<String> {
-    use pm_store_host::install::StoreKernel;
+    use gs_store_host::install::StoreKernel;
     let statement = verified.statement();
     if statement.release_id != request.release
         || statement.extension.as_str() != request.extension
@@ -272,7 +272,7 @@ fn commit(
     let expected = current.map(|state| state.revision);
     let mut artifacts = FileArtifacts::new(profile.join("store-artifacts")).map_err(refusal)?;
     if switching_publisher {
-        pm_store_host::install::replace_publisher(
+        gs_store_host::install::replace_publisher(
             &mut adapter,
             &mut artifacts,
             namespace,
@@ -281,7 +281,7 @@ fn commit(
         )
         .map_err(refusal)?;
     } else {
-        pm_store_host::install::install(&mut adapter, &mut artifacts, namespace, verified, expected)
+        gs_store_host::install::install(&mut adapter, &mut artifacts, namespace, verified, expected)
             .map_err(refusal)?;
     }
     let repo = request.repo;
@@ -289,14 +289,14 @@ fn commit(
     let root = profile.join("extensions");
     // History observes only: edits made on this Mac to the release being
     // replaced are a version before; the release is the Store's version after.
-    let history = pm_ext_history::History::new(profile);
+    let history = gs_ext_history::History::new(profile);
     let roots = [root.clone()];
     if folder_present {
-        pm_ext_history::quietly(|| {
+        gs_ext_history::quietly(|| {
             history.record_extensions(
                 &roots,
                 &[(id.clone(), "Edited on this Mac".into())],
-                &pm_ext_history::Author::person(None),
+                &gs_ext_history::Author::person(None),
                 false,
             )
         });
@@ -329,7 +329,7 @@ fn commit(
         Ok(())
     };
     write().map_err(|e| Error::Host(e.to_string()))?;
-    pm_ext_history::quietly(|| {
+    gs_ext_history::quietly(|| {
         history.record_extensions(
             &roots,
             &[(
@@ -339,7 +339,7 @@ fn commit(
                     request.version, statement.release_id, request.version
                 ),
             )],
-            &pm_ext_history::Author::store(),
+            &gs_ext_history::Author::store(),
             true,
         )
     });
@@ -348,11 +348,11 @@ fn commit(
 /// After a person deleted `id` (its folder went to the archive), its history
 /// records that it is gone. Observes only.
 fn record_deleted(profile: &Path, id: &str) {
-    pm_ext_history::quietly(|| {
-        pm_ext_history::History::new(profile).record_extensions(
+    gs_ext_history::quietly(|| {
+        gs_ext_history::History::new(profile).record_extensions(
             &[profile.join("extensions")],
             &[(id.to_owned(), "Deleted".into())],
-            &pm_ext_history::Author::person(None),
+            &gs_ext_history::Author::person(None),
             false,
         )
     });
@@ -391,14 +391,14 @@ pub fn uninstall(kernel: &dyn StoreAuthority, profile: &Path, id: &str) -> Resul
             "Only extensions installed from the Store can be uninstalled here.".into(),
         ));
     }
-    let extension = pm_store_host::identity::ExtensionId::new(id)
+    let extension = gs_store_host::identity::ExtensionId::new(id)
         .map_err(|_| Error::Invalid("extension id"))?;
     let mut adapter = KernelStoreAdapter::new(kernel);
-    use pm_store_host::install::StoreKernel;
+    use gs_store_host::install::StoreKernel;
     if let Some(state) = adapter.load(&extension).ok().flatten()
         && state.active.is_some()
     {
-        pm_store_host::install::uninstall(&mut adapter, &extension, state.revision)
+        gs_store_host::install::uninstall(&mut adapter, &extension, state.revision)
             .map_err(refusal)?;
     }
     archive_folder(&root, id).map_err(|e| Error::Host(e.to_string()))?;
@@ -507,7 +507,7 @@ pub fn install_from(
 /// The shipped app's install of a release the Store does not sign: the
 /// registry's record of it (the person's repository, extension and version),
 /// its owner's publisher id, then the archive, admitted by the record's
-/// hashes ([`pm_store_host::artifact::admit_registry`]).
+/// hashes ([`gs_store_host::artifact::admit_registry`]).
 fn install_registered(
     origin: &'static str,
     kernel: &dyn StoreAuthority,
@@ -515,14 +515,14 @@ fn install_registered(
     namespace: &str,
     request: &Request,
 ) -> Result<String> {
-    use pm_store_host::{artifact::RegistryRelease, identity::ExtensionId};
+    use gs_store_host::{artifact::RegistryRelease, identity::ExtensionId};
     let base = origin.trim_end_matches('/');
     let mismatch = || {
         Error::Host(
             "This release isn't the one the Store page offered, so it wasn't installed.".into(),
         )
     };
-    let read = |response: pm_runtime_v8::FetchResponse| -> Result<serde_json::Value> {
+    let read = |response: gs_runtime_v8::FetchResponse| -> Result<serde_json::Value> {
         match response.status {
             200 => serde_json::from_slice(&response.body)
                 .map_err(|_| Error::Invalid("Store release record")),
@@ -556,7 +556,7 @@ fn install_registered(
     };
     // Permissions are decided per publisher: the repository owner's.
     let versions = read(net::send(
-        pm_runtime_v8::FetchRequest {
+        gs_runtime_v8::FetchRequest {
             url: format!("{base}/v1/store/versions"),
             method: "POST".into(),
             headers: vec![("content-type".into(), "application/json".into())],
@@ -588,10 +588,10 @@ fn install_registered(
     if archive.status != 200 {
         return Err(Error::Host("The release archive is unavailable.".into()));
     }
-    let verified = pm_store_host::artifact::admit_registry(
+    let verified = gs_store_host::artifact::admit_registry(
         &record,
         &archive.body,
-        pm_store_host::artifact::Limits::default(),
+        gs_store_host::artifact::Limits::default(),
     )
     .map_err(refusal)?;
     if verified.manifest().version != request.version {
@@ -609,7 +609,7 @@ mod tests {
     fn a_lane_or_development_build_never_resolves_the_production_origin() {
         use super::{ORIGIN, OFFLINE_ORIGIN, choose_origin};
         assert_eq!(choose_origin(None, true, false), OFFLINE_ORIGIN);
-        // PM_CLOUD_ORIGIN: a local stack on this Mac, in a build that may use one.
+        // GS_CLOUD_ORIGIN: a local stack on this Mac, in a build that may use one.
         use super::local_cloud_from;
         assert_eq!(
             local_cloud_from(true, Some("http://127.0.0.1:8787")).as_deref(),
@@ -617,7 +617,7 @@ mod tests {
         );
         assert_eq!(local_cloud_from(false, Some("http://127.0.0.1:8787")), None);
         for elsewhere in [
-            "https://cloud.trypowermove.com",
+            "https://cloud.gostudio.goml.io",
             "http://evil.example:8787",
             "http://127.0.0.1",
             "http://127.0.0.1:8787/v2",
@@ -650,8 +650,8 @@ mod tests {
         }
     }
     use ed25519_dalek::{Signer, SigningKey};
-    use pm_kernel::{Kernel, KernelConfig};
-    use pm_store_host::{
+    use gs_kernel::{Kernel, KernelConfig};
+    use gs_store_host::{
         artifact::{FileSeal, ReleaseStatement},
         identity::ExtensionId,
     };
@@ -899,12 +899,12 @@ mod tests {
             &trust,
         )
         .unwrap();
-        let history = pm_ext_history::History::new(&profile);
-        let key = pm_ext_history::key(&folder, "synthetic-store");
+        let history = gs_ext_history::History::new(&profile);
+        let key = gs_ext_history::key(&folder, "synthetic-store");
         assert!(key.starts_with("store-"), "{key}");
         let log = history.log(&key, 10).unwrap();
         let who: Vec<_> = log.iter().map(|v| v.author.as_str()).collect();
-        assert_eq!(who, ["Powermove Store", "You", "Powermove Store"]);
+        assert_eq!(who, ["goStudio Store", "You", "goStudio Store"]);
         assert_eq!(log[0].trailer("Version"), Some("1.1.0"));
         assert_eq!(
             history.files(&key, log[1].tree).unwrap()["notes.txt"].data,
@@ -1136,21 +1136,21 @@ mod tests {
             .unwrap();
         let (release, bytes) = signed("2.0.8", "release-two", b"export default 'store'");
 
-        // Case 1: local folder on disk (without .powermove-store.json) and registered in kernel.
+        // Case 1: local folder on disk (without .gostudio-store.json) and registered in kernel.
         let folder = profile.join("extensions/synthetic-store");
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("index.ts"), b"export default 'local'").unwrap();
         kernel
             .lock()
             .unwrap()
-            .state_transaction(pm_kernel::state::StateTransaction {
-                ops: vec![pm_kernel::state::StateOp::Extension(
-                    pm_kernel::state::ExtensionEntry {
+            .state_transaction(gs_kernel::state::StateTransaction {
+                ops: vec![gs_kernel::state::StateOp::Extension(
+                    gs_kernel::state::ExtensionEntry {
                         id: "synthetic-store".into(),
                         installed: true,
                         enabled: true,
                         version: "2.0.1".into(),
-                        source: pm_model::json::parse(r#"{"hostRecord":{"trust":"local"}}"#)
+                        source: gs_model::json::parse(r#"{"hostRecord":{"trust":"local"}}"#)
                             .unwrap(),
                     },
                 )],
@@ -1208,7 +1208,7 @@ mod tests {
 }
 
 /// Run in a release test build (`cargo test --release`): a shipped release
-/// never runs on a local development cloud, whatever `PM_CLOUD_ORIGIN` says.
+/// never runs on a local development cloud, whatever `GS_CLOUD_ORIGIN` says.
 #[cfg(all(test, not(debug_assertions), not(feature = "dev-cloud-origin")))]
 mod shipped {
     #[test]

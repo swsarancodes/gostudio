@@ -12,7 +12,7 @@ Level 1 keeps `Compat::line_runs` and Blink measurement over HarfRust.
 Advances, UTF-16 wrapping, baseline (`size × 0.82`), leading, tracking,
 effective size, variation coordinates, optical sizing and window font-cache
 seeds are unchanged. Range typography and animator poses still come from
-`pm-eval`. Level 2 uses the shared Parley frame for layout, carets, bounds,
+`gs-eval`. Level 2 uses the shared Parley frame for layout, carets, bounds,
 picks and painting.
 
 Level 1 resting text paints into the authored layer canvas at the compositor's
@@ -70,7 +70,7 @@ disabled, at Skia's quarter-pixel horizontal phase and whole-pixel baseline.
 The inverted pixel luminance passes through the measured Skia mask-gamma
 table selected by the paint's canonical luminance bucket. A fitted dilation
 and exponent cannot reproduce that hinting and discrete preblend.
-`pm-text/render/canvas2d.rs` shares font instancing with the CoreText reference
+`gs-text/render/canvas2d.rs` shares font instancing with the CoreText reference
 and retains an 8 MiB mask cache. Its immutable fonts move with their owning
 render thread; bitmap contexts stay within one call.
 
@@ -153,7 +153,7 @@ and `text_weight` judges the default against the measured Canvas stems in
 CSS colors retain their parsed float values through painting. The sRGB8
 output rule is CSS Color 4 binary-search gamut mapping with local MINDE:
 constant OKLCh lightness and hue, chroma reduction, deltaEOK JND 0.02.
-`pm_color::css_srgb` and `wgsl::CSS_GAMUT` provide that boundary operation.
+`gs_color::css_srgb` and `wgsl::CSS_GAMUT` provide that boundary operation.
 Float and wide-gamut working values remain extended. Alpha is applied after
 mapping the straight output color; ordinary in-gamut values stay exact.
 
@@ -163,7 +163,7 @@ project's existing blend-domain selection controls color compositing;
 coverage itself never carries a color-space transfer. Color glyph images
 retain premultiplication throughout filtering and paint.
 
-The GPU paint pass is `pm-render/src/shaders/text.wgsl`. Its CPU counterpart
+The GPU paint pass is `gs-render/src/shaders/text.wgsl`. Its CPU counterpart
 checks paint arithmetic over known coverage. A CPU/GPU agreement check is
 an implementation check, not the independent raster-quality reference.
 
@@ -235,7 +235,7 @@ captures remain a witness; they are not the raster target. The historical
 FONTS-R residual ratchet is superseded by that policy and must not return.
 
 The independent reference uses f64 compositing and supersampled outline
-coverage from `pm-reference`, at exact layout positions. It judges engine
+coverage from `gs-reference`, at exact layout positions. It judges engine
 and today against the same reference, including maximum, p99.9, mean and
 per-pixel regression bounds. Reference-unmodelled content keeps its prior
 bound against today; it must be reported rather than silently excluded.
@@ -245,7 +245,7 @@ references must converge within 1e-4 on geometry and 0.01 CV per modeled
 channel; the selected whole image faces the original gate bounds. G-T1
 records separate raw float and mapped sRGB8 results.
 
-- `pm-text` layout tests and the layout-only corpus comparison keep line
+- `gs-text` layout tests and the layout-only corpus comparison keep line
   breaks, advances and glyph positions exact.
 - `text_raster` checks requested raster geometry and reference quality on
   captured plain text, captions, color glyphs and transformed text.
@@ -257,12 +257,12 @@ records separate raw float and mapped sRGB8 results.
   isolation or every pixel over today's 2 CV bar lies in a mask band.
 - `text_gpu`, `text_colors`, `text_level2` and `text_level2_semantics` check
   paint precision, color semantics, transformations and interaction.
-- `pm-text`'s bitmap test holds color-glyph ink to the painted pixels at
-  several sizes and sub-pixel phases; `pm-eval`'s `color_ink` holds level 1
+- `gs-text`'s bitmap test holds color-glyph ink to the painted pixels at
+  several sizes and sub-pixel phases; `gs-eval`'s `color_ink` holds level 1
   measurement to it; G-T5 checks the installed app's selection and font
   anchor against its own drawn pixels.
 - G-C2 checks the complete frame and preview/export contract.
-- `pm-reference` tests the independent coverage, color and blend formulas.
+- `gs-reference` tests the independent coverage, color and blend formulas.
 
 Measured corrections and their current evidence belong in
 [quality-ledger.md](quality-ledger.md). Captures, per-case measurements and
@@ -278,11 +278,11 @@ source engine/env.sh
 cd engine
 cargo check --workspace
 cargo clippy --workspace --all-targets
-cargo test -p pm-text --features render,corpus-tools
-cargo test -p pm-eval --test color_ink
-cargo test -p pm-render
-cargo test -p pm-reference
-cargo run -p pm-protocol --bin pm-protocol-gen -- --check
+cargo test -p gs-text --features render,corpus-tools
+cargo test -p gs-eval --test color_ink
+cargo test -p gs-render
+cargo test -p gs-reference
+cargo run -p gs-protocol --bin gs-protocol-gen -- --check
 ```
 
 Engine wall-clock numbers under shared machine load are diagnostic. Paired app
@@ -291,17 +291,17 @@ loosening the existing threshold; the native app's harness is
 [tools/perf-gate](../../tools/perf-gate/README.md).
 
 The Electron app gates below are historical: `apps/desktop`, its addons and
-`pm-perfbench` (with the `text_cold` and `typing_60` ratchets) were removed.
+`gs-perfbench` (with the `text_cold` and `typing_60` ratchets) were removed.
 They ran from a v1 checkout. Before them, build the addons and renderer in `apps/desktop`.
-The bridge must exist at `engine/target/pm-bridge/pm_bridge.node`; removing
+The bridge must exist at `engine/target/gs-bridge/gs_bridge.node`; removing
 `engine/target` removes the development bridge too.
 
 ```sh
 cd apps/desktop
 bun run build:engine
 bun run build
-POWERMOVE_NEW_ENGINE=1 \
-  ~/Library/Caches/powermove-engine/bin/pm-electron-lock \
+GOSTUDIO_NEW_ENGINE=1 \
+  ~/Library/Caches/gostudio-engine/bin/gs-electron-lock \
   bunx playwright test --config playwright.consumers.config.ts --workers=1 \
   e2e/canvas-text.spec.ts e2e/captions.spec.ts e2e/font-anchor.spec.ts \
   e2e/split-text.spec.ts e2e/text-animators.spec.ts \

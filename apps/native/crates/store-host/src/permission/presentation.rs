@@ -18,8 +18,8 @@ pub const PERMISSION_COPY: [PermissionCopy; 5] = [
         permission: Permission::FullAccess,
         symbol: "exclamationmark.shield",
         name: "Full Access",
-        detail: "Runs with the same access as Powermove.",
-        store_label: "Needs full access to Powermove",
+        detail: "Runs with the same access as goStudio.",
+        store_label: "Needs full access to goStudio",
     },
     PermissionCopy {
         permission: Permission::ProjectWrite,
@@ -58,7 +58,7 @@ pub const SETTINGS_ALLOW_LABEL: &str = "Allow";
 /// can lack a signed display name, host publisher name or icon; these stand in.
 /// Never substitute an extension ID, bundle hash or publisher ID.
 pub const NAMELESS_SHEET_TITLE: &str = "Allow This Extension To:";
-pub const NAMELESS_ALERT_TITLE: &str = "Give this extension full access to Powermove?";
+pub const NAMELESS_ALERT_TITLE: &str = "Give this extension full access to goStudio?";
 pub const UNIDENTIFIED_PUBLISHER_LINE: &str = "From an unidentified developer";
 /// SF Symbol drawn in place of a missing bundle icon (`symbol_panel` size,
 /// `secondary` colour, centred in the icon well).
@@ -77,7 +77,7 @@ pub enum PermissionSurface {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum PermissionButtonStyle {
     System,
-    /// Adapter resolves the native accent via pm-design / AccentColor.
+    /// Adapter resolves the native accent via gs-design / AccentColor.
     Accent,
 }
 
@@ -112,7 +112,7 @@ pub struct PermissionPresentation {
 
 impl PermissionRequest {
     /// AppKit renders all strings as plain text. Layout/material/type/spacing
-    /// come from pm-design; this crate introduces no visual values.
+    /// come from gs-design; this crate introduces no visual values.
     pub fn presentation(&self) -> PermissionPresentation {
         let rows = PERMISSION_COPY
             .into_iter()
@@ -133,7 +133,7 @@ impl PermissionRequest {
                 surface: PermissionSurface::NsAlertWarning,
                 title: name.map_or_else(
                     || NAMELESS_ALERT_TITLE.to_owned(),
-                    |name| format!("Give {name} full access to Powermove?"),
+                    |name| format!("Give {name} full access to goStudio?"),
                 ),
                 publisher_line,
                 publisher_badge,

@@ -30,7 +30,7 @@ pub fn route_sigterm() {
         set
     };
     let _ = std::thread::Builder::new()
-        .name("pm-sigterm".into())
+        .name("gs-sigterm".into())
         .spawn(move || {
             loop {
                 let mut signal = 0;
@@ -166,7 +166,7 @@ fn sheet_host(window: &NSWindow) -> Retained<NSWindow> {
     host
 }
 pub fn paths(window: &NSWindow, save: bool) -> async_channel::Receiver<Option<PathBuf>> {
-    paths_named(window, save, "Project.pmv")
+    paths_named(window, save, "Project.gsv")
 }
 pub fn paths_named(
     window: &NSWindow,
@@ -240,10 +240,10 @@ impl Drop for Busy {
 pub fn open_url(url: &str) -> bool {
     // A development or lane build never opens anything in the person's
     // browser (or another app): it says what it would have opened.
-    if !opens_urls(cfg!(debug_assertions), pm_compat_runner::store_install::lane_launch()) {
-        eprintln!("Powermove (development build) would open: {url}");
+    if !opens_urls(cfg!(debug_assertions), gs_compat_runner::store_install::lane_launch()) {
+        eprintln!("goStudio (development build) would open: {url}");
         // The fake URL opener: reviews read what would have opened here.
-        if let Some(log) = std::env::var_os("PM_FAKE_URL_LOG") {
+        if let Some(log) = std::env::var_os("GS_FAKE_URL_LOG") {
             use std::io::Write;
             if let Ok(mut file) = std::fs::OpenOptions::new()
                 .create(true)
@@ -307,14 +307,14 @@ fn paste_board() -> Retained<NSPasteboard> {
 
 /// `navigator.clipboard`'s text for extensions, on the pasteboard Paste reads
 /// (chosen now, on the main thread); called from the realm's thread.
-pub fn text_clipboard() -> pm_compat_runner::TextClipboard {
+pub fn text_clipboard() -> gs_compat_runner::TextClipboard {
     #[cfg(debug_assertions)]
     let name = REVIEW_BOARD.with(|b| b.borrow().clone());
     #[cfg(not(debug_assertions))]
     let name = None;
     text_clipboard_on(name)
 }
-fn text_clipboard_on(name: Option<String>) -> pm_compat_runner::TextClipboard {
+fn text_clipboard_on(name: Option<String>) -> gs_compat_runner::TextClipboard {
     std::sync::Arc::new(move |write: Option<&str>| {
         let board = match &name {
             Some(name) => NSPasteboard::pasteboardWithName(&NSString::from_str(name)),
@@ -359,7 +359,7 @@ fn svg_text_on(board: &NSPasteboard) -> Option<String> {
     let text = board
         .stringForType(unsafe { NSPasteboardTypeString })?
         .to_string();
-    pm_builtins::svg_import::is_markup(&text).then_some(text)
+    gs_builtins::svg_import::is_markup(&text).then_some(text)
 }
 
 /// Finder drags synthesize GPUI mouse events without modifier flags. Read
@@ -601,9 +601,9 @@ mod open_panel_tests {
     use super::{ContentType, content_types};
     #[test]
     fn model_extensions_reach_the_native_open_panel() {
-        let extensions = pm_builtins::media_import::extensions();
+        let extensions = gs_builtins::media_import::extensions();
         let types = content_types(&extensions, false);
-        for &extension in pm_scene3d::import::path::EXTENSIONS {
+        for &extension in gs_scene3d::import::path::EXTENSIONS {
             assert!(types.contains(&ContentType::Extension(extension)));
         }
     }
@@ -908,7 +908,7 @@ pub fn reveal(path: &std::path::Path) {
     })
 }
 pub fn history_labels(undo: Option<&str>, redo: Option<&str>) {
-    pm_shell::history_titles(undo, redo);
+    gs_shell::history_titles(undo, redo);
 }
 
 // Preserve GPUI's existing application delegate while intercepting termination
@@ -1004,7 +1004,7 @@ pub fn quit_guard() -> (Retained<QuitDelegate>, async_channel::Receiver<()>) {
     (guard, rx)
 }
 impl QuitDelegate {
-    /// Quit Powermove or Cmd-Q (`pm_shell::native::set_quit_hook`): to the
+    /// Quit goStudio or Cmd-Q (`gs_shell::native::set_quit_hook`): to the
     /// quit coordinator like the Quit Apple Event, with or without a sheet;
     /// once the quit is allowed, the app terminates.
     pub fn chosen(&self) {
@@ -1062,12 +1062,12 @@ fn apple_events() -> *mut AnyObject {
 
 /// PNG sequences choose a parent directory; publication owns a fresh child
 /// folder, so existing frames are never overwritten.
-/// Development builds only: `--save-dir <dir>` (`PM_NATIVE_REVIEW_SAVE_DIR`)
+/// Development builds only: `--save-dir <dir>` (`GS_NATIVE_REVIEW_SAVE_DIR`)
 /// answers the export destination with `<dir>/<suggested name>` and shows no
 /// panel. The save panel runs out of process, so background review checks
 /// can't drive it; this lets them prove the sheet, render and file end to end.
 fn review_destination(name: &str) -> Option<PathBuf> {
-    let dir = std::env::var_os("PM_NATIVE_REVIEW_SAVE_DIR").filter(|_| cfg!(debug_assertions))?;
+    let dir = std::env::var_os("GS_NATIVE_REVIEW_SAVE_DIR").filter(|_| cfg!(debug_assertions))?;
     let name = PathBuf::from(name).file_name()?.to_owned();
     Some(PathBuf::from(dir).join(name))
 }
@@ -1172,7 +1172,7 @@ mod paste_tests {
     /// comes back, from a thread of its own as the realm calls it.
     #[test]
     fn an_extensions_clipboard_text_goes_through_the_pasteboard() {
-        let name = "com.powermove.tests.paste.extension-text".to_owned();
+        let name = "io.goml.gostudio.tests.paste.extension-text".to_owned();
         let clipboard = text_clipboard_on(Some(name.clone()));
         std::thread::spawn(move || {
             clipboard(Some("cubic-bezier(0.25, 0.1, 0.25, 1)")).unwrap();
@@ -1194,7 +1194,7 @@ mod paste_tests {
     use objc2_foundation::{NSData, NSString, NSURL};
     /// A pasteboard of the tests' own: the person's clipboard is never touched.
     fn board(name: &str) -> objc2::rc::Retained<NSPasteboard> {
-        let name = format!("com.powermove.tests.paste.{name}");
+        let name = format!("io.goml.gostudio.tests.paste.{name}");
         let board = NSPasteboard::pasteboardWithName(&NSString::from_str(&name));
         board.clearContents();
         board
@@ -1374,7 +1374,7 @@ mod media_tests {
     }
 }
 
-/// Bounces the Dock icon once when Powermove isn't the active app (a long
+/// Bounces the Dock icon once when goStudio isn't the active app (a long
 /// export finishing in the background); nothing when it is.
 pub fn request_attention() {
     let Some(mtm) = MainThreadMarker::new() else {
@@ -1401,7 +1401,7 @@ mod export_start_tests {
         for d in [&project, &last, &movies] {
             std::fs::create_dir_all(d).unwrap();
         }
-        let file = project.join("Paper.pmv");
+        let file = project.join("Paper.gsv");
         let start = |file: Option<&std::path::Path>, last: Option<std::path::PathBuf>| {
             crate::document_paths::export_directory(root.path(), file, None, last.as_deref())
         };

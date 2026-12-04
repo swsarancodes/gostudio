@@ -4,8 +4,8 @@
 //! through the work area's ends like anywhere else.
 use crate::session::Controller;
 use gpui::Context;
-use pm_protocol::clock::TransportCommand;
-use pm_protocol::common::{PlaybackRate, TICKS_PER_SECOND, TickRange, Ticks};
+use gs_protocol::clock::TransportCommand;
+use gs_protocol::common::{PlaybackRate, TICKS_PER_SECOND, TickRange, Ticks};
 use std::path::{Path, PathBuf};
 
 /// A run started at `from` seconds.
@@ -37,9 +37,9 @@ pub fn run(work: Option<[f64; 2]>, duration: f64, from: f64, looping: bool) -> R
     }
 }
 /// The open composition's stored work area in `p`.
-pub fn work_area(p: &pm_kernel::Published) -> Option<[f64; 2]> {
+pub fn work_area(p: &gs_kernel::Published) -> Option<[f64; 2]> {
     let root = p.snapshot.root()?;
-    let comp = pm_kernel::model::comp_node(root, Some(&p.snapshot.render_comp()))?;
+    let comp = gs_kernel::model::comp_node(root, Some(&p.snapshot.render_comp()))?;
     let work = comp.get("work")?;
     let number = |i| work.at(i).and_then(|n| n.to_value().as_f64());
     Some([number(0)?, number(1)?])
@@ -155,7 +155,7 @@ impl Controller {
         }
         self.seek(from.max(0.));
         self.transport(TransportCommand::Play {
-            rate: pm_protocol::common::PlaybackRate::NORMAL,
+            rate: gs_protocol::common::PlaybackRate::NORMAL,
         });
         if std::mem::take(&mut self.playback.armed)
             && let Some(v) = &self.viewer
@@ -205,24 +205,24 @@ impl Controller {
         {
             self.end_run();
         }
-        pm_telemetry::note_playing(self.running());
+        gs_telemetry::note_playing(self.running());
         accepted
     }
     /// Each display tick: a run stops at the work area's end when Loop is
     /// off, and one that ended by itself gives up its loop.
-    pub fn watch_run(&mut self, clock: &pm_protocol::clock::ClockSample) {
+    pub fn watch_run(&mut self, clock: &gs_protocol::clock::ClockSample) {
         self.watch_cut_preview();
         if !self.running() {
             if self.playback.armed || self.playback.stop.is_some() {
                 self.end_run();
                 // A run that ended by itself (no Loop) is no longer playing.
-                pm_telemetry::note_playing(false);
+                gs_telemetry::note_playing(false);
             }
             return;
         }
         // Pause can already have frozen the public clock while the worker
         // finishes its frame. The loop is cleared by the accepted command.
-        if clock.state == pm_protocol::clock::TransportState::Stopped {
+        if clock.state == gs_protocol::clock::TransportState::Stopped {
             return;
         }
         let seconds = clock.media_time.get() as f64 / TICKS_PER_SECOND as f64;
@@ -239,7 +239,7 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_engine_service::transport::Transport;
+    use gs_engine_service::transport::Transport;
 
     /// The old stop sequence clears the loop first. After crossing its end,
     /// this rebases the clock below run_start and Pause restores that start.
@@ -247,12 +247,12 @@ mod tests {
     fn space_stop_after_a_wrap_keeps_the_current_frame() {
         let mut t = Transport::new(TICKS_PER_SECOND / 30);
         t.clock.set_end(Some(10 * TICKS_PER_SECOND));
-        let start = pm_engine_service::transport::PREROLL_US;
+        let start = gs_engine_service::transport::PREROLL_US;
         let prepare = |t: &mut Transport| {
             t.command(
                 TransportCommand::Seek {
                     time: Ticks::from_whole_seconds(4),
-                    mode: pm_protocol::clock::SeekMode::Exact,
+                    mode: gs_protocol::clock::SeekMode::Exact,
                 },
                 0,
             );
@@ -281,14 +281,14 @@ mod tests {
 
     #[test]
     fn space_stop_after_key_add_from_properties_or_timeline_keeps_time() {
-        use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
-        use pm_panel_inspector::{
+        use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Request, SelectionCall};
+        use gs_panel_inspector::{
             Binding, EffectClipboard, Inspector, PropertyId, v4_properties::*,
         };
         for properties in [false, true] {
             let actor = KernelActor::spawn(KernelConfig::default());
             let kernel = actor.handle();
-            let project = pm_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
+            let project = gs_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
             kernel
                 .open("p", OpenSource::Untitled(project))
                 .wait()
@@ -297,7 +297,7 @@ mod tests {
             let submit = |request| {
                 let ack = kernel.call("p", request).wait().unwrap().unwrap();
                 assert!(
-                    !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+                    !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
                     "{:?}",
                     ack.reply
                 );
@@ -334,7 +334,7 @@ mod tests {
                 submit(*request);
             } else {
                 let mut client =
-                    pm_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native())
+                    gs_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native())
                         .unwrap();
                 let plan = client
                     .model
@@ -346,7 +346,7 @@ mod tests {
                 }
             }
             let client =
-                pm_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native())
+                gs_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native())
                     .unwrap();
             let key = client.model.index.channel("l0", "opacity").unwrap().keys[0]
                 .id
@@ -363,7 +363,7 @@ mod tests {
                     t.command(
                         TransportCommand::Seek {
                             time: Ticks::from_whole_seconds(4),
-                            mode: pm_protocol::clock::SeekMode::Exact,
+                            mode: gs_protocol::clock::SeekMode::Exact,
                         },
                         now,
                     );
@@ -374,7 +374,7 @@ mod tests {
                         },
                         now,
                     );
-                    now += pm_engine_service::transport::PREROLL_US + elapsed;
+                    now += gs_engine_service::transport::PREROLL_US + elapsed;
                     let frame = TICKS_PER_SECOND / 30;
                     let expected = ((4 * TICKS_PER_SECOND
                         + elapsed * TICKS_PER_SECOND / 1_000_000)
@@ -430,7 +430,7 @@ mod tests {
             t.command(
                 TransportCommand::Seek {
                     time: Ticks::from_whole_seconds(seconds),
-                    mode: pm_protocol::clock::SeekMode::Exact,
+                    mode: gs_protocol::clock::SeekMode::Exact,
                 },
                 now,
             )
@@ -442,7 +442,7 @@ mod tests {
         seek(&mut t, 1, 0);
         t.command(loop_command(&run(Some([1., 3.]), 10., 1., true)), 0);
         t.command(play, 0);
-        let start = pm_engine_service::transport::PREROLL_US;
+        let start = gs_engine_service::transport::PREROLL_US;
         let at = |t: &Transport, after: i64| t.clock.media_at(start + after);
         assert_eq!(at(&t, 1_500_000), 5 * TICKS_PER_SECOND / 2);
         // 2.5 s in, it is half a second into its second pass.
@@ -465,7 +465,7 @@ mod tests {
             start + 4_000_000,
         );
         t.command(play, start + 4_000_000);
-        let again = start + 4_000_000 + pm_engine_service::transport::PREROLL_US;
+        let again = start + 4_000_000 + gs_engine_service::transport::PREROLL_US;
         assert_eq!(
             t.clock.media_at(again + 2_500_000),
             7 * TICKS_PER_SECOND / 2
@@ -476,16 +476,16 @@ mod tests {
     /// Space shapes reads the composition as it is now, not as it was bound.
     #[test]
     fn a_run_reads_the_duration_the_composition_has_now() {
-        use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request};
+        use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request};
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
+        let project = gs_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
         kernel
             .open("p", OpenSource::Untitled(project))
             .wait()
             .unwrap()
             .unwrap();
-        let shape = |kernel: &pm_kernel::KernelHandle| {
+        let shape = |kernel: &gs_kernel::KernelHandle| {
             let p = kernel.published("p").unwrap();
             let duration = crate::session::composition_duration(&p);
             (duration, run(work_area(&p), duration, 12., true).repeat)
@@ -497,9 +497,9 @@ mod tests {
             Call::Transact {
                 label: Some("Duration".into()),
                 expected_revision: Some(revision),
-                body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Comp(
-                    pm_kernel::CompCommand::Set {
-                        patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Comp(
+                    gs_kernel::CompCommand::Set {
+                        patch: Box::new(gs_kernel::commands::comps::CompPatch {
                             duration: Some(90.),
                             ..Default::default()
                         }),
@@ -516,16 +516,16 @@ mod tests {
     /// step is a 24 fps frame, not the rate it was opened with.
     #[test]
     fn the_session_reads_the_frame_rate_the_composition_has_now() {
-        use pm_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request};
+        use gs_kernel::{Call, Caller, KernelActor, KernelConfig, OpenSource, Request};
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
+        let project = gs_model::json::parse(&crate::v4_view_tests::project_json(1)).unwrap();
         kernel
             .open("p", OpenSource::Untitled(project))
             .wait()
             .unwrap()
             .unwrap();
-        let rate = |kernel: &pm_kernel::KernelHandle| {
+        let rate = |kernel: &gs_kernel::KernelHandle| {
             crate::session::published_rate(&kernel.published("p").unwrap()).to_f64()
         };
         let before = rate(&kernel);
@@ -535,9 +535,9 @@ mod tests {
             Call::Transact {
                 label: Some("Frame Rate".into()),
                 expected_revision: Some(revision),
-                body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Comp(
-                    pm_kernel::CompCommand::Set {
-                        patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Comp(
+                    gs_kernel::CompCommand::Set {
+                        patch: Box::new(gs_kernel::commands::comps::CompPatch {
                             fps: Some(24.),
                             ..Default::default()
                         }),
@@ -563,7 +563,7 @@ mod tests {
 
     #[test]
     fn the_playback_menu_has_loop_playback() {
-        let (_, items) = pm_shell::menu::menus()
+        let (_, items) = gs_shell::menu::menus()
             .into_iter()
             .find(|(title, _)| *title == "Playback")
             .expect("a Playback menu");
@@ -571,6 +571,6 @@ mod tests {
         assert_eq!(item.label, "Loop Playback");
         // Its checkmark and its key equivalents are AppKit's, so the menu
         // is not one of the display-only ones.
-        assert!(!pm_shell::menu::DISPLAY_ONLY.contains(&"Playback"));
+        assert!(!gs_shell::menu::DISPLAY_ONLY.contains(&"Playback"));
     }
 }

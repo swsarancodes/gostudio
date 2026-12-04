@@ -1,9 +1,9 @@
-# pm-media: design notes
+# gs-media: design notes
 
 Production media I/O for plan section 13, built from the S6 spike
 (`docs/engine/spikes/S6.md`). Crates:
-`engine/crates/pm-media` (probe, index, decode, images, cache, hashing) and the
-decode-in half of `engine/crates/pm-gpu` (zero-copy import, normalization,
+`engine/crates/gs-media` (probe, index, decode, images, cache, hashing) and the
+decode-in half of `engine/crates/gs-gpu` (zero-copy import, normalization,
 deinterlacing). This file records how the code meets the plan and where it
 departs from the spike; the plan stays the authority.
 
@@ -22,7 +22,7 @@ prefetches neighbouring frames during drags and fills at most 64 frames of
 the same GOP after a jump, within half its decoded-frame lease. It never
 returns a stand-in frame; new requests preempt prefetch. Source SVGs use the
 Chromium raster exchange at the final output size and fractional fit
-rectangle, without a second filter. Monitor audio is a separate `pm-audio`
+rectangle, without a second filter. Monitor audio is a separate `gs-audio`
 link (`AudioMessage::SourceMonitor`) at unity gain; `source_monitor_pcm`
 renders its decoded mix offline for comparison with Chromium.
 
@@ -44,7 +44,7 @@ presenter writes a frame only after
 one vsync; a paint resolves once its frame is written. Stills present
 through an `<img>` holding a lossless PNG of engine pixels.
 
-Colour has one function, `pm_media::probe::color::frame_reading` (over
+Colour has one function, `gs_media::probe::color::frame_reading` (over
 `video_reading`): tags win field by field; untagged matrices are BT.601 up to
 576 lines and under 1280 wide, else BT.709; untagged transfer is BT.709,
 shown with the sRGB curve; untagged SD primaries follow the line standard
@@ -76,11 +76,11 @@ the same. Heard-PCM equality is gated on decoded mixes, not device output.
 
 ## Building
 
-`source engine/env.sh` sets `PM_FFMPEG_DIR` to our LGPL FFmpeg build
+`source engine/env.sh` sets `GS_FFMPEG_DIR` to our LGPL FFmpeg build
 (`engine/third_party/ffmpeg`). `build.rs` generates bindings from that build's
 headers and links its dylibs. dav1d and OpenEXRCore are static libraries from
 `native/build.sh` (pinned, checksummed sources in `native/sources.lock`),
-built on first use into `~/Library/Caches/powermove-engine/media-native`.
+built on first use into `~/Library/Caches/gostudio-engine/media-native`.
 
 ## Probe and index
 
@@ -90,7 +90,7 @@ clean aperture, rotation; color (primaries, transfer, matrix, range, chroma
 siting, mastering display, content light, ICC, HDR format) with the section 9
 interpretation for untagged sources; the frame index; timing and priming; the
 nominal rate; decode cost; poster frame and filmstrip seed. Waveforms come
-from the mix's own sources (`pm_audio::waveform::clip_envelope`), so they
+from the mix's own sources (`gs_audio::waveform::clip_envelope`), so they
 show each clip's heard streams where its timing places them.
 
 The frame index (`index::build`) comes from container tables wherever they
@@ -225,7 +225,7 @@ if usage is still over (always under a zero share). Frames a renderer holds
 stay counted until the renderer lets go, so the acknowledgement can report
 more than the lease only while that happens.
 
-## GPU import and normalization (`pm-gpu::decode_in`)
+## GPU import and normalization (`gs-gpu::decode_in`)
 
 CoreVideo buffers come in per plane through `CVMetalTextureCache` (`R8`/`RG8`,
 `R16Unorm`/`RG16Unorm`; `y416` and `v216` as one `RGBA16Unorm`), checked to be
@@ -261,13 +261,13 @@ found from one member, with gaps reported.
 
 ## Tests
 
-`cargo test -p pm-media -p pm-gpu` runs the e2e fixtures. The generated
-corpus (`engine/crates/pm-media/tests/corpus/gen.sh`, synthetic, written to
-`~/Library/Caches/powermove-engine/media-corpus`) runs with `--ignored`:
+`cargo test -p gs-media -p gs-gpu` runs the e2e fixtures. The generated
+corpus (`engine/crates/gs-media/tests/corpus/gen.sh`, synthetic, written to
+`~/Library/Caches/gostudio-engine/media-corpus`) runs with `--ignored`:
 
 ```sh
 source engine/env.sh
-cargo test -p pm-media -p pm-gpu --release -- --include-ignored --test-threads=2
+cargo test -p gs-media -p gs-gpu --release -- --include-ignored --test-threads=2
 ```
 
 The random-access suite (`tests/random_access.rs`) is the S6 harness as a
@@ -303,13 +303,13 @@ for a 108,000-frame H.264 MP4, 2.7 to 5.4 ms with a decode-order pass.
   cache lane; `FrameIndex` serializes with serde for it.
 - `v216` output has no independent reference (FFmpeg cannot download it from
   VideoToolbox); it is checked for random access equal to sequential and by
-  the normalization reference in `pm-gpu`.
+  the normalization reference in `gs-gpu`.
 - Base M1/M2 behavior (no ProRes engine, no AV1 hardware) is untested
   (decision 11).
 
 ## Media closure: source previews and failures (Phase 3c)
 
-`pm_media::preview::PreviewReader` is the engine-side source API for poster
+`gs_media::preview::PreviewReader` is the engine-side source API for poster
 and filmstrip consumers. `open_with_service` shares the engine's
 lease-controlled `DecodeService`; `open` supplies a small convenience service.
 `poster` selects `min(0.5, duration * 0.1)` seconds, `frame_at` reads an exact
@@ -367,7 +367,7 @@ sRGB ICC profile is accepted; conflicting or HDR cICP remains gated.
 
 SDR AVIF uses the Chromium 152 revisions of CrabbyAvif and libyuv, with the
 existing pinned dav1d, into an 8-bit premultiplied BGRA surface. Sources,
-checksums, licenses and the transitive Rust lock are in `pm-media/native`.
+checksums, licenses and the transitive Rust lock are in `gs-media/native`.
 The [Chromium AVIF decoder](https://chromium.googlesource.com/chromium/src/+/152.0.7977.54/third_party/blink/renderer/platform/image-decoders/avif/avif_image_decoder.cc)
 and [DEPS](https://chromium.googlesource.com/chromium/src/+/152.0.7977.54/DEPS)
 identify this pipeline. Level 2 and Interpret Footage keep the native-depth
@@ -432,7 +432,7 @@ every drawn case is max 0 or 1 CV with no pixel above 1.
   `stills::check` requires the decoder's applied orientation to equal the
   container's; late PNG `eXIf` (Chromium reads chunks before IDAT only)
   stays explicit.
-- WebP EXIF: Blink's WebP decoder ignores it, so `pm-media` no longer
+- WebP EXIF: Blink's WebP decoder ignores it, so `gs-media` no longer
   applies it (the reported `still.webp` with orientation 6 is drawn
   160×90, as stored). Opaque and translucent cases match.
 - AVIF follows Blink's `AVIFImageDecoder` in `avif_compat`: `irot`/`imir`
@@ -482,7 +482,7 @@ matrices 6 and 9 draw, and linear, gamma 2.2, SMPTE 240M, xvYCC, BT.1361,
 PQ, HLG and BT.601/BT.470/BT.2020 primaries route with a named reason. The
 app spec adds `e2e/fixtures/still-cicp-{1-1-1,1-6-1,1-6-6,1-14-9,2-1-2}.avif`
 and `still-no-pixi.avif` (drawn, compared with the legacy export) and
-`still-cicp-9-1-9.avif` (routed with its reason). `pm-cli render` of the
+`still-cicp-9-1-9.avif` (routed with its reason). `gs-cli render` of the
 reviewer's 96×64 project with 1/1/1 and 1/6/1 files writes the same PNG as
 1/13/1.
 
@@ -515,10 +515,10 @@ for text detection there.
 
 `tests/still_compat.rs` and the animation corpus test are `#[ignore]`d and
 fail when their private capture is missing; run them with
-`cargo test -p pm-render --test still_compat --test media_sequences -- --include-ignored`.
+`cargo test -p gs-render --test still_compat --test media_sequences -- --include-ignored`.
 The animation test binds the app-persisted WebM from
-`Powermove Engine Corpus/animation-renditions/<fixture>/native-source.webm`
-(or `PM_MEDIA_RENDITIONS`) with no re-encode fallback: all nine frames are
+`goStudio Engine Corpus/animation-renditions/<fixture>/native-source.webm`
+(or `GS_MEDIA_RENDITIONS`) with no re-encode fallback: all nine frames are
 max 0 CV and alpha 0 against Chromium.
 
 `PreviewReader::poster` seeks raw source time for every video, including a
@@ -605,7 +605,7 @@ The opt-in `playwright.svgstills.config.ts` harness captures through the real
 file picker (including Electron's real file path for TIFF conversion),
 records each import/upload outcome, and compares rotated, filtered native
 and legacy compositions. It requires the private format corpus and an
-external `PM_SVGSTILLS_EVIDENCE` directory. Capture success alone is not a
+external `GS_SVGSTILLS_EVIDENCE` directory. Capture success alone is not a
 parity pass. `still_compat_compare` consumes its raw premultiplied texture
 bytes and writes metrics and side-by-sides; `--expect-parity` fails on any
 unmatched or unusable reference.
@@ -679,8 +679,8 @@ OpenEXR, DPX, TGA and PSD were unreachable through the shipped importer
 at their depth, TGA with its straight alpha in stored row order, a
 Photoshop document's flattened image at 8 or 16 bits with its profile
 (ImageIO). Each is offered by Import Media and Import Image Sequence and
-drawn exactly (`tests/stills.rs`, `pm-builtins` import tests). TGA has no
-signature: `pm_media::image::sniff` takes it only when all 18 header bytes
+drawn exactly (`tests/stills.rs`, `gs-builtins` import tests). TGA has no
+signature: `gs_media::image::sniff` takes it only when all 18 header bytes
 describe an image.
 
 ### Broken level-1 SVG documents
@@ -873,7 +873,7 @@ completed in the engine.
 ### Level 2 layers and 3D maps keep the native reader's classes
 
 Level 1 layers draw Chromium's compatibility bitmap; level 2 layers draw
-the native-depth source (`pm_media::image::read`), and 3D material maps
+the native-depth source (`gs_media::image::read`), and 3D material maps
 upload the same native samples. That reader reads neither PNG cICP/cHRM
 nor PQ/HLG transfers, and ImageIO converts CMYK, Lab and indexed TIFF to
 sRGB. Round 5 found that the level 1 header changes above had also opened
@@ -911,7 +911,7 @@ those level 2 classes stay named until they are compared.
 `compat::read_tiff_png_source` reuses the level 1 TIFF decoder and pixel
 negotiation, preserving the full 16-bit integer sample instead of taking its
 high byte for Blink's bitmap. Blender gets this rendition as a PNG directly
-in today's app. `pm-render::blender::snapshot` now encodes those samples with
+in today's app. `gs-render::blender::snapshot` now encodes those samples with
 straight alpha, bypassing bitmap color conversion and unpremultiplication.
 The ordinary level 1 bitmap API is unchanged.
 

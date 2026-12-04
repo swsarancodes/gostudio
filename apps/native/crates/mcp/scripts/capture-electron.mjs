@@ -7,8 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { catalog } from './tag-oracle.mjs';
-const executable = '/Applications/Powermove.app/Contents/MacOS/Powermove';
-const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pm-mcp-capture-'));
+const executable = '/Applications/goStudio.app/Contents/MacOS/goStudio';
+const root = await fs.mkdtemp(path.join(os.tmpdir(), 'gs-mcp-capture-'));
 const token = randomBytes(32).toString('hex');
 const sockets = new Set();
 const server = net.createServer(socket => {
@@ -29,7 +29,7 @@ let child;
 try {
   await fs.mkdir(path.join(root,'mcp'),{mode:0o700});
   await fs.writeFile(path.join(root,'mcp/connection.json'),JSON.stringify({version:1,instanceId:'synthetic-capture',pid:process.pid,port:server.address().port,token}),{mode:0o600});
-  child=spawn(executable,['--powermove-mcp'],{env:{...process.env,POWERMOVE_USER_DATA:root},stdio:['pipe','pipe','pipe']});
+  child=spawn(executable,['--gostudio-mcp'],{env:{...process.env,GOSTUDIO_USER_DATA:root},stdio:['pipe','pipe','pipe']});
   let output='',diagnostics='';const pending=new Map();let next=0;
   child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
   child.stderr.on('data',data=>{diagnostics+=data;});

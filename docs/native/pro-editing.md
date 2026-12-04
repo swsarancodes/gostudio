@@ -102,17 +102,17 @@ supplies `SourceSplit` ids only for originals retaining both sides. Those ids
 must match exactly, and paired tails need one shared fresh pair id. Both tracks
 of existing linked clips must be targeted and receive matching fragments;
 otherwise the edit refuses. Entirely removed clips remain recoverable through
-the standard transaction history, including after PMV save/reopen. Surviving
+the standard transaction history, including after GSV save/reopen. Surviving
 transform children are unparented as in ordinary deletion. Untargeted content
 and composition duration remain authored.
 
 Additional decisions: N1/N3 choose three-point range resolution and exact
 source sampling over implicit stretching; N7 makes marks/targets/created ids
 explicit command data; N4 retains fragments, opaque fields, native metadata and
-undo through the existing PMV writer. N8 keeps all planning independent of
+undo through the existing GSV writer. N8 keeps all planning independent of
 media decoders, JS and the renderer. Tests cover all four missing-point cases,
 insert/overwrite boundaries and fragments, stream targeting, source/lock/id
-failure, pair fragments and actual PMV reopen with persisted undo/redo.
+failure, pair fragments and actual GSV reopen with persisted undo/redo.
 
 ## Shuttle transport facts (W079)
 
@@ -142,7 +142,7 @@ Decision: N1/N2 require usable pro shuttle rates and play-around; N6/W079 requir
 state-dependent decline, never double execution; N7 makes state transitions
 inspectable data; N8 keeps JS/audio/UI work out of the planner. Kernel session
 facts remain separate from document history, consistent with `kernel.md`.
-Mac verification must connect the result to `pm-engine-service`'s actual clock,
+Mac verification must connect the result to `gs-engine-service`'s actual clock,
 check reverse audio/source sampling and ±1×/±2× rates, frame-aligned stopping,
 work-area bounds, play-around return and single key consumption/fallback.
 
@@ -166,11 +166,11 @@ open unchanged and can use existing general/property commands. Broader pro
 source-time editing for those kinds needs its own intent-preserving design.
 No existing implementation is removed and no user profile or media is touched.
 
-Final Linux validation: `cd apps/native && cargo test --locked -p pm-kernel`
+Final Linux validation: `cd apps/native && cargo test --locked -p gs-kernel`
 passed **257 tests**, with **1 pre-existing ignored profile test**. The additions
 are **25 pro timing/link tests, 16 source-edit tests and 9 transport tests**
-(**50 new tests**). `cargo fmt -p pm-kernel -- --check` passes.
-`cargo clippy --locked -p pm-kernel --tests` passes with no warnings in the new
+(**50 new tests**). `cargo fmt -p gs-kernel -- --check` passes.
+`cargo clippy --locked -p gs-kernel --tests` passes with no warnings in the new
 files; existing warnings remain in out-of-lane files. Repository hook and staged
 `gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow` pass before
 each logical commit. The environment initially lacked the activation/tooling
@@ -219,9 +219,9 @@ Linux adapter tests do not claim those app/Mac bindings are complete.
 
 ### Render cache and tasks boundary
 
-`pm_kernel::pro_jobs` adds a worker-owned `RenderJobs` lifecycle and
+`gs_kernel::pro_jobs` adds a worker-owned `RenderJobs` lifecycle and
 `RenderJobHost` IO interface. It does not replace the media lane's
-`pm-promedia::{cache,tasks,storage}` or claim to supply a renderer/codec. The host
+`gs-promedia::{cache,tasks,storage}` or claim to supply a renderer/codec. The host
 bridges those services, observes real kernel publications and supplies its
 monotone media/font/effect/colour resource generation. Relink/proxy/resource
 changes therefore fence work even without a document revision. A complete
@@ -266,8 +266,8 @@ Decisions and selecting rules:
 
 ## 2026-11-04 — cloud pro2 runnable native MCP
 
-`pm_mcp::pro_edit::ProEditSession` serves a supplemental
-`powermove_native_pro_edit` tool over MCP JSON-RPC. `tools/list` advertises the
+`gs_mcp::pro_edit::ProEditSession` serves a supplemental
+`gostudio_native_pro_edit` tool over MCP JSON-RPC. `tools/list` advertises the
 native operation vocabulary and argument schema. `tools/call` drives the real
 actor, with MCP provenance/hand-edit protection, connection-local read fences,
 inspection, Undo/Redo, notices and explicit declines. Document inspection returns
@@ -282,15 +282,15 @@ The independently runnable stdio transport is:
 ```sh
 # From apps/native. The explicit input is read-only; this runner edits a
 # disposable in-memory session. It does not save over input or scan a profile.
-cargo run --locked -p pm-mcp --bin pm-pro-edit-mcp -- --project /absolute/project.pmv
+cargo run --locked -p gs-mcp --bin gs-pro-edit-mcp -- --project /absolute/project.gsv
 ```
 
 For example, after MCP initialize, a client can send:
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"powermove_native_pro_edit","arguments":{"op":"inspect","layerIds":[]}}}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"powermove_native_pro_edit","arguments":{"op":"roll","leftId":"a","rightId":"b","delta":0.25,"linked":true}}}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"powermove_native_pro_edit","arguments":{"op":"undo"}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"gostudio_native_pro_edit","arguments":{"op":"inspect","layerIds":[]}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"gostudio_native_pro_edit","arguments":{"op":"roll","leftId":"a","rightId":"b","delta":0.25,"linked":true}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"gostudio_native_pro_edit","arguments":{"op":"undo"}}}
 ```
 
 All blocking file/framing/actor lifecycle work in the runner executes on a
@@ -313,7 +313,7 @@ no longer active, avoiding use of another composition's playhead.
 ### Evidence and remaining host work
 
 New tests exercise real actor transactions and gestures, source A/V edits with
-actual PMV save/reopen/Undo/Redo, serialized MCP over subprocess stdin/stdout,
+actual GSV save/reopen/Undo/Redo, serialized MCP over subprocess stdin/stdout,
 competing clients, protected hand edits and nonmutation of the input file.
 The render-job test double uses actual private staging/cache/archive files and
 synced JSON records, with injected save/drain/archive/disk-full failures. It
@@ -324,7 +324,7 @@ proof. No authored fixture, installed profile or real user media is used.
 
 Out-of-ownership integration remains: native app/menu/pointer presentation;
 forwarding this tool into the existing app MCP server; connecting the token-bound
-clock intent/observations to pm-engine-service; adapting RenderJobHost to the
+clock intent/observations to gs-engine-service; adapting RenderJobHost to the
 integrated cache/tasks/storage and real media leases/resources. On macOS verify
 actual source-frame/audio identity, reverse and ±1×/±2× delivery, frame-aligned
 stop/play-around return and single key fallback, hit testing/modifiers/AX,
@@ -399,9 +399,9 @@ Current behavior reference: `c7f46a05641b23944d3692c9d80f9677c7e1ef1d`.
 Final Linux commands, from `apps/native`, all pass with Rust 1.96.1:
 
 ```sh
-cargo test --locked -p pm-kernel
-cargo fmt -p pm-kernel -- --check
-cargo clippy --locked -p pm-kernel --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-kernel
+cargo fmt -p gs-kernel -- --check
+cargo clippy --locked -p gs-kernel --all-targets --no-deps -- -D warnings
 ```
 
 **310 passed / 0 failed / 1 pre-existing ignored**. This lane adds **37 Rust
@@ -410,7 +410,7 @@ real subprocess stdio), and 1 main-body pairing test containing 12 exact cases.
 The existing tagged compatibility, journal crash/kill, history, IO and other
 kernel tests remain green. The documented observer setup race is corrected
 without weakening event assertions. Node 24.19.0 is test-only; no Node/Chromium
-runtime dependency is introduced. The native lockfile adds only pm-kernel's
+runtime dependency is introduced. The native lockfile adds only gs-kernel's
 serde edge; no dependency version is upgraded. Staged gitleaks and the enabled
 repository hook pass before every commit.
 

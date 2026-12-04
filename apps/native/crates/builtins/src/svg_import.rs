@@ -1,6 +1,6 @@
 //! Editable SVG import. usvg resolves CSS, viewBoxes, paint servers and use
 //! instances. The original XML supplies authoring names and import notes.
-use pm_media::image::svg::{
+use gs_media::image::svg::{
     SvgDocument, SvgVertex, extract_subpaths, tiny_skia::Transform, usvg, utf8_source,
 };
 use serde_json::{Value, json};
@@ -165,7 +165,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Svg, String> {
             continue;
         } else {
             let offset = tag_end(node, text)?;
-            let mut id = format!("pm-import-{}", node.range().start);
+            let mut id = format!("gs-import-{}", node.range().start);
             while used.contains(id.as_str()) {
                 id.push('_');
             }
@@ -330,7 +330,7 @@ impl Import<'_> {
     }
 
     fn children(&mut self, group: &usvg::Group, scope: &str) -> Vec<Node> {
-        // SVG paints back to front. Powermove's top layer comes first.
+        // SVG paints back to front. goStudio's top layer comes first.
         group
             .children()
             .iter()
@@ -586,7 +586,7 @@ fn clip_paths(group: &usvg::Group, transform: Transform, masks: &mut Vec<Value>,
                     outline["p"]["fillRule"] = json!("evenodd");
                 }
                 masks.push(json!({
-                    "id": pm_kernel::new_id("mSvg"), "name": name, "shape": "path", "mode": "add",
+                    "id": gs_kernel::new_id("mSvg"), "name": name, "shape": "path", "mode": "add",
                     "on": true, "p": {"x": prop(json!(0.)), "y": prop(json!(0.)),
                     "rotation": prop(json!(0.)), "feather": prop(json!(0.))}, "path": outline,
                 }));
@@ -602,7 +602,7 @@ fn vector_path(name: &str, contours: impl IntoIterator<Item = (Vec<SvgVertex>, b
         .as_bool()
         .unwrap_or_default();
     json!({
-        "id": pm_kernel::new_id("path"), "name": name, "parent": null, "vertices": [],
+        "id": gs_kernel::new_id("path"), "name": name, "parent": null, "vertices": [],
         "p": {
             "x": prop(json!(0.)), "y": prop(json!(0.)), "rotation": prop(json!(0.)),
             "scaleX": prop(json!(100.)), "scaleY": prop(json!(100.)),
@@ -617,7 +617,7 @@ fn geometry(contours: impl IntoIterator<Item = (Vec<SvgVertex>, bool)>) -> Value
         .into_iter()
         .map(|(vertices, closed)| {
             let points: Vec<_> = vertices.into_iter().map(|vertex| json!({
-            "id": pm_kernel::new_id("v"), "x": vertex.x, "y": vertex.y,
+            "id": gs_kernel::new_id("v"), "x": vertex.x, "y": vertex.y,
             "inX": vertex.in_x, "inY": vertex.in_y, "outX": vertex.out_x, "outY": vertex.out_y,
         })).collect();
             json!({"closed": closed, "points": points})
@@ -703,8 +703,8 @@ fn prop(value: Value) -> Value {
     json!({"v": value, "kf": []})
 }
 
-use pm_kernel::commands::layers::{AddLayer, BlockLayer, SvgBlock, SvgLayer};
-use pm_kernel::{Command, LayerCommand};
+use gs_kernel::commands::layers::{AddLayer, BlockLayer, SvgBlock, SvgLayer};
+use gs_kernel::{Command, LayerCommand};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -757,7 +757,7 @@ pub fn plan(bytes: &[u8], place: Placement<'_>) -> Result<(ImportedSvg, Command)
         .unwrap_or(place.file)
         .to_owned();
     let (w, h) = svg.size;
-    let id = pm_kernel::new_id("L");
+    let id = gs_kernel::new_id("L");
     let source = place.source.map(|path| {
         json!({
             "path": path.canonicalize().as_deref().unwrap_or(path).to_string_lossy(),
@@ -828,7 +828,7 @@ fn append(
     layers: &mut Vec<SvgLayer>,
 ) -> Result<(), String> {
     for node in nodes {
-        let id = pm_kernel::new_id("L");
+        let id = gs_kernel::new_id("L");
         let mut add = root.clone();
         add.id = id.clone();
         add.name = Some(node.name);
@@ -853,7 +853,7 @@ fn append(
         let shadow = node.shadow.map(|params| {
             let p: serde_json::Map<String, Value> = params.as_object().unwrap().iter()
                 .map(|(key, value)| (key.clone(), prop(value.clone()))).collect();
-            json!({"id": pm_kernel::new_id("fSvg"), "type": "shadow", "version": 2, "on": true, "p": p})
+            json!({"id": gs_kernel::new_id("fSvg"), "type": "shadow", "version": 2, "on": true, "p": p})
         }).as_ref().map(model).transpose()?;
         layers.push(SvgLayer {
             layer: BlockLayer {
@@ -875,7 +875,7 @@ pub fn flat_image(
     size: (f64, f64),
     place: &Placement<'_>,
 ) -> Result<(String, Command), String> {
-    let id = pm_kernel::new_id("L");
+    let id = gs_kernel::new_id("L");
     let add = AddLayer {
         id: id.clone(),
         layer_type: "image".into(),
@@ -899,20 +899,20 @@ pub fn flat_image(
     Ok((id, LayerCommand::Add(Box::new(add)).into()))
 }
 
-fn model(value: &Value) -> Result<pm_model::Value, String> {
+fn model(value: &Value) -> Result<gs_model::Value, String> {
     crate::data::model(value)
 }
 
-fn map(value: &Value) -> Result<pm_model::Map, String> {
+fn map(value: &Value) -> Result<gs_model::Map, String> {
     match model(value)? {
-        pm_model::Value::Object(map) => Ok(map),
+        gs_model::Value::Object(map) => Ok(map),
         _ => Err("Expected SVG layer fields".into()),
     }
 }
 
 /// Sample the visible SVG contours into one centered Path value for Morph To.
-pub fn morph_geometry(path: &Path) -> Result<pm_model::schema::PathGeometry, String> {
-    use pm_model::schema::Codec;
+pub fn morph_geometry(path: &Path) -> Result<gs_model::schema::PathGeometry, String> {
+    use gs_model::schema::Codec;
 
     fn collect(
         group: &usvg::Group,
@@ -947,7 +947,7 @@ pub fn morph_geometry(path: &Path) -> Result<pm_model::schema::PathGeometry, Str
     if let Some(name) = path.file_stem() {
         value["name"] = json!(name.to_string_lossy());
     }
-    pm_model::schema::PathGeometry::decode(model(&value)?)
+    gs_model::schema::PathGeometry::decode(model(&value)?)
         .map_err(|_| "The SVG geometry could not be read.".into())
 }
 
@@ -964,18 +964,18 @@ pub struct UpdatedSvg {
     pub notes: Vec<String>,
 }
 
-fn update_result(published: &pm_kernel::Published, layer: &str, revision: u64) -> UpdatedSvg {
+fn update_result(published: &gs_kernel::Published, layer: &str, revision: u64) -> UpdatedSvg {
     let notes = published
         .snapshot
         .root()
         .and_then(|root| {
-            pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, layer)?)
+            gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, layer)?)
         })
         .and_then(|layer| layer.get("d")?.get("importNotes"))
         .map(|node| node.to_value());
     let notes = notes
         .as_ref()
-        .and_then(pm_model::Value::as_array)
+        .and_then(gs_model::Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|note| note.as_str().map(str::to_owned))
@@ -984,16 +984,16 @@ fn update_result(published: &pm_kernel::Published, layer: &str, revision: u64) -
 }
 
 pub fn update_from_file(
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     project: &str,
-    published: &pm_kernel::Published,
+    published: &gs_kernel::Published,
     profile: &Path,
     layer: &str,
-    caller: pm_kernel::Caller,
+    caller: gs_kernel::Caller,
 ) -> Result<UpdatedSvg, String> {
     let root = published.snapshot.root().ok_or("Open a project first")?;
-    let loc = pm_kernel::model::find_layer(root, layer).ok_or("The SVG group was removed")?;
-    let group = pm_kernel::model::layer_at(root, &loc).ok_or("The SVG group was removed")?;
+    let loc = gs_kernel::model::find_layer(root, layer).ok_or("The SVG group was removed")?;
+    let group = gs_kernel::model::layer_at(root, &loc).ok_or("The SVG group was removed")?;
     let wire = crate::data::wire(&group.to_value());
     let source = &wire["d"]["svgSource"];
     let path = source["path"]
@@ -1013,7 +1013,7 @@ pub fn update_from_file(
     let number = |key: &str, default: f64| wire[key].as_f64().unwrap_or(default);
     // An updated group points to new retained bytes; an image layer elsewhere
     // can still use the original version it imported.
-    let asset = pm_kernel::new_id("a");
+    let asset = gs_kernel::new_id("a");
     let (_, command) = plan(
         &bytes,
         Placement {
@@ -1034,7 +1034,7 @@ pub fn update_from_file(
     };
     let content = &block.layers[0].layer.add.content;
     let archive =
-        pm_kernel::media_archive::Archive::open(profile).map_err(|err| err.to_string())?;
+        gs_kernel::media_archive::Archive::open(profile).map_err(|err| err.to_string())?;
     let cancelled = std::sync::atomic::AtomicBool::new(false);
     let original = archive
         .retain_path(path, "image/svg+xml", &cancelled)
@@ -1043,15 +1043,15 @@ pub fn update_from_file(
         return Err("The SVG changed while it was being read. Try Update from file again.".into());
     }
     let metadata = json!({"name": file, "kind": "image", "format": "svg",
-        "w": content.get("svgWidth").and_then(pm_model::Value::as_f64),
-        "h": content.get("svgHeight").and_then(pm_model::Value::as_f64),
+        "w": content.get("svgWidth").and_then(gs_model::Value::as_f64),
+        "h": content.get("svgHeight").and_then(gs_model::Value::as_f64),
         "sourcePath": path.to_string_lossy(), "size": bytes.len(), "persisted": true});
     let catalog =
-        pm_panel_media::Catalog::published(published).map_err(|err| format!("{err:?}"))?;
+        gs_panel_media::Catalog::published(published).map_err(|err| format!("{err:?}"))?;
     let edit = catalog
         .prepare_import(
             &catalog.stamp,
-            vec![pm_panel_media::StoredAsset {
+            vec![gs_panel_media::StoredAsset {
                 id: asset.clone(),
                 metadata: model(&metadata)?,
                 original_version: original.version().into(),
@@ -1063,7 +1063,7 @@ pub fn update_from_file(
         .map_err(|err| format!("{err:?}"))?;
     let mut request = edit.request_with_media(
         caller,
-        vec![pm_kernel::MediaBinding {
+        vec![gs_kernel::MediaBinding {
             asset,
             expected: None,
             original,
@@ -1071,7 +1071,7 @@ pub fn update_from_file(
         }],
         vec![command],
     );
-    if let pm_kernel::Call::AdmitMedia(admission) = &mut request.call {
+    if let gs_kernel::Call::AdmitMedia(admission) = &mut request.call {
         admission.label = "Update from File".into();
     }
     let result = kernel
@@ -1079,7 +1079,7 @@ pub fn update_from_file(
         .wait()
         .ok_or("Project closed")?
         .map_err(|err| err.to_string())?;
-    if let pm_kernel::Reply::Throw(err) = result.reply {
+    if let gs_kernel::Reply::Throw(err) = result.reply {
         return Err(err.to_string());
     }
     let next = kernel
@@ -1176,7 +1176,7 @@ mod tests {
 
     #[test]
     fn morph_geometry_bakes_svg_transforms_and_uses_only_visible_paths() {
-        use pm_model::schema::Codec;
+        use gs_model::schema::Codec;
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("Target.svg");
         std::fs::write(

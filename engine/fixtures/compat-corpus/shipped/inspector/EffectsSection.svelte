@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { inspectorContext, type EditBinding } from './context';
-  import type { EditCommand } from 'powermove';
+  import type { EditCommand } from 'gostudio';
   import { evaluatedValue } from './multi-edit';
   import AnimatedRow from './AnimatedRow.svelte';
   import ChannelRow from './ChannelRow.svelte';
@@ -209,7 +209,7 @@
 
   function dragStart(event: DragEvent, effect: any): void {
     draggingId = effect.id;
-    event.dataTransfer?.setData('application/x-powermove-effect', effect.id);
+    event.dataTransfer?.setData('application/x-gostudio-effect', effect.id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 

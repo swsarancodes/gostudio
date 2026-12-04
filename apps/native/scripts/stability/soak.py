@@ -6,7 +6,7 @@ frontmost) on a copy of the project and a scratch profile, then loops until
 --minutes have passed:
   edits        set_property / add_layer / delete_layers / add_effect /
                remove_effect through the app's MCP tools
-  undo storms  Undo x N then Redo x N (powermove://review/command/undo|redo)
+  undo storms  Undo x N then Redo x N (gostudio://review/command/undo|redo)
   playback     play for a few seconds, pause; step frames; back to start
   render cache render_frames at spread times
   export       one export_video per --export-every minutes
@@ -19,12 +19,12 @@ frontmost) on a copy of the project and a scratch profile, then loops until
 and, once half-way, kills the app (-9) and relaunches it on the same profile:
 the recovery question is answered Recover, so the session continues on the
 recovered work. Every 10 s it samples RSS, threads, open files, Metal memory
-(footprint) and new DiagnosticReports for powermove-native; PM_MAIN stall
+(footprint) and new DiagnosticReports for gostudio-native; GS_MAIN stall
 lines are counted; live heap is the malloc zones' allocated bytes and
 blocks (vmmap). Exit 1 on a crash, a hang (an MCP call without an answer
 in 60 s), or growth past the limits printed at the end.
 
-  soak.py --binary $CARGO_TARGET_DIR/soak/powermove-native --minutes 30 PROJECT.pmv
+  soak.py --binary $CARGO_TARGET_DIR/soak/gostudio-native --minutes 30 PROJECT.gsv
 The `soak` profile is release code with review links (apps/native/Cargo.toml).
 """
 import argparse, json, os, random, re, shutil, subprocess, sys, threading, time
@@ -36,10 +36,10 @@ CUA = Path.home() / '.local/bin/cua-driver'
 
 
 class Mcp:
-    """Newline JSON-RPC to the running app through its own --powermove-mcp proxy."""
+    """Newline JSON-RPC to the running app through its own --gostudio-mcp proxy."""
 
     def __init__(self, exe, profile, env):
-        self.p = subprocess.Popen([str(exe), '--powermove-mcp', '--profile', str(profile)],
+        self.p = subprocess.Popen([str(exe), '--gostudio-mcp', '--profile', str(profile)],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True, env=env)
         self.n = 0
@@ -94,15 +94,15 @@ class Mcp:
 def bundle(binary, root, lane):
     subprocess.run([str(HERE.parent / 'bundle-dev.sh'), str(binary), str(root)], check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    app = root / 'Powermove.app'
+    app = root / 'goStudio.app'
     subprocess.run(['/usr/libexec/PlistBuddy', '-c',
-                    f'Set :CFBundleIdentifier com.powermove.native.dev.{lane}',
+                    f'Set :CFBundleIdentifier io.goml.gostudio.native.dev.{lane}',
                     str(app / 'Contents/Info.plist')], check=True)
     return app
 
 
 def pids(app):
-    out = subprocess.run(['pgrep', '-f', str(app / 'Contents/MacOS/powermove-native')],
+    out = subprocess.run(['pgrep', '-f', str(app / 'Contents/MacOS/gostudio-native')],
                          capture_output=True, text=True).stdout
     return [int(p) for p in out.split()]
 
@@ -110,7 +110,7 @@ def pids(app):
 def launch(app, profile, project, log):
     (profile / 'store/library.lock').unlink(missing_ok=True)
     args = ['open', '-g', '-n', '-a', str(app), '--stdout', str(log), '--stderr', str(log)]
-    for k, v in {'PM_NATIVE_MAIN_TRACE': '1', 'PM_NATIVE_DRAW_OCCLUDED': '1', 'RUST_BACKTRACE': '1'}.items():
+    for k, v in {'GS_NATIVE_MAIN_TRACE': '1', 'GS_NATIVE_DRAW_OCCLUDED': '1', 'RUST_BACKTRACE': '1'}.items():
         args += ['--env', f'{k}={v}']
     subprocess.run(args + ['--args', '--profile', str(profile), str(project)], check=True)
     for _ in range(120):
@@ -124,15 +124,15 @@ def command(lane, name):
     """A menu command without the menu: the development build's review link,
     sent to the running app as an AppleEvent. Bursts of `open -g` links got
     the busy app activated now and then; a direct `open location` never did."""
-    subprocess.run(['osascript', '-e', f'tell application id "com.powermove.native.dev.{lane}" '
-                    f'to open location "powermove://review/command/{name}"'],
+    subprocess.run(['osascript', '-e', f'tell application id "io.goml.gostudio.native.dev.{lane}" '
+                    f'to open location "gostudio://review/command/{name}"'],
                    check=True, capture_output=True, timeout=30)
 
 
 def front_is(lane):
     asn = subprocess.run(['lsappinfo', 'front'], capture_output=True, text=True).stdout.strip()
     info = subprocess.run(['lsappinfo', 'info', '-only', 'bundleid', asn], capture_output=True, text=True).stdout
-    return f'com.powermove.native.dev.{lane}' in info
+    return f'io.goml.gostudio.native.dev.{lane}' in info
 
 
 def sample(pid):
@@ -231,7 +231,7 @@ def main():
     p.add_argument('--lane', default='w22-scale')
     p.add_argument('--minutes', type=float, default=30)
     p.add_argument('--export-every', type=float, default=10)
-    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/pm-w22-scale/soak'))
+    p.add_argument('--scratch', type=Path, default=Path('/private/tmp/gs-w22-scale/soak'))
     p.add_argument('--no-switch', action='store_true', help='skip the project switches')
     p.add_argument('--profile-template', type=Path)
     p.add_argument('--no-crash', action='store_true', help='skip the kill and recovery step')
@@ -249,14 +249,14 @@ def main():
     profile = a.scratch / 'profile'
     if a.profile_template:
         subprocess.run(['cp', '-cR', str(a.profile_template), str(profile)], check=True)
-    app = bundle(a.binary, Path.home() / 'Developer/pm-durable/gui' / a.lane, a.lane)
+    app = bundle(a.binary, Path.home() / 'Developer/gs-durable/gui' / a.lane, a.lane)
     if pids(app):
         sys.exit('the lane app is already running; quit it first')
-    exe = app / 'Contents/MacOS/powermove-native'
+    exe = app / 'Contents/MacOS/gostudio-native'
     env = dict(os.environ)
-    if env.get('PM_FFMPEG_DIR'):
-        env['DYLD_LIBRARY_PATH'] = env['PM_FFMPEG_DIR'] + '/lib'
-    reports = set(REPORTS.glob('powermove-native*'))
+    if env.get('GS_FFMPEG_DIR'):
+        env['DYLD_LIBRARY_PATH'] = env['GS_FFMPEG_DIR'] + '/lib'
+    reports = set(REPORTS.glob('gostudio-native*'))
     log = a.scratch / 'app.log'
     pid = launch(app, profile, project, log)
 
@@ -396,7 +396,7 @@ def main():
                 mcp.close()
                 os.kill(pid, 9)
                 time.sleep(2)
-                reports |= set(REPORTS.glob('powermove-native*'))  # a SIGKILL leaves none, but be exact
+                reports |= set(REPORTS.glob('gostudio-native*'))  # a SIGKILL leaves none, but be exact
                 pid = launch(app, profile, project, a.scratch / 'app-relaunch.log')
                 for _ in range(60):
                     time.sleep(1)
@@ -421,7 +421,7 @@ def main():
             pass
         if pids(app):
             # The soak's edits leave the project dirty: answer its save question.
-            quit = subprocess.Popen(['osascript', '-e', f'tell application id "com.powermove.native.dev.{a.lane}" to quit'],
+            quit = subprocess.Popen(['osascript', '-e', f'tell application id "io.goml.gostudio.native.dev.{a.lane}" to quit'],
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for _ in range(60):
                 if not pids(app):
@@ -432,13 +432,13 @@ def main():
             for p_ in pids(app):
                 os.kill(p_, 9)
                 failures.append('needed a kill to quit')
-    new = sorted(set(REPORTS.glob('powermove-native*')) - reports)
+    new = sorted(set(REPORTS.glob('gostudio-native*')) - reports)
     if new:
         failures.append(f'crash reports: {[str(x) for x in new]}')
     text = ''.join(f.read_text(errors='replace') for f in a.scratch.glob('app*.log'))
     stalls = [float(m) for m in re.findall(r'"stall_ms":([\d.]+)', text)]
     panics = [l for l in text.splitlines() if 'panicked' in l]
-    activations = [json.loads(l[8:]) for l in text.splitlines() if l.startswith('PM_MAIN ') and 'became_active' in l]
+    activations = [json.loads(l[8:]) for l in text.splitlines() if l.startswith('GS_MAIN ') and 'became_active' in l]
     if panics:
         failures.append(f'panics: {panics[:3]}')
     third = samples[len(samples) // 3:] if len(samples) >= 6 else samples

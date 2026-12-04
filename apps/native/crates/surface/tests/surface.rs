@@ -1,4 +1,4 @@
-use pm_surface::{binding::*, controls::*, interaction::*, style::*, *};
+use gs_surface::{binding::*, controls::*, interaction::*, style::*, *};
 use serde_json::{Value, json};
 fn apply(s: &mut Surface, ops: Value) -> Result<Vec<Diagnostic>, Rejected> {
     s.apply_json(&json!({"baseRevision":s.revision(),"ops":ops}).to_string())

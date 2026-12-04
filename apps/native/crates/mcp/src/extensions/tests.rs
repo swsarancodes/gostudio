@@ -55,7 +55,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let dir = Dir(std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-extensions")));
+        let dir = Dir(std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-extensions")));
         let root = dir.path();
         let host = Host {
             roots: vec![root.join("shipped-app"), root.join("live")],
@@ -264,7 +264,7 @@ fn forks_copy_a_pristine_base_and_rebases_merge_upstream_changes() {
     let builtin = f.host.builtins.join("timeline");
     fs::create_dir_all(builtin.join("src")).unwrap();
     let manifest = |version: &str| {
-        json!({"id":"timeline","name":"Timeline","version":version,"apiVersion":4,"entry":"index.tsx","author":"powermove"}).to_string()
+        json!({"id":"timeline","name":"Timeline","version":version,"apiVersion":4,"entry":"index.tsx","author":"gostudio"}).to_string()
     };
     fs::write(builtin.join("manifest.json"), manifest("1.0.0")).unwrap();
     fs::write(builtin.join("index.tsx"), "a\nb\nc\nd\ne\n").unwrap();
@@ -280,7 +280,7 @@ fn forks_copy_a_pristine_base_and_rebases_merge_upstream_changes() {
     let written: Value =
         serde_json::from_slice(&fs::read(dir.join("manifest.json")).unwrap()).unwrap();
     assert_eq!(written["replaces"], json!(["timeline"]));
-    assert_eq!(written["author"], "powermove");
+    assert_eq!(written["author"], "gostudio");
     assert_eq!(
         fs::read(dir.join(".forked-from/manifest.json")).unwrap(),
         manifest("1.0.0").into_bytes()

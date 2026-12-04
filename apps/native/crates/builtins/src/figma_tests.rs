@@ -2,7 +2,7 @@
 //! designs encoded with the real Figma schema by today's encoder (fixtures);
 //! planner cases build node changes directly, as today's tests do.
 use super::*;
-use pm_kernel::{Command, DocumentStore, LayerCommand, Origin};
+use gs_kernel::{Command, DocumentStore, LayerCommand, Origin};
 
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(format!(
@@ -224,7 +224,7 @@ fn nested_rotated_groups_keep_stacking_local_poses_and_fill_alpha() {
 
     // One step into a document, with names and group-local values kept.
     let mut store = DocumentStore::new_untitled(
-        pm_model::json::parse(r##"{"id":"P","name":"T","compId":"C","w":800,"h":600,"fps":30,"dur":10,"bg":"#000000","assets":{},"layers":[]}"##).unwrap(),
+        gs_model::json::parse(r##"{"id":"P","name":"T","compId":"C","w":800,"h":600,"fps":30,"dur":10,"bg":"#000000","assets":{},"layers":[]}"##).unwrap(),
     );
     store
         .execute(

@@ -75,7 +75,7 @@ impl CloudFiles for Platform {
     }
 }
 
-/// A stand-in cloud for tests and on-screen checks (`PM_CLOUD_FIXTURE` names
+/// A stand-in cloud for tests and on-screen checks (`GS_CLOUD_FIXTURE` names
 /// a JSON file: `{"cloud": [paths], "fail": [paths], "ms": 1500}`). Listed
 /// files read as cloud-only until a download, which takes `ms` and reports
 /// progress; `fail` ones fail.
@@ -137,7 +137,7 @@ pub fn files() -> Arc<dyn CloudFiles> {
         .get_or_init(|| {
             if cfg!(debug_assertions)
                 && let Some(fixture) =
-                    std::env::var_os("PM_CLOUD_FIXTURE").and_then(|f| Fixture::load(Path::new(&f)))
+                    std::env::var_os("GS_CLOUD_FIXTURE").and_then(|f| Fixture::load(Path::new(&f)))
             {
                 return Arc::new(fixture);
             }
@@ -208,7 +208,7 @@ impl Controller {
             .state()
             .settings
             .get("autoDownloadCloudMedia")
-            .and_then(pm_model::Value::as_bool)
+            .and_then(gs_model::Value::as_bool)
             == Some(true);
         if automatic {
             return self.download_cloud_media(found, cx);
@@ -246,11 +246,11 @@ impl Controller {
                 if always {
                     drop(
                         v.kernel
-                            .state_transaction(pm_kernel::state::StateTransaction {
+                            .state_transaction(gs_kernel::state::StateTransaction {
                                 expected_revision: None,
-                                ops: vec![pm_kernel::state::StateOp::Setting {
+                                ops: vec![gs_kernel::state::StateOp::Setting {
                                     key: "autoDownloadCloudMedia".into(),
-                                    value: Some(pm_model::Value::Bool(true)),
+                                    value: Some(gs_model::Value::Bool(true)),
                                 }],
                             }),
                     );

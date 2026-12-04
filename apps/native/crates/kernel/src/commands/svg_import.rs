@@ -1,7 +1,7 @@
 //! Applying an already-parsed SVG to the document. File I/O is worker-owned.
 use super::{BlockLayer, Cx, build_layer, normalize_group_stack, values, write_layers};
 use crate::error::CommandError;
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq)]

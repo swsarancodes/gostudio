@@ -8,7 +8,7 @@ use crate::{
     symbol::Weight,
 };
 use gpui::{prelude::*, *};
-use pm_design::{
+use gs_design::{
     Elevation, Tokens,
     motion::{Animated, Preset},
 };
@@ -44,7 +44,7 @@ pub struct WelcomeView {
     /// The sign-in sheet (Settings, Home, the Store): one column in a
     /// small sheet in the app's appearance, the same sign-in as the stage's.
     pub sheet: bool,
-    /// The sheet's Powermove tile, drawn once per appearance.
+    /// The sheet's goStudio tile, drawn once per appearance.
     sheet_tile: Option<(bool, std::sync::Arc<gpui::Image>)>,
     /// The sheet's content height as last laid out, and the window height
     /// last asked of AppKit for it (0 before the first).
@@ -481,9 +481,9 @@ impl WelcomeView {
         }
         card
     }
-    /// A plan to buy, in Powermove Aerolite's Night Zenith + Sky-Blue palette:
+    /// A plan to buy, in goStudio Agent Lite's Night Zenith + Sky-Blue palette:
     /// deep sky night with a subtle sky-blue aurora glow, the official
-    /// `Powermove Aerolite` Geist Width wordmark, large price with period,
+    /// `goStudio Agent Lite` Geist Width wordmark, large price with period,
     /// note, Sky-Blue CTA button, hairline, and sky-checked features; Maybe
     /// Later quietly under it.
     fn offer_card(
@@ -497,11 +497,11 @@ impl WelcomeView {
         let pad = t.space.xl;
         let corner = t.metrics.control_radius + pad;
         let white = |a: f32| tint(crate::brand::WHITE, a);
-        let sky_tint = |a: f32| tint(crate::brand::AEROLITE_TINT, a);
+        let sky_tint = |a: f32| tint(crate::brand::GOAGENTLITE_TINT, a);
         let light = linear_gradient(
             180.,
-            linear_color_stop(rgb(crate::brand::AEROLITE_DEEP), 0.),
-            linear_color_stop(rgb(crate::brand::AEROLITE_NIGHT), 0.52),
+            linear_color_stop(rgb(crate::brand::GOAGENTLITE_DEEP), 0.),
+            linear_color_stop(rgb(crate::brand::GOAGENTLITE_NIGHT), 0.52),
         )
         .color_space(ColorSpace::Oklab);
         let features = offer.features.iter().map(|(title, detail)| {
@@ -512,7 +512,7 @@ impl WelcomeView {
                     "checkmark",
                     ts().base,
                     Weight::Semibold,
-                    crate::brand::AEROLITE_SKY,
+                    crate::brand::GOAGENTLITE_SKY,
                 ))
                 .child(
                     div()
@@ -557,11 +557,11 @@ impl WelcomeView {
                     .rounded(px(corner))
                     .bg(light)
                     .border_1()
-                    .border_color(tint(crate::brand::AEROLITE_SKY, 0.28))
+                    .border_color(tint(crate::brand::GOAGENTLITE_SKY, 0.28))
                     .child(
                         div()
                             .mb(px(2.))
-                            .child(crate::brand::aerolite_wordmark(28., window.scale_factor())),
+                            .child(crate::brand::goagentlite_wordmark(28., window.scale_factor())),
                     )
                     .child(
                         // The period on the price's baseline: both rest on the
@@ -603,14 +603,14 @@ impl WelcomeView {
                             .w_full()
                             .h(px(wt().primary_height))
                             .rounded(px(t.metrics.control_radius))
-                            .bg(rgb(crate::brand::AEROLITE_SKY))
-                            .hover_style(|s| s.bg(rgb(crate::brand::AEROLITE_LIGHT)))
+                            .bg(rgb(crate::brand::GOAGENTLITE_SKY))
+                            .hover_style(|s| s.bg(rgb(crate::brand::GOAGENTLITE_LIGHT)))
                             .flex()
                             .items_center()
                             .justify_center()
                             .text_size(px(ts().base))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(crate::brand::AEROLITE_NIGHT))
+                            .text_color(rgb(crate::brand::GOAGENTLITE_NIGHT))
                             .child(offer.action.clone())
                             .on_click(cx.listener(|v, _, _, cx| v.act("offer:get", cx))),
                     )
@@ -619,7 +619,7 @@ impl WelcomeView {
                             .my(px(t.space.md))
                             .h(px(1.))
                             .w_full()
-                            .bg(tint(crate::brand::AEROLITE_LIGHT, 0.16)),
+                            .bg(tint(crate::brand::GOAGENTLITE_LIGHT, 0.16)),
                     )
                     .children(features),
             )
@@ -704,7 +704,7 @@ impl WelcomeView {
                 );
             }
             let mark = choice.mark.clone().map(|name| {
-                if name == "powermove" {
+                if name == "gostudio" {
                     return div()
                         .flex_none()
                         .size(px(wt().icon_tile))
@@ -748,7 +748,7 @@ impl WelcomeView {
                 .map(|label| self.pill(&format!("pill:{}", choice.id), &label, window, cx));
             // A tag with a detail beside it (a speech model) sits after the
             // name, smaller, so the row keeps two lines: the name, then the
-            // detail on one line. A tag alone (Powermove's agent) stands in
+            // detail on one line. A tag alone (goStudio's agent) stands in
             // for the detail, under the name.
             let inline_tag = choice.badge.is_some() && choice.detail.is_some();
             // A long list's rows are all two lines at one height.
@@ -1105,7 +1105,7 @@ impl WelcomeView {
                 .map(|stat| {
                     let mut label = stat.label.clone();
                     if let Some(first) = label.get(..1)
-                        && !label.starts_with("Powermove")
+                        && !label.starts_with("goStudio")
                     {
                         label.replace_range(..1, &first.to_lowercase());
                     }
@@ -1221,7 +1221,7 @@ impl WelcomeView {
                         .id("welcome-details-text")
                         .role(Role::Label)
                         .aria_label(details.clone())
-                        .font_family(pm_design::MONO_FONT)
+                        .font_family(gs_design::MONO_FONT)
                         .text_size(px(t.typography.body))
                         .text_color(rgb(c.text))
                         .child(details.clone()),
@@ -1398,7 +1398,7 @@ impl WelcomeView {
             .size_full()
             // The system font: SF Pro, its Display cut at the title's size
             // (automatic optical sizing).
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .when(self.ground, |d| d.child(stage_ground()))
@@ -1406,7 +1406,7 @@ impl WelcomeView {
             .child(right)
             .child(actions)
     }
-    /// The sign-in sheet, one column 32 pt in from its edges: the Powermove
+    /// The sign-in sheet, one column 32 pt in from its edges: the goStudio
     /// tile, the title and one line; Continue with Google first, "or",
     /// the email (or the code, the handle, the check) and Continue, each the
     /// column's width; Cancel, quiet, at the foot. The sign-in block is the
@@ -1416,10 +1416,10 @@ impl WelcomeView {
         let t = self.tokens.clone();
         let c = &t.colors;
         let frame = self.frame.clone();
-        let dark = t.scheme == pm_design::Scheme::Dark;
+        let dark = t.scheme == gs_design::Scheme::Dark;
         if self.sheet_tile.as_ref().is_none_or(|(d, _)| *d != dark) {
             self.sheet_tile =
-                crate::settings_window::tile_png("powermove", dark, wt().sheet_tile as f64, 2.)
+                crate::settings_window::tile_png("gostudio", dark, wt().sheet_tile as f64, 2.)
                     .map(|png| {
                         (
                             dark,
@@ -1486,7 +1486,7 @@ impl WelcomeView {
                 div()
                     .id("sign-in-tile")
                     .role(Role::Image)
-                    .aria_label("Powermove")
+                    .aria_label("goStudio")
                     .size(px(tile_w as f32))
                     .child(gpui::img(image.clone()).size(px(tile_w as f32)))
             }))
@@ -1628,7 +1628,7 @@ impl WelcomeView {
             .size_full()
             // Settings' card colour: the sheet stands as one of its cards.
             .bg(rgb(c.panel))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .flex()
@@ -2632,7 +2632,7 @@ impl Render for WelcomeView {
                         .id("welcome-details-text")
                         .role(Role::Label)
                         .aria_label(details.clone())
-                        .font_family(pm_design::MONO_FONT)
+                        .font_family(gs_design::MONO_FONT)
                         .text_size(px(t.typography.body))
                         .text_color(rgb(c.text))
                         .child(details.clone()),
@@ -2681,7 +2681,7 @@ impl Render for WelcomeView {
                     d.justify_center()
                 }
             })
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key));
         if let Some(time) = time {
@@ -2730,19 +2730,19 @@ enum Size {
     Wide,
 }
 // Every place, size and colour the stage and the sheet draw at is a token
-// (`pm_design::Welcome`, `TextSize`, `Ink`, `Colors`).
-fn wt() -> pm_design::Welcome {
+// (`gs_design::Welcome`, `TextSize`, `Ink`, `Colors`).
+fn wt() -> gs_design::Welcome {
     crate::scale().welcome
 }
-fn ts() -> pm_design::TextSize {
+fn ts() -> gs_design::TextSize {
     crate::scale().text_size
 }
-fn ink() -> pm_design::Ink {
+fn ink() -> gs_design::Ink {
     crate::scale().ink
 }
 /// `rgb` with an `Ink` step's alpha, for `rgba`.
 fn alpha(rgb: u32, a: f32) -> u32 {
-    pm_design::with_alpha(rgb, a)
+    gs_design::with_alpha(rgb, a)
 }
 /// A list longer than this scrolls in its card (`list_max_height`).
 const LIST_ROWS_SHOWN: usize = 4;
@@ -2929,7 +2929,7 @@ fn picture(name: &str) -> Option<(std::sync::Arc<RenderImage>, (u32, u32))> {
             .clone()
     })
 }
-/// The product beside a step: a real Powermove window (a lane capture of the
+/// The product beside a step: a real goStudio window (a lane capture of the
 /// app on a synthetic project, framed on the step's subject) floating on the
 /// field at a little under its size, with its own corners, a hairline rim and
 /// a soft shadow, running off the field's right and bottom edges.
@@ -2979,7 +2979,7 @@ fn preview(id: &str, window: &Window) -> Option<AnyElement> {
     )
 }
 
-/// The Powermove mark, `size` points high, filled with `color`.
+/// The goStudio mark, `size` points high, filled with `color`.
 /// Google's multicolour G, as its sign-in branding has it on a sign-in
 /// button (16 pt, drawn once).
 fn google_mark() -> Option<objc2::rc::Retained<objc2_app_kit::NSImage>> {
@@ -3014,7 +3014,7 @@ pub fn open_welcome(
     on_action: OnAction,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<WelcomeView>> {
-    open_welcome_window(tokens, frame, on_action, "Welcome to Powermove", true, cx)
+    open_welcome_window(tokens, frame, on_action, "Welcome to goStudio", true, cx)
 }
 /// The Welcome frame in its own window, for a step opened later (Settings ›
 /// Storage › Bring In Extensions…): `quits` false closes just the window.
@@ -3062,7 +3062,7 @@ pub fn open_welcome_window(
     // The same two-column window as the first-run steps: dark whatever the
     // system's appearance (its left half is the stage's), with the
     // person's accessibility settings.
-    let dark = |accessibility| Tokens::new(pm_design::Scheme::Dark, accessibility);
+    let dark = |accessibility| Tokens::new(gs_design::Scheme::Dark, accessibility);
     let tokens = dark(tokens.accessibility);
     cx.open_window(
         WindowOptions::new()
@@ -3110,7 +3110,7 @@ fn capture_utility_welcome() {
             WelcomeView::new(
                 crate::tokens(),
                 Frame {
-                    title: "Welcome to Powermove".into(),
+                    title: "Welcome to goStudio".into(),
                     line: "Choose how to get started.".into(),
                     cards: true,
                     chosen: Some("new".into()),

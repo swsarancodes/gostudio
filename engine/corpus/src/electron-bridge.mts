@@ -48,10 +48,10 @@ async function launch(args: Record<string, unknown>): Promise<unknown> {
   if (app) throw new Error('The app is already launched');
   const env = { ...(args.env as Record<string, string>) };
   delete env.ELECTRON_RUN_AS_NODE;
-  if (!env.POWERMOVE_USER_DATA) throw new Error('An owned app profile is required');
+  if (!env.GOSTUDIO_USER_DATA) throw new Error('An owned app profile is required');
   // Keep driver artifacts inside the profile's awaited cleanup. Playwright's
   // default temporary-directory removal can still be pending at bridge exit.
-  const artifactsDir = path.join(env.POWERMOVE_USER_DATA, 'playwright-artifacts');
+  const artifactsDir = path.join(env.GOSTUDIO_USER_DATA, 'playwright-artifacts');
   await mkdir(artifactsDir, { recursive: true });
   launching = _electron.launch({ args: ['.'], cwd: desktopRoot, env, artifactsDir, timeout: Number(args.timeout) || 120_000 });
   try { app = await launching; } finally { launching = null; }
@@ -96,7 +96,7 @@ async function closeCurrent(timeout = 20_000): Promise<unknown> {
     // The whole graceful close, including renderer preparation, has one bound.
     const graceful = (async () => {
       // The disposable profile needs no unsaved-file decision or save.
-      await currentPage?.evaluate('window.PM && (window.PM.prepareToClose = () => true)').catch(() => undefined);
+      await currentPage?.evaluate('window.GS && (window.GS.prepareToClose = () => true)').catch(() => undefined);
       await current.evaluate(({ dialog }: any) => { dialog.showMessageBox = async () => ({ response: 2, checkboxChecked: false }); }).catch(() => undefined);
       await current.close();
       return true;

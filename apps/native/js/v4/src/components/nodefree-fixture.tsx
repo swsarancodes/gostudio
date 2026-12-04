@@ -19,7 +19,7 @@ const root = createRoot(async (c) => ({
   const result = {
     revision: root.inspect().revision,
     components: [...root.host.nodes.values()].filter(
-      (n) => n.props["data-pm-component"],
+      (n) => n.props["data-gs-component"],
     ).length,
     process: typeof process,
     document: typeof document,

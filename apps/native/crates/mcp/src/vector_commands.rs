@@ -1,14 +1,14 @@
 //! Translate apply_commands vector operations into the kernel transaction.
 
 use crate::{Error, Result, model};
-use pm_kernel::{
+use gs_kernel::{
     Command,
     commands::{
         masks::MaskCommand,
         vector::{PathEdit, PointEdit, StaggerOrder, VectorCommand, VectorStylePatch},
     },
 };
-use pm_model::schema::{self, Codec};
+use gs_model::schema::{self, Codec};
 use serde_json::Value;
 
 pub(crate) const ACTIONS: &str = "convertShape, addPath, append, prepend, editPoints, insert, delete, bend, cut, close, open, reverse, outlineStroke, key, setMorph, morphToLayer, morphToGeometry, setStyle, addAnimator, setAnimator, removeAnimator, reorderAnimator, setFollow, staggerChildren";

@@ -1,11 +1,11 @@
 # Headless native CLI (Wave 2, package 18)
 
-`engine/crates/pm-cli/native` builds package **pm-native-cli**, binary **pm-cli**.
+`engine/crates/gs-cli/native` builds package **gs-native-cli**, binary **gs-cli**.
 It uses the kernel actor and the frozen MCP catalog, planners and read digests.
 No Node, Chromium, GPUI, WebKit, installed profile discovery or display server is
 needed for project reads, edits, validation or migration dry-runs.
 
-The existing engine `pm-cli` render/parity/scope binary remains unchanged because
+The existing engine `gs-cli` render/parity/scope binary remains unchanged because
 it still has consumers. This new entrypoint is an isolated nested workspace with
 its own committed lockfile. Putting an independent workspace at
 `apps/native/crates/cli` would conflict with the native workspace's `crates/*`
@@ -22,11 +22,11 @@ build target directory):
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove/engine
-cargo +1.96.1 build --locked --manifest-path crates/pm-cli/native/Cargo.toml
-cargo +1.96.1 test --locked --manifest-path crates/pm-cli/native/Cargo.toml -p pm-native-cli
-cargo +1.96.1 clippy --locked --manifest-path crates/pm-cli/native/Cargo.toml -p pm-native-cli --all-targets --no-deps -- -D warnings
-cargo +1.96.1 fmt --manifest-path crates/pm-cli/native/Cargo.toml -p pm-native-cli --check
+cd /workspace/gostudio/engine
+cargo +1.96.1 build --locked --manifest-path crates/gs-cli/native/Cargo.toml
+cargo +1.96.1 test --locked --manifest-path crates/gs-cli/native/Cargo.toml -p gs-native-cli
+cargo +1.96.1 clippy --locked --manifest-path crates/gs-cli/native/Cargo.toml -p gs-native-cli --all-targets --no-deps -- -D warnings
+cargo +1.96.1 fmt --manifest-path crates/gs-cli/native/Cargo.toml -p gs-native-cli --check
 ```
 
 On macOS use the existing `engine/env.sh` toolchain/FFmpeg setup. The CLI forwards
@@ -34,9 +34,9 @@ the native FFmpeg library directory as its binary's runtime search path.
 
 | Command | Arguments | Behavior |
 |---|---|---|
-| `open PROJECT`, `info PROJECT` | `--args JSON` or `--args-file FILE` | Verified JSON/PMV3/PMV4 open; exact `get_project_state` digest, including its paging options. |
+| `open PROJECT`, `info PROJECT` | `--args JSON` or `--args-file FILE` | Verified JSON/GSV3/GSV4 open; exact `get_project_state` digest, including its paging options. |
 | `timeline PROJECT` | MCP `get_timeline` arguments | Exact shared MCP timeline digest; IDs remain authored IDs. |
-| `apply PROJECT --output NEW.pmv` | MCP `apply_commands` arguments | Plan the complete batch against a scratch reader, then one guarded actor transaction and durable session SaveAs. |
+| `apply PROJECT --output NEW.gsv` | MCP `apply_commands` arguments | Plan the complete batch against a scratch reader, then one guarded actor transaction and durable session SaveAs. |
 | `render-frames PROJECT` | MCP `render_frames` arguments | Capture native PNGs at the frozen revision; one to five deduplicated sample times. |
 | `export PROJECT --output NEW.mp4` | MCP `export_video` arguments | Wait for the service's same-executable export child; return the actual nonempty output path. ProRes destinations should end in `.mov`. |
 | `migrate PROFILE --dry-run --scratch NEW_DIRECTORY` | No live-profile discovery or secret consent | Verify a private copy, then run the existing first-launch importer on the copy. |
@@ -45,14 +45,14 @@ the native FFmpeg library directory as its binary's runtime search path.
 Examples (synthetic paths only):
 
 ```sh
-pm-cli info /tmp/synthetic.pmv --args '{"indexOnly":true,"layerLimit":100}'
-pm-cli timeline /tmp/synthetic.pmv --args '{"offset":0,"limit":100}'
-pm-cli apply /tmp/synthetic.pmv --output /tmp/synthetic-edited.pmv \
+gs-cli info /tmp/synthetic.gsv --args '{"indexOnly":true,"layerLimit":100}'
+gs-cli timeline /tmp/synthetic.gsv --args '{"offset":0,"limit":100}'
+gs-cli apply /tmp/synthetic.gsv --output /tmp/synthetic-edited.gsv \
   --args '{"label":"Move title","commands":[{"type":"set_property","target":"title-id","path":"position.x","value":320}]}'
-pm-cli render-frames /tmp/synthetic-edited.pmv --args '{"times":[0,1],"width":720}'
-pm-cli export /tmp/synthetic-edited.pmv --output /tmp/synthetic-export.mp4 \
+gs-cli render-frames /tmp/synthetic-edited.gsv --args '{"times":[0,1],"width":720}'
+gs-cli export /tmp/synthetic-edited.gsv --output /tmp/synthetic-export.mp4 \
   --args '{"format":"mp4","range":"work","audio":true,"motionBlur":true}'
-pm-cli migrate /tmp/synthetic-profile --dry-run --scratch /tmp/synthetic-import-proof
+gs-cli migrate /tmp/synthetic-profile --dry-run --scratch /tmp/synthetic-import-proof
 ```
 
 `--args-file -` reads stdin, capped at 16 MiB. Unknown, repeated, malformed and
@@ -79,13 +79,13 @@ Stdout contains exactly one newline-terminated MCP result:
 {"content":[{"type":"text","text":"{\"...\":\"tool result\"}"}],"isError":false}
 ```
 
-The text is serialized through `pm_mcp::success`, so project, timeline and apply
+The text is serialized through `gs_mcp::success`, so project, timeline and apply
 result fields match those tools, including applied durability notices. Frame
 results contain the text summary `{times,width,rendered}` followed by real PNG
 MCP image blocks `{type:"image",mimeType:"image/png",data:"<base64>"}`.
 Export results use `{path,projectId,width,height,fps,missingMedia}`. Native child
 export refuses offline originals before writing, so successful native exports
-have no missing media. Errors use `pm_mcp::failure` and its structured
+have no missing media. Errors use `gs_mcp::failure` and its structured
 `{code,message,backing?}` text. Diagnostics go to stderr. Export-child protocol
 lines are private inherited pipes, not public CLI stdout.
 
@@ -106,7 +106,7 @@ it is not a completed migration or permission to cut over.
 
 ## Ownership and safety
 
-Reads use `open_project` (including PMV4 media verification) and immutable actor
+Reads use `open_project` (including GSV4 media verification) and immutable actor
 publications without source-side file locks. Edits open a generation-bound kernel
 session, preserve the input file and require a fresh output path. Source versions
 are checked after opening and before edit admission. A kernel `Transact` applies
@@ -125,7 +125,7 @@ Migration first refuses an active/unknown Electron lock, overlap, preexisting
 scratch and nonregular/symlink profile members. It checks space for four source
 copies plus the importer's six-GiB reserve, streams a private mode-0700 copy,
 checks BLAKE3/length inventories before and after copying, and verifies the copy.
-Only that copy is passed to `pm_first_launch::run`; original source fingerprints
+Only that copy is passed to `gs_first_launch::run`; original source fingerprints
 are checked again after it returns. The copied profile, importer checkpoints,
 results and `cli-dry-run.json` remain in the requested scratch on completion or
 failure. File contents and secret values never enter the CLI report. No Keychain
@@ -141,7 +141,7 @@ The command driver owns no Metal/AppKit types and has no JS runtime.
 |---|---|---|
 | Project/kernel/MCP operations | Production pure-Rust paths | Same paths; actor waits occur off main. |
 | Migration dry-run | Real first-launch importer on copies; secret step reported | Same; this command never accesses Keychain. |
-| `native` frames | Exit 3, explicit unavailable error | `pm-engine-service::Headless::with_fonts` on a worker; native `FontService` broker pumped on main. |
+| `native` frames | Exit 3, explicit unavailable error | `gs-engine-service::Headless::with_fonts` on a worker; native `FontService` broker pumped on main. |
 | `native` export | Exit 3, explicit unavailable error | `ExportRequest` → `ExportHandle` → same binary `--engine-job`; Metal/VideoToolbox/FFmpeg, original-only media and the service's existing native font broker. |
 | `test-double` frames | Real synthetic PNG signal, labelled `testDouble:true` | Same, with no Metal/font initialization. |
 | `test-double` export | Labelled JSON manifest, `encodedVideo:false`; requires `.test-export.json` | Same. |
@@ -186,16 +186,16 @@ and parent lockfile integration require changes outside the owned paths.
 Linux: **30 CLI tests pass** (26 headless/process tests and 4 migration tests),
 with generated synthetic projects/profiles only. They cover MCP JSON shapes,
 stdin arguments, ID resolution, atomic refusal, one-step persisted Undo,
-unknown/envelope/media preservation, PMV3→PMV4, source hash/version guards,
+unknown/envelope/media preservation, GSV3→GSV4, source hash/version guards,
 locked layers, existing/symlink/racing-safe destinations, failed-save recovery
 archives, corrupt checksums, validation scope, frame timing/dimensions and stale
 revisions, decodable labelled PNGs, export-child missing-output failure,
 explicit Linux unavailability, actual first-launch import, private scratch,
 source nonmutation, profile locks, overlap and symlink refusal.
 
-The unchanged native suites also pass: **312 tests** across pm-kernel, pm-mcp
-and pm-first-launch using the parent workspace's committed lockfile. Package
-formatting and strict CLI Clippy pass; pm-kernel has an existing Linux
+The unchanged native suites also pass: **312 tests** across gs-kernel, gs-mcp
+and gs-first-launch using the parent workspace's committed lockfile. Package
+formatting and strict CLI Clippy pass; gs-kernel has an existing Linux
 `provider_xattr(path)` unused-parameter warning outside this lane.
 
 **Not run here:** the three macOS-only subprocess smoke tests (Metal frame,

@@ -1,4 +1,4 @@
-//! Powermove P-SCROLL-LAYER: a scroll step that changes only the offset
+//! goStudio P-SCROLL-LAYER: a scroll step that changes only the offset
 //! repaints at the new offset without rendering or laying out the view again.
 //!
 //! A scrolling div that declares its content independent of the offset
@@ -27,11 +27,11 @@ pub(crate) fn key(offset: &Rc<RefCell<Point<Pixels>>>) -> ScrollLayerKey {
 }
 
 
-/// Off with `PM_SCROLL_LAYER=0` (a measurement: every step renders the view
+/// Off with `GS_SCROLL_LAYER=0` (a measurement: every step renders the view
 /// and truncations are shaped each time, as before the layer).
 pub(crate) fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PM_SCROLL_LAYER").is_none_or(|v| v != "0"))
+    *ON.get_or_init(|| std::env::var_os("GS_SCROLL_LAYER").is_none_or(|v| v != "0"))
 }
 
 /// Recorded this many frames in a row with no step between, a layer rests

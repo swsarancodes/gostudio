@@ -1,13 +1,13 @@
 /** Headless controller + native op transport. Measures JS slices, excluding
  * AppKit layout/GPU. ms is wall time; cpuMs includes all process threads.
- * Optional PM_AGENT_VIEW / PM_AGENT_HOST select baseline. */
+ * Optional GS_AGENT_VIEW / GS_AGENT_HOST select baseline. */
 import { createElement } from "preact";
 import { createRoot } from "../../src";
 import { HostClient } from "../../src/host-api";
 import { fixture } from "./fixtures";
 import type { Publication } from "./contract";
-const { AgentView } = await import(process.env.PM_AGENT_VIEW || "./view");
-const { HostAgentModel } = await import(process.env.PM_AGENT_HOST || "./host");
+const { AgentView } = await import(process.env.GS_AGENT_VIEW || "./view");
+const { HostAgentModel } = await import(process.env.GS_AGENT_HOST || "./host");
 let publish: (p: Publication) => void = () => {};
 const p = fixture();
 p.snapshot.rows.items = Array.from({ length: 63 }, (_, i) => ({

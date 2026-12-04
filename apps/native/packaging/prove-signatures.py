@@ -35,7 +35,7 @@ def require(app, requirement):
     return run(["codesign", "--verify", "--deep", "--strict", "--all-architectures", "-R", "=" + requirement.removeprefix("="), app], accepts_failure=True).returncode == 0
 
 def synthetic(root):
-    spec = importlib.util.spec_from_file_location("pm_package", HERE / "package.py")
+    spec = importlib.util.spec_from_file_location("gs_package", HERE / "package.py")
     package = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(package)
     source = root / "synthetic.c"
@@ -44,31 +44,31 @@ def synthetic(root):
     run(["xcrun", "clang", "-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=14.0", source, "-o", binary])
     apps = []
     checks = {}
-    for name, identifier, version in [("old", "com.powermove.signature-proof", "1.0.0"), ("new", "com.powermove.signature-proof", "2.0.0"), ("wrong", "com.powermove.signature-proof.wrong", "2.0.0")]:
+    for name, identifier, version in [("old", "io.goml.gostudio.signature-proof", "1.0.0"), ("new", "io.goml.gostudio.signature-proof", "2.0.0"), ("wrong", "io.goml.gostudio.signature-proof.wrong", "2.0.0")]:
         app = root / (name + ".app")
         contents = app / "Contents"
         (contents / "MacOS").mkdir(parents=True)
         (contents / "Helpers").mkdir()
         resources = contents / "Resources"
         resources.mkdir()
-        shutil.copy2(binary, contents / "MacOS/Powermove")
-        shutil.copy2(binary, contents / "MacOS/pm-store-helper")
+        shutil.copy2(binary, contents / "MacOS/goStudio")
+        shutil.copy2(binary, contents / "MacOS/gs-store-helper")
         shutil.copy2(binary, contents / "Helpers/proof-helper")
-        (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": identifier, "CFBundleExecutable": "Powermove", "CFBundlePackageType": "APPL", "CFBundleVersion": version, "CFBundleShortVersionString": version, "LSMinimumSystemVersion": "14.0"}))
+        (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": identifier, "CFBundleExecutable": "goStudio", "CFBundlePackageType": "APPL", "CFBundleVersion": version, "CFBundleShortVersionString": version, "LSMinimumSystemVersion": "14.0"}))
         catalog = package.NATIVE / "bundle/Assets.xcassets"
         run(["xcrun", "actool", "--compile", resources, "--platform", "macosx", "--minimum-deployment-target", "14.0", "--accent-color", "AccentColor", "--output-partial-info-plist", resources / "asset-info.plist", catalog])
         package.sign(app, adhoc_proof=True)
         checks[name + "_nested_signature"] = require(app, 'identifier "' + identifier + '"')
         apps.append(app)
-    requirement = 'identifier "com.powermove.signature-proof"'
+    requirement = 'identifier "io.goml.gostudio.signature-proof"'
     checks["same_requirement_new_version"] = require(apps[1], requirement)
     checks["wrong_requirement_rejected"] = not require(apps[2], requirement)
     # Every slice must be present, signed and sealed. Never execute either slice.
-    checks["both_architectures"] = all(set(run(["lipo", "-archs", app / "Contents/MacOS/Powermove"]).stdout.decode().split()) == {"arm64", "x86_64"} for app in apps)
+    checks["both_architectures"] = all(set(run(["lipo", "-archs", app / "Contents/MacOS/goStudio"]).stdout.decode().split()) == {"arm64", "x86_64"} for app in apps)
     entitlement_data = run(["codesign", "-d", "--entitlements", ":-", apps[1]]).stdout
     entitlements = plistlib.loads(entitlement_data)
     checks["only_reviewed_jit_entitlement"] = entitlements == {"com.apple.security.cs.allow-jit": True}
-    store_helper_entitlements = plistlib.loads(run(["codesign", "-d", "--entitlements", ":-", apps[1] / "Contents/MacOS/pm-store-helper"]).stdout)
+    store_helper_entitlements = plistlib.loads(run(["codesign", "-d", "--entitlements", ":-", apps[1] / "Contents/MacOS/gs-store-helper"]).stdout)
     checks["store_helper_only_reviewed_jit_entitlement"] = store_helper_entitlements == {"com.apple.security.cs.allow-jit": True}
     proof_helper_entitlements = run(["codesign", "-d", "--entitlements", ":-", apps[1] / "Contents/Helpers/proof-helper"]).stdout
     checks["other_helper_no_entitlements"] = b"<?xml" not in proof_helper_entitlements

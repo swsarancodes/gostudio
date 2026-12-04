@@ -30,7 +30,7 @@ fn setup_project(edit: impl FnOnce(&mut Value)) -> (KernelActor, data::Backend) 
     select_layer(&kernel, "a");
     let mut backend = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "effect-contract".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -43,10 +43,10 @@ fn setup_project(edit: impl FnOnce(&mut Value)) -> (KernelActor, data::Backend) 
     (actor, backend)
 }
 /// Registers the shipped definition of main effect `id`.
-fn register_effect(kernel: &pm_kernel::KernelHandle, id: &str) {
+fn register_effect(kernel: &gs_kernel::KernelHandle, id: &str) {
     let catalog: Value = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../../engine/crates/pm-fx-defs/src/main-effects.json"
+        "/../../../../engine/crates/gs-fx-defs/src/main-effects.json"
     )))
     .unwrap();
     let definition = catalog["effects"]
@@ -56,11 +56,11 @@ fn register_effect(kernel: &pm_kernel::KernelHandle, id: &str) {
         .find(|d| d["id"] == id)
         .unwrap();
     kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
-            ops: vec![pm_kernel::state::StateOp::Register {
+            ops: vec![gs_kernel::state::StateOp::Register {
                 registry: "effects".into(),
-                entry: pm_kernel::state::Registration {
+                entry: gs_kernel::state::Registration {
                     project: None,
                     token: format!("test-effect-{id}"),
                     owner: Caller::native().writer,
@@ -74,12 +74,12 @@ fn register_effect(kernel: &pm_kernel::KernelHandle, id: &str) {
         .unwrap();
 }
 /// Layer `a`'s first effect of definition `kind`.
-fn effect_of(kernel: &pm_kernel::KernelHandle, kind: &str) -> Value {
+fn effect_of(kernel: &gs_kernel::KernelHandle, kind: &str) -> Value {
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
     let fx = data::wire(
-        &pm_kernel::model::layer_at(root, &loc)
+        &gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -92,12 +92,12 @@ fn effect_of(kernel: &pm_kernel::KernelHandle, kind: &str) -> Value {
         .unwrap()
         .clone()
 }
-fn effect(kernel: &pm_kernel::KernelHandle) -> Value {
+fn effect(kernel: &gs_kernel::KernelHandle) -> Value {
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
     data::wire(
-        &pm_kernel::model::layer_at(root, &loc)
+        &gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -132,16 +132,16 @@ fn e07_application_add_ramp_resolves_source_dimensions_and_keeps_defaults_on_und
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
         .unwrap();
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
     assert!(
-        pm_kernel::model::layer_at(root, &loc)
+        gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -153,7 +153,7 @@ fn e07_application_add_ramp_resolves_source_dimensions_and_keeps_defaults_on_und
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Redo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Redo),
         )
         .wait()
         .unwrap()
@@ -212,7 +212,7 @@ fn e07_e05_application_declared_color_swaps_are_real_actions_and_undo_atomically
         kernel
             .call(
                 "synthetic",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
             )
             .wait()
             .unwrap()
@@ -225,7 +225,7 @@ fn e07_e05_application_declared_color_swaps_are_real_actions_and_undo_atomically
         kernel
             .call(
                 "synthetic",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Redo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Redo),
             )
             .wait()
             .unwrap()
@@ -236,7 +236,7 @@ fn e07_e05_application_declared_color_swaps_are_real_actions_and_undo_atomically
 
 #[test]
 fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
-    use pm_panel_inspector::{Binding, PropertyAction, PropertyId};
+    use gs_panel_inspector::{Binding, PropertyAction, PropertyId};
     let (actor, mut backend) = setup();
     let kernel = actor.handle();
     let request = backend
@@ -265,7 +265,7 @@ fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
             .set(
                 Caller::native(),
                 Binding::Property(property.clone()),
-                pm_model::Value::Number(value),
+                gs_model::Value::Number(value),
                 time,
             )
             .unwrap();
@@ -296,7 +296,7 @@ fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
             .get("layer-effects")
             .unwrap()
             .eval(format!(
-                "__pmBuiltin.command('panel.effect-controls',{args})"
+                "__gsBuiltin.command('panel.effect-controls',{args})"
             ))
             .unwrap(),
     );
@@ -316,7 +316,7 @@ fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -329,7 +329,7 @@ fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Redo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Redo),
         )
         .wait()
         .unwrap()
@@ -341,7 +341,7 @@ fn e07_application_reset_at_playhead_keeps_animation_and_is_one_undo_step() {
 fn e07_application_saved_ramp_v1_keeps_legacy_controls_and_reset_defaults() {
     let catalog: Value = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../../engine/crates/pm-fx-defs/src/main-effects.json"
+        "/../../../../engine/crates/gs-fx-defs/src/main-effects.json"
     )))
     .unwrap();
     let current = catalog["effects"]
@@ -395,7 +395,7 @@ fn e07_application_saved_ramp_v1_keeps_legacy_controls_and_reset_defaults() {
                 .get("layer-effects")
                 .unwrap()
                 .eval(format!(
-                    "__pmBuiltin.command('panel.effect-controls',{args})"
+                    "__gsBuiltin.command('panel.effect-controls',{args})"
                 ))
                 .unwrap(),
         );
@@ -429,7 +429,7 @@ fn e07_application_saved_ramp_v1_keeps_legacy_controls_and_reset_defaults() {
                 .get("layer-effects")
                 .unwrap()
                 .eval(format!(
-                    "__pmBuiltin.command('panel.effect-controls',{args})"
+                    "__gsBuiltin.command('panel.effect-controls',{args})"
                 ))
                 .unwrap(),
         );
@@ -452,7 +452,7 @@ fn e07_application_saved_ramp_v1_keeps_legacy_controls_and_reset_defaults() {
         kernel
             .call(
                 "synthetic",
-                Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
             )
             .wait()
             .unwrap()
@@ -463,7 +463,7 @@ fn e07_application_saved_ramp_v1_keeps_legacy_controls_and_reset_defaults() {
 
 fn await_effect(
     panels: &mut Builtins,
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     ready: impl Fn(&Value) -> bool,
 ) -> Value {
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -484,26 +484,26 @@ fn await_effect(
     }
 }
 fn rendered_project(
-    kernel: &pm_kernel::KernelHandle,
-    renderer: &mut pm_render::Renderer,
+    kernel: &gs_kernel::KernelHandle,
+    renderer: &mut gs_render::Renderer,
 ) -> Vec<f32> {
     let published = kernel.published("synthetic").unwrap();
     let document = &published.snapshot.document;
     let _turn = install_main_effects(renderer, document);
-    let mut request = pm_render::RenderRequest::sized(
-        pm_protocol::common::Size::new(160, 90),
-        pm_protocol::color::Precision::Float16,
+    let mut request = gs_render::RenderRequest::sized(
+        gs_protocol::common::Size::new(160, 90),
+        gs_protocol::color::Precision::Float16,
     );
     request.export = true;
-    request.output_kind = pm_render::OutputKind::Final;
-    let frame = pm_export::render::render_frame(
+    request.output_kind = gs_render::OutputKind::Final;
+    let frame = gs_export::render::render_frame(
         renderer,
         document,
         "synthetic-root",
-        pm_protocol::common::Ticks::ZERO,
+        gs_protocol::common::Ticks::ZERO,
         &request,
-        &pm_export::render::MediaPaths::default(),
-        &pm_export::render::Unrestricted,
+        &gs_export::render::MediaPaths::default(),
+        &gs_export::render::Unrestricted,
         1,
         &std::sync::atomic::AtomicBool::new(false),
     )
@@ -523,7 +523,7 @@ fn e07_application_ramp_swap_and_undo_render_the_published_project_offscreen() {
         .unwrap();
     kernel.call("synthetic", request).wait().unwrap().unwrap();
     let before = effect(&kernel);
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let original = rendered_project(&kernel, &mut renderer);
     let center = (20 * 160 + 40) * 4;
     for channel in 0..3 {
@@ -564,7 +564,7 @@ fn e07_application_ramp_swap_and_undo_render_the_published_project_offscreen() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -578,7 +578,7 @@ fn e07_application_ramp_swap_and_undo_render_the_published_project_offscreen() {
 
 #[test]
 fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_and_revision() {
-    use pm_panel_inspector::{Binding, PropertyId};
+    use gs_panel_inspector::{Binding, PropertyId};
     for action in ["reset", "action", "add", "parameter"] {
         let (actor, mut backend) = setup();
         let kernel = actor.handle();
@@ -599,7 +599,7 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
             .set(
                 Caller::native(),
                 Binding::Property(property.clone()),
-                pm_model::Value::Number(10.),
+                gs_model::Value::Number(10.),
                 0.,
             )
             .unwrap();
@@ -610,12 +610,12 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
             "action" => json!({"type":"action","id":id,"index":0}),
             "add" => json!({"type":"add","definition":"gradient"}),
             _ => {
-                json!({"type":"parameter","id":pm_model::json::to_canonical_string(&property.value()),"action":"diamond"})
+                json!({"type":"parameter","id":gs_model::json::to_canonical_string(&property.value()),"action":"diamond"})
             }
         };
         let args = json!({"documentId":projection["documentId"],"revision":projection["revision"],"layer":"a","intent":intent});
         let mut panel =
-            pm_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..200);
+            gs_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..200);
         let mut plan = panel
             .plan(
                 backend.model.as_mut().unwrap(),
@@ -637,12 +637,12 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
             let current_revision = kernel.published("synthetic").unwrap().revision();
             let request = Request::new(
                 Caller::native(),
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Replacement revision".into()),
                     expected_revision: Some(current_revision),
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Comp(
-                        pm_kernel::CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Comp(
+                        gs_kernel::CompCommand::Set {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some(format!("Replacement {current_revision}")),
                                 ..Default::default()
                             }),
@@ -671,7 +671,7 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
         current.expected_document = Some(replacement.snapshot.doc_id);
         let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
         assert!(
-            matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "stale {action} request must be refused by the actor: {:?}",
             ack.reply
         );
@@ -684,7 +684,7 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
         );
         let ack = kernel.call("synthetic", current).wait().unwrap().unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "the same {action} operation with current document authority must remain available: {:?}",
             ack.reply
         );
@@ -704,7 +704,7 @@ fn e04_effect_control_requests_cannot_edit_a_reopened_document_with_reused_ids_a
 /// Add and Reset take main's next sizes (layer, then composition) and work.
 #[test]
 fn ramp_on_a_text_layer_adds_and_resets_without_font_bounds() {
-    use pm_panel_inspector::{Binding, PropertyId};
+    use gs_panel_inspector::{Binding, PropertyId};
     let (actor, mut backend) = setup_project(|value| {
         value["layers"][0]["type"] = json!("text");
         value["layers"][0]["d"] = json!({"text":"Ramp","size":24,"color":"#FFFFFF"});
@@ -730,7 +730,7 @@ fn ramp_on_a_text_layer_adds_and_resets_without_font_bounds() {
         .set(
             Caller::native(),
             Binding::Property(PropertyId::new("a", format!("{id}.startX"))),
-            pm_model::Value::Number(10.),
+            gs_model::Value::Number(10.),
             0.,
         )
         .unwrap();
@@ -738,7 +738,7 @@ fn ramp_on_a_text_layer_adds_and_resets_without_font_bounds() {
     assert_eq!(effect(&kernel)["p"]["startX"]["v"], 10.);
     let projection = backend.projection().unwrap();
     let args = json!({"documentId":projection["documentId"],"revision":projection["revision"],"layer":"a","intent":{"type":"reset","id":id}});
-    let mut panel = pm_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..200);
+    let mut panel = gs_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..200);
     let plan = panel
         .plan(
             backend.model.as_mut().unwrap(),
@@ -860,7 +860,7 @@ fn effect_controls_and_the_inspector_service_share_one_app_clipboard() {
             .get("layer-effects")
             .unwrap()
             .eval(format!(
-                "__pmBuiltin.command('panel.effect-controls',{args})"
+                "__gsBuiltin.command('panel.effect-controls',{args})"
             ))
             .unwrap(),
     );
@@ -871,11 +871,11 @@ fn effect_controls_and_the_inspector_service_share_one_app_clipboard() {
     select("other", &["b", "m"]);
     assert_eq!(desk.run("paste").unwrap(), json!({"pasted": 1}));
     let p = kernel.published("other").unwrap();
-    let fx = |p: &pm_kernel::Published, id: &str| {
+    let fx = |p: &gs_kernel::Published, id: &str| {
         let root = p.snapshot.root().unwrap();
-        let loc = pm_kernel::model::find_layer(root, id).unwrap();
+        let loc = gs_kernel::model::find_layer(root, id).unwrap();
         data::wire(
-            &pm_kernel::model::layer_at(root, &loc)
+            &gs_kernel::model::layer_at(root, &loc)
                 .unwrap()
                 .get("fx")
                 .unwrap()
@@ -984,7 +984,7 @@ fn effect_controls_folds_a_grades_wheels_and_curve_points_into_summary_rows() {
     // The Color panel draws the instruments: every row reaches it.
     let mut color = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "color-check".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -1013,7 +1013,7 @@ fn parity_duplicate_effect_is_one_undo_step() {
     kernel.call("synthetic", request).wait().unwrap().unwrap();
     backend.sync().unwrap();
     let model = backend.model.as_mut().unwrap();
-    let mut panel = pm_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..100);
+    let mut panel = gs_panel_inspector::v4_effects::EffectsPanel::new(Default::default(), 0..100);
     let projection = panel.project(model, 0.).unwrap();
     let before = effect(&kernel);
     let args = data::model(&json!({"documentId":projection.get("documentId").unwrap().as_f64().unwrap(),"revision":projection.get("revision").unwrap().as_f64().unwrap(),"layer":"a","intent":{"type":"duplicate","id":before["id"]}})).unwrap();
@@ -1025,9 +1025,9 @@ fn parity_duplicate_effect_is_one_undo_step() {
         .unwrap();
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
     let effects = data::wire(
-        &pm_kernel::model::layer_at(root, &loc)
+        &gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -1042,7 +1042,7 @@ fn parity_duplicate_effect_is_one_undo_step() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+                gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
             ),
         )
         .wait()
@@ -1051,9 +1051,9 @@ fn parity_duplicate_effect_is_one_undo_step() {
     assert_eq!(effect(&kernel), before);
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
     assert_eq!(
-        pm_kernel::model::layer_at(root, &loc)
+        gs_kernel::model::layer_at(root, &loc)
             .unwrap()
             .get("fx")
             .unwrap()
@@ -1092,11 +1092,11 @@ fn effect_controls_lays_out_points_the_gradient_bar_and_more_as_v1() {
     let request = model
         .set(
             Caller::native(),
-            pm_panel_inspector::Binding::Property(pm_panel_inspector::PropertyId::new(
+            gs_panel_inspector::Binding::Property(gs_panel_inspector::PropertyId::new(
                 "a",
                 format!("{}.threshold", glow["id"].as_str().unwrap()),
             )),
-            pm_model::Value::Number(0.9),
+            gs_model::Value::Number(0.9),
             0.,
         )
         .unwrap();
@@ -1179,7 +1179,7 @@ fn effect_controls_lays_out_points_the_gradient_bar_and_more_as_v1() {
                 .get("layer-effects")
                 .unwrap()
                 .eval(format!(
-                    "__pmBuiltin.command('panel.effect-controls',{args})"
+                    "__gsBuiltin.command('panel.effect-controls',{args})"
                 ))
                 .unwrap(),
         );
@@ -1201,8 +1201,8 @@ fn effect_controls_lays_out_points_the_gradient_bar_and_more_as_v1() {
 /// acknowledged projection, so a bare reply left Effect Controls unchanged.
 #[test]
 fn a_ui_only_effect_controls_intent_is_answered_with_its_projection() {
-    use pm_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest};
-    use pm_surface::host_data::KernelData;
+    use gs_surface::host_api::{HOST_API_VERSION, HostOperation, HostRequest};
+    use gs_surface::host_data::KernelData;
     let (actor, mut backend) = setup();
     let kernel = actor.handle();
     let request = backend
@@ -1252,8 +1252,8 @@ fn a_ui_only_effect_controls_intent_is_answered_with_its_projection() {
 
 #[test]
 fn words_effect_browser_adds_to_selected_layers_in_one_named_undo_step() {
-    use pm_surface::host_api::{EditCommand, HOST_API_VERSION, HostOperation, HostRequest};
-    use pm_surface::host_data::KernelData;
+    use gs_surface::host_api::{EditCommand, HOST_API_VERSION, HostOperation, HostRequest};
+    use gs_surface::host_data::KernelData;
     let (actor, backend) = setup_project(|project| {
         let mut other = project["layers"][0].clone();
         other["id"] = json!("b");
@@ -1265,7 +1265,7 @@ fn words_effect_browser_adds_to_selected_layers_in_one_named_undo_step() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: vec!["a".into(), "b".into()],
                     add: false,
                 },
@@ -1314,8 +1314,8 @@ fn words_effect_browser_adds_to_selected_layers_in_one_named_undo_step() {
     assert_eq!(after.history.undo_label.as_deref(), Some("Add Gradient"));
     let root = after.snapshot.root().unwrap();
     for id in ["a", "b"] {
-        let layer = pm_kernel::model::find_layer(root, id).unwrap();
-        let fx = pm_kernel::model::layer_at(root, &layer).unwrap().get("fx").unwrap().to_value();
+        let layer = gs_kernel::model::find_layer(root, id).unwrap();
+        let fx = gs_kernel::model::layer_at(root, &layer).unwrap().get("fx").unwrap().to_value();
         assert_eq!(data::wire(&fx)[0]["type"], "gradient", "effect on {id}");
     }
 }

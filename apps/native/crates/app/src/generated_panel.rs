@@ -17,9 +17,9 @@ pub(crate) mod panel_build;
 use crate::session::Controller;
 use gpui::{prelude::*, *};
 use objc2_app_kit::NSAccessibility;
-use pm_kernel::{Call, Caller, HistoryCall, Request, WriteBody};
-use pm_shell::native_control::{ControlSpec, Kind, NativeControl};
-use pm_shell::workspace::{self, Write};
+use gs_kernel::{Call, Caller, HistoryCall, Request, WriteBody};
+use gs_shell::native_control::{ControlSpec, Kind, NativeControl};
+use gs_shell::workspace::{self, Write};
 use serde_json::{Value, json};
 
 /// The section `id` of the window's workspace, and that record.
@@ -47,7 +47,7 @@ fn section(v: &Controller, id: &str) -> Option<(Value, usize, Value)> {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
     window: &Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -64,18 +64,18 @@ pub fn panel(
 /// parsed) every time; the workspace rarely changes, so each is converted
 /// at most once and an unchanged one not at all.
 #[derive(Default)]
-pub(crate) struct WorkspaceJson(Option<(pm_model::Value, Value)>);
+pub(crate) struct WorkspaceJson(Option<(gs_model::Value, Value)>);
 impl WorkspaceJson {
-    fn convert(workspace: &pm_model::Value) -> Value {
-        serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(workspace))
+    fn convert(workspace: &gs_model::Value) -> Value {
+        serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(workspace))
             .unwrap_or_default()
     }
     /// Exactly `publication(builds, json(before), json(after))`.
     pub(crate) fn follow(
         &mut self,
         builds: &mut std::collections::HashMap<String, panel_build::State>,
-        before: &pm_model::Value,
-        after: &pm_model::Value,
+        before: &gs_model::Value,
+        after: &gs_model::Value,
     ) {
         let old = match self.0.take() {
             Some((source, json)) if source == *before => json,
@@ -141,11 +141,11 @@ mod build_repaint_tests {
 mod workspace_json_tests {
     use super::{WorkspaceJson, panel_build, publication};
     use std::collections::HashMap;
-    fn json(v: &pm_model::Value) -> serde_json::Value {
-        serde_json::from_str(&pm_model::json::to_canonical_string(v)).unwrap_or_default()
+    fn json(v: &gs_model::Value) -> serde_json::Value {
+        serde_json::from_str(&gs_model::json::to_canonical_string(v)).unwrap_or_default()
     }
-    fn workspace(controls: &str) -> pm_model::Value {
-        pm_model::json::parse(&format!(
+    fn workspace(controls: &str) -> gs_model::Value {
+        gs_model::json::parse(&format!(
             r#"{{"custom":[{{"id":"a","controls":[{controls}]}},{{"id":"b","building":true,"controls":[]}}]}}"#
         ))
         .unwrap()
@@ -259,7 +259,7 @@ fn build_repaint(
     Some(match state.stage {
         Stage::Ink
             if now.saturating_duration_since(state.changed).as_secs_f32()
-                < pm_design::dots::REFINE_SECONDS =>
+                < gs_design::dots::REFINE_SECONDS =>
         {
             BuildRepaint::Reveal
         }
@@ -283,7 +283,7 @@ fn reduced_build_deadline(
         Stage::Sketch if !state.explicit => 0.65,
         Stage::Ink if elapsed < 0.28 => 0.28, // Reduced-motion control opacity finishes.
         Stage::Ink if elapsed < 0.82 => 0.82,
-        Stage::Ready => pm_design::dots::RESOLVE_SECONDS,
+        Stage::Ready => gs_design::dots::RESOLVE_SECONDS,
         Stage::Wake | Stage::Sketch | Stage::Ink
             if (state.explicit || state.stage == Stage::Ink)
                 && !state.complete
@@ -299,8 +299,8 @@ fn reduced_build_deadline(
 /// The GPU aurora owns its display-frame requests while the slot is waiting.
 pub(crate) struct BuildAuroraView {
     state: panel_build::State,
-    rect: pm_shell::layout::Rect,
-    tokens: pm_design::Tokens,
+    rect: gs_shell::layout::Rect,
+    tokens: gs_design::Tokens,
     playing: bool,
     parent: gpui::WeakEntity<Controller>,
     reduced_wakeup: Option<(std::time::Instant, Task<()>)>,
@@ -364,8 +364,8 @@ fn build_surface(
     v: &mut Controller,
     id: &str,
     state: panel_build::State,
-    rect: pm_shell::layout::Rect,
-    t: &pm_design::Tokens,
+    rect: gs_shell::layout::Rect,
+    t: &gs_design::Tokens,
     playing: bool,
     window: &Window,
     cx: &mut Context<Controller>,
@@ -406,8 +406,8 @@ fn build_surface(
 /// Fixed event-relative times let headless captures exercise the live painter.
 fn build_frame(
     state: &panel_build::State,
-    rect: pm_shell::layout::Rect,
-    t: &pm_design::Tokens,
+    rect: gs_shell::layout::Rect,
+    t: &gs_design::Tokens,
     playing: bool,
     age: f32,
     elapsed: f32,
@@ -415,7 +415,7 @@ fn build_frame(
     let reduced = t.accessibility.reduce_motion;
     let height = (rect.h - t.metrics.header).max(0.);
     let fade = match state.stage {
-        panel_build::Stage::Ready => 1. - pm_design::dots::resolve(elapsed),
+        panel_build::Stage::Ready => 1. - gs_design::dots::resolve(elapsed),
         panel_build::Stage::Erase => 1. - panel_build::fade(elapsed, 0.24),
         _ => panel_build::fade(age, 0.24),
     };
@@ -439,7 +439,7 @@ fn build_frame(
             age,
             opening,
             fade: alpha,
-            palette: pm_design::dots::aurora_palette(t.colors.accent, t.colors.text, t.colors.muted),
+            palette: gs_design::dots::aurora_palette(t.colors.accent, t.colors.text, t.colors.muted),
         }])
         .into_any_element()
 }
@@ -448,12 +448,12 @@ const BUILD_ROW: f32 = 32.;
 const BUILD_HEADER: f32 = 42.;
 const BUILD_INSET: f32 = 16.;
 
-fn slot_surface(t: &pm_design::Tokens, build: Option<&panel_build::State>) -> u32 {
+fn slot_surface(t: &gs_design::Tokens, build: Option<&panel_build::State>) -> u32 {
     let _ = build;
     t.colors.panel
 }
 
-fn ground(t: &pm_design::Tokens, _build: Option<&panel_build::State>) -> Div {
+fn ground(t: &gs_design::Tokens, _build: Option<&panel_build::State>) -> Div {
     div()
         .absolute()
         .inset_0()
@@ -461,7 +461,7 @@ fn ground(t: &pm_design::Tokens, _build: Option<&panel_build::State>) -> Div {
         .bg(rgb(t.colors.panel))
 }
 
-fn panel_title(def: &Value, t: &pm_design::Tokens) -> Div {
+fn panel_title(def: &Value, t: &gs_design::Tokens) -> Div {
     div()
         .h(px(BUILD_HEADER))
         .flex_none()
@@ -476,7 +476,7 @@ fn panel_title(def: &Value, t: &pm_design::Tokens) -> Div {
 
 /// The actual generated slider's label, track, value fill and numeric text.
 /// Sharing this element prevents capture-only stand-ins from drifting from UI.
-fn slider_control(control: &Value, current: &Value, t: &pm_design::Tokens) -> Div {
+fn slider_control(control: &Value, current: &Value, t: &gs_design::Tokens) -> Div {
     let fraction = control_fraction(control, current);
     let text = format!(
         "{}{}",
@@ -513,7 +513,7 @@ fn slider_control(control: &Value, current: &Value, t: &pm_design::Tokens) -> Di
                         .w(relative(0.44))
                         .h(px(2.))
                         .rounded(px(1.))
-                        .bg(pm_shell::kit::ink(t.colors.text, 0.14))
+                        .bg(gs_shell::kit::ink(t.colors.text, 0.14))
                         .child(
                             div()
                                 .h_full()
@@ -538,8 +538,8 @@ fn slider_control(control: &Value, current: &Value, t: &pm_design::Tokens) -> Di
                             div()
                                 .flex_none()
                                 .whitespace_nowrap()
-                                .font_family(pm_design::TEXT_FONT)
-                                .font_features(pm_shell::kit::tabular())
+                                .font_family(gs_design::TEXT_FONT)
+                                .font_features(gs_shell::kit::tabular())
                                 .letter_spacing(px(0.))
                                 .child(text),
                         ),
@@ -585,7 +585,7 @@ pub(crate) fn control_opacity(
 pub(crate) fn dot_filter(
     build: Option<&panel_build::State>,
     index: Option<usize>,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
 ) -> Vec<Filter> {
     let Some(build) = build else {
         return vec![];
@@ -598,7 +598,7 @@ pub(crate) fn dot_filter(
         .or(Some(0))
         .and_then(|i| build.committed.get(&i))
         .map_or(0.6, |at| {
-            pm_design::dots::detail(now.saturating_duration_since(*at).as_secs_f32())
+            gs_design::dots::detail(now.saturating_duration_since(*at).as_secs_f32())
         });
     vec![Filter::DotMatrix {
         detail,
@@ -642,18 +642,18 @@ fn bind(control: &Value) -> Bind {
     }
 }
 
-fn json_of(node: Option<&pm_model::doc::Node>) -> Value {
+fn json_of(node: Option<&gs_model::doc::Node>) -> Value {
     node.map(|n| {
-        serde_json::from_str(&pm_model::json::to_canonical_string(&n.to_value()))
+        serde_json::from_str(&gs_model::json::to_canonical_string(&n.to_value()))
             .unwrap_or_default()
     })
     .unwrap_or_default()
 }
 /// The open composition's node (`comps/<compId>`, else the root).
-fn root(v: &Controller) -> Option<&pm_model::doc::Node> {
+fn root(v: &Controller) -> Option<&gs_model::doc::Node> {
     root_of(v.published.as_ref()?)
 }
-fn root_of(p: &pm_kernel::Published) -> Option<&pm_model::doc::Node> {
+fn root_of(p: &gs_kernel::Published) -> Option<&gs_model::doc::Node> {
     let root = p.snapshot.root()?;
     let comp = root.get("compId").map(|n| json_of(Some(n)));
     comp.as_ref()
@@ -690,7 +690,7 @@ fn layer(v: &Controller, target: &str) -> Option<(String, Value)> {
 /// `$selection` is the first selected layer, any other target an id, else
 /// a name.
 fn find_layer(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     target: &str,
     bound: Option<&str>,
 ) -> Option<(String, Value)> {
@@ -829,16 +829,16 @@ fn layer_command(
     path: &str,
     next: &Value,
     time: f64,
-) -> Result<Option<pm_kernel::Command>, &'static str> {
-    use pm_kernel::commands::{layers::LayerPatch, properties::SetProperty};
-    let model = |v: &Value| pm_model::json::parse(&v.to_string()).ok();
+) -> Result<Option<gs_kernel::Command>, &'static str> {
+    use gs_kernel::commands::{layers::LayerPatch, properties::SetProperty};
+    let model = |v: &Value| gs_model::json::parse(&v.to_string()).ok();
     if let Some(key) = path.strip_prefix("content.") {
-        let mut patch = pm_model::Map::new();
+        let mut patch = gs_model::Map::new();
         if let Some(v) = model(next) {
             patch.insert(key, v);
         }
         return Ok(Some(
-            pm_kernel::ContentCommand::Set {
+            gs_kernel::ContentCommand::Set {
                 layer_id: id,
                 patch,
                 time,
@@ -858,7 +858,7 @@ fn layer_command(
             _ => return Err("This control’s property isn’t available."),
         }
         return Ok(Some(
-            pm_kernel::LayerCommand::Set {
+            gs_kernel::LayerCommand::Set {
                 layer_id: id,
                 patch,
             }
@@ -872,7 +872,7 @@ fn layer_command(
             let value = model(next)?;
             let mut set = SetProperty::new(id, channel, value, time);
             set.preserve_hand_edits = false;
-            Some(pm_kernel::PropertyCommand::Set(set).into())
+            Some(gs_kernel::PropertyCommand::Set(set).into())
         }))
 }
 /// A `stateKey` edit: local tool state in the workspace record (v1's
@@ -934,18 +934,18 @@ impl Controller {
             return;
         };
         let label = control["label"].as_str().unwrap_or("Control").to_owned();
-        let next = match pm_services::surface_backing::generated::edit_value(&control, next) {
+        let next = match gs_services::surface_backing::generated::edit_value(&control, next) {
             Ok(n) => n,
             Err(e) => return self.note(e.diagnostic().to_string(), cx),
         };
-        let model = |v: &Value| pm_model::json::parse(&v.to_string()).ok();
+        let model = |v: &Value| gs_model::json::parse(&v.to_string()).ok();
         let time = self.time();
-        use pm_kernel::commands::comps::CompPatch;
-        let command: Option<pm_kernel::Command> = match bind(&control) {
+        use gs_kernel::commands::comps::CompPatch;
+        let command: Option<gs_kernel::Command> = match bind(&control) {
             Bind::Fill(key) => {
                 let f = set_fill(fill(self), &key, next);
                 model(&f).map(|fill| {
-                    pm_kernel::CompCommand::Set {
+                    gs_kernel::CompCommand::Set {
                         patch: Box::new(CompPatch {
                             background_fill: Some(fill),
                             ..Default::default()
@@ -968,7 +968,7 @@ impl Controller {
                     _ => return self.note("This control’s property isn’t available.".into(), cx),
                 }
                 Some(
-                    pm_kernel::CompCommand::Set {
+                    gs_kernel::CompCommand::Set {
                         patch: Box::new(patch),
                     }
                     .into(),
@@ -1007,7 +1007,7 @@ impl Controller {
             .call(&session.project, Request::new(Caller::native(), call));
         cx.spawn(async move |this, cx| {
             if let Some(Ok(ack)) = pending.await
-                && let pm_kernel::Reply::Throw(e) = ack.reply
+                && let gs_kernel::Reply::Throw(e) = ack.reply
             {
                 let _ = this.update(cx, |v, cx| v.note(e.to_string(), cx));
             }
@@ -1021,7 +1021,7 @@ impl Controller {
             return;
         };
         let control = &def["controls"][index];
-        use pm_services::surface_backing::generated::{ButtonEffect, button_effect};
+        use gs_services::surface_backing::generated::{ButtonEffect, button_effect};
         match button_effect(control, &def["state"]) {
             Ok(ButtonEffect::Undo) => self.call(Call::History(HistoryCall::Undo), cx),
             Ok(ButtonEffect::Reset) => {
@@ -1035,7 +1035,7 @@ impl Controller {
             }
             Ok(ButtonEffect::Command(cmd)) => self.host.borrow().send_command(&cmd, vec![]),
             Ok(ButtonEffect::AgentPrompt(_)) => {
-                self.note("Ask the Powermove agent to change this section".into(), cx)
+                self.note("Ask the goStudio agent to change this section".into(), cx)
             }
             Ok(ButtonEffect::None) => {}
             Ok(ButtonEffect::Tool { .. } | ButtonEffect::Commands(_)) | Err(_) => {
@@ -1179,11 +1179,11 @@ fn render(
     v: &mut Controller,
     id: &str,
     def: &Value,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
     window: &Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
-    use pm_shell::kit::ink;
+    use gs_shell::kit::ink;
     let t = v.host.borrow().tokens.clone();
     let (c, m, ty, tr) = (&t.colors, &t.metrics, &t.typography, &t.translucency);
     let build = v.panel_builds.get(id).cloned();
@@ -1196,7 +1196,7 @@ fn render(
         });
     let Some(controls) = def["controls"].as_array() else {
         let title = def["title"].as_str().unwrap_or("Controls");
-        return pm_shell::view::empty_state(
+        return gs_shell::view::empty_state(
             &t,
             &format!("{title} Can’t Be Shown"),
             "Its definition isn’t valid.",
@@ -1324,10 +1324,10 @@ fn render(
         );
     }
     let chevron = |window: &Window| {
-        pm_shell::symbol::symbol(
+        gs_shell::symbol::symbol(
             "chevron.up.chevron.down",
             m.symbol_inline,
-            pm_shell::symbol::Weight::Semibold,
+            gs_shell::symbol::Weight::Semibold,
             c.secondary,
             window,
         )
@@ -1395,7 +1395,7 @@ fn render(
                 Err(why) => row(&label).child(
                     well(eid, label.clone(), false)
                         .child("—")
-                        .tooltip(pm_shell::view::tooltip(&t, why.to_owned())),
+                        .tooltip(gs_shell::view::tooltip(&t, why.to_owned())),
                 ),
                 Ok(current) => row(&label).child(match kind {
                     // Off and On as two segments (v1's ToggleField): the
@@ -1408,7 +1408,7 @@ fn render(
                         let options = vec![json!({"label": "Off"}), json!({"label": "On"})];
                         let switch = if let Some(s) = v.generated_switches.get(&key) {
                             Some(s.clone())
-                        } else if pm_shell::text::available(window) {
+                        } else if gs_shell::text::available(window) {
                             let tokens = t.clone();
                             let (eid, label) = (eid.to_string(), label.to_string());
                             let switch = cx.new(|cx| {
@@ -1492,7 +1492,7 @@ fn render(
                                     .iter()
                                     .enumerate()
                                     .map(|(o, (value, l))| {
-                                        pm_shell::MenuEntry::item(
+                                        gs_shell::MenuEntry::item(
                                             l.clone(),
                                             format!("generatedPick:{o}:{index}:{panel}"),
                                         )
@@ -1552,7 +1552,7 @@ fn render(
                                 .flex_1()
                                 .min_w(px(0.))
                                 .truncate()
-                                .font_features(pm_shell::kit::tabular())
+                                .font_features(gs_shell::kit::tabular())
                                 .child(format!("{text}{unit}")),
                         )
                         .on_click(cx.listener(move |v, _, _, cx| {
@@ -1561,7 +1561,7 @@ fn render(
                     }
                     _ => well(eid, label.clone(), false)
                         .child(shown(&current))
-                        .tooltip(pm_shell::view::tooltip(
+                        .tooltip(gs_shell::view::tooltip(
                             &t,
                             "This control can’t be edited here yet.",
                         )),
@@ -1614,7 +1614,7 @@ pub fn pick(v: &mut Controller, command: &str, cx: &mut Context<Controller>) -> 
 mod tests {
     // Not a glob: gpui's own `test` attribute would shadow the standard one.
     use super::{Bind, bind, find_layer, layer_command, local_write, set_fill, workspace};
-    use pm_kernel::{
+    use gs_kernel::{
         Call, Caller, HistoryCall, KernelActor, KernelConfig, KernelHandle, OpenSource, Request,
         SelectionCall, WorkspaceCall, WriteBody,
     };
@@ -1641,7 +1641,7 @@ mod tests {
     fn open() -> (KernelActor, KernelHandle) {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(&crate::v4_view_tests::project_json(2)).unwrap();
+        let project = gs_model::json::parse(&crate::v4_view_tests::project_json(2)).unwrap();
         kernel
             .open(PROJECT, OpenSource::Untitled(project))
             .wait()
@@ -1649,7 +1649,7 @@ mod tests {
             .unwrap();
         (actor, kernel)
     }
-    fn call(kernel: &KernelHandle, call: impl Into<Call>) -> pm_kernel::Reply {
+    fn call(kernel: &KernelHandle, call: impl Into<Call>) -> gs_kernel::Reply {
         kernel
             .call(PROJECT, Request::new(Caller::native(), call.into()))
             .wait()
@@ -1712,7 +1712,7 @@ mod tests {
         let (_actor, kernel) = open();
         let mut record = workspace::preset("gradient").unwrap();
         record["custom"][0]["state"] = json!({});
-        let model = |v: &Value| pm_model::json::parse(&v.to_string()).unwrap();
+        let model = |v: &Value| gs_model::json::parse(&v.to_string()).unwrap();
         let expected = kernel.published(PROJECT).unwrap().workspace.clone();
         call(
             &kernel,
@@ -1745,7 +1745,7 @@ mod tests {
         );
         let state = |k: &KernelHandle| {
             let ws = &k.published(PROJECT).unwrap().workspace;
-            serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(ws)).unwrap()
+            serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(ws)).unwrap()
                 ["custom"][0]["state"]["amount"]
                 .clone()
         };
@@ -1817,7 +1817,7 @@ mod panel_build_capture {
     use gpui::{
         AppContext, HeadlessAppContext, IntoElement, ParentElement, Render, Styled, px, size,
     };
-    use pm_design::{Accessibility, Scheme, Tokens};
+    use gs_design::{Accessibility, Scheme, Tokens};
     use serde_json::json;
     use std::sync::Arc;
 
@@ -1848,8 +1848,8 @@ mod panel_build_capture {
                 .overflow_hidden()
                 .rounded(px(self.tokens.radius.lg))
                 .child(super::ground(&self.tokens, Some(&self.state)))
-                .font_family(pm_design::TEXT_FONT);
-            let rect = pm_shell::layout::Rect {
+                .font_family(gs_design::TEXT_FONT);
+            let rect = gs_shell::layout::Rect {
                 x: 0.,
                 y: 0.,
                 w: 300.,
@@ -1908,9 +1908,9 @@ mod panel_build_capture {
     }
 
     #[test]
-    #[ignore = "writes PNGs; set PM_PANEL_CAPTURE"]
+    #[ignore = "writes PNGs; set GS_PANEL_CAPTURE"]
     fn capture_panel_build_key_frames() {
-        let dir = std::env::var("PM_PANEL_CAPTURE").expect("PM_PANEL_CAPTURE");
+        let dir = std::env::var("GS_PANEL_CAPTURE").expect("GS_PANEL_CAPTURE");
         std::fs::create_dir_all(&dir).unwrap();
         let mut cases = Vec::new();
         for scheme in [Scheme::Dark, Scheme::Light] {
@@ -1966,7 +1966,7 @@ mod panel_build_capture {
             true,
         ));
         for (name, stage, row, elapsed, scheme, reduced) in cases {
-            if std::env::var_os("PM_PANEL_CAPTURE_READY_ONLY").is_some()
+            if std::env::var_os("GS_PANEL_CAPTURE_READY_ONLY").is_some()
                 && stage != panel_build::Stage::Ready
             {
                 continue;
@@ -2092,7 +2092,7 @@ pub(crate) struct AgentBuild {
 pub(crate) fn agent_slot(
     v: &mut Controller,
     id: &str,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -2122,7 +2122,7 @@ pub(crate) fn agent_slot(
                 let resolve = state.resolve(state.now());
                 let ready = (state.stage == panel_build::Stage::Ready).then_some(resolve);
                 let captured = build.snapshot.is_some();
-                let (_, live) = pm_design::dots::snapshot_visibility(captured, ready);
+                let (_, live) = gs_design::dots::snapshot_visibility(captured, ready);
                 let revision = state.committed.values().max().map_or(0, |at| {
                     at.saturating_duration_since(state.started).as_nanos() as u64
                 });
@@ -2142,7 +2142,7 @@ pub(crate) fn agent_slot(
                         let cached = v.agent_panel_builds.get_mut(id).unwrap();
                         if cached.snapshot_key != Some(key) {
                             cached.snapshot_key = Some(key);
-                            cached.snapshot = pm_shell::native_control::snapshot_image_on_ground(
+                            cached.snapshot = gs_shell::native_control::snapshot_image_on_ground(
                                 &image,
                                 v.host.borrow().tokens.colors.panel,
                             )
@@ -2265,7 +2265,7 @@ pub(crate) fn extension_build(
     v: &mut Controller,
     id: &str,
     content: AnyElement,
-    rect: pm_shell::layout::Rect,
+    rect: gs_shell::layout::Rect,
     window: &Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
@@ -2301,11 +2301,11 @@ pub(crate) fn slot_authorized(owner: Option<&str>, caller: Option<&str>, live: b
 }
 impl AgentBuild {
     pub(crate) fn live(&self) -> bool {
-        self.owner.as_deref().is_some_and(pm_mcp::panel_lease::live)
+        self.owner.as_deref().is_some_and(gs_mcp::panel_lease::live)
             && self
                 .agent_run
                 .as_deref()
-                .is_none_or(pm_agents::launch::grants::run_live)
+                .is_none_or(gs_agents::launch::grants::run_live)
     }
 }
 impl Controller {
@@ -2372,7 +2372,7 @@ mod slot_regression_tests {
             },
         );
         assert_eq!(expired_slots(&builds), vec!["hidden"]);
-        let lease = pm_mcp::panel_lease::Lease::new();
+        let lease = gs_mcp::panel_lease::Lease::new();
         builds.get_mut("hidden").unwrap().owner = Some(lease.id().into());
         assert!(expired_slots(&builds).is_empty());
         builds.get_mut("hidden").unwrap().agent_run = Some("retired-agent-run".into());

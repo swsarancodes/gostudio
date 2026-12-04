@@ -4,8 +4,8 @@ use crate::{
     session::Controller,
 };
 use gpui::Context;
-use pm_kernel::{Caller, HistoryCall, KernelError, KernelHandle, Reply, Request, Writer};
-use pm_shell::AgentStatus;
+use gs_kernel::{Caller, HistoryCall, KernelError, KernelHandle, Reply, Request, Writer};
+use gs_shell::AgentStatus;
 
 #[derive(Debug, PartialEq)]
 enum UndoResult {
@@ -228,7 +228,7 @@ impl Controller {
 }
 
 use gpui::{WindowKind, prelude::*, *};
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_shell::text::{TextEvent, TextField, TextKind};
 
 const STEER_WIDTH: f32 = 360.;
 const STEER_PAD_X: f32 = 10.;
@@ -266,7 +266,7 @@ fn steer_window_height(field_height: f32, max_height: f32) -> f32 {
 struct Steer {
     field: Entity<TextField>,
     focus: FocusHandle,
-    motion: pm_shell::motion::Motion<u64>,
+    motion: gs_shell::motion::Motion<u64>,
     _events: Subscription,
     _observe_field: Subscription,
     _activation: Subscription,
@@ -274,7 +274,7 @@ struct Steer {
     height: f32,
     max_height: f32,
     restore_focus: std::rc::Rc<std::cell::Cell<bool>>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
 }
 
 impl Render for Steer {
@@ -283,9 +283,9 @@ impl Render for Steer {
         let desired = steer_window_height(field_height, self.max_height);
         if (desired - self.height).abs() >= 0.5 {
             self.height = desired;
-            pm_shell::resize_from_top(window, desired, self.max_height, cx);
+            gs_shell::resize_from_top(window, desired, self.max_height, cx);
         }
-        let kit = pm_shell::kit::Kit::new(&self.tokens, &self.motion, |s| &mut s.motion, window, cx);
+        let kit = gs_shell::kit::Kit::new(&self.tokens, &self.motion, |s| &mut s.motion, window, cx);
         div()
             .id("agent-steer-popover")
             .size_full()
@@ -391,7 +391,7 @@ impl Controller {
             options.parent = Some(parent);
             let owner_store = owner.clone();
             let opened = cx.open_window(options, move |window, cx| {
-                pm_shell::popover_frame(window, &tokens);
+                gs_shell::popover_frame(window, &tokens);
                 let window_id = window.window_handle().window_id();
                 cx.new(|cx| {
                     let focus = cx.focus_handle();
@@ -433,7 +433,7 @@ impl Controller {
                                             let result =
                                                 runtime.agent_quick_prompt(&thread, &message);
                                             if result.is_ok() {
-                                                pm_mcp::coedit::record_steer(runtime.project_id());
+                                                gs_mcp::coedit::record_steer(runtime.project_id());
                                             }
                                             result
                                         })
@@ -501,7 +501,7 @@ impl Controller {
                     Steer {
                         field,
                         focus,
-                        motion: pm_shell::motion::Motion::default(),
+                        motion: gs_shell::motion::Motion::default(),
                         _events: events,
                         _observe_field: observe_field,
                         _activation: activation,
@@ -532,7 +532,7 @@ mod tests {
         mcp::{Host, Tools},
         parity_tests::{Desk, project},
     };
-    use pm_mcp::transport::ToolConnection;
+    use gs_mcp::transport::ToolConnection;
     use serde_json::json;
     use std::sync::Arc;
 
@@ -641,7 +641,7 @@ mod tests {
 
     #[test]
     fn undoing_multiple_writers_checks_conflicts_before_changing_anything() {
-        use pm_kernel::{Call, Command, Origin, WriteBody, commands::comps::CompPatch};
+        use gs_kernel::{Call, Command, Origin, WriteBody, commands::comps::CompPatch};
 
         let desk = Desk::new(project(vec![json!({
             "id":"a", "name":"Shape", "type":"shape", "from":0, "dur":2, "on":true,
@@ -676,7 +676,7 @@ mod tests {
             Call::Transact {
                 label: Some("Change background".into()),
                 body: WriteBody::Commands(vec![
-                    pm_kernel::CompCommand::Set {
+                    gs_kernel::CompCommand::Set {
                         patch: Box::new(CompPatch {
                             background: Some("#123456".into()),
                             ..Default::default()
@@ -703,9 +703,9 @@ mod tests {
         assert_eq!(desk.published().revision(), revision);
         assert_eq!(desk.document(), before);
         assert_eq!(undo(true), UndoResult::Applied { changed: true });
-        let model = pm_model::canonical::realize_project(desk.document());
+        let model = gs_model::canonical::realize_project(desk.document());
         let after: serde_json::Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&model)).unwrap();
+            serde_json::from_str(&gs_model::json::to_canonical_string(&model)).unwrap();
         assert_eq!(after["layers"][0]["name"], "Keep my name");
         assert_eq!(after["bg"], "#000000");
     }

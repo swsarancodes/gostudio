@@ -1,6 +1,6 @@
 //! Spec-derived assertions. Expected pixels come from elementary area/compositing
 //! arithmetic or independently clipped polygons; never captured from Chromium.
-use pm_recorder::*;
+use gs_recorder::*;
 fn canvas(w: u32, h: u32) -> Canvas {
     Canvas::new(1, w, h).unwrap()
 }
@@ -730,11 +730,11 @@ fn empty_and_oversized_buffers_fail_without_destroying_canvas() {
 }
 
 struct TestFonts {
-    info: pm_text::font::FaceInfo,
+    info: gs_text::font::FaceInfo,
 }
 impl TestFonts {
     fn new() -> Self {
-        use pm_text::font::{FaceFacts, FaceInfo, FontBytes};
+        use gs_text::font::{FaceFacts, FaceInfo, FontBytes};
         let bytes = include_bytes!("fixtures/recorder-test.ttf").to_vec();
         let facts = FaceFacts::of(&bytes, 0);
         Self {
@@ -756,26 +756,26 @@ impl TestFonts {
         }
     }
 }
-impl pm_text::font::FontResolver for TestFonts {
-    fn face(&self, _: u32) -> &pm_text::font::FaceInfo {
+impl gs_text::font::FontResolver for TestFonts {
+    fn face(&self, _: u32) -> &gs_text::font::FaceInfo {
         &self.info
     }
-    fn family(&mut self, _: &str, _: &pm_text::font::FontDesc) -> Option<u32> {
+    fn family(&mut self, _: &str, _: &gs_text::font::FontDesc) -> Option<u32> {
         Some(0)
     }
-    fn standard(&mut self, _: &pm_text::font::FontDesc) -> Option<u32> {
+    fn standard(&mut self, _: &gs_text::font::FontDesc) -> Option<u32> {
         Some(0)
     }
     fn fallback_for_char(
         &mut self,
-        _: &pm_text::font::FontDesc,
+        _: &gs_text::font::FontDesc,
         _: u32,
         _: u32,
         _: bool,
     ) -> Option<u32> {
         Some(0)
     }
-    fn last_resort(&mut self, _: &pm_text::font::FontDesc) -> Option<u32> {
+    fn last_resort(&mut self, _: &gs_text::font::FontDesc) -> Option<u32> {
         Some(0)
     }
     fn variable_face(&mut self, _: &str) -> Option<u32> {
@@ -806,7 +806,7 @@ fn invalid_font_assignment_keeps_previous_value() {
     assert_eq!(c.state().font.desc.size, 20.);
 }
 #[test]
-fn pm_text_measures_at_authored_size_without_chromium_floor() {
+fn gs_text_measures_at_authored_size_without_chromium_floor() {
     let c = canvas(1, 1);
     let mut engine = TextEngine::new(TestFonts::new());
     let f = Font::parse("10.125px 'Recorder Test'", 16., 16.).unwrap();
@@ -815,7 +815,7 @@ fn pm_text_measures_at_authored_size_without_chromium_floor() {
     assert_eq!(c.state().font.desc.size, 10.);
 }
 #[test]
-fn pm_text_width_and_metrics_come_from_fixture_font() {
+fn gs_text_width_and_metrics_come_from_fixture_font() {
     let mut c = canvas(30, 20);
     c.set_font("10px 'Recorder Test'").unwrap();
     let mut engine = TextEngine::new(TestFonts::new());
@@ -1196,8 +1196,8 @@ fn readback_mutation_invalidates_canonical_metadata_without_affecting_equality()
 }
 fn text_engine_with_font(data: &[u8]) -> TextEngine<TestFonts> {
     let mut resolver = TestFonts::new();
-    resolver.info.data = pm_text::font::FontBytes::new(data.to_vec());
-    resolver.info.facts = pm_text::font::FaceFacts::of(data, 0);
+    resolver.info.data = gs_text::font::FontBytes::new(data.to_vec());
+    resolver.info.facts = gs_text::font::FaceFacts::of(data, 0);
     TextEngine::new(resolver)
 }
 #[test]
@@ -1270,7 +1270,7 @@ fn font_keywords_and_units_are_ascii_case_insensitive() {
     assert_eq!(f.desc.size, 16.);
     assert!(matches!(
         f.families[0],
-        pm_text::blink::measure::Family::Generic("serif")
+        gs_text::blink::measure::Family::Generic("serif")
     ));
 }
 #[test]

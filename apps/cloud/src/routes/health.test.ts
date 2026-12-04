@@ -8,7 +8,7 @@ describe('health', () => {
   test('reports the service', async () => {
     const res = await app.request('/health');
     expect(res.status).toBe(200);
-    expect(await json(res)).toEqual({ ok: true, service: 'powermove-cloud' });
+    expect(await json(res)).toEqual({ ok: true, service: 'gostudio-cloud' });
   });
 
   test('unknown routes are 404 json', async () => {

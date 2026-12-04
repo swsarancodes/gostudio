@@ -1,9 +1,9 @@
 //! J/K/L while keys stay down, as Premiere, Final Cut and Resolve play it:
 //! with K held, J and L step one frame, and held with it they run in slow
 //! motion until either key comes up. The speeds themselves are the engine's
-//! (`pm_engine_service::transport::shuttle`).
-use pm_engine_service::transport::{SHUTTLE_SLOW, ShuttleKey};
-use pm_protocol::{clock::TransportCommand, common::PlaybackRate};
+//! (`gs_engine_service::transport::shuttle`).
+use gs_engine_service::transport::{SHUTTLE_SLOW, ShuttleKey};
+use gs_protocol::{clock::TransportCommand, common::PlaybackRate};
 
 #[derive(Default)]
 pub struct Shuttle {
@@ -72,8 +72,8 @@ pub fn key(command: &str, args: &[serde_json::Value]) -> Option<ShuttleKey> {
 mod tests {
     use super::*;
     use ShuttleKey::*;
-    use pm_engine_service::transport::{Transport, shuttle};
-    use pm_shell::keyboard::{Effect, Key, Resolver};
+    use gs_engine_service::transport::{Transport, shuttle};
+    use gs_shell::keyboard::{Effect, Key, Resolver};
 
     /// The commands a chord offers, in the order the shell tries them.
     fn offered(chord: &str, repeat: bool) -> Vec<(String, Vec<serde_json::Value>)> {
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn the_menu_lists_the_shuttle_with_its_keys() {
-        let (_, items) = pm_shell::menu::menus()
+        let (_, items) = gs_shell::menu::menus()
             .into_iter()
             .find(|(title, _)| *title == "Timeline")
             .unwrap();

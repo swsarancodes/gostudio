@@ -2,8 +2,8 @@
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained};
 use objc2_app_kit::*;
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSPoint, NSRect, NSSize, NSString};
-use pm_compat_host::*;
-use pm_remote_dom::{
+use gs_compat_host::*;
+use gs_remote_dom::{
     bounded_channel,
     protocol::{PageMessage, Session},
 };

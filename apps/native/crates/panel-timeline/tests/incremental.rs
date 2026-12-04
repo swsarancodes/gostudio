@@ -2,10 +2,10 @@
 //! every layer the edit did not touch.
 use std::sync::Arc;
 
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::commands::{KeyframeCommand, PropertyCommand};
-use pm_kernel::*;
-use pm_panel_timeline::{TimelineIndex, TimelineModel};
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::commands::{KeyframeCommand, PropertyCommand};
+use gs_kernel::*;
+use gs_panel_timeline::{TimelineIndex, TimelineModel};
 
 #[test]
 fn stored_key_payloads_share_the_document_until_an_edit_needs_a_value() {
@@ -14,15 +14,15 @@ fn stored_key_payloads_share_the_document_until_an_edit_needs_a_value() {
     kernel
         .open(
             "key-payload",
-            OpenSource::Untitled(pm_kernel::synthetic::project(40)),
+            OpenSource::Untitled(gs_kernel::synthetic::project(40)),
         )
         .wait()
         .unwrap()
         .unwrap();
     let published = kernel.published("key-payload").unwrap();
     let index = TimelineIndex::from_snapshot(&published.snapshot);
-    let layer = pm_kernel::model::find_layer(published.snapshot.root().unwrap(), "L3").unwrap();
-    let stored = pm_kernel::model::layer_at(published.snapshot.root().unwrap(), &layer)
+    let layer = gs_kernel::model::find_layer(published.snapshot.root().unwrap(), "L3").unwrap();
+    let stored = gs_kernel::model::layer_at(published.snapshot.root().unwrap(), &layer)
         .unwrap()
         .get("p")
         .unwrap()
@@ -33,12 +33,12 @@ fn stored_key_payloads_share_the_document_until_an_edit_needs_a_value() {
         .at(0)
         .unwrap();
     let id = match stored.get("i").unwrap().kind() {
-        pm_model::NodeKind::String(id) => id.as_str().unwrap(),
+        gs_model::NodeKind::String(id) => id.as_str().unwrap(),
         _ => panic!("key id"),
     };
     let key = index.key(id).unwrap().2;
     match (key.stored.kind(), stored.kind()) {
-        (pm_model::NodeKind::Object(indexed), pm_model::NodeKind::Object(source)) => {
+        (gs_model::NodeKind::Object(indexed), gs_model::NodeKind::Object(source)) => {
             assert!(
                 Arc::ptr_eq(indexed, source),
                 "index copied the stored key payload"
@@ -57,7 +57,7 @@ fn panel_and_painter_share_indexes_without_retaining_a_closed_document() {
     kernel
         .open(
             "shared-index",
-            OpenSource::Untitled(pm_kernel::synthetic::project(40)),
+            OpenSource::Untitled(gs_kernel::synthetic::project(40)),
         )
         .wait()
         .unwrap()
@@ -132,7 +132,7 @@ fn same(a: &TimelineIndex, b: &TimelineIndex) {
         for (c, d) in x.channels.iter().zip(&y.channels) {
             assert_eq!(c.path, d.path);
             assert_eq!(c.value, d.value);
-            let keys = |ch: &pm_panel_timeline::Channel| {
+            let keys = |ch: &gs_panel_timeline::Channel| {
                 ch.keys
                     .iter()
                     .map(|k| (k.id.clone(), k.time))
@@ -178,7 +178,7 @@ fn an_edit_reads_only_the_layers_it_touched() {
         kernel
             .open(
                 "p",
-                OpenSource::Untitled(pm_kernel::synthetic::project(400)),
+                OpenSource::Untitled(gs_kernel::synthetic::project(400)),
             )
             .wait()
             .unwrap()
@@ -192,7 +192,7 @@ fn an_edit_reads_only_the_layers_it_touched() {
                     channel: "rotation".into(),
                     time: 2.0,
                     key_id: "fresh".into(),
-                    value: Some(pm_model::Value::Number(45.0)),
+                    value: Some(gs_model::Value::Number(45.0)),
                 }
                 .into(),
             ],
@@ -246,44 +246,44 @@ fn an_edit_reads_only_the_layers_it_touched() {
 }
 
 struct Presenter;
-impl pm_panel_timeline::render::ModelPresenter for Presenter {
-    fn accessibility_label(&self, row: &pm_panel_timeline::RowId) -> String {
+impl gs_panel_timeline::render::ModelPresenter for Presenter {
+    fn accessibility_label(&self, row: &gs_panel_timeline::RowId) -> String {
         format!("{row:?}")
     }
-    fn layer_label(&self, layer: &pm_panel_timeline::Layer) -> pm_panel_timeline::render::Label {
-        pm_panel_timeline::render::Label::for_kind(&layer.kind)
+    fn layer_label(&self, layer: &gs_panel_timeline::Layer) -> gs_panel_timeline::render::Label {
+        gs_panel_timeline::render::Label::for_kind(&layer.kind)
     }
-    fn media(&self, _: &pm_panel_timeline::Layer) -> pm_panel_timeline::render::Media {
-        pm_panel_timeline::render::Media::Ready
+    fn media(&self, _: &gs_panel_timeline::Layer) -> gs_panel_timeline::render::Media {
+        gs_panel_timeline::render::Media::Ready
     }
     fn interpolation(
         &self,
-        _: &pm_panel_timeline::Key,
-    ) -> pm_panel_timeline::render::Interpolation {
-        pm_panel_timeline::render::Interpolation::Linear
+        _: &gs_panel_timeline::Key,
+    ) -> gs_panel_timeline::render::Interpolation {
+        gs_panel_timeline::render::Interpolation::Linear
     }
 }
 
 #[test]
 fn collapsed_rows_share_their_key_marks_even_when_a_key_is_selected_elsewhere() {
-    use pm_panel_timeline::render::{RowContent, Scene};
+    use gs_panel_timeline::render::{RowContent, Scene};
     std::thread::spawn(|| {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
         kernel
             .open(
                 "p",
-                OpenSource::Untitled(pm_kernel::synthetic::project(200)),
+                OpenSource::Untitled(gs_kernel::synthetic::project(200)),
             )
             .wait()
             .unwrap()
             .unwrap();
-        let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
         let mut client =
-            pm_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native()).unwrap();
+            gs_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native()).unwrap();
         let summary = |scene: &Scene, layer: &str| {
-            let row = scene.row(&pm_panel_timeline::v4::row_id(
-                &pm_panel_timeline::RowId::Layer(layer.into()),
+            let row = scene.row(&gs_panel_timeline::v4::row_id(
+                &gs_panel_timeline::RowId::Layer(layer.into()),
             ));
             match &row.expect("layer row").content {
                 RowContent::Layer { summary, .. } => summary.clone(),
@@ -327,7 +327,7 @@ fn collapsed_rows_share_their_key_marks_even_when_a_key_is_selected_elsewhere() 
 /// holds the same id.
 #[test]
 fn a_key_id_two_layers_share_is_selected_on_the_layer_it_was_picked_on() {
-    use pm_panel_timeline::render::{RowContent, Scene};
+    use gs_panel_timeline::render::{RowContent, Scene};
     std::thread::spawn(|| {
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
@@ -336,7 +336,7 @@ fn a_key_id_two_layers_share_is_selected_on_the_layer_it_was_picked_on() {
                 r#"{{"id":"{id}","name":"{id}","type":"shape","from":0,"dur":4,"on":true,"p":{{"opacity":{{"v":10,"kf":[{{"i":"k","t":1,"v":10}}],"expr":null}}}}}}"#
             )
         };
-        let project = pm_model::json::parse(&format!(
+        let project = gs_model::json::parse(&format!(
             r#"{{"id":"P","compId":"C","name":"Shared ids","w":200,"h":100,"fps":30,"dur":10,"comps":{{}},"assets":{{}},"layers":[{},{}]}}"#,
             layer("first"),
             layer("second")
@@ -347,9 +347,9 @@ fn a_key_id_two_layers_share_is_selected_on_the_layer_it_was_picked_on() {
             .wait()
             .unwrap()
             .unwrap();
-        let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
         let mut client =
-            pm_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native()).unwrap();
+            gs_panel_timeline::TimelineClient::new(kernel.clone(), "p", Caller::native()).unwrap();
         for call in client
             .model
             .select_keys("first", "opacity", &["k".into()], false, false)
@@ -365,8 +365,8 @@ fn a_key_id_two_layers_share_is_selected_on_the_layer_it_was_picked_on() {
         }
         let scene = Scene::from_model(&client.model, &Presenter, &tokens, 0.).unwrap();
         let selected = |layer: &str| {
-            let row = scene.row(&pm_panel_timeline::v4::row_id(
-                &pm_panel_timeline::RowId::Property {
+            let row = scene.row(&gs_panel_timeline::v4::row_id(
+                &gs_panel_timeline::RowId::Property {
                     layer_id: layer.into(), channel: "opacity".into(),
                 },
             ));
@@ -397,9 +397,9 @@ fn independent_layer_nodes_with_equal_revisions_are_read_again() {
     let snapshot = |name| Snapshot {
         doc_id: 1,
         revision: 12,
-        document: Arc::new(pm_model::Document::new(
+        document: Arc::new(gs_model::Document::new(
             Some(
-                pm_model::json::parse(&format!(
+                gs_model::json::parse(&format!(
                     r#"{{"layers":[{{"id":"layer","name":"{name}"}}]}}"#
                 ))
                 .unwrap(),

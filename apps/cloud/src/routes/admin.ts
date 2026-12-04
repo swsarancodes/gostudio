@@ -1,10 +1,10 @@
 import { Hono, type Context } from 'hono';
 import { and, desc, eq, ilike, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { Admin, ApiError, type AdminAccount, type AdminExtension, type AdminGrant, type AdminLogEntry, type AdminPublisher } from '@powermove/registry/wire';
+import { Admin, ApiError, type AdminAccount, type AdminExtension, type AdminGrant, type AdminLogEntry, type AdminPublisher } from '@gostudio/registry/wire';
 import type { Env } from '../env';
-import { admins, aeroBlocks, extensions, installs, moderationLog, publishers, releases, repos } from '../db/schema';
-import { aeroOverview } from '../billing/analytics';
+import { admins, goagentBlocks, extensions, installs, moderationLog, publishers, releases, repos } from '../db/schema';
+import { goagentOverview } from '../billing/analytics';
 import { user, session, account as authAccount } from '../db/auth-schema';
 import { listing } from './repo-management';
 import { requireAdmin, requireSession } from './session';
@@ -135,7 +135,7 @@ export const adminRoutes = new Hono<Env>()
     });
   })
   /* Reserved handles (src/handles.ts) can only be claimed here, by an admin,
-     for an existing user: this is how `powermove` gets its publisher before
+     for an existing user: this is how `gostudio` gets its publisher before
      the built-ins are published. */
   .post('/publishers', async (c) => {
     const body = Admin.SeedPublisher.Req.shape.body.parse(await c.req.json().catch(() => null));
@@ -213,7 +213,7 @@ export const adminRoutes = new Hono<Env>()
     const { email } = Admin.Grant.Req.shape.body.parse(await c.req.json().catch(() => null));
     const created = await c.var.data.tx(async (tx) => {
       const [target] = await tx.select({ id: user.id }).from(user).where(sql`lower(${user.email}) = ${email.trim().toLowerCase()}`).limit(1);
-      if (!target) throw new ApiError({ error: 'not_found', detail: 'No Powermove account uses that email.' });
+      if (!target) throw new ApiError({ error: 'not_found', detail: 'No goStudio account uses that email.' });
       const inserted = await tx.insert(admins).values({ userId: target.id, grantedBy: s.userId }).onConflictDoNothing().returning();
       if (inserted.length) await tx.insert(moderationLog).values({ userId: target.id, action: 'grant_admin', reason: '', actor: s.userId });
       return { userId: target.id, created: inserted.length > 0 };
@@ -261,14 +261,14 @@ export const adminRoutes = new Hono<Env>()
       })),
     });
   })
-  .get('/aero/overview', async (c) => c.json(Admin.AeroOverview.Res.parse(await aeroOverview(c.var.data.db, c.env))))
-  .delete('/aero/blocks/:userId', async (c) => {
+  .get('/goagent/overview', async (c) => c.json(Admin.GoAgentOverview.Res.parse(await goagentOverview(c.var.data.db, c.env))))
+  .delete('/goagent/blocks/:userId', async (c) => {
     const s = requireSession(c);
     const userId = c.req.param('userId');
     await c.var.data.tx(async (tx) => {
-      const removed = await tx.delete(aeroBlocks).where(eq(aeroBlocks.userId, userId)).returning({ userId: aeroBlocks.userId });
+      const removed = await tx.delete(goagentBlocks).where(eq(goagentBlocks.userId, userId)).returning({ userId: goagentBlocks.userId });
       if (!removed.length) throw new ApiError({ error: 'not_found' });
-      await tx.insert(moderationLog).values({ userId, action: 'unblock_aero', reason: '', actor: s.userId });
+      await tx.insert(moderationLog).values({ userId, action: 'unblock_goagent', reason: '', actor: s.userId });
     });
     return c.body(null, 204);
   });

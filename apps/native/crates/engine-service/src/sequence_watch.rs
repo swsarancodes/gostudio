@@ -17,14 +17,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
-use pm_media::image::sequence::Manifest;
-use pm_text::file_version::FileVersion;
+use gs_media::image::sequence::Manifest;
+use gs_text::file_version::FileVersion;
 
 /// How often tracked sequences are looked at again without being asked
 /// (files on network volumes send no change events).
 const RECONCILE: Duration = Duration::from_secs(2);
 
-/// One numbered file's identity: its version (`pm_text::file_version`,
+/// One numbered file's identity: its version (`gs_text::file_version`,
 /// the identity media files and rendered frames are named by: length,
 /// modification and change times, inode, device). `None`: no file.
 pub type MemberStamp = Option<FileVersion>;
@@ -142,7 +142,7 @@ impl SequenceWatch {
             state.started = true;
             let inner = Arc::downgrade(&self.0);
             let _ = std::thread::Builder::new()
-                .name("pm-sequence-watch".into())
+                .name("gs-sequence-watch".into())
                 .spawn(move || run(inner));
         }
         if new {
@@ -261,7 +261,7 @@ mod tests {
 
     fn manifest(dir: &Path) -> (PathBuf, Manifest) {
         let sequence = Manifest {
-            powermove_image_sequence: 1,
+            gostudio_image_sequence: 1,
             dir: dir.to_owned(),
             prefix: "shot.".into(),
             suffix: ".png".into(),

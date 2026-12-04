@@ -1,4 +1,4 @@
-// Powermove modified: native S2 interop; see vendor/gpui-ce/POWERMOVE.md.
+// goStudio modified: native S2 interop; see vendor/gpui-ce/GOSTUDIO.md.
 use crate::{
     Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
     AsyncWindowContext, AtlasTile, AvailableSpace, BackdropFilter, Background, BorderStyle, Bounds,
@@ -1171,7 +1171,7 @@ pub(crate) struct PrepaintStateIndex {
     dispatch_tree_index: usize,
     accessed_element_states_index: usize,
     line_layout_index: LineLayoutIndex,
-    /// Powermove P-A11Y-CACHE: where the range's accessibility nodes start in
+    /// goStudio P-A11Y-CACHE: where the range's accessibility nodes start in
     /// the frame's node log.
     a11y_index: usize,
 }
@@ -1353,7 +1353,7 @@ pub struct Window {
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
-    /// Powermove P-SCROLL-LAYER: recorded scroll content (`crate::scroll_layer`).
+    /// goStudio P-SCROLL-LAYER: recorded scroll content (`crate::scroll_layer`).
     pub(crate) scroll_layers: FxHashMap<crate::scroll_layer::ScrollLayerKey, crate::scroll_layer::ScrollLayer>,
     /// Inside a scroll layer's recording: cached views draw in full there
     /// (their ranges would point into the layer's own scene).
@@ -1369,7 +1369,7 @@ pub struct Window {
     scroll_layer_pending_deferred: Vec<usize>,
     /// Layers resting, and the frame each records again.
     scroll_layer_rest: FxHashMap<crate::scroll_layer::ScrollLayerKey, u64>,
-    /// Powermove P-SLOT-REGION: scrolling divs' regions (`crate::slot_region`).
+    /// goStudio P-SLOT-REGION: scrolling divs' regions (`crate::slot_region`).
     pub(crate) slot_regions: FxHashMap<usize, crate::slot_region::RegionRecord>,
     pub(crate) slot_regions_open: Vec<crate::slot_region::OpenRegion>,
     pub(crate) slot_regions_sent: bool,
@@ -1668,11 +1668,11 @@ impl Window {
         let accessibility_force_disabled = cx.accessibility_force_disabled;
         let accessibility_forced = cx.accessibility_forced;
         let a11y_active_flag = Arc::new(AtomicBool::new(false));
-        // Powermove P-A11Y-CACHE: whether the adapter holds the last tree the
+        // goStudio P-A11Y-CACHE: whether the adapter holds the last tree the
         // window built; (re)activation starts the adapter from its initial
         // tree, so the next update carries the whole tree.
         let a11y_adapter_synced = Arc::new(AtomicBool::new(false));
-        // Powermove: the newest tree built before assistive technology
+        // goStudio: the newest tree built before assistive technology
         // connected. A window that draws no frame after activation (idle or
         // occluded) would otherwise expose only its empty root.
         let a11y_before_activation =
@@ -1915,7 +1915,7 @@ impl Window {
                         .log_err();
                     if let Some(started) = started {
                         eprintln!(
-                            "PM_FRAME {{\"callbacks\":{count},\"ms\":{:.2}}}",
+                            "GS_FRAME {{\"callbacks\":{count},\"ms\":{:.2}}}",
                             started.elapsed().as_secs_f64() * 1000.
                         );
                     }
@@ -3768,7 +3768,7 @@ impl Window {
         // stretches to fill the viewport unless explicitly sized, window roots
         // fill the window when their size is `auto`.
         let scale_factor = self.scale_factor();
-        // Powermove P-DRAW-TRACE: opt-in per-frame phase times (PM_DRAW_TRACE=1).
+        // goStudio P-DRAW-TRACE: opt-in per-frame phase times (GS_DRAW_TRACE=1).
         let trace = draw_trace_enabled().then(|| (std::time::Instant::now(), self.dirty_views.len()));
         let mut root_element = self.root.as_ref().unwrap().clone().into_any_element();
         let root_layout_id = root_element.request_layout(self, cx);
@@ -3877,7 +3877,7 @@ impl Window {
                 .map(|(n, t)| format!("{n}:{:.2}/{:.2}/{:.2}", t[0], t[1], t[2]))
                 .collect();
             eprintln!(
-                "PM_DRAW {{\"w\":{},\"times\":\"{}\",\"views\":\"{}\",\"dirty\":{dirty},\"layout\":{:.2},\"prepaint\":{:.2},\"paint\":{:.2},\"a11y\":{:.2},\"a11y_on\":{a11y_active_start_of_frame}}}",
+                "GS_DRAW {{\"w\":{},\"times\":\"{}\",\"views\":\"{}\",\"dirty\":{dirty},\"layout\":{:.2},\"prepaint\":{:.2},\"paint\":{:.2},\"a11y\":{:.2},\"a11y_on\":{a11y_active_start_of_frame}}}",
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0, |d| d.as_millis()),
@@ -4375,7 +4375,7 @@ impl Window {
         let key = crate::scroll_layer::key(&cell);
         let Some(view) = self.scroll_layers.get(&key).map(|l| l.view) else {
             if crate::view::draw_trace_enabled() {
-                eprintln!("PM_LAYER {{\"refused\":\"unrecorded\"}}");
+                eprintln!("GS_LAYER {{\"refused\":\"unrecorded\"}}");
             }
             return false;
         };
@@ -4395,7 +4395,7 @@ impl Window {
     ) -> bool {
         let refused = |why: &str| {
             if crate::view::draw_trace_enabled() {
-                eprintln!("PM_LAYER {{\"refused\":\"{why}\"}}");
+                eprintln!("GS_LAYER {{\"refused\":\"{why}\"}}");
             }
             false
         };

@@ -1,18 +1,18 @@
 //! Later launches on synthetic profiles: everything the original app changed
 //! comes in, native work stays, both sides of a conflict are kept.
 mod support;
-use pm_first_launch::{
+use gs_first_launch::{
     Config, ConflictKind, DeltaPrepared, Event, Launch, Outcome, State, Step, default_paths, delta,
     delta_if_changed, delta_media, delta_store, detect, onboarding_completed, report, run,
     surfaces::migration::ReportKind,
 };
-use pm_kernel::{
+use gs_kernel::{
     Kernel, KernelConfig, LibraryStore,
     locks::OpenDecision,
     persistence::{DiskFormat, LibraryWriter},
     session::{ShellCall, ShellReply},
 };
-use pm_model::json::parse;
+use gs_model::json::parse;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 use support::*;
@@ -61,7 +61,7 @@ fn edit_native(config: &Config, id: &str, name: &str) {
     project
         .as_object_mut()
         .unwrap()
-        .insert("name", pm_model::json::Value::from(name));
+        .insert("name", gs_model::json::Value::from(name));
     writer
         .save_project(
             id,
@@ -117,7 +117,7 @@ fn every_change_in_the_original_app_comes_in_unrenamed_and_the_source_stays() {
     )
     .unwrap();
     media_db(&config.electron_profile, true);
-    let key = [b"_app://powermove\0".as_slice(), &[1], b"pm.later"].concat();
+    let key = [b"_app://gostudio\0".as_slice(), &[1], b"gs.later"].concat();
     fs::remove_dir_all(config.electron_profile.join("Local Storage/leveldb")).unwrap();
     database(
         &config.electron_profile.join("Local Storage/leveldb"),
@@ -161,7 +161,7 @@ fn every_change_in_the_original_app_comes_in_unrenamed_and_the_source_stays() {
     assert!(!config.native_profile.join("Agent Workspaces").exists());
     let entries = local_storage(&config);
     assert_eq!(entries.as_array().unwrap().len(), 1);
-    assert_eq!(entries[0]["key"], "pm.later");
+    assert_eq!(entries[0]["key"], "gs.later");
     assert_eq!(entries[0]["value"], "later");
     assert!(state(&config).conflicts.is_empty());
 
@@ -350,7 +350,7 @@ fn a_project_edited_then_trashed_in_the_original_app_is_trashed_here() {
 }
 
 fn local_storage_key(config: &Config, value: &str) {
-    let key = [b"_app://powermove\0".as_slice(), &[1], b"pm.later"].concat();
+    let key = [b"_app://gostudio\0".as_slice(), &[1], b"gs.later"].concat();
     fs::remove_dir_all(config.electron_profile.join("Local Storage/leveldb")).unwrap();
     database(
         &config.electron_profile.join("Local Storage/leveldb"),
@@ -404,11 +404,11 @@ fn a_local_storage_change_alone_moves_the_base() {
 
     // Merged, then edited here. The original's old value is not a conflict.
     let writer = LibraryWriter::open(&config.native_profile, DiskFormat::V1_2, None).unwrap();
-    let storage = pm_kernel::profile::ProfileStorage::new(&writer);
+    let storage = gs_kernel::profile::ProfileStorage::new(&writer);
     let mut entries = storage.local_storage().unwrap();
     entries
         .iter_mut()
-        .find(|e| e.key == "pm.later")
+        .find(|e| e.key == "gs.later")
         .unwrap()
         .value = "native".into();
     storage.replace_local_storage(&entries).unwrap();
@@ -599,10 +599,10 @@ fn a_running_original_app_waits_and_a_store_pass_writes_nothing() {
 fn the_app_and_the_coordinator_share_one_profile_layout() {
     let support = Path::new("/synthetic/Library/Application Support");
     let config = default_paths(support);
-    assert_eq!(config.electron_profile, support.join("Powermove"));
+    assert_eq!(config.electron_profile, support.join("goStudio"));
     assert_eq!(
         config.native_profile,
-        support.join("com.zellzoi.powermove.native-beta")
+        support.join("io.goml.gostudio.native-beta")
     );
 
     let t = tempdir().unwrap();
@@ -659,7 +659,7 @@ fn the_report_lists_what_needs_review_without_any_secret_value() {
     .unwrap();
     let outcome = run(&config, |_| Ok(())).unwrap();
     assert!(matches!(outcome, Outcome::NeedsSecretConsent { .. }));
-    pm_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
+    gs_first_launch::skip_secret_consent(&config, |_| Ok(())).unwrap();
     let report = report::load(&config.native_profile).unwrap();
     let sections = report.sections();
     assert_eq!(sections[&ReportKind::Proxies].len(), 1);

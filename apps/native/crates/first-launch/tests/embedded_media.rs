@@ -3,8 +3,8 @@
 //! the library entry's `savedHash` is v1's fingerprint of the project JSON,
 //! never the file's SHA-256, so media must be found per asset.
 mod support;
-use pm_first_launch::{Config, Outcome, run};
-use pm_kernel::{
+use gs_first_launch::{Config, Outcome, run};
+use gs_kernel::{
     Kernel, KernelConfig,
     locks::OpenDecision,
     persistence::DiskFormat,
@@ -101,7 +101,7 @@ fn digest(bytes: &[u8]) -> String {
 
 fn embedded_bytes(file: &Path) -> String {
     let opened =
-        pm_kernel::project_io::open_project(file, pm_kernel::project_io::OpenOptions::default())
+        gs_kernel::project_io::open_project(file, gs_kernel::project_io::OpenOptions::default())
             .unwrap();
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("expected");
@@ -119,27 +119,27 @@ fn embedded_bytes(file: &Path) -> String {
 fn a_migrated_copy_finds_media_its_v1_project_file_holds() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Embedded.pmv"), &file).unwrap();
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Embedded.gsv"), &file).unwrap();
     let before = fs::read(&file).unwrap();
-    let (config, id) = migrated(&root, "Embedded.pmv", &file, |_| {});
+    let (config, id) = migrated(&root, "Embedded.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), Some(embedded_bytes(&file)));
     // The copy takes the media, not the file: it is no file's project.
     assert_eq!(kernel.project("copy").unwrap().store().path(), None);
     // The original's file is read, never written or locked.
     assert_eq!(fs::read(&file).unwrap(), before);
-    assert!(!pm_kernel::locks::project_lock_path(&file).exists());
+    assert!(!gs_kernel::locks::project_lock_path(&file).exists());
 }
 
 #[test]
 fn another_project_saved_at_that_path_lends_no_media() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
+    let file = root.join("Embedded.gsv");
     // The same asset id, saved by another project with other media.
-    fs::copy(fixture("Other.pmv"), &file).unwrap();
-    let (config, id) = migrated(&root, "Embedded.pmv", &file, |_| {});
+    fs::copy(fixture("Other.gsv"), &file).unwrap();
+    let (config, id) = migrated(&root, "Embedded.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), None);
 }
@@ -148,24 +148,24 @@ fn another_project_saved_at_that_path_lends_no_media() {
 fn media_whose_bytes_no_longer_match_their_record_stay_offline() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    let mut data = fs::read(fixture("Embedded.pmv")).unwrap();
+    let file = root.join("Embedded.gsv");
+    let mut data = fs::read(fixture("Embedded.gsv")).unwrap();
     // The PNG follows the document; flip one byte inside it.
     let at = data.windows(4).position(|w| w == b"IDAT").unwrap() + 16;
     data[at] ^= 0xff;
     fs::write(&file, &data).unwrap();
-    let (config, id) = migrated(&root, "Embedded.pmv", &file, |_| {});
+    let (config, id) = migrated(&root, "Embedded.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), None);
 }
 
 #[test]
-fn a_pmv3_file_lends_media_its_asset_fingerprint_proves() {
+fn a_gsv3_file_lends_media_its_asset_fingerprint_proves() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Embedded-pmv3.pmv"), &file).unwrap();
-    let (config, id) = migrated(&root, "Embedded-pmv3.pmv", &file, |_| {});
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Embedded-gsv3.gsv"), &file).unwrap();
+    let (config, id) = migrated(&root, "Embedded-gsv3.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), Some(embedded_bytes(&file)));
 }
@@ -173,12 +173,12 @@ fn a_pmv3_file_lends_media_its_asset_fingerprint_proves() {
 /// No checksum, and the fingerprint names the file chosen before conversion:
 /// nothing proves these bytes, so they are not used.
 #[test]
-fn unproven_pmv3_media_stay_offline() {
+fn unproven_gsv3_media_stay_offline() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Converted-pmv3.pmv"), &file).unwrap();
-    let (config, id) = migrated(&root, "Converted-pmv3.pmv", &file, |_| {});
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Converted-gsv3.gsv"), &file).unwrap();
+    let (config, id) = migrated(&root, "Converted-gsv3.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), None);
 }
@@ -190,12 +190,12 @@ fn media_the_library_store_holds_are_read_from_the_store() {
     use sha2::{Digest, Sha256};
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Embedded.pmv"), &file).unwrap();
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Embedded.gsv"), &file).unwrap();
     let image = {
-        let opened = pm_kernel::project_io::open_project(
+        let opened = gs_kernel::project_io::open_project(
             &file,
-            pm_kernel::project_io::OpenOptions::default(),
+            gs_kernel::project_io::OpenOptions::default(),
         )
         .unwrap();
         let out = root.join("image");
@@ -208,12 +208,12 @@ fn media_the_library_store_holds_are_read_from_the_store() {
             .unwrap();
         fs::read(out).unwrap()
     };
-    let entry: Value = read(&fixture("Embedded.pmv.json"));
+    let entry: Value = read(&fixture("Embedded.gsv.json"));
     let key = entry["project"]["proj"]["assets"]["gradient"]["storageKey"]
         .as_str()
         .unwrap()
         .to_owned();
-    let (config, id) = migrated(&root, "Embedded.pmv", &file, |source| {
+    let (config, id) = migrated(&root, "Embedded.gsv", &file, |source| {
         let store = source.join("Media Store");
         let hash = blake3::hash(&image).to_hex().to_string();
         fs::create_dir_all(store.join("objects").join(&hash[..2])).unwrap();
@@ -237,7 +237,7 @@ fn media_the_library_store_holds_are_read_from_the_store() {
         .unwrap()
         .clone();
     assert!(
-        matches!(&item.source, pm_kernel::project_io::MediaSource::File { path, .. }
+        matches!(&item.source, gs_kernel::project_io::MediaSource::File { path, .. }
             if path.starts_with(config.electron_profile.join("Media Store/objects"))),
         "{:?}",
         item.source
@@ -247,12 +247,12 @@ fn media_the_library_store_holds_are_read_from_the_store() {
 /// File > Open of a v1 project file reads the media it embeds (both formats).
 #[test]
 fn a_v1_project_file_opened_directly_shows_its_embedded_media() {
-    for saved in ["Embedded.pmv", "Embedded-pmv3.pmv"] {
+    for saved in ["Embedded.gsv", "Embedded-gsv3.gsv"] {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().canonicalize().unwrap();
         let file = root.join(saved);
         fs::copy(fixture(saved), &file).unwrap();
-        let (config, _) = migrated(&root, saved, &root.join("elsewhere.pmv"), |_| {});
+        let (config, _) = migrated(&root, saved, &root.join("elsewhere.gsv"), |_| {});
         let mut kernel = Kernel::new(KernelConfig::default());
         kernel
             .shell(ShellCall::AttachLibrary {
@@ -282,10 +282,10 @@ fn a_v1_project_file_opened_directly_shows_its_embedded_media() {
 fn the_copy_keeps_embedded_media_after_the_original_file_is_gone() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Embedded.pmv"), &file).unwrap();
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Embedded.gsv"), &file).unwrap();
     let expected = embedded_bytes(&file);
-    let (config, id) = migrated(&root, "Embedded.pmv", &file, |_| {});
+    let (config, id) = migrated(&root, "Embedded.gsv", &file, |_| {});
     let mut kernel = open(&config, &id);
     let session = kernel.session_metadata("copy").unwrap().handle.clone();
     kernel.shell(ShellCall::Close(session)).unwrap();
@@ -310,12 +310,12 @@ fn the_migration_counts_media_the_file_lends_as_available() {
     let count = |saved: &str| {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().canonicalize().unwrap();
-        let file = root.join("Embedded.pmv");
+        let file = root.join("Embedded.gsv");
         fs::copy(fixture(saved), &file).unwrap();
-        migrated(&root, "Embedded.pmv", &file, |_| {});
+        migrated(&root, "Embedded.gsv", &file, |_| {});
         OFFLINE.get()
     };
-    assert_eq!(count("Embedded.pmv") + 1, count("Other.pmv"));
+    assert_eq!(count("Embedded.gsv") + 1, count("Other.gsv"));
 }
 
 /// The copy holds the asset as first imported; the original's file was saved
@@ -327,21 +327,21 @@ fn the_migration_counts_media_the_file_lends_as_available() {
 fn an_item_undo_history_cannot_bind_to_one_record_stays_offline() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
-    let file = root.join("Embedded.pmv");
-    fs::copy(fixture("Replaced.pmv"), &file).unwrap();
-    let (config, id) = migrated(&root, "Replaced.pmv", &file, |_| {});
+    let file = root.join("Embedded.gsv");
+    fs::copy(fixture("Replaced.gsv"), &file).unwrap();
+    let (config, id) = migrated(&root, "Replaced.gsv", &file, |_| {});
     let kernel = open(&config, &id);
     assert_eq!(bytes(&kernel, &root), None);
 }
 
-/// PMV3 items carry no checksum: one whose asset records another size than
+/// GSV3 items carry no checksum: one whose asset records another size than
 /// the item has is not used, even when its sampled fingerprint matches.
 #[test]
-fn pmv3_media_whose_recorded_size_differs_stay_offline() {
-    for (saved, lent) in [("Sized-pmv3.pmv", true), ("Mislabeled-pmv3.pmv", false)] {
+fn gsv3_media_whose_recorded_size_differs_stay_offline() {
+    for (saved, lent) in [("Sized-gsv3.gsv", true), ("Mislabeled-gsv3.gsv", false)] {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().canonicalize().unwrap();
-        let file = root.join("Embedded.pmv");
+        let file = root.join("Embedded.gsv");
         fs::copy(fixture(saved), &file).unwrap();
         let (config, id) = migrated(&root, saved, &file, |_| {});
         let kernel = open(&config, &id);

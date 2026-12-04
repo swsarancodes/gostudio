@@ -1,4 +1,4 @@
-//! Powermove Preview: a second build of the app, installed beside the shipping
+//! goStudio Preview: a second build of the app, installed beside the shipping
 //! one, that runs pre-release versions on a copy of the person's library.
 //!
 //! - **Identity.** The build's bundle id picks it ([`from_info_plist`]); the
@@ -38,15 +38,15 @@ pub struct Identity {
 }
 /// The shipping app, exactly as it has always been.
 pub const SHIPPING: Identity = Identity {
-    name: "Powermove",
-    bundle_id: "com.zellzoi.powermove",
+    name: "goStudio",
+    bundle_id: "io.goml.gostudio",
     profile_folder: crate::BETA_BUNDLE_ID,
-    url_scheme: Some("powermove"),
+    url_scheme: Some("gostudio"),
     preview: false,
 };
-pub const PREVIEW_BUNDLE_ID: &str = "com.powermove.native.preview";
+pub const PREVIEW_BUNDLE_ID: &str = "io.goml.gostudio.native.preview";
 pub const PREVIEW: Identity = Identity {
-    name: "Powermove Preview",
+    name: "goStudio Preview",
     bundle_id: PREVIEW_BUNDLE_ID,
     profile_folder: PREVIEW_BUNDLE_ID,
     url_scheme: None,
@@ -79,12 +79,12 @@ pub fn from_info_plist(plist: Option<&str>) -> Identity {
 
 /// Written in Preview's profile when a copy finishes.
 pub const RECORD: &str = "preview-copy.json";
-/// Copy Library from Powermove…: the next launch copies again.
+/// Copy Library from goStudio…: the next launch copies again.
 pub const REQUEST: &str = "preview-copy-request";
 /// Preview's own folder for the clones of the library's project files.
 pub const PROJECTS: &str = "Projects";
 /// Never copied from the main app; a copy again keeps Preview's own. Sign-ins
-/// (the Powermove account, the bundled Codex and Claude Code logins, the
+/// (the goStudio account, the bundled Codex and Claude Code logins, the
 /// chosen provider) and this app's own state (sharing choice, updates,
 /// compiled shaders). Keychain items are never read at all.
 pub const OWN: &[&str] = &[
@@ -161,13 +161,13 @@ pub fn copy_from_main(main: &Path, preview: &Path) -> Result<Record> {
         main.is_absolute() && preview.is_absolute(),
         "profile paths must be absolute"
     );
-    let meta = fs::symlink_metadata(main).context("Powermove’s library wasn’t found")?;
-    ensure!(meta.is_dir(), "Powermove’s library isn’t a folder");
+    let meta = fs::symlink_metadata(main).context("goStudio’s library wasn’t found")?;
+    ensure!(meta.is_dir(), "goStudio’s library isn’t a folder");
     let source = main.canonicalize()?;
     let target = crate::disk::resolved(preview)?;
     ensure!(
         !target.starts_with(&source) && !source.starts_with(&target),
-        "Preview’s library can’t overlap Powermove’s"
+        "Preview’s library can’t overlap goStudio’s"
     );
     let parent = target.parent().context("profile has no parent")?;
     let name = target
@@ -182,7 +182,7 @@ pub fn copy_from_main(main: &Path, preview: &Path) -> Result<Record> {
         use fs2::FileExt;
         let file = fs::File::open(&lock)?;
         file.try_lock_exclusive()
-            .context("Powermove Preview’s library is open in another process")?;
+            .context("goStudio Preview’s library is open in another process")?;
         Some(file)
     } else {
         None
@@ -342,7 +342,7 @@ fn clone_projects(source: &Path, target: &Path, staging: &Path) -> Result<Vec<Co
                 let name = original
                     .file_name()
                     .map(|n| n.to_owned())
-                    .unwrap_or_else(|| "Project.pmv".into());
+                    .unwrap_or_else(|| "Project.gsv".into());
                 let copy = unique(&target.join(PROJECTS), &name, &copied);
                 let staged = staging.join(copy.strip_prefix(target)?);
                 if resolved.is_file() {
@@ -521,7 +521,7 @@ fn own_media_storage(staging: &Path, source: &Path) -> Result<()> {
 /// confines itself (no writes at all) and can't do that inside another
 /// sandbox.
 /// Set in a guarded process's environment: its children run under the rule.
-pub const GUARDED: &str = "PM_PREVIEW_GUARDED";
+pub const GUARDED: &str = "GS_PREVIEW_GUARDED";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Guard {
     /// Folders nothing under may change (the main and original profiles).
@@ -616,7 +616,7 @@ impl Guard {
             let (dir, name) = (dir.to_string_lossy(), name.to_string_lossy());
             // The file, its record lock, and `.<name>.<id>.<ext>` save files.
             let pattern = format!(
-                "^{}/(\\.?{}(\\..*)?|{}\\.pmvlock)$",
+                "^{}/(\\.?{}(\\..*)?|{}\\.gsvlock)$",
                 regex_escape(&dir),
                 regex_escape(&name),
                 regex_escape(&project.file_stem().unwrap_or_default().to_string_lossy())
@@ -648,7 +648,7 @@ impl Guard {
         if sandboxed {
             ensure!(
                 std::env::var_os(GUARDED).is_some_and(|v| v == "1"),
-                "Powermove Preview can’t protect Powermove’s library inside another sandbox"
+                "goStudio Preview can’t protect goStudio’s library inside another sandbox"
             );
             return Ok(());
         }
@@ -666,7 +666,7 @@ impl Guard {
                 unsafe { sandbox_free_error(error) };
                 text
             };
-            bail!("Powermove Preview couldn’t protect Powermove’s library: {reason}");
+            bail!("goStudio Preview couldn’t protect goStudio’s library: {reason}");
         }
         // SAFETY: set once at startup, before this process starts any thread
         // that reads the environment; children inherit it with the rule.
@@ -753,24 +753,24 @@ mod tests {
             format!("<dict><key>CFBundleIdentifier</key>\n\t<string>{id}</string></dict>")
         };
         assert_eq!(
-            from_info_plist(Some(&plist("com.powermove.native.preview"))),
+            from_info_plist(Some(&plist("io.goml.gostudio.native.preview"))),
             PREVIEW
         );
-        for id in ["com.zellzoi.powermove", "com.powermove.native.dev.w180"] {
+        for id in ["io.goml.gostudio", "io.goml.gostudio.native.dev.w180"] {
             assert_eq!(from_info_plist(Some(&plist(id))), SHIPPING);
         }
         assert_eq!(from_info_plist(None), SHIPPING);
     }
     #[test]
     fn the_shipping_identity_is_pinned() {
-        assert_eq!(SHIPPING.bundle_id, "com.zellzoi.powermove");
-        assert_eq!(SHIPPING.profile_folder, "com.zellzoi.powermove.native-beta");
-        assert_eq!(SHIPPING.url_scheme, Some("powermove"));
+        assert_eq!(SHIPPING.bundle_id, "io.goml.gostudio");
+        assert_eq!(SHIPPING.profile_folder, "io.goml.gostudio.native-beta");
+        assert_eq!(SHIPPING.url_scheme, Some("gostudio"));
         assert_eq!(identity(), SHIPPING);
         let support = Path::new("/Users/x/Library/Application Support");
         assert_eq!(
             crate::default_paths(support).native_profile,
-            support.join("com.zellzoi.powermove.native-beta")
+            support.join("io.goml.gostudio.native-beta")
         );
         assert_ne!(PREVIEW.profile_folder, SHIPPING.profile_folder);
         assert_ne!(PREVIEW.bundle_id, SHIPPING.bundle_id);
@@ -780,13 +780,13 @@ mod tests {
     fn rewriting_maps_whole_paths_only_and_keeps_other_bytes() {
         let map = [
             Mapping::prefix(Path::new("/m/prof"), Path::new("/p/prev")),
-            Mapping::exact(Path::new("/o/a.pmv"), Path::new("/p/prev/Projects/a.pmv")),
+            Mapping::exact(Path::new("/o/a.gsv"), Path::new("/p/prev/Projects/a.gsv")),
         ];
-        let input = br#"{"a":"/m/prof","b":"/m/prof/x.json","c":"/m/profile","d":"file:///m/prof/y","e":"/o/a.pmv","f":"/o/a.pmv.bak","g": "x /m/prof"}"#;
+        let input = br#"{"a":"/m/prof","b":"/m/prof/x.json","c":"/m/profile","d":"file:///m/prof/y","e":"/o/a.gsv","f":"/o/a.gsv.bak","g": "x /m/prof"}"#;
         let out = String::from_utf8(rewrite(input, &map).unwrap()).unwrap();
         assert_eq!(
             out,
-            r#"{"a":"/p/prev","b":"/p/prev/x.json","c":"/m/profile","d":"file:///p/prev/y","e":"/p/prev/Projects/a.pmv","f":"/o/a.pmv.bak","g": "x /m/prof"}"#
+            r#"{"a":"/p/prev","b":"/p/prev/x.json","c":"/m/profile","d":"file:///p/prev/y","e":"/p/prev/Projects/a.gsv","f":"/o/a.gsv.bak","g": "x /m/prof"}"#
         );
         assert!(rewrite(br#"{"a":"/m/profile"}"#, &map).is_none());
     }
@@ -794,16 +794,16 @@ mod tests {
     fn the_guard_names_profiles_projects_and_their_save_files() {
         let guard = Guard {
             folders: vec!["/m/prof".into()],
-            projects: vec!["/o/My \"Cut\".pmv".into()],
-            unguarded: vec!["/App/MacOS/pm-store-helper".into()],
+            projects: vec!["/o/My \"Cut\".gsv".into()],
+            unguarded: vec!["/App/MacOS/gs-store-helper".into()],
             agent_clis: vec!["/P/runtimes".into()],
         };
         let text = guard.profile();
         assert!(text.contains("(deny file-write* (subpath \"/m/prof\"))"));
-        assert!(text.contains("(literal \"/o/My \\\"Cut\\\".pmv\")"));
-        assert!(text.contains("\\\\.pmvlock"));
+        assert!(text.contains("(literal \"/o/My \\\"Cut\\\".gsv\")"));
+        assert!(text.contains("\\\\.gsvlock"));
         assert!(text.contains(
-            "(allow process-exec (literal \"/App/MacOS/pm-store-helper\") (with no-sandbox))"
+            "(allow process-exec (literal \"/App/MacOS/gs-store-helper\") (with no-sandbox))"
         ));
         assert!(text.contains(
             "(allow process-exec (regex \"^/P/runtimes/(\\\\.versions/[^/]+|claude|codex)/bin/(claude|codex)$\") (with no-sandbox))"

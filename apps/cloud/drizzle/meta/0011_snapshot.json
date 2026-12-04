@@ -110,8 +110,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.aero_blocks": {
-      "name": "aero_blocks",
+    "public.goagent_blocks": {
+      "name": "goagent_blocks",
       "schema": "",
       "columns": {
         "user_id": {
@@ -142,9 +142,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "aero_blocks_user_id_user_id_fk": {
-          "name": "aero_blocks_user_id_user_id_fk",
-          "tableFrom": "aero_blocks",
+        "goagent_blocks_user_id_user_id_fk": {
+          "name": "goagent_blocks_user_id_user_id_fk",
+          "tableFrom": "goagent_blocks",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"

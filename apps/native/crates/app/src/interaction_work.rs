@@ -20,7 +20,7 @@ fn eager() -> bool {
     // Same-binary measurement control: 0 restores the old foreground turn
     // before background work is even submitted.
     static EAGER: OnceLock<bool> = OnceLock::new();
-    *EAGER.get_or_init(|| std::env::var_os("PM_DRAG_EAGER_WORK").is_none_or(|value| value != "0"))
+    *EAGER.get_or_init(|| std::env::var_os("GS_DRAG_EAGER_WORK").is_none_or(|value| value != "0"))
 }
 
 async fn finish<F>(executor: BackgroundExecutor, work: Work<F>) -> F::Output

@@ -1,7 +1,7 @@
 //! An agent run works in the project its thread was started from, whichever
 //! window is in front (PM-550); an application-window run is told how to get
 //! a project and keeps the one it creates or opens (PM-549).
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 fn ok(v: Value) -> Value {
@@ -23,13 +23,13 @@ fn add_layer(session: &mut McpSession, id: &str) -> Value {
 /// A running app's host with editor windows 1 and 2 showing projects A and B.
 fn two_windows() -> (
     tempfile::TempDir,
-    pm_kernel::KernelActor,
-    Arc<pm_mcp::app_host::Host>,
+    gs_kernel::KernelActor,
+    Arc<gs_mcp::app_host::Host>,
     Automation,
     String,
     String,
 ) {
-    use pm_kernel::{
+    use gs_kernel::{
         KernelActor, KernelConfig,
         locks::OpenDecision,
         persistence::DiskFormat,
@@ -51,7 +51,7 @@ fn two_windows() -> (
             .unwrap(),
         ShellReply::Library(OpenDecision::Writable)
     ));
-    let app = pm_mcp::app_host::Host::new(actor.handle(), profile.clone());
+    let app = gs_mcp::app_host::Host::new(actor.handle(), profile.clone());
     let _one = app.attach_window(1);
     let _two = app.attach_window(2);
     let mut host = Automation::attached(app.clone(), profile.join("exports"));
@@ -198,7 +198,7 @@ fn an_app_session_that_opens_a_project_can_edit_it_at_once() {
 #[test]
 fn the_app_session_reply_says_how_to_get_a_project() {
     let (_root, _host, _session, started) = app_session();
-    assert_eq!(started["instructions"], pm_agents::AGENT_INSTRUCTIONS);
+    assert_eq!(started["instructions"], gs_agents::AGENT_INSTRUCTIONS);
     let instructions = started["situation"].as_str().unwrap();
     assert!(
         instructions.contains(

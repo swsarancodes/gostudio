@@ -1,4 +1,4 @@
-//! The agent's glow around the viewer's picture (pm-design `agent_glow`):
+//! The agent's glow around the viewer's picture (gs-design `agent_glow`):
 //! while an agent's script edits the composition the viewer shows, the
 //! agent's colour drifts in from the corners of the surround. It lives under
 //! the viewer's opaque Metal layer, so it never touches one pixel of the
@@ -6,7 +6,7 @@
 //! and nothing at all while it is off.
 //!
 //! The signal is two things the app already sees: a script starting and
-//! finishing (MCP `run_script` and Aero `script`, counted by [`script`]) and
+//! finishing (MCP `run_script` and goStudio Agent `script`, counted by [`script`]) and
 //! the kernel's published changes, by origin and path. A script that never
 //! writes the viewed composition never lights it; nor does one that ends
 //! before the edit has run for `delay`.
@@ -21,9 +21,9 @@ use objc2_quartz_core::{
     CABasicAnimation, CALayer, CAMediaTiming, CAMediaTimingFunction, CASpringAnimation,
     CATransaction, kCAMediaTimingFunctionEaseInEaseOut,
 };
-use pm_design::{AgentGlow, motion::Spring};
-use pm_kernel::{Origin, document::Change, document::ChangeCause};
-use pm_model::PathPart;
+use gs_design::{AgentGlow, motion::Spring};
+use gs_kernel::{Origin, document::Change, document::ChangeCause};
+use gs_model::PathPart;
 use std::{
     cell::Cell,
     time::{Duration, Instant},
@@ -236,7 +236,7 @@ impl Glow {
         &mut self,
         look: Look,
         warm: bool,
-        host: &pm_shell::Host,
+        host: &gs_shell::Host,
         glow: &AgentGlow,
         reduce_motion: bool,
         now: Instant,
@@ -367,7 +367,7 @@ impl Drop for Layers {
 }
 
 impl Layers {
-    fn new(host: &pm_shell::Host) -> Option<Self> {
+    fn new(host: &gs_shell::Host) -> Option<Self> {
         let view = host.viewer_view();
         let root = view.layer()?;
         // Only over a clipping root that holds the picture: never on the
@@ -489,7 +489,7 @@ impl Layers {
                 a.setTimeOffset(length * phase);
                 a.setTimingFunction(Some(&ease));
                 corner
-                    .addAnimation_forKey(&a, Some(&NSString::from_str(&format!("pm.glow.{path}"))));
+                    .addAnimation_forKey(&a, Some(&NSString::from_str(&format!("gs.glow.{path}"))));
             }
         }
     }
@@ -500,7 +500,7 @@ impl Layers {
         // SAFETY: read on the main thread, as Core Animation requires.
         let shown = unsafe { self.container.presentationLayer() };
         let from = shown.map_or(self.container.opacity(), |p| p.opacity());
-        let key = NSString::from_str("pm.glow.fade");
+        let key = NSString::from_str("gs.glow.fade");
         CATransaction::begin();
         CATransaction::setDisableActions(true);
         self.container.setOpacity(to);
@@ -576,13 +576,13 @@ impl crate::session::Controller {
     /// the composition the viewer shows starts (or feeds) the glow.
     pub(crate) fn agent_glow_published(
         &mut self,
-        previous: Option<&pm_kernel::Published>,
-        p: &pm_kernel::Published,
+        previous: Option<&gs_kernel::Published>,
+        p: &gs_kernel::Published,
         cx: &mut gpui::Context<Self>,
     ) {
         let Some(since) = previous
             .filter(|old| old.snapshot.doc_id == p.snapshot.doc_id)
-            .map(pm_kernel::Published::revision)
+            .map(gs_kernel::Published::revision)
         else {
             return;
         };

@@ -80,10 +80,10 @@ pub fn os_text(text: &str) -> bool {
 
 /// The sentence for a refused read of `name`, for an alert's title.
 pub fn refused_title(name: &str) -> String {
-    format!("Powermove isn’t allowed to open “{name}”.")
+    format!("goStudio isn’t allowed to open “{name}”.")
 }
 /// What the person can do about it.
-pub const REFUSED_DETAIL: &str = "macOS refused access to the folder it’s in. To allow it, choose Apple menu ▸ System Settings ▸ Privacy & Security ▸ Files & Folders, turn on that folder for Powermove, then try again.";
+pub const REFUSED_DETAIL: &str = "macOS refused access to the folder it’s in. To allow it, choose Apple menu ▸ System Settings ▸ Privacy & Security ▸ Files & Folders, turn on that folder for goStudio, then try again.";
 
 #[cfg(test)]
 mod tests {
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn an_open_waits_for_the_person_to_allow_access() {
         let reads = Cell::new(0);
-        let access = wait_for_read(Path::new("p.pmv"), ANSWER, |_| {
+        let access = wait_for_read(Path::new("p.gsv"), ANSWER, |_| {
             reads.set(reads.get() + 1);
             if reads.get() < 5 {
                 Err(eperm())
@@ -115,12 +115,12 @@ mod tests {
     /// refused (the person's No): refused, never read further.
     #[test]
     fn a_refusal_is_refused() {
-        let access = wait_for_read(Path::new("p.pmv"), Duration::from_millis(600), |_| {
+        let access = wait_for_read(Path::new("p.gsv"), Duration::from_millis(600), |_| {
             Err(eperm())
         });
         assert_eq!(access, Access::Refused);
         let reads = Cell::new(0);
-        let access = wait_for_read(Path::new("p.pmv"), ANSWER, |_| {
+        let access = wait_for_read(Path::new("p.gsv"), ANSWER, |_| {
             reads.set(reads.get() + 1);
             std::thread::sleep(HELD);
             Err(eperm())
@@ -133,7 +133,7 @@ mod tests {
     fn other_failures_go_to_the_open() {
         for error in [ErrorKind::PermissionDenied, ErrorKind::NotFound] {
             let reads = Cell::new(0);
-            let access = wait_for_read(Path::new("p.pmv"), ANSWER, |_| {
+            let access = wait_for_read(Path::new("p.gsv"), ANSWER, |_| {
                 reads.set(reads.get() + 1);
                 Err(error.into())
             });
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn os_refusals_are_told_apart_from_damage() {
         assert!(refused_text(
-            "Cannot read /x/p.pmv: Operation not permitted (os error 1)"
+            "Cannot read /x/p.gsv: Operation not permitted (os error 1)"
         ));
         assert!(!refused_text("Permission denied (os error 13)"));
         assert!(os_text("Permission denied (os error 13)"));

@@ -1,6 +1,6 @@
-# Powermove Native design tokens
+# goStudio Native design tokens
 
-`apps/native/crates/design` (pm-design) is the single source of every colour,
+`apps/native/crates/design` (gs-design) is the single source of every colour,
 size, type value and motion value. The system they encode is
 [language.md](language.md); this page is the value table.
 
@@ -38,15 +38,15 @@ size, type value and motion value. The system they encode is
   colour, an RGB literal, an ink alpha byte or a numeric font size there.
 
 To change a value: edit `crates/design/src/lib.rs`, then regenerate the table
-and the snapshot with `PM_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p pm-design`.
+and the snapshot with `GS_UPDATE_DESIGN_SNAPSHOT=1 cargo test -p gs-design`.
 Every token needs a role sentence in `crates/design/tests/spec.rs`.
 
 <!-- tokens:begin -->
 | Token | Role | Light | Dark | Light, Increase Contrast | Dark, Increase Contrast |
 |---|---|---|---|---|---|
-| `colors.accent` | Powermove orange: primary button, playhead, selection marks | `#F0580C` | `#FA6310` | `#F0580C` | `#FA6310` |
-| `colors.accent_text` | Accent as text or a thin mark on panels (4.5:1) | `#B93800` | `#FF8B4D` | `#9A2F00` | `#FFA073` |
-| `colors.accent_wash` | Opaque accent tint: drop targets, active guide bed | `#FCEDE6` | `#402617` | `#FCEDE6` | `#402617` |
+| `colors.accent` | goStudio orange: primary button, playhead, selection marks | `#DA6D00` | `#E47600` | `#DA6D00` | `#E47600` |
+| `colors.accent_text` | Accent as text or a thin mark on panels (4.5:1) | `#A4520F` | `#F79643` | `#9A2F00` | `#FFA073` |
+| `colors.accent_wash` | Opaque accent tint: drop targets, active guide bed | `#FAEFE5` | `#402B13` | `#FAEFE5` | `#402B13` |
 | `colors.black` | Pure black: veils, a clear window's backing | `#000000` | `#000000` | `#000000` | `#000000` |
 | `colors.brand_claude` | Anthropic's mark colour for the Claude Code mark | `#D97757` | `#D97757` | `#D97757` | `#D97757` |
 | `colors.channel_blue` | Blue channel ink on panels (curves, channel values) | `#3263C3` | `#70ADFB` | `#3263C3` | `#70ADFB` |
@@ -86,8 +86,8 @@ Every token needs a role sentence in `crates/design/tests/spec.rs`.
 | `colors.separator` | Hairline separators and panel edges | `#DCDDDE` | `#363332` | `#86878B` | `#807E7D` |
 | `colors.success` | Completed, online, rendered | `#107A52` | `#40CF8E` | `#107A52` | `#40CF8E` |
 | `colors.text` | Primary text and glyphs | `#1D1F25` | `#F5F5F4` | `#1D1F25` | `#F5F5F4` |
-| `colors.timeline_selected` | Accent tint for selected timeline layer rows | `#FBDFD2` | `#452818` | `#FBDFD2` | `#452818` |
-| `colors.timeline_selected_hover` | Stronger accent tint for hovered selected timeline layer rows | `#FAD5C3` | `#522D18` | `#FAD5C3` | `#522D18` |
+| `colors.timeline_selected` | Accent tint for selected timeline layer rows | `#F7E3D0` | `#452D13` | `#F7E3D0` | `#452D13` |
+| `colors.timeline_selected_hover` | Stronger accent tint for hovered selected timeline layer rows | `#F5DAC1` | `#523311` | `#F5DAC1` | `#523311` |
 | `colors.verified` | A verified publisher's seal (Store), the system blue | `#007AFF` | `#0A84FF` | `#007AFF` | `#0A84FF` |
 | `colors.viewer` | Viewer surround; the darkest neutral so footage reads true | `#E6E6EA` | `#090807` | `#E6E6EA` | `#090807` |
 | `colors.viewer_grid` | The viewer's grid over the picture | `#D8D8D8` | `#D8D8D8` | `#D8D8D8` | `#D8D8D8` |
@@ -212,7 +212,7 @@ Every token needs a role sentence in `crates/design/tests/spec.rs`.
 | `metrics.pill_inset` | Track-to-segment padding and segment gap | 2 | 2 | 2 | 2 |
 | `metrics.pill_radius` | Segmented track and tab-strip corner | 8 | 8 | 8 | 8 |
 | `metrics.playhead` | Playhead line width | 1 | 1 | 1 | 1 |
-| `metrics.popover_radius` | Corner of popovers Powermove frames itself (agent popover) | 16 | 16 | 16 | 16 |
+| `metrics.popover_radius` | Corner of popovers goStudio frames itself (agent popover) | 16 | 16 | 16 | 16 |
 | `metrics.popover_width` | Default popover width | 260 | 260 | 260 | 260 |
 | `metrics.property_row` | Timeline property sub-row | 28 | 28 | 28 | 28 |
 | `metrics.rotate_reach` | Turn zone past a transform box corner | 14 | 14 | 14 | 14 |

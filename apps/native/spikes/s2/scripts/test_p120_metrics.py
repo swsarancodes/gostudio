@@ -10,7 +10,7 @@ class EvidenceTests(unittest.TestCase):
         lines = []
         # Includes 30 warmups and >60 s of measured 120-Hz frames.
         for i in range(7240):
-            lines.extend([f'frame duration: {duration}', 'PM_GPUI_MAIN_CPU_MS 2.5',
+            lines.extend([f'frame duration: {duration}', 'GS_GPUI_MAIN_CPU_MS 2.5',
                           'GPUI drawable: 10µs'])
             t = 100 + i / 120 + (1 / 120 if gap is not None and i >= gap else 0)
             if i == omit:
@@ -19,7 +19,7 @@ class EvidenceTests(unittest.TestCase):
                 t = 0
             if i == duplicate:
                 t = 100 + (i - 1) / 120
-            lines.append(f'PM_GPUI_PRESENT {t:.9f}')
+            lines.append(f'GS_GPUI_PRESENT {t:.9f}')
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'fixture.log'
             path.write_text('\n'.join(lines))

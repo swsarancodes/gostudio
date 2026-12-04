@@ -4,8 +4,8 @@
 //! full size, and the run's pacing at 120 Hz. No window reaches the screen:
 //! a headless GPUI window drawing with Metal.
 use gpui::{prelude::*, *};
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{
     stage::{CueSheet, Stage},
     welcome::{Button, Frame},
     welcome_view::WelcomeView,
@@ -71,31 +71,31 @@ pub(crate) fn open(
     })
     .unwrap()
 }
-/// Onboarding's agent step on Free with Aero's plan card, drawn offscreen
+/// Onboarding's agent step on Free with goStudio Agent's plan card, drawn offscreen
 /// in light and dark (`--stage-capture <folder> offer`): what the step shows
 /// a signed-in person on Free, with the plan the backend offers.
 pub fn offer_stills(out: std::path::PathBuf) -> anyhow::Result<()> {
-    use crate::first_run::{AeroPlan, Choices, step_frame};
-    use pm_services::surface_backing::onboarding::Step as Onboard;
+    use crate::first_run::{GoAgentPlan, Choices, step_frame};
+    use gs_services::surface_backing::onboarding::Step as Onboard;
     std::fs::create_dir_all(&out)?;
     let base = Choices {
-        aero: AeroPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":false,
-            "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]})),
+        goagent: GoAgentPlan::from_fact(&serde_json::json!({"state":"ready","subscribed":false,
+            "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]})),
         ..Choices::default()
     };
-    // Aero chosen (the card), then each other row position chosen, then the
+    // goStudio Agent chosen (the card), then each other row position chosen, then the
     // pointer over an unchosen row (window points of the middle row).
     let chosen = |agent: &str| Choices {
         agent: agent.into(),
-        agent_picked: agent != "aero",
-        aero: base.aero.clone(),
+        agent_picked: agent != "goagent",
+        goagent: base.goagent.clone(),
         ..Choices::default()
     };
     let shots: [(&str, &str, Option<(f32, f32)>); 4] = [
-        ("onboarding-offer", "aero", None),
+        ("onboarding-offer", "goagent", None),
         ("onboarding-rows-middle", "claude", None),
         ("onboarding-rows-last", "chatgpt", None),
-        ("onboarding-rows-hover", "aero", Some((280., 330.))),
+        ("onboarding-rows-hover", "goagent", Some((280., 330.))),
     ];
     for (name, agent, pointer) in shots {
         let frame = step_frame(
@@ -423,18 +423,18 @@ fn thread_cpu() -> f64 {
 /// look (grey window buttons).
 pub(crate) fn native_stills(out: std::path::PathBuf, device: metal::Device) -> anyhow::Result<()> {
     use crate::first_run::{step_frame, welcome_frame};
-    use pm_services::surface_backing::onboarding::Step;
-    use pm_shell::stage::native_window;
+    use gs_services::surface_backing::onboarding::Step;
+    use gs_shell::stage::native_window;
     std::fs::create_dir_all(&out)?;
     gpui_macos::allow_offscreen_windows();
     // SAFETY: set before any thread reads the environment.
     unsafe {
-        std::env::set_var("PM_NATIVE_DRAW_OCCLUDED", "1");
+        std::env::set_var("GS_NATIVE_DRAW_OCCLUDED", "1");
         // The display link that runs without a screen (on the main display).
-        std::env::set_var("PM_GPUI_CV_DISPLAY_LINK", "1");
+        std::env::set_var("GS_GPUI_CV_DISPLAY_LINK", "1");
     }
-    pm_shell::capture_app(device, move |cx| {
-        let tokens = Tokens::new(Scheme::Dark, pm_shell::tokens().accessibility);
+    gs_shell::capture_app(device, move |cx| {
+        let tokens = Tokens::new(Scheme::Dark, gs_shell::tokens().accessibility);
         let stage = cx.new(|cx| {
             let mut stage = Stage::new(tokens.clone(), CueSheet::default(), false, cx);
             stage.wait = true;
@@ -483,7 +483,7 @@ pub(crate) fn native_stills(out: std::path::PathBuf, device: metal::Device) -> a
                 );
             }
         });
-        // (still, step, the timeline chosen, the Powermove account signed in)
+        // (still, step, the timeline chosen, the goStudio account signed in)
         let shots = [
             ("1-welcome", None, "layers", None),
             ("2-timeline-layers", Some(Step::Timeline), "layers", None),
@@ -495,7 +495,7 @@ pub(crate) fn native_stills(out: std::path::PathBuf, device: metal::Device) -> a
             ("6-opening", Some(Step::Starting), "layers", None),
         ];
         cx.spawn(async move |cx| {
-            for (name, step, timeline, powermove) in shots {
+            for (name, step, timeline, gostudio) in shots {
                 if let Some(step) = step {
                     let tokens = tokens.clone();
                     let _ = cx.update(|cx| {
@@ -507,7 +507,7 @@ pub(crate) fn native_stills(out: std::path::PathBuf, device: metal::Device) -> a
                                     ..Default::default()
                                 },
                                 &Default::default(),
-                                powermove,
+                                gostudio,
                                 None,
                             ),
                             tokens,

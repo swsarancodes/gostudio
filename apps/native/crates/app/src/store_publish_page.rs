@@ -1,6 +1,6 @@
 use super::*;
-use pm_services::surfaces::publishing::{FieldProblem, Plan, SandboxState};
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_services::surfaces::publishing::{FieldProblem, Plan, SandboxState};
+use gs_shell::text::{TextEvent, TextField, TextKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PublishPhase {
@@ -225,7 +225,7 @@ impl StoreWindow {
         let Some(page) = &mut self.publishing else {
             return;
         };
-        if !pm_shell::text::available(window) {
+        if !gs_shell::text::available(window) {
             return;
         }
         if page.segments.is_none() {
@@ -311,7 +311,7 @@ impl StoreWindow {
                     field.set_fill(true);
                 }
                 if key == Field::Version {
-                    field.set_code(pm_design::MONO_FONT);
+                    field.set_code(gs_design::MONO_FONT);
                 }
                 field
             });
@@ -520,7 +520,7 @@ impl StoreWindow {
             .flex()
             .flex_col()
             .text_role(t, Text::Body)
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .text_color(rgb(c.text))
             .bg(rgb(c.window))
             .when(!self.embedded, |d| d.pt(px(t.metrics.toolbar)))
@@ -712,7 +712,7 @@ impl StoreWindow {
             .unwrap_or_else(|| {
                 self.readonly_field(key.value(&page.draft), readonly)
                     .when(key == Field::Version, |d| {
-                        d.font_family(pm_design::CODE_FONT)
+                        d.font_family(gs_design::CODE_FONT)
                     })
                     .when(key == Field::Notes, |d| d.h_full().items_start())
                     .into_any_element()
@@ -874,7 +874,7 @@ impl StoreWindow {
                 t.colors.muted,
             )
         } else {
-            pm_shell::welcome_view::spinner(page.opened_at.elapsed().as_secs_f64(), t)
+            gs_shell::welcome_view::spinner(page.opened_at.elapsed().as_secs_f64(), t)
                 .into_any_element()
         }
     }
@@ -1210,7 +1210,7 @@ impl StoreWindow {
     ) -> AnyElement {
         let t = &self.tokens;
         let c = &t.colors;
-        let rect = pm_shell::layout::Rect {
+        let rect = gs_shell::layout::Rect {
             x: 0.,
             y: 0.,
             w: target_width,

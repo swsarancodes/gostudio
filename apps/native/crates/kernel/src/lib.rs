@@ -1,4 +1,4 @@
-//! # `pm-kernel`: the kernel of Powermove Native (grown from `pm-mac-core`)
+//! # `gs-kernel`: the kernel of goStudio Native (grown from `gs-mac-core`)
 //!
 //! Pure Rust, no GPUI. Every panel, the MCP server and extensions read and
 //! change the project through this crate; nothing else mutates the
@@ -57,8 +57,8 @@
 //!   its validation.
 //! * [`history`]: undo records and the saved history format.
 //! * [`selection`]: selected layers, keys and channel.
-//! * [`queries`]: the synchronous `pm-wasm` query mirror.
-//! * [`project_io`]: open (JSON, PMV3, PMV4) and the PMV4 writer.
+//! * [`queries`]: the synchronous `gs-wasm` query mirror.
+//! * [`project_io`]: open (JSON, GSV3, GSV4) and the GSV4 writer.
 //! * [`model`]: read helpers over the canonical tree (layer lookup, lock).
 
 pub mod actor;

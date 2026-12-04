@@ -2,8 +2,8 @@
 //! again with the aligner's time; with `--emissions <out>` it also writes the
 //! raw log-probabilities (f32, frames × 32) for a parity check.
 //!
-//!   cargo run -p pm-transcribe --release --example align -- <model.safetensors> <audio.wav> <words.json>
-use pm_transcribe::{align::Aligner, pipeline::Word};
+//!   cargo run -p gs-transcribe --release --example align -- <model.safetensors> <audio.wav> <words.json>
+use gs_transcribe::{align::Aligner, pipeline::Word};
 use std::time::Instant;
 
 fn main() {
@@ -33,7 +33,7 @@ fn main() {
         std::fs::write(&args[i + 1], raw).unwrap();
     }
     let t = Instant::now();
-    pm_transcribe::align::refine(&emissions, &mut words);
+    gs_transcribe::align::refine(&emissions, &mut words);
     let fit_s = t.elapsed().as_secs_f64();
     let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
     unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) };

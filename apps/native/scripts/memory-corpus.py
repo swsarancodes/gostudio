@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate public, deterministic memory fixtures outside the repository.
 
-python3 scripts/memory-corpus.py /tmp/pm-memory-corpus
-pm-engine-service --memory-bench --fixture=/tmp/pm-memory-corpus/many-layers
+python3 scripts/memory-corpus.py /tmp/gs-memory-corpus
+gs-engine-service --memory-bench --fixture=/tmp/gs-memory-corpus/many-layers
 Requires ffmpeg for the twenty distinct video sources. No third-party Python deps.
 """
 import copy
@@ -71,7 +71,7 @@ def generate(root):
                 back = dict(patch, value=f"Edit {n - 1} " + "x" * 8192)
                 history["entries"].append({"label": "Rename", "forward": [patch], "backward": [back]})
             history["index"] = 999
-        write(dest / "project.pmv", {"v": "1.0.0", "proj": project, "history": history})
+        write(dest / "project.gsv", {"v": "1.0.0", "proj": project, "history": history})
         write(dest / "media.json", media)
 
 

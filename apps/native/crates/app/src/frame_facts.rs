@@ -4,11 +4,11 @@
 //! effect registry, the media observations), so a frame never walks the
 //! project: a walk of Paper's 867 layers in every frame made each one take
 //! 40 ms (PM-430).
-use pm_shell::integration::Names;
+use gs_shell::integration::Names;
 use std::{cell::RefCell, collections::BTreeMap, sync::Arc};
 
-type Registries = Arc<BTreeMap<String, Vec<pm_kernel::state::Registration>>>;
-type Publication = Arc<pm_kernel::Published>;
+type Registries = Arc<BTreeMap<String, Vec<gs_kernel::state::Registration>>>;
+type Publication = Arc<gs_kernel::Published>;
 
 #[derive(Default)]
 pub(crate) struct FrameFacts {
@@ -38,7 +38,7 @@ impl FrameFacts {
         names
     }
     /// The palette's effects, read once per change of the effect registry.
-    pub fn palette_effects(&self, state: &pm_kernel::state::StateSnapshot) -> Names {
+    pub fn palette_effects(&self, state: &gs_kernel::state::StateSnapshot) -> Names {
         let mut kept = self.effects.borrow_mut();
         if let Some((registries, names)) = kept.as_ref()
             && Arc::ptr_eq(registries, &state.registries)
@@ -98,7 +98,7 @@ impl FrameFacts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::model::layer_walks;
+    use gs_kernel::model::layer_walks;
 
     /// A project of `count` layers in the open composition.
     fn large(count: usize) -> serde_json::Value {
@@ -174,12 +174,12 @@ mod tests {
         }
         assert_eq!(counted, 1);
         // An edit is a new revision: walked again, once.
-        desk.call(pm_kernel::Call::Transact {
+        desk.call(gs_kernel::Call::Transact {
             label: Some("Rename".into()),
-            body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Layer(
-                pm_kernel::LayerCommand::Set {
+            body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Layer(
+                gs_kernel::LayerCommand::Set {
                     layer_id: "l1".into(),
-                    patch: pm_kernel::commands::layers::LayerPatch {
+                    patch: gs_kernel::commands::layers::LayerPatch {
                         name: Some("Renamed".into()),
                         ..Default::default()
                     },

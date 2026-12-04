@@ -129,7 +129,7 @@ const EXPLAINED = new Set([
 ]);
 const explained = (id: string) =>
   EXPLAINED.has(id) ||
-  // What "Add Powermove" does to each agent app, and the app you came from.
+  // What "Add goStudio" does to each agent app, and the app you came from.
   id.startsWith("agents.") ||
   id.startsWith("storage.original.");
 /** Rows whose detail is their reading, shown under the title (a long one
@@ -758,7 +758,7 @@ function Extensions({ model, bindings }: SettingsPanelProps) {
             >
               <RowCopy
                 title="Delete Extension"
-                detail="Its files move to the archive in your Powermove profile, and its settings are kept."
+                detail="Its files move to the archive in your goStudio profile, and its settings are kept."
                 help
               />
               <div metadata={{ settingsLayout: "line" }}>
@@ -890,10 +890,10 @@ function Extensions({ model, bindings }: SettingsPanelProps) {
       <Group title="Store">
         <div
           role="group"
-          label="Powermove Store"
+          label="goStudio Store"
           metadata={{ settingsLayout: "row" }}
         >
-          <RowCopy title="Powermove Store" />
+          <RowCopy title="goStudio Store" />
           <div metadata={{ settingsLayout: "line" }}>{openStore}</div>
         </div>
       </Group>
@@ -1265,7 +1265,7 @@ function ProjectHeader({ model, bindings, window }: SettingsPanelProps) {
                 label="Project"
                 // The design's pull-down: the project's name, the menu of
                 // open projects dropping below it.
-                data-pm-variant="pulldown"
+                data-gs-variant="pulldown"
                 binding={bindings.project}
                 value={project.id}
                 options={projects.map((p) => ({ v: p.id, label: p.name }))}
@@ -1348,7 +1348,7 @@ function SectionContent({
       {section === "providers" && !searching ? (
         <div metadata={{ settingsLayout: "note" }}>
           <Copy secondary>
-            Accounts and API keys used by Powermove’s built-in Agent.
+            Accounts and API keys used by goStudio’s built-in Agent.
           </Copy>
         </div>
       ) : null}
@@ -1358,7 +1358,7 @@ function SectionContent({
           title={group}
           note={
             !searching && section === "agents" && group === "MCP Server (External Agent Apps)"
-              ? "Add Powermove’s MCP server to external agent apps so they can control Powermove. To sign in for Powermove’s built-in Agent, use Providers."
+              ? "Add goStudio’s MCP server to external agent apps so they can control goStudio. To sign in for goStudio’s built-in Agent, use Providers."
               : undefined
           }
           untitled={

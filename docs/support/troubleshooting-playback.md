@@ -4,7 +4,7 @@
 
 Try these, in order:
 
-1. **Update Powermove.** Version 2.0.5 removed several causes of stalls during playback.
+1. **Update goStudio.** Version 2.0.5 removed several causes of stalls during playback.
 2. **Lower the preview resolution.** In the viewer, set Preview Resolution to Half or Quarter. Auto lowers it for you.
 3. **Use proxies.** In Settings › Media, set Create Proxies to When Needed or For All Video. Use View › Toggle Proxies to switch between proxies and originals.
 4. **Render the hard parts.** Use View › Render Selection, or turn on Background Rendering in Settings › General › Playback. It renders parts that can't play in real time while you're away, so they play smoothly at full quality.
@@ -19,11 +19,11 @@ Try these, in order:
 
 In the 3D view, Fast Preview is the quickest. Rendered Preview and Quality Preview look better but take more work. For exports, a lower 3D Quality setting is faster.
 
-## Powermove uses a lot of disk space
+## goStudio uses a lot of disk space
 
-Open Settings › Storage. It shows Projects and Settings, Media, Generated Media (proxies, optimized media and renders, which Powermove can make again), and Downloaded Tools (agent and speech tools it downloads again when needed). You can also set a Media Cache Limit and Render Files Limit in Settings › Media.
+Open Settings › Storage. It shows Projects and Settings, Media, Generated Media (proxies, optimized media and renders, which goStudio can make again), and Downloaded Tools (agent and speech tools it downloads again when needed). You can also set a Media Cache Limit and Render Files Limit in Settings › Media.
 
-If you came from Powermove 1, its data is listed separately under Original App. See "Moving from Powermove 1 to Powermove 2" before deleting anything there.
+If you came from goStudio 1, its data is listed separately under Original App. See "Moving from goStudio 1 to goStudio 2" before deleting anything there.
 
 ## Scrubbing on hover is distracting
 
@@ -38,4 +38,4 @@ Tell Mallo:
 - roughly how many layers and effects the project has,
 - what you were doing (playing, scrubbing, dragging).
 
-Mallo files it for the team. If you share usage data (Settings › Privacy), Powermove also sends anonymous speed summaries that help the team see slowdowns.
+Mallo files it for the team. If you share usage data (Settings › Privacy), goStudio also sends anonymous speed summaries that help the team see slowdowns.

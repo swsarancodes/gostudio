@@ -1,4 +1,4 @@
-use pm_acceptance::{
+use gs_acceptance::{
     catalog::{Catalog, csv_rows},
     runner::{Filter, Status, execute, run},
 };
@@ -98,7 +98,7 @@ fn full_run_keeps_partial_evidence_separate_and_maps_every_spec() {
             .contains("1426 pass / 0 fail / 3178 blocked-by")
     );
     let json = serde_json::to_value(&r).unwrap();
-    assert_eq!(json["format"], "powermove.acceptance");
+    assert_eq!(json["format"], "gostudio.acceptance");
 }
 
 #[test]
@@ -138,16 +138,16 @@ fn configured_blockers_are_complete_and_workflow_status_columns_cannot_drift() {
     // This double certifies blocker metadata only. Actual worker
     // assertions execute in verify.sh, and failures stay failures there.
     struct Available;
-    impl pm_acceptance::runtime::RuntimeHook for Available {
+    impl gs_acceptance::runtime::RuntimeHook for Available {
         fn has_compat_bundle(&self) -> bool {
             true
         }
         fn check(&self, id: &str) -> Result<(), String> {
-            assert!(pm_acceptance::runtime::CASES.iter().any(|c| c.0 == id));
+            assert!(gs_acceptance::runtime::CASES.iter().any(|c| c.0 == id));
             Ok(())
         }
     }
-    let report = pm_acceptance::runner::run_with_runtime(
+    let report = gs_acceptance::runner::run_with_runtime(
         &Catalog::embedded().unwrap(),
         &Filter::default(),
         &[],
@@ -241,7 +241,7 @@ fn errors_and_panics_fail_instead_of_becoming_blockers() {
 #[test]
 fn cli_filters_formats_and_strict_exit_are_machine_drivable() {
     use std::process::Command;
-    let bin = env!("CARGO_BIN_EXE_pm-acceptance");
+    let bin = env!("CARGO_BIN_EXE_gs-acceptance");
     let output = Command::new(bin)
         .args(["--reference", "v1.2.0", "--case", "A517"])
         .output()
@@ -295,10 +295,10 @@ fn cli_filters_formats_and_strict_exit_are_machine_drivable() {
 #[test]
 fn explicit_corpus_cli_uses_copies_and_reports_faults_without_source_paths() {
     use std::process::Command;
-    let scratch = pm_acceptance::fixture::Scratch::new().unwrap();
-    let path = scratch.0.join("synthetic.pmv");
-    std::fs::write(&path, pm_acceptance::fixture::CORPUS[0].1).unwrap();
-    let bin = env!("CARGO_BIN_EXE_pm-acceptance");
+    let scratch = gs_acceptance::fixture::Scratch::new().unwrap();
+    let path = scratch.0.join("synthetic.gsv");
+    std::fs::write(&path, gs_acceptance::fixture::CORPUS[0].1).unwrap();
+    let bin = env!("CARGO_BIN_EXE_gs-acceptance");
     let r = Command::new(bin)
         .args([
             "--reference",
@@ -313,7 +313,7 @@ fn explicit_corpus_cli_uses_copies_and_reports_faults_without_source_paths() {
     assert!(r.status.success());
     assert_eq!(
         std::fs::read(&path).unwrap(),
-        pm_acceptance::fixture::CORPUS[0].1
+        gs_acceptance::fixture::CORPUS[0].1
     );
     std::fs::write(&path, b"invalid synthetic input").unwrap();
     let r = Command::new(bin)
@@ -392,23 +392,23 @@ fn post_tag_memory_claim_is_reconciled_without_erasing_its_original_ids() {
     )
     .unwrap();
     assert_eq!(
-        pm_mcp::catalog::legacy_catalog()["tools"]
+        gs_mcp::catalog::legacy_catalog()["tools"]
             .as_array()
             .unwrap()
             .len(),
         67
     );
-    assert_eq!(pm_mcp::catalog::tools().len(), 68);
-    assert!(pm_mcp::catalog::spec("project_memory").is_some());
+    assert_eq!(gs_mcp::catalog::tools().len(), 68);
+    assert!(gs_mcp::catalog::spec("project_memory").is_some());
     assert!(
-        pm_mcp::catalog::legacy_catalog()["tools"]
+        gs_mcp::catalog::legacy_catalog()["tools"]
             .as_array()
             .unwrap()
             .iter()
             .all(|t| t["name"] != "project_memory")
     );
     assert!(
-        !pm_mcp::catalog::legacy_catalog()["tools"]
+        !gs_mcp::catalog::legacy_catalog()["tools"]
             .as_array()
             .unwrap()
             .iter()

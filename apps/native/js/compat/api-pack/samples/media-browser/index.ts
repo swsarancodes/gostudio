@@ -1,4 +1,4 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 import MediaBrowserPanel from './MediaBrowserPanel.svelte';
 
@@ -21,7 +21,7 @@ export const mockMediaSource: MediaSource = async () => [
   }
 ];
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   api.panels.register({
     id: 'media-browser.panel',
     title: 'Media Browser',

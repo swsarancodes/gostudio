@@ -1,5 +1,5 @@
 //! The grading controls a panel shows (kit `color-wheel` and `curve-editor`):
-//! drawn by `pm_shell::grade`, driven by the pointer through the panel's
+//! drawn by `gs_shell::grade`, driven by the pointer through the panel's
 //! grouped binding, one kernel gesture per drag (Escape cancels it, as a
 //! number field's scrub).
 use super::{ScrubDrag, ScrubOp, SurfaceView};
@@ -8,9 +8,9 @@ use gpui::{
     Bounds, Context, IntoElement, MouseDownEvent, MouseMoveEvent, Pixels, Point, Styled, Window,
     canvas, point, px,
 };
-use pm_shell::ease;
-use pm_shell::grade::{self, Curve, Graph, Look};
-use pm_surface::{Id, events::EventDetail};
+use gs_shell::ease;
+use gs_shell::grade::{self, Curve, Graph, Look};
+use gs_surface::{Id, events::EventDetail};
 use serde_json::json;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -92,14 +92,14 @@ const PREVIEW: f32 = 1.2;
 
 /// The plot inside an easing editor's bounds: inset so the knobs at the
 /// edges show whole, over the span `range` shows.
-fn ease_graph(bounds: Bounds<Pixels>, range: (f64, f64), t: &pm_design::Tokens) -> ease::Graph {
+fn ease_graph(bounds: Bounds<Pixels>, range: (f64, f64), t: &gs_design::Tokens) -> ease::Graph {
     let inset = t.metrics.keyframe / 2. + t.metrics.border;
     ease::Graph::new(inside(bounds, inset), range)
 }
 
 /// The graph inside a curve editor's bounds: inset so points on its edges
 /// show whole.
-pub(super) fn graph(bounds: Bounds<Pixels>, t: &pm_design::Tokens) -> Graph {
+pub(super) fn graph(bounds: Bounds<Pixels>, t: &gs_design::Tokens) -> Graph {
     Graph::new(inside(bounds, grade::curve_inset(t)))
 }
 fn inside(bounds: Bounds<Pixels>, inset: f32) -> Bounds<Pixels> {
@@ -117,7 +117,7 @@ fn inside(bounds: Bounds<Pixels>, inset: f32) -> Bounds<Pixels> {
 /// between `metrics.grade_wheel` and `grade_wheel_max` (centred past the
 /// greatest), a curve editor square between `curve_editor` and
 /// `curve_editor_max`.
-fn side(kit: &Kit, width: f32, t: &pm_design::Tokens) -> f32 {
+fn side(kit: &Kit, width: f32, t: &gs_design::Tokens) -> f32 {
     let m = &t.metrics;
     match kit {
         Kit::Curve { .. } => width.clamp(m.curve_editor, m.curve_editor_max),
@@ -439,7 +439,7 @@ impl SurfaceView {
                 semantic: node.semantic.clone(),
                 start: event.position,
                 number: Default::default(),
-                motion: pm_surface::kit::NumericMotion::new(0., 0.),
+                motion: gs_surface::kit::NumericMotion::new(0., 0.),
                 infinite: crate::infinite_drag::InfiniteDrag::new(),
                 binding: None,
                 active: false,
@@ -496,7 +496,7 @@ impl SurfaceView {
                     semantic: node.semantic.clone(),
                     start: event.position,
                     number: Default::default(),
-                    motion: pm_surface::kit::NumericMotion::new(0., 0.),
+                    motion: gs_surface::kit::NumericMotion::new(0., 0.),
                 infinite: crate::infinite_drag::InfiniteDrag::new(),
                     binding: Some(strip_binding),
                     active: false,
@@ -572,7 +572,7 @@ impl SurfaceView {
                 semantic: node.semantic.clone(),
                 start: event.position,
                 number: Default::default(),
-                motion: pm_surface::kit::NumericMotion::new(0., 0.),
+                motion: gs_surface::kit::NumericMotion::new(0., 0.),
                 infinite: crate::infinite_drag::InfiniteDrag::new(),
                 binding: Some(binding),
                 active: true,
@@ -664,7 +664,7 @@ impl SurfaceView {
                         semantic: node.semantic.clone(),
                         start: event.position,
                         number: Default::default(),
-                        motion: pm_surface::kit::NumericMotion::new(0., 0.),
+                        motion: gs_surface::kit::NumericMotion::new(0., 0.),
                         infinite: crate::infinite_drag::InfiniteDrag::new(),
                         binding: Some(binding),
                         active: true,
@@ -685,7 +685,7 @@ impl SurfaceView {
             semantic: node.semantic.clone(),
             start: event.position,
             number: Default::default(),
-            motion: pm_surface::kit::NumericMotion::new(0., 0.),
+            motion: gs_surface::kit::NumericMotion::new(0., 0.),
             infinite: crate::infinite_drag::InfiniteDrag::new(),
             binding: Some(binding),
             active: false,
@@ -870,7 +870,7 @@ fn precise(v: f64) -> f64 {
 
 /// Each wheel's drawn puck, moving toward where its values put it.
 pub(super) type Motion =
-    Rc<RefCell<HashMap<Id, (pm_design::motion::Animated<2>, std::time::Instant)>>>;
+    Rc<RefCell<HashMap<Id, (gs_design::motion::Animated<2>, std::time::Instant)>>>;
 
 /// Where wheel `id`'s puck is drawn this frame: at `target` while dragged (or
 /// under Reduce Motion); else on the layout spring from where it was drawn.
@@ -879,10 +879,10 @@ fn settle(
     id: Id,
     target: (f64, f64),
     dragged: bool,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
     window: &mut Window,
 ) -> (f64, f64) {
-    use pm_design::motion::{Animated, POINT_PRECISION, Preset};
+    use gs_design::motion::{Animated, POINT_PRECISION, Preset};
     let goal = [target.0 as f32, target.1 as f32];
     let now = std::time::Instant::now();
     let mut all = motion.borrow_mut();
@@ -987,7 +987,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn the_graph_is_inset_by_half_a_knob_and_clear_of_the_corners() {
-        let t = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
         let b = Bounds::new(point(px(10.), px(20.)), gpui::size(px(200.), px(100.)));
         let g = graph(b, &t);
         let inset = grade::curve_inset(&t);

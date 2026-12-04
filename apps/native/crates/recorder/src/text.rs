@@ -1,6 +1,6 @@
 use crate::{Error, Result};
 use kurbo::{Affine, BezPath, Rect, Shape};
-use pm_text::{
+use gs_text::{
     blink::{
         measure::{self, Family},
         shaper::{Shaper, UNMATCHED_VS_GLYPH},
@@ -408,9 +408,9 @@ fn horizontal_baselines<'a>(
     let axis = face.base().ok()?.horiz_axis()?.ok()?;
     let tags = axis.base_tag_list()?.ok()?;
     let scripts = axis.base_script_list().ok()?;
-    let script = pm_text::blink::segment::run_segments(text)
+    let script = gs_text::blink::segment::run_segments(text)
         .first()
-        .and_then(|s| pm_text::blink::shaper::hb_script(s.script))
+        .and_then(|s| gs_text::blink::shaper::hb_script(s.script))
         .map(|s| {
             let mut bytes = s.tag().to_be_bytes();
             bytes[0] = bytes[0].to_ascii_lowercase();
@@ -455,7 +455,7 @@ pub trait TextProvider {
     }
     /// [`TextProvider::layout`] with each glyph's outline dilated by
     /// `expand` per side, x and y, in glyph pixels (round joins: today's
-    /// font smoothing, `pm_text::render::smoothing`). Advances are unchanged.
+    /// font smoothing, `gs_text::render::smoothing`). Advances are unchanged.
     fn layout_expanded(
         &mut self,
         font: &Font,
@@ -464,7 +464,7 @@ pub trait TextProvider {
         expand: (f64, f64),
     ) -> Result<TextLayout>;
 }
-/// Platform-independent pm-text adapter. R may be the native font broker or a Linux test resolver.
+/// Platform-independent gs-text adapter. R may be the native font broker or a Linux test resolver.
 pub struct TextEngine<R> {
     pub resolver: R,
     prepared: PreparedCache,
@@ -549,7 +549,7 @@ impl<R: FontResolver> TextProvider for TextEngine<R> {
                     let style = GlyphStyle {
                         size: run.size,
                         synthetic_bold: if info.synthetic_bold {
-                            let v = pm_text::render::outline::synthetic_bold_width(run.size as f64)
+                            let v = gs_text::render::outline::synthetic_bold_width(run.size as f64)
                                 / 2.;
                             (v, v)
                         } else {
@@ -557,7 +557,7 @@ impl<R: FontResolver> TextProvider for TextEngine<R> {
                         },
                         smooth: expand,
                         skew: if info.synthetic_italic {
-                            pm_text::render::outline::SYNTHETIC_ITALIC_SKEW
+                            gs_text::render::outline::SYNTHETIC_ITALIC_SKEW
                         } else {
                             0.
                         },
@@ -565,7 +565,7 @@ impl<R: FontResolver> TextProvider for TextEngine<R> {
                     };
                     for glyph in &run.glyphs {
                         if glyph.glyph != UNMATCHED_VS_GLYPH {
-                            if pm_text::render::ink::drawn_color_glyph_ink(
+                            if gs_text::render::ink::drawn_color_glyph_ink(
                                 FaceRef::of(info),
                                 Coords::User(&run.coords),
                                 glyph.glyph,

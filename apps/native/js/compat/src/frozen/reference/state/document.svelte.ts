@@ -3,7 +3,7 @@
  * Document store — the hybrid at the heart of the renderer:
  *
  *   proj  : $state.raw — a plain object graph. Reading `doc.proj` in a derived
- *           tracks only REFERENCE SWAPS (undo, load, rollback). PM.Edit mutates
+ *           tracks only REFERENCE SWAPS (undo, load, rollback). GS.Edit mutates
  *           it in place; the compositor reads it via ports.getProject() with
  *           zero signal reads. NEVER wrap layers in a deep $state proxy.
  *   tick  : version counters. Every derived over project data reads the tick(s)
@@ -11,7 +11,7 @@
  *           edit transaction, so the derived graph replaces the legacy
  *           `I.syncs[]` closure list and the bus listeners.
  *   generation : identity counter for consumers that used to compare
- *           `state.project !== PM.proj` (audio reconcile).
+ *           `state.project !== GS.proj` (audio reconcile).
  */
 import type { Project } from '../core/types/project';
 import type { MutationKind } from '../runtime/ports';

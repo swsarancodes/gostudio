@@ -1,15 +1,15 @@
 //! Explicitly invoked, windowless cold-open diagnostic. Never opens a real profile.
 use super::*;
-use pm_engine_service::{EngineService, Output, ViewerConfig};
-use pm_protocol::{
+use gs_engine_service::{EngineService, Output, ViewerConfig};
+use gs_protocol::{
     clock::TransportCommand,
     common::{PlaybackRate, TickRange, Ticks},
 };
 use std::time::{Duration, Instant};
 
 pub(super) fn run() -> anyhow::Result<()> {
-    let root = PathBuf::from(std::env::var("PM_COLD_ROOT")?);
-    let mode = std::env::var("PM_COLD_MODE").unwrap_or_else(|_| "candidate".into());
+    let root = PathBuf::from(std::env::var("GS_COLD_ROOT")?);
+    let mode = std::env::var("GS_COLD_MODE").unwrap_or_else(|_| "candidate".into());
     let profile = root.join(format!("profile-{mode}"));
     anyhow::ensure!(
         !profile.exists(),
@@ -24,8 +24,8 @@ pub(super) fn run() -> anyhow::Result<()> {
     let started = Instant::now();
     let envelope: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.join("project.json"))?)?;
-    let value = pm_model::json::parse(&serde_json::to_string(&envelope["proj"])?)?;
-    let store = pm_kernel::DocumentStore::new_untitled(value);
+    let value = gs_model::json::parse(&serde_json::to_string(&envelope["proj"])?)?;
+    let store = gs_kernel::DocumentStore::new_untitled(value);
     let snapshot = store.snapshot();
     let mut original = MediaCatalog::default();
     original.originals = serde_json::from_slice(&std::fs::read(root.join("media.json"))?)?;
@@ -48,20 +48,20 @@ pub(super) fn run() -> anyhow::Result<()> {
             .map(|(id, p)| (id.clone(), p.clone()))
             .collect(),
     );
-    let mut font_service = pm_text::host::FontService::new().map_err(anyhow::Error::msg)?;
-    let fonts = pm_text::host::FontBroker::new();
+    let mut font_service = gs_text::host::FontService::new().map_err(anyhow::Error::msg)?;
+    let fonts = gs_text::host::FontBroker::new();
     fonts.set_wake(Arc::new(|| {}));
     fonts.set_generation(font_service.generation());
     let engine = EngineService::start_with_fonts(
-        pm_gpu::Gpu::new("cold-playback-diagnostic")?,
-        pm_render::text::host::RenderFonts::new(fonts.clone()),
+        gs_gpu::Gpu::new("cold-playback-diagnostic")?,
+        gs_render::text::host::RenderFonts::new(fonts.clone()),
         None,
     )?;
     let comp_id = snapshot.render_comp();
-    let c = pm_eval::Comp::resolve(&snapshot.document, &comp_id)
+    let c = gs_eval::Comp::resolve(&snapshot.document, &comp_id)
         .map_err(|_| anyhow::anyhow!("comp unavailable"))?;
-    let duration = pm_eval::node::number(c.member("dur")).unwrap_or(1.);
-    let rate = c.rate().map(|r| r.rate).unwrap_or(pm_time::Rate::FPS_30);
+    let duration = gs_eval::node::number(c.member("dur")).unwrap_or(1.);
+    let rate = c.rate().map(|r| r.rate).unwrap_or(gs_time::Rate::FPS_30);
     let viewer = engine.viewer(ViewerConfig {
         composition: comp_id,
         snapshot: snapshot.clone(),
@@ -78,18 +78,18 @@ pub(super) fn run() -> anyhow::Result<()> {
         end: None,
         audio: false,
     })?;
-    let definitions: pm_protocol::definitions::DefinitionSetSnapshot =
+    let definitions: gs_protocol::definitions::DefinitionSetSnapshot =
         serde_json::from_slice(&std::fs::read(root.join("../definitions.json"))?)?;
-    viewer.resources(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+    viewer.resources(Arc::new(gs_engine_service::resources::ResourceSnapshot {
         generation: 1,
         definitions: definitions.definitions,
         ..Default::default()
     }))?;
-    viewer.quality(pm_engine_service::policy::Quality::Auto)?;
+    viewer.quality(gs_engine_service::policy::Quality::Auto)?;
     viewer.command(TransportCommand::SetLoop {
         range: Some(TickRange {
             start: Ticks::ZERO,
-            end: Ticks::new((duration * pm_protocol::common::TICKS_PER_SECOND as f64) as i64)?,
+            end: Ticks::new((duration * gs_protocol::common::TICKS_PER_SECOND as f64) as i64)?,
         }),
     })?;
     viewer.scrub(Ticks::ZERO)?;
@@ -108,7 +108,7 @@ pub(super) fn run() -> anyhow::Result<()> {
     let mut ready = BTreeMap::new();
     let mut peak_jobs = 0;
     while started.elapsed().as_secs_f64() < 30. {
-        pm_text::host::serve(&mut font_service, fonts.take_asks());
+        gs_text::host::serve(&mut font_service, fonts.take_asks());
         let now = Instant::now();
         if now >= next_media {
             let mut updated = original.clone();
@@ -129,7 +129,7 @@ pub(super) fn run() -> anyhow::Result<()> {
                 .map(|c| c.media_time.get())
                 .or_else(|| status.frame.as_ref().map(|f| f.time.get()))
                 .unwrap_or(0);
-            let time = ticks as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+            let time = ticks as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
             if !baseline {
                 service_media.prioritize("cold", &snapshot, time);
             }
@@ -143,7 +143,7 @@ pub(super) fn run() -> anyhow::Result<()> {
             next_media = now + Duration::from_millis(100);
         }
         if now >= next {
-            viewer.display_tick(pm_engine_service::trace::now() + 1. / 120., 1. / 120.)?;
+            viewer.display_tick(gs_engine_service::trace::now() + 1. / 120., 1. / 120.)?;
             next = now + Duration::from_secs_f64(1. / 120.);
         }
         let status = viewer.status();
@@ -157,7 +157,7 @@ pub(super) fn run() -> anyhow::Result<()> {
             let target = f.time.get()
                 / rate
                     .exact_frame_ticks()
-                    .unwrap_or(pm_protocol::common::TICKS_PER_SECOND / 30);
+                    .unwrap_or(gs_protocol::common::TICKS_PER_SECOND / 30);
             if last_time == Some(target) {
                 continue;
             }

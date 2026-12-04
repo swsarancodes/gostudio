@@ -2,8 +2,8 @@
 //! and a change in status never makes a project dirty.
 use crate::session::Controller;
 use gpui::{App, AppContext, Context, Task};
-use pm_builtins::svg_import::{ImportedSvg, changed_on_disk, update_from_file};
-use pm_kernel::{Caller, LayerCommand, Published};
+use gs_builtins::svg_import::{ImportedSvg, changed_on_disk, update_from_file};
+use gs_kernel::{Caller, LayerCommand, Published};
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,14 +25,14 @@ fn links(published: &Published) -> Vec<Link> {
     let Some(root) = published.snapshot.root() else {
         return vec![];
     };
-    let Some(comp) = pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
+    let Some(comp) = gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
     else {
         return vec![];
     };
     let Some(layers) = comp.get("layers") else {
         return vec![];
     };
-    let pm_model::NodeKind::Array(layers) = layers.kind() else {
+    let gs_model::NodeKind::Array(layers) = layers.kind() else {
         return vec![];
     };
     layers
@@ -40,7 +40,7 @@ fn links(published: &Published) -> Vec<Link> {
         .filter_map(|node| {
             let source = node.get("d")?.get("svgSource")?;
             let text =
-                |n: &pm_model::Node, key: &str| n.get(key)?.to_value().as_str().map(str::to_owned);
+                |n: &gs_model::Node, key: &str| n.get(key)?.to_value().as_str().map(str::to_owned);
             Some(Link {
                 layer: text(node, "id")?,
                 path: text(source, "path")?.into(),
@@ -183,7 +183,7 @@ impl Controller {
                         }) {
                             return;
                         }
-                        let image = pm_kernel::new_id("L");
+                        let image = gs_kernel::new_id("L");
                         v.run_layer_plan(
                             crate::layer_commands::Plan {
                                 label: "Use SVG as Image".into(),

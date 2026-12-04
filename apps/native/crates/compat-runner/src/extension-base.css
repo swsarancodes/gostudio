@@ -3,7 +3,7 @@
    pop-up has no specificity (:where), so whatever an extension styles itself
    still wins; these only fill what it left to the browser. */
 
-:where([data-pm-contribution]) {
+:where([data-gs-contribution]) {
   font-family: var(--f-ui);
   font-size: var(--fs-md);
   color: var(--tx);
@@ -13,7 +13,7 @@
 /* Text buttons: one height, the label on one line. A button holding more
    than text (a card with its picture, a game's stage) keeps the layout its
    extension gave it. */
-:where([data-pm-contribution])
+:where([data-gs-contribution])
   :where(button:not(:has(*)), input[type="button"], input[type="submit"], input[type="reset"]) {
   box-sizing: border-box;
   height: var(--ctl-h);
@@ -28,23 +28,23 @@
   border-radius: var(--r-base);
   cursor: default;
 }
-:where([data-pm-contribution]) :where(button:not(:has(*)):not(:disabled):hover) {
+:where([data-gs-contribution]) :where(button:not(:has(*)):not(:disabled):hover) {
   background: var(--bg-hover);
 }
-:where([data-pm-contribution]) :where(button:not(:has(*)):disabled) {
+:where([data-gs-contribution]) :where(button:not(:has(*)):disabled) {
   color: var(--disabled);
 }
 /* A row of text buttons wraps between them, never inside one (and may be
    narrower than its buttons laid end to end). :has() does not nest, so a
    row holding a button with more than text is left out this way. */
-:where([data-pm-contribution]) :where(:has(> button):not(:has(> button > *))) {
+:where([data-gs-contribution]) :where(:has(> button):not(:has(> button > *))) {
   flex-wrap: wrap;
   row-gap: 6px;
   min-width: 0;
 }
 
 /* Fields: the kit's well. */
-:where([data-pm-contribution])
+:where([data-gs-contribution])
   :where(
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]),
     select
@@ -60,7 +60,7 @@
   border: 0;
   border-radius: var(--r-base);
 }
-:where([data-pm-contribution]) :where(textarea) {
+:where([data-gs-contribution]) :where(textarea) {
   box-sizing: border-box;
   max-width: 100%;
   padding: 6px 8px;
@@ -70,14 +70,14 @@
   border: 0;
   border-radius: var(--r-base);
 }
-:where([data-pm-contribution]) :where(input, textarea)::placeholder {
+:where([data-gs-contribution]) :where(input, textarea)::placeholder {
   color: var(--tx-3);
 }
 /* A pop-up shows its value and the pop-up chevrons at the trailing end; the
    kit's SelectField (`select.sel`) asked v1's stylesheet for that and set the
    code face meant for numbers. */
-:where([data-pm-contribution]) :where(select),
-[data-pm-contribution] select.sel {
+:where([data-gs-contribution]) :where(select),
+[data-gs-contribution] select.sel {
   appearance: none;
   width: 100%;
   padding-right: 22px;
@@ -91,7 +91,7 @@
 /* Links read as links: the accent, a light underline that strengthens on
    hover (an extension's own colour still wins). The arrow stays over them:
    the app shows no pointing hand anywhere. */
-:where([data-pm-contribution]) :where(a[href]) {
+:where([data-gs-contribution]) :where(a[href]) {
   color: var(--accent);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
@@ -99,17 +99,17 @@
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   cursor: default;
 }
-:where([data-pm-contribution]) :where(a[href]:hover) {
+:where([data-gs-contribution]) :where(a[href]:hover) {
   text-decoration-color: currentColor;
 }
 
 /* A label and its field on a row: the label takes the label column, as
    Properties' rows do, so every field of the panel starts on one x. */
-:where([data-pm-contribution])
+:where([data-gs-contribution])
   :where(:has(> :is(span, label):first-child + :is(div, input, select, textarea))) {
   column-gap: 8px;
 }
-:where([data-pm-contribution])
+:where([data-gs-contribution])
   :where(:has(> :is(span, label):first-child + :is(div, input, select, textarea)))
   > :where(:is(span, label):first-child) {
   flex: none;

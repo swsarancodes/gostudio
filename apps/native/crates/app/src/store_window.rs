@@ -9,16 +9,16 @@
 mod owner_page;
 #[path = "store_publish_page.rs"]
 mod publish_page;
-use pm_services::store::SourceChange;
+use gs_services::store::SourceChange;
 use publish_page::{PublishPage, PublishPhase};
 
 use crate::store_motion::{Skeleton, StoreMotion};
 use gpui::{prelude::*, *};
-use pm_compat_runner::{StoreAuthority, discovery, store_install};
-use pm_design::Text;
-use pm_design::Tokens;
-use pm_services::surfaces::publishing::{Draft, Problem};
-use pm_services::{
+use gs_compat_runner::{StoreAuthority, discovery, store_install};
+use gs_design::Text;
+use gs_design::Tokens;
+use gs_services::surfaces::publishing::{Draft, Problem};
+use gs_services::{
     ServiceErrorCode,
     store::{InstalledRelease, StoreClient, StoreTransport},
     surfaces::store::{
@@ -27,7 +27,7 @@ use pm_services::{
         includes_text, kind_label, permission_lines, relative_date,
     },
 };
-use pm_shell::{
+use gs_shell::{
     kit::{self, Button, Kit, Recipes, ink},
     motion::Motion,
     native_control::{ControlSpec, Kind, NativeControl},
@@ -47,18 +47,18 @@ type CardAnchors = Rc<RefCell<HashMap<String, Bounds<Pixels>>>>;
 /// What the window reaches outside itself; tests hand in a fixture Store.
 #[derive(Clone)]
 pub struct Services {
-    pub client: Arc<dyn Fn() -> pm_services::Result<Client> + Send + Sync>,
+    pub client: Arc<dyn Fn() -> gs_services::Result<Client> + Send + Sync>,
     pub kernel: Arc<dyn StoreAuthority>,
     pub profile: PathBuf,
     /// Where releases come from and the keys they must be signed with;
     /// `None` while this build pins no Store key (installs are refused).
     pub source: Option<Arc<store_install::Source>>,
-    /// The Powermove account's registry client, for publishing.
+    /// The goStudio account's registry client, for publishing.
     pub account: Arc<dyn Fn() -> crate::cloud::Http + Send + Sync>,
 }
 impl Services {
     /// The app's Store over the system HTTP stack, bound to the Store origin.
-    pub fn system(kernel: pm_kernel::KernelHandle, profile: PathBuf) -> Self {
+    pub fn system(kernel: gs_kernel::KernelHandle, profile: PathBuf) -> Self {
         Self {
             client: Arc::new(|| {
                 let origin = store_install::origin();
@@ -81,7 +81,7 @@ impl Services {
         }
     }
 }
-/// `pm-services`' Store transport on the system HTTP stack: the Store origin
+/// `gs-services`' Store transport on the system HTTP stack: the Store origin
 /// only, at the request and at every redirect.
 struct Http {
     origin: &'static str,
@@ -89,10 +89,10 @@ struct Http {
 impl StoreTransport for Http {
     fn send(
         &mut self,
-        request: pm_services::store::Request,
+        request: gs_services::store::Request,
         max_bytes: usize,
-    ) -> pm_services::Result<pm_services::store::Response> {
-        use pm_services::{ServiceError, store::Method};
+    ) -> gs_services::Result<gs_services::store::Response> {
+        use gs_services::{ServiceError, store::Method};
         let (method, body) = match request.method {
             Method::Get => ("GET", Vec::new()),
             Method::PostVersions => (
@@ -100,12 +100,12 @@ impl StoreTransport for Http {
                 serde_json::to_vec(&request.body.unwrap_or(Value::Null)).unwrap_or_default(),
             ),
         };
-        let mut headers = vec![("X-Powermove-Client".into(), client_header())];
+        let mut headers = vec![("X-goStudio-Client".into(), client_header())];
         if method == "POST" {
             headers.push(("Content-Type".into(), "application/json".into()));
         }
-        let response = pm_compat_runner::net::send(
-            pm_runtime_v8::FetchRequest {
+        let response = gs_compat_runner::net::send(
+            gs_runtime_v8::FetchRequest {
                 url: request.url.into(),
                 method: method.into(),
                 headers,
@@ -113,16 +113,16 @@ impl StoreTransport for Http {
                 max_response_bytes: max_bytes,
                 deadline: std::time::Instant::now() + std::time::Duration::from_secs(30),
             },
-            pm_compat_runner::net::Reach::Origin(self.origin),
+            gs_compat_runner::net::Reach::Origin(self.origin),
         )
         .map_err(|error| ServiceError::message(ServiceErrorCode::Offline, error.to_string()))?;
-        Ok(pm_services::store::Response {
+        Ok(gs_services::store::Response {
             status: response.status,
             body: response.body,
         })
     }
 }
-/// `X-Powermove-Client`, as the shipped app names itself to the registry.
+/// `X-goStudio-Client`, as the shipped app names itself to the registry.
 fn client_header() -> String {
     format!("desktop/{}", env!("CARGO_PKG_VERSION"))
 }
@@ -276,7 +276,7 @@ impl Installed {
         }
     }
 
-    fn update_facts(&self, release: &pm_services::surfaces::store::Release) -> UpdateFacts {
+    fn update_facts(&self, release: &gs_services::surfaces::store::Release) -> UpdateFacts {
         let mut facts = UpdateFacts {
             notes: release.notes.clone(),
             ..Default::default()
@@ -299,7 +299,7 @@ impl Installed {
         let new_links = !hosts.is_empty() && after.iter().any(|p| p == "network");
         for permission in after.iter().filter(|p| !before.contains(p)) {
             let sentence = match permission.as_str() {
-                "full-access" => "use full access to Powermove".to_owned(),
+                "full-access" => "use full access to goStudio".to_owned(),
                 "project:write" => "edit your project".to_owned(),
                 "assets" => "import files".to_owned(),
                 "network" => "use the internet".to_owned(),
@@ -346,7 +346,7 @@ pub struct Yours {
 }
 enum Reply {
     Shelves(u64, Result<Vec<Shelf>, String>),
-    Catalog(pm_services::surfaces::store::SearchReply),
+    Catalog(gs_services::surfaces::store::SearchReply),
     Detail(u64, Box<Result<Detail, String>>),
     OwnerListing(u64, Result<Listing, String>),
     OwnerChanged(u64, Listing, Result<String, String>),
@@ -580,10 +580,10 @@ impl StoreWindow {
         self.owner = crate::platform::ns_window(window);
     }
     /// Runs `work` on a worker with a fresh Store client.
-    fn run(&self, work: impl FnOnce(pm_services::Result<Client>) -> Reply + Send + 'static) {
+    fn run(&self, work: impl FnOnce(gs_services::Result<Client>) -> Reply + Send + 'static) {
         let (client, tx) = (self.services.client.clone(), self.tx.clone());
         std::thread::Builder::new()
-            .name("pm-store".into())
+            .name("gs-store".into())
             .spawn(move || {
                 let _ = tx.send_blocking(work(client()));
             })
@@ -606,7 +606,7 @@ impl StoreWindow {
         let client_fn = self.services.client.clone();
         let tx = self.tx.clone();
         std::thread::Builder::new()
-            .name("pm-store-icons".into())
+            .name("gs-store-icons".into())
             .spawn(move || {
                 let mut client = client_fn().ok();
                 for url in pending {
@@ -684,7 +684,7 @@ impl StoreWindow {
             Reply::Shelves(generation, result)
         });
     }
-    /// A kind's shelf or search results, through `pm-services`' catalog
+    /// A kind's shelf or search results, through `gs-services`' catalog
     /// (stale replies are dropped; earlier results stay until replaced).
     fn load_catalog(&mut self) {
         let category = self.kind_filter.map(|i| KINDS[i].0.to_owned());
@@ -745,7 +745,7 @@ impl StoreWindow {
             let mut client = client;
             let checked = client
                 .as_mut()
-                .map_err(|error| pm_services::ServiceError::message(error.code, error.to_string()))
+                .map_err(|error| gs_services::ServiceError::message(error.code, error.to_string()))
                 .and_then(|c| c.versions(&releases));
             let note = match checked {
                 Ok(versions) => {
@@ -1050,7 +1050,7 @@ impl StoreWindow {
         };
         let rx = Alert::new(
             format!("Uninstall {name}?"),
-            "Its files move to the archive in your Powermove profile, and its settings are kept if you install it again.",
+            "Its files move to the archive in your goStudio profile, and its settings are kept if you install it again.",
             vec![
                 Button::new("Cancel", false).default().cancel(),
                 Button::new("Uninstall", true).destructive(),
@@ -1079,10 +1079,10 @@ impl StoreWindow {
         self.run(
             move |_| match store_install::uninstall(kernel.as_ref(), &profile, &id) {
                 Ok(()) => {
-                    pm_compat_runner::host::rescan_all();
+                    gs_compat_runner::host::rescan_all();
                     if let Some(repo) = &repo {
                         // Named only if this app installed it from the Store.
-                        pm_telemetry::store_removed(&id);
+                        gs_telemetry::store_removed(&id);
                         crate::cloud::remember_install(&profile, repo, None);
                     }
                     Reply::Done(format!("{name} is uninstalled."))
@@ -1568,12 +1568,12 @@ impl StoreWindow {
                 let _ = this.update(cx, |v, _| {
                     v.run(move |_| {
                         let result = std::fs::read(path)
-                            .map_err(|_| "Powermove couldn’t read that image file.".to_owned())
+                            .map_err(|_| "goStudio couldn’t read that image file.".to_owned())
                             .and_then(|bytes| crate::publish::prepare_icon_png(&bytes))
                             .and_then(|png| {
                                 publish_page::decode_icon(&png)
                                     .map(|image| (png, image))
-                                    .ok_or("Powermove couldn’t display that icon.".to_owned())
+                                    .ok_or("goStudio couldn’t display that icon.".to_owned())
                             });
                         Reply::DraftIcon(generation, result)
                     });
@@ -1632,7 +1632,7 @@ impl StoreWindow {
                 Ok(bytes) => bytes,
                 Err(_) => {
                     return Reply::IconUpdated(Err(
-                        "Powermove couldn’t read that image file.".to_owned()
+                        "goStudio couldn’t read that image file.".to_owned()
                     ));
                 }
             };
@@ -1672,7 +1672,7 @@ impl StoreWindow {
                 return;
             }
             if self.detail.is_none() && self.embedded {
-                pm_shell::send_menu_command("closeTab");
+                gs_shell::send_menu_command("closeTab");
             } else {
                 self.back(cx);
             }
@@ -1709,8 +1709,8 @@ fn install_pick(
         },
     )
     .map_err(refusal)?;
-    pm_compat_runner::host::rescan_all();
-    pm_telemetry::store_installed(&pick.extension, !updating);
+    gs_compat_runner::host::rescan_all();
+    gs_telemetry::store_installed(&pick.extension, !updating);
     crate::cloud::remember_install(profile, &pick.repo, Some(&pick.release));
     Ok(())
 }
@@ -1721,16 +1721,16 @@ fn now_seconds() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 /// An install or uninstall failure as the sentence the Store gave for it.
-fn refusal(error: pm_runtime_v8::Error) -> String {
+fn refusal(error: gs_runtime_v8::Error) -> String {
     match error {
-        pm_runtime_v8::Error::Host(message) => message,
-        _ => "Powermove couldn’t change this extension. Try again.".into(),
+        gs_runtime_v8::Error::Host(message) => message,
+        _ => "goStudio couldn’t change this extension. Try again.".into(),
     }
 }
 /// A publish form's first problem, as one sentence.
 fn problem_text(
-    problem: &pm_services::surfaces::publishing::FieldProblem,
-    plan: &pm_services::surfaces::publishing::Plan,
+    problem: &gs_services::surfaces::publishing::FieldProblem,
+    plan: &gs_services::surfaces::publishing::Plan,
 ) -> String {
     match problem.problem {
         Problem::VersionRequired => "Enter a version, such as 1.0.0.".into(),
@@ -1744,7 +1744,7 @@ fn problem_text(
         Problem::NameTooLong => "Names can be up to 80 characters.".into(),
         Problem::TaglineTooLong => "Taglines can be up to 160 characters.".into(),
         Problem::WaiverTooShort | Problem::WaiverTooLong => format!(
-            "{} looks like a random key. Remove it, or add `// powermove-secret-ok: <why>` beside it.",
+            "{} looks like a random key. Remove it, or add `// gostudio-secret-ok: <why>` beside it.",
             problem.field
         ),
         _ => "This extension can’t be published as it is.".into(),
@@ -1753,7 +1753,7 @@ fn problem_text(
 pub(crate) fn publish_sign_in_message(service: bool, window: bool) -> (&'static str, bool) {
     if !service {
         (
-            "Publishing needs a Powermove account, which isn't available in this build yet.",
+            "Publishing needs a goStudio account, which isn't available in this build yet.",
             false,
         )
     } else if !window {
@@ -1769,7 +1769,7 @@ pub(crate) fn publish_sign_in_message(service: bool, window: bool) -> (&'static 
 const GENERIC: &str = "Something went wrong. Try again.";
 const SIGNING: &str = "Installing from the Store isn't available in this build.";
 /// A failed read, as one sentence for the person who asked (v1.2.0 `actionErrorText`).
-fn load_error(error: pm_services::ServiceError) -> String {
+fn load_error(error: gs_services::ServiceError) -> String {
     match error.code {
         ServiceErrorCode::Offline => "Can’t reach the Store. Check your connection and try again.",
         ServiceErrorCode::NotFound => "This extension isn’t on the Store.",
@@ -1901,7 +1901,7 @@ fn today() -> (i32, u32, u32) {
     let days = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() / 86_400) as i64;
-    pm_services::surfaces::store::civil_from_days(days)
+    gs_services::surfaces::store::civil_from_days(days)
 }
 
 impl StoreWindow {
@@ -2246,7 +2246,7 @@ impl StoreWindow {
                 body = body.child(self.load_failed(cx));
             }
             CatalogState::Failed(code) => {
-                body = body.child(self.status(&load_error(pm_services::ServiceError::message(
+                body = body.child(self.status(&load_error(gs_services::ServiceError::message(
                     code, GENERIC,
                 ))));
             }
@@ -2351,8 +2351,8 @@ impl StoreWindow {
             .corner(t, radius)
             .bg(linear_gradient(
                 135.,
-                linear_color_stop(rgb(pm_design::mix(from, t.colors.viewer, 0.60)), 0.),
-                linear_color_stop(rgb(pm_design::mix(to, t.colors.viewer, 0.60)), 1.),
+                linear_color_stop(rgb(gs_design::mix(from, t.colors.viewer, 0.60)), 0.),
+                linear_color_stop(rgb(gs_design::mix(to, t.colors.viewer, 0.60)), 1.),
             ))
             .child(
                 div()
@@ -2477,7 +2477,7 @@ impl StoreWindow {
                             .id(format!("{id}-verified"))
                             .role(Role::Image)
                             .aria_label("Verified")
-                            .child(pm_shell::symbol::symbol(
+                            .child(gs_shell::symbol::symbol(
                                 "checkmark.seal.fill",
                                 t.metrics.symbol_inline,
                                 Weight::Semibold,
@@ -2757,7 +2757,7 @@ impl StoreWindow {
     /// handled inside a mouse-up) it aborted the app (PM-503).
     pub(crate) fn turn(&mut self, id: &str, on: bool, cx: &mut Context<Self>) {
         let kernel = self.services.kernel.clone();
-        let Some(tx) = pm_kernel::state::switch_extension(&kernel.state(), id, on) else {
+        let Some(tx) = gs_kernel::state::switch_extension(&kernel.state(), id, on) else {
             return;
         };
         let written = cx
@@ -2778,7 +2778,7 @@ impl StoreWindow {
     /// Each Library card that just runs gets its real NSSwitch (made here,
     /// before drawing; a card that goes takes its switch with it).
     fn ensure_switches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !pm_shell::text::available(window) {
+        if !gs_shell::text::available(window) {
             return;
         }
         let Load::Ready(items) = &self.library else {
@@ -3118,7 +3118,7 @@ impl StoreWindow {
     fn setup_values(
         &mut self,
         item: &Installed,
-        declarations: &[pm_services::surfaces::store::SetupValue],
+        declarations: &[gs_services::surfaces::store::SetupValue],
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -3219,7 +3219,7 @@ impl StoreWindow {
         };
         let rx = Alert::new(
             format!("Give {} full access?", item.name),
-            "This lets the extension run outside its sandbox with Powermove’s access. Only continue if you trust its maker.",
+            "This lets the extension run outside its sandbox with goStudio’s access. Only continue if you trust its maker.",
             vec![Button::new("Cancel", false).default().cancel(), Button::new("Allow Full Access", true)],
         ).sheet(&owner);
         let id = item.id.clone();
@@ -3643,7 +3643,7 @@ impl StoreWindow {
                     ("Check the listing", "Review the name and description."),
                     (
                         "Checks run on their own",
-                        "Powermove checks the code and its access.",
+                        "goStudio checks the code and its access.",
                     ),
                     ("Live in seconds", "Share the link once it’s published."),
                 ]
@@ -3780,7 +3780,7 @@ impl StoreWindow {
                 .flex_none()
                 .role(Role::Image)
                 .aria_label("Verified")
-                .child(pm_shell::symbol::symbol(
+                .child(gs_shell::symbol::symbol(
                     "checkmark.seal.fill",
                     m.symbol_inline,
                     Weight::Semibold,
@@ -4030,7 +4030,7 @@ impl StoreWindow {
         let compatibility = match compatibility(listing.latest.as_ref().and_then(|latest| latest.2))
         {
             Compatibility::SupportedLegacy | Compatibility::NativeV4 => "This version",
-            _ => "A newer version of Powermove",
+            _ => "A newer version of goStudio",
         };
         details = details.child(self.detail_fact("Works with", div().child(compatibility)));
         if let Some(licence) = &listing.licence {
@@ -4165,7 +4165,7 @@ impl StoreWindow {
     fn version_text(&self, version: String) -> Div {
         div()
             .text_role(&self.tokens, Text::Caption)
-            .font_family(pm_design::CODE_FONT)
+            .font_family(gs_design::CODE_FONT)
             .text_color(rgb(self.tokens.colors.muted))
             .child(version)
     }
@@ -4358,7 +4358,7 @@ impl StoreWindow {
         self.run(move |client| {
             let result = client
                 .and_then(|mut c| c.source_text(&handle, &slug, &version, &path))
-                .map_err(|_| "Powermove couldn't preview this file as text.".into());
+                .map_err(|_| "goStudio couldn't preview this file as text.".into());
             Reply::SourceFile(generation, path, result)
         });
         cx.notify();
@@ -4367,7 +4367,7 @@ impl StoreWindow {
     fn source_view(
         &self,
         listing: &Listing,
-        latest: Option<&pm_services::surfaces::store::Release>,
+        latest: Option<&gs_services::surfaces::store::Release>,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let paths = self.source_paths.as_ref()?;
@@ -4411,7 +4411,7 @@ impl StoreWindow {
                         .child(self.version_text(path.clone()))
                         .child(
                             div()
-                                .font_family(pm_design::CODE_FONT)
+                                .font_family(gs_design::CODE_FONT)
                                 .child(contents.to_owned()),
                         )
                 })),
@@ -4567,7 +4567,7 @@ impl Render for StoreWindow {
             .when(!self.embedded, |d| d.bg(rgb(t.colors.window)))
             .text_color(rgb(t.colors.text))
             .text_role(&t, Text::Body)
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .when(!self.embedded, |d| d.pt(px(t.metrics.toolbar)))
             .child(
                 div()
@@ -4605,8 +4605,8 @@ pub(crate) fn art(seed: &str) -> (u32, u32) {
     let second = (first + 20 + ((hash >> 9) % 60)) % 360;
     let lightness = 45 + ((hash >> 17) % 16);
     (
-        pm_design::color::oklch(lightness as f32 / 100., 0.11, first as f32),
-        pm_design::color::oklch((lightness + 22) as f32 / 100., 0.08, second as f32),
+        gs_design::color::oklch(lightness as f32 / 100., 0.11, first as f32),
+        gs_design::color::oklch((lightness + 22) as f32 / 100., 0.08, second as f32),
     )
 }
 
@@ -4648,7 +4648,7 @@ fn shelves_of<'a>(shelves: impl Iterator<Item = (&'a str, &'a str, &'a Vec<Value
         .filter(|shelf| !shelf.listings.is_empty())
         .collect()
 }
-fn keep_shelves(profile: &std::path::Path, shelves: &[pm_services::store::Shelf]) {
+fn keep_shelves(profile: &std::path::Path, shelves: &[gs_services::store::Shelf]) {
     let kept: Vec<Value> = shelves
         .iter()
         .map(|shelf| json!({ "id": shelf.id, "title": shelf.title, "items": shelf.items }))

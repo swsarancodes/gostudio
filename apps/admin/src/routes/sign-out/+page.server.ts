@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { Auth } from '@powermove/registry/wire';
+import { Auth } from '@gostudio/registry/wire';
 import { cloud } from '$lib/server/cloud';
 import { clearSession } from '$lib/server/session';
 import type { Actions, PageServerLoad } from './$types';

@@ -21,7 +21,7 @@ pub fn sampled_fingerprint(path: &Path, size: u64) -> std::io::Result<String> {
     const SAMPLE: u64 = 64 << 10;
     let sample = SAMPLE.min(size);
     let mut digest = Sha256::new();
-    digest.update(format!("powermove-media-v2\n{size}\n"));
+    digest.update(format!("gostudio-media-v2\n{size}\n"));
     let mut file = File::open(path)?;
     let mut offsets = vec![0, (size - sample) / 2, size - sample];
     offsets.dedup();

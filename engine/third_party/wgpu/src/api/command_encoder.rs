@@ -77,8 +77,8 @@ impl CommandEncoder {
         &'encoder mut self,
         desc: &RenderPassDescriptor<'_>,
     ) -> RenderPass<'encoder> {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::RenderPasses);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::RenderPasses);
         let rpass = self.inner.begin_render_pass(desc);
         RenderPass {
             inner: rpass,
@@ -101,8 +101,8 @@ impl CommandEncoder {
         &'encoder mut self,
         desc: &ComputePassDescriptor<'_>,
     ) -> ComputePass<'encoder> {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::ComputePasses);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::ComputePasses);
         let cpass = self.inner.begin_compute_pass(desc);
         ComputePass {
             inner: cpass,
@@ -126,8 +126,8 @@ impl CommandEncoder {
         destination_offset: BufferAddress,
         copy_size: impl Into<Option<BufferAddress>>,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::GpuCopies);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::GpuCopies);
         self.inner.copy_buffer_to_buffer(
             &source.inner,
             source_offset,
@@ -144,8 +144,8 @@ impl CommandEncoder {
         destination: TexelCopyTextureInfo<'_>,
         copy_size: Extent3d,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::GpuCopies);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::GpuCopies);
         self.inner
             .copy_buffer_to_texture(source, destination, copy_size);
     }
@@ -157,8 +157,8 @@ impl CommandEncoder {
         destination: TexelCopyBufferInfo<'_>,
         copy_size: Extent3d,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::GpuCopies); crate::pm_counters::add(crate::pm_counters::Counter::TextureToBufferBytes, u64::from(copy_size.width) * u64::from(copy_size.height) * u64::from(copy_size.depth_or_array_layers) * u64::from(source.texture.format().block_copy_size(Some(source.aspect)).unwrap_or(4)));
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::GpuCopies); crate::gs_counters::add(crate::gs_counters::Counter::TextureToBufferBytes, u64::from(copy_size.width) * u64::from(copy_size.height) * u64::from(copy_size.depth_or_array_layers) * u64::from(source.texture.format().block_copy_size(Some(source.aspect)).unwrap_or(4)));
         self.inner
             .copy_texture_to_buffer(source, destination, copy_size);
     }
@@ -176,8 +176,8 @@ impl CommandEncoder {
         destination: TexelCopyTextureInfo<'_>,
         copy_size: Extent3d,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::GpuCopies);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::GpuCopies);
         self.inner
             .copy_texture_to_texture(source, destination, copy_size);
     }

@@ -4,7 +4,7 @@ import { billingState, lockBalance, repayExtra, spendingPeriod } from '../billin
 import { isForSale } from '../billing/plans';
 import { checkoutUrl, extraUsageCheckoutUrl, portalUrl } from '../billing/checkout';
 import { packForSale } from '../billing/packs';
-import { creditUnit } from '../aero/pricing';
+import { creditUnit } from '../goagent/pricing';
 import { consume } from '../abuse';
 import { icons, page } from '../page';
 import { V2Error } from '../v2-error';
@@ -59,23 +59,23 @@ export const billing = new Hono<Env>()
   .get('/return', (c) => {
     const raw = c.req.query('status');
     const status = raw === 'success' || raw === 'cancel' || raw === 'extra' ? raw : 'portal';
-    const link = `powermove://billing/return?status=${status}`;
+    const link = `gostudio://billing/return?status=${status}`;
     const nonce = crypto.randomUUID();
     c.header('Content-Security-Policy', `default-src 'none'; style-src 'nonce-${nonce}'`);
     c.header('Cache-Control', 'no-store');
     c.header('Referrer-Policy', 'no-referrer');
     const [badge, title, text] = status === 'success'
-      ? [`<div class="badge" data-tone="success">${icons.check}</div>`, 'You’re subscribed', 'Your plan is ready. You can return to Powermove.']
+      ? [`<div class="badge" data-tone="success">${icons.check}</div>`, 'You’re subscribed', 'Your plan is ready. You can return to goStudio.']
       : status === 'extra'
-        ? [`<div class="badge" data-tone="success">${icons.check}</div>`, 'Extra usage purchased', 'Your credits show in Powermove in a moment. You can return to Powermove.']
+        ? [`<div class="badge" data-tone="success">${icons.check}</div>`, 'Extra usage purchased', 'Your credits show in goStudio in a moment. You can return to goStudio.']
       : status === 'cancel'
-        ? [`<div class="badge">${icons.alert}</div>`, 'Checkout canceled', 'Nothing was charged. You can return to Powermove.']
-        : [`<div class="badge" data-tone="success">${icons.check}</div>`, 'Billing updated', 'You can return to Powermove.'];
+        ? [`<div class="badge">${icons.alert}</div>`, 'Checkout canceled', 'Nothing was charged. You can return to goStudio.']
+        : [`<div class="badge" data-tone="success">${icons.check}</div>`, 'Billing updated', 'You can return to goStudio.'];
     return c.html(page({
       title,
       nonce,
       head: `<meta http-equiv="refresh" content="0;url=${link}">`,
-      body: `${badge}<h1>${title}</h1><p>${text}</p><a class="button" href="${link}">Open Powermove</a>`,
-      foot: 'You can close this tab once Powermove opens.',
+      body: `${badge}<h1>${title}</h1><p>${text}</p><a class="button" href="${link}">Open goStudio</a>`,
+      foot: 'You can close this tab once goStudio opens.',
     }));
   });

@@ -1,5 +1,5 @@
 //! One JSON request, one JSON result. The parent owns temp inputs and wall timeout.
-use pm_compat_runner::{CompatRunner, initial};
+use gs_compat_runner::{CompatRunner, initial};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -34,17 +34,17 @@ fn store(input: &Value) -> std::result::Result<Value, Box<dyn std::error::Error 
     fs::write(
         extensions
             .join(id)
-            .join(pm_compat_runner::store_host::STORE_MARKER),
+            .join(gs_compat_runner::store_host::STORE_MARKER),
         json!({"repoId":id,"releaseId":input["release"]}).to_string(),
     )?;
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let kernel = actor.handle();
-    let document = pm_model::json::parse(&initial()["document"].to_string())?;
+    let document = gs_model::json::parse(&initial()["document"].to_string())?;
     kernel
-        .open("window", pm_kernel::OpenSource::Untitled(document))
+        .open("window", gs_kernel::OpenSource::Untitled(document))
         .wait()
         .ok_or("kernel stopped")??;
-    let host = pm_compat_runner::host::ExtensionHost::start(pm_compat_runner::host::HostConfig {
+    let host = gs_compat_runner::host::ExtensionHost::start(gs_compat_runner::host::HostConfig {
         kernel,
         project: "window".into(),
         roots: vec![extensions],
@@ -74,7 +74,7 @@ fn store(input: &Value) -> std::result::Result<Value, Box<dyn std::error::Error 
     )
 }
 /// The definition set a folder of installed extensions contributes, as the
-/// app's viewer and exports receive it (`pm-cli render --definitions`).
+/// app's viewer and exports receive it (`gs-cli render --definitions`).
 fn definitions(
     input: &Value,
 ) -> std::result::Result<Value, Box<dyn std::error::Error + Send + Sync>> {
@@ -84,14 +84,14 @@ fn definitions(
             .ok_or("extensions directory required")?,
     );
     let root = Path::new(input["work"].as_str().ok_or("work directory required")?);
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let kernel = actor.handle();
-    let document = pm_model::json::parse(&initial()["document"].to_string())?;
+    let document = gs_model::json::parse(&initial()["document"].to_string())?;
     kernel
-        .open("window", pm_kernel::OpenSource::Untitled(document))
+        .open("window", gs_kernel::OpenSource::Untitled(document))
         .wait()
         .ok_or("kernel stopped")??;
-    let host = pm_compat_runner::host::ExtensionHost::start(pm_compat_runner::host::HostConfig {
+    let host = gs_compat_runner::host::ExtensionHost::start(gs_compat_runner::host::HostConfig {
         kernel,
         project: "window".into(),
         roots: vec![roots.to_path_buf()],
@@ -134,14 +134,14 @@ fn profile(input: &Value) -> std::result::Result<Value, Box<dyn std::error::Erro
         .filter_map(|r| r.as_str().map(Into::into))
         .collect();
     let root = Path::new(input["work"].as_str().ok_or("work directory required")?);
-    let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let kernel = actor.handle();
     let source = match input["project"].as_str() {
-        Some(path) => pm_kernel::OpenSource::File(pm_kernel::open_project(
+        Some(path) => gs_kernel::OpenSource::File(gs_kernel::open_project(
             Path::new(path),
             Default::default(),
         )?),
-        None => pm_kernel::OpenSource::Untitled(pm_model::json::parse(
+        None => gs_kernel::OpenSource::Untitled(gs_model::json::parse(
             &initial()["document"].to_string(),
         )?),
     };
@@ -149,7 +149,7 @@ fn profile(input: &Value) -> std::result::Result<Value, Box<dyn std::error::Erro
         .open("window", source)
         .wait()
         .ok_or("kernel stopped")??;
-    let host = pm_compat_runner::host::ExtensionHost::start(pm_compat_runner::host::HostConfig {
+    let host = gs_compat_runner::host::ExtensionHost::start(gs_compat_runner::host::HostConfig {
         kernel,
         project: "window".into(),
         roots,
@@ -210,7 +210,7 @@ fn run() -> std::result::Result<Value, Box<dyn std::error::Error + Send + Sync>>
     }
     let directory = Path::new(input["extension"].as_str().ok_or("extension required")?);
     let raw: Value = serde_json::from_slice(&fs::read(directory.join("manifest.json"))?)?;
-    let manifest = pm_compat_runner::manifest::parse(&raw)?;
+    let manifest = gs_compat_runner::manifest::parse(&raw)?;
     let entry = manifest["entry"].as_str().unwrap_or("index.ts");
     let graph = runner.compile(directory, entry, 3)?;
     let activation = runner.install(&manifest, &graph.to_json())?;

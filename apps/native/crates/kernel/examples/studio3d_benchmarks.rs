@@ -1,10 +1,10 @@
 //! Generates portable, synthetic benchmark projects through ordinary kernel ops.
 //! Inputs are emitted by the test-only studio-fixtures binary. Output stays out of Git.
-use pm_kernel::{
+use gs_kernel::{
     DocumentStore, Origin, Scene3dCommand,
     project_io::{SaveOptions, SaveTarget},
 };
-use pm_scene3d::{
+use gs_scene3d::{
     import::{self, ImportFile, archive::Archive},
     to_model,
 };
@@ -63,7 +63,7 @@ fn save(mut s: DocumentStore, path: &Path) {
         .run()
         .unwrap();
     s.finish_save(receipt).unwrap();
-    let opened = pm_kernel::project_io::open_project(path, Default::default()).unwrap();
+    let opened = gs_kernel::project_io::open_project(path, Default::default()).unwrap();
     let reopened = DocumentStore::open(opened);
     assert_eq!(s.media().len(), reopened.media().len());
 }
@@ -143,7 +143,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &mut s,
             json!({"operation":"shot","shot":"push_in","duration":1}),
         );
-        save(s, &out.join(format!("{name}.pmv")));
+        save(s, &out.join(format!("{name}.gsv")));
         println!("saved {name}");
     }
     let mut s = new("environment");
@@ -167,6 +167,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &mut s,
         json!({"operation":"shot","shot":"push_in","duration":1}),
     );
-    save(s, &out.join("environment.pmv"));
+    save(s, &out.join("environment.gsv"));
     Ok(())
 }

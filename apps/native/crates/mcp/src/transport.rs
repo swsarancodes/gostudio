@@ -271,11 +271,11 @@ impl<T: ToolConnection> Rpc<T> {
                     .as_str()
                     .filter(|v| versions.contains(v))
                     .unwrap_or(versions[0]);
-                json!({"protocolVersion":version,"capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"powermove","version":"1.0.0"},"instructions":pm_agents::AGENT_INSTRUCTIONS})
+                json!({"protocolVersion":version,"capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"gostudio","version":"1.0.0"},"instructions":gs_agents::AGENT_INSTRUCTIONS})
             }
             "ping" => json!({}),
             _ if !self.initialized => {
-                return error(id, -32000, "Initialize Powermove before using tools");
+                return error(id, -32000, "Initialize goStudio before using tools");
             }
             "tools/list" => match self.session.list() {
                 Ok(tools) => json!({"tools":tools}),
@@ -574,7 +574,7 @@ fn connection_with_handoff<T: ToolConnection>(
                 {
                     write_json(
                         &mut stream,
-                        &json!({"id":id,"error":"Unauthorized Powermove MCP connection."}),
+                        &json!({"id":id,"error":"Unauthorized goStudio MCP connection."}),
                     )?;
                     break;
                 }
@@ -675,7 +675,7 @@ impl LoopbackServer {
     ) -> Result<Self> {
         Self::bind(profile, false, HostRole::App, None, factory)
     }
-    /// Bind a headless `--powermove-mcp` host that advertises `"role": "mcp-headless"`
+    /// Bind a headless `--gostudio-mcp` host that advertises `"role": "mcp-headless"`
     /// and yields `library.lock` cleanly when the GUI app requests handoff.
     pub fn start_headless_with<T: ToolConnection + Send + 'static>(
         profile: &Path,
@@ -700,7 +700,7 @@ impl LoopbackServer {
     ) -> Result<Self> {
         let factory = Arc::new(factory);
         let token = random_hex()?;
-        let instance = pm_kernel::new_id("mcp-instance");
+        let instance = gs_kernel::new_id("mcp-instance");
         let directory = profile.join("mcp");
         std::fs::DirBuilder::new()
             .recursive(true)
@@ -894,7 +894,7 @@ fn is_legacy_headless_mcp_process(pid: i32) -> bool {
     let Ok(uid) = uid_str.parse::<u32>() else {
         return false;
     };
-    uid == my_uid && parts.any(|arg| arg == "--powermove-mcp")
+    uid == my_uid && parts.any(|arg| arg == "--gostudio-mcp")
 }
 
 fn pid_is_zombie(pid: i32) -> bool {
@@ -934,9 +934,9 @@ fn terminate_legacy_headless_mcp(pid: i32, timeout: Duration) -> bool {
 }
 
 /// Fallback when `store/library.lock` is held by a legacy pre-handoff
-/// `--powermove-mcp` process whose descriptor is missing or lacks `"role"`.
+/// `--gostudio-mcp` process whose descriptor is missing or lacks `"role"`.
 /// Never touches a GUI app process (only same-UID processes with
-/// `--powermove-mcp` in argv).
+/// `--gostudio-mcp` in argv).
 pub fn stop_legacy_headless_lock_holder(profile: &Path, timeout: Duration) -> Result<bool> {
     let Ok(bytes) = std::fs::read(profile.join("store/library.lock")) else {
         return Ok(false);
@@ -958,8 +958,8 @@ pub fn stop_legacy_headless_lock_holder(profile: &Path, timeout: Duration) -> Re
     Ok(true)
 }
 
-/// If a headless `--powermove-mcp` host currently owns this profile's MCP
-/// descriptor (`"role": "mcp-headless"`, or a legacy pre-role `--powermove-mcp`
+/// If a headless `--gostudio-mcp` host currently owns this profile's MCP
+/// descriptor (`"role": "mcp-headless"`, or a legacy pre-role `--gostudio-mcp`
 /// process), ask it to flush, release `store/library.lock`, and remove its
 /// descriptor so the GUI app can attach.
 pub fn request_headless_handoff(profile: &Path, timeout: Duration) -> Result<HandoffOutcome> {
@@ -989,7 +989,7 @@ pub fn request_headless_handoff(profile: &Path, timeout: Duration) -> Result<Han
             None => {
                 // Legacy descriptor written by an older installed build before
                 // `role` existed: only stop it if its PID is a same-user
-                // `--powermove-mcp` process, never a GUI app.
+                // `--gostudio-mcp` process, never a GUI app.
                 let pid = value["pid"]
                     .as_u64()
                     .and_then(|n| i32::try_from(n).ok())
@@ -1092,7 +1092,7 @@ pub fn request_headless_handoff(profile: &Path, timeout: Duration) -> Result<Han
         }
     }
 }
-/// Client mode for --powermove-mcp, matching the shipped proxy. Native profiles
+/// Client mode for --gostudio-mcp, matching the shipped proxy. Native profiles
 /// are explicit. Never discover or start the Electron host implicitly.
 /// `agent_run`: the grant token of the provider run whose tool server this is
 /// (`--agent-run`); only that run's process is given it.

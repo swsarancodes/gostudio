@@ -12,14 +12,14 @@
       "owner": "synthetic-current",
       "ownerKind": "current",
       "key": "media:synthetic",
-      "fingerprint": "v2:28:6c47bf2b0bff578655f0735b01f229ad0193786bb55a874c78919a3f9f44bae5",
+      "fingerprint": "v2:28:a485c16b5a7ba990eb7442dfd8fdc495142a5567051b6be1d376b14076c3c4dd",
       "before": "original"
     },
     {
       "owner": "synthetic-trash",
       "ownerKind": "trash",
       "key": "media:proxy",
-      "fingerprint": "v2:28:6c47bf2b0bff578655f0735b01f229ad0193786bb55a874c78919a3f9f44bae5",
+      "fingerprint": "v2:28:a485c16b5a7ba990eb7442dfd8fdc495142a5567051b6be1d376b14076c3c4dd",
       "playbackProxy": true,
       "playbackProxyVersion": 2,
       "before": "proxy-only"

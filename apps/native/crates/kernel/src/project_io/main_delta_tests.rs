@@ -1,6 +1,6 @@
 use super::*;
 use crate::{DocumentStore, library::decode_disk_value};
-use pm_model::json::{parse, to_canonical_string};
+use gs_model::json::{parse, to_canonical_string};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 struct Scratch(PathBuf);
@@ -8,7 +8,7 @@ impl Scratch {
     fn new() -> Self {
         static N: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
-            "pm-delta-{}-{}",
+            "gs-delta-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -44,20 +44,20 @@ fn backup_budgets_keep_the_newest_generations_and_delete_older_ones() {
     let named = |day: u32| {
         policy
             .directory
-            .join(format!("2026-10-{day:02}T23-38-05-123Z.pmv"))
+            .join(format!("2026-10-{day:02}T23-38-05-123Z.gsv"))
     };
     for day in 1..=5 {
         std::fs::write(named(day), format!("generation {day}")).unwrap();
     }
     let recovery = policy
         .directory
-        .join("2026-10-01T23-38-05-123Z.pmv.recovery.pmv");
+        .join("2026-10-01T23-38-05-123Z.gsv.recovery.gsv");
     std::fs::write(&recovery, b"uncertain publication").unwrap();
     let archive = policy.directory.join("archived");
     std::fs::create_dir(&archive).unwrap();
-    std::fs::write(archive.join("2026-09-01T00-00-00-000Z.pmv"), b"old").unwrap();
+    std::fs::write(archive.join("2026-09-01T00-00-00-000Z.gsv"), b"old").unwrap();
     std::fs::write(
-        archive.join(format!("2026-09-02T00-00-00-000Z.pmv.{UUID}")),
+        archive.join(format!("2026-09-02T00-00-00-000Z.gsv.{UUID}")),
         b"old",
     )
     .unwrap();
@@ -92,11 +92,11 @@ fn a_full_disk_reclaims_archived_generations_oldest_first_and_the_save_lands() {
     let other = root.join("other/archived");
     std::fs::create_dir_all(&archive).unwrap();
     std::fs::create_dir_all(&other).unwrap();
-    let active = policy.directory.join("2026-01-01T00-00-00-000Z.pmv");
-    let oldest = other.join("2026-02-01T00-00-00-000Z.pmv");
-    let older = archive.join("2026-03-01T00-00-00-000Z.pmv");
-    let newest = archive.join(format!("2026-04-01T00-00-00-000Z.pmv-1.{UUID}"));
-    let unnamed = archive.join("notes.pmv");
+    let active = policy.directory.join("2026-01-01T00-00-00-000Z.gsv");
+    let oldest = other.join("2026-02-01T00-00-00-000Z.gsv");
+    let older = archive.join("2026-03-01T00-00-00-000Z.gsv");
+    let newest = archive.join(format!("2026-04-01T00-00-00-000Z.gsv-1.{UUID}"));
+    let unnamed = archive.join("notes.gsv");
     for file in [&active, &oldest, &older, &newest, &unnamed] {
         std::fs::write(file, b"0123456789").unwrap();
     }
@@ -108,7 +108,7 @@ fn a_full_disk_reclaims_archived_generations_oldest_first_and_the_save_lands() {
         "active and unknown stay"
     );
 
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let saved = |fault| {
         let mut store = DocumentStore::new_untitled(fixture().get("proj").unwrap().clone());
         store.prepare_save(
@@ -143,11 +143,11 @@ fn backup_retention_never_follows_a_linked_archive() {
     let dir = Scratch::new();
     let policy = BackupPolicy::new(dir.path("backups"));
     std::fs::create_dir(&policy.directory).unwrap();
-    let kept = policy.directory.join("2026-10-31T23-38-05-123Z.pmv");
+    let kept = policy.directory.join("2026-10-31T23-38-05-123Z.gsv");
     std::fs::write(&kept, b"authored generation").unwrap();
     let other = dir.path("other");
     std::fs::create_dir(&other).unwrap();
-    let outside = other.join("2026-01-01T00-00-00-000Z.pmv");
+    let outside = other.join("2026-01-01T00-00-00-000Z.gsv");
     std::fs::write(&outside, b"not ours").unwrap();
     std::os::unix::fs::symlink(&other, policy.directory.join("archived")).unwrap();
     durable::retain(&policy, None, &Default::default()).unwrap();
@@ -169,20 +169,20 @@ fn archive_cleanup_deletes_only_the_exact_names_the_app_wrote() {
     std::fs::create_dir_all(&archive).unwrap();
     let stamp = "2026-09-01T00-00-00-000Z";
     let ours = [
-        format!("{stamp}.pmv"),
-        format!("{stamp}.pmv-2"),
-        format!("{stamp}.pmv.{UUID}"),
-        format!("{stamp}.pmv-2.{UUID}"),
+        format!("{stamp}.gsv"),
+        format!("{stamp}.gsv-2"),
+        format!("{stamp}.gsv.{UUID}"),
+        format!("{stamp}.gsv-2.{UUID}"),
     ];
     let theirs = [
-        format!("{stamp}.pmv.recovery.pmv"),
-        format!("{stamp}.pmv.conflict.pmv"),
-        format!("{stamp}.pmv-2.notes"),
+        format!("{stamp}.gsv.recovery.gsv"),
+        format!("{stamp}.gsv.conflict.gsv"),
+        format!("{stamp}.gsv-2.notes"),
         format!("{stamp}.pmvx"),
         // Not a v4 UUID (version 1), so not a name `random_uuid` made.
-        format!("{stamp}.pmv.0f8e2c1a-3b4d-1e5f-9a6b-7c8d9e0f1a2b"),
-        format!("{stamp}.pmv.{UUID}.pmv"),
-        format!("{stamp}.pmv-.{UUID}"),
+        format!("{stamp}.gsv.0f8e2c1a-3b4d-1e5f-9a6b-7c8d9e0f1a2b"),
+        format!("{stamp}.gsv.{UUID}.gsv"),
+        format!("{stamp}.gsv-.{UUID}"),
     ];
     let write_all = || {
         for name in ours.iter().chain(&theirs) {
@@ -223,7 +223,7 @@ fn backups_never_follow_a_linked_project_folder() {
     let outside = dir.path("outside");
     std::fs::create_dir_all(outside.join("archived")).unwrap();
     std::fs::create_dir(&root).unwrap();
-    let named = |day: u32| format!("2026-10-{day:02}T00-00-00-000Z.pmv");
+    let named = |day: u32| format!("2026-10-{day:02}T00-00-00-000Z.gsv");
     for day in 1..=4 {
         std::fs::write(outside.join(named(day)), b"not ours").unwrap();
         std::fs::write(outside.join("archived").join(named(day)), b"not ours").unwrap();
@@ -244,7 +244,7 @@ fn backups_never_follow_a_linked_project_folder() {
     std::fs::create_dir(&sibling.directory).unwrap();
     assert_eq!(durable::reclaim_archived(&sibling, u64::MAX), 0);
 
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let mut store = DocumentStore::new_untitled(fixture().get("proj").unwrap().clone());
     let options = || SaveOptions {
         backups: Some(linked.clone()),
@@ -298,12 +298,12 @@ fn a_clock_that_moved_backward_never_prunes_the_backup_just_written() {
     let future = |n: u32| {
         policy
             .directory
-            .join(format!("2031-01-01T00-00-0{n}-000Z.pmv"))
+            .join(format!("2031-01-01T00-00-0{n}-000Z.gsv"))
     };
     for n in 1..=2 {
         std::fs::write(future(n), format!("future {n}")).unwrap();
     }
-    let path = dir.path("project.pmv");
+    let path = dir.path("project.gsv");
     let mut store = DocumentStore::new_untitled(fixture().get("proj").unwrap().clone());
     let options = || SaveOptions {
         backups: Some(policy.clone()),
@@ -347,16 +347,16 @@ fn save(store: &mut DocumentStore, path: &Path, options: SaveOptions) -> Value {
 }
 
 #[test]
-fn json_pmv3_and_range_pmv4_keep_memory_workspace_unknowns_and_all_owned_media() {
+fn json_gsv3_and_range_gsv4_keep_memory_workspace_unknowns_and_all_owned_media() {
     for (name, bytes) in [
         (
             "json",
             include_bytes!("fixtures/main-document.json").as_slice(),
         ),
-        ("pmv3", include_bytes!("fixtures/main-pmv3.pmv").as_slice()),
+        ("gsv3", include_bytes!("fixtures/main-gsv3.gsv").as_slice()),
         (
-            "pmv4",
-            include_bytes!("fixtures/main-ranges.pmv").as_slice(),
+            "gsv4",
+            include_bytes!("fixtures/main-ranges.gsv").as_slice(),
         ),
     ] {
         let dir = Scratch::new();
@@ -367,15 +367,15 @@ fn json_pmv3_and_range_pmv4_keep_memory_workspace_unknowns_and_all_owned_media()
         let media_count = opened.file.media.len();
         assert!(media_count >= 1);
         let mut store = DocumentStore::open(opened);
-        let output = dir.path("output.pmv");
+        let output = dir.path("output.gsv");
         for _ in 0..2 {
             let doc = save(&mut store, &output, SaveOptions::default());
             for key in ["proj", "ws", "history", "futureEnvelope"] {
                 assert_eq!(doc.get(key), fixture().get(key), "{name}: {key}");
             }
             assert_eq!(doc.get("nativeLegacyMediaArchive"), fixture().get("media"));
-            if name == "pmv3" {
-                let metadata = doc.get("nativePmv3Metadata").unwrap();
+            if name == "gsv3" {
+                let metadata = doc.get("nativeGsv3Metadata").unwrap();
                 assert_eq!(
                     metadata.get("futureHeader").unwrap().get("keep"),
                     Some(&Value::Bool(true))
@@ -388,7 +388,7 @@ fn json_pmv3_and_range_pmv4_keep_memory_workspace_unknowns_and_all_owned_media()
             }
             let reopened = open_project(&output, OpenOptions::default()).unwrap();
             assert_eq!(reopened.file.media.len(), media_count);
-            if name == "pmv4" {
+            if name == "gsv4" {
                 let index = reopened.file.envelope.container_index.as_ref().unwrap();
                 assert_eq!(
                     index.get("futureIndex").unwrap().get("keep"),
@@ -425,12 +425,12 @@ fn dictionary_redo_cursor_and_input_metadata_survive_history_changes() {
     assert!(store.can_redo());
     store.redo().unwrap();
     assert!(store.can_undo());
-    let doc = save(&mut store, &dir.path("redo.pmv"), SaveOptions::default());
+    let doc = save(&mut store, &dir.path("redo.gsv"), SaveOptions::default());
     assert_eq!(doc.get("nativeHistoryArchive"), fixture().get("history"));
     let mut reopened =
-        DocumentStore::open(open_project(&dir.path("redo.pmv"), OpenOptions::default()).unwrap());
+        DocumentStore::open(open_project(&dir.path("redo.gsv"), OpenOptions::default()).unwrap());
     reopened.undo().unwrap();
-    let saved = save(&mut reopened, &dir.path("undo.pmv"), SaveOptions::default());
+    let saved = save(&mut reopened, &dir.path("undo.gsv"), SaveOptions::default());
     assert_eq!(saved.get("proj"), fixture().get("proj"));
 }
 
@@ -442,7 +442,7 @@ fn gzip_fixture_decodes_exact_document_and_enforces_declared_bounds() {
     for (key, value) in [
         ("bytes", Value::from(2)),
         ("encoding", Value::from("unknown")),
-        ("__powermoveDiskValue", Value::from(2)),
+        ("__gostudioDiskValue", Value::from(2)),
         ("data", Value::from("AAAA")),
     ] {
         let mut changed = raw.clone();
@@ -467,7 +467,7 @@ fn gzip_fixture_decodes_exact_document_and_enforces_declared_bounds() {
         assert!(
             std::str::from_utf8(&encoded)
                 .unwrap()
-                .contains("__powermoveDiskValue")
+                .contains("__gostudioDiskValue")
         );
         let back = decode_disk_value(
             parse(std::str::from_utf8(&encoded).unwrap()).unwrap(),
@@ -512,7 +512,7 @@ fn source_links_stay_external_on_save_as_and_portable_export_verifies_bytes() {
             },
         })
         .unwrap();
-    let normal = dir.path("normal.pmv");
+    let normal = dir.path("normal.gsv");
     save(&mut store, &normal, SaveOptions::default());
     assert!(
         open_project(&normal, OpenOptions::default())
@@ -521,7 +521,7 @@ fn source_links_stay_external_on_save_as_and_portable_export_verifies_bytes() {
             .media
             .is_empty()
     );
-    let portable = dir.path("portable.pmv");
+    let portable = dir.path("portable.gsv");
     let receipt = store
         .prepare_save(
             SaveTarget::SaveAs {
@@ -553,7 +553,7 @@ fn source_links_stay_external_on_save_as_and_portable_export_verifies_bytes() {
         store
             .prepare_save(
                 SaveTarget::SaveAs {
-                    path: dir.path("bad.pmv"),
+                    path: dir.path("bad.gsv"),
                     replace: false
                 },
                 SaveOptions {
@@ -569,7 +569,7 @@ fn source_links_stay_external_on_save_as_and_portable_export_verifies_bytes() {
     let receipt = store
         .prepare_save(
             SaveTarget::SaveAs {
-                path: dir.path("offline.pmv"),
+                path: dir.path("offline.gsv"),
                 replace: false,
             },
             SaveOptions {
@@ -603,7 +603,7 @@ fn owned_conversion_or_pasted_bytes_survive_when_the_recorded_source_is_gone() {
         revision: "converted-r1".into(),
         source: MediaSource::Memory(Arc::from(b"owned fallback".as_slice())),
     });
-    let output = dir.path("fallback.pmv");
+    let output = dir.path("fallback.gsv");
     let saved = save(&mut store, &output, SaveOptions::default());
     assert_eq!(saved.get("proj"), Some(&project));
     let opened = open_project(&output, OpenOptions::default()).unwrap();
@@ -623,14 +623,14 @@ fn owned_conversion_or_pasted_bytes_survive_when_the_recorded_source_is_gone() {
 #[test]
 fn archived_ranges_are_checksum_verified_and_never_overlap_the_document() {
     let dir = Scratch::new();
-    let input = dir.path("input.pmv");
-    std::fs::write(&input, include_bytes!("fixtures/main-ranges.pmv")).unwrap();
+    let input = dir.path("input.gsv");
+    std::fs::write(&input, include_bytes!("fixtures/main-ranges.gsv")).unwrap();
     let mut store = DocumentStore::open(open_project(&input, OpenOptions::default()).unwrap());
-    let output = dir.path("archived.pmv");
+    let output = dir.path("archived.gsv");
     save(&mut store, &output, SaveOptions::default());
     let mut bytes = std::fs::read(&output).unwrap();
     let container =
-        pm_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
+        gs_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
             .unwrap();
     assert!(!container.archived_media.is_empty());
     let archived = &container.archived_media[0];
@@ -666,21 +666,21 @@ fn archived_ranges_are_checksum_verified_and_never_overlap_the_document() {
     bytes.truncate(index_offset);
     bytes.extend(text.as_bytes());
     let mut footer = [0u8; 64];
-    footer[..8].copy_from_slice(b"PMV4END\n");
+    footer[..8].copy_from_slice(b"GSV4END\n");
     footer[8..16].copy_from_slice(&(index_offset as f64).to_le_bytes());
     footer[16..20].copy_from_slice(&(text.len() as u32).to_le_bytes());
     footer[32..].copy_from_slice(&Sha256::digest(text.as_bytes()));
     bytes.extend(footer);
     assert!(
-        pm_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
+        gs_model::container::read_container_bytes(&bytes, ReadOptions { verify_media: true })
             .is_err()
     );
 }
 
 #[test]
 fn electron_video_colour_intent_survives_native_save_and_leaves_native_assets_alone() {
-    let project = pm_model::json::parse(r##"{"id":"P","compId":"C","w":64,"h":64,"fps":30,"dur":1,"layers":[],"assets":{"clip":{"id":"clip","kind":"video"},"image":{"id":"image","kind":"image"},"managed":{"id":"managed","kind":"video","videoColor":"native"}}}"##).unwrap();
-    let make = |format, project| pm_model::container::Container {
+    let project = gs_model::json::parse(r##"{"id":"P","compId":"C","w":64,"h":64,"fps":30,"dur":1,"layers":[],"assets":{"clip":{"id":"clip","kind":"video"},"image":{"id":"image","kind":"image"},"managed":{"id":"managed","kind":"video","videoColor":"native"}}}"##).unwrap();
+    let make = |format, project| gs_model::container::Container {
         format,
         document: project,
         asset_order: None,
@@ -689,7 +689,7 @@ fn electron_video_colour_intent_survives_native_save_and_leaves_native_assets_al
         index: None,
         legacy_metadata: None,
     };
-    let legacy = from_container(make(ContainerFormat::Pmv3, project.clone()), None, None).unwrap();
+    let legacy = from_container(make(ContainerFormat::Gsv3, project.clone()), None, None).unwrap();
     let legacy_value = legacy.document.to_value().unwrap();
     let assets = legacy_value.get("assets").unwrap();
     assert_eq!(
@@ -711,8 +711,8 @@ fn electron_video_colour_intent_survives_native_save_and_leaves_native_assets_al
     assert!(assets.get("image").unwrap().get("videoColor").is_none());
     let dir = Scratch::new();
     let mut store = DocumentStore::open(legacy);
-    let saved = save(&mut store, &dir.path("legacy.pmv"), SaveOptions::default());
-    let reopened = open_project(&dir.path("legacy.pmv"), OpenOptions::default()).unwrap();
+    let saved = save(&mut store, &dir.path("legacy.gsv"), SaveOptions::default());
+    let reopened = open_project(&dir.path("legacy.gsv"), OpenOptions::default()).unwrap();
     assert_eq!(
         reopened.document.to_value().unwrap().get("assets"),
         Some(assets)
@@ -742,7 +742,7 @@ fn electron_video_colour_intent_survives_native_save_and_leaves_native_assets_al
         .unwrap()
         .insert("timing", Value::from(2));
     let native = from_container(
-        make(ContainerFormat::Pmv4, native_project.clone()),
+        make(ContainerFormat::Gsv4, native_project.clone()),
         None,
         None,
     )
@@ -751,9 +751,9 @@ fn electron_video_colour_intent_survives_native_save_and_leaves_native_assets_al
         native.document.to_value().unwrap().get("assets"),
         native_project.get("assets")
     );
-    let electron_pmv4 = from_container(make(ContainerFormat::Pmv4, project), None, None).unwrap();
+    let electron_gsv4 = from_container(make(ContainerFormat::Gsv4, project), None, None).unwrap();
     assert_eq!(
-        electron_pmv4
+        electron_gsv4
             .document
             .to_value()
             .unwrap()
@@ -772,7 +772,7 @@ fn legacy_3d_selects_the_electron_renderer_and_native_projects_keep_studio() {
     let mut project = fixture().get("proj").unwrap().clone();
     project.as_object_mut().unwrap().insert(
         "layers",
-        parse(r#"[{"id":"model","type":"extension","d":{"definition":"powermove.3d.object"}}]"#)
+        parse(r#"[{"id":"model","type":"extension","d":{"definition":"gostudio.3d.object"}}]"#)
             .unwrap(),
     );
     adopt_electron_rendering(&mut project, true);
@@ -797,9 +797,9 @@ fn legacy_3d_selects_the_electron_renderer_and_native_projects_keep_studio() {
 #[test]
 fn an_invalid_container_stops_the_hash_and_keeps_its_error() {
     let scratch = Scratch::new();
-    let path = scratch.path("invalid.pmv");
-    // PMV3 magic with a header length of 1, then padding.
-    let mut bytes = b"PMV3\n".to_vec();
+    let path = scratch.path("invalid.gsv");
+    // GSV3 magic with a header length of 1, then padding.
+    let mut bytes = b"GSV3\n".to_vec();
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.resize(16 << 20, 0);
     std::fs::write(&path, &bytes).unwrap();

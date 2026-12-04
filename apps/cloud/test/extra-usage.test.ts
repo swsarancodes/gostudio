@@ -7,7 +7,7 @@ import { withData } from './db';
 import { billing, buyPack, frames, fxReduce, periodOf, priceId, stack, subscribe, type Stack } from './billing-helpers';
 import { creditLedger, extraUsageOffers, extraUsagePauses, subscriptions } from '../src/db/schema';
 import { CREDIT_NANO_USD } from './pricing';
-import { HOLD_TTL_MS } from '../src/aero/meter';
+import { HOLD_TTL_MS } from '../src/goagent/meter';
 import { migrateGoodwill, resumeExtra, sweepHolds } from '../src/billing/ledger';
 import { FAKE_WEBHOOK_SECRET } from '../scripts/fake-stripe';
 import type { Data } from '../src/db/client';
@@ -16,7 +16,7 @@ const LUNA_BILL = 4 * 100 + 3 * 10 + 1 * 500;
 const luna = { usage: { input_tokens: 7, input_tokens_details: { cached_tokens: 3 }, output_tokens: 1, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 8 } };
 let ids = 0;
 const chat = (s: Stack, id = `${++ids}`, body: Record<string, unknown> = {}) =>
-  s.request('/v2/aero/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: 'Hello' }], ...body } }, { ...s.user.headers, 'X-Powermove-Request-Id': `req-extra-${id}` });
+  s.request('/v2/goagent/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, model: 'openai/gpt-6-luna', messages: [{ role: 'user', content: 'Hello' }], ...body } }, { ...s.user.headers, 'X-goStudio-Request-Id': `req-extra-${id}` });
 const rowFor = async (data: Data, s: Stack, id: string) => (await data.db.select().from(creditLedger).where(eq(creditLedger.idempotencyKey, `request:${s.user.id}:req-extra-${id}`)))[0]!;
 /** The period the account spends in now, as the billing route reports it. */
 async function current(s: Stack) {
@@ -56,15 +56,15 @@ test('buying extra usage: a one-time Checkout with tax and an adjustable pack co
       const session = s.stripe.state.sessions.get(sessionId)!;
       expect(session.mode).toBe('payment');
       // One pack price; the person took two on Stripe's page (1 to 20 allowed).
-      expect(session.line_items).toEqual([{ price: priceId(s.stripe, 'powermove_extra_usage_1000'), quantity: '2', adjustable_quantity: { enabled: 'true', minimum: '1', maximum: '20' } }]);
+      expect(session.line_items).toEqual([{ price: priceId(s.stripe, 'gostudio_extra_usage_1000'), quantity: '2', adjustable_quantity: { enabled: 'true', minimum: '1', maximum: '20' } }]);
       expect(() => s.stripe.setQuantity(sessionId, 21)).toThrow();
       expect(session.automatic_tax).toEqual({ enabled: true });
       expect(session.billing_address_collection).toBe('required');
       expect(session.allow_promotion_codes).toBe(false);
       // The offer is recorded with the session (and named in its metadata, which nothing trusts).
       expect(session.metadata).toEqual({ extra_usage_credits_per_unit: '1000' });
-      expect(success).toBe('https://cloud.trypowermove.com/v2/billing/return?status=extra');
-      expect(session.cancel_url).toBe('https://cloud.trypowermove.com/v2/billing/return?status=cancel');
+      expect(success).toBe('https://cloud.gostudio.goml.io/v2/billing/return?status=extra');
+      expect(session.cancel_url).toBe('https://cloud.gostudio.goml.io/v2/billing/return?status=cancel');
       const state = await billing(s);
       expect(state.extra).toEqual({ remaining: 2000, usable: true, paused: false });
       // The plan's own credits are untouched.
@@ -80,7 +80,7 @@ test('buying extra usage: a one-time Checkout with tax and an adjustable pack co
       // An unpaid session, one for a price that isn't a pack, and another customer's payment grant nothing.
       const unpaid = (await (await s.request('/v2/billing/extra-usage/checkout', { method: 'POST' })).json() as any).url.split('/').at(-1);
       await s.stripe.emit('checkout.session.completed', { ...s.stripe.state.sessions.get(unpaid), status: 'complete', payment_status: 'unpaid', payment_intent: 'pi_unpaid' });
-      s.stripe.state.sessions.get(unpaid)!.line_items = [{ price: priceId(s.stripe, 'powermove_aerolite_monthly'), quantity: '1' }];
+      s.stripe.state.sessions.get(unpaid)!.line_items = [{ price: priceId(s.stripe, 'gostudio_goagentlite_monthly'), quantity: '1' }];
       await s.stripe.emit('checkout.session.completed', { ...s.stripe.state.sessions.get(unpaid), status: 'complete', payment_status: 'paid', payment_intent: 'pi_wrong_price' });
       await s.stripe.emit('checkout.session.completed', { ...session, customer: 'cus_someone_else', payment_intent: 'pi_someone_else' });
       expect((await billing(s)).extra.remaining).toBe(2000);
@@ -533,7 +533,7 @@ test('a paid extra usage session the Worker never recorded an offer for is refus
     try {
       await subscribe(s);
       const customer = [...s.stripe.state.customers.values()][0]!.id;
-      const session = { id: 'cs_no_offer', object: 'checkout.session', mode: 'payment', customer, status: 'complete', payment_status: 'paid', payment_intent: 'pi_no_offer', amount_total: 500, metadata: {}, line_items: [{ price: priceId(s.stripe, 'powermove_extra_usage_1000'), quantity: '1' }] };
+      const session = { id: 'cs_no_offer', object: 'checkout.session', mode: 'payment', customer, status: 'complete', payment_status: 'paid', payment_intent: 'pi_no_offer', amount_total: 500, metadata: {}, line_items: [{ price: priceId(s.stripe, 'gostudio_extra_usage_1000'), quantity: '1' }] };
       s.stripe.state.sessions.set(session.id, session);
       await s.stripe.emit('checkout.session.completed', session);
       expect(s.stripe.deliveries.at(-1)).toMatchObject({ type: 'checkout.session.completed', status: 500 });

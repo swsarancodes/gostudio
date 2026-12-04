@@ -1,6 +1,6 @@
-//! language.md §§3,5–9,13,16. All visual measurements come from pm-design.
+//! language.md §§3,5–9,13,16. All visual measurements come from gs-design.
 use crate::Node;
-use pm_design::{Material, Surface, TEXT_FONT, Tokens};
+use gs_design::{Material, Surface, TEXT_FONT, Tokens};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,7 +102,7 @@ impl Component {
         Self::ALL.iter().chain(Self::ADDITIONS).copied()
     }
     pub fn of(node: &Node) -> Option<Self> {
-        serde_json::from_value(node.props.get("data-pm-component")?.clone()).ok()
+        serde_json::from_value(node.props.get("data-gs-component")?.clone()).ok()
     }
     pub fn interactive(self) -> bool {
         matches!(
@@ -374,4 +374,4 @@ impl Recipe {
 // Design decisions:
 // segmented-track padding is `track_padding` above; Toggle draws as a checkbox at
 // the leading edge of the value column; tree indentation follows NSOutlineView's
-// default until pm-design adds `metrics.tree_indent` (follow-up F2).
+// default until gs-design adds `metrics.tree_indent` (follow-up F2).

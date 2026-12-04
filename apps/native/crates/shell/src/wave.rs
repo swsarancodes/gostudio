@@ -3,10 +3,10 @@
 //! children opaque backgrounds. Platform child windows and deferred popovers
 //! cannot be pictured; put live controls/video in `overlay` instead.
 use gpui::{prelude::*, *};
-pub use pm_wave::{
+pub use gs_wave::{
     Palette, Point as WavePoint, Rect as WaveRect, ValidationError, WaveStyle, WaveType,
 };
-use pm_wave::{WaveClock, WaveFrame, WaveRenderer};
+use gs_wave::{WaveClock, WaveFrame, WaveRenderer};
 use std::{cell::Cell, rc::Rc, sync::Arc, time::Instant};
 
 /// An element's source rectangle, measured by `track`, or a local rectangle.
@@ -528,8 +528,8 @@ impl Element for DistortionWave {
                     let height = f64::from(bounds.size.height);
                     let k = WaveStyle::scale(width, height);
                     let style = s.style.for_size(width, height, s.corner_radius);
-                    fn picture(p: &GpuSnapshot) -> pm_wave::GpuPicture<'_> {
-                        pm_wave::GpuPicture {
+                    fn picture(p: &GpuSnapshot) -> gs_wave::GpuPicture<'_> {
+                        gs_wave::GpuPicture {
                             texture: &p.texture,
                             event: &p.event,
                             value: p.value,

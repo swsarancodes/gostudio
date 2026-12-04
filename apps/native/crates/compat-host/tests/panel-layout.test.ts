@@ -134,7 +134,7 @@ test("the shared page keeps recovered panel bodies and late roots in their own s
   const { createRequire } = await import("node:module");
   const require = createRequire(new URL("../../../js/remote-dom/package.json", import.meta.url));
   const { JSDOM } = require("jsdom");
-  const dom = new JSDOM('<body><section data-pm-contribution="logos">Commons Logos</section></body>', {runScripts:'outside-only'});
+  const dom = new JSDOM('<body><section data-gs-contribution="logos">Commons Logos</section></body>', {runScripts:'outside-only'});
   const frames: (() => void)[] = [];
   dom.window.requestAnimationFrame = (f: () => void) => frames.push(f);
   dom.window.call = () => {};
@@ -156,7 +156,7 @@ test("the shared page keeps recovered panel bodies and late roots in their own s
     tick();
     queue.enqueue([{id:'bird',generation:3,rect}], ['bird']);
     tick(); tick();
-    const logos = dom.window.document.querySelector('[data-pm-contribution="logos"]');
+    const logos = dom.window.document.querySelector('[data-gs-contribution="logos"]');
     // An author can make descendants visible even under visibility:hidden.
     // The native host must remove the whole retired root from layout.
     const retiredChild = dom.window.document.createElement("button");
@@ -165,7 +165,7 @@ test("the shared page keeps recovered panel bodies and late roots in their own s
     expect(logos.style.display).toBe("none");
     expect(logos.style.visibility).toBe('hidden');
     const bird = dom.window.document.createElement('section');
-    bird.setAttribute('data-pm-contribution','bird');
+    bird.setAttribute('data-gs-contribution','bird');
     bird.textContent = 'Flappy Bird';
     dom.window.document.body.append(bird);
     queue.refresh(); tick(); tick();
@@ -182,7 +182,7 @@ test("agent panel reads include hidden text and control labels", async () => {
   const { createRequire } = await import("node:module");
   const require = createRequire(new URL("../../../js/remote-dom/package.json", import.meta.url));
   const { JSDOM } = require("jsdom");
-  const dom = new JSDOM('<section data-pm-contribution="logos" style="visibility:hidden">Commons   Logos <button>Read me</button></section>', {runScripts:'outside-only'});
+  const dom = new JSDOM('<section data-gs-contribution="logos" style="visibility:hidden">Commons   Logos <button>Read me</button></section>', {runScripts:'outside-only'});
   try {
     const root = dom.window.document.querySelector('section');
     root.querySelector('button').getBoundingClientRect = () => ({left:0,top:0,width:20,height:20});
@@ -199,7 +199,7 @@ test("a delayed clear cannot remove another panel's prepared snapshot", async ()
   const { createRequire } = await import("node:module");
   const require = createRequire(new URL("../../../js/remote-dom/package.json", import.meta.url));
   const { JSDOM } = require("jsdom");
-  const dom = new JSDOM('<body><section data-pm-contribution="pexels">Pexels</section></body>', { runScripts: 'outside-only' });
+  const dom = new JSDOM('<body><section data-gs-contribution="pexels">Pexels</section></body>', { runScripts: 'outside-only' });
   const { window } = dom;
   window.requestAnimationFrame = () => {};
   window.call = () => {};
@@ -209,7 +209,7 @@ test("a delayed clear cannot remove another panel's prepared snapshot", async ()
   try {
     await window.apply({ kind: 'overscan_prepare', id: 'pexels', generation: 4, rect: { x: 0, y: 0, w: 200, h: 100 } });
     await window.apply({ kind: 'overscan_clear', id: 'pixel-comparison', generation: 3 });
-    expect(window.document.querySelector('[data-pm-overscan]').textContent).toBe('Pexels');
+    expect(window.document.querySelector('[data-gs-overscan]').textContent).toBe('Pexels');
   } finally {
     window.close();
   }
@@ -221,7 +221,7 @@ test("a dedicated panel viewport scrolls long content inside its own bounds", as
   const { JSDOM } = require("jsdom");
   const ids = ["background-remover.panel", "pexels", "split-text.panel", "motion-notes"];
   const html = ids.map(id =>
-    `<section data-pm-contribution="${id}" style="overflow:visible">${'<p>A list row</p>'.repeat(25)}</section>`
+    `<section data-gs-contribution="${id}" style="overflow:visible">${'<p>A list row</p>'.repeat(25)}</section>`
   ).join("");
   const { window } = new JSDOM(html, { runScripts: "outside-only" });
   try {
@@ -231,7 +231,7 @@ test("a dedicated panel viewport scrolls long content inside its own bounds", as
     window.call = () => {};
     for (const id of ids) {
       window.showPanel(id);
-      const root = window.document.querySelector(`[data-pm-contribution="${id}"]`);
+      const root = window.document.querySelector(`[data-gs-contribution="${id}"]`);
       expect(root.style.height).toBe("100%");
       expect(root.style.clipPath).toBe("inset(0)");
       expect(root.style.overflowY).toBe("auto");

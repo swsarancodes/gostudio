@@ -2,7 +2,7 @@
    price, 1,000 credits for $10, and Checkout lets the person take 1 to 20 of it (1,000 to 20,000 credits). The pack
    is sold only by its exact price id (STRIPE_PRICE_EXTRA_USAGE, set per environment, never in code); without one,
    extra usage isn't sold. */
-export const PACK = { credits: 1000, priceCents: 1000, lookupKey: 'powermove_extra_usage_1000', maxQuantity: 20 } as const;
+export const PACK = { credits: 1000, priceCents: 1000, lookupKey: 'gostudio_extra_usage_1000', maxQuantity: 20 } as const;
 
 const priceOf = (env: CloudflareBindings) => env.STRIPE_PRICE_EXTRA_USAGE || null;
 

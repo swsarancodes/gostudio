@@ -1,5 +1,5 @@
-use pm_first_launch::{Config, Outcome};
-use pm_kernel::{
+use gs_first_launch::{Config, Outcome};
+use gs_kernel::{
     Kernel, KernelConfig, LibraryStore,
     persistence::DiskFormat,
     project_io::MediaSource,
@@ -9,9 +9,9 @@ use pm_kernel::{
 #[ignore = "requires explicit local real-data paths; never runs in CI"]
 fn real_linked_launch() {
     let source =
-        std::path::PathBuf::from(std::env::var_os("PM_LINK_SOURCE").expect("PM_LINK_SOURCE"));
+        std::path::PathBuf::from(std::env::var_os("GS_LINK_SOURCE").expect("GS_LINK_SOURCE"));
     let native =
-        std::path::PathBuf::from(std::env::var_os("PM_LINK_NATIVE").expect("PM_LINK_NATIVE"));
+        std::path::PathBuf::from(std::env::var_os("GS_LINK_NATIVE").expect("GS_LINK_NATIVE"));
     assert!(!native.exists());
     let config = Config {
         electron_profile: source,
@@ -23,12 +23,12 @@ fn real_linked_launch() {
     let mut progress = |event| {
         if matches!(
             event,
-            pm_first_launch::Event::Started(pm_first_launch::Step::Media)
+            gs_first_launch::Event::Started(gs_first_launch::Step::Media)
         ) {
             media_start = Some(std::time::Instant::now());
         }
-        if let pm_first_launch::Event::Progress {
-            step: pm_first_launch::Step::Media,
+        if let gs_first_launch::Event::Progress {
+            step: gs_first_launch::Step::Media,
             done,
             total,
         } = event
@@ -41,21 +41,21 @@ fn real_linked_launch() {
 
         if matches!(
             event,
-            pm_first_launch::Event::Started(_) | pm_first_launch::Event::Published(_)
+            gs_first_launch::Event::Started(_) | gs_first_launch::Event::Published(_)
         ) {
             println!("{event:?} at {:.3}s", start.elapsed().as_secs_f64());
         }
         Ok(())
     };
-    let mut outcome = pm_first_launch::run(&config, &mut progress).unwrap();
+    let mut outcome = gs_first_launch::run(&config, &mut progress).unwrap();
     loop {
         outcome = match outcome {
             Outcome::NeedsSecretConsent { .. } => {
-                pm_first_launch::skip_secret_consent(&config, &mut progress).unwrap()
+                gs_first_launch::skip_secret_consent(&config, &mut progress).unwrap()
             }
-            Outcome::NeedsFolderAccess { .. } => pm_first_launch::run_with_folder_access(
+            Outcome::NeedsFolderAccess { .. } => gs_first_launch::run_with_folder_access(
                 &config,
-                pm_first_launch::source_access::Choice::Skip,
+                gs_first_launch::source_access::Choice::Skip,
                 &mut progress,
             )
             .unwrap(),
@@ -68,7 +68,7 @@ fn real_linked_launch() {
         start.elapsed()
     );
     assert!(matches!(outcome, Outcome::Complete { .. }));
-    let summary = pm_native_migrate::linked_summary(&native.join("Media Store")).unwrap();
+    let summary = gs_native_migrate::linked_summary(&native.join("Media Store")).unwrap();
     println!(
         "items={} bytes={} missing={}",
         summary.total_items, summary.total_bytes, summary.missing
@@ -149,7 +149,7 @@ fn first_launch_links_live_blobs_and_kernel_resolves_them() {
     }
     let before = support::files(&config.electron_profile);
     assert!(matches!(
-        pm_first_launch::run(&config, |_| Ok(())).unwrap(),
+        gs_first_launch::run(&config, |_| Ok(())).unwrap(),
         Outcome::Complete {
             blocked_owners: 0,
             ..
@@ -167,7 +167,7 @@ fn first_launch_links_live_blobs_and_kernel_resolves_them() {
         assert!(!cp.files.keys().any(|p| p.starts_with(family)));
     }
     let summary =
-        pm_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
+        gs_native_migrate::linked_summary(&config.native_profile.join("Media Store")).unwrap();
     assert!(summary.total_items > 0);
     assert_eq!(summary.missing, 0);
     assert_eq!(
@@ -202,7 +202,7 @@ fn first_launch_links_live_blobs_and_kernel_resolves_them() {
 // source matching its recorded identity, an eligible disk index entry, or a
 // captured IndexedDB payload (including its virtual empty-payload case).
 fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
-    use pm_native_migrate::{
+    use gs_native_migrate::{
         migration::{Pass, Status},
         snapshot::Snapshot,
     };
@@ -213,9 +213,9 @@ fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
     };
     let native = &config.native_profile;
     let cp_root = native.join("first-launch-checkpoint");
-    let cp: pm_first_launch::Checkpoint =
+    let cp: gs_first_launch::Checkpoint =
         serde_json::from_value(read(&cp_root.join("checkpoint.json"))).unwrap();
-    let state: pm_first_launch::State =
+    let state: gs_first_launch::State =
         serde_json::from_value(read(&native.join("migration.json"))).unwrap();
     let media = read(&native.join("Media Store/migration.json"));
     let id = format!(
@@ -229,13 +229,13 @@ fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
         .iter()
         .map(|p| {
             let snapshot = Snapshot::open(&cp_root.join(p)).unwrap();
-            let records = pm_native_migrate::indexeddb::read(&snapshot)
+            let records = gs_native_migrate::indexeddb::read(&snapshot)
                 .unwrap()
                 .records;
             (snapshot, records)
         })
         .collect::<Vec<_>>();
-    let disks = pm_native_migrate::library_media::read_link_index(
+    let disks = gs_native_migrate::library_media::read_link_index(
         &cp_root.join("profile/Media Store"),
         &cp.source.join("Media Store"),
     )
@@ -252,7 +252,7 @@ fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
         if let Some(copy) = state.receipts.get(&r.owner) {
             let ids = lent
                 .entry(copy.native.clone())
-                .or_insert_with(|| pm_kernel::embedded_media::lent(native, &copy.native));
+                .or_insert_with(|| gs_kernel::embedded_media::lent(native, &copy.native));
             if r.legacy_id.as_ref().is_some_and(|id| ids.contains(id)) {
                 continue;
             }
@@ -301,7 +301,7 @@ fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
         let from_original = !indexed
             && !r.unreached
             && r.source_path.as_ref().is_some_and(|path| {
-                if !pm_native_migrate::library_media::is_resident(path).unwrap_or(false) {
+                if !gs_native_migrate::library_media::is_resident(path).unwrap_or(false) {
                     return false;
                 }
                 if let Some(expected) = &r.original_blake3 {
@@ -321,7 +321,7 @@ fn copy_mode_offline_audit(config: &Config, outcome: &Outcome) {
                     }
                     hash.finalize().to_hex().as_str() == expected.as_str()
                 } else if let Some(expected) = &r.fingerprint {
-                    pm_native_migrate::migration::sampled_fingerprint(path)
+                    gs_native_migrate::migration::sampled_fingerprint(path)
                         .is_ok_and(|fp| fp == *expected)
                 } else {
                     false

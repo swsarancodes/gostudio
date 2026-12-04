@@ -1,13 +1,13 @@
 //! Winning full definitions and contextual defaults for application actions.
 use crate::{EffectDefinition, Inspector, InspectorError, ParamDefinition};
-use pm_fx_defs::{Definition, catalog::EffectCatalog};
-use pm_kernel::QueryError;
-use pm_model::Value;
+use gs_fx_defs::{Definition, catalog::EffectCatalog};
+use gs_kernel::QueryError;
+use gs_model::Value;
 
 pub(crate) fn typed(definition: &Definition) -> EffectDefinition {
     EffectDefinition {
         effect_type: definition.id.clone(),
-        version: pm_fx_defs::catalog::effect_version(definition.metadata.get("version"))
+        version: gs_fx_defs::catalog::effect_version(definition.metadata.get("version"))
             .expect("validated catalog version") as u32,
         label: definition.label.clone(),
         params: definition
@@ -16,7 +16,7 @@ pub(crate) fn typed(definition: &Definition) -> EffectDefinition {
             .map(|p| ParamDefinition {
                 key: p.k.clone(),
                 kind: p.kind.clone().unwrap_or_else(|| "number".into()),
-                default: pm_model::json::parse(&p.def.to_string()).expect("JSON parameter default"),
+                default: gs_model::json::parse(&p.def.to_string()).expect("JSON parameter default"),
                 min: p.min.as_ref().and_then(|n| n.as_f64()),
                 max: p.max.as_ref().and_then(|n| n.as_f64()),
                 reference: p.is_reference() || p.kind.as_deref() == Some("texture"),
@@ -130,7 +130,7 @@ impl Inspector {
             .published
             .snapshot
             .root()
-            .and_then(|r| pm_kernel::model::find_layer(r, layer))
+            .and_then(|r| gs_kernel::model::find_layer(r, layer))
             .ok_or_else(|| InspectorError::MissingLayer(layer.into()))?;
         // The mirror has no fonts or models, so those layers have no bounds
         // here and take the same fallback as an empty layer.
@@ -181,7 +181,7 @@ fn saved_version(effect: &Value) -> Option<u64> {
             (n.is_finite()
                 && n >= 1.
                 && n.fract() == 0.
-                && n <= pm_fx_defs::catalog::MAX_SAFE_VERSION as f64)
+                && n <= gs_fx_defs::catalog::MAX_SAFE_VERSION as f64)
                 .then_some(n as u64)
         }
     }
@@ -276,7 +276,7 @@ impl Inspector {
             .and_then(|v| v.as_array())
             .map(|v| {
                 v.iter()
-                    .map(|v| pm_model::json::parse(&v.to_string()).expect("JSON option"))
+                    .map(|v| gs_model::json::parse(&v.to_string()).expect("JSON option"))
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();

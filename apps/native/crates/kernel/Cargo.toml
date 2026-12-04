@@ -1,6 +1,6 @@
 [package]
-name = "pm-kernel"
-description = "Powermove Native kernel: the single-writer actor (document, transactions, history, journal, library store)"
+name = "gs-kernel"
+description = "goStudio Native kernel: the single-writer actor (document, transactions, history, journal, library store)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,27 +10,27 @@ publish = false
 # (docs/gpui/engine-boundary.md, section 2).
 
 [dependencies]
-pm-perf = { path = "../../../../engine/crates/pm-perf" }
-pm-captions = { path = "../../../../engine/crates/pm-captions" }
-pm-fx-defs = { path = "../../../../engine/crates/pm-fx-defs" }
-pm-telemetry = { path = "../telemetry" }
-pm-scene3d = { path = "../scene3d" }
+gs-perf = { path = "../../../../engine/crates/gs-perf" }
+gs-captions = { path = "../../../../engine/crates/gs-captions" }
+gs-fx-defs = { path = "../../../../engine/crates/gs-fx-defs" }
+gs-telemetry = { path = "../telemetry" }
+gs-scene3d = { path = "../scene3d" }
 serde_json = "1"
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 # The project's colour types (its Output).
-pm-protocol = { path = "../../../../engine/crates/pm-protocol" }
-pm-wasm = { path = "../../../../engine/crates/pm-wasm" }
+gs-protocol = { path = "../../../../engine/crates/gs-protocol" }
+gs-wasm = { path = "../../../../engine/crates/gs-wasm" }
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 # Edit kernels (groups, reparenting, anchors) and the evaluator's temporal
-# math, both already linked through pm-wasm.
-pm-edit = { path = "../../../../engine/crates/pm-edit" }
-pm-eval = { path = "../../../../engine/crates/pm-eval" }
-pm-vector = { path = "../../../../engine/crates/pm-vector", features = ["render"] }
+# math, both already linked through gs-wasm.
+gs-edit = { path = "../../../../engine/crates/gs-edit" }
+gs-eval = { path = "../../../../engine/crates/gs-eval" }
+gs-vector = { path = "../../../../engine/crates/gs-vector", features = ["render"] }
 # Expression validation (`expressionDiagnostic`).
-pm-expr = { path = "../../../../engine/crates/pm-expr" }
+gs-expr = { path = "../../../../engine/crates/gs-expr" }
 # Text types for the measure stub the group-placement kernel takes.
-pm-text = { path = "../../../../engine/crates/pm-text", default-features = false }
+gs-text = { path = "../../../../engine/crates/gs-text", default-features = false }
 libc = "0.2"
 # v1.3.0+ stores gzip envelopes for large values (main/storage-codec.ts).
 flate2 = "1"
@@ -38,8 +38,8 @@ zstd = "0.14"
 base64 = "0.22"
 
 [dev-dependencies]
-pm-render = { path = "../../../../engine/crates/pm-render" }
-pm-time = { path = "../../../../engine/crates/pm-time" }
+gs-render = { path = "../../../../engine/crates/gs-render" }
+gs-time = { path = "../../../../engine/crates/gs-time" }
 tempfile = "3"
 serde_json = "1"
 
@@ -53,7 +53,7 @@ synthetic = []
 # current writer against it (tests, examples/save_timing.rs --compare).
 save-reference = []
 # Opt-in real OCCT import/save tests, with required explicit native helper paths.
-native-scene3d-cad-tests = ["pm-scene3d/native-cad-tests"]
+native-scene3d-cad-tests = ["gs-scene3d/native-cad-tests"]
 
 [[bench]]
 name = "edit_scale"

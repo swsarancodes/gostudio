@@ -39,14 +39,14 @@ const adapter: any = {
   }
 };
 const pseudos = {
-  'pm-checked': (node: N) =>
+  'gs-checked': (node: N) =>
     node.localName === 'option'
       ? node.selected
       : ['checkbox', 'radio'].includes(node.type) && node.checked,
-  'pm-selected': (node: N) => node.localName === 'option' && node.selected,
-  'pm-focus': (node: N) => node.ownerDocument.activeElement === node,
-  'pm-disabled': (node: N) => !!node.disabled,
-  'pm-enabled': (node: N) =>
+  'gs-selected': (node: N) => node.localName === 'option' && node.selected,
+  'gs-focus': (node: N) => node.ownerDocument.activeElement === node,
+  'gs-disabled': (node: N) => !!node.disabled,
+  'gs-enabled': (node: N) =>
     ['input', 'select', 'textarea', 'button', 'option', 'optgroup', 'fieldset'].includes(
       node.localName
     ) && !node.disabled
@@ -59,7 +59,7 @@ function tokens(selector: string): Selector[][] {
       for (const token of group) {
         if (token.type === 'pseudo') {
           if (['checked', 'selected', 'focus', 'disabled', 'enabled'].includes(token.name))
-            token.name = 'pm-' + token.name;
+            token.name = 'gs-' + token.name;
           if (Array.isArray(token.data)) visit(token.data);
         }
       }

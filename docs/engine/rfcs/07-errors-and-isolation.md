@@ -1,6 +1,6 @@
 # RFC 07: Errors and isolation
 
-Status: draft, version 0. Module: `pm_protocol::error`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::error`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: Engine and platform (section 27).
 
 ## Purpose
@@ -23,7 +23,7 @@ reported by the host (`Event::Crash`).
 | `Isolation` | What the engine does for each scope (below) |
 | `Retry` | Never, after N ms, after a resync, after a user action |
 | `ErrorDetail` | Shader diagnostics with user line numbers, stale revision (applied and wanted), unsupported version (local and remote versions), missing surface count, offline assets |
-| `FailureReport` | An isolated failure at a revision; fills `uiState.getShaderMeta` and the status bar at the frame's revision. For a definition-scoped compile failure (`shaderCompile`, `notHeadlessRenderable` with `ErrorScope::Definition`) `revision` carries the definitions generation the program was translated at instead of a document revision (pm-node `present/render.rs`); the kernel's `EngineShaderMeta` ignores one older than its stream's latest push of that definition. Draft overload, to become its own field at the freeze |
+| `FailureReport` | An isolated failure at a revision; fills `uiState.getShaderMeta` and the status bar at the frame's revision. For a definition-scoped compile failure (`shaderCompile`, `notHeadlessRenderable` with `ErrorScope::Definition`) `revision` carries the definitions generation the program was translated at instead of a document revision (gs-node `present/render.rs`); the kernel's `EngineShaderMeta` ignores one older than its stream's latest push of that definition. Draft overload, to become its own field at the freeze |
 | `EngineProcess` | Interactive or job |
 | `CrashReport` | Which process, consecutive attempt, exit, suspects in flight, items now marked failed, restart delay |
 | `CrashLedger` | Host-side attribution |
@@ -48,7 +48,7 @@ reported by the host (`Event::Crash`).
 2. **Missing definitions behave as today** (section 11): a missing effect is
    skipped with its data kept; a missing extension layer shows the
    checkerboard placeholder. `DefinitionMissing` is reported, not fatal,
-   except in `pm-cli` for a definition with no snapshot that is not already
+   except in `gs-cli` for a definition with no snapshot that is not already
    marked missing.
 3. **Watchdog:** an effect or shader over its GPU timestamp budget is
    disabled from the next frame and reported (`WatchdogTimeout`, effect or
@@ -61,7 +61,7 @@ reported by the host (`Event::Crash`).
    attributable, and `InFlight::validate` rejects them as suspects).
    Restarts back off exponentially (`restart_backoff_ms`, tested); the host
    resets the attempt count after the engine has stayed up for a healthy
-   interval (60 s in main and `pm-host`). After a restarted engine's
+   interval (60 s in main and `gs-host`). After a restarted engine's
    handshake the host sends it `Event::Crash` with `marked_failed` listing
    every item failed so far in the session, and the engine refuses work on
    those items with `CrashAttributed` (item scope) instead of crashing on

@@ -1,6 +1,6 @@
 mod support;
 
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Event, Provider, RunResult,
     launch::{self, Environment, Request},
     transport::{Action, Handle},
@@ -25,7 +25,7 @@ fn start(temp: &Temp, scenario: &str, access: Access) -> Handle {
                 "CODEX_BINARY".into(),
                 runtime.to_string_lossy().into_owned(),
             ),
-            ("PM_TEST_SCENARIO".into(), scenario.into()),
+            ("GS_TEST_SCENARIO".into(), scenario.into()),
         ]),
         ..Default::default()
     };

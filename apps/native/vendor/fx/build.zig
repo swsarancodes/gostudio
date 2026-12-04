@@ -1,5 +1,5 @@
-// Powermove notice: trimmed from upstream fx's build.zig at the commit in
-// POWERMOVE.md (patch P-CAPI). Only the C ABI core surface is built here: a
+// goStudio notice: trimmed from upstream fx's build.zig at the commit in
+// GOSTUDIO.md (patch P-CAPI). Only the C ABI core surface is built here: a
 // static library rooted at src/capi_core_main.zig, plus the fake inference
 // server the tests and benchmarks run against. The fx CLI, terminal UI,
 // WebAssembly and Node-API surfaces, fuzzing and PGO steps are left out.
@@ -12,7 +12,7 @@ const WasmSurface = enum {
     term,
 };
 
-/// The upstream commit this tree is vendored from (POWERMOVE.md). The fork has
+/// The upstream commit this tree is vendored from (GOSTUDIO.md). The fork has
 /// no .git of its own, so the build never asks git.
 const upstream_commit = "6196071b3";
 /// `pub const version` of upstream's src/main.zig at that commit, which this
@@ -54,7 +54,7 @@ pub fn build(b: *std.Build) void {
             .strip = false,
             // The archive goes into Rust's link: position-independent code,
             // and compiler-rt kept out so it cannot clash with Rust's
-            // compiler_builtins (see POWERMOVE.md, "Static link").
+            // compiler_builtins (see GOSTUDIO.md, "Static link").
             .pic = true,
         }),
     });
@@ -78,7 +78,7 @@ pub fn build(b: *std.Build) void {
     const install_fake = b.addInstallArtifact(fake, .{});
     b.step("fake-server", "Build the fake inference server").dependOn(&install_fake.step);
 
-    // No Zig test step: the C ABI is tested through Rust (crate pm-aero-core),
+    // No Zig test step: the C ABI is tested through Rust (crate gs-goagent-core),
     // and a test build of this root would pull in every upstream test of the
     // closure.
 

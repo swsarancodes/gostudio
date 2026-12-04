@@ -1,8 +1,8 @@
 //! One owner for the shared ChatGPT login's refresh exchange. Refresh tokens
 //! rotate, and Codex 0.169 makes the OAuth exchange before it takes its own
 //! cross-process lock, so two Codex processes (a Codex run's App Server and
-//! the one Powermove asks to refresh) can spend the same refresh token. With
-//! Settings › Providers on, every Codex process Powermove starts sends its
+//! the one goStudio asks to refresh) can spend the same refresh token. With
+//! Settings › Providers on, every Codex process goStudio starts sends its
 //! refresh to this broker instead (`CODEX_REFRESH_TOKEN_URL_OVERRIDE`, which
 //! Codex 0.169 honours over its own endpoint):
 //!
@@ -60,7 +60,7 @@ fn broker() -> Result<Arc<Broker>, String> {
             });
             let serving = broker.clone();
             std::thread::Builder::new()
-                .name("pm-refresh-broker".into())
+                .name("gs-refresh-broker".into())
                 .spawn(move || {
                     for stream in listener.incoming().flatten() {
                         let broker = serving.clone();

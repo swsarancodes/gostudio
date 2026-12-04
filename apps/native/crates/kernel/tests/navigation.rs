@@ -1,5 +1,5 @@
-use pm_kernel::{navigation::Flowchart, *};
-use pm_model::json::parse;
+use gs_kernel::{navigation::Flowchart, *};
+use gs_model::json::parse;
 fn project() -> Project {
     Project::new(DocumentStore::new_untitled(parse(r##"{
         "id":"P","compId":"A","compName":"Main","w":640,"h":360,"fps":30,"dur":10,

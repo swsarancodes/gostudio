@@ -93,7 +93,7 @@ fn migration_gives_plain_folders_one_first_version_and_writes_nothing_in_them() 
     assert_eq!((fingerprint(&a), fingerprint(&b)), before);
     assert_eq!(history.keys(), ["local~alpha", "local~beta"]);
     let head = history.head("local~alpha").unwrap().unwrap();
-    assert_eq!(head.author, "Powermove");
+    assert_eq!(head.author, "goStudio");
     assert!(head.parent.is_none());
     let files = history.files("local~alpha", head.tree).unwrap();
     assert_eq!(
@@ -205,7 +205,7 @@ fn authors_are_kept_per_version_and_store_installs_have_their_own_owner() {
         )
         .unwrap();
     let log = history.log(&key, 10).unwrap();
-    assert_eq!(log[0].author, "Claude via Powermove");
+    assert_eq!(log[0].author, "Claude via goStudio");
     assert_eq!(log[0].trailer("Change-Set"), Some("run-1"));
     assert_eq!(log[1].author, "Ada");
 
@@ -314,7 +314,7 @@ fn recording_never_creates_changes_or_deletes_a_file_in_an_extension_folder() {
     fs::write(dev.join(".git/config"), "[remote \"origin\"]\n").unwrap();
     fs::create_dir_all(dev.join("node_modules/x")).unwrap();
     fs::write(dev.join("node_modules/x/a.js"), "x").unwrap();
-    fs::write(dev.join(".index.tsx.pm-writing"), "keep").unwrap();
+    fs::write(dev.join(".index.tsx.gs-writing"), "keep").unwrap();
     std::os::unix::fs::symlink("/nonexistent", dev.join("link")).unwrap();
     let before = (fingerprint(&plain), fingerprint(&dev));
     let history = History::new(profile.path());

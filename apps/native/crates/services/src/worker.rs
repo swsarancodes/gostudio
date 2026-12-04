@@ -24,7 +24,7 @@ impl<T: Send + 'static> ServiceWorker<T> {
     pub fn start(init: impl FnOnce() -> Result<T> + Send + 'static) -> Result<Self> {
         let (sender, receiver) = mpsc::sync_channel::<Task<T>>(64);
         thread::Builder::new()
-            .name("pm-services".into())
+            .name("gs-services".into())
             .spawn(move || {
                 let mut state = init();
                 while let Ok(task) = receiver.recv() {

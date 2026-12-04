@@ -6,9 +6,9 @@ use super::{
 };
 use crate::gizmo::ViewFrame;
 use gpui::{prelude::*, *};
-use pm_design::{Elevation, Text, Tokens};
-use pm_model::schema::{Codec, MorphDirection, MorphMatching, PathMorph};
-use pm_shell::kit::Recipes;
+use gs_design::{Elevation, Text, Tokens};
+use gs_model::schema::{Codec, MorphDirection, MorphMatching, PathMorph};
+use gs_shell::kit::Recipes;
 
 fn on_screen(frame: ViewFrame, at: [f64; 2]) -> gpui::Point<Pixels> {
     frame.origin
@@ -743,7 +743,7 @@ impl<'a> MorphPair<'a> {
             return vec![];
         };
         let interpolate = |amount| {
-            let geometry = pm_vector::edit::interpolate(
+            let geometry = gs_vector::edit::interpolate(
                 &self.from.geometry,
                 &self.to.geometry,
                 amount,

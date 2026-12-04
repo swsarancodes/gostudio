@@ -1,7 +1,7 @@
 /**
  * The shipped source of each built-in panel as a v4 extension tree, for
  * `fork_builtin_extension`. Imports of the shared runtime become the published
- * `powermove/*` modules a fork links against; everything else is the panel's
+ * `gostudio/*` modules a fork links against; everything else is the panel's
  * own source, unchanged. Usage: bun scripts/builtin-sources.ts <out.json>
  */
 import { createHash } from "node:crypto";
@@ -15,16 +15,16 @@ const SKIP =
   /(?:\.test\.tsx?$|(?:^|\/)(?:test|tests|__snapshots__|conformance|native|wire|snapshots)\/|^bench\.tsx$|^nodefree|^native-test\.ts$|^tsconfig\.json$|\.rs$|\.sh$|^bunfig\.toml$|^package\.json$)/;
 /** Runtime source module to the specifier a fork imports it by. */
 const MODULES: Record<string, string> = {
-  "src/index.ts": "powermove/runtime",
-  "src/protocol.ts": "powermove/protocol",
-  "src/host-api.ts": "powermove/host-api",
-  "src/components/index.ts": "powermove/components",
-  "src/memo.ts": "powermove/memo",
-  "src/renderer.ts": "powermove/renderer",
-  "src/jsx-runtime.ts": "powermove/jsx-runtime",
-  "src/builtin.ts": "powermove/builtin",
-  "src/ui.ts": "powermove/ui",
-  "src/hooks.ts": "powermove/hooks",
+  "src/index.ts": "gostudio/runtime",
+  "src/protocol.ts": "gostudio/protocol",
+  "src/host-api.ts": "gostudio/host-api",
+  "src/components/index.ts": "gostudio/components",
+  "src/memo.ts": "gostudio/memo",
+  "src/renderer.ts": "gostudio/renderer",
+  "src/jsx-runtime.ts": "gostudio/jsx-runtime",
+  "src/builtin.ts": "gostudio/builtin",
+  "src/ui.ts": "gostudio/ui",
+  "src/hooks.ts": "gostudio/hooks",
 };
 function files(dir: string, prefix = ""): string[] {
   return readdirSync(dir)
@@ -96,7 +96,7 @@ for (const { id, folder, title: name } of panels) {
       version: `${major}.${minor}.${patch}`,
       apiVersion: 4,
       entry: "mount.tsx",
-      author: "powermove",
+      author: "gostudio",
       description: `The built-in ${name} panel.`,
     },
     null,

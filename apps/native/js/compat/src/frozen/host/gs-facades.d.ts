@@ -1,0 +1,14 @@
+import type { Data } from "../../types";
+export function makeAnim(GS: Data): Data;
+export function makeModel(GS: Data): Data;
+export function makeSelection(GS: Data): Data;
+export function makeGroups(GS: Data): Data;
+export function makeTransport(GS: Data): Data;
+export function makeMedia(GS: Data): Data;
+export function makeRender(GS: Data): Data;
+export function makeUIState(GS: Data): Data;
+export function makeUtil(GS: Data): Data;
+export function makeEase(GS: Data): Data;
+export function makeSpace3D(GS: Data): Data;
+export function makeDnd(GS: Data): Data;
+export function makeWorkspace(GS: Data): Data;

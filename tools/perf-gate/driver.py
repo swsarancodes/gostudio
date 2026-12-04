@@ -27,7 +27,7 @@ from trace import load as load_trace
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-LOCK = Path('/tmp/pm-shots/gui.lock')
+LOCK = Path('/tmp/gs-shots/gui.lock')
 TICKS = 705_600_000
 REASONS = {
     'cold_launch': 'Controller/harness readiness is not first interactive physical frame; filesystem caches are not purged.',
@@ -92,19 +92,19 @@ def conditions(proc, *, quiet=True):
         apps = proc.other_apps()
         state['other_app_count'] = len(apps)
         if apps:
-            blockers.append('Other Powermove/Electron instances are active; leave them untouched')
+            blockers.append('Other goStudio/Electron instances are active; leave them untouched')
         builds = [p for p in proc.all() if Path(proc.path(p)).name in {'rustc', 'cargo', 'clang', 'clang++'}]
         state['build_process_count'] = len(builds)
         if builds:
             blockers.append('Build processes are active; machine is not settled')
-    presence_names = {'Finder','Aside','Grok Bot','Notion','Mail','Claude','T3 Code (Nightly)','Powermove','RobloxPlayer','RobloxMenuBar','figma_agent','OBS','Paper'}
+    presence_names = {'Finder','Aside','Grok Bot','Notion','Mail','Claude','T3 Code (Nightly)','goStudio','RobloxPlayer','RobloxMenuBar','figma_agent','OBS','Paper'}
     state['app_presence'] = sorted({Path(proc.path(pid)).name for pid in proc.all()} & presence_names)
     state['blockers'] = blockers
     return state
 
 
 def execution_blockers(state, diagnostic=False):
-    allowed = {'One-minute load is not below 12', 'Other Powermove/Electron instances are active; leave them untouched'}
+    allowed = {'One-minute load is not below 12', 'Other goStudio/Electron instances are active; leave them untouched'}
     return [reason for reason in state['blockers'] if not diagnostic or reason not in allowed]
 
 
@@ -133,7 +133,7 @@ def gui_lock(wait_seconds=300, session_inode=None):
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait_seconds
     while True:
-        result = command(['zsh', '-c', 'set -o noclobber; echo perf > /tmp/pm-shots/gui.lock'])
+        result = command(['zsh', '-c', 'set -o noclobber; echo perf > /tmp/gs-shots/gui.lock'])
         if result.returncode == 0:
             break
         if time.monotonic() + 30 > deadline:
@@ -161,18 +161,18 @@ class App:
         self.log = open(args.output.parent / (scratch.name + '-' + kind + '.stderr.log'), 'wb')
         # Rust and Node must agree with the explicit /tmp corpus/profile roots,
         # even when macOS supplies a per-account /var/folders TMPDIR.
-        env = dict(os.environ, PM_PERF_GATE='1', TMPDIR='/tmp')
+        env = dict(os.environ, GS_PERF_GATE='1', TMPDIR='/tmp')
         self.trace_path = args.output.parent / (scratch.name + '-native.trace.json')
         if kind == 'native':
-            env['PM_ENGINE_TRACE'] = str(self.trace_path)
+            env['GS_ENGINE_TRACE'] = str(self.trace_path)
         else:
-            env.pop('PM_ENGINE_TRACE', None)
+            env.pop('GS_ENGINE_TRACE', None)
         env.pop('ELECTRON_RUN_AS_NODE', None)
-        env.pop('POWERMOVE_E2E_LIVE', None)
+        env.pop('GOSTUDIO_E2E_LIVE', None)
         if getattr(args, 'electron', None):
-            env['PM_PERF_ELECTRON_PATH'] = str(args.electron)
-            env['PM_PERF_ELECTRON_PROFILE'] = str(scratch / 'electron-profile')
-            env['PM_PERF_ELECTRON_ARGS'] = json.dumps(getattr(args, 'electron_args', []))
+            env['GS_PERF_ELECTRON_PATH'] = str(args.electron)
+            env['GS_PERF_ELECTRON_PROFILE'] = str(scratch / 'electron-profile')
+            env['GS_PERF_ELECTRON_ARGS'] = json.dumps(getattr(args, 'electron_args', []))
         argv = ([str(args.native), '--profile', str(scratch / 'native-profile')] if kind == 'native'
                 else ['node', str(HERE / 'electron.mjs'), str(args.reference)])
         self.started = time.monotonic()
@@ -196,7 +196,7 @@ class App:
         while time.monotonic() < deadline:
             while b'\n' in self.buffer:
                 line, self.buffer = self.buffer.split(b'\n', 1)
-                if line.startswith(b'PM_PERF '):
+                if line.startswith(b'GS_PERF '):
                     value = json.loads(line[8:])
                     if value.get('error'):
                         raise RuntimeError(str(value['error']))
@@ -395,7 +395,7 @@ def summary(data, *, diagnostic=False):
 
 def run(args):
     proc = Processes()
-    data = {'schema': 'powermove.perf-gate.p1/v1', 'machine': machine(), 'refresh_hz': args.refresh_hz,
+    data = {'schema': 'gostudio.perf-gate.p1/v1', 'machine': machine(), 'refresh_hz': args.refresh_hz,
             'native_revision': command(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).stdout.strip(),
             'reference_revision': command(['git', '-C', str(args.reference), 'rev-parse', 'HEAD']).stdout.strip(),
             'reference_tag': 'v1.2.0', 'requested_runs': args.runs, 'pairs': [],
@@ -425,7 +425,7 @@ def run(args):
                 if execution_blockers(state, getattr(args, "diagnostic", False)):
                     data['blockers'].extend(state['blockers'])
                     break
-                with tempfile.TemporaryDirectory(prefix='pm-perf-pair-', dir='/tmp') as scratch:
+                with tempfile.TemporaryDirectory(prefix='gs-perf-pair-', dir='/tmp') as scratch:
                     for kind in pair['order']:
                         before = conditions(proc)
                         pair['conditions'].append(before)
@@ -460,8 +460,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--diagnostic', action='store_true', help='Collect with existing apps/high load; preserve invalid conditions and never accept gate results')
     p.add_argument('--session-lock-inode', type=int, help='Reuse the caller-owned onscreen lock by verified inode; caller must retain/release it')
-    p.add_argument('--reference', type=Path, default=Path('/tmp/pm-ref-v1.2.0'))
-    p.add_argument('--native', type=Path, default=Path.home() / 'Developer/pm-target/release/powermove-native')
+    p.add_argument('--reference', type=Path, default=Path('/tmp/gs-ref-v1.2.0'))
+    p.add_argument('--native', type=Path, default=Path.home() / 'Developer/gs-target/release/gostudio-native')
     p.add_argument('--corpus', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--runs', type=int, default=30)

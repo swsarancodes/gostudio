@@ -87,7 +87,7 @@ fn gradient_declarations(out: &mut String, key: &str) {
     }
     writeln!(
         out,
-        "vec4 pm_{key}(float t){{vec4 c=u_{key}C0; float p=u_{key}P0;"
+        "vec4 gs_{key}(float t){{vec4 c=u_{key}C0; float p=u_{key}P0;"
     )
     .unwrap();
     for i in 1..16 {

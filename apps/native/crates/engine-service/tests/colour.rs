@@ -1,8 +1,8 @@
 //! The viewer's colour policy on real HDR media, offscreen: an HDR project's
 //! viewer shows its light, its SDR view equals SDR delivery, and the scope tap
 //! delivers counts from the service's own worker.
-use pm_engine_service::*;
-use pm_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
+use gs_engine_service::*;
+use gs_protocol::common::{Size, TICKS_PER_SECOND, Ticks};
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -13,11 +13,11 @@ const H: u32 = 180;
 
 fn hdr_clip() -> Option<PathBuf> {
     let path = PathBuf::from(std::env::var_os("HOME")?)
-        .join("Library/Caches/powermove-engine/media-corpus/formats/hdr/hdr10.mov");
+        .join("Library/Caches/gostudio-engine/media-corpus/formats/hdr/hdr10.mov");
     path.exists().then_some(path)
 }
 
-fn project(peak: Option<u32>) -> pm_model::Value {
+fn project(peak: Option<u32>) -> gs_model::Value {
     let channel = |v: f64| format!(r#"{{"v":{v},"kf":[],"expr":null}}"#);
     let names = [
         ("position.x", 160.),
@@ -47,7 +47,7 @@ fn project(peak: Option<u32>) -> pm_model::Value {
     let color = peak.map_or(String::new(), |peak| {
         format!(r#""color":{{"mode":"hdr","masteringPeak":{peak}}},"colorDepth":32,"#)
     });
-    pm_model::json::parse(&format!(
+    gs_model::json::parse(&format!(
         r##"{{"id":"P","name":"P","compId":"root","compName":"P","w":{W},"h":{H},"fps":25,"dur":1,
         "bg":"#000000","work":[0,1],{color}
         "layers":[{{"id":"clip","type":"video","name":"clip","from":0,"dur":1,"on":true,
@@ -60,7 +60,7 @@ fn project(peak: Option<u32>) -> pm_model::Value {
 }
 
 fn scene(peak: Option<u32>, content: u64, clip: &Path) -> (Snapshot, Scene, MediaCatalog) {
-    let snapshot = pm_kernel::document::DocumentStore::new_untitled(project(peak)).snapshot();
+    let snapshot = gs_kernel::document::DocumentStore::new_untitled(project(peak)).snapshot();
     let mut media = MediaCatalog::default();
     media.originals.insert("clip".into(), clip.to_owned());
     let scene = Scene {
@@ -119,19 +119,19 @@ fn edr_keeps_light_and_the_sdr_view_equals_input_tone_mapping() {
     let pq = h
         .frame(&hdr_scene, time, SIZE, &Default::default())
         .unwrap();
-    use pm_protocol::color::Primaries;
-    let to_2020 = pm_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt2020).unwrap();
+    use gs_protocol::color::Primaries;
+    let to_2020 = gs_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt2020).unwrap();
     let mut errors: Vec<f64> = edr
         .iter()
         .zip(&pq)
         .flat_map(|(light, signal)| {
-            let light = pm_color::primaries::apply(&to_2020, *light);
+            let light = gs_color::primaries::apply(&to_2020, *light);
             light
                 .into_iter()
                 .zip(*signal)
                 .filter(|(light, _)| *light > 0.05)
                 .map(|(light, signal)| {
-                    (pm_color::tonemap::pq_inverse_eotf(light * 203.) - signal).abs()
+                    (gs_color::tonemap::pq_inverse_eotf(light * 203.) - signal).abs()
                 })
                 .collect::<Vec<_>>()
         })
@@ -161,11 +161,11 @@ fn edr_shows_the_delivery_when_the_content_outshines_the_project() {
     let pq = h
         .frame(&scene, Ticks::ZERO, SIZE, &Default::default())
         .unwrap();
-    use pm_protocol::color::Primaries;
-    let to_2020 = pm_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt2020).unwrap();
+    use gs_protocol::color::Primaries;
+    let to_2020 = gs_color::primaries::conversion(Primaries::DisplayP3, Primaries::Bt2020).unwrap();
     let light: Vec<[f64; 3]> = edr
         .iter()
-        .map(|light| pm_color::primaries::apply(&to_2020, *light))
+        .map(|light| gs_color::primaries::apply(&to_2020, *light))
         .collect();
     let brightest = light.iter().flatten().copied().fold(0.0, f64::max);
     assert!(
@@ -181,7 +181,7 @@ fn edr_shows_the_delivery_when_the_content_outshines_the_project() {
                 .zip(signal)
                 .filter(|(light, _)| **light > 0.05)
                 .map(|(light, signal)| {
-                    (pm_color::tonemap::pq_inverse_eotf(light * 203.) - signal).abs()
+                    (gs_color::tonemap::pq_inverse_eotf(light * 203.) - signal).abs()
                 })
                 .collect::<Vec<_>>()
         })
@@ -243,7 +243,7 @@ fn the_scope_tap_reports_a_paused_frame_and_stops_when_cleared() {
         return;
     };
     let (snapshot, _, media) = scene(Some(1000), 3, &clip);
-    let service = EngineService::start(pm_gpu::Gpu::new("scope-service").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("scope-service").unwrap()).unwrap();
     let viewer = service
         .viewer(ViewerConfig {
             composition: snapshot.open_comp().unwrap(),
@@ -257,13 +257,13 @@ fn the_scope_tap_reports_a_paused_frame_and_stops_when_cleared() {
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: Some(TICKS_PER_SECOND),
             audio: false,
         })
         .unwrap();
     let (frames, inbox) = async_channel::bounded(1);
-    let config = pm_render::scopes::ScopeConfig::PANEL;
+    let config = gs_render::scopes::ScopeConfig::PANEL;
     viewer.scopes(Some((config, frames))).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let frame = loop {

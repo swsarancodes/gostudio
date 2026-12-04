@@ -11,7 +11,7 @@ running, after its write transaction completed. localStorage was captured after
 that process quit. Only CURRENT, manifest, journal and synthetic blob bytes are
 included; machine profile/preferences/caches and snapshot metadata are excluded.
 
-Regenerate in a fresh `/tmp/pm-s6-synthetic-*` profile with Electron 44, then use
+Regenerate in a fresh `/tmp/gs-s6-synthetic-*` profile with Electron 44, then use
 the CLI's snapshot commands. Copy only the snapshot's `leveldb/` and `blobs/`
 subdirectories. Transaction timestamps may differ; record content is synthetic.
 Additional SST, fragmented/torn journal, checksum, compression/wrapper, low-space,

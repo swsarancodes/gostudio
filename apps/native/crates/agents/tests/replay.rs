@@ -74,7 +74,7 @@ fn mcp_binary() -> PathBuf {
 fn build_mcp_binary() -> PathBuf {
     // A prebuilt binary may be provided by CI. Otherwise build the real crate
     // with the inherited alternate lockfile, never add a dependency to agents.
-    if let Some(p) = std::env::var_os("PM_REPLAY_MCP_BINARY") {
+    if let Some(p) = std::env::var_os("GS_REPLAY_MCP_BINARY") {
         return p.into();
     }
     let mut build = Command::new(env!("CARGO"));
@@ -82,9 +82,9 @@ fn build_mcp_binary() -> PathBuf {
         "build",
         "--locked",
         "-p",
-        "pm-mcp",
+        "gs-mcp",
         "--bin",
-        "powermove-mcp",
+        "gostudio-mcp",
         "--message-format=json",
     ]);
     let output = execute(build, vec![], Duration::from_secs(180));
@@ -92,7 +92,7 @@ fn build_mcp_binary() -> PathBuf {
         .split(|b| *b == b'\n')
         .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
         .find_map(|v| {
-            if v["reason"] == "compiler-artifact" && v["target"]["name"] == "powermove-mcp" {
+            if v["reason"] == "compiler-artifact" && v["target"]["name"] == "gostudio-mcp" {
                 v["executable"].as_str().map(PathBuf::from)
             } else {
                 None
@@ -152,7 +152,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let main = include_bytes!("../../mcp/fixtures/catalog-main-c7f46a056.json");
     assert_eq!(
         replay::sha256(main),
-        "8e0ae6094bd7149703ba9a49aec8e334fd21b1d58d75c4d72494fccd1a8ddddd"
+        "bca98c297c69cd0a0f5e61c587e299da30be2028f7c0722f3ccf3681cbb0424c"
     );
     let mut catalog: Value = serde_json::from_slice(main).unwrap();
     // Independently pin every source contract; never derive expected output
@@ -160,7 +160,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let source = include_bytes!("../../mcp/fixtures/studio3d-native-catalog.json");
     assert_eq!(
         replay::sha256(source),
-        "179da9003bafb4ed6741e2d1e4282026db871f3a9dfbef64e024e3c5aa93732e"
+        "28ee024a7fe69fdf067a488e5cb5730f5c7171e53dc9bbfd7d270e3fc418ae41"
     );
     let source: Value = serde_json::from_slice(source).unwrap();
     for replacement in source["tools"].as_array().unwrap() {
@@ -175,7 +175,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let source = include_bytes!("../../mcp/fixtures/project-native-catalog.json");
     assert_eq!(
         replay::sha256(source),
-        "09cc13cd70c2fa65a361eed1f6558cc168239af8f5de635a5569f34914fd6cbf"
+        "7ab6b3650847ba87830f05d006085a8cb9064e1dd23795b71448d4609771773b"
     );
     let source: Value = serde_json::from_slice(source).unwrap();
     for replacement in source["tools"].as_array().unwrap() {
@@ -190,7 +190,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let source = include_bytes!("../../mcp/fixtures/media-native-catalog.json");
     assert_eq!(
         replay::sha256(source),
-        "efcb76e37c4072ecf7a28971dc1b901fa9d7b021da64bab632ccab65fa40dd22"
+        "987adc9c4acb04beb9ca444f3d12c5f3d59600ee448c8c971d6ddf17fc565c61"
     );
     let source: Value = serde_json::from_slice(source).unwrap();
     for replacement in source["tools"].as_array().unwrap() {
@@ -223,7 +223,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let authoring: [(&[u8], &str); 2] = [
         (
             include_bytes!("../../mcp/fixtures/viewer-handles-native-catalog.json"),
-            "8a91a83136fe5583fdc864670e713f0233d1cf9025cc7a50357c0f58b68d6293",
+            "b4ffd2ac38dd450189d14a9f50c52030de7fa262dd5c92521bdbb5854cffa9d2",
         ),
         (
             include_bytes!("../../mcp/fixtures/extension-session-native-catalog.json"),
@@ -246,7 +246,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let source = include_bytes!("../../mcp/fixtures/native-tools.json");
     assert_eq!(
         replay::sha256(source),
-        "d2b688edbcd209ce98e043be1fd85120c7ec84d6e192ee35e383dfbd287387ad"
+        "8bdebb904dfc78862dc1555fb256aa4b5e21285eb81723453087b5e7ef0d4bd3"
     );
     let source: Value = serde_json::from_slice(source).unwrap();
     catalog["tools"]
@@ -256,7 +256,7 @@ fn current_mcp_catalog(reference: &Observations) -> Observations {
     let source = include_bytes!("../../mcp/fixtures/mcp-speed-catalog.json");
     assert_eq!(
         replay::sha256(source),
-        "fa629884dbc0c0c119b266f40dd35357fca4e607b285bd9a32faa99ab7f34429"
+        "0d01cb3c2166d8342db1fec4b6d3eb7cc133a845a84b8d16c780a6d352b5f25d"
     );
     let speed: Value = serde_json::from_slice(source).unwrap();
     let tools = catalog["tools"].as_array_mut().unwrap();
@@ -391,7 +391,7 @@ fn replay_all_surfaces_and_check_every_difference() {
         reports.push(replay::report(c, &expected, &actual));
     }
     let serialized = serde_json::to_string_pretty(&reports).unwrap();
-    if let Some(path) = std::env::var_os("PM_REPLAY_REPORT") {
+    if let Some(path) = std::env::var_os("GS_REPLAY_REPORT") {
         fs::write(path, &serialized).unwrap();
     }
     println!("{serialized}");
@@ -426,7 +426,7 @@ fn replay_all_surfaces_and_check_every_difference() {
             "orphan difference {name}"
         );
     }
-    if std::env::var_os("PM_REPLAY_REQUIRE_IDENTICAL").is_some() {
+    if std::env::var_os("GS_REPLAY_REQUIRE_IDENTICAL").is_some() {
         assert!(
             reports.iter().all(|r| r.identical),
             "P4 remains open: recorded differences are not an identical replay"

@@ -27,8 +27,8 @@
         "id": 1,
         "params": {
           "clientInfo": {
-            "name": "powermove_agent",
-            "title": "Powermove Agent",
+            "name": "gostudio_agent",
+            "title": "goStudio Agent",
             "version": "1.0.0"
           },
           "capabilities": {

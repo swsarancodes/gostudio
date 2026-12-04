@@ -1,10 +1,10 @@
 # Documents and windows — save, close, quit, open, conflicts
 
 Rows S002 S003 S004 S014 S016 S020 S055. Grammar: [README](README.md) §1–4.
-Model contract: `pm-kernel::session` (`ShellCall::{Save, Close, DeferClose,
+Model contract: `gs-kernel::session` (`ShellCall::{Save, Close, DeferClose,
 DiscardClose, PrepareQuit, DurabilityBarrier}`, `ShellReply`,
-`RecoveryDecision`), `pm-kernel::locks::{OpenDecision, CopyReason}`,
-`pm-shell::session`. Precedence: v1.2.0 behaviour, HIG placement, language
+`RecoveryDecision`), `gs-kernel::locks::{OpenDecision, CopyReason}`,
+`gs-shell::session`. Precedence: v1.2.0 behaviour, HIG placement, language
 look.
 
 ## S002 Unsaved close / quit
@@ -45,7 +45,7 @@ order, each tab selected before its alert so the user sees what they decide.
 close/quit): `applicationShouldTerminate` returns `.terminateLater`; the
 toolbar subtitle shows `Saving…` (existing shell string). If still waiting
 after 1 s, a sheet on that window: title `Finishing Up…`, `t.reading` line
-`Powermove is saving “{name}”.` (or `…is importing media into “{name}”.`),
+`goStudio is saving “{name}”.` (or `…is importing media into “{name}”.`),
 system indeterminate bar, `Cancel` (cancels the *quit/close*, never the
 save). No progress percentages.
 
@@ -100,7 +100,7 @@ the word "conflict" in UI copy.
 ## S004 Open errors, locked and copy-only projects
 
 Model: `OpenDecision::{Writable, AsCopy(CopyReason)}`,
-`pm-services::entrypoints::FileOpenFailure` (keeps the path).
+`gs-services::entrypoints::FileOpenFailure` (keeps the path).
 
 **Can't open at all** — app-modal alert if no window yet, else a sheet on the
 frontmost window; copy from the `ServiceErrorCode` table; buttons
@@ -120,14 +120,14 @@ touch the original. Two signals, no alert:
 
 | `CopyReason` | Reason line |
 |---|---|
-| `Locked` | `“{name}” is open in Powermove on another Mac, so this is a copy.` |
+| `Locked` | `“{name}” is open in goStudio on another Mac, so this is a copy.` |
 | `UncertainLock` | `“{name}” may be open elsewhere, so this is a copy.` |
 | `ReadOnly` | `“{name}” is read-only, so this is a copy.` |
 | `CloudFolder` | `“{name}” is in a cloud folder that’s still syncing, so this is a copy.` |
 | `OfflineFile` | `“{name}” isn’t downloaded, so this is a copy of the last local version.` |
 | `ChangedOnDisk` | `“{name}” changed while it was opening, so this is a copy.` |
-| `OlderElectron` | `“{name}” is open in an older Powermove, so this is a copy.` |
-| `ForeignLibrary` | `“{name}” belongs to another Powermove library, so this is a copy.` |
+| `OlderElectron` | `“{name}” is open in an older goStudio, so this is a copy.` |
+| `ForeignLibrary` | `“{name}” belongs to another goStudio library, so this is a copy.` |
 
 The first ⌘S on a copy runs Save As (S020) with name `{name} copy`.
 
@@ -147,7 +147,7 @@ need design:
 
 ## S016 Popped-out panel window
 
-Ports `R/layout/popout.ts`: title `{Panel} — Powermove`, `Return to layout`,
+Ports `R/layout/popout.ts`: title `{Panel} — goStudio`, `Return to layout`,
 closing returns the panel.
 
 | Element | Spec |
@@ -169,8 +169,8 @@ System `NSOpenPanel`/`NSSavePanel`, always a sheet on the window that asked
 
 | Picker | Title / prompt | Filter / options |
 |---|---|---|
-| Open Project | `Open` · button `Open` | `.pmv` UTType only; multiple selection on; opening a folder is not allowed. |
-| Save / Save As | `Save As` · button `Save` | name field prefilled `{project name}`; extension `.pmv` enforced and hidden per system setting; `canCreateDirectories`. |
+| Open Project | `Open` · button `Open` | `.gsv` UTType only; multiple selection on; opening a folder is not allowed. |
+| Save / Save As | `Save As` · button `Save` | name field prefilled `{project name}`; extension `.gsv` enforced and hidden per system setting; `canCreateDirectories`. |
 | Import Media | `Import` · button `Import` | all supported media UTTypes; files **and** folders; multiple selection. |
 | Choose Folder (export sequence, relink folder) | `Choose` | directories only; `canCreateDirectories`. |
 

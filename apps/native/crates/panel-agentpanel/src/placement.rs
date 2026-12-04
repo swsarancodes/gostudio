@@ -2,9 +2,9 @@
 //! Source: v1.2.0 panels/agent/ui-placement.ts:18–92. No target geometry.
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-const MARKER: &str = "POWERMOVE_UI_TARGET";
+const MARKER: &str = "GOSTUDIO_UI_TARGET";
 pub fn is_message(text: &str) -> bool {
-    text.trim_start().starts_with("POWERMOVE_UI_TARGET ")
+    text.trim_start().starts_with("GOSTUDIO_UI_TARGET ")
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Split {
@@ -114,7 +114,7 @@ pub fn parse(message: &str, targets: &Targets) -> Option<Placement> {
         return None;
     }
     let v: Value =
-        serde_json::from_str(message.trim().strip_prefix("POWERMOVE_UI_TARGET ")?).ok()?;
+        serde_json::from_str(message.trim().strip_prefix("GOSTUDIO_UI_TARGET ")?).ok()?;
     let id = v["id"].as_str()?;
     if id.is_empty()
         || id.len() > 80

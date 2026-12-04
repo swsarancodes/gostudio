@@ -6,16 +6,16 @@ import vm from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import path from 'node:path';
 import {pathToFileURL, fileURLToPath} from 'node:url';
-const zodRoot=process.env.PM_ORACLE_MODULE_ROOT;
-if(!zodRoot) throw Error('Set PM_ORACLE_MODULE_ROOT to a disposable npm prefix containing the tagged Zod 4.6.5');
+const zodRoot=process.env.GS_ORACLE_MODULE_ROOT;
+if(!zodRoot) throw Error('Set GS_ORACLE_MODULE_ROOT to a disposable npm prefix containing the tagged Zod 4.6.5');
 const {z}=await import(pathToFileURL(path.join(zodRoot,'node_modules/zod/index.js')));
 const external=tag('apps/desktop/src/main/agent-tools/external-session.ts');
 const bridge=tag('apps/desktop/src/main/agent-tools/bridge.ts');
 const method=bridge.slice(bridge.indexOf('  async callTool('),bridge.indexOf('  private async runOutsideSandbox'));
 const {callTool}=evaluate(method.replace('  async callTool(', 'async function callTool('),['callTool'],{
-  OUTSIDE_SANDBOX_TOOL_NAME:'run_outside_sandbox', POWERMOVE_AGENT_TOOLS:catalog.tools.slice(7),
-  POWERMOVE_LIVE_INSPECTION_TOOL_NAMES:catalog.inspection,
-  POWERMOVE_APP_AGENT_TOOLS:catalog.tools.filter(t=>catalog.app.includes(t.name)),
+  OUTSIDE_SANDBOX_TOOL_NAME:'run_outside_sandbox', GOSTUDIO_AGENT_TOOLS:catalog.tools.slice(7),
+  GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES:catalog.inspection,
+  GOSTUDIO_APP_AGENT_TOOLS:catalog.tools.filter(t=>catalog.app.includes(t.name)),
 });
 const sessionCode=stripTypeScriptTypes(external.replace(/^import .*;\n/gm,'').replace(/^export /gm,''),{mode:'transform'});
 const {ExternalAgentSession}=vm.runInNewContext(sessionCode+';({ExternalAgentSession})',{z});

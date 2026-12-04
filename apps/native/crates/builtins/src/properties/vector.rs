@@ -1,17 +1,17 @@
 //! Native vector inspector rows, using the same leases and scrubs as Transform.
 use super::{Properties, member, node_string};
-use pm_kernel::commands::vector::{
+use gs_kernel::commands::vector::{
     PathEdit, PointEdit, StaggerOrder, VectorCommand, VectorStylePatch,
 };
-use pm_kernel::{Call, Caller, Command, Request, WriteBody};
-use pm_model::schema::{
+use gs_kernel::{Call, Caller, Command, Request, WriteBody};
+use gs_model::schema::{
     Channel, ChannelValue, Codec, FollowPath, GradientStop, MorphDirection, MorphMatching,
     PathGeometry, PathPoint, PointMirroring, Prop, ShapeAnimator, ShapeAnimatorKind, VectorPaint,
     VectorPaintKind, VectorStroke,
 };
-use pm_model::{Node, NodeKind};
-use pm_panel_inspector::vector::{composition_point, mixed, path_keys, path_point, points};
-use pm_panel_inspector::{Binding, Inspector, PropertyId};
+use gs_model::{Node, NodeKind};
+use gs_panel_inspector::vector::{composition_point, mixed, path_keys, path_point, points};
+use gs_panel_inspector::{Binding, Inspector, PropertyId};
 use serde_json::{Value, json};
 
 const MIRROR: &[(&str, &str)] = &[
@@ -252,8 +252,8 @@ fn selected_morph<'a>(
     time: f64,
     context: &'a PathContext,
 ) -> Option<(
-    &'a pm_model::schema::Keyframe,
-    &'a pm_model::schema::Keyframe,
+    &'a gs_model::schema::Keyframe,
+    &'a gs_model::schema::Keyframe,
 )> {
     let selection = &model.published().selection;
     path_keys(context.channel.as_ref()?, time, context.layer_start, |id| {
@@ -340,11 +340,11 @@ impl Properties {
         self.commands.push(("panel:show:easing".into(), vec![]));
         Ok(Request::new(
             caller,
-            pm_kernel::SelectionCall::Batch(vec![
-                pm_kernel::SelectionCall::LayerKeys(
+            gs_kernel::SelectionCall::Batch(vec![
+                gs_kernel::SelectionCall::LayerKeys(
                     keys.into_iter().map(|id| (layer.clone(), id)).collect(),
                 ),
-                pm_kernel::SelectionCall::Channel(Some(address.into())),
+                gs_kernel::SelectionCall::Channel(Some(address.into())),
             ])
             .user(),
         ))
@@ -1221,7 +1221,7 @@ fn thumbnail(geometry: &PathGeometry, name: &str) -> Value {
     let encoded = geometry.encode();
     let name = encoded
         .get("name")
-        .and_then(pm_model::Value::as_str)
+        .and_then(gs_model::Value::as_str)
         .unwrap_or(name);
     json!({"name":name,"points":points(geometry).count(),"contours":contours})
 }
@@ -1255,7 +1255,7 @@ fn vector_default_patch(address: &str, proposed: &Value) -> Option<(String, Vect
         }
         patch.stroke_style = Some(style);
     } else if field == "fillRule" {
-        patch.fill_rule = Some(pm_model::schema::VectorFillRule::decode(decode()?).ok()?);
+        patch.fill_rule = Some(gs_model::schema::VectorFillRule::decode(decode()?).ok()?);
     } else if let Some((record, field)) = field.split_once('.') {
         let mut paint = VectorPaint::default();
         match field {
@@ -1310,7 +1310,7 @@ impl Properties {
         model: &Inspector,
         caller: Caller,
         address: &str,
-        value: pm_model::Value,
+        value: gs_model::Value,
         time: f64,
     ) -> Result<Request, String> {
         let layer_id = self.vector_layer(model)?;
@@ -1347,11 +1347,11 @@ impl Properties {
                 patch,
             }
             .into(),
-            pm_kernel::KeyframeCommand::Add {
+            gs_kernel::KeyframeCommand::Add {
                 layer_id,
                 channel: address.into(),
                 time,
-                key_id: pm_kernel::new_id("kf"),
+                key_id: gs_kernel::new_id("kf"),
                 value: Some(crate::data::model(default)?),
             }
             .into(),
@@ -1446,7 +1446,7 @@ impl Properties {
             return Ok(Some(transaction(
                 model,
                 caller,
-                pm_kernel::GroupCommand::Ungroup {
+                gs_kernel::GroupCommand::Ungroup {
                     group_ids: vec![layer_id],
                     time,
                 },
@@ -1459,10 +1459,10 @@ impl Properties {
         }
         if action == "menu" && value == "pick-follow" && kind == "shape" {
             let root = model.published().snapshot.root().ok_or("Open a project")?;
-            let loc = pm_kernel::model::find_layer(root, &layer_id).ok_or("Choose a shape path")?;
+            let loc = gs_kernel::model::find_layer(root, &layer_id).ok_or("Choose a shape path")?;
             let mut rows = vec![json!({"header":true,"label":"Choose a layer to follow"})];
             rows.extend(
-                pm_kernel::model::list_layers(root, loc.comp_id.as_deref())
+                gs_kernel::model::list_layers(root, loc.comp_id.as_deref())
                     .into_iter()
                     .filter(|layer| {
                         layer.id != layer_id
@@ -1488,7 +1488,7 @@ impl Properties {
             }
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::SelectionCall::Channel(Some(format!("{address}.path"))).user(),
+                gs_kernel::SelectionCall::Channel(Some(format!("{address}.path"))).user(),
             )));
         }
         if let Some((field, amount)) = action.strip_prefix("stagger.").zip(value.as_i64()) {
@@ -1572,7 +1572,7 @@ impl Properties {
                     VectorCommand::AddAnimator {
                         layer_id,
                         animator: ShapeAnimator {
-                            id: Some(pm_kernel::new_id("sa").into()),
+                            id: Some(gs_kernel::new_id("sa").into()),
                             kind: Some(kind),
                             ..Default::default()
                         },
@@ -1686,7 +1686,7 @@ impl Properties {
         model: &mut Inspector,
         caller: Caller,
         control: &str,
-        proposed: pm_model::Value,
+        proposed: gs_model::Value,
         time: f64,
     ) -> Result<Request, String> {
         let layer_id = self.vector_layer(model)?;

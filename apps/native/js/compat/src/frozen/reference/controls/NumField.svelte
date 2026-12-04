@@ -9,7 +9,7 @@
   import { round } from './control-utils';
   import './controls.css';
   import { horizontalScrub } from './horizontal-scrub';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
   import { bridge } from '../kernel/bridge';
 
   let {
@@ -29,7 +29,7 @@
     onCommit,
     mixed
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     min?: number;

@@ -1,7 +1,7 @@
 //! Layer rows for the temporary panels. Listing every layer is O(layers), so
 //! large compositions build their rows on a worker; the main thread only
 //! swaps in the finished `Arc`. Panels render only visible rows.
-use pm_kernel::{LayerInfo, Published, document::Snapshot};
+use gs_kernel::{LayerInfo, Published, document::Snapshot};
 use std::sync::Arc;
 
 /// Compositions up to this size list their rows inline (about 30 µs a row in
@@ -19,10 +19,10 @@ pub fn layer_count(snapshot: &Snapshot) -> usize {
     snapshot
         .root()
         .and_then(|root| {
-            let open = pm_kernel::model::open_comp_id(root);
-            pm_kernel::model::comp_node(root, open.as_deref())
+            let open = gs_kernel::model::open_comp_id(root);
+            gs_kernel::model::comp_node(root, open.as_deref())
         })
-        .map_or(0, |comp| pm_kernel::model::layers_of(comp).count())
+        .map_or(0, |comp| gs_kernel::model::layers_of(comp).count())
 }
 
 /// Keyframes in the open composition (status bar count), as v1 counts
@@ -30,10 +30,10 @@ pub fn layer_count(snapshot: &Snapshot) -> usize {
 /// path's vertex keys carry none; Paper has 400). O(nodes), so it runs
 /// wherever `list` runs.
 pub fn keyframe_count(snapshot: &Snapshot) -> usize {
-    use pm_model::NodeKind;
+    use gs_model::NodeKind;
     let Some(comp) = snapshot.root().and_then(|root| {
-        let open = pm_kernel::model::open_comp_id(root);
-        pm_kernel::model::comp_node(root, open.as_deref())
+        let open = gs_kernel::model::open_comp_id(root);
+        gs_kernel::model::comp_node(root, open.as_deref())
     }) else {
         return 0;
     };
@@ -63,7 +63,7 @@ pub fn keyframe_count(snapshot: &Snapshot) -> usize {
 pub fn list(snapshot: &Snapshot) -> Vec<LayerInfo> {
     snapshot
         .root()
-        .map(|root| pm_kernel::model::list_layers(root, None))
+        .map(|root| gs_kernel::model::list_layers(root, None))
         .unwrap_or_default()
 }
 

@@ -1,6 +1,6 @@
 //! Explicit opt-in, synthetic editor-only live check. No credentials are read,
 //! copied or printed; the native CLI owns authentication in its isolated home.
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Event, RunResult,
     approvals::Authority,
     claude_launch, codex,
@@ -15,14 +15,14 @@ use std::{
     time::{Duration, Instant},
 };
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::var("PM_AGENT_LIVE_CHECK").as_deref() != Ok("1") {
-        return Err("Opt in with PM_AGENT_LIVE_CHECK=1; this check contacts your provider using its existing isolated runtime home.".into());
+    if std::env::var("GS_AGENT_LIVE_CHECK").as_deref() != Ok("1") {
+        return Err("Opt in with GS_AGENT_LIVE_CHECK=1; this check contacts your provider using its existing isolated runtime home.".into());
     }
-    let provider = std::env::var("PM_AGENT_LIVE_PROVIDER")?;
-    let executable = PathBuf::from(std::env::var("PM_AGENT_LIVE_BINARY")?).canonicalize()?;
+    let provider = std::env::var("GS_AGENT_LIVE_PROVIDER")?;
+    let executable = PathBuf::from(std::env::var("GS_AGENT_LIVE_BINARY")?).canonicalize()?;
     let runtime_home =
-        PathBuf::from(std::env::var("PM_AGENT_LIVE_RUNTIME_HOME")?).canonicalize()?;
-    let cwd = PathBuf::from(std::env::var("PM_AGENT_LIVE_WORKSPACE")?).canonicalize()?;
+        PathBuf::from(std::env::var("GS_AGENT_LIVE_RUNTIME_HOME")?).canonicalize()?;
+    let cwd = PathBuf::from(std::env::var("GS_AGENT_LIVE_WORKSPACE")?).canonicalize()?;
     let mut env = BTreeMap::from([("PATH".into(), std::env::var("PATH")?)]);
     let home_key = match provider.as_str() {
         "claude" => "CLAUDE_CONFIG_DIR",

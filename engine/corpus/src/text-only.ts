@@ -1,7 +1,7 @@
 /*
  * Text in isolation (`capture.ts --text-only`): each corpus project that has
  * text or captions layers, reduced to those layers, so the text closure
- * (`engine/crates/pm-render/tests/text_corpus.rs`) compares every text layer
+ * (`engine/crates/gs-render/tests/text_corpus.rs`) compares every text layer
  * of the corpus even where the rest of its project draws with features the
  * native engine does not draw yet (SVG images, motion blur, 2.5D, path
  * masks). Text and captions layers keep their own properties, animators,

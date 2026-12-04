@@ -1,4 +1,4 @@
-//! Reused from pm-geom3d on integration 78294c4c9; retained locally so
+//! Reused from gs-geom3d on integration 78294c4c9; retained locally so
 //! Studio can use its 512 MiB import budget without changing engine-owned code.
 //! The JavaScript string and number semantics the ported loaders depend on
 //! (`trim`, `\s`, `parseFloat`, `parseInt`, `Math.min`/`Math.max`,

@@ -4,14 +4,14 @@
 //! through to the viewer. Each overlay learns where the composition sits.
 use crate::v4_view::{Natives, SurfaceView};
 use gpui::*;
-use pm_builtins::{Builtins, Publication};
+use gs_builtins::{Builtins, Publication};
 use serde_json::json;
 use std::{cell::Cell, collections::BTreeMap, rc::Rc, sync::Arc};
 
 pub struct ViewerOverlays {
     runtime: Option<Arc<Builtins>>,
     host: Rc<dyn crate::gizmo::Host>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     natives: Natives,
     pending: BTreeMap<String, Publication>,
     views: BTreeMap<String, Entity<SurfaceView>>,
@@ -20,7 +20,7 @@ pub struct ViewerOverlays {
     sent: Option<[i64; 5]>,
 }
 impl ViewerOverlays {
-    pub fn new(host: Rc<dyn crate::gizmo::Host>, tokens: pm_design::Tokens) -> Self {
+    pub fn new(host: Rc<dyn crate::gizmo::Host>, tokens: gs_design::Tokens) -> Self {
         Self {
             runtime: None,
             host,

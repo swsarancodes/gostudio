@@ -1,6 +1,6 @@
 mod common;
 use common::TempDir;
-use pm_kernel::{
+use gs_kernel::{
     media_archive::Archive,
     project_io::{MediaEntry, MediaSource},
 };

@@ -2,10 +2,10 @@
 // lane app's own MCP server: export_video is the app's export job on the open
 // project, with the profile's extensions and raster overrides.
 //
-//   node tools/visual-parity/v2-frames.mjs --app <Powermove.app> --profile <V2 profile>
-//        --out <dir> --project <file.pmv> [--via export|stills]
+//   node tools/visual-parity/v2-frames.mjs --app <goStudio.app> --profile <V2 profile>
+//        --out <dir> --project <file.gsv> [--via export|stills]
 //
-// The app must already show the project (pm-gui launch). Sample times and the
+// The app must already show the project (gs-gui launch). Sample times and the
 // project size come from <out>/v1/manifest.json when it exists, so both
 // columns hold the same instants.
 import { execFileSync, spawn } from 'node:child_process';
@@ -17,8 +17,8 @@ import { parseArgs, sampleTimes, timeName } from './lib.mjs';
 const args = parseArgs(process.argv.slice(2));
 const out = path.resolve(args.out, 'v2');
 mkdirSync(out, { recursive: true });
-const bin = path.join(path.resolve(args.app), 'Contents/MacOS/powermove-native');
-const child = spawn(bin, ['--powermove-mcp', '--profile', path.resolve(args.profile)], { stdio: ['pipe', 'pipe', 'inherit'] });
+const bin = path.join(path.resolve(args.app), 'Contents/MacOS/gostudio-native');
+const child = spawn(bin, ['--gostudio-mcp', '--profile', path.resolve(args.profile)], { stdio: ['pipe', 'pipe', 'inherit'] });
 const waiting = new Map();
 let next = 1;
 readline.createInterface({ input: child.stdout }).on('line', (line) => {

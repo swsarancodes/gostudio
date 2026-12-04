@@ -1,9 +1,9 @@
 //! Worker-only delivery planning and original-media project closure. No JS,
 //! codec or filesystem work belongs on the UI thread.
 use crate::LockShared;
-use pm_kernel::Snapshot;
-use pm_promedia::export_panel::{Format, Options};
-use pm_protocol::{
+use gs_kernel::Snapshot;
+use gs_promedia::export_panel::{Format, Options};
+use gs_protocol::{
     color::{OutputColor, Precision},
     common::{FrameRate, Size, TickRange, Ticks},
     priority::{AlphaOutput, ExportFormat, ExportSettings, QualityTier},
@@ -39,7 +39,7 @@ pub fn options(value: &Value) -> Result<Options, String> {
 }
 /// "3D Production, about 6 min" for an export of `frames` at `width`×`height`.
 pub fn studio_estimate(
-    comp: &pm_model::Node,
+    comp: &gs_model::Node,
     options: &Options,
     frames: u64,
     width: f64,
@@ -48,21 +48,21 @@ pub fn studio_estimate(
     // Only the 3D layers' roles and the saved quality are read: the whole
     // composition as JSON (a real project's media included) took seconds of
     // every export's start.
-    let Some(pm_model::NodeKind::Array(layers)) = comp.get("layers").map(pm_model::Node::kind)
+    let Some(gs_model::NodeKind::Array(layers)) = comp.get("layers").map(gs_model::Node::kind)
     else {
         return None;
     };
     let roles: Vec<Value> = layers
         .iter()
         .filter_map(|layer| match layer.get("d")?.get("definition")?.kind() {
-            pm_model::NodeKind::String(s) => s.as_str().map(str::to_owned),
+            gs_model::NodeKind::String(s) => s.as_str().map(str::to_owned),
             _ => None,
         })
         .filter(|d| {
             [
-                pm_scene3d::schema::OBJECT,
-                pm_scene3d::schema::LIGHT,
-                pm_scene3d::schema::CAMERA,
+                gs_scene3d::schema::OBJECT,
+                gs_scene3d::schema::LIGHT,
+                gs_scene3d::schema::CAMERA,
             ]
             .contains(&d.as_str())
         })
@@ -77,12 +77,12 @@ pub fn studio_estimate(
     }
     let comp = summary;
     let choice = options.opaque.get("studioQuality").and_then(Value::as_str);
-    let (policy, label) = pm_panel_studio3d::properties::export_quality(&comp, choice)?;
+    let (policy, label) = gs_panel_studio3d::properties::export_quality(&comp, choice)?;
     let scale=if options.opaque.get("studioReducedSize").and_then(Value::as_bool)==Some(true){0.75}else{1.};
-    let per = pm_panel_studio3d::properties::estimate_seconds_per_frame(&policy, width*scale, height*scale);
+    let per = gs_panel_studio3d::properties::estimate_seconds_per_frame(&policy, width*scale, height*scale);
     Some(format!(
         "3D {label}, {}",
-        pm_panel_studio3d::properties::about(per * frames as f64)
+        gs_panel_studio3d::properties::about(per * frames as f64)
     ))
 }
 /// The measured Studio estimate (the viewer's `studioExportEstimate`) for
@@ -124,7 +124,7 @@ pub fn measured_estimate_scaled(
             let row = e["presets"].as_array()?.iter().find(|r| r["preset"] == preset)?;
             let lo = row["totalMs"]["min"].as_f64()? / 1000.;
             let hi = row["totalMs"]["max"].as_f64()? / 1000.;
-            let about = |s: f64| pm_panel_studio3d::properties::about(s);
+            let about = |s: f64| gs_panel_studio3d::properties::about(s);
             // A number keeps its unit on one line (no-break space).
             let keep = |t: String| t.replace(' ', "\u{a0}");
             Some(if (hi - lo) / hi.max(1.) < 0.25 {
@@ -172,8 +172,8 @@ fn note(options: &Options, seconds: f64, frames: u64) -> String {
     };
     match options.format {
         Format::Mp4 => size(
-            if options.codec == pm_promedia::export_panel::Codec::Hevc
-                || options.dynamic_range != pm_promedia::export_panel::DynamicRange::Sdr
+            if options.codec == gs_promedia::export_panel::Codec::Hevc
+                || options.dynamic_range != gs_promedia::export_panel::DynamicRange::Sdr
             {
                 "HEVC"
             } else {
@@ -189,10 +189,10 @@ fn note(options: &Options, seconds: f64, frames: u64) -> String {
         Format::Prores | Format::Json => String::new(),
     }
 }
-fn number(node: &pm_model::Node, key: &str) -> Result<f64, String> {
+fn number(node: &gs_model::Node, key: &str) -> Result<f64, String> {
     node.get(key)
         .and_then(|n| match n.kind() {
-            pm_model::NodeKind::Number(n) => Some(*n),
+            gs_model::NodeKind::Number(n) => Some(*n),
             _ => None,
         })
         .filter(|n| n.is_finite())
@@ -203,10 +203,10 @@ fn number(node: &pm_model::Node, key: &str) -> Result<f64, String> {
 pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, String> {
     options.validate()?;
     let root = snapshot.root().ok_or("Project closed")?;
-    let comp = pm_kernel::model::comp_node(root, snapshot.open_comp().as_deref())
+    let comp = gs_kernel::model::comp_node(root, snapshot.open_comp().as_deref())
         .ok_or("Composition closed")?;
     let duration = number(comp, "dur")?;
-    let layers = pm_kernel::model::list_layers(root, snapshot.open_comp().as_deref());
+    let layers = gs_kernel::model::list_layers(root, snapshot.open_comp().as_deref());
     let captions = layers.iter().filter(|l| l.kind == "captions").count();
     let has_audio = layers
         .iter()
@@ -220,8 +220,8 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
         return Ok(Plan {
             settings: None,
             frames: 0,
-            summary: format!("{name}.pmv"),
-            note: "Packs the composition and its media into one .pmv file".into(),
+            summary: format!("{name}.gsv"),
+            note: "Packs the composition and its media into one .gsv file".into(),
             captions,
             has_audio,
         });
@@ -231,7 +231,7 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
     } else {
         options.fps
     };
-    let rate = pm_time::rate_from_document(None, fps)
+    let rate = gs_time::rate_from_document(None, fps)
         .map_err(|e| e.to_string())?
         .rate;
     let (from, to) = if options.format == Format::Still {
@@ -263,9 +263,9 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
     {
         return Err("Invalid export range".into());
     }
-    let start = pm_time::ticks_from_seconds(from).map_err(|e| e.to_string())?;
-    let end = pm_time::ticks_from_seconds(to).map_err(|e| e.to_string())?;
-    let unit = i128::from(rate.den()) * i128::from(pm_time::TICKS_PER_SECOND);
+    let start = gs_time::ticks_from_seconds(from).map_err(|e| e.to_string())?;
+    let end = gs_time::ticks_from_seconds(to).map_err(|e| e.to_string())?;
+    let unit = i128::from(rate.den()) * i128::from(gs_time::TICKS_PER_SECOND);
     let span = i128::from(end) - i128::from(start);
     let frames = if options.format == Format::Still {
         1
@@ -274,11 +274,11 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
             .map_err(|_| "Frame count overflow")?
     };
     let (width, height) = match &options.scale {
-        pm_promedia::export_panel::Scale::Preset(scale) => (
+        gs_promedia::export_panel::Scale::Preset(scale) => (
             (number(comp, "w")? * *scale).round(),
             (number(comp, "h")? * *scale).round(),
         ),
-        pm_promedia::export_panel::Scale::Custom(_) => {
+        gs_promedia::export_panel::Scale::Custom(_) => {
             (options.width as f64, options.height as f64)
         }
     };
@@ -306,7 +306,7 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
             OutputColor::SrgbImage
         } else {
             OutputColor::Rec709QuickTime {
-                candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+                candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
             }
         },
         precision: Precision::Float16,
@@ -316,9 +316,9 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
     };
     // A remembered HDR choice waits for an HDR project.
     let mut options = options.clone();
-    let color = pm_render::composite::project_color(root)?;
-    if color.mode != pm_protocol::color::ColorMode::Hdr {
-        options.dynamic_range = pm_promedia::export_panel::DynamicRange::Sdr;
+    let color = gs_render::composite::project_color(root)?;
+    if color.mode != gs_protocol::color::ColorMode::Hdr {
+        options.dynamic_range = gs_promedia::export_panel::DynamicRange::Sdr;
     }
     let settings = options
         .intent(has_audio, captions)?
@@ -326,11 +326,11 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
         .ok_or("Missing render intent")?;
     settings.validate().map_err(|e| e.to_string())?;
     let summary = if options.format == Format::Still {
-        let tc = pm_time::TimecodeFormat::for_rate(rate).format(rate.frame_of(start));
+        let tc = gs_time::TimecodeFormat::for_rate(rate).format(rate.frame_of(start));
         format!("{}×{} · frame at {tc}", width, height)
     } else {
         // Two places at most, as the timeline's readouts: 73.53 s, 1.05 s, 10 s.
-        let seconds = format!("{:.2}", pm_time::seconds_from_ticks(end - start));
+        let seconds = format!("{:.2}", gs_time::seconds_from_ticks(end - start));
         let seconds = seconds.trim_end_matches('0').trim_end_matches('.');
         let summary = format!("{frames} frames · {seconds} s · {}×{}", width, height);
         // Another rate than the composition's is said, chosen or not.
@@ -356,7 +356,7 @@ pub fn plan(snapshot: &Snapshot, options: &Options, time: f64) -> Result<Plan, S
         Some(note) => format!("{summary} · {note}"),
         None => summary,
     };
-    let note = note(&options, pm_time::seconds_from_ticks(end - start), frames);
+    let note = note(&options, gs_time::seconds_from_ticks(end - start), frames);
     Ok(Plan {
         settings: Some(settings),
         frames,
@@ -394,10 +394,10 @@ pub fn save_preset(stored: Option<Value>, name: &str, mut options: Value) -> Res
             p.insert("archived".into(), json!(true));
         }
     }
-    presets.push(json!({"id":pm_kernel::new_id("preset"),"name":name,"options":options}));
+    presets.push(json!({"id":gs_kernel::new_id("preset"),"name":name,"options":options}));
     Ok(Value::Array(presets))
 }
-/// Export the current project into a separate PMV4 document; the source session,
+/// Export the current project into a separate GSV4 document; the source session,
 /// history and dirty state remain untouched. Every persisted asset must resolve
 /// to an original. Proxy maps are deliberately absent from this interface.
 /// `replace`: the person said Replace. The file there is copied into the
@@ -421,9 +421,9 @@ pub fn portable_with_extensions(
     destination: &Path,
     replace: bool,
     cancel: &AtomicBool,
-    add_extensions: impl FnOnce(&mut pm_kernel::SavePlan) -> Result<(), String>,
+    add_extensions: impl FnOnce(&mut gs_kernel::SavePlan) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
-    use pm_kernel::{
+    use gs_kernel::{
         DocumentStore,
         project_io::{MediaEntry, MediaSource, SaveOptions, SaveTarget},
     };
@@ -433,7 +433,7 @@ pub fn portable_with_extensions(
     let root = snapshot.root().ok_or("Project closed")?;
     let mut store = DocumentStore::new_untitled(root.to_value());
     if let Some(assets) = root.get("assets")
-        && let pm_model::NodeKind::Object(assets) = assets.kind()
+        && let gs_model::NodeKind::Object(assets) = assets.kind()
     {
         for (id, record) in assets.iter() {
             if cancel.load(Ordering::Acquire) {
@@ -456,12 +456,12 @@ pub fn portable_with_extensions(
             store.media_mut().insert(MediaEntry {
                 id: id.clone(),
                 media_type: mime.into(),
-                revision: pm_kernel::new_id("media").into(),
+                revision: gs_kernel::new_id("media").into(),
                 source: MediaSource::File {
                     path: path.clone(),
                     length: metadata.len(),
                     sha256: Some(
-                        pm_kernel::project_io::hash_file(path).map_err(|e| e.to_string())?,
+                        gs_kernel::project_io::hash_file(path).map_err(|e| e.to_string())?,
                     ),
                 },
             });
@@ -481,7 +481,7 @@ pub fn portable_with_extensions(
         return Err("cancelled".into());
     }
     if replace {
-        pm_export::atomic::archive_existing(destination).map_err(|e| e.to_string())?;
+        gs_export::atomic::archive_existing(destination).map_err(|e| e.to_string())?;
     }
     let receipt = plan.run().map_err(|e| e.to_string())?;
     // Publication already happened. Cancellation after this boundary reports
@@ -489,14 +489,14 @@ pub fn portable_with_extensions(
     Ok(receipt.path)
 }
 
-/// PMV publication needs original bytes, but no platform encoder or GPU.
+/// GSV publication needs original bytes, but no platform encoder or GPU.
 pub fn portable_capability(snapshot: &Snapshot, originals: &BTreeMap<String, PathBuf>) -> Value {
     let check = (|| -> Result<(), String> {
         let root = snapshot.root().ok_or("Project closed")?;
         let Some(assets) = root.get("assets") else {
             return Ok(());
         };
-        let pm_model::NodeKind::Object(assets) = assets.kind() else {
+        let gs_model::NodeKind::Object(assets) = assets.kind() else {
             return Err("Invalid media catalog".into());
         };
         // Count every unreadable original so the sheet can say how many to relink.
@@ -551,7 +551,7 @@ pub fn capabilities(
             if format == Format::Json {
                 let root = snapshot.root().ok_or("Project closed")?;
                 if let Some(assets) = root.get("assets")
-                    && let pm_model::NodeKind::Object(assets) = assets.kind()
+                    && let gs_model::NodeKind::Object(assets) = assets.kind()
                 {
                     for id in assets.keys() {
                         let path = originals
@@ -567,26 +567,26 @@ pub fn capabilities(
                 return Err("Caption sidecar delivery is not connected".into());
             }
             let destination = tempfile::tempdir().map_err(|e| e.to_string())?;
-            let job = pm_export::render::ExportJob {
+            let job = gs_export::render::ExportJob {
                 document: snapshot.document.clone(),
                 composition: snapshot.open_comp().unwrap_or_default(),
                 settings: planned.settings.ok_or("Missing render settings")?,
-                media: std::sync::Arc::new(pm_export::render::MediaPaths {
+                media: std::sync::Arc::new(gs_export::render::MediaPaths {
                     paths: originals.clone(),
                     ..Default::default()
                 }),
                 destination: destination
                     .path()
                     .join(format!("probe.{}", format.extension())),
-                overwrite: pm_export::Overwrite::Fail,
+                overwrite: gs_export::Overwrite::Fail,
                 mode: Some(0o600),
                 seed: 0,
             };
             // Offline originals are the job's to name: it refuses with their
             // names and the sheet offers Export Without Them.
-            let plan = pm_export::render::plan_export_with(&job, &probe_check)
+            let plan = gs_export::render::plan_export_with(&job, &probe_check)
                 .map_err(|e| e.to_string())?;
-            let _encoder = pm_export::OutputSink::new(&plan.spec).map_err(|e| e.to_string())?;
+            let _encoder = gs_export::OutputSink::new(&plan.spec).map_err(|e| e.to_string())?;
             Ok(())
         })();
         result[name] = match check {
@@ -604,12 +604,12 @@ pub fn capabilities(
 /// only the rest (media, image sequences, ...) can make a format unavailable.
 #[cfg(target_os = "macos")]
 fn probe_check(
-    document: &pm_model::Document,
+    document: &gs_model::Document,
     composition: &str,
-    media: &pm_export::render::MediaPaths,
-) -> Vec<pm_render::Unsupported> {
-    use pm_render::capability::Feature;
-    pm_render::capability::unsupported_with_fonts(document, composition, Some(media))
+    media: &gs_export::render::MediaPaths,
+) -> Vec<gs_render::Unsupported> {
+    use gs_render::capability::Feature;
+    gs_render::capability::unsupported_with_fonts(document, composition, Some(media))
         .into_iter()
         .filter(|u| {
             !matches!(
@@ -668,19 +668,19 @@ mod unavailable_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::DocumentStore;
+    use gs_kernel::DocumentStore;
     fn fixture(extra: &str) -> Snapshot {
         let text = format!(
             r##"{{"id":"synthetic","name":"Film","w":640,"h":360,"fps":30,"dur":10,"layers":[{{"id":"caption","type":"captions","d":{{}}}}],"assets":{{}},"comps":{{}}{extra}}}"##
         );
-        DocumentStore::new_untitled(pm_model::json::parse(&text).unwrap()).snapshot()
+        DocumentStore::new_untitled(gs_model::json::parse(&text).unwrap()).snapshot()
     }
     fn options() -> Options {
         serde_json::from_value(json!({"format":"mp4","scale":1,"width":640,"height":360,"fps":29.97,"range":"all","quality":"high","mblur":false,"audio":true,"alpha":false,"captionsBurn":true,"captionsSidecar":"none"})).unwrap()
     }
     #[test]
     fn the_planner_takes_color_tag_start_timecode_and_audio_format_from_the_sheet() {
-        use pm_protocol::priority::AudioCoding;
+        use gs_protocol::priority::AudioCoding;
         let asked = |extra: Value| {
             let mut v = json!({"format":"prores","profile":"422hq","scale":1,"width":640,"height":360,"fps":29.97,"range":"all","quality":"high","mblur":false,"audio":true,"alpha":false,"captionsBurn":false,"captionsSidecar":"none"});
             for (k, value) in extra.as_object().unwrap() {
@@ -692,7 +692,7 @@ mod tests {
             .unwrap()
             .settings
             .unwrap();
-        assert_eq!(s.color, pm_protocol::color::OutputColor::Rec709Broadcast);
+        assert_eq!(s.color, gs_protocol::color::OutputColor::Rec709Broadcast);
         let timecode = s.delivery.timecode.unwrap();
         assert_eq!(
             (timecode.start.as_str(), timecode.drop_frame),
@@ -704,7 +704,7 @@ mod tests {
         let s = asked(json!({})).unwrap().settings.unwrap();
         assert!(matches!(
             s.color,
-            pm_protocol::color::OutputColor::Rec709QuickTime { .. }
+            gs_protocol::color::OutputColor::Rec709QuickTime { .. }
         ));
         assert_eq!(s.delivery.timecode, None);
         // A timecode the rate cannot count stops the plan with the sheet's words.
@@ -713,16 +713,16 @@ mod tests {
     }
     #[test]
     fn hdr_delivery_follows_the_project_and_the_panel() {
-        use pm_protocol::color::ColorMode;
+        use gs_protocol::color::ColorMode;
         let mut o = options();
-        o.dynamic_range = pm_promedia::export_panel::DynamicRange::Pq;
+        o.dynamic_range = gs_promedia::export_panel::DynamicRange::Pq;
         // A remembered choice waits for an HDR project.
         let sdr = plan(&fixture(""), &o, 0.).unwrap().settings.unwrap();
         assert!(matches!(sdr.format, ExportFormat::H264));
         let hdr_project = fixture(r#","color":{"mode":"hdr"},"colorDepth":32"#);
         let root = hdr_project.root().unwrap();
         assert_eq!(
-            pm_render::composite::project_color(root).unwrap().mode,
+            gs_render::composite::project_color(root).unwrap().mode,
             ColorMode::Hdr
         );
         let hdr = plan(&hdr_project, &o, 0.).unwrap().settings.unwrap();
@@ -743,7 +743,7 @@ mod tests {
     #[test]
     fn a_remembered_hdr_choice_leaves_every_format_available() {
         let mut o = options();
-        o.dynamic_range = pm_promedia::export_panel::DynamicRange::Pq;
+        o.dynamic_range = gs_promedia::export_panel::DynamicRange::Pq;
         for project in [
             fixture(""),
             fixture(r#","color":{"mode":"hdr"},"colorDepth":32"#),
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn text_and_effects_leave_video_formats_available() {
         let project = DocumentStore::new_untitled(
-            pm_model::json::parse(r##"{"id":"synthetic","compId":"C","name":"Film","w":640,"h":360,"fps":30,"dur":10,"assets":{},"comps":{},"layers":[
+            gs_model::json::parse(r##"{"id":"synthetic","compId":"C","name":"Film","w":640,"h":360,"fps":30,"dur":10,"assets":{},"comps":{},"layers":[
             {"id":"t","type":"text","from":0,"dur":10,"d":{"text":"Title"}},
             {"id":"s","type":"solid","from":0,"dur":10,"d":{"color":"#336699"},"fx":[{"type":"blur","p":{"radius":{"v":4}}}]}]}"##)
             .unwrap(),
@@ -787,7 +787,7 @@ mod tests {
         let settings = p.settings.unwrap();
         assert_eq!(p.frames, 31);
         assert_eq!(settings.frame_rate, FrameRate::new(30000, 1001));
-        assert_eq!(settings.range.start.get(), 2 * pm_time::TICKS_PER_SECOND);
+        assert_eq!(settings.range.start.get(), 2 * gs_time::TICKS_PER_SECOND);
         assert_eq!(p.captions, 1);
         assert!(!settings.delivery.hide_captions);
         assert!(p.summary.starts_with("31 frames · 1.05 s"));
@@ -822,7 +822,7 @@ mod tests {
         o.format = Format::Json;
         assert_eq!(
             plan(&fixture(""), &o, 0.).unwrap().note,
-            "Packs the composition and its media into one .pmv file"
+            "Packs the composition and its media into one .gsv file"
         );
     }
     #[test]
@@ -833,7 +833,7 @@ mod tests {
         assert_eq!(p.frames, 1);
         assert_eq!(
             p.settings.unwrap().range.start.get(),
-            2 * pm_time::TICKS_PER_SECOND
+            2 * gs_time::TICKS_PER_SECOND
         );
         assert!(p.summary.contains("frame at "));
         assert!(plan(&fixture(""), &o, f64::NAN).is_err());
@@ -858,14 +858,14 @@ mod tests {
         let source = dir.join("original.bin");
         std::fs::write(&source, b"synthetic original").unwrap();
         let mut root = fixture("").document.to_value().unwrap();
-        root.as_object_mut().unwrap().insert("assets",pm_model::json::parse(r#"{"asset":{"name":"Original","type":"image","mimeType":"application/octet-stream"}}"#).unwrap());
+        root.as_object_mut().unwrap().insert("assets",gs_model::json::parse(r#"{"asset":{"name":"Original","type":"image","mimeType":"application/octet-stream"}}"#).unwrap());
         let s = DocumentStore::new_untitled(root).snapshot();
-        let dest = dir.join("Film.pmv");
+        let dest = dir.join("Film.gsv");
         assert!(portable(&s, &BTreeMap::new(), &dest, false, &AtomicBool::new(false)).is_err());
         assert!(!dest.exists());
         let originals = BTreeMap::from([("asset".into(), source.clone())]);
         portable(&s, &originals, &dest, false, &AtomicBool::new(false)).unwrap();
-        let reopened = pm_kernel::project_io::open_project(&dest, Default::default()).unwrap();
+        let reopened = gs_kernel::project_io::open_project(&dest, Default::default()).unwrap();
         let copied = dir.join("copied.bin");
         reopened
             .file
@@ -882,8 +882,8 @@ mod tests {
         // Told to replace: a new save, the old one kept in the export archive.
         std::fs::write(&dest, b"the last export").unwrap();
         portable(&s, &originals, &dest, true, &AtomicBool::new(false)).unwrap();
-        assert!(pm_kernel::project_io::open_project(&dest, Default::default()).is_ok());
-        let archived: Vec<Vec<u8>> = std::fs::read_dir(dir.join(".powermove-export-archive"))
+        assert!(gs_kernel::project_io::open_project(&dest, Default::default()).is_ok());
+        let archived: Vec<Vec<u8>> = std::fs::read_dir(dir.join(".gostudio-export-archive"))
             .unwrap()
             .map(|e| std::fs::read(e.unwrap().path()).unwrap())
             .collect();
@@ -892,7 +892,7 @@ mod tests {
     #[test]
     fn cancelled_portable_job_does_not_publish_a_file() {
         let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().canonicalize().unwrap().join("cancelled.pmv");
+        let dest = dir.path().canonicalize().unwrap().join("cancelled.gsv");
         assert!(
             portable(
                 &fixture(""),
@@ -958,7 +958,7 @@ pub(crate) fn probe_media_hdr(path: &Path, kind: &str) -> Result<Option<String>,
     // A sequence read in place is ready when its first file on disk reads
     // as a still (each frame is checked again when it is drawn).
     if kind == "video"
-        && let Some(sequence) = pm_render::media::native_sequence(path)
+        && let Some(sequence) = gs_render::media::native_sequence(path)
     {
         let first = (sequence.first..=sequence.last)
             .map(|n| sequence.file(n))
@@ -967,17 +967,17 @@ pub(crate) fn probe_media_hdr(path: &Path, kind: &str) -> Result<Option<String>,
         return probe_media(&first, "image").map(|_| None);
     }
     match kind {
-        "image" => pm_render::media::probe_image(path)
+        "image" => gs_render::media::probe_image(path)
             .map(|_| None)
             .map_err(|issue| match issue {
-                pm_render::media::ProbeIssue::Unreadable(message) => message,
-                pm_render::media::ProbeIssue::Unsupported(feature) => feature.to_string(),
+                gs_render::media::ProbeIssue::Unreadable(message) => message,
+                gs_render::media::ProbeIssue::Unsupported(feature) => feature.to_string(),
             }),
         #[cfg(not(target_os = "macos"))]
         "video" => Err("Video decoding needs macOS".into()),
         #[cfg(target_os = "macos")]
-        "video" => pm_render::media::probe_video(path).and_then(|_| {
-            use pm_media::decode::service::{DecodeService, MediaSource, ServiceConfig};
+        "video" => gs_render::media::probe_video(path).and_then(|_| {
+            use gs_media::decode::service::{DecodeService, MediaSource, ServiceConfig};
             let service = DecodeService::new(ServiceConfig {
                 cache_bytes: 0,
                 pool_free_bytes: 0,
@@ -987,7 +987,7 @@ pub(crate) fn probe_media_hdr(path: &Path, kind: &str) -> Result<Option<String>,
             });
             let source = MediaSource::open(path).map_err(|e| e.to_string())?;
             let mut decoder = service
-                .session(&source, 0, pm_media::vt::DecodePurpose::Display)
+                .session(&source, 0, gs_media::vt::DecodePurpose::Display)
                 .map_err(|e| e.to_string())?;
             // Indexing alone cannot prove that an original decodes.
             decoder.frame(0).map_err(|e| e.to_string())?;
@@ -999,7 +999,7 @@ pub(crate) fn probe_media_hdr(path: &Path, kind: &str) -> Result<Option<String>,
                 .map(|hdr| hdr.label()))
         }),
         _ => {
-            let cache = pm_audio::SourceCache::new(1024 * 1024, 1);
+            let cache = gs_audio::SourceCache::new(1024 * 1024, 1);
             cache
                 .open(path, None)
                 .and_then(|source| cache.block(&source, 0, true).map(|_| None))
@@ -1015,8 +1015,8 @@ pub fn observe_media(
     originals: &BTreeMap<String, PathBuf>,
     proxies: &BTreeMap<String, PathBuf>,
     probes: &MediaProbes,
-) -> Result<pm_panel_media::readiness::ObservedRuntime, String> {
-    use pm_panel_media::{
+) -> Result<gs_panel_media::readiness::ObservedRuntime, String> {
+    use gs_panel_media::{
         Availability, Catalog, ProxyStatus, RuntimeState, readiness::ObservedRuntime,
     };
     let catalog = Catalog::new(project.into(), snapshot.clone())
@@ -1074,11 +1074,11 @@ mod probe_tests {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("clip.png");
         std::fs::write(&file, b"not an image").unwrap();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"p","name":"Synthetic","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{"a":{"name":"a.png","kind":"image"}},"comps":{},"layers":[]}"##,
         )
         .unwrap();
-        let snapshot = pm_kernel::DocumentStore::new_untitled(project).snapshot();
+        let snapshot = gs_kernel::DocumentStore::new_untitled(project).snapshot();
         let originals = BTreeMap::from([("a".to_owned(), file.clone())]);
         let probes = MediaProbes::default();
         for _ in 0..25 {
@@ -1096,14 +1096,14 @@ mod probe_tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn an_hdr_video_says_what_its_light_is() {
-        use pm_export::*;
+        use gs_export::*;
         let directory = tempfile::tempdir().unwrap();
         let write = |name: &str, tags: ColorTags| {
             let path = directory.path().join(name);
             let mut job = export(ExportSpec {
                 width: 320,
                 height: 180,
-                rate: pm_time::Rate::new(24, 1).unwrap(),
+                rate: gs_time::Rate::new(24, 1).unwrap(),
                 frames: 4,
                 codec: Codec::Hevc {
                     bitrate_bps: 4_000_000,
@@ -1123,7 +1123,7 @@ mod probe_tests {
             .unwrap();
             let rgba = [0.4f32, 0.5, 0.6, 1.0].repeat(320 * 180);
             for _ in 0..4 {
-                job.push_frame(&pm_export::convert::WorkingFrame {
+                job.push_frame(&gs_export::convert::WorkingFrame {
                     width: 320,
                     height: 180,
                     rgba: &rgba,
@@ -1144,18 +1144,18 @@ mod probe_tests {
             ("hlg".to_owned(), write("hlg.mov", hlg(false))),
             ("sdr".to_owned(), write("sdr.mov", ColorTags::Rec709QuickTime)),
         ]);
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"p","name":"Synthetic","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{"dv":{"name":"dv.mov","kind":"video"},"hlg":{"name":"hlg.mov","kind":"video"},"sdr":{"name":"sdr.mov","kind":"video"}},"comps":{},"layers":[]}"##,
         )
         .unwrap();
-        let snapshot = pm_kernel::DocumentStore::new_untitled(project).snapshot();
-        let stamp = pm_panel_media::Catalog::new("p".into(), snapshot.clone())
+        let snapshot = gs_kernel::DocumentStore::new_untitled(project).snapshot();
+        let stamp = gs_panel_media::Catalog::new("p".into(), snapshot.clone())
             .unwrap()
             .stamp;
         let observed =
             observe_media("p", &snapshot, &originals, &BTreeMap::new(), &MediaProbes::default())
                 .unwrap();
-        use pm_panel_media::MediaRuntime;
+        use gs_panel_media::MediaRuntime;
         let hdr = |id: &str| observed.state(&stamp, id).hdr;
         assert_eq!(hdr("dv").as_deref(), Some("Dolby Vision 8.4"));
         assert_eq!(hdr("hlg").as_deref(), Some("HLG"));
@@ -1166,19 +1166,19 @@ mod probe_tests {
     /// there and offline when it isn't, never left loading.
     #[test]
     fn a_lut_asset_is_ready_or_offline() {
-        use pm_panel_media::Availability;
+        use gs_panel_media::Availability;
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("Look.cube");
         std::fs::write(&file, b"LUT_3D_SIZE 2\n").unwrap();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"p","name":"Synthetic","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{"l":{"name":"Look.cube","kind":"lut","format":"cube"}},"comps":{},"layers":[]}"##,
         )
         .unwrap();
-        let snapshot = pm_kernel::DocumentStore::new_untitled(project).snapshot();
+        let snapshot = gs_kernel::DocumentStore::new_untitled(project).snapshot();
         let originals = BTreeMap::from([("l".to_owned(), file.clone())]);
         let availability = |originals: &BTreeMap<String, PathBuf>| {
-            use pm_panel_media::MediaRuntime;
-            let stamp = pm_panel_media::Catalog::new("p".into(), snapshot.clone())
+            use gs_panel_media::MediaRuntime;
+            let stamp = gs_panel_media::Catalog::new("p".into(), snapshot.clone())
                 .unwrap()
                 .stamp;
             observe_media(
@@ -1203,11 +1203,11 @@ mod size_tests {
     use super::*;
     #[test]
     fn preset_size_uses_composition_and_custom_size_preserves_authored_dimensions() {
-        let s=pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(r#"{"id":"p","name":"Film","w":640,"h":360,"fps":30,"dur":1,"layers":[],"assets":{}}"#).unwrap()).snapshot();
+        let s=gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(r#"{"id":"p","name":"Film","w":640,"h":360,"fps":30,"dur":1,"layers":[],"assets":{}}"#).unwrap()).snapshot();
         let mut options=options(&json!({"format":"mp4","scale":0.5,"width":1000.0,"height":600.0,"fps":24,"range":"all","quality":"high","mblur":false,"audio":false,"alpha":false,"captionsBurn":false,"captionsSidecar":"none"})).unwrap();
         let half = plan(&s, &options, 0.).unwrap().settings.unwrap();
         assert_eq!(half.size, Size::new(320, 180));
-        options.scale = pm_promedia::export_panel::Scale::Custom("custom".into());
+        options.scale = gs_promedia::export_panel::Scale::Custom("custom".into());
         let custom = plan(&s, &options, 0.).unwrap().settings.unwrap();
         assert_eq!(custom.size, Size::new(1000, 600));
         options.format = Format::Still;
@@ -1236,9 +1236,9 @@ pub fn embedded_proxy(snapshot: &Snapshot, asset: &str) -> bool {
         .and_then(|a| a.get(asset));
     record.is_some_and(|r| {
         r.get("playbackProxy")
-            .is_some_and(|n| matches!(n.kind(), pm_model::NodeKind::Bool(true)))
+            .is_some_and(|n| matches!(n.kind(), gs_model::NodeKind::Bool(true)))
             || r.get("playbackProxyVersion")
-                .is_some_and(|n| matches!(n.kind(),pm_model::NodeKind::Number(v) if *v!=0.))
+                .is_some_and(|n| matches!(n.kind(),gs_model::NodeKind::Number(v) if *v!=0.))
     })
 }
 #[cfg(test)]
@@ -1246,7 +1246,7 @@ mod provenance_tests {
     use super::*;
     #[test]
     fn either_migration_proxy_marker_prevents_original_promotion() {
-        let snapshot=pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(r#"{"assets":{"a":{"playbackProxy":true},"b":{"playbackProxyVersion":2},"c":{"playbackProxy":false,"playbackProxyVersion":0},"d":{"fingerprint":"synthetic"}}}"#).unwrap()).snapshot();
+        let snapshot=gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(r#"{"assets":{"a":{"playbackProxy":true},"b":{"playbackProxyVersion":2},"c":{"playbackProxy":false,"playbackProxyVersion":0},"d":{"fingerprint":"synthetic"}}}"#).unwrap()).snapshot();
         assert!(embedded_proxy(&snapshot, "a"));
         assert!(embedded_proxy(&snapshot, "b"));
         assert!(!embedded_proxy(&snapshot, "c"));
@@ -1259,9 +1259,9 @@ mod provenance_tests {
 mod capability_tests {
     use super::*;
     #[test]
-    fn pmv_is_platform_independent_but_requires_every_original_to_be_a_readable_file() {
-        let snapshot = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(r#"{"assets":{"asset":{"type":"image"}}}"#).unwrap(),
+    fn gsv_is_platform_independent_but_requires_every_original_to_be_a_readable_file() {
+        let snapshot = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(r#"{"assets":{"asset":{"type":"image"}}}"#).unwrap(),
         )
         .snapshot();
         let dir = tempfile::tempdir().unwrap();
@@ -1292,34 +1292,34 @@ mod estimate_tests {
     /// quality: what it said from the whole composition, without it.
     #[test]
     fn the_3d_estimate_says_what_the_whole_composition_said() {
-        let options: pm_promedia::export_panel::Options = serde_json::from_value(json!({"format":"mp4","scale":1,"width":640,"height":360,"fps":30,"range":"all","quality":"high","mblur":false,"audio":true,"alpha":false,"captionsBurn":false,"captionsSidecar":"none"})).unwrap();
+        let options: gs_promedia::export_panel::Options = serde_json::from_value(json!({"format":"mp4","scale":1,"width":640,"height":360,"fps":30,"range":"all","quality":"high","mblur":false,"audio":true,"alpha":false,"captionsBurn":false,"captionsSidecar":"none"})).unwrap();
         let whole = |comp: &serde_json::Value| {
-            let (policy, label) = pm_panel_studio3d::properties::export_quality(comp, None)?;
+            let (policy, label) = gs_panel_studio3d::properties::export_quality(comp, None)?;
             let per =
-                pm_panel_studio3d::properties::estimate_seconds_per_frame(&policy, 640., 360.);
+                gs_panel_studio3d::properties::estimate_seconds_per_frame(&policy, 640., 360.);
             Some(format!(
                 "3D {label}, {}",
-                pm_panel_studio3d::properties::about(per * 90.)
+                gs_panel_studio3d::properties::about(per * 90.)
             ))
         };
         for comp in [
-            json!({"layers":[{"type":"text","d":{"text":"Title"}},{"type":"solid","d":{"definition":"powermove.3d.object"}}],"studioQuality":"draft"}),
-            json!({"layers":[{"type":"solid","d":{"definition":"powermove.3d.camera"}}]}),
+            json!({"layers":[{"type":"text","d":{"text":"Title"}},{"type":"solid","d":{"definition":"gostudio.3d.object"}}],"studioQuality":"draft"}),
+            json!({"layers":[{"type":"solid","d":{"definition":"gostudio.3d.camera"}}]}),
             json!({"layers":[{"type":"text","d":{"text":"no 3D"}}],"studioQuality":"final"}),
             json!({"layers":[]}),
         ] {
             let quality = comp.get("studioQuality").cloned();
             let mut expected = comp.clone();
             if let Some(name) = quality.as_ref().and_then(|q| q.as_str()) {
-                expected["studioQuality"] = pm_scene3d::quality::preset(name).unwrap();
+                expected["studioQuality"] = gs_scene3d::quality::preset(name).unwrap();
             }
             let mut stored = comp.clone();
             if let Some(q) = &quality {
                 stored["studioQuality"] =
                     expected.get("studioQuality").cloned().unwrap_or(q.clone());
             }
-            let document = pm_model::Document::new(
-                Some(pm_model::json::parse(&stored.to_string()).unwrap()),
+            let document = gs_model::Document::new(
+                Some(gs_model::json::parse(&stored.to_string()).unwrap()),
                 1,
             );
             let node = document.root().unwrap();

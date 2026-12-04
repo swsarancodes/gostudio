@@ -4,10 +4,10 @@
 use crate::store_window::{Page, Services, StoreWindow};
 use ed25519_dalek::{Signer, SigningKey};
 use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
-use pm_compat_runner::store_install;
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_kernel::{Kernel, KernelConfig};
-use pm_store_host::{
+use gs_compat_runner::store_install;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_kernel::{Kernel, KernelConfig};
+use gs_store_host::{
     artifact::{FileSeal, ReleaseStatement, SignedRelease, TrustStore},
     identity::ExtensionId,
 };
@@ -304,7 +304,7 @@ fn cloud(
             a.challenges.insert(state.clone(), challenge);
             Some((
                 302,
-                format!("powermove://auth?state={state}&token=browser-{state}").into_bytes(),
+                format!("gostudio://auth?state={state}&token=browser-{state}").into_bytes(),
             ))
         }
         ("POST", "/v1/auth/desktop/exchange") => {
@@ -354,7 +354,7 @@ fn cloud(
                 }
                 ("POST", "/v1/me/handle") => match request["handle"].as_str()? {
                     "taken" => fail(409, "handle_taken"),
-                    "powermove" => fail(400, "handle_reserved"),
+                    "gostudio" => fail(400, "handle_reserved"),
                     handle => {
                         a.handle = Some(handle.to_owned());
                         json(json!({"publisher":me(&a)["publisher"]}))
@@ -648,16 +648,16 @@ pub fn key_spec() -> String {
     format!("{PUBLISHER}:{KEY_ID}:{hex}")
 }
 
-/// For on-screen reviews: `cargo test -p pm-native-app serve_fixture_store --
+/// For on-screen reviews: `cargo test -p gs-native-app serve_fixture_store --
 /// --ignored --nocapture` serves until stopped and prints the arguments.
 #[test]
 #[ignore]
 fn serve_fixture_store() {
-    let port = std::env::var("PM_FIXTURE_STORE_PORT")
+    let port = std::env::var("GS_FIXTURE_STORE_PORT")
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(4170);
-    let delay = std::env::var("PM_FIXTURE_STORE_DELAY_MS")
+    let delay = std::env::var("GS_FIXTURE_STORE_DELAY_MS")
         .ok()
         .and_then(|ms| ms.parse().ok())
         .map_or(Duration::ZERO, Duration::from_millis);
@@ -696,9 +696,9 @@ fn services(f: &Fixture, signed: bool) -> Services {
         .unwrap();
     Services {
         client: Arc::new(move || {
-            let transport: Box<dyn pm_services::store::StoreTransport + Send> =
+            let transport: Box<dyn gs_services::store::StoreTransport + Send> =
                 Box::new(Loopback { origin });
-            pm_services::store::StoreClient::new(origin, transport)
+            gs_services::store::StoreClient::new(origin, transport)
         }),
         kernel: f.kernel.clone(),
         // Publishing has its own tests (cloud_tests); signed out here.
@@ -733,15 +733,15 @@ impl crate::cloud::Vault for NoVault {
 struct Loopback {
     origin: &'static str,
 }
-impl pm_services::store::StoreTransport for Loopback {
+impl gs_services::store::StoreTransport for Loopback {
     fn send(
         &mut self,
-        request: pm_services::store::Request,
+        request: gs_services::store::Request,
         max: usize,
-    ) -> pm_services::Result<pm_services::store::Response> {
-        let post = request.method == pm_services::store::Method::PostVersions;
-        let response = pm_compat_runner::net::send(
-            pm_runtime_v8::FetchRequest {
+    ) -> gs_services::Result<gs_services::store::Response> {
+        let post = request.method == gs_services::store::Method::PostVersions;
+        let response = gs_compat_runner::net::send(
+            gs_runtime_v8::FetchRequest {
                 url: request.url.into(),
                 method: if post { "POST" } else { "GET" }.into(),
                 headers: vec![("Content-Type".into(), "application/json".into())],
@@ -752,15 +752,15 @@ impl pm_services::store::StoreTransport for Loopback {
                 max_response_bytes: max,
                 deadline: Instant::now() + Duration::from_secs(10),
             },
-            pm_compat_runner::net::Reach::Origin(self.origin),
+            gs_compat_runner::net::Reach::Origin(self.origin),
         )
         .map_err(|e| {
-            pm_services::ServiceError::message(
-                pm_services::ServiceErrorCode::Offline,
+            gs_services::ServiceError::message(
+                gs_services::ServiceErrorCode::Offline,
                 e.to_string(),
             )
         })?;
-        Ok(pm_services::store::Response {
+        Ok(gs_services::store::Response {
             status: response.status,
             body: response.body,
         })
@@ -879,7 +879,7 @@ fn browse_open_an_extension_and_install_it_with_a_click() {
         Some("Soft Glow is installed.")
     );
     // The install is a sealed Store folder that discovery finds with its marker.
-    let found = pm_compat_runner::discovery::scan(&[f.profile.path().join("extensions")]);
+    let found = gs_compat_runner::discovery::scan(&[f.profile.path().join("extensions")]);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].store.as_ref().unwrap()["releaseId"], GLOW_NEW);
     settle(
@@ -1005,7 +1005,7 @@ fn a_library_card_turns_its_extension_off_and_on_and_has_a_menu() {
     )
     .unwrap();
     let running = |f: &Fixture| {
-        pm_compat_runner::StoreAuthority::state(f.kernel.as_ref())
+        gs_compat_runner::StoreAuthority::state(f.kernel.as_ref())
             .extensions
             .get("soft-glow")
             .is_some_and(|e| e.enabled && !e.stopped_this_run())
@@ -1056,17 +1056,17 @@ fn turning_an_extension_off_never_waits_on_the_kernel_where_it_is_asked() {
         inner: Arc<Mutex<Kernel>>,
         writes: std::sync::atomic::AtomicUsize,
     }
-    impl pm_compat_runner::StoreAuthority for Counting {
-        fn state(&self) -> Arc<pm_kernel::state::StateSnapshot> {
-            pm_compat_runner::StoreAuthority::state(self.inner.as_ref())
+    impl gs_compat_runner::StoreAuthority for Counting {
+        fn state(&self) -> Arc<gs_kernel::state::StateSnapshot> {
+            gs_compat_runner::StoreAuthority::state(self.inner.as_ref())
         }
-        fn transact(&self, tx: pm_kernel::state::StateTransaction) -> Result<(), String> {
+        fn transact(&self, tx: gs_kernel::state::StateTransaction) -> Result<(), String> {
             self.writes
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            pm_compat_runner::StoreAuthority::transact(self.inner.as_ref(), tx)
+            gs_compat_runner::StoreAuthority::transact(self.inner.as_ref(), tx)
         }
-        fn project(&self, project: &str) -> Option<(u64, pm_model::Value)> {
-            pm_compat_runner::StoreAuthority::project(self.inner.as_ref(), project)
+        fn project(&self, project: &str) -> Option<(u64, gs_model::Value)> {
+            gs_compat_runner::StoreAuthority::project(self.inner.as_ref(), project)
         }
     }
     let f = fixture();
@@ -1104,7 +1104,7 @@ fn turning_an_extension_off_never_waits_on_the_kernel_where_it_is_asked() {
     settle(&view, cx, "written", |_| {
         counting.writes.load(std::sync::atomic::Ordering::SeqCst) == 1
     });
-    let off = pm_compat_runner::StoreAuthority::state(f.kernel.as_ref())
+    let off = gs_compat_runner::StoreAuthority::state(f.kernel.as_ref())
         .extensions
         .get("soft-glow")
         .is_some_and(|e| !e.enabled || e.stopped_this_run());
@@ -1180,8 +1180,8 @@ fn capture_utility_store() {
         let mut svc = services(&f, false);
         if failed {
             svc.client = Arc::new(|| {
-                Err(pm_services::ServiceError::message(
-                    pm_services::ServiceErrorCode::Offline,
+                Err(gs_services::ServiceError::message(
+                    gs_services::ServiceErrorCode::Offline,
                     "Synthetic offline failure",
                 ))
             });
@@ -1190,7 +1190,7 @@ fn capture_utility_store() {
             if failed { "store-failure" } else { "store" },
             |_, cx| {
                 cx.new(|cx| {
-                    let mut view = StoreWindow::new(svc, pm_shell::tokens(), cx);
+                    let mut view = StoreWindow::new(svc, gs_shell::tokens(), cx);
                     if failed {
                         view.shelves =
                             crate::store_window::Load::Failed("Synthetic offline failure".into());
@@ -1215,11 +1215,11 @@ fn capture_utility_store() {
         },
     )
     .unwrap();
-    let glow = pm_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
+    let glow = gs_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
     let svc = services(&f, true);
     crate::utility_capture_tests::capture("store-detail", |_, cx| {
         cx.new(|cx| {
-            let mut view = StoreWindow::new(svc, pm_shell::tokens(), cx);
+            let mut view = StoreWindow::new(svc, gs_shell::tokens(), cx);
             view.open_detail(glow, cx);
             view
         })
@@ -1231,7 +1231,7 @@ fn capture_utility_store() {
         let svc = services(&f, true);
         crate::utility_capture_tests::capture(name, |_, cx| {
             cx.new(|cx| {
-                let mut view = StoreWindow::new(svc, pm_shell::tokens(), cx);
+                let mut view = StoreWindow::new(svc, gs_shell::tokens(), cx);
                 view.set_page(page, cx);
                 view
             })
@@ -1250,8 +1250,8 @@ fn offline_store_and_catalog_retry_without_exposing_transport_details() {
         let blocked = blocked.clone();
         Arc::new(move || {
             if blocked.load(Ordering::SeqCst) {
-                Err(pm_services::ServiceError::message(
-                    pm_services::ServiceErrorCode::Offline,
+                Err(gs_services::ServiceError::message(
+                    gs_services::ServiceErrorCode::Offline,
                     "synthetic transport detail",
                 ))
             } else {
@@ -1283,7 +1283,7 @@ fn offline_store_and_catalog_retry_without_exposing_transport_details() {
     settle(&view, cx, "offline catalog", |v| {
         matches!(
             v.catalog_state_for_tests(),
-            pm_services::surfaces::store::CatalogState::Failed(_)
+            gs_services::surfaces::store::CatalogState::Failed(_)
         )
     });
     blocked.store(false, Ordering::SeqCst);
@@ -1298,12 +1298,12 @@ struct Held {
     inner: Loopback,
     open: Arc<(Mutex<bool>, std::sync::Condvar)>,
 }
-impl pm_services::store::StoreTransport for Held {
+impl gs_services::store::StoreTransport for Held {
     fn send(
         &mut self,
-        request: pm_services::store::Request,
+        request: gs_services::store::Request,
         max: usize,
-    ) -> pm_services::Result<pm_services::store::Response> {
+    ) -> gs_services::Result<gs_services::store::Response> {
         let (open, wake) = &*self.open;
         let mut through = open.lock().unwrap();
         while !*through {
@@ -1321,11 +1321,11 @@ fn held(f: &Fixture) -> (Services, Gate) {
     svc.client = {
         let gate = gate.clone();
         Arc::new(move || {
-            let transport: Box<dyn pm_services::store::StoreTransport + Send> = Box::new(Held {
+            let transport: Box<dyn gs_services::store::StoreTransport + Send> = Box::new(Held {
                 inner: Loopback { origin },
                 open: gate.clone(),
             });
-            pm_services::store::StoreClient::new(origin, transport)
+            gs_services::store::StoreClient::new(origin, transport)
         })
     };
     (svc, gate)
@@ -1357,8 +1357,8 @@ fn the_storefront_last_seen_draws_at_once_and_stays_up_offline() {
 
     let mut offline = services(&f, true);
     offline.client = Arc::new(|| {
-        Err(pm_services::ServiceError::message(
-            pm_services::ServiceErrorCode::Offline,
+        Err(gs_services::ServiceError::message(
+            gs_services::ServiceErrorCode::Offline,
             "synthetic offline",
         ))
     });
@@ -1429,7 +1429,7 @@ fn a_page_opened_while_the_storefront_loads_keeps_it() {
     let (svc, gate) = held(&f);
     let mut cx = TestAppContext::single();
     let (view, cx) = open(&mut cx, svc);
-    let glow = pm_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
+    let glow = gs_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
     view.update(cx, |v, cx| v.open_detail(glow, cx));
     let_through(&gate);
     settle(&view, cx, "detail", |v| {
@@ -1472,7 +1472,7 @@ fn words_signed_out_publish_offers_sign_in_in_an_app_window() {
     assert_eq!(
         publish_sign_in_message(false, true),
         (
-            "Publishing needs a Powermove account, which isn't available in this build yet.",
+            "Publishing needs a goStudio account, which isn't available in this build yet.",
             false,
         )
     );
@@ -1541,7 +1541,7 @@ fn capture_words_extension_library() {
     ] {
         crate::utility_capture_tests::capture(capture, |_, cx| {
             cx.new(|cx| {
-                let mut v = StoreWindow::new(services(&f, false), pm_shell::tokens(), cx);
+                let mut v = StoreWindow::new(services(&f, false), gs_shell::tokens(), cx);
                 v.set_page(Page::MadeByYou, cx);
                 if signed_out {
                     v.message = Some(crate::publish::SIGN_IN.to_owned());
@@ -1686,7 +1686,7 @@ fn locally_installed_extension_shows_installed_and_blocks_reinstall() {
     });
     assert_eq!(
         action,
-        pm_services::surfaces::store::DetailAction::Installed
+        gs_services::surfaces::store::DetailAction::Installed
     );
     assert!(!action.enabled());
     assert!(
@@ -1764,7 +1764,7 @@ fn already_installed_store_extension_blocks_reinstall() {
     });
     assert_eq!(
         action,
-        pm_services::surfaces::store::DetailAction::Installed
+        gs_services::surfaces::store::DetailAction::Installed
     );
     assert!(!action.enabled());
     assert!(cx.debug_bounds("store-detail-more").is_some());
@@ -1839,7 +1839,7 @@ fn store_window_fetches_and_caches_listing_icons_and_omits_new_shelf() {
 #[ignore = "writes synthetic review captures"]
 fn capture_store_redesign() {
     use crate::utility_capture_tests::{capture, capture_with_hover};
-    if std::env::var("PM_UTILITY_CAPTURE").is_err() {
+    if std::env::var("GS_UTILITY_CAPTURE").is_err() {
         return;
     }
     let f = fixture();
@@ -1875,7 +1875,7 @@ fn capture_store_redesign() {
     ] {
         capture(name, |_, cx| {
             cx.new(|cx| {
-                let mut view = StoreWindow::new(services(&f, true), pm_shell::tokens(), cx);
+                let mut view = StoreWindow::new(services(&f, true), gs_shell::tokens(), cx);
                 view.store_capture_account();
                 view.set_page(page, cx);
                 view
@@ -1885,7 +1885,7 @@ fn capture_store_redesign() {
 
     capture("store-redesign-filter-panels", |_, cx| {
         cx.new(|cx| {
-            let mut view = StoreWindow::new(services(&f, true), pm_shell::tokens(), cx);
+            let mut view = StoreWindow::new(services(&f, true), gs_shell::tokens(), cx);
             view.store_capture_account();
             view.set_kind_filter(Some(2), cx);
             view
@@ -1902,10 +1902,10 @@ fn capture_store_redesign() {
     ] {
         capture_with_hover(name, hover, |_, cx| {
             cx.new(|cx| {
-                let mut view = StoreWindow::new(services(&f, true), pm_shell::tokens(), cx);
+                let mut view = StoreWindow::new(services(&f, true), gs_shell::tokens(), cx);
                 view.store_capture_account();
                 let item =
-                    pm_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
+                    gs_services::surfaces::store::Listing::from_value(&listing(GLOW_REPO)).unwrap();
                 if owner {
                     view.store_capture_owner(item, cx);
                 } else {
@@ -1924,7 +1924,7 @@ fn capture_store_redesign() {
     ] {
         capture(name, |_, cx| {
             cx.new(|cx| {
-                let mut view = StoreWindow::new(services(&f, false), pm_shell::tokens(), cx);
+                let mut view = StoreWindow::new(services(&f, false), gs_shell::tokens(), cx);
                 view.store_capture_publish(failed, in_list, progress);
                 view
             })
@@ -1937,18 +1937,18 @@ fn capture_store_redesign() {
     let bundled = agent_profile.path().join("Resources/codex/bin");
     std::fs::create_dir_all(&bundled).unwrap();
     std::fs::copy(&fake_provider, bundled.join("codex")).unwrap();
-    let agent_actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+    let agent_actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
     let mut agent_builtins =
-        pm_builtins::Builtins::application(agent_actor.handle(), || {}, None).unwrap();
+        gs_builtins::Builtins::application(agent_actor.handle(), || {}, None).unwrap();
     agent_builtins.set_agent_environment(
-        pm_agents::launch::Environment {
+        gs_agents::launch::Environment {
             profile: agent_profile.path().to_path_buf(),
             resources: Some(agent_profile.path().join("Resources")),
             app_version: "test".into(),
             executable: std::path::PathBuf::from("/bin/false"),
             vars: std::collections::BTreeMap::from([
                 ("PATH".into(), std::env::var("PATH").unwrap_or_default()),
-                ("PM_FAKE_PROVIDER".into(), "ok".into()),
+                ("GS_FAKE_PROVIDER".into(), "ok".into()),
                 (
                     "CLAUDE_BINARY".into(),
                     fake_provider.to_string_lossy().into_owned(),
@@ -1957,15 +1957,15 @@ fn capture_store_redesign() {
             tools: vec!["get_project_state".into()],
             composition_tools: vec!["get_project_state".into()],
             compatible: None,
-            aero: None,
-            powermove: None,
+            goagent: None,
+            gostudio: None,
             secrets: None,
             net: None,
             keychain_prefix: String::new(),
         },
         Arc::new(|_| Ok(())),
     );
-    let wait_eval = |ticket: pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>| {
+    let wait_eval = |ticket: gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>| {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
             if let Some(res) = ticket.try_take() {
@@ -2025,7 +2025,7 @@ fn capture_store_redesign() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
     capture("store-redesign-publish-agent-sidebar", move |window, cx| {
-        let tokens = pm_shell::tokens();
+        let tokens = gs_shell::tokens();
         let agent_view = cx.new(|cx| {
             crate::v4_view::SurfaceView::new(
                 agent_runtime,
@@ -2053,7 +2053,7 @@ fn publish_unifies_failed_checks_and_opens_dismissible_agent_sidebar() {
         ready(&v.shelves) && ready(&v.library)
     });
     view.update(cx, |v, cx| {
-        let mut tokens = pm_shell::tokens();
+        let mut tokens = gs_shell::tokens();
         tokens.accessibility.reduce_motion = true;
         v.set_tokens(tokens, cx);
         v.store_capture_publish(true, false, false);

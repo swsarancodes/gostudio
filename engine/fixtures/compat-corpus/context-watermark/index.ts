@@ -1,9 +1,9 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
 // After each frame, a 48 x 24 red mark 8 px from the top-left of the frame
 // in today's compositor canvas (render.gl.context), then a read of that
 // canvas through drawImage(context.canvas): the mark and the frame's center.
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   const w = window as any;
   w.__watermark = { frames: 0, times: [] as number[], reads: [] as unknown[] };
   const probe = document.createElement('canvas');

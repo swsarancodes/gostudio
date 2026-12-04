@@ -23,17 +23,17 @@ def main():
     args = parser.parse_args()
     if not args.binary.is_file() or not 1 <= args.runs <= 20:
         parser.error("a built native binary and 1–20 runs are required")
-    screen = Path("/tmp/pm-shots/is_locked.sh")
+    screen = Path("/tmp/gs-shots/is_locked.sh")
     if not screen.is_file() or subprocess.check_output([str(screen)], text=True).strip() != "unlocked":
         raise SystemExit("BLOCKED: an unlocked screen and the screen-state script are required")
     if not args.under_gui_lock:
         return subprocess.call([
-            "/usr/bin/lockf", "-kn", "/tmp/pm-shots/gui.lock", sys.executable,
+            "/usr/bin/lockf", "-kn", "/tmp/gs-shots/gui.lock", sys.executable,
             str(Path(__file__).resolve()), *sys.argv[1:], "--under-gui-lock",
         ])
     if shutil.disk_usage("/tmp").free < 8 * 1024**3:
         raise SystemExit("BLOCKED: at least 8 GiB free is required")
-    root = Path("/tmp/pm-a11y")
+    root = Path("/tmp/gs-a11y")
     root.mkdir(exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="startup-", dir=root))
     probe = output / "shell-ax"
@@ -53,7 +53,7 @@ def main():
             app = subprocess.Popen(
                 [str(args.binary.resolve()), "--profile", str(output / f"profile-{index}")],
                 stdin=subprocess.PIPE, stdout=log, stderr=log, text=True,
-                env=dict(os.environ, PM_NATIVE_NO_ORIGINAL="1", PM_PERF_GATE="1", RUST_BACKTRACE="1"),
+                env=dict(os.environ, GS_NATIVE_NO_ORIGINAL="1", GS_PERF_GATE="1", RUST_BACKTRACE="1"),
             )
             try:
                 deadline = time.monotonic() + 15

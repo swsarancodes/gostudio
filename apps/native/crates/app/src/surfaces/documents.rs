@@ -2,7 +2,7 @@
 //! unsaved changes, quitting with several, and a project that can't open.
 //! `lifecycle.rs` owns the close and quit sequence.
 use crate::alert::{Alert, Button, Key};
-use pm_services::ServiceErrorCode;
+use gs_services::ServiceErrorCode;
 
 #[cfg(test)]
 #[path = "documents_tests.rs"]
@@ -38,7 +38,7 @@ pub fn unsaved(name: &str) -> Alert<Action> {
 pub fn stopped(name: &str) -> Alert<Action> {
     Alert::new(
         format!("“{name}” stopped after an internal error."),
-        "So nothing half done is kept, Powermove stopped editing and saving it. Reopen it to recover every change made before the error. Window ▸ Error Log has the details.",
+        "So nothing half done is kept, goStudio stopped editing and saving it. Reopen it to recover every change made before the error. Window ▸ Error Log has the details.",
         vec![
             Button::new("Reopen", Action::Reopen).default(),
             Button::new("Later", Action::Later).cancel(),
@@ -65,7 +65,7 @@ pub fn service_copy(code: ServiceErrorCode, name: &str) -> (String, &'static str
     use ServiceErrorCode::*;
     match code {
         Offline => (
-            "Powermove can’t connect.".into(),
+            "goStudio can’t connect.".into(),
             "Check your internet connection and try again.",
         ),
         NotFound => (
@@ -74,7 +74,7 @@ pub fn service_copy(code: ServiceErrorCode, name: &str) -> (String, &'static str
         ),
         TooLarge => (format!("“{name}” is too large to open."), ""),
         InvalidProject => (
-            format!("“{name}” can’t be opened because it isn’t a Powermove project."),
+            format!("“{name}” can’t be opened because it isn’t a goStudio project."),
             "",
         ),
         PermissionDenied => (
@@ -121,7 +121,7 @@ impl WriteFailure {
             Self::ReadOnlyDisk
         } else if has(&["permission denied", "not permitted", "os error 13"]) {
             Self::NotAllowed
-        } else if has(&["changed outside powermove", "other version was preserved"]) {
+        } else if has(&["changed outside gostudio", "other version was preserved"]) {
             Self::ChangedElsewhere
         } else if has(&["could not save media"]) {
             Self::MissingMedia
@@ -149,7 +149,7 @@ impl WriteFailure {
     pub fn sentence(self) -> &'static str {
         match self {
             Self::DiskFull => "The disk is full.",
-            Self::NotAllowed => "Powermove isn’t allowed to write there.",
+            Self::NotAllowed => "goStudio isn’t allowed to write there.",
             Self::ReadOnlyDisk => "The disk can’t be written to.",
             Self::Missing => {
                 "Its file or folder can’t be found. It may have been moved, renamed or deleted, or its disk disconnected."
@@ -191,7 +191,7 @@ pub fn other_version_kept(name: &str, file: &str, kept: &str) -> Alert<Action> {
     Alert::new(
         format!("“{name}” was saved, and another version of its file was kept."),
         format!(
-            "While Powermove was saving, something else (a sync app or another computer) put a different version of “{file}” in its place. Your save is in “{file}”. The other version is next to it as “{kept}”. Nothing was lost; open the other version to see what it holds."
+            "While goStudio was saving, something else (a sync app or another computer) put a different version of “{file}” in its place. Your save is in “{file}”. The other version is next to it as “{kept}”. Nothing was lost; open the other version to see what it holds."
         ),
         vec![
             Button::new("Show in Finder", Action::ShowInFinder).default(),
@@ -206,7 +206,7 @@ pub fn saved_beside(name: &str, file: &str, kept: &str) -> Alert<Action> {
     Alert::new(
         format!("“{name}” was saved next to its file, not over it."),
         format!(
-            "While Powermove was saving, something else (a sync app or another computer) put a different version of “{file}” in its place. That version was left where it is. Your save is next to it as “{kept}”. Your changes are also still open: Save As writes them to a new file."
+            "While goStudio was saving, something else (a sync app or another computer) put a different version of “{file}” in its place. That version was left where it is. Your save is next to it as “{kept}”. Your changes are also still open: Save As writes them to a new file."
         ),
         vec![
             Button::new("Save As…", Action::SaveAs).default(),
@@ -295,7 +295,7 @@ pub fn kept_beside(file: &str, rows: &[(String, Option<String>)]) -> Option<Aler
     }
     if let Some(kept) = &undecided {
         said.push(format!(
-            "A save of this project did not finish and left a file Powermove could not identify. It was not moved: it is next to “{file}” as “{kept}”."
+            "A save of this project did not finish and left a file goStudio could not identify. It was not moved: it is next to “{file}” as “{kept}”."
         ));
     }
     if unconfirmed.is_some() {
@@ -305,12 +305,12 @@ pub fn kept_beside(file: &str, rows: &[(String, Option<String>)]) -> Option<Aler
     }
     if let Some(kept) = &changed {
         said.push(format!(
-            "An earlier version of “{file}” was changed by another app after Powermove had replaced it, so it was not removed. It is next to “{file}” as “{kept}”. Look at it before you remove it."
+            "An earlier version of “{file}” was changed by another app after goStudio had replaced it, so it was not removed. It is next to “{file}” as “{kept}”. Look at it before you remove it."
         ));
     }
     if let Some(kept) = &earlier {
         said.push(format!(
-            "An earlier save kept a file next to “{file}” as “{kept}”. “{file}” has been changed by another app since then, so Powermove can’t tell which version that file goes with. Look at it before you remove it."
+            "An earlier save kept a file next to “{file}” as “{kept}”. “{file}” has been changed by another app since then, so goStudio can’t tell which version that file goes with. Look at it before you remove it."
         ));
     } else if earlier_restored {
         said.push(format!(
@@ -331,7 +331,7 @@ pub fn kept_beside(file: &str, rows: &[(String, Option<String>)]) -> Option<Aler
     let kept_another = arrived.is_some() || other.is_some() || changed.is_some();
     let message = if restored || (arrived.is_none() && unfinished.is_some()) || undecided.is_some()
     {
-        format!("Powermove was interrupted while saving “{file}”.")
+        format!("goStudio was interrupted while saving “{file}”.")
     } else if unconfirmed.is_some() && !kept_another {
         format!("The last save of “{file}” may not have arrived.")
     } else if kept_another {
@@ -352,9 +352,9 @@ pub fn kept_beside(file: &str, rows: &[(String, Option<String>)]) -> Option<Aler
 /// the one moment unsaved work is not protected.
 pub fn not_protected(name: &str, failure: WriteFailure) -> Alert<Action> {
     Alert::new(
-        format!("Powermove couldn’t protect your latest change to “{name}”."),
+        format!("goStudio couldn’t protect your latest change to “{name}”."),
         format!(
-            "{} The change is in the open project but not in its recovery data, so it would be lost if Powermove quit unexpectedly. Save the project now. Window ▸ Error Log has the details.",
+            "{} The change is in the open project but not in its recovery data, so it would be lost if goStudio quit unexpectedly. Save the project now. Window ▸ Error Log has the details.",
             failure.sentence()
         ),
         vec![
@@ -380,7 +380,7 @@ pub struct OfferedVersion<'a> {
 /// it: which one, from when, how large, with a way to open it.
 pub fn version_offer(name: &str, file: &str, version: &OfferedVersion) -> Alert<Action> {
     let which = if version.saving {
-        "the version Powermove was saving"
+        "the version goStudio was saving"
     } else {
         "the last saved version"
     };
@@ -422,7 +422,7 @@ pub fn unidentified_leftovers(name: &str, file: &str, count: usize) -> Alert<Act
     Alert::new(
         format!("“{name}” couldn’t be opened."),
         format!(
-            "The file “{file}” is incomplete or damaged. A save of it that did not finish left {files} next to it that Powermove couldn’t identify, so nothing was put in its place. {they_are} hidden: in Finder, open the project’s folder and press Shift-Command-Period to see {them}. Nothing was moved or removed."
+            "The file “{file}” is incomplete or damaged. A save of it that did not finish left {files} next to it that goStudio couldn’t identify, so nothing was put in its place. {they_are} hidden: in Finder, open the project’s folder and press Shift-Command-Period to see {them}. Nothing was moved or removed."
         ),
         vec![
             Button::new("OK", Action::Ok).default().cancel(),
@@ -470,7 +470,7 @@ pub fn open_error(name: &str, failure: OpenFailure, path_exists: bool) -> Alert<
         OpenFailure::Service(code) => service_copy(code, name),
         OpenFailure::Journal => (
             format!("“{name}” couldn’t be opened."),
-            "Powermove couldn’t start the recovery journal that protects unsaved work. Check free space and permissions in your library, then try again.",
+            "goStudio couldn’t start the recovery journal that protects unsaved work. Check free space and permissions in your library, then try again.",
         ),
         OpenFailure::ChoiceReplaced => (
             format!("“{name}” wasn’t opened."),
@@ -501,7 +501,7 @@ mod write_failure_tests {
     fn a_version_offered_after_a_failed_open_says_which_when_and_how_large() {
         let alert = version_offer(
             "cut",
-            "cut.pmv",
+            "cut.gsv",
             &OfferedVersion {
                 saving: true,
                 at: "2026-11-12 14.03.22",
@@ -511,7 +511,7 @@ mod write_failure_tests {
         );
         assert_eq!(
             alert.message,
-            "“cut” couldn’t be opened, but the version Powermove was saving is intact."
+            "“cut” couldn’t be opened, but the version goStudio was saving is intact."
         );
         assert!(
             alert
@@ -532,18 +532,18 @@ mod write_failure_tests {
     fn a_version_kept_beside_a_save_is_named_with_a_way_to_it() {
         let alert = other_version_kept(
             "cut",
-            "cut.pmv",
-            "cut (other version 2026-11-12 14.03.22).pmv",
+            "cut.gsv",
+            "cut (other version 2026-11-12 14.03.22).gsv",
         );
         assert_eq!(
             alert.message,
             "“cut” was saved, and another version of its file was kept."
         );
-        assert!(alert.informative.contains("Your save is in “cut.pmv”."));
+        assert!(alert.informative.contains("Your save is in “cut.gsv”."));
         assert!(
             alert
                 .informative
-                .contains("next to it as “cut (other version 2026-11-12 14.03.22).pmv”")
+                .contains("next to it as “cut (other version 2026-11-12 14.03.22).gsv”")
         );
         assert_eq!(alert.labels(), ["Show in Finder", "OK"]);
         assert!(alert.buttons[0].default);
@@ -552,13 +552,13 @@ mod write_failure_tests {
 
     #[test]
     fn a_save_kept_beside_another_version_says_where_it_is() {
-        let detail = pm_kernel::ProjectIoError::KeptBeside {
-            kept: "/Volumes/Job/cut (recovered 2026-11-12 14.03.22).pmv".into(),
+        let detail = gs_kernel::ProjectIoError::KeptBeside {
+            kept: "/Volumes/Job/cut (recovered 2026-11-12 14.03.22).gsv".into(),
         }
         .to_string();
-        let kept = pm_kernel::project_io::kept_beside(&detail).expect("the failure names it");
+        let kept = gs_kernel::project_io::kept_beside(&detail).expect("the failure names it");
         let kept = kept.file_name().unwrap().to_string_lossy();
-        let alert = saved_beside("cut", "cut.pmv", &kept);
+        let alert = saved_beside("cut", "cut.gsv", &kept);
         assert_eq!(
             alert.message,
             "“cut” was saved next to its file, not over it."
@@ -566,7 +566,7 @@ mod write_failure_tests {
         assert!(
             alert
                 .informative
-                .contains("next to it as “cut (recovered 2026-11-12 14.03.22).pmv”")
+                .contains("next to it as “cut (recovered 2026-11-12 14.03.22).gsv”")
         );
         assert_eq!(alert.labels(), ["Save As…", "Show in Finder", "OK"]);
         assert!(!alert.informative.contains('/'), "names, never paths");
@@ -575,24 +575,24 @@ mod write_failure_tests {
     #[test]
     fn a_save_the_drive_could_not_confirm_and_a_file_left_unmoved_are_said() {
         let alert = kept_beside(
-            "cut.pmv",
-            &[("unconfirmed".into(), Some("0f8f.pmv".into()))],
+            "cut.gsv",
+            &[("unconfirmed".into(), Some("0f8f.gsv".into()))],
         )
         .expect("said");
         assert_eq!(
             alert.message,
-            "The last save of “cut.pmv” may not have arrived."
+            "The last save of “cut.gsv” may not have arrived."
         );
         assert!(alert.informative.contains("kept on this Mac"));
         assert!(alert.informative.ends_with("Nothing was lost."));
         let alert = kept_beside(
-            "cut.pmv",
-            &[("undecided".into(), Some(".cut.pmv.0f8f.aside".into()))],
+            "cut.gsv",
+            &[("undecided".into(), Some(".cut.gsv.0f8f.aside".into()))],
         )
         .expect("said");
         assert!(alert.message.contains("interrupted while saving"));
         assert!(alert.informative.contains("It was not moved"));
-        assert!(alert.informative.contains("“.cut.pmv.0f8f.aside”"));
+        assert!(alert.informative.contains("“.cut.gsv.0f8f.aside”"));
     }
 
     /// A kept file whose project was changed by another app since, a file
@@ -603,39 +603,39 @@ mod write_failure_tests {
     fn files_an_earlier_save_left_are_said_without_claiming_whose_they_are() {
         let row = |why: &str, name: Option<&str>| (why.to_owned(), name.map(str::to_owned));
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[row(
                 "earlier",
-                Some("cut (other version 2026-11-12 14.03.22).pmv"),
+                Some("cut (other version 2026-11-12 14.03.22).gsv"),
             )],
         )
         .unwrap();
         assert_eq!(
             alert.message,
-            "An earlier save of “cut.pmv” left a file behind."
+            "An earlier save of “cut.gsv” left a file behind."
         );
         assert!(
             alert
                 .informative
-                .contains("as “cut (other version 2026-11-12 14.03.22).pmv”")
+                .contains("as “cut (other version 2026-11-12 14.03.22).gsv”")
         );
         assert!(alert.informative.contains("changed by another app since"));
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[
-                row("hidden", Some(".cut.pmv.0f8f.gone")),
-                row("trashed", Some(".cut.pmv.0f8f.aside")),
+                row("hidden", Some(".cut.gsv.0f8f.gone")),
+                row("trashed", Some(".cut.gsv.0f8f.aside")),
             ],
         )
         .unwrap();
         assert!(
             alert
                 .informative
-                .contains("the hidden file “.cut.pmv.0f8f.gone”")
+                .contains("the hidden file “.cut.gsv.0f8f.gone”")
         );
         assert!(alert.informative.contains("moved to the Trash"));
         assert!(
-            !alert.informative.contains(".cut.pmv.0f8f.aside"),
+            !alert.informative.contains(".cut.gsv.0f8f.aside"),
             "a file in the Trash is not named by where it was"
         );
         assert!(!alert.informative.contains('/'), "names, never paths");
@@ -647,14 +647,14 @@ mod write_failure_tests {
     #[test]
     fn an_earlier_version_found_changed_is_said_as_changed() {
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[(
                 "changed".to_owned(),
-                Some("cut (other version 2026-11-12 14.03.22).pmv".to_owned()),
+                Some("cut (other version 2026-11-12 14.03.22).gsv".to_owned()),
             )],
         )
         .unwrap();
-        assert_eq!(alert.message, "Another version of “cut.pmv” was kept.");
+        assert_eq!(alert.message, "Another version of “cut.gsv” was kept.");
         assert!(alert.informative.contains("was changed by another app"));
         assert!(!alert.informative.contains("interrupted"));
         assert!(alert.informative.ends_with("Nothing was lost."));
@@ -666,29 +666,29 @@ mod write_failure_tests {
     fn the_rows_a_sheet_tells_are_exactly_the_ones_it_names() {
         let row = |why: &str, name: Option<&str>| (why.to_owned(), name.map(str::to_owned));
         let rows = [
-            row("arrived", Some("cut (other version 1).pmv")),
-            row("arrived", Some("cut (other version 2).pmv")),
+            row("arrived", Some("cut (other version 1).gsv")),
+            row("arrived", Some("cut (other version 2).gsv")),
             row("restored", None),
             row("unknown kind", Some("x")),
         ];
         assert_eq!(kept_beside_told(&rows), [0, 2]);
-        let alert = kept_beside("cut.pmv", &rows).unwrap();
-        assert!(alert.informative.contains("cut (other version 1).pmv"));
-        assert!(!alert.informative.contains("cut (other version 2).pmv"));
+        let alert = kept_beside("cut.gsv", &rows).unwrap();
+        assert!(alert.informative.contains("cut (other version 1).gsv"));
+        assert!(!alert.informative.contains("cut (other version 2).gsv"));
         assert!(kept_beside_told(&[row("unknown kind", Some("x"))]).is_empty());
     }
 
     /// Leftovers nobody could identify are said to be there, never offered.
     #[test]
     fn files_a_save_left_that_could_not_be_identified_are_said_not_offered() {
-        let alert = unidentified_leftovers("cut", "cut.pmv", 2);
+        let alert = unidentified_leftovers("cut", "cut.gsv", 2);
         assert_eq!(alert.message, "“cut” couldn’t be opened.");
         assert!(alert.informative.contains("left files next to it"));
         assert!(alert.informative.contains("Shift-Command-Period"));
         assert!(alert.informative.ends_with("Nothing was moved or removed."));
         assert_eq!(alert.labels(), ["OK", "Show in Finder"]);
         assert!(
-            unidentified_leftovers("cut", "cut.pmv", 1)
+            unidentified_leftovers("cut", "cut.gsv", 1)
                 .informative
                 .contains("left a file next to it")
         );
@@ -698,9 +698,9 @@ mod write_failure_tests {
     #[test]
     fn a_disk_that_went_away_mid_save_is_said_as_a_missing_place() {
         for detail in [
-            "/Volumes/Job/.cut.pmv.0f8f.save: Bad file descriptor (os error 9)",
-            "/Volumes/Job/cut.pmv: Device not configured (os error 6)",
-            "/Volumes/Job/cut.pmv: Input/output error (os error 5)",
+            "/Volumes/Job/.cut.gsv.0f8f.save: Bad file descriptor (os error 9)",
+            "/Volumes/Job/cut.gsv: Device not configured (os error 6)",
+            "/Volumes/Job/cut.gsv: Input/output error (os error 5)",
         ] {
             assert_eq!(WriteFailure::of(detail), WriteFailure::Missing, "{detail}");
         }
@@ -712,7 +712,7 @@ mod write_failure_tests {
     fn a_version_another_computer_left_is_offered_with_that_said() {
         let alert = version_offer(
             "cut",
-            "cut.pmv",
+            "cut.gsv",
             &OfferedVersion {
                 saving: false,
                 at: "2026-11-12 14.03.22",
@@ -739,54 +739,54 @@ mod write_failure_tests {
     #[test]
     fn files_kept_beside_a_project_are_said_once_it_opens() {
         let row = |why: &str, name: Option<&str>| (why.to_owned(), name.map(str::to_owned));
-        assert!(kept_beside("cut.pmv", &[]).is_none());
+        assert!(kept_beside("cut.gsv", &[]).is_none());
         // A save at quit kept a version that had arrived.
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[row(
                 "arrived",
-                Some("cut (other version 2026-11-12 14.03.22).pmv"),
+                Some("cut (other version 2026-11-12 14.03.22).gsv"),
             )],
         )
         .unwrap();
-        assert_eq!(alert.message, "Another version of “cut.pmv” was kept.");
-        assert!(alert.informative.contains("Your save is in “cut.pmv”."));
+        assert_eq!(alert.message, "Another version of “cut.gsv” was kept.");
+        assert!(alert.informative.contains("Your save is in “cut.gsv”."));
         assert!(alert.informative.ends_with("Nothing was lost."));
         assert_eq!(alert.labels(), ["Show in Finder", "OK"]);
         // A save was cut short between moving the file aside and installing.
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[
                 row("restored", None),
                 row(
                     "unfinished",
-                    Some("cut (recovered 2026-11-12 14.03.22).pmv"),
+                    Some("cut (recovered 2026-11-12 14.03.22).gsv"),
                 ),
             ],
         )
         .unwrap();
         assert_eq!(
             alert.message,
-            "Powermove was interrupted while saving “cut.pmv”."
+            "goStudio was interrupted while saving “cut.gsv”."
         );
         assert_eq!(
             alert.informative,
-            "The last saved version is back in place and is the one open now. The save that was interrupted is next to it as “cut (recovered 2026-11-12 14.03.22).pmv”. Nothing was lost."
+            "The last saved version is back in place and is the one open now. The save that was interrupted is next to it as “cut (recovered 2026-11-12 14.03.22).gsv”. Nothing was lost."
         );
         // Cut short after installing: the replaced file was still aside.
         let alert = kept_beside(
-            "cut.pmv",
+            "cut.gsv",
             &[row(
                 "other",
-                Some("cut (other version 2026-11-12 14.03.22).pmv"),
+                Some("cut (other version 2026-11-12 14.03.22).gsv"),
             )],
         )
         .unwrap();
-        assert_eq!(alert.message, "Another version of “cut.pmv” was kept.");
+        assert_eq!(alert.message, "Another version of “cut.gsv” was kept.");
         assert!(
             alert
                 .informative
-                .contains("The file it was replacing is next to “cut.pmv”")
+                .contains("The file it was replacing is next to “cut.gsv”")
         );
     }
 
@@ -794,20 +794,20 @@ mod write_failure_tests {
     fn a_failed_write_is_said_in_plain_words_whatever_the_kernel_reported() {
         for (detail, failure) in [
             (
-                "/Volumes/Job/cut.pmv: No space left on device (os error 28)",
+                "/Volumes/Job/cut.gsv: No space left on device (os error 28)",
                 WriteFailure::DiskFull,
             ),
             ("Permission denied (os error 13)", WriteFailure::NotAllowed),
             (
-                "/x/.cut.pmv.tmp: Read-only file system (os error 30)",
+                "/x/.cut.gsv.tmp: Read-only file system (os error 30)",
                 WriteFailure::ReadOnlyDisk,
             ),
             (
-                "The project file was moved, deleted, or changed outside Powermove. Your edits are still open.",
+                "The project file was moved, deleted, or changed outside goStudio. Your edits are still open.",
                 WriteFailure::ChangedElsewhere,
             ),
             (
-                "/x/cut.pmv: No such file or directory (os error 2)",
+                "/x/cut.gsv: No such file or directory (os error 2)",
                 WriteFailure::Missing,
             ),
             (
@@ -851,7 +851,7 @@ mod write_failure_tests {
         assert!(
             alert
                 .informative
-                .contains("would be lost if Powermove quit unexpectedly")
+                .contains("would be lost if goStudio quit unexpectedly")
         );
     }
 }

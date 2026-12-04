@@ -1,7 +1,7 @@
 //! Adapter between the production remote-DOM protocol and the AppKit host.
 //! One dedicated page per realm document; contributions mount inside that DOM.
 use crate::{DomPanelHost, Error, PanelId, Result};
-use pm_remote_dom::{
+use gs_remote_dom::{
     Limits, Router, TrySink,
     protocol::{Batch, PageMessage, Session},
 };
@@ -36,7 +36,7 @@ pub struct RemoteDomPanel {
 }
 impl RemoteDomPanel {
     pub fn new(panel: PanelId, session: Session) -> Result<Self> {
-        if panel == 0 || panel > pm_remote_dom::protocol::MAX_ID {
+        if panel == 0 || panel > gs_remote_dom::protocol::MAX_ID {
             return Err(Error::InvalidRequest);
         }
         Ok(Self {
@@ -64,20 +64,20 @@ impl RemoteDomPanel {
             .map_err(|_| Error::InvalidRequest)?;
         struct Sink<'a, H>(&'a mut H, PanelId);
         impl<H: TrySink<AdmittedDomBatch>> TrySink<Batch> for Sink<'_, H> {
-            fn try_send(&mut self, batch: Batch) -> std::result::Result<(), pm_remote_dom::Error> {
+            fn try_send(&mut self, batch: Batch) -> std::result::Result<(), gs_remote_dom::Error> {
                 self.0.try_send(AdmittedDomBatch {
                     generation: u64::from(batch.session.generation),
                     panel: self.1,
                     payload: serde_json::to_value(batch)
-                        .map_err(|_| pm_remote_dom::Error::Invalid("batch"))?,
+                        .map_err(|_| gs_remote_dom::Error::Invalid("batch"))?,
                 })
             }
         }
         self.router
             .route_batch(batch, &mut Sink(page, self.panel))
             .map_err(|e| match e {
-                pm_remote_dom::Error::Backpressure => Error::Backpressure,
-                pm_remote_dom::Error::StaleSession => Error::StaleGeneration,
+                gs_remote_dom::Error::Backpressure => Error::Backpressure,
+                gs_remote_dom::Error::StaleSession => Error::StaleGeneration,
                 _ => Error::InvalidRequest,
             })
     }
@@ -90,12 +90,12 @@ impl RemoteDomPanel {
             .decode_page(&bytes)
             .map_err(|_| Error::InvalidRequest)?;
         self.router.route_page(message, realm).map_err(|e| match e {
-            pm_remote_dom::Error::Backpressure => Error::Backpressure,
-            pm_remote_dom::Error::StaleSession => Error::StaleGeneration,
+            gs_remote_dom::Error::Backpressure => Error::Backpressure,
+            gs_remote_dom::Error::StaleSession => Error::StaleGeneration,
             _ => Error::InvalidRequest,
         })
     }
-    pub fn inspection(&self) -> pm_remote_dom::Inspection {
+    pub fn inspection(&self) -> gs_remote_dom::Inspection {
         self.router.inspect()
     }
 }
@@ -113,9 +113,9 @@ mod tests {
         fn try_send(
             &mut self,
             batch: AdmittedDomBatch,
-        ) -> std::result::Result<(), pm_remote_dom::Error> {
+        ) -> std::result::Result<(), gs_remote_dom::Error> {
             if self.full {
-                return Err(pm_remote_dom::Error::Backpressure);
+                return Err(gs_remote_dom::Error::Backpressure);
             }
             self.admitted.push(batch);
             Ok(())
@@ -142,7 +142,7 @@ mod tests {
         adapter.enqueue(batch, &mut page).unwrap();
         assert_eq!(adapter.inspection().sent, 1);
         assert_eq!(adapter.inspection().applied, 0);
-        let (mut realm, received) = pm_remote_dom::bounded_channel(1).unwrap();
+        let (mut realm, received) = gs_remote_dom::bounded_channel(1).unwrap();
         realm
             .try_send(PageMessage::Applied {
                 session: session.clone(),
@@ -176,12 +176,12 @@ mod tests {
             panel: "synthetic".into(),
             generation: 1,
         };
-        for panel in [0, pm_remote_dom::protocol::MAX_ID + 1, u64::MAX] {
+        for panel in [0, gs_remote_dom::protocol::MAX_ID + 1, u64::MAX] {
             assert!(matches!(
                 RemoteDomPanel::new(panel, session.clone()),
                 Err(Error::InvalidRequest)
             ));
         }
-        assert!(RemoteDomPanel::new(pm_remote_dom::protocol::MAX_ID, session).is_ok());
+        assert!(RemoteDomPanel::new(gs_remote_dom::protocol::MAX_ID, session).is_ok());
     }
 }

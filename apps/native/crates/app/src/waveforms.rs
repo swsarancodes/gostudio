@@ -12,25 +12,25 @@ use std::sync::{Arc, Mutex};
 pub struct Key {
     pub path: PathBuf,
     pub streams: Vec<Option<usize>>,
-    pub timing: pm_media::clip::ClipTiming,
+    pub timing: gs_media::clip::ClipTiming,
 }
 impl Key {
     /// `path` as the asset `record` plays it.
-    pub fn of(path: PathBuf, record: Option<&pm_model::Node>) -> Key {
+    pub fn of(path: PathBuf, record: Option<&gs_model::Node>) -> Key {
         Key {
             path,
-            streams: pm_audio::graph::selected_streams(record),
-            timing: pm_audio::graph::clip_timing(record),
+            streams: gs_audio::graph::selected_streams(record),
+            timing: gs_audio::graph::clip_timing(record),
         }
     }
 }
 
 /// Finest buckets per second of media: a clip zoomed in to a few frames
 /// still has real data under each column; coarser zooms read the pyramid
-/// built from it (`pm_panel_timeline::waveform::Levels`).
+/// built from it (`gs_panel_timeline::waveform::Levels`).
 pub const RATE: f64 = 400.;
 
-type Levels = Arc<pm_panel_timeline::waveform::Levels>;
+type Levels = Arc<gs_panel_timeline::waveform::Levels>;
 
 enum State {
     Reading(Vec<async_channel::Sender<()>>),
@@ -91,8 +91,8 @@ fn levels(key: &Key) -> Option<Levels> {
 }
 
 fn levels_at(key: &Key, rate: f64) -> Option<Levels> {
-    let l = pm_audio::waveform::clip_levels(&key.path, &key.streams, key.timing, rate).ok()?;
-    Some(Arc::new(pm_panel_timeline::waveform::Levels::new(
+    let l = gs_audio::waveform::clip_levels(&key.path, &key.streams, key.timing, rate).ok()?;
+    Some(Arc::new(gs_panel_timeline::waveform::Levels::new(
         l.rate, l.channels, &l.peak, &l.rms,
     )))
 }
@@ -107,11 +107,11 @@ mod tests {
     fn a_clip_draws_the_streams_it_plays_where_it_plays_them() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("two.mov");
-        let ffmpeg = std::env::var_os("PM_FFMPEG_DIR")
+        let ffmpeg = std::env::var_os("GS_FFMPEG_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 PathBuf::from(std::env::var("HOME").unwrap())
-                    .join("Library/Caches/powermove-engine/ffmpeg/out")
+                    .join("Library/Caches/gostudio-engine/ffmpeg/out")
             })
             .join("bin/ffmpeg");
         // Stream 0 clicks at 0.1 s; stream 1, starting 0.25 s into the
@@ -127,7 +127,7 @@ mod tests {
             .unwrap();
         assert!(status.success());
         let record =
-            |text: &str| pm_model::Document::new(Some(pm_model::json::parse(text).unwrap()), 1);
+            |text: &str| gs_model::Document::new(Some(gs_model::json::parse(text).unwrap()), 1);
         let entries = r#"[{"index":0,"channels":1,"sampleRate":48000,"on":false},{"index":1,"channels":1,"sampleRate":48000,"on":true}]"#;
         // (record, the loudest bucket: clip seconds × 400)
         for (text, at) in [
@@ -196,10 +196,10 @@ mod pcm_tests {
 }
 
 /// Static source timing for waveform drawing, without changing the shared timeline index.
-pub fn layer_timing(root: &pm_model::Node, id: &str) -> Option<(f64, f64)> {
-    let at = pm_kernel::model::find_layer(root, id)?;
-    let comp = pm_kernel::model::comp_node(root, at.comp_id.as_deref())?;
-    let layer = pm_kernel::model::layers_of(comp).nth(at.index)?;
+pub fn layer_timing(root: &gs_model::Node, id: &str) -> Option<(f64, f64)> {
+    let at = gs_kernel::model::find_layer(root, id)?;
+    let comp = gs_kernel::model::comp_node(root, at.comp_id.as_deref())?;
+    let layer = gs_kernel::model::layers_of(comp).nth(at.index)?;
     let number = |key: &str, default: f64| {
         layer
             .get("d")
@@ -225,7 +225,7 @@ mod timing_tests {
                 format!(r#"{{"compId":"c","comps":{{"c":{{"layers":{layers}}}}}}}"#),
             ] {
                 let doc =
-                    pm_model::Document::new(Some(pm_model::json::parse(&project).unwrap()), 1);
+                    gs_model::Document::new(Some(gs_model::json::parse(&project).unwrap()), 1);
                 assert_eq!(layer_timing(doc.root().unwrap(), "a"), Some((2., 2.)));
             }
         }

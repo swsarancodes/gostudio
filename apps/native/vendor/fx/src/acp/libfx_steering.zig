@@ -1,4 +1,4 @@
-//! Powermove notice: modified from upstream fx (patch P-IMAGES):
+//! goStudio notice: modified from upstream fx (patch P-IMAGES):
 //! requestHandoffChecked says when the turn takes no more steering.
 //! When a libfx steer interrupts, waits, joins, or hands off a turn. TLA+
 //! model: `tests/tla/sdk/DurableSteer.tla`.
@@ -208,7 +208,7 @@ pub const Runtime = struct {
         return self.requestHandoffChecked(cancel_flag) catch false;
     }
 
-    /// Powermove (P-IMAGES): as `requestHandoff`, but a turn that no longer
+    /// goStudio (P-IMAGES): as `requestHandoff`, but a turn that no longer
     /// takes steering says so (`error.SteeringNotActive`), so the host's
     /// handoff comes back to it instead of being taken by a turn that ends
     /// without it (Sol's m2 item 6).

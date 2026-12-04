@@ -14,12 +14,12 @@ A panel run is real, from keystroke to durable reply:
    account means no consumed draft.
 3. `agent_host::run_effect` builds the prompt with bounded thread context and
    calls `ProviderRuns::start`, which saves intent before launch.
-4. `pm_agents::launch` finds the binary: `CODEX_BINARY`/`CLAUDE_BINARY`, then a
+4. `gs_agents::launch` finds the binary: `CODEX_BINARY`/`CLAUDE_BINARY`, then a
    managed update under `<profile>/runtimes`, then `Resources/<name>/bin/<name>`.
    Isolated homes are `codex-runtime` and `claude-runtime` in the profile.
    Editor ChatGPT runs use App Server; Project runs use `codex exec`; Claude uses
-   stream-json. Providers reach tools through `--powermove-mcp`.
-5. The `pm-agent-runs` worker polls events into the panel and publishes. A Backend
+   stream-json. Providers reach tools through `--gostudio-mcp`.
+5. The `gs-agent-runs` worker polls events into the panel and publishes. A Backend
    lock is not held while it does. A failed save keeps the event for retry.
    Reply and reasoning fragments (`Event::streamed`) and composer typing are
    kept in memory and saved at most `CHECKPOINT_MS` (1 s) later, or with the
@@ -34,7 +34,7 @@ A panel run is real, from keystroke to durable reply:
    holds them, and the next application window shows them
    (`Builtins::application(.., carry)`). Dropping the carry cancels them.
 
-Sign-in is `pm_agents::account`, on `pm-agent-account` workers. ChatGPT uses App
+Sign-in is `gs_agents::account`, on `gs-agent-account` workers. ChatGPT uses App
 Server's `account/*` and `model/list`; Claude uses `auth status|login|logout` and
 an `initialize` control request. Status drives the panel's connection and the live
 rows in Settings › Accounts. Each provider's runtime owns its credentials.
@@ -82,7 +82,7 @@ Open:
 
 The sections below are older dated notes.
 
-`apps/native/crates/agents` is `pm-agents`, a Linux-testable Rust service library.
+`apps/native/crates/agents` is `gs-agents`, a Linux-testable Rust service library.
 Reference: tag `v1.2.0`, commit `07ed5fa17ee640659cb075f9cad1af2095011d60`.
 This adds the provider protocol, worker, storage and workspace boundaries; it does
 not claim that the native application is already wired to them or cutover-ready.
@@ -227,23 +227,23 @@ an identical observation outside the transcript set.
 ## Running checks
 
 The owning lane cannot change `apps/native/Cargo.lock`. Its copy under `agents/`
-adds only the `pm-agents` package entry; all existing resolutions are unchanged.
+adds only the `gs-agents` package entry; all existing resolutions are unchanged.
 The pinned Cargo 1.96.1 supports alternate lockfiles behind a Cargo-only unstable
 switch. `scripts/check.sh` sets that switch and runs the actual native workspace:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove/apps/native
+cd /workspace/gostudio/apps/native
 crates/agents/scripts/check.sh
 ```
 
-This runs `cargo test --locked -p pm-agents`, strict Clippy for all crate targets
-and `cargo fmt -p pm-agents --check`, without changing the shared lockfile. The
+This runs `cargo test --locked -p gs-agents`, strict Clippy for all crate targets
+and `cargo fmt -p gs-agents --check`, without changing the shared lockfile. The
 switch does not enable experimental language features in shipped code. After the
 workspace owner adds the new package entry to the shared lock, ordinary locked
 commands need no switch. Python 3 is required only for fake-runtime pipe tests.
 TypeScript/npm are required only to regenerate reference evidence, not to build
-or run pm-agents. To regenerate, install TypeScript 5.9.3 and Codex 0.159.1 under
+or run gs-agents. To regenerate, install TypeScript 5.9.3 and Codex 0.159.1 under
 `work/oracle`, then run
 `capture-oracle.cjs`; all retained inputs are public synthetic fixtures.
 
@@ -261,7 +261,7 @@ this check.
 
 Changes requested outside this lane:
 
-1. Workspace owner: add the 12-line `pm-agents` package entry from the lane
+1. Workspace owner: add the 12-line `gs-agents` package entry from the lane
    lockfile to `apps/native/Cargo.lock`. The existing `crates/*` glob already
    discovers the crate. No shared dependency version changes are needed.
 2. Kernel/application owner: implement `Store` on the actor's logical library
@@ -297,7 +297,7 @@ No GPUI, AppKit, WebKit, Metal, Keychain or real account was exercised on Linux.
 ## 2026-11-04 — ordered delivery, history and ordinary-run watches
 
 This section supersedes the earlier alternate-lockfile setup. The integration
-base already contains the `pm-agents` package in `apps/native/Cargo.lock`.
+base already contains the `gs-agents` package in `apps/native/Cargo.lock`.
 `crates/agents/scripts/check.sh` uses ordinary locked workspace commands. There
 are no new dependencies or lockfile resolutions in this change. The old
 lane-owned lockfile remains historical evidence, with no active check consumer.
@@ -456,8 +456,8 @@ launch policy, not tool catalog availability or generated workspace instructions
 Regenerate with `node crates/agents/scripts/capture-main-claude-launch.cjs --check`
 from `apps/native` after installing the existing `work/oracle` TypeScript package.
 
-`cargo run --locked -p pm-agents --example live-provider-check` is an explicitly
-opted-in editor-only credential check. See the example's `PM_AGENT_LIVE_*`
+`cargo run --locked -p gs-agents --example live-provider-check` is an explicitly
+opted-in editor-only credential check. See the example's `GS_AGENT_LIVE_*`
 inputs; no key or transcript is copied or printed. It has not been run here.
 The Mac must verify the pinned native CLI, isolated auth homes, Project Auto
 classifier/fallbacks, supervised approvals, signed launch and both architectures.
@@ -471,7 +471,7 @@ visual choice is supplied by this service change.
 
 ## 2026-11-05 — real process, panel and actor persistence path
 
-`pm-panel-agentpanel::{runtime::ProviderRuns,store::KernelStore}` connects real
+`gs-panel-agentpanel::{runtime::ProviderRuns,store::KernelStore}` connects real
 provider process handles to the existing thread model and attached kernel library
 writer. Submitted intent persists before launch; checked machine acceptance and
 interrupt acknowledgement are distinct; event receipts and panel projections

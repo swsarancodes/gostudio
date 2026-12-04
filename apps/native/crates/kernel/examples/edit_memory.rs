@@ -1,5 +1,5 @@
-//! Headless 200-edit retained-allocation probe on a disposable PMV copy.
-//! Usage: edit_memory COPY.pmv [--legacy-log]
+//! Headless 200-edit retained-allocation probe on a disposable GSV copy.
+//! Usage: edit_memory COPY.gsv [--legacy-log]
 //! `--legacy-log` retains the same last 256 decoded changes as the old
 //! store, via a subscriber. The fixed run uses only the byte-bounded log.
 //! Counts requested live Rust allocation bytes, not RSS or GPU/V8 memory.
@@ -39,23 +39,23 @@ fn live() -> (i64, i64) {
     (BYTES.load(Relaxed), COUNT.load(Relaxed))
 }
 fn main() {
-    use pm_kernel::commands::{CompCommand, GroupCommand, LayerCommand};
-    use pm_kernel::{Command, DocumentStore, Origin, StoreEvent};
+    use gs_kernel::commands::{CompCommand, GroupCommand, LayerCommand};
+    use gs_kernel::{Command, DocumentStore, Origin, StoreEvent};
     use std::sync::{Arc, Mutex};
     let file = std::path::PathBuf::from(std::env::args().nth(1).expect("disposable copy"));
     let legacy = std::env::args().any(|a| a == "--legacy-log");
     let baseline = live();
     let mut store = DocumentStore::open(
-        pm_kernel::project_io::open_project(&file, Default::default()).unwrap(),
+        gs_kernel::project_io::open_project(&file, Default::default()).unwrap(),
     );
     let root = store.snapshot().document.to_value().unwrap();
     let comps = root
         .get("comps")
-        .and_then(pm_model::Value::as_object)
+        .and_then(gs_model::Value::as_object)
         .expect("compositions");
     let (id, _) = comps
         .iter()
-        .find(|(_, c)| c.get("name").and_then(pm_model::Value::as_str) == Some("Native UI"))
+        .find(|(_, c)| c.get("name").and_then(gs_model::Value::as_str) == Some("Native UI"))
         .expect("Native UI");
     let id = id.as_str().unwrap().to_owned();
     drop(root);
@@ -104,7 +104,7 @@ fn main() {
             }
         });
     }
-    let mut peak_record: Option<pm_kernel::history::HistoryRecord> = None;
+    let mut peak_record: Option<gs_kernel::history::HistoryRecord> = None;
     for i in 0..40 {
         let new: Vec<String> = (0..37).map(|n| format!("memory-{i}-{n}")).collect();
         for cmd in [
@@ -112,7 +112,7 @@ fn main() {
                 layer_ids: ids.clone(),
                 new_ids: new.clone(),
             }),
-            Command::Transform(pm_kernel::commands::TransformCommand::Nudge {
+            Command::Transform(gs_kernel::commands::TransformCommand::Nudge {
                 layer_ids: new.clone(),
                 dx: 1.,
                 dy: 0.,

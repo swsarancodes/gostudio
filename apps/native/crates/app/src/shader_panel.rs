@@ -1,4 +1,4 @@
-//! Window ▸ Panels ▸ Shader (S096, Shader Lab) over pm-services
+//! Window ▸ Panels ▸ Shader (S096, Shader Lab) over gs-services
 //! `surfaces::shader`: the source of the selected shader layer (else the
 //! first in the composition) in a native code editor. Typing writes the
 //! layer live, 420 ms after a pause, as one `Edit Shader` gesture per focus,
@@ -8,25 +8,25 @@
 //! `Shader Preset` step. The renderer keeps the last good program meanwhile.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_kernel::{Call, Caller, GestureCall, Reply, Request, WriteBody};
-use pm_services::surfaces::{
+use gs_kernel::{Call, Caller, GestureCall, Reply, Request, WriteBody};
+use gs_services::surfaces::{
     DocumentStamp,
     shader::{CompileInput, Compiled, Compiler, Diagnostic, Editor, Layer, selected_shader},
 };
-use pm_shell::MenuEntry;
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_shell::MenuEntry;
+use gs_shell::text::{TextEvent, TextField, TextKind};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 const TICK: Duration = Duration::from_millis(100);
 
 /// The engine's verdict on shader-layer source: the GLSL the compositor
-/// draws (`PM.SHADER_HEADER` + code), its diagnostics in the author's lines,
+/// draws (`GS.SHADER_HEADER` + code), its diagnostics in the author's lines,
 /// and the `@param` uniforms the inspector binds.
 pub struct EngineCompiler;
 impl Compiler for EngineCompiler {
-    fn compile(&mut self, input: &CompileInput) -> pm_services::Result<Compiled> {
-        use pm_render::shader_layers::{
+    fn compile(&mut self, input: &CompileInput) -> gs_services::Result<Compiled> {
+        use gs_render::shader_layers::{
             parse_uniforms, shader_layer_program,
             translate::{Verdict, verdict},
         };
@@ -119,7 +119,7 @@ impl State {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -150,20 +150,20 @@ impl Controller {
         self.shader.layers = Some((stamp, layers.clone()));
         layers
     }
-    fn read_shader_layers(p: &pm_kernel::Published) -> Vec<Layer> {
+    fn read_shader_layers(p: &gs_kernel::Published) -> Vec<Layer> {
         let Some(root) = p.snapshot.root() else {
             return vec![];
         };
         let open = p.snapshot.open_comp();
-        let Some(comp) = pm_kernel::model::comp_node(root, open.as_deref()) else {
+        let Some(comp) = gs_kernel::model::comp_node(root, open.as_deref()) else {
             return vec![];
         };
         // Only shader layers are read; a large composition isn't converted.
-        pm_kernel::model::list_layers(root, open.as_deref())
+        gs_kernel::model::list_layers(root, open.as_deref())
             .into_iter()
             .filter(|l| l.kind == "shader")
             .filter_map(|l| {
-                let node = pm_kernel::model::layers_of(comp).nth(l.index)?;
+                let node = gs_kernel::model::layers_of(comp).nth(l.index)?;
                 Some(Layer {
                     code: node
                         .get("d")
@@ -210,7 +210,7 @@ impl Controller {
                 window,
                 cx,
             );
-            f.code_editor(pm_design::MONO_FONT);
+            f.code_editor(gs_design::MONO_FONT);
             f
         });
         let events = cx.subscribe(&field, |v, _, event: &TextEvent, cx| match event {
@@ -248,7 +248,7 @@ impl Controller {
         }
     }
     /// One write through the focus's gesture; the editor hears the real ack.
-    fn shader_send(&mut self, write: pm_services::surfaces::shader::Write, cx: &mut Context<Self>) {
+    fn shader_send(&mut self, write: gs_services::surfaces::shader::Write, cx: &mut Context<Self>) {
         let Some(open) = &self.shader.open else {
             return;
         };
@@ -279,14 +279,14 @@ impl Controller {
                     }
                 }
                 if let (Ok(()), Some(id)) = (&result, gesture) {
-                    let patch = pm_model::json::parse(&command["patch"].to_string())
+                    let patch = gs_model::json::parse(&command["patch"].to_string())
                         .ok()
                         .and_then(|p| match p {
-                            pm_model::Value::Object(map) => Some(map),
+                            gs_model::Value::Object(map) => Some(map),
                             _ => None,
                         })
                         .unwrap_or_default();
-                    let step = pm_kernel::ContentCommand::Set {
+                    let step = gs_kernel::ContentCommand::Set {
                         layer_id: write.layer_id.clone(),
                         patch,
                         time,
@@ -431,7 +431,7 @@ impl Controller {
     }
     /// Presets ▸ a shipped preset: the whole source, one `Shader Preset` step.
     pub fn shader_preset(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(preset) = pm_render::shader_layers::builtins().presets.get(index) else {
+        let Some(preset) = gs_render::shader_layers::builtins().presets.get(index) else {
             return;
         };
         let Some(open) = &self.shader.open else {
@@ -452,9 +452,9 @@ impl Controller {
             .detach();
             return;
         }
-        let mut patch = pm_model::Map::new();
-        patch.insert("code", pm_model::Value::from(preset.code.as_str()));
-        let command = pm_kernel::ContentCommand::Set {
+        let mut patch = gs_model::Map::new();
+        patch.insert("code", gs_model::Value::from(preset.code.as_str()));
+        let command = gs_kernel::ContentCommand::Set {
             layer_id: open.layer.clone(),
             patch,
             time: self.time(),
@@ -487,7 +487,7 @@ impl Controller {
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
@@ -504,7 +504,7 @@ fn render(
     let shown = selected_shader(&layers, &selection).cloned();
     v.shader_sync(shown.as_ref(), window, cx);
     let Some(open) = &v.shader.open else {
-        return pm_shell::view::empty_state(
+        return gs_shell::view::empty_state(
             &t,
             "No Shader Layers",
             "This project does not contain any editable shader layers.",
@@ -527,19 +527,19 @@ fn render(
     };
     let compiling = text == "Compiling…";
     let symbol = (!text.is_empty() && !locked && !compiling).then(|| {
-        pm_shell::symbol::symbol(
+        gs_shell::symbol::symbol(
             if ok {
                 "checkmark.circle.fill"
             } else {
                 "exclamationmark.triangle.fill"
             },
             m.symbol_panel,
-            pm_shell::symbol::Weight::Medium,
+            gs_shell::symbol::Weight::Medium,
             if ok { c.success } else { c.danger },
             window,
         )
     });
-    let presets: Vec<MenuEntry> = pm_render::shader_layers::builtins()
+    let presets: Vec<MenuEntry> = gs_render::shader_layers::builtins()
         .presets
         .iter()
         .enumerate()
@@ -593,7 +593,7 @@ fn render(
         )))
         .child(
             button("shader-compile", "Compile")
-                .tooltip(pm_shell::view::tooltip(&t, "Compile · ⌘Return"))
+                .tooltip(gs_shell::view::tooltip(&t, "Compile · ⌘Return"))
                 .on_click(cx.listener(|v, _, _, cx| v.shader_compile(cx))),
         );
     div()
@@ -618,7 +618,7 @@ mod tests {
     use super::{CompileInput, Compiler, DocumentStamp, EngineCompiler, status_line};
     #[test]
     fn the_engine_checks_shader_source_and_counts_its_uniforms() {
-        let good = pm_render::shader_layers::builtins().presets[0].code.clone();
+        let good = gs_render::shader_layers::builtins().presets[0].code.clone();
         let input = |code: &str| CompileInput {
             stamp: DocumentStamp {
                 project: "p".into(),

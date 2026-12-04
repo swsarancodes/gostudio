@@ -1,13 +1,13 @@
 //! Window ▸ Panels ▸ Transcript: what the open composition's clips say, in
 //! playback order. Words a cut took out stay in place, struck through (from
-//! the cut records, see pm-mcp `cut_review`). Click a word to move the
+//! the cut records, see gs-mcp `cut_review`). Click a word to move the
 //! playhead there; Shift-click selects a passage, which Cut removes (one
 //! Undo step) or Change… hands to the Agent as context. Search shows the
 //! paragraphs that say it. Transcripts come from the media's transcript
 //! (made on import and cached with the media), read off the main thread.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_shell::text::{TextEvent, TextField, TextKind};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
@@ -94,7 +94,7 @@ pub fn rows(doc: &Value, heard: &HashMap<String, Words>) -> Vec<Item> {
             });
         }
     }
-    for cut in pm_mcp::cut_review::list(doc) {
+    for cut in gs_mcp::cut_review::list(doc) {
         let Some(words) = cut["mediaId"].as_str().and_then(|a| heard.get(a)) else {
             continue;
         };
@@ -294,18 +294,18 @@ impl Controller {
         let kernel = self.kernel.clone();
         let work = cx.background_spawn(async move {
             let body = crate::cut_review::plan(&p, &project, &args)?;
-            let call = pm_kernel::Call::Transact {
+            let call = gs_kernel::Call::Transact {
                 label: Some("Cut Words".into()),
                 expected_revision: Some(p.revision()),
                 body,
             };
             match kernel
-                .call(&project, pm_kernel::Request::new(pm_kernel::Caller::native(), call))
+                .call(&project, gs_kernel::Request::new(gs_kernel::Caller::native(), call))
                 .wait()
             {
-                Some(Ok(ack)) if !matches!(ack.reply, pm_kernel::Reply::Throw(_)) => Ok(()),
+                Some(Ok(ack)) if !matches!(ack.reply, gs_kernel::Reply::Throw(_)) => Ok(()),
                 Some(Ok(ack)) => match ack.reply {
-                    pm_kernel::Reply::Throw(e) => Err(e.to_string()),
+                    gs_kernel::Reply::Throw(e) => Err(e.to_string()),
                     _ => unreachable!(),
                 },
                 _ => Err("The words couldn’t be cut.".to_owned()),
@@ -379,7 +379,7 @@ pub fn agent_context(words: &[Item]) -> String {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -388,7 +388,7 @@ pub fn panel(
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
@@ -396,7 +396,7 @@ fn render(
     let (c, m, ty) = (&t.colors, &t.metrics, &t.typography);
     let height = (bounds.h - m.header).max(0.);
     if v.published.is_none() {
-        return pm_shell::view::empty_state(&t, "No Transcript", "Open a project to read what its clips say.")
+        return gs_shell::view::empty_state(&t, "No Transcript", "Open a project to read what its clips say.")
             .size_full()
             .into_any_element();
     }
@@ -499,8 +499,8 @@ fn render(
                     MouseButton::Right,
                     cx.listener(move |v, e: &MouseDownEvent, _, _| {
                         let entries = [
-                            pm_shell::MenuEntry::item("Hear Before", format!("cutBefore:{cut}")),
-                            pm_shell::MenuEntry::item("Restore Cut", format!("cutRestore:{cut}")),
+                            gs_shell::MenuEntry::item("Hear Before", format!("cutBefore:{cut}")),
+                            gs_shell::MenuEntry::item("Restore Cut", format!("cutRestore:{cut}")),
                         ];
                         v.host.borrow().context_menu(&entries, f32::from(e.position.x), f32::from(e.position.y));
                     }),
@@ -623,11 +623,11 @@ fn render(
                     .h(px(m.control))
                     .px(px(t.space.md))
                     .rounded(px(m.control_radius))
-                    .bg(pm_shell::kit::ink(c.text, t.translucency.hover))
-                    .child(pm_shell::symbol::symbol(
+                    .bg(gs_shell::kit::ink(c.text, t.translucency.hover))
+                    .child(gs_shell::symbol::symbol(
                         "magnifyingglass",
                         m.symbol_inline,
-                        pm_shell::symbol::Weight::Medium,
+                        gs_shell::symbol::Weight::Medium,
                         c.muted,
                         window,
                     ))

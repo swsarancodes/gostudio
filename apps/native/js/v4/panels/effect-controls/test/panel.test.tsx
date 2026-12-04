@@ -11,7 +11,7 @@ test("the dock header contains the visible Effect Controls title", async () => {
     await f.root.render(
       <EffectControls controller={f.controller} rowHeight={24} />,
     );
-    const header = find(f.root, (p) => p["data-pm-slot"] === "header");
+    const header = find(f.root, (p) => p["data-gs-slot"] === "header");
     expect(
       header.children.filter((node) => node.textContent === "Effect Controls"),
     ).toHaveLength(1);
@@ -23,7 +23,7 @@ test("the dock header contains the visible Effect Controls title", async () => {
       <EffectControls controller={f.controller} rowHeight={24} embedded />,
     );
     expect(
-      nodes(f.root).some((node) => node.props["data-pm-slot"] === "header"),
+      nodes(f.root).some((node) => node.props["data-gs-slot"] === "header"),
     ).toBe(false);
   } finally {
     await f.root.dispose();
@@ -124,8 +124,8 @@ for (const name of [
     if (name === "drop-new")
       await event(f.root, header.id, "dragover", {
         drag: {
-          types: ["application/x-powermove-effect-definition"],
-          data: { "application/x-powermove-effect-definition": "blur" },
+          types: ["application/x-gostudio-effect-definition"],
+          data: { "application/x-gostudio-effect-definition": "blur" },
           effect: "copy",
         },
       });
@@ -161,9 +161,9 @@ test("§2/5/6 one list stop, stable value column, exact names and separate param
   expect(list.props.tabIndex).toBe(0);
   for (const row of nodes(f.root).filter((n) => n.props.role === "listitem"))
     expect(row.props.tabIndex).toBe(-1);
-  const row = find(f.root, (p) => p["data-pm-component"] === "inspector-row");
+  const row = find(f.root, (p) => p["data-gs-component"] === "inspector-row");
   const value = nodes(f.root).find(
-    (n) => n.parentNode === row && n.props["data-pm-slot"] === "value",
+    (n) => n.parentNode === row && n.props["data-gs-slot"] === "value",
   )!;
   // The host sizes the columns of every row alike: the slot pins no width.
   expect(value.props.style).toBeUndefined();
@@ -292,7 +292,7 @@ test("empty effects is one quiet row and shows a wash only for accepted drops", 
   await f.root.render(
     <EffectControls controller={f.controller} rowHeight={24} />,
   );
-  const review = process.env.PM_EFFECT_REVIEW_STATES;
+  const review = process.env.GS_EFFECT_REVIEW_STATES;
   if (review) await Bun.write(`${review}/empty.json`, JSON.stringify(f.commits));
   const empty = () => find(f.root, (p) => p.id === "layer-effects:empty");
   expect(nodes(f.root).some((n) => n.textContent === "No effects")).toBe(true);
@@ -306,8 +306,8 @@ test("empty effects is one quiet row and shows a wash only for accepted drops", 
   });
   await event(f.root, empty().id, "dragover", {
     drag: {
-      types: ["application/x-powermove-effect-definition"],
-      data: { "application/x-powermove-effect-definition": "blur" },
+      types: ["application/x-gostudio-effect-definition"],
+      data: { "application/x-gostudio-effect-definition": "blur" },
       effect: "copy",
     },
   });

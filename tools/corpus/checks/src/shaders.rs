@@ -1,5 +1,5 @@
 //! Real compiler diagnostics; no fallback-capability inference from an error string.
-use pm_glsl::{
+use gs_glsl::{
     Failure, FailureStage,
     compiler::{Pool, Request, Response},
 };

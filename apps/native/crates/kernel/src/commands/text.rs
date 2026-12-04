@@ -7,7 +7,7 @@
 //! kernel), and the structured text channels (`ta.` animators, `ts.` style
 //! ranges) of `legacy/core/text-animation.ts`.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::content::ContentCommand;
 use super::properties::{self, SetProperty};
@@ -347,12 +347,12 @@ fn split(
     }
     let mut measure = cx.measure(true)?;
     let kernel_mode = match mode {
-        SplitMode::Characters => pm_edit::split_text::Mode::Characters,
-        SplitMode::Words => pm_edit::split_text::Mode::Words,
-        SplitMode::Lines => pm_edit::split_text::Mode::Lines,
+        SplitMode::Characters => gs_edit::split_text::Mode::Characters,
+        SplitMode::Words => gs_edit::split_text::Mode::Words,
+        SplitMode::Lines => gs_edit::split_text::Mode::Lines,
     };
     let plans = cx.kernel(comp.as_deref(), |edit| {
-        pm_edit::split_text::split_text(edit, &indexes, kernel_mode, time, &mut *measure)
+        gs_edit::split_text::split_text(edit, &indexes, kernel_mode, time, &mut *measure)
     })?;
     cx.check_fonts()?;
     if plans.iter().all(|plan| plan.children.is_empty()) {

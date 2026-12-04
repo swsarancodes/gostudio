@@ -1,10 +1,10 @@
-//! The first run on the stage (`pm_shell::stage`): the intro, then the
+//! The first run on the stage (`gs_shell::stage`): the intro, then the
 //! first-run steps in the Welcome window (drawn by the wave, then a real
 //! window on the same rectangle, as the stage's lights go down and the stage
 //! leaves), then the hand-off into the app. Also the intro replayed from Help
 //! and `--replay-onboarding`.
 use gpui::{AnyWindowHandle, AppContext, Bounds, Entity, WindowHandle};
-use pm_shell::{
+use gs_shell::{
     stage::{
         CueSheet, Stage, StageEvent,
         native_window::{self, OnClose},
@@ -185,16 +185,16 @@ pub fn open(
     on_action: OnAction,
     intro: bool,
     quits: bool,
-    on_sound: pm_shell::stage::OnSound,
+    on_sound: gs_shell::stage::OnSound,
     cx: &mut gpui::App,
 ) -> anyhow::Result<StageWindow> {
     // The stage is a screening room: its own dark scheme whatever the
     // system's, with the person's accessibility settings.
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, pm_shell::tokens().accessibility);
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, gs_shell::tokens().accessibility);
     let card = Rc::new(RefCell::new(None::<Entity<WelcomeView>>));
     let made = card.clone();
     let action = on_action.clone();
-    let window = pm_shell::stage::open_stage(
+    let window = gs_shell::stage::open_stage(
         move |_, cx| {
             let mut stage = Stage::new(tokens.clone(), CueSheet::default(), intro, cx);
             stage.on_sound(on_sound);
@@ -258,7 +258,7 @@ pub fn replay(cx: &mut gpui::App) {
         surface: "S107-replay".into(),
         animate: true,
         preview: Some("welcome".into()),
-        title: "Welcome to Powermove".into(),
+        title: "Welcome to goStudio".into(),
         centred: true,
         buttons: vec![Button::new("done", "Done")],
         default: Some("done".into()),

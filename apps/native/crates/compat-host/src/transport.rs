@@ -33,14 +33,14 @@ impl Channel {
     }
     #[cfg(target_os = "macos")]
     pub(crate) fn base(&self) -> String {
-        format!("pmcompat://host/{}/", self.token)
+        format!("gscompat://host/{}/", self.token)
     }
     pub fn route(&self, raw: &str) -> Result<(String, Option<String>)> {
         if raw.len() > MAX_MESSAGE_BYTES * 3 {
             return Err(Error::InvalidRequest);
         }
         let u = url::Url::parse(raw).map_err(|_| Error::InvalidRequest)?;
-        if u.scheme() != "pmcompat"
+        if u.scheme() != "gscompat"
             || u.host_str() != Some("host")
             || u.port().is_some()
             || !u.username().is_empty()
@@ -132,14 +132,14 @@ pub(crate) fn csp(nonce: &str, trust: &Trust) -> String {
         _ => "",
     };
     format!(
-        "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline' data: blob:{remote}; img-src data: blob:{remote}; font-src pmcompat: data: blob:{remote}; connect-src pmcompat: data: blob:; media-src data: blob:{remote}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+        "default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline' data: blob:{remote}; img-src data: blob:{remote}; font-src gscompat: data: blob:{remote}; connect-src gscompat: data: blob:; media-src data: blob:{remote}; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     )
 }
 #[cfg(any(target_os = "macos", test))]
 static DEFAULT_NATIVE_CSS: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     crate::native_style::stylesheet(
-        &pm_design::Tokens::new(pm_design::Scheme::Light, Default::default()),
-        &pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+        &gs_design::Tokens::new(gs_design::Scheme::Light, Default::default()),
+        &gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
     )
 });
 
@@ -154,7 +154,7 @@ pub(crate) fn page(
     let cfg = json!({"base":base,"generation":generation});
     let native_css = &*DEFAULT_NATIVE_CSS;
     format!(
-        "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"{}\"><meta name=\"color-scheme\" content=\"dark light\"><style id=\"pm-native\">{native_css}</style><style>[data-pm-contribution]>div{{box-sizing:border-box!important;max-width:100%!important;min-width:0!important}}html:not([data-pm-modal-doc]) [data-pm-modal]{{display:none}}[data-pm-modal-doc] body{{background:transparent;padding:0 20px}}</style><script nonce=\"{}\">const PM_HOST_CONFIG={};{}</script>",
+        "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"{}\"><meta name=\"color-scheme\" content=\"dark light\"><style id=\"gs-native\">{native_css}</style><style>[data-gs-contribution]>div{{box-sizing:border-box!important;max-width:100%!important;min-width:0!important}}html:not([data-gs-modal-doc]) [data-gs-modal]{{display:none}}[data-gs-modal-doc] body{{background:transparent;padding:0 20px}}</style><script nonce=\"{}\">const GS_HOST_CONFIG={};{}</script>",
         csp(nonce, trust),
         nonce,
         cfg,
@@ -173,12 +173,12 @@ mod tests {
         let c = channel();
         for u in [
             "http://host/test-capability/call?q=x",
-            "pmcompat://evil/test-capability/call?q=x",
-            "pmcompat://host/other/call?q=x",
-            "pmcompat://user@host/test-capability/call?q=x",
-            "pmcompat://host/test-capability/call?q=x&q=y",
-            "pmcompat://host/test-capability/call?q=x#secret",
-            "pmcompat://host/test-capability/../call?q=x",
+            "gscompat://evil/test-capability/call?q=x",
+            "gscompat://host/other/call?q=x",
+            "gscompat://user@host/test-capability/call?q=x",
+            "gscompat://host/test-capability/call?q=x&q=y",
+            "gscompat://host/test-capability/call?q=x#secret",
+            "gscompat://host/test-capability/../call?q=x",
         ] {
             assert!(c.route(u).is_err(), "{u}");
         }
@@ -187,7 +187,7 @@ mod tests {
     fn query_decodes_without_double_decode() {
         assert_eq!(
             channel()
-                .route("pmcompat://host/test-capability/call?q=%7B%22v%22%3A%22%2520%22%7D")
+                .route("gscompat://host/test-capability/call?q=%7B%22v%22%3A%22%2520%22%7D")
                 .unwrap(),
             ("call".into(), Some("{\"v\":\"%20\"}".into()))
         );
@@ -244,20 +244,20 @@ mod tests {
         assert!(!csp("fixture", &denied).contains("https:"));
         let granted = csp("fixture", &allowed);
         assert!(granted.contains("img-src data: blob: https:"));
-        assert!(granted.contains("connect-src pmcompat: data: blob:;"));
+        assert!(granted.contains("connect-src gscompat: data: blob:;"));
         assert!(!granted.contains(" http:"));
     }
     #[test]
     fn the_page_loads_engine_faces_from_its_own_channel_only() {
         let c = channel();
         assert_eq!(
-            c.route("pmcompat://host/test-capability/font?q=DM%20Sans%7C400%7C0")
+            c.route("gscompat://host/test-capability/font?q=DM%20Sans%7C400%7C0")
                 .unwrap(),
             ("font".to_owned(), Some("DM Sans|400|0".to_owned()))
         );
-        assert!(c.route("pmcompat://host/other/font?q=x").is_err());
+        assert!(c.route("gscompat://host/other/font?q=x").is_err());
         let trusted = csp("fixture", &Trust::Trusted);
-        assert!(trusted.contains("font-src pmcompat: data: blob:"));
+        assert!(trusted.contains("font-src gscompat: data: blob:"));
     }
     #[test]
     fn debug_redacts_capability() {
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn only_the_nonced_bundle_runs_and_it_connects_only_to_its_channel() {
         let h = page(
-            "pmcompat://host/test/",
+            "gscompat://host/test/",
             "test-nonce",
             1,
             "window.bundle=true;",
@@ -276,7 +276,7 @@ mod tests {
         assert!(h.contains(&policy));
         assert!(policy.contains("script-src 'nonce-test-nonce';"));
         assert!(!policy.contains("unsafe-eval"));
-        assert!(policy.contains("connect-src pmcompat: data: blob:;"));
-        assert!(h.contains("<script nonce=\"test-nonce\">const PM_HOST_CONFIG={\"base\":\"pmcompat://host/test/\",\"generation\":1};window.bundle=true;</script>"));
+        assert!(policy.contains("connect-src gscompat: data: blob:;"));
+        assert!(h.contains("<script nonce=\"test-nonce\">const GS_HOST_CONFIG={\"base\":\"gscompat://host/test/\",\"generation\":1};window.bundle=true;</script>"));
     }
 }

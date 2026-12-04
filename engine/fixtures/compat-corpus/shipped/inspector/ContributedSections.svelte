@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { InspectorSectionDefinition, PowermoveAPI } from 'powermove';
+  import type { InspectorSectionDefinition, GoStudioAPI } from 'gostudio';
 
   let { api, after, layerIds }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     after: 'content' | 'transform' | 'effects';
     layerIds: string[];
   } = $props();

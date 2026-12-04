@@ -1,5 +1,5 @@
 //! Tagged focus routes and semantic view policies; no geometry assertions.
-use pm_panel_agentpanel::{input::*, view::*};
+use gs_panel_agentpanel::{input::*, view::*};
 fn key(name: &str) -> Key {
     Key {
         name: name.into(),

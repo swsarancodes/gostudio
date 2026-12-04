@@ -2,10 +2,10 @@
 use crate::{Error, Result, fail};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-pub const SCENE: &str = "powermove.3d.scene";
-pub const OBJECT: &str = "powermove.3d.object";
-pub const LIGHT: &str = "powermove.3d.light";
-pub const CAMERA: &str = "powermove.3d.camera";
+pub const SCENE: &str = "gostudio.3d.scene";
+pub const OBJECT: &str = "gostudio.3d.object";
+pub const LIGHT: &str = "gostudio.3d.light";
+pub const CAMERA: &str = "gostudio.3d.camera";
 pub const MAX_DOCUMENT: usize = 8_000_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {

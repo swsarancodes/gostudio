@@ -56,7 +56,7 @@ impl State {
         let paint = crate::composition::open_paint(self.key());
         self.geometry.set(geometry.map(|placement| (paint, placement)));
     }
-    /// Powermove P-SLOT-LAZY: a control joins the window the first time a
+    /// goStudio P-SLOT-LAZY: a control joins the window the first time a
     /// paint shows it. AppKit lays out every view in the window, hidden or
     /// not, and on macOS 27 a control's first layout builds its SwiftUI
     /// graph (a millisecond or more each): a list of a few hundred rows made
@@ -141,7 +141,7 @@ impl State {
         Some((frame, local, outside || own.width <= 0. || own.height <= 0., parent))
     }
 }
-/// Powermove P-SLOT-BLEED: room around a control inside its wrapper. A
+/// goStudio P-SLOT-BLEED: room around a control inside its wrapper. A
 /// Liquid Glass control (a glass push button, a large search field) draws its
 /// rim and shadow a few points outside its frame; a wrapper cut at the frame
 /// cut them off, flat along the top and bottom (worst in light mode). The

@@ -2,7 +2,7 @@
 /* Ported from js/core/easing.js — behavior-preserving. */
 import type { PMRegistry } from '../registry';
 
-export function install(PM: PMRegistry): void {
+export function install(GS: PMRegistry): void {
 /** Newton + bisect cubic-bezier solver, cached per curve. */
 const cache = new Map<string, any>();
 function bezier(x1: number, y1: number, x2: number, y2: number): any {
@@ -51,7 +51,7 @@ const PRESETS: Record<string, number[]> = {
   expoIn:      [.7, 0, .84, 0],      expoOut:  [.16, 1, .3, 1],      expoInOut: [.87, 0, .13, 1],
   circIn:      [.55, 0, 1, .45],     circOut:  [0, .55, .45, 1],     circInOut: [.85, 0, .15, 1],
   backIn:      [.36, 0, .66, -.56],  backOut:  [.34, 1.56, .64, 1],  backInOut: [.68, -.6, .32, 1.6],
-  /* Powermove house curve — decisive entry, long settle. */
+  /* goStudio house curve — decisive entry, long settle. */
   power:       [.62, .05, 0, 1],
   swish:       [.8, 0, .2, 1],
   snap:        [.9, 0, .1, 1],
@@ -105,5 +105,5 @@ Ease.springDuration = (cfg: any) => {
   return 10;
 };
 
-PM.Ease = Ease;
+GS.Ease = Ease;
 }

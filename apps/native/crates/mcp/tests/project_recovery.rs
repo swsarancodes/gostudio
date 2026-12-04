@@ -1,10 +1,10 @@
-use pm_kernel::{
+use gs_kernel::{
     KernelActor, KernelConfig,
     locks::OpenDecision,
     persistence::DiskFormat,
     session::{ShellCall, ShellReply},
 };
-use pm_mcp::{Automation, McpSession, app_host::Host};
+use gs_mcp::{Automation, McpSession, app_host::Host};
 use serde_json::json;
 use std::{
     path::Path,
@@ -96,7 +96,7 @@ fn stop(host: Arc<Mutex<Automation>>, actor: Option<KernelActor>, clean: bool) {
 #[test]
 fn clean_headless_save_and_close_reopen_without_recovery() {
     for attached in [false, true] {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("clean-mcp-reopen"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("clean-mcp-reopen"));
         let (automation, actor) = host(&root, attached);
         let mut session = McpSession::new(automation.clone());
         let id = create_edited(&mut session);
@@ -120,7 +120,7 @@ fn clean_headless_save_and_close_reopen_without_recovery() {
 fn mcp_recovery_can_be_accepted_or_declined_with_a_project_bound_ticket() {
     for attached in [false, true] {
         for decision in ["recover", "discard", "open_as_copy"] {
-            let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-recovery-choice"));
+            let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-recovery-choice"));
             let (automation, actor) = host(&root, attached);
             let mut session = McpSession::new(automation.clone());
             let id = create_edited(&mut session);

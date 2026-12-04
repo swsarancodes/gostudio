@@ -4,7 +4,7 @@ use objc2::AnyThread;
 use objc2_foundation::{
     NSAttributedString, NSDictionary, NSInsetRect, NSRunLoop, NSRunLoopCommonModes, NSTimer,
 };
-use pm_design::motion::{Analytic, Preset};
+use gs_design::motion::{Analytic, Preset};
 use std::time::Instant;
 
 // Matches the prominent Export capsule in the desktop toolbar.

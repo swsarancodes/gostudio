@@ -22,7 +22,7 @@ writeFileSync(path.join(out, 'fixture.json'), JSON.stringify({ ordinal, sha256: 
   count: projects.length, source: 'engine/corpus', variant: 'unaltered', width: doc.w, height: doc.h, fps: doc.fps, duration: doc.dur }));
 
 // Node-compatible version of the tag's own e2e helper, as in trace-recorder/apply.ts.
-const ref = path.resolve(process.argv[3] ?? '/tmp/pm-ref-v1.2.0');
+const ref = path.resolve(process.argv[3] ?? '/tmp/gs-ref-v1.2.0');
 const helper = path.join(ref, 'apps/desktop/e2e/helpers/app.ts');
 const original = await Bun.file(helper).text();
 for (const anchor of ['_electron.launch({', '// Native dialogs are substituted', 'return { app, page };']) {

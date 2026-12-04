@@ -1,5 +1,5 @@
 //! Chromium localStorage `_origin\0<encoded key>` records. Export every origin
-//! and arbitrary extension key, not merely a Powermove allowlist.
+//! and arbitrary extension key, not merely a goStudio allowlist.
 use crate::{Result, leveldb::Database, snapshot::Snapshot, wire::utf16};
 use anyhow::{Context, bail, ensure};
 use serde::{Deserialize, Serialize};

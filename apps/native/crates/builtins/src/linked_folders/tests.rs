@@ -165,7 +165,7 @@ fn renamed_and_moved_files_are_followed_by_identity() {
     wav(&root.join("a.wav"));
     wav(&root.join("Sub/b.wav"));
     let mut project = linked_project(&root);
-    // The person renamed b in Powermove: its name is theirs to keep.
+    // The person renamed b in goStudio: its name is theirs to keep.
     let (b, _) = asset(&project, "b.wav");
     let b = b.clone();
     project["assets"][&b]["name"] = json!("Hero take");
@@ -344,7 +344,7 @@ fn linking_is_one_undo_step_and_sync_is_none() {
         .handle()
         .call(
             "linked",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -364,17 +364,17 @@ fn linking_is_one_undo_step_and_sync_is_none() {
     panels.close();
 }
 
-struct KernelActorForTest(pm_kernel::KernelActor);
+struct KernelActorForTest(gs_kernel::KernelActor);
 impl KernelActorForTest {
     fn new() -> Self {
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
-        let project = pm_model::json::parse(
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
+        let project = gs_model::json::parse(
             r##"{"id":"linked","name":"Linked","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
         )
         .unwrap();
         actor
             .handle()
-            .open("linked", pm_kernel::OpenSource::Untitled(project))
+            .open("linked", gs_kernel::OpenSource::Untitled(project))
             .wait()
             .unwrap()
             .unwrap();
@@ -398,7 +398,7 @@ fn sync_waits_for_an_open_edit_and_keeps_its_history_clean() {
         "linked",
         Request::new(
             Caller::native(),
-            pm_kernel::HistoryCall::Begin {
+            gs_kernel::HistoryCall::Begin {
                 label: "Person edit".into(),
             },
         ),
@@ -423,7 +423,7 @@ fn sync_waits_for_an_open_edit_and_keeps_its_history_clean() {
         "linked",
         Request::new(
             Caller::native(),
-            pm_kernel::HistoryCall::Commit { label: None },
+            gs_kernel::HistoryCall::Commit { label: None },
         ),
     )
     .wait()

@@ -194,7 +194,7 @@ pub fn library_item<'a>(
                 .find(|i| i.origin_repo.as_deref() == Some(repo))
         })
         .or_else(|| {
-            (publisher == "powermove")
+            (publisher == "gostudio")
                 .then(|| library.iter().find(|i| i.builtin && i.local_id == slug))
                 .flatten()
         })
@@ -408,7 +408,7 @@ pub fn permission_lines(permissions: &[String]) -> Vec<(&'static str, bool)> {
         .into_iter()
         .filter_map(|p| {
             Some(match p {
-                "full-access" => ("Needs full access to Powermove", true),
+                "full-access" => ("Needs full access to goStudio", true),
                 "project:write" => ("Edits your project", false),
                 "assets" => ("Imports files", false),
                 "network" => ("Uses the network", false),
@@ -445,9 +445,9 @@ pub fn includes_text(contributes: &[String]) -> String {
 pub fn requires_text(api: Option<u32>) -> &'static str {
     match compatibility(api) {
         Compatibility::SupportedLegacy | Compatibility::NativeV4 => {
-            "Supported by this version of Powermove"
+            "Supported by this version of goStudio"
         }
-        _ => "A newer version of Powermove",
+        _ => "A newer version of goStudio",
     }
 }
 /// "Today", "Yesterday", "3 days ago", then "Sep 19" (and the year once it
@@ -863,7 +863,7 @@ mod tests {
         );
         assert!(library_item("missing", "other", "timeline", &library).is_none());
         assert_eq!(
-            library_item("missing", "powermove", "timeline", &library)
+            library_item("missing", "gostudio", "timeline", &library)
                 .unwrap()
                 .local_id,
             "timeline"

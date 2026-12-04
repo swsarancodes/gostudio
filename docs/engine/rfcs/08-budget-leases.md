@@ -1,6 +1,6 @@
 # RFC 08: Budget leases
 
-Status: draft, version 0. Module: `pm_protocol::lease`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::lease`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: Engine and platform (leases, section 27).
 
 ## Purpose
@@ -42,7 +42,7 @@ once usage fits), `Request::RequestLease` (engine → host, answered with
 5. **Everything counts.** The job engine's duplicated decoders, glTF data,
    and pipelines count against its lease (section 19). Blender's memory is
    outside leases; Blender workers are bounded by measured RSS (contract
-   11, host services). `pm-wasm` has its own per-window budget in the
+   11, host services). `gs-wasm` has its own per-window budget in the
    renderer, outside this contract.
 
 ## Versioning
@@ -65,9 +65,9 @@ the total must keep equaling the sum on both sides.
 
 ## Implementation (Phase 2 infrastructure)
 
-Engine side: `pm_engine::lease::LeaseBudget`. Host side: main's
-`MemoryArbiter` (`apps/desktop/src/main/engine/arbiter.ts`) and pm-host's
-(`pm_host::arbiter`), with identical integer arithmetic. The global budget
+Engine side: `gs_engine::lease::LeaseBudget`. Host side: main's
+`MemoryArbiter` (`apps/desktop/src/main/engine/arbiter.ts`) and gs-host's
+(`gs_host::arbiter`), with identical integer arithmetic. The global budget
 is half of physical memory, at most physical minus 4 GiB, at least 1 GiB;
 the split is 600/400 per mille (interactive/job) idle and 850/150 during
 playback. Until an engine acknowledges a shrink, the host counts the larger

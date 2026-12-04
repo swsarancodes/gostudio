@@ -1,14 +1,14 @@
 //! The pinned 24-scalar / 18-map physical-material contract, without UI state.
 use super::*;
-use pm_scene3d::render::gltf::{MapRef, Material as Imported, MaterialType, Wrap};
-use pm_studio3d_engine::scene::GpuTextureMap;
+use gs_scene3d::render::gltf::{MapRef, Material as Imported, MaterialType, Wrap};
+use gs_studio3d_engine::scene::GpuTextureMap;
 
 /// Bounded decoded-pixel reuse survives immutable document-source replacement.
 pub(super) fn image(
-    resource: &pm_scene3d::render::Resource,
+    resource: &gs_scene3d::render::Resource,
     texture: usize,
 ) -> Result<Arc<Vec<u8>>, String> {
-    let pm_scene3d::import::Model::Gltf(model) = &resource.model else {
+    let gs_scene3d::import::Model::Gltf(model) = &resource.model else {
         return Err("Imported maps require glTF".into());
     };
     let texture = model
@@ -21,7 +21,7 @@ pub(super) fn image(
         .ok_or("Missing imported image")?;
     // Only a loaded resource has a content identity.
     if resource.key.is_empty() {
-        return pm_scene3d::render::texture_rgba(&image.bytes).map_err(|e| e.to_string());
+        return gs_scene3d::render::texture_rgba(&image.bytes).map_err(|e| e.to_string());
     }
     type Images = HashMap<(String, usize), std::sync::Weak<Vec<u8>>>;
     static CACHE: std::sync::OnceLock<Mutex<Images>> = std::sync::OnceLock::new();
@@ -34,7 +34,7 @@ pub(super) fn image(
         return Ok(pixels);
     }
 
-    let pixels = pm_scene3d::render::texture_rgba(&image.bytes).map_err(|e| e.to_string())?;
+    let pixels = gs_scene3d::render::texture_rgba(&image.bytes).map_err(|e| e.to_string())?;
     if cache.len() >= 1024 {
         cache.retain(|_, pixels| pixels.strong_count() > 0);
     }

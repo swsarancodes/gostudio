@@ -2,7 +2,7 @@
 
 ## What is an extension?
 
-In Powermove, panels, effects, transitions, themes, keymaps and more are extensions on a small core. Your own extensions use the same tools as the built-in ones. An extension can be:
+In goStudio, panels, effects, transitions, themes, keymaps and more are extensions on a small core. Your own extensions use the same tools as the built-in ones. An extension can be:
 
 - built in,
 - installed from the Store,
@@ -10,7 +10,7 @@ In Powermove, panels, effects, transitions, themes, keymaps and more are extensi
 
 ## How do I manage my extensions?
 
-Open Settings › Extensions. You can search, filter by type (Effects, Panels, Appearance, Layer Types, Media, Editor Tools, Other), turn any extension off and back on, and delete extensions you added. Turning off what you don't need keeps Powermove lighter.
+Open Settings › Extensions. You can search, filter by type (Effects, Panels, Appearance, Layer Types, Media, Editor Tools, Other), turn any extension off and back on, and delete extensions you added. Turning off what you don't need keeps goStudio lighter.
 
 ## What is the Store?
 
@@ -22,21 +22,21 @@ Store extensions run in their own sandboxed helper process, with their own stora
 
 ## Do I need an account to use the Store?
 
-You can browse and install without an account. A Powermove Account adds:
+You can browse and install without an account. A goStudio Account adds:
 
 - **Remember Installs on This Account:** keeps a list of the extensions you install from the Store. Turning it off deletes the list.
 - **Publishing:** you need to be signed in and have a handle to publish.
 
 ## How do I make my own extension?
 
-- Ask the agent to build one. Before it goes live, Powermove checks its files, compiles it and runs a quick test, then loads it into the open windows.
-- Or choose File › New › Extension…. The authoring guide is on GitHub: https://github.com/iterative-computer/powermove/blob/main/apps/native/js/v4/api-pack/EXTENSIONS.md
+- Ask the agent to build one. Before it goes live, goStudio checks its files, compiles it and runs a quick test, then loads it into the open windows.
+- Or choose File › New › Extension…. The authoring guide is on GitHub: https://github.com/goml/gostudio/blob/main/apps/native/js/v4/api-pack/EXTENSIONS.md
 
 If an extension edit goes wrong, Undo Extension Change rolls it back in one step.
 
 ## How do I publish to the Store?
 
-1. Sign in to your Powermove Account and choose your handle. Your handle can't be changed later.
+1. Sign in to your goStudio Account and choose your handle. Your handle can't be changed later.
 2. Turn the extension on and make sure it runs.
 3. In the Store, choose Publish… (or Publish Update… for a new version).
 
@@ -52,7 +52,7 @@ The first time you publish, a short browser check may ask you to confirm you are
 - "The code uses a permission manifest.json doesn't declare." Add the permission to the manifest, or remove the code that needs it.
 - "Someone else owns this extension on the Store." Another publisher already owns that name.
 - "This extension's manifest.json isn't valid JSON. Fix it and try again."
-- "This version of Powermove is too old for the Store. Update Powermove and try again."
+- "This version of goStudio is too old for the Store. Update goStudio and try again."
 - "Can't reach the Store. Check your connection and try again."
 - "Too many requests. Wait a moment and try again."
 
@@ -64,9 +64,9 @@ Yes. You can add an icon when you publish, and use Change Icon in your Library l
 
 They stay on the Store under your handle.
 
-## Do my Powermove 1 extensions work?
+## Do my goStudio 1 extensions work?
 
-They are copied to Powermove 2 on first launch and run in a compatibility mode. Extensions you add in Powermove 1 later can be brought in from Settings › Storage › Original App › Bring In Extensions…. See "Moving from Powermove 1 to Powermove 2".
+They are copied to goStudio 2 on first launch and run in a compatibility mode. Extensions you add in goStudio 1 later can be brought in from Settings › Storage › Original App › Bring In Extensions…. See "Moving from goStudio 1 to goStudio 2".
 
 ## An extension is broken or I want to report one
 
@@ -74,4 +74,4 @@ Turn it off in Settings › Extensions so you can keep working. Then tell Mallo 
 
 ## My export says an effect "isn't installed"
 
-The project uses an effect from an extension this Mac doesn't have. The message names it. Install that extension, or turn the effect off, then export again. If the effect "was saved by a newer Powermove", update Powermove.
+The project uses an effect from an extension this Mac doesn't have. The message names it. Install that extension, or turn the effect off, then export again. If the effect "was saved by a newer goStudio", update goStudio.

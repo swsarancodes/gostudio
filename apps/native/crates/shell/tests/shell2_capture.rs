@@ -2,8 +2,8 @@
 //! Shell 2 renderer captures: drag-to-dock preview, the docked result and the
 //! mockup tab strip, on the real GPUI tree + P-HEADLESS Metal renderer.
 use gpui::{AppContext, HeadlessAppContext, px, size};
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::layout::{DropTarget, Layout};
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::layout::{DropTarget, Layout};
 use std::sync::Arc;
 
 #[test]
@@ -27,14 +27,14 @@ fn drag_to_dock_preview_and_result_render() {
         let window = cx
             .open_window(size(px(m.window_width), px(m.window_height)), |_, cx| {
                 cx.new(|cx| {
-                    let mut v = pm_shell::view::Editor::new(tokens, None, cx);
+                    let mut v = gs_shell::view::Editor::new(tokens, None, cx);
                     v.layout = Layout::preset("design");
                     v
                 })
             })
             .unwrap();
         cx.run_until_parked();
-        let dir = std::path::Path::new("/tmp/pm-shell2");
+        let dir = std::path::Path::new("/tmp/gs-shell2");
         std::fs::create_dir_all(dir).unwrap();
         let before = cx.capture_screenshot(window.into()).unwrap();
         before.save(dir.join("headless-1-default.png")).unwrap();

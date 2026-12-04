@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { type ListingDto, Store } from '@powermove/registry/wire';
+import { type ListingDto, Store } from '@gostudio/registry/wire';
 import { createApp } from '../src/app';
 import { neonData } from '../src/db/client';
 import { extensions, featured, releases, repos } from '../src/db/schema';
@@ -18,7 +18,7 @@ test('browse returns a clean internal error without a database binding', async (
   const response = await createApp({ data: (env) => neonData(env.DATABASE_URL) }).request(
     '/v1/store/browse',
     {},
-    { APP_ORIGIN: 'https://cloud.trypowermove.com' } as CloudflareBindings,
+    { APP_ORIGIN: 'https://cloud.gostudio.goml.io' } as CloudflareBindings,
   );
   expect(response.status).toBe(500);
   expect(await json(response)).toEqual({ error: 'internal' });

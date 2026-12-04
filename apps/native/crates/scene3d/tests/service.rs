@@ -1,25 +1,25 @@
-use pm_scene3d::{
+use gs_scene3d::{
     schema,
     service::{self, Evaluator, WorldEvaluator},
 };
 use serde_json::{Value, json};
 struct Host;
 impl Evaluator for Host {
-    fn value(&mut self, _: &Value, _: &str, c: &Value, _: f64) -> pm_scene3d::Result<Value> {
+    fn value(&mut self, _: &Value, _: &str, c: &Value, _: f64) -> gs_scene3d::Result<Value> {
         Ok(c["v"].clone())
     }
-    fn active(&mut self, l: &Value, _: f64) -> pm_scene3d::Result<bool> {
+    fn active(&mut self, l: &Value, _: f64) -> gs_scene3d::Result<bool> {
         Ok(l["on"] != false)
     }
 }
 impl WorldEvaluator for Host {
-    fn world(&mut self, _: &Value, _: f64) -> pm_scene3d::Result<[f64; 16]> {
+    fn world(&mut self, _: &Value, _: f64) -> gs_scene3d::Result<[f64; 16]> {
         Ok(identity())
     }
-    fn parent(&mut self, _: &Value, _: f64) -> pm_scene3d::Result<[f64; 16]> {
+    fn parent(&mut self, _: &Value, _: f64) -> gs_scene3d::Result<[f64; 16]> {
         Ok(identity())
     }
-    fn opacity(&mut self, l: &Value, _: f64) -> pm_scene3d::Result<f64> {
+    fn opacity(&mut self, l: &Value, _: f64) -> gs_scene3d::Result<f64> {
         Ok(l["opacity"].as_f64().unwrap_or(1.))
     }
 }

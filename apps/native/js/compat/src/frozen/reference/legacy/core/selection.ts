@@ -4,8 +4,8 @@ import { layerPropertyChannels } from './project-index';
 /* Ported from js/core/selection.js — behavior-preserving. */
 import type { PMRegistry } from '../registry';
 
-export function install(PM: PMRegistry): void {
-PM.projGeneration = Number.isSafeInteger(PM.projGeneration) ? PM.projGeneration : 0;
+export function install(GS: PMRegistry): void {
+GS.projGeneration = Number.isSafeInteger(GS.projGeneration) ? GS.projGeneration : 0;
 
 function keyframes(project: any) {
   const out: any[] = [];
@@ -16,7 +16,7 @@ function keyframes(project: any) {
     if (!comp || seen.has(comp)) continue;
     seen.add(comp);
     for (const layer of comp.layers || []) {
-      const props = layerPropertyChannels(PM, layer);
+      const props = layerPropertyChannels(GS, layer);
       for (const prop of props) for (const key of temporalKeys(prop?.kf || [])) if (typeof key?.i === 'string') out.push(key);
     }
     projects.push(...Object.values(comp.comps || {}) as any[]);
@@ -33,35 +33,35 @@ function stringIds(values: any) {
   });
 }
 
-PM.resolveSelectedKeys = () => {
-  const ids = stringIds(PM.sel?.keys);
-  if (!ids.length || !PM.proj) return [];
-  if (PM.ProjectIndex) return ids.map((id: any) => PM.ProjectIndex.keyframe(id)).filter(Boolean);
-  const byId = new Map(keyframes(PM.proj).map(key => [key.i, key]));
+GS.resolveSelectedKeys = () => {
+  const ids = stringIds(GS.sel?.keys);
+  if (!ids.length || !GS.proj) return [];
+  if (GS.ProjectIndex) return ids.map((id: any) => GS.ProjectIndex.keyframe(id)).filter(Boolean);
+  const byId = new Map(keyframes(GS.proj).map(key => [key.i, key]));
   return ids.map((id: any) => byId.get(id)).filter(Boolean);
 };
 
-PM.replaceProject = (next: any, opts: any = {}) => {
-  const selection = opts.selection || PM.sel || {};
-  PM.proj = next;
-  PM.projGeneration++;
-  PM.ProjectIndex?.invalidate();
+GS.replaceProject = (next: any, opts: any = {}) => {
+  const selection = opts.selection || GS.sel || {};
+  GS.proj = next;
+  GS.projGeneration++;
+  GS.ProjectIndex?.invalidate();
 
   const layerIds = new Set((next?.layers || []).map((layer: any) => layer.id));
-  PM.sel.layers = stringIds(selection.layers).filter((id: any) => layerIds.has(id));
-  PM.sel.keys = stringIds(selection.keys);
+  GS.sel.layers = stringIds(selection.layers).filter((id: any) => layerIds.has(id));
+  GS.sel.keys = stringIds(selection.keys);
   const liveKeyIds = new Set(keyframes(next).map(key => key.i));
-  PM.sel.keys = PM.sel.keys.filter((id: any) => liveKeyIds.has(id));
-  if (opts.selection) PM.sel.chan = typeof selection.chan === 'string' ? selection.chan : null;
+  GS.sel.keys = GS.sel.keys.filter((id: any) => liveKeyIds.has(id));
+  if (opts.selection) GS.sel.chan = typeof selection.chan === 'string' ? selection.chan : null;
 
   const duration = Number.isFinite(Number(next?.dur)) ? Math.max(0, Number(next.dur)) : 0;
-  const time = Number(PM.time);
-  PM.time = Math.max(0, Math.min(duration, Number.isFinite(time) ? time : 0));
-  PM.exprCache?.clear();
-  PM.touch();
-  PM.rasterClear?.();
-  PM.bus.emit('layers'); PM.bus.emit('sel'); PM.bus.emit('assets'); PM.bus.emit('project');
-  PM.invalidate();
+  const time = Number(GS.time);
+  GS.time = Math.max(0, Math.min(duration, Number.isFinite(time) ? time : 0));
+  GS.exprCache?.clear();
+  GS.touch();
+  GS.rasterClear?.();
+  GS.bus.emit('layers'); GS.bus.emit('sel'); GS.bus.emit('assets'); GS.bus.emit('project');
+  GS.invalidate();
   return next;
 };
 }

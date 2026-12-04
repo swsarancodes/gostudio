@@ -1,5 +1,5 @@
 //! Project-owned metadata is durable independently of composition Undo/revision.
-use pm_model::{Document, JsString, Map, Node, NodeKind, Op, Value, patch::Patch};
+use gs_model::{Document, JsString, Map, Node, NodeKind, Op, Value, patch::Patch};
 
 pub const ALL_FIELDS: &[&str] = &[
     "memory",
@@ -13,7 +13,7 @@ pub enum MemoryCall {
     Mutate {
         /// Exact observed active notes, distinguishing missing from null.
         expected: Option<Value>,
-        operation: pm_model::memory::Operation,
+        operation: gs_model::memory::Operation,
         now: f64,
         id: JsString,
     },
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn metadata_preserves_zero_composition_revision_and_shared_values() {
         let document = Document::new(
-            Some(pm_model::json::parse(r#"{"id":"P","layers":[],"future":"\ud800"}"#).unwrap()),
+            Some(gs_model::json::parse(r#"{"id":"P","layers":[],"future":"\ud800"}"#).unwrap()),
             0,
         );
         let op = Op::Leaf(Patch::set(vec!["memoryEnabled".into()], Value::Bool(false)));

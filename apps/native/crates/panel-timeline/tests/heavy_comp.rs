@@ -8,15 +8,15 @@ use std::{
     time::Instant,
 };
 
-use pm_kernel::*;
-use pm_panel_timeline::{render::*, v4, *};
+use gs_kernel::*;
+use gs_panel_timeline::{render::*, v4, *};
 use serde_json::json;
 
 const LAYERS: usize = 2000;
 const GROUPS: usize = 200;
 const KEYS: usize = 1000;
 
-fn project() -> pm_model::Value {
+fn project() -> gs_model::Value {
     let mut layers = Vec::with_capacity(LAYERS);
     for g in 0..GROUPS {
         layers.push(
@@ -40,7 +40,7 @@ fn project() -> pm_model::Value {
         "vertices":(0..6000).map(|n| json!({"id":format!("v{n}"),"x":n,"y":n}))
             .collect::<Vec<_>>()
     }]);
-    pm_model::json::parse(
+    gs_model::json::parse(
         &json!({"id":"fixture", "w":1920,"h":1080,
         "fps":30,"dur":60,"assets":{},"comps":{},"layers":layers})
         .to_string(),
@@ -59,7 +59,7 @@ impl ModelPresenter for Presenter {
     fn media(&self, _: &Layer) -> Media {
         Media::Ready
     }
-    fn interpolation(&self, _: &pm_panel_timeline::Key) -> Interpolation {
+    fn interpolation(&self, _: &gs_panel_timeline::Key) -> Interpolation {
         Interpolation::Linear
     }
     fn track_accessibility_label(&self, _: tracks::Area, _: usize) -> Option<String> {
@@ -97,7 +97,7 @@ fn heavy_comp_timeline_work() {
         .unwrap()
         .unwrap();
     let mut published = (*kernel.published("heavy").unwrap()).clone();
-    let tokens = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default());
+    let tokens = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default());
     let mut model = TimelineModel::default();
     model.sync(&published);
     assert_eq!(model.rows().len(), LAYERS);
@@ -341,7 +341,7 @@ fn heavy_comp_timeline_work() {
 
     let previous_rows = model.clone();
     measure("property edit + sync", 1.0, |n| {
-        use pm_kernel::commands::{PropertyCommand, properties::SetProperty};
+        use gs_kernel::commands::{PropertyCommand, properties::SetProperty};
         kernel
             .call_blocking(
                 "heavy",
@@ -354,7 +354,7 @@ fn heavy_comp_timeline_work() {
                             PropertyCommand::Set(SetProperty::new(
                                 "l0",
                                 "position.x",
-                                pm_model::Value::Number((n + 1) as f64),
+                                gs_model::Value::Number((n + 1) as f64),
                                 0.,
                             ))
                             .into(),
@@ -371,7 +371,7 @@ fn heavy_comp_timeline_work() {
         assert!(!Arc::ptr_eq(&model.index, &previous));
         assert_eq!(
             model.index.channel("l0", "position.x").unwrap().value,
-            pm_model::Value::Number((n + 1) as f64)
+            gs_model::Value::Number((n + 1) as f64)
         );
         assert!(std::ptr::eq(
             model.index.layer("l1").unwrap(),

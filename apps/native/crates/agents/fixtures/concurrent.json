@@ -10,7 +10,7 @@
       "sha256": "d1e99bed3a3c1124e1872188de4cacf6169d87c5ca66110dfb2e3f0d6fde576e"
     }
   ],
-  "captureSha256": "b945c65723e12d9b04672bf2e647602da8590e966ba1d6c3ad31d2a4d456deb7",
+  "captureSha256": "70dea6771283851cbc43d762c969dd386e32a7d68a1a5ad278ace19a7d9890c1",
   "frames": [
     {
       "kind": "run",
@@ -38,8 +38,8 @@
         "id": 1,
         "params": {
           "clientInfo": {
-            "name": "powermove_agent",
-            "title": "Powermove Agent",
+            "name": "gostudio_agent",
+            "title": "goStudio Agent",
             "version": "1.0.0"
           },
           "capabilities": {
@@ -98,7 +98,7 @@
           "config": {
             "mcp_servers": {}
           },
-          "serviceName": "powermove"
+          "serviceName": "gostudio"
         }
       },
       "after": 3
@@ -116,7 +116,7 @@
           "config": {
             "mcp_servers": {}
           },
-          "serviceName": "powermove"
+          "serviceName": "gostudio"
         }
       },
       "after": 3

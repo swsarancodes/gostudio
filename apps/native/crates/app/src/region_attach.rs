@@ -126,7 +126,7 @@ fn region_record(
     let thumbnail = crate::media_thumbs::capture_thumbnail(&png, width, height, pixels.as_raw());
     let data = base64::engine::general_purpose::STANDARD.encode(&png);
     Ok(json!({
-        "id": pm_kernel::new_id("attachment"),
+        "id": gs_kernel::new_id("attachment"),
         "name": name,
         "size": png.len(),
         "type": "image/png",
@@ -152,7 +152,7 @@ fn clock(seconds: f64) -> String {
 }
 
 fn region_panels(
-    shell: Option<&pm_shell::view::Editor>,
+    shell: Option<&gs_shell::view::Editor>,
     bounds: (f64, f64, f64, f64),
     cx: &App,
 ) -> Vec<serde_json::Value> {
@@ -185,7 +185,7 @@ fn region_panels(
 /// Capture from the editor after GPUI returns the Controller to the app.
 /// Both layout metadata and a window redraw call back into the Controller.
 fn with_region_panels(
-    shell: Option<WeakEntity<pm_shell::view::Editor>>,
+    shell: Option<WeakEntity<gs_shell::view::Editor>>,
     rect: (f64, f64, f64, f64),
     window: &mut Window,
     cx: &mut App,
@@ -212,14 +212,14 @@ fn with_region_panels(
 /// Read the viewer's settled picture on the capture worker. Fetching its status
 /// can wait for the engine mutex, even when a completed frame is available.
 fn shown_picture(
-    viewer: &pm_engine_service::Viewer,
+    viewer: &gs_engine_service::Viewer,
     doc: u64,
     revision: u64,
     time: f64,
-) -> Option<pm_engine_service::Picture> {
+) -> Option<gs_engine_service::Picture> {
     let status = viewer.status();
     let (frame, picture) = (status.frame?, status.settled_picture?);
-    let at = picture.time.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+    let at = picture.time.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
     (picture.stamp.doc_id == doc
         && picture.stamp.revision == revision
         && picture.stamp.revision == frame.stamp.revision
@@ -278,7 +278,7 @@ impl Controller {
         let caption = if region.is_some() {
             format!("Viewer · {}", clock(captured_time))
         } else {
-            "Powermove".into()
+            "goStudio".into()
         };
         let runtime = self.builtins.runtime.clone();
         let dimensions = self.dimensions;
@@ -364,7 +364,7 @@ impl Controller {
                         let rgba = frame.into_raw();
                         Box::new(move || {
                             let (cw, ch, cut) = crop(&rgba, fw, fh, region);
-                            Ok(("Powermove selection.png".into(), cw, ch, cut))
+                            Ok(("goStudio selection.png".into(), cw, ch, cut))
                         })
                     }
                 };
@@ -424,16 +424,16 @@ mod tests {
     use super::{composition_region, crop, decode_png, encode_png, region_layers};
 
     use gpui::{AnyElement, App, AppContext, Context, Entity, TestAppContext, Window};
-    use pm_shell::{integration::Integration, view::Editor};
+    use gs_shell::{integration::Integration, view::Editor};
     use serde_json::json;
     use std::{cell::RefCell, rc::Rc};
 
     #[gpui::test]
     fn viewer_capture_at_289_percent_schedules_work_before_the_watchdog(cx: &mut TestAppContext) {
         use base64::Engine;
-        use pm_agents::persistence::Store;
-        use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
-        use pm_panel_agentpanel::{model::Panel, store::KernelStore};
+        use gs_agents::persistence::Store;
+        use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
+        use gs_panel_agentpanel::{model::Panel, store::KernelStore};
         use std::{
             fs,
             time::{Duration, Instant},
@@ -566,14 +566,14 @@ mod tests {
     impl Integration for PanelBridge {
         fn observe(&self, _: &mut Context<Editor>) {}
 
-        fn command(&self, _: &pm_shell::Command, _: &mut Window, _: &mut App) -> bool {
+        fn command(&self, _: &gs_shell::Command, _: &mut Window, _: &mut App) -> bool {
             false
         }
 
         fn panel(
             &self,
             _: &str,
-            _: pm_shell::layout::Rect,
+            _: gs_shell::layout::Rect,
             _: &mut Window,
             _: &mut App,
         ) -> Option<AnyElement> {
@@ -678,8 +678,8 @@ mod tests {
 
     #[test]
     fn region_metadata_finds_transformed_layers_and_excludes_distant_layers() {
-        let source = pm_model::json::parse(r##"{"id":"region-context-fixture","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"near","name":"Near","type":"solid","from":0,"dur":10,"on":true,"p":{"position.x":{"v":100,"kf":[]},"position.y":{"v":100,"kf":[]}},"d":{"w":20,"h":20,"color":"#ffffff"}},{"id":"far","name":"Far","type":"solid","from":0,"dur":10,"on":true,"p":{"position.x":{"v":500,"kf":[]},"position.y":{"v":300,"kf":[]}},"d":{"w":20,"h":20,"color":"#ffffff"}}]}"##).unwrap();
-        let p = pm_kernel::detached_publication("region-context-fixture", source);
+        let source = gs_model::json::parse(r##"{"id":"region-context-fixture","w":640,"h":360,"fps":30,"dur":10,"layers":[{"id":"near","name":"Near","type":"solid","from":0,"dur":10,"on":true,"p":{"position.x":{"v":100,"kf":[]},"position.y":{"v":100,"kf":[]}},"d":{"w":20,"h":20,"color":"#ffffff"}},{"id":"far","name":"Far","type":"solid","from":0,"dur":10,"on":true,"p":{"position.x":{"v":500,"kf":[]},"position.y":{"v":300,"kf":[]}},"d":{"w":20,"h":20,"color":"#ffffff"}}]}"##).unwrap();
+        let p = gs_kernel::detached_publication("region-context-fixture", source);
         let (layers, unavailable) = region_layers(&p, Some((80, 80, 40, 40)), 1.);
         assert_eq!(layers, vec![serde_json::json!("near")]);
         assert!(unavailable.is_empty(), "{unavailable:?}");
@@ -742,7 +742,7 @@ mod tests {
 }
 
 fn region_layers(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     region: Option<(u32, u32, u32, u32)>,
     time: f64,
 ) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
@@ -750,8 +750,8 @@ fn region_layers(
     let mut layers = vec![];
     let mut unavailable = vec![];
     if let Some((x, y, w, h)) = region {
-        let mut mirror = pm_kernel::QueryMirror::new(p);
-        for layer in pm_kernel::model::list_layers(
+        let mut mirror = gs_kernel::QueryMirror::new(p);
+        for layer in gs_kernel::model::list_layers(
             p.snapshot.root().unwrap(),
             p.snapshot.open_comp().as_deref(),
         ) {

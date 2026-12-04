@@ -9,12 +9,12 @@ use std::process::{Command as Process, Stdio};
 use std::time::Duration;
 
 use common::TempDir;
-use pm_kernel::journal::{self, JournalConfig, Recovery};
-use pm_kernel::{
+use gs_kernel::journal::{self, JournalConfig, Recovery};
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, Kernel, KernelActor, KernelConfig, OpenSource, Reply,
     Request, WorkspaceCall, WriteBody, base_hash_of,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",
@@ -59,7 +59,7 @@ fn handle(k: &mut Kernel, call: impl Into<Call>) -> Reply {
         .reply
 }
 
-fn layer_name(doc: &pm_model::Document) -> String {
+fn layer_name(doc: &gs_model::Document) -> String {
     doc.to_value()
         .and_then(|v| {
             v.get("comps")?.get("C1")?.get("layers")?.as_array()?[0]
@@ -70,7 +70,7 @@ fn layer_name(doc: &pm_model::Document) -> String {
         .unwrap()
 }
 
-fn recovered(root: &Path, current_base: Option<&str>) -> pm_kernel::Recovered {
+fn recovered(root: &Path, current_base: Option<&str>) -> gs_kernel::Recovered {
     match journal::recover(&root.join("P"), current_base, None) {
         Recovery::Recovered(r) => r,
         other => panic!("not recovered: {other:?}"),
@@ -249,7 +249,7 @@ fn without_a_checkpoint_only_the_true_base_replays() {
     drop(k);
     let session = journal::sessions(&dir.0.join("P")).pop().unwrap();
     std::fs::remove_file(session.join("checkpoint-00000000.json")).unwrap();
-    let canonical = pm_kernel::model::to_canonical(base.clone());
+    let canonical = gs_kernel::model::to_canonical(base.clone());
     match journal::recover(&dir.0.join("P"), None, Some(&canonical)) {
         Recovery::Recovered(r) => assert_eq!(layer_name(&r.document), "x"),
         other => panic!("{other:?}"),
@@ -268,7 +268,7 @@ fn without_a_checkpoint_only_the_true_base_replays() {
 
 // ── the kill test ───────────────────────────────────────────────────────────
 
-const CHILD_ENV: &str = "PM_KERNEL_KILL_CHILD";
+const CHILD_ENV: &str = "GS_KERNEL_KILL_CHILD";
 
 /// The child: edits as fast as it can, printing each acknowledged revision.
 fn child(dir: PathBuf) {
@@ -395,13 +395,13 @@ fn copy_tree(from: &Path, to: &Path) {
 /// recovered onto the saved file: none is stranded on the replaced base.
 #[test]
 fn quit_now_after_a_save_during_a_slow_checkpoint_recovers_every_edit() {
-    use pm_kernel::session::{
+    use gs_kernel::session::{
         RecoveryDecision, RecoveryResult, SessionSource, ShellCall, ShellReply,
     };
     use std::sync::{Arc, Condvar, Mutex};
     let dir = TempDir::new("save-point");
-    let file = dir.0.join("project.pmv");
-    let mut untitled = pm_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
+    let file = dir.0.join("project.gsv");
+    let mut untitled = gs_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
     common::save_as(&mut untitled, &file).unwrap();
     drop(untitled);
     let hold = Arc::new((Mutex::new(true), Condvar::new()));
@@ -415,7 +415,7 @@ fn quit_now_after_a_save_during_a_slow_checkpoint_recovers_every_edit() {
         ..Default::default()
     });
     let k = actor.handle();
-    let open = |k: &pm_kernel::KernelHandle, path: &Path| {
+    let open = |k: &gs_kernel::KernelHandle, path: &Path| {
         k.shell(ShellCall::Open {
             id: "P".into(),
             source: SessionSource::File(path.into()),
@@ -446,7 +446,7 @@ fn quit_now_after_a_save_during_a_slow_checkpoint_recovers_every_edit() {
     k.sync_journals().unwrap();
     let exited = dir.0.join("after-quit-now");
     copy_tree(&dir.0.join("journals"), &exited.join("journals"));
-    std::fs::copy(&file, exited.join("project.pmv")).unwrap();
+    std::fs::copy(&file, exited.join("project.gsv")).unwrap();
     let checkpoints = std::fs::read_dir(exited.join("journals/P"))
         .unwrap()
         .flat_map(|s| std::fs::read_dir(s.unwrap().path()).unwrap())
@@ -471,7 +471,7 @@ fn quit_now_after_a_save_during_a_slow_checkpoint_recovers_every_edit() {
     let reply = k
         .shell(ShellCall::PrepareOpen {
             id: "P".into(),
-            source: SessionSource::File(exited.join("project.pmv")),
+            source: SessionSource::File(exited.join("project.gsv")),
             electron_profile: None,
         })
         .unwrap();
@@ -509,13 +509,13 @@ fn quit_now_after_a_save_during_a_slow_checkpoint_recovers_every_edit() {
 /// there.
 #[test]
 fn quit_now_before_a_recovered_sessions_first_checkpoint_keeps_all_the_work() {
-    use pm_kernel::session::{
+    use gs_kernel::session::{
         RecoveryDecision, RecoveryResult, SessionSource, ShellCall, ShellReply,
     };
     use std::sync::{Arc, Condvar, Mutex};
     let dir = TempDir::new("continued");
-    let file = dir.0.join("project.pmv");
-    let mut untitled = pm_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
+    let file = dir.0.join("project.gsv");
+    let mut untitled = gs_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
     common::save_as(&mut untitled, &file).unwrap();
     drop(untitled);
     let hold = Arc::new((Mutex::new(false), Condvar::new()));
@@ -570,13 +570,13 @@ fn quit_now_before_a_recovered_sessions_first_checkpoint_keeps_all_the_work() {
     k.journal_sync().unwrap().sync().unwrap();
     let exited = dir.0.join("after-quit-now");
     copy_tree(&journals, &exited.join("journals"));
-    std::fs::copy(&file, exited.join("project.pmv")).unwrap();
+    std::fs::copy(&file, exited.join("project.gsv")).unwrap();
     *hold.0.lock().unwrap() = false;
     hold.1.notify_all();
     drop(k);
 
     let mut k = kernel(&exited.join("journals"), None);
-    let (ticket, recovery) = prepare(&mut k, &exited.join("project.pmv"));
+    let (ticket, recovery) = prepare(&mut k, &exited.join("project.gsv"));
     assert!(
         matches!(recovery, RecoveryResult::Recovered { truncated: false }),
         "{recovery:?}"
@@ -592,15 +592,15 @@ fn quit_now_before_a_recovered_sessions_first_checkpoint_keeps_all_the_work() {
 
 mod save_points {
     use super::*;
-    use pm_kernel::journal::SaveFault;
-    use pm_kernel::session::{
+    use gs_kernel::journal::SaveFault;
+    use gs_kernel::session::{
         RecoveryDecision, RecoveryResult, SessionHandle, SessionSource, ShellCall, ShellReply,
     };
     use std::sync::{Arc, Mutex};
 
     fn file_project(dir: &TempDir) -> PathBuf {
-        let file = dir.0.join("project.pmv");
-        let mut untitled = pm_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
+        let file = dir.0.join("project.gsv");
+        let mut untitled = gs_kernel::DocumentStore::new_untitled(parse(PROJECT).unwrap());
         common::save_as(&mut untitled, &file).unwrap();
         file
     }
@@ -741,7 +741,7 @@ mod save_points {
     fn a_same_document_with_another_history_is_not_adopted() {
         let dir = TempDir::new("save-point-other-writer");
         let file = file_project(&dir);
-        let other = dir.0.join("other.pmv");
+        let other = dir.0.join("other.gsv");
         std::fs::copy(&file, &other).unwrap();
         let journals = dir.0.join("journals");
         let mut k = kernel(&journals, None);
@@ -801,24 +801,24 @@ mod save_points {
         let dir = TempDir::new("abandoned-temp");
         let file = file_project(&dir);
         let abandoned = || {
-            let path = pm_kernel::project_io::temporary_sibling(&file);
+            let path = gs_kernel::project_io::temporary_sibling(&file);
             std::fs::write(&path, b"").unwrap();
             path
         };
         let opened_left = abandoned();
         let kept = [
             (
-                pm_kernel::project_io::temporary_sibling(&file),
+                gs_kernel::project_io::temporary_sibling(&file),
                 &b"partial"[..],
             ),
-            (dir.0.join(".project.pmv.not-a-uuid.tmp"), b""),
+            (dir.0.join(".project.gsv.not-a-uuid.tmp"), b""),
             (
-                pm_kernel::project_io::temporary_sibling(&dir.0.join("other.pmv")),
+                gs_kernel::project_io::temporary_sibling(&dir.0.join("other.gsv")),
                 b"",
             ),
             (
                 dir.0
-                    .join(".project.pmv.6f1c2a3b-4d5e-4f60-8a7b-1c2d3e4f5a6b.tmp.bak"),
+                    .join(".project.gsv.6f1c2a3b-4d5e-4f60-8a7b-1c2d3e4f5a6b.tmp.bak"),
                 b"",
             ),
         ];
@@ -827,7 +827,7 @@ mod save_points {
         }
         let target = dir.0.join("elsewhere");
         std::fs::write(&target, b"").unwrap();
-        let link = pm_kernel::project_io::temporary_sibling(&file);
+        let link = gs_kernel::project_io::temporary_sibling(&file);
         std::os::unix::fs::symlink(&target, &link).unwrap();
 
         let mut k = kernel(&dir.0.join("journals"), None);
@@ -845,7 +845,7 @@ mod save_points {
 
     /// Rewrites the first line of `path` (a segment head or checkpoint
     /// metadata) through `edit`, keeping a segment head's checksum valid.
-    fn rewrite_head(path: &Path, checksummed: bool, edit: impl Fn(&mut pm_model::json::Map)) {
+    fn rewrite_head(path: &Path, checksummed: bool, edit: impl Fn(&mut gs_model::json::Map)) {
         let text = std::fs::read_to_string(path).unwrap();
         let (head, rest) = text.split_once('\n').unwrap();
         let json = if checksummed {
@@ -857,9 +857,9 @@ mod save_points {
             panic!("head is not an object");
         };
         edit(&mut m);
-        let json = pm_model::json::to_canonical_string(&Value::Object(m));
+        let json = gs_model::json::to_canonical_string(&Value::Object(m));
         let head = if checksummed {
-            let sum = &pm_model::hash::sha256_hex(json.as_bytes())[..16];
+            let sum = &gs_model::hash::sha256_hex(json.as_bytes())[..16];
             format!("{sum} {json}")
         } else {
             json
@@ -883,11 +883,11 @@ mod save_points {
         (file, journals)
     }
 
-    /// A journal a newer Powermove wrote (a newer version, with a record
+    /// A journal a newer goStudio wrote (a newer version, with a record
     /// this build does not know) is refused as such, and its files are
     /// kept; it does not fail as a broken journal.
     #[test]
-    fn a_newer_journal_is_refused_as_made_by_a_newer_powermove() {
+    fn a_newer_journal_is_refused_as_made_by_a_newer_gostudio() {
         let dir = TempDir::new("journal-newer");
         let (file, journals) = crashed_session(&dir, 1_000);
         let session = session_dir(&journals);
@@ -897,7 +897,7 @@ mod save_points {
         });
         let mut text = std::fs::read_to_string(&segment).unwrap();
         let future = r#"{"t":"future","v":1}"#;
-        let sum = &pm_model::hash::sha256_hex(future.as_bytes())[..16];
+        let sum = &gs_model::hash::sha256_hex(future.as_bytes())[..16];
         text.push_str(&format!("{sum} {future}\n"));
         std::fs::write(&segment, text).unwrap();
         let (recovery, _) = reopen(&journals, &file);

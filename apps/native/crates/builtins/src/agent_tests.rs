@@ -1,8 +1,8 @@
 //! Real V8 panel, real kernel actor, real provider pipes; the provider is fake.
 use super::*;
-use pm_agents::{Provider, launch::Environment};
-use pm_kernel::{KernelActor, KernelConfig, OpenSource};
-use pm_surface::events::EventDetail;
+use gs_agents::{Provider, launch::Environment};
+use gs_kernel::{KernelActor, KernelConfig, OpenSource};
+use gs_surface::events::EventDetail;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -10,7 +10,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-fn wait(ticket: Ticket<Evaluation>) -> pm_runtime_v8::Result<Evaluation> {
+fn wait(ticket: Ticket<Evaluation>) -> gs_runtime_v8::Result<Evaluation> {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         if let Some(result) = ticket.try_take() {
@@ -25,7 +25,7 @@ fn finish(ticket: Ticket<Evaluation>) {
 }
 fn actor() -> KernelActor {
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(
+    let project = gs_model::json::parse(
         r##"{"id":"synthetic","name":"Synthetic","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
     )
     .unwrap();
@@ -49,14 +49,14 @@ fn environment(profile: &Path, mode: &str) -> Environment {
         executable: PathBuf::from("/bin/false"),
         vars: BTreeMap::from([
             ("PATH".into(), std::env::var("PATH").unwrap()),
-            ("PM_FAKE_PROVIDER".into(), mode.into()),
+            ("GS_FAKE_PROVIDER".into(), mode.into()),
             ("CLAUDE_BINARY".into(), fake.to_string_lossy().into_owned()),
         ]),
         tools: vec!["get_project_state".into()],
         composition_tools: vec!["get_project_state".into()],
         compatible: None,
-        aero: None,
-        powermove: None,
+        goagent: None,
+        gostudio: None,
         secrets: None,
         net: None,
         keychain_prefix: String::new(),
@@ -102,7 +102,7 @@ impl Agent {
         panel.text();
         if panel.surface().surface.nodes().values().any(|node|
             node.props.get("id").and_then(Value::as_str) == Some("agent-access"))
-            && { let agent = panel.agent(); let state = agent.lock().unwrap(); state.panel.session(state.panel.active_id()).unwrap().settings.access != pm_agents::Access::Editor } {
+            && { let agent = panel.agent(); let state = agent.lock().unwrap(); state.panel.session(state.panel.active_id()).unwrap().settings.access != gs_agents::Access::Editor } {
             panel.choose("agent-access", "editor");
         }
         panel
@@ -139,7 +139,7 @@ impl Agent {
         panel.text();
         if panel.surface().surface.nodes().values().any(|node|
             node.props.get("id").and_then(Value::as_str) == Some("agent-access"))
-            && { let agent = panel.agent(); let state = agent.lock().unwrap(); state.panel.session(state.panel.active_id()).unwrap().settings.access != pm_agents::Access::Editor } {
+            && { let agent = panel.agent(); let state = agent.lock().unwrap(); state.panel.session(state.panel.active_id()).unwrap().settings.access != gs_agents::Access::Editor } {
             panel.choose("agent-access", "editor");
         }
         panel
@@ -376,7 +376,7 @@ fn typed_message_runs_a_bundled_provider_and_its_reply_survives_reopen() {
     let archive = actor.handle().state().settings["agentThreads.synthetic"].clone();
     drop(agent);
     panel.panels.close();
-    let stored = pm_model::json::to_canonical_string(&archive);
+    let stored = gs_model::json::to_canonical_string(&archive);
     assert!(stored.contains("Saw: Hi"), "{stored}");
     assert!(
         stored.contains("\"lastRunStatus\":\"completed\""),
@@ -429,7 +429,7 @@ fn steering_a_held_run_reaches_the_provider_and_the_conversation() {
     let log = root.path().join("provider.log");
     environment
         .vars
-        .insert("PM_FAKE_LOG".into(), log.to_string_lossy().into_owned());
+        .insert("GS_FAKE_LOG".into(), log.to_string_lossy().into_owned());
     let mut panel = Agent::mount(&actor, environment);
     panel.connected(Provider::Chatgpt);
     panel.send("Wait");
@@ -720,10 +720,10 @@ fn composition_run_gets_session_and_edit_tools_and_the_chosen_model() {
     let mut environment = environment(root.path(), "reply");
     let record = root.path().join("argv.json");
     environment.vars.insert(
-        "PM_FAKE_RECORD".into(),
+        "GS_FAKE_RECORD".into(),
         record.to_string_lossy().into_owned(),
     );
-    environment.tools = pm_mcp_tools();
+    environment.tools = gs_mcp_tools();
     environment.composition_tools = vec![
         "start_session".into(),
         "apply_commands".into(),
@@ -753,21 +753,21 @@ fn composition_run_gets_session_and_edit_tools_and_the_chosen_model() {
     assert_eq!(value("--effort"), "high");
     let allowed = value("--allowedTools");
     assert!(
-        allowed.contains("mcp__powermove__start_session"),
+        allowed.contains("mcp__gostudio__start_session"),
         "{allowed}"
     );
     assert!(
-        allowed.contains("mcp__powermove__apply_commands"),
+        allowed.contains("mcp__gostudio__apply_commands"),
         "{allowed}"
     );
     assert!(
-        !allowed.contains("mcp__powermove__export_video"),
+        !allowed.contains("mcp__gostudio__export_video"),
         "{allowed}"
     );
     // The tool server gets the run's grant token, never its id; the token
     // names this run while it lives.
     let config: Value = serde_json::from_str(&value("--mcp-config")).unwrap();
-    let server = config["mcpServers"]["powermove"]["args"]
+    let server = config["mcpServers"]["gostudio"]["args"]
         .as_array()
         .unwrap()
         .iter()
@@ -787,12 +787,12 @@ fn composition_run_gets_session_and_edit_tools_and_the_chosen_model() {
         .clone();
     assert_ne!(token, run);
     assert_eq!(
-        pm_agents::launch::grants::resolve(token).map(|(r, _)| r),
+        gs_agents::launch::grants::resolve(token).map(|(r, _)| r),
         Some(run)
     );
     panel.panels.close();
 }
-fn pm_mcp_tools() -> Vec<String> {
+fn gs_mcp_tools() -> Vec<String> {
     vec![
         "start_session".into(),
         "apply_commands".into(),
@@ -1034,7 +1034,7 @@ fn the_model_access_and_slash_menus_change_the_run_settings() {
     );
     let a = agent.clone();
     panel.pick(&menu, "auto", move |_| {
-        settings(&a).2 == pm_agents::Access::Project
+        settings(&a).2 == gs_agents::Access::Project
     });
     panel.click("agent-access");
     let menu = panel.request("agentMenu");
@@ -1042,14 +1042,14 @@ fn the_model_access_and_slash_menus_change_the_run_settings() {
     let ask = panel.request("agent.consent");
     assert_eq!(
         settings(&agent).2,
-        pm_agents::Access::Project,
+        gs_agents::Access::Project,
         "not before consent"
     );
     panel
         .panels
         .agent_consent(ask.input["effect"].as_u64().unwrap(), true)
         .unwrap();
-    assert_eq!(settings(&agent).2, pm_agents::Access::Computer);
+    assert_eq!(settings(&agent).2, gs_agents::Access::Computer);
     // Slash: typing "/" opens the menu of v1's commands; /new starts a
     // thread (an empty one is reused, so this one has a message).
     panel.send("Hi");
@@ -1213,7 +1213,7 @@ fn full_access_runs_once_the_person_consents_and_asks_again_otherwise() {
     {
         let state = agent.lock().unwrap();
         let s = state.panel.session(state.panel.active_id()).unwrap();
-        assert_eq!(s.settings.access, pm_agents::Access::Computer);
+        assert_eq!(s.settings.access, gs_agents::Access::Computer);
         assert!(
             s.computer_consent,
             "the card's answer is kept for the thread"
@@ -1262,8 +1262,8 @@ fn an_auto_run_reaches_the_provider_and_shows_what_it_did() {
             .session(state.panel.active_id())
             .unwrap()
             .settings;
-        assert_eq!(settings.access, pm_agents::Access::Project);
-        assert_eq!(settings.approval, pm_agents::ApprovalMode::Auto);
+        assert_eq!(settings.access, gs_agents::Access::Project);
+        assert_eq!(settings.approval, gs_agents::ApprovalMode::Auto);
     }
     panel.send("Hi");
     panel.wait(idle);
@@ -1611,7 +1611,7 @@ fn slow_environment(profile: &Path, delay: &str) -> Environment {
     let mut environment = environment(profile, "slow");
     environment
         .vars
-        .insert("PM_FAKE_DELAY".into(), delay.into());
+        .insert("GS_FAKE_DELAY".into(), delay.into());
     environment
 }
 fn live_run(agent: &agent_host::SharedAgent, thread: &str) -> String {
@@ -1659,7 +1659,7 @@ fn a_delegated_task_runs_and_its_result_resumes_the_calling_run() {
     let actor = actor();
     let release = root.path().join("child-release");
     let mut environment = slow_environment(root.path(), "1.0");
-    environment.vars.insert("PM_FAKE_CHILD_RELEASE".into(), release.to_string_lossy().into_owned());
+    environment.vars.insert("GS_FAKE_CHILD_RELEASE".into(), release.to_string_lossy().into_owned());
     let mut panel = Agent::mount(&actor, environment);
     panel.connected(Provider::Chatgpt);
     // This fixture exercises the Editor tool set / App Server protocol.
@@ -2143,7 +2143,7 @@ fn a_result_that_cant_be_saved_is_kept_until_it_is() {
     panel.wait(|state| {
         task_row(state, &thread).is_some_and(|r| {
             r["task"]["progress"]
-                == "The task result could not be saved yet. Powermove keeps trying."
+                == "The task result could not be saved yet. goStudio keeps trying."
         })
     });
     thread::sleep(Duration::from_millis(1500));
@@ -2266,7 +2266,7 @@ impl FakeModel {
         let record = root.join("requests.jsonl");
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/fake-openai.py");
         let mut child = std::process::Command::new(script)
-            .env("PM_FAKE_OPENAI_RECORD", &record)
+            .env("GS_FAKE_OPENAI_RECORD", &record)
             .stdout(std::process::Stdio::piped())
             .spawn()
             .unwrap();
@@ -2297,10 +2297,10 @@ impl Drop for FakeModel {
 /// A plain-HTTP stand-in for the app's NSURLSession chat host.
 #[derive(Debug)]
 struct TestChat {
-    saved: pm_agents::compatible::Saved,
+    saved: gs_agents::compatible::Saved,
 }
-impl pm_agents::compatible::ChatHost for TestChat {
-    fn saved(&self) -> Option<pm_agents::compatible::Saved> {
+impl gs_agents::compatible::ChatHost for TestChat {
+    fn saved(&self) -> Option<gs_agents::compatible::Saved> {
         Some(self.saved.clone())
     }
     fn key(&self, _: &str) -> Option<String> {
@@ -2356,10 +2356,10 @@ impl pm_agents::compatible::ChatHost for TestChat {
 fn compatible_environment(root: &Path, model: &FakeModel) -> Environment {
     let mut environment = environment(root, "reply");
     environment.executable = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/fake-mcp.py");
-    environment.tools = pm_mcp_tools();
+    environment.tools = gs_mcp_tools();
     environment.composition_tools = vec!["get_project_state".into()];
     environment.compatible = Some(std::sync::Arc::new(TestChat {
-        saved: pm_agents::compatible::Saved {
+        saved: gs_agents::compatible::Saved {
             base_url: format!("http://127.0.0.1:{}/v1", model.port),
             model: "fixture-model".into(),
             vision: false,
@@ -2369,7 +2369,7 @@ fn compatible_environment(root: &Path, model: &FakeModel) -> Environment {
     environment
 }
 #[test]
-fn a_connected_model_runs_with_the_powermove_tools_and_streams_its_reply() {
+fn a_connected_model_runs_with_the_gostudio_tools_and_streams_its_reply() {
     let root = tempfile::tempdir().unwrap();
     let actor = actor();
     let model = FakeModel::start(root.path());
@@ -2401,7 +2401,7 @@ fn a_connected_model_runs_with_the_powermove_tools_and_streams_its_reply() {
         .collect::<Vec<_>>();
     assert_eq!(offered, ["get_project_state"]);
     // The run's system prompt opens with the instructions every agent shares.
-    let shared = pm_agents::AGENT_INSTRUCTIONS.lines().next().unwrap();
+    let shared = gs_agents::AGENT_INSTRUCTIONS.lines().next().unwrap();
     assert!(
         first["messages"][0]["content"]
             .as_str()
@@ -2614,7 +2614,7 @@ fn steering_a_held_parent_retains_the_direction_after_child_results() {
         let requests = root.path().join("requests.jsonl");
         let mut environment = slow_environment(root.path(), "1.0");
         environment.vars.insert(
-            "PM_FAKE_REQUESTS".into(),
+            "GS_FAKE_REQUESTS".into(),
             requests.to_string_lossy().into_owned(),
         );
         let mut panel = Agent::mount(&actor, environment);

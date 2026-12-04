@@ -1,7 +1,7 @@
-//! Small helpers over `pm_model::Value` with the old code's JavaScript
-//! semantics (`Math.round`, `PM.snapF`, `isProperty`, `PM.P`).
+//! Small helpers over `gs_model::Value` with the old code's JavaScript
+//! semantics (`Math.round`, `GS.snapF`, `isProperty`, `GS.P`).
 
-use pm_model::{JsString, Map, Node, Value};
+use gs_model::{JsString, Map, Node, Value};
 
 use crate::error::CommandError;
 
@@ -12,15 +12,15 @@ pub(crate) fn same(node: &Node, value: &Value) -> bool {
 
 /// `Math.round` (halves toward +∞).
 pub(crate) fn js_round(x: f64) -> f64 {
-    pm_eval::js_sem::math_round(x)
+    gs_eval::js_sem::math_round(x)
 }
 
-/// `PM.snapF(t, fps)`: the nearest frame start.
+/// `GS.snapF(t, fps)`: the nearest frame start.
 pub(crate) fn snap(t: f64, fps: f64) -> f64 {
     js_round(t * fps) / fps
 }
 
-/// `PM.clamp`.
+/// `GS.clamp`.
 pub(crate) fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
     x.max(lo).min(hi)
 }
@@ -43,7 +43,7 @@ pub(crate) fn is_property(value: &Value) -> bool {
         .is_some_and(|m| m.contains_key("v") && m.get("kf").is_some_and(|k| k.as_array().is_some()))
 }
 
-/// `PM.P(v)`: `{ v, kf: [], expr: null }`.
+/// `GS.P(v)`: `{ v, kf: [], expr: null }`.
 pub(crate) fn property(v: Value) -> Value {
     let mut m = Map::new();
     m.insert("v", v);
@@ -98,5 +98,5 @@ pub(crate) fn layer_name(layer: &Value, id: &str) -> String {
 
 /// `String.prototype.trim`.
 pub(crate) fn js_trim(s: &str) -> &str {
-    pm_model::json::js_trim(s)
+    gs_model::json::js_trim(s)
 }

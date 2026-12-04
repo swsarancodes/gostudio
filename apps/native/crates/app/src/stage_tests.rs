@@ -2,8 +2,8 @@
 //! screen). Test threads have no font registry, so pictures with text are
 //! left to `--stage-capture`, which draws the whole film with the app's fonts.
 use crate::stage_capture::*;
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::stage::CueSheet;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::stage::CueSheet;
 
 /// The engine draws the room, the stage paints it, and the first frame is
 /// the clear veil (never white).

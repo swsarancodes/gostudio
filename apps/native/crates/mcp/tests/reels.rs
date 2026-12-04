@@ -1,11 +1,11 @@
-//! Reels from talking footage through `run_script`: pm.timeline.tighten cuts
+//! Reels from talking footage through `run_script`: gs.timeline.tighten cuts
 //! by transcript words, trims dead air to a leave, places every edge on
 //! measured quiet (or hands it back for review), records each cut for review
-//! and punches in on jump cuts; pm.media.snapToSentences keeps reel ranges on
+//! and punches in on jump cuts; gs.media.snapToSentences keeps reel ranges on
 //! whole sentences;
-//! pm.review flags jump cuts and captions outside the vertical safe zone.
-use pm_kernel::{MediaCommand, Origin};
-use pm_mcp::{Automation, McpSession};
+//! gs.review flags jump cuts and captions outside the vertical safe zone.
+use gs_kernel::{MediaCommand, Origin};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -21,7 +21,7 @@ impl Fixture {
     /// A 1080×1920 composition 11.5 s long holding one clip of a 60 s
     /// talking video, from source 0.5 s (composition = source − 0.5).
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-reels"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-reels"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id: String = host
             .create_project(
@@ -34,7 +34,7 @@ impl Fixture {
         let r = host.revision(&id).unwrap();
         host.apply_commands(
             &id,
-            vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:pm_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":60,"w":1080,"h":1920,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()],
+            vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:gs_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":60,"w":1080,"h":1920,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()],
             "Synthetic fixture",
             Origin::Mcp,
             r,
@@ -129,15 +129,15 @@ impl Heard {
             .map_or(-90., |v| v.2)
     }
 }
-impl pm_mcp::EngineHook for Heard {
-    fn capture(&self, _: &pm_mcp::CaptureRequest) -> pm_mcp::Result<Value> {
+impl gs_mcp::EngineHook for Heard {
+    fn capture(&self, _: &gs_mcp::CaptureRequest) -> gs_mcp::Result<Value> {
         unreachable!()
     }
     fn resolve_media(
         &self,
-        _: &pm_mcp::services::MediaRequest,
-    ) -> pm_mcp::Result<pm_mcp::media_tools::MediaSource> {
-        Ok(pm_mcp::media_tools::MediaSource {
+        _: &gs_mcp::services::MediaRequest,
+    ) -> gs_mcp::Result<gs_mcp::media_tools::MediaSource> {
+        Ok(gs_mcp::media_tools::MediaSource {
             asset: json!({"id":"a","name":"Synthetic talk","kind":"video"}),
             duration: Some(60.),
             proxy: false,
@@ -146,10 +146,10 @@ impl pm_mcp::EngineHook for Heard {
     }
     fn probe(
         &self,
-        _: &pm_mcp::services::MediaRequest,
-        _: &pm_mcp::media_tools::MediaSource,
-    ) -> pm_mcp::Result<pm_mcp::media_tools::Probe> {
-        Ok(pm_mcp::media_tools::Probe {
+        _: &gs_mcp::services::MediaRequest,
+        _: &gs_mcp::media_tools::MediaSource,
+    ) -> gs_mcp::Result<gs_mcp::media_tools::Probe> {
+        Ok(gs_mcp::media_tools::Probe {
             format: Some("mov/mp4".into()),
             duration: Some(60.),
             start: 0.,
@@ -161,8 +161,8 @@ impl pm_mcp::EngineHook for Heard {
     }
     fn waveform(
         &self,
-        r: &pm_mcp::media_tools::WaveformRequest,
-    ) -> pm_mcp::Result<pm_mcp::media_tools::Waveform> {
+        r: &gs_mcp::media_tools::WaveformRequest,
+    ) -> gs_mcp::Result<gs_mcp::media_tools::Waveform> {
         let slots = ((r.end - r.start) * 100.).round() as usize;
         let at = |i: usize| r.start + i as f64 / 100.;
         let mut silences = vec![];
@@ -180,7 +180,7 @@ impl pm_mcp::EngineHook for Heard {
                 _ => {}
             }
         }
-        Ok(pm_mcp::media_tools::Waveform {
+        Ok(gs_mcp::media_tools::Waveform {
             loudness: json!({}),
             silences,
             image: None,
@@ -237,7 +237,7 @@ fn measured(heard: Heard) -> Fixture {
 fn tighten(f: &Fixture, words: &Value, options: &str) -> Value {
     f.script(
         words,
-        &format!("return await pm.timeline.tighten(pm.ids.layer(\"clip\"), {{ transcript: {{ words }}, punchIn: false{options} }});"),
+        &format!("return await gs.timeline.tighten(gs.ids.layer(\"clip\"), {{ transcript: {{ words }}, punchIn: false{options} }});"),
     )
 }
 fn ranges(r: &Value) -> Vec<Value> {
@@ -389,15 +389,15 @@ fn edges_that_cannot_leave_sound_come_back_for_review() {
 }
 
 /// Every cut tighten makes is recorded for the person's review with its kind,
-/// reason and the words it took (pm.cuts), and the result names them.
+/// reason and the words it took (gs.cuts), and the result names them.
 #[test]
 fn cuts_are_recorded_for_review_with_kind_and_reason() {
     let (words, heard) = rough();
     let f = measured(heard);
     let r = f.script(
         &words,
-        "const t = await pm.timeline.tighten(pm.ids.layer(\"clip\"), { transcript: { words }, punchIn: false, cuts: [{ from: 6, to: 6, kind: \"filler\", reason: \"filler um\" }] });\n\
-         return { t, cuts: (await pm.cuts.list()).map((c) => [c.kind, c.reason, c.words]) };",
+        "const t = await gs.timeline.tighten(gs.ids.layer(\"clip\"), { transcript: { words }, punchIn: false, cuts: [{ from: 6, to: 6, kind: \"filler\", reason: \"filler um\" }] });\n\
+         return { t, cuts: (await gs.cuts.list()).map((c) => [c.kind, c.reason, c.words]) };",
     );
     let ids = r["t"]["cutIds"].as_array().unwrap();
     assert_eq!(ids.len(), num(&r["t"]["cuts"]) as usize, "{r}");
@@ -437,7 +437,7 @@ fn ranges_snap_to_sentence_boundaries() {
     let f = Fixture::new();
     let r = f.script(
         &talk(),
-        "return [pm.media.snapToSentences([1.6, 6.0], words), pm.media.snapToSentences([4.3, 9.0], words)];",
+        "return [gs.media.snapToSentences([1.6, 6.0], words), gs.media.snapToSentences([4.3, 9.0], words)];",
     );
     assert_eq!(r[0]["start"], 0.88, "{r}");
     assert_eq!(r[0]["end"], 6.02, "{r}");
@@ -460,12 +460,12 @@ fn ranges_snap_to_sentence_boundaries() {
     // Ends inside the run-on: on the part that ends before 12.5 s (w19).
     let r = f.script(
         &json!(run),
-        "return pm.media.snapToSentences([1.0, 12.5], words);",
+        "return gs.media.snapToSentences([1.0, 12.5], words);",
     );
     assert_eq!(r["last"], "w10 w11 w12 w13 w14 w15 w16 w17 w18 w19", "{r}");
 }
 
-const SPLIT: &str = "return await pm.timeline.tighten(pm.ids.layer(\"clip\"), { transcript: { words }, deadAir: 0.85 });";
+const SPLIT: &str = "return await gs.timeline.tighten(gs.ids.layer(\"clip\"), { transcript: { words }, deadAir: 0.85 });";
 
 /// The reel keeps one clip track: the pieces are the only video layers, on
 /// the clip's track, in order and back to back, and the composition ends
@@ -507,9 +507,9 @@ fn the_pieces_stay_on_one_track_in_order() {
 /// review flags each jump. A shot change inside a cut is not a jump.
 #[test]
 fn jump_cuts_get_punch_ins_and_review_flags_the_rest() {
-    let review = "const tight = await pm.timeline.tighten(pm.ids.layer(\"clip\"), { transcript: { words }, deadAir: 0.85, OPTIONS });\n\
-         const pieces = await Promise.all(tight.clips.map((id) => pm.layers.get(id)));\n\
-         const r = await pm.review({ frames: false, transcript: false });\n\
+    let review = "const tight = await gs.timeline.tighten(gs.ids.layer(\"clip\"), { transcript: { words }, deadAir: 0.85, OPTIONS });\n\
+         const pieces = await Promise.all(tight.clips.map((id) => gs.layers.get(id)));\n\
+         const r = await gs.review({ frames: false, transcript: false });\n\
          return { tight, framing: pieces.map((p) => ['scale.x', 'position.x', 'position.y'].map((k) => p.properties.find((x) => x.path === k)!.value)), jumps: r.findings.filter((f) => f.kind === 'jump-cut').map((f) => f.time) };";
     let f = Fixture::new();
     let r = f.script(&talk(), &review.replace("OPTIONS", ""));
@@ -547,10 +547,10 @@ fn review_keeps_vertical_captions_in_the_safe_zone() {
     let f = Fixture::new();
     let r = f.script(
         &json!([]),
-        "const cap = await pm.captions.add([{ start: 0, end: 2, text: \"Do you know who I am?\" }]);\n\
-         const before = (await pm.review({ frames: false, transcript: false })).findings.filter((f) => f.kind === 'caption-safe-zone').map((f) => f.message);\n\
-         await pm.captions.style(cap, { placement: 'middle', offsetY: 190 });\n\
-         const after = (await pm.review({ frames: false, transcript: false })).findings.filter((f) => f.kind === 'caption-safe-zone').map((f) => f.message);\n\
+        "const cap = await gs.captions.add([{ start: 0, end: 2, text: \"Do you know who I am?\" }]);\n\
+         const before = (await gs.review({ frames: false, transcript: false })).findings.filter((f) => f.kind === 'caption-safe-zone').map((f) => f.message);\n\
+         await gs.captions.style(cap, { placement: 'middle', offsetY: 190 });\n\
+         const after = (await gs.review({ frames: false, transcript: false })).findings.filter((f) => f.kind === 'caption-safe-zone').map((f) => f.message);\n\
          return { before, after };",
     );
     assert_eq!(r["before"].as_array().unwrap().len(), 1, "{r}");

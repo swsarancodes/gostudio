@@ -3,16 +3,16 @@
 //! to the new publication, build the scene, hand a copy of the model to the
 //! surface. Prints the median and worst per edit kind.
 //!
-//! cargo bench -p pm-panel-timeline --bench timeline_scale [-- 5000 20000]
+//! cargo bench -p gs-panel-timeline --bench timeline_scale [-- 5000 20000]
 //!
 //! Target: under 8 ms a change.
 use std::time::{Duration, Instant};
 
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::commands::{KeyframeCommand, PropertyCommand};
-use pm_kernel::*;
-use pm_panel_timeline::render::{Interpolation, Label, Media, ModelPresenter, Scene};
-use pm_panel_timeline::{Layer, RowId, TimelineClient};
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::commands::{KeyframeCommand, PropertyCommand};
+use gs_kernel::*;
+use gs_panel_timeline::render::{Interpolation, Label, Media, ModelPresenter, Scene};
+use gs_panel_timeline::{Layer, RowId, TimelineClient};
 
 const BUDGET: Duration = Duration::from_millis(8);
 const RUNS: usize = 25;
@@ -34,7 +34,7 @@ impl ModelPresenter for Presenter {
     fn media(&self, _: &Layer) -> Media {
         Media::Ready
     }
-    fn interpolation(&self, key: &pm_panel_timeline::Key) -> Interpolation {
+    fn interpolation(&self, key: &gs_panel_timeline::Key) -> Interpolation {
         match key.stored_string("e") {
             Some("hold") => Interpolation::Hold,
             Some("linear") | None => Interpolation::Linear,
@@ -43,7 +43,7 @@ impl ModelPresenter for Presenter {
     }
     fn track_accessibility_label(
         &self,
-        _: pm_panel_timeline::tracks::Area,
+        _: gs_panel_timeline::tracks::Area,
         lane: usize,
     ) -> Option<String> {
         Some(format!("Track {lane}"))
@@ -55,7 +55,7 @@ fn edit(kind: &str, layer: &str, n: usize) -> Command {
         "move" => PropertyCommand::Set(SetProperty::new(
             layer,
             "position.x",
-            pm_model::Value::Number(100.0 + n as f64),
+            gs_model::Value::Number(100.0 + n as f64),
             1.0,
         ))
         .into(),
@@ -64,7 +64,7 @@ fn edit(kind: &str, layer: &str, n: usize) -> Command {
             channel: "rotation".into(),
             time: 0.5 + n as f64 * 0.1,
             key_id: format!("bench{n}"),
-            value: Some(pm_model::Value::Number(n as f64)),
+            value: Some(gs_model::Value::Number(n as f64)),
         }
         .into(),
         "rename" => Command::SetLayerName {
@@ -94,13 +94,13 @@ fn run(layers: usize) -> bool {
     kernel
         .open(
             "scale",
-            OpenSource::Untitled(pm_kernel::synthetic::project(layers)),
+            OpenSource::Untitled(gs_kernel::synthetic::project(layers)),
         )
         .wait()
         .unwrap()
         .unwrap();
     let tokens =
-        pm_design::Tokens::new(pm_design::Scheme::Dark, pm_design::Accessibility::default());
+        gs_design::Tokens::new(gs_design::Scheme::Dark, gs_design::Accessibility::default());
     let started = Instant::now();
     let mut client = TimelineClient::new(kernel.clone(), "scale", Caller::native()).unwrap();
     let first = Scene::from_model(&client.model, &Presenter, &tokens, 0.).unwrap();
@@ -109,7 +109,7 @@ fn run(layers: usize) -> bool {
         ms(started.elapsed()),
         first.total()
     );
-    let ids = pm_kernel::synthetic::main_layer_ids(layers);
+    let ids = gs_kernel::synthetic::main_layer_ids(layers);
     let target = ids[ids.len() / 2].clone();
     let mut ok = true;
     for kind in ["move", "keyframe", "rename", "toggle"] {

@@ -16,7 +16,7 @@ struct Demo {
     tiles: Option<Entity<onscreen::TileView>>,
     scroll: UniformListScrollHandle,
     frame: usize,
-    text: Vec<Entity<pm_shell::text::TextField>>,
+    text: Vec<Entity<gs_shell::text::TextField>>,
 }
 impl Render for Demo {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -125,7 +125,7 @@ impl Render for Demo {
                     .left_4()
                     .top(px(92.))
                     .w(px(160.))
-                    .child("POWERMOVE")
+                    .child("GOSTUDIO")
                     .child(div().mt_4().child("Media"))
                     .child(div().mt_2().child("Composition"))
                     .child(div().mt_2().child("Effects")),
@@ -201,7 +201,7 @@ fn main() -> anyhow::Result<()> {
                         size(px(1180.), px(760.)),
                     )))),
                 move |window, cx| {
-                    window.set_window_title("Powermove Native · S2");
+                    window.set_window_title("goStudio Native · S2");
                     let actions = glass::install(window);
                     let host = native::Host::install(window, &device);
                     if std::env::var_os("S2_MENU").is_some() {
@@ -237,13 +237,13 @@ fn main() -> anyhow::Result<()> {
                         .into_iter()
                         .map(|(kind, label, value)| {
                             cx.new(|cx| {
-                                pm_shell::text::TextField::new(
+                                gs_shell::text::TextField::new(
                                     kind,
                                     label,
                                     value,
-                                    pm_design::Tokens::new(
-                                        pm_design::Scheme::Dark,
-                                        pm_design::Accessibility::default(),
+                                    gs_design::Tokens::new(
+                                        gs_design::Scheme::Dark,
+                                        gs_design::Accessibility::default(),
                                     ),
                                     window,
                                     cx,

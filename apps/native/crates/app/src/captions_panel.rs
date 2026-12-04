@@ -1,19 +1,19 @@
 //! Window ▸ Panels ▸ Captions (S087) and the caption workflows (S093) over
-//! pm-services `surfaces::captions`: the cue list of the captions layer
+//! gs-services `surfaces::captions`: the cue list of the captions layer
 //! selected anywhere in the editor (else the one last chosen, else the
 //! first), search, select-and-seek, inline edit, Add at Playhead, Split,
 //! Delete, Import (SRT/WebVTT picker or drop) and Export Captions….
 //! Every edit is one kernel transaction with today's Undo names.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_captions::{CaptionCue, CaptionFormat};
-use pm_kernel::commands::captions::{
+use gs_captions::{CaptionCue, CaptionFormat};
+use gs_kernel::commands::captions::{
     AddCaptions, CaptionCommand, CaptionEdit, CaptionFormat as WireFormat, CueSource,
 };
-use pm_kernel::{Call, Caller, Command, Reply, Request, SelectionCall, WriteBody};
-use pm_services::surfaces::captions::{self as backing, Layer, Selection, SelectionMode};
-use pm_shell::MenuEntry;
-use pm_shell::text::{TextEvent, TextField, TextKind};
+use gs_kernel::{Call, Caller, Command, Reply, Request, SelectionCall, WriteBody};
+use gs_services::surfaces::captions::{self as backing, Layer, Selection, SelectionMode};
+use gs_shell::MenuEntry;
+use gs_shell::text::{TextEvent, TextField, TextKind};
 use serde_json::{Value, json};
 use std::{path::PathBuf, rc::Rc};
 
@@ -38,7 +38,7 @@ pub fn file_info(file_name: &str) -> (String, Option<String>) {
     if let Some((name, ext)) = base.rsplit_once('.')
         && (2..=5).contains(&ext.len())
         && ext.chars().all(|c| c.is_ascii_alphanumeric())
-        && pm_builtins::media_import::extensions().contains(&ext.to_ascii_lowercase().as_str())
+        && gs_builtins::media_import::extensions().contains(&ext.to_ascii_lowercase().as_str())
         && !name.is_empty()
     {
         return (name.into(), None);
@@ -63,7 +63,7 @@ fn language_tag(tag: &str) -> bool {
             (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric())
         })
 }
-/// Today's `PM.tc`: `HH:MM:SS:FF` at the composition rate.
+/// Today's `GS.tc`: `HH:MM:SS:FF` at the composition rate.
 pub fn timecode(seconds: f64, fps: f64) -> String {
     let fps = if fps.is_finite() && fps > 0. {
         fps
@@ -123,31 +123,31 @@ pub struct Doc {
     pub work: Option<[f64; 2]>,
     pub project: String,
 }
-fn wire(node: &pm_model::Node) -> Option<Value> {
-    serde_json::from_str(&pm_model::json::to_canonical_string(&node.to_value())).ok()
+fn wire(node: &gs_model::Node) -> Option<Value> {
+    serde_json::from_str(&gs_model::json::to_canonical_string(&node.to_value())).ok()
 }
 /// Reads the published open composition (`None` without a document).
-pub fn read(published: &pm_kernel::Published) -> Option<Doc> {
+pub fn read(published: &gs_kernel::Published) -> Option<Doc> {
     let root = published.snapshot.root()?;
     let open = published.snapshot.open_comp();
-    let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+    let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
     Some(read_composition(root, comp, wire))
 }
 
 fn read_composition(
-    root: &pm_model::Node,
-    comp: &pm_model::Node,
-    read_cues: impl Fn(&pm_model::Node) -> Option<Value>,
+    root: &gs_model::Node,
+    comp: &gs_model::Node,
+    read_cues: impl Fn(&gs_model::Node) -> Option<Value>,
 ) -> Doc {
-    let number = |node: &pm_model::Node| match node.kind() {
-        pm_model::NodeKind::Number(n) if n.is_finite() => Some(*n),
+    let number = |node: &gs_model::Node| match node.kind() {
+        gs_model::NodeKind::Number(n) if n.is_finite() => Some(*n),
         _ => None,
     };
     let mut layers = vec![];
     let mut names = vec![];
     let mut on = vec![];
     let mut languages = vec![];
-    for layer in pm_kernel::model::layers_of(comp) {
+    for layer in gs_kernel::model::layers_of(comp) {
         let string = |key| layer.get(key).and_then(crate::node_string);
         if string("type") != Some("captions") {
             continue;
@@ -162,15 +162,15 @@ fn read_composition(
             id: string("id").unwrap_or_default().into(),
             from: layer.get("from").and_then(number).unwrap_or(0.),
             locked: matches!(
-                layer.get("lock").map(pm_model::Node::kind),
-                Some(pm_model::NodeKind::Bool(true))
+                layer.get("lock").map(gs_model::Node::kind),
+                Some(gs_model::NodeKind::Bool(true))
             ),
             cues,
         });
         names.push(string("name").unwrap_or("Captions").to_owned());
         on.push(!matches!(
-            layer.get("on").map(pm_model::Node::kind),
-            Some(pm_model::NodeKind::Bool(false))
+            layer.get("on").map(gs_model::Node::kind),
+            Some(gs_model::NodeKind::Bool(false))
         ));
         languages.push(
             content
@@ -202,8 +202,8 @@ fn read_composition(
     }
 }
 
-fn model(value: Value) -> pm_model::Value {
-    pm_model::json::parse(&value.to_string()).unwrap_or(pm_model::Value::Null)
+fn model(value: Value) -> gs_model::Value {
+    gs_model::json::parse(&value.to_string()).unwrap_or(gs_model::Value::Null)
 }
 fn edit(layer: &str, edit: CaptionEdit) -> Command {
     CaptionCommand::Edit {
@@ -226,7 +226,7 @@ pub fn import_command(
     name: String,
     language: Option<String>,
 ) -> (String, Command) {
-    let id = pm_kernel::new_id("L");
+    let id = gs_kernel::new_id("L");
     let command = CaptionCommand::Add(Box::new(AddCaptions {
         id: id.clone(),
         name: Some(name),
@@ -247,7 +247,7 @@ pub fn import_command(
 }
 /// `add_captions` from cues in composition seconds (Generate, an empty layer).
 pub fn cues_command(name: &str, cues: Value, language: Option<String>) -> (String, Command) {
-    let id = pm_kernel::new_id("L");
+    let id = gs_kernel::new_id("L");
     let command = CaptionCommand::Add(Box::new(AddCaptions {
         id: id.clone(),
         name: Some(name.into()),
@@ -266,7 +266,7 @@ pub fn cues_command(name: &str, cues: Value, language: Option<String>) -> (Strin
 /// over a showing cue or with less than a frame of room.
 pub fn add_span(layer: &Layer, at: f64, fps: f64) -> Result<(f64, f64), &'static str> {
     let local = at - layer.from;
-    if pm_captions::cue_index_at(&layer.cues, local).is_some() {
+    if gs_captions::cue_index_at(&layer.cues, local).is_some() {
         return Err("A caption is already showing here");
     }
     let next = layer.cues.iter().find(|c| c.start > local);
@@ -365,7 +365,7 @@ pub struct State {
 pub fn panel(
     v: &mut Controller,
     id: &str,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> Option<AnyElement> {
@@ -565,7 +565,7 @@ impl Controller {
             return false;
         };
         let id = plan.wire["id"].as_str().unwrap_or_default().to_owned();
-        let tail = pm_kernel::new_id("cue");
+        let tail = gs_kernel::new_id("cue");
         let command = edit(
             &layer.id,
             CaptionEdit::SplitWithId {
@@ -586,9 +586,9 @@ impl Controller {
         );
         true
     }
-    fn captions_stamp(&self) -> Option<pm_services::surfaces::DocumentStamp> {
+    fn captions_stamp(&self) -> Option<gs_services::surfaces::DocumentStamp> {
         let p = self.published.as_ref()?;
-        Some(pm_services::surfaces::DocumentStamp {
+        Some(gs_services::surfaces::DocumentStamp {
             project: p.project.clone(),
             session: p.snapshot.doc_id,
             revision: p.revision(),
@@ -604,7 +604,7 @@ impl Controller {
         let Some(layer) = self.captions_layer() else {
             // An empty layer from the composition start, then the cue on it.
             let (id, command) = cues_command("Captions", json!([]), None);
-            let cue = pm_kernel::new_id("cue");
+            let cue = gs_kernel::new_id("cue");
             let insert = edit(
                 &id,
                 CaptionEdit::Insert(model(
@@ -628,7 +628,7 @@ impl Controller {
             Ok(span) => span,
             Err(message) => return self.note(message.into(), cx),
         };
-        let cue = pm_kernel::new_id("cue");
+        let cue = gs_kernel::new_id("cue");
         let command = edit(
             &layer.id,
             CaptionEdit::Insert(model(
@@ -1020,7 +1020,7 @@ fn watch(cx: &mut Context<Controller>) {
                     viewer
                         .status()
                         .clock
-                        .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing)
+                        .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing)
                 });
                 if !playing {
                     v.captions.watching = false;
@@ -1030,7 +1030,7 @@ fn watch(cx: &mut Context<Controller>) {
                 let time = v.time();
                 let under = v
                     .captions_layer()
-                    .and_then(|l| pm_captions::cue_index_at(&l.cues, time - l.from));
+                    .and_then(|l| gs_captions::cue_index_at(&l.cues, time - l.from));
                 if under != v.captions.drawn_cue {
                     cx.notify();
                 }
@@ -1046,7 +1046,7 @@ fn watch(cx: &mut Context<Controller>) {
 
 fn render(
     v: &mut Controller,
-    bounds: pm_shell::layout::Rect,
+    bounds: gs_shell::layout::Rect,
     window: &mut Window,
     cx: &mut Context<Controller>,
 ) -> AnyElement {
@@ -1084,7 +1084,7 @@ fn render(
                     v.captions_command(command, window, cx);
                 }))
         };
-        return pm_shell::view::empty_state(
+        return gs_shell::view::empty_state(
             &t,
             "No Captions",
             "Import an SRT or WebVTT file, or select a clip and generate captions from its speech.",
@@ -1113,13 +1113,13 @@ fn render(
         viewer
             .status()
             .clock
-            .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing)
+            .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing)
     });
     let shown: Rc<[(usize, CaptionCue)]> = backing::shown(&layer, &v.captions.query)
         .into_iter()
         .map(|(i, c)| (i, c.clone()))
         .collect();
-    let under = pm_captions::cue_index_at(&layer.cues, time - layer.from);
+    let under = gs_captions::cue_index_at(&layer.cues, time - layer.from);
     // Keep the spoken cue in view while playing, unless the person is busy.
     let follow = backing::follow(
         &layer,
@@ -1357,14 +1357,14 @@ fn render(
             .rounded(px(m.control_radius))
             // The well recipe: the ink at the wash step (an opaque field
             // colour nearly vanishes on the panel).
-            .bg(pm_shell::kit::ink(c.text, t.translucency.hover))
+            .bg(gs_shell::kit::ink(c.text, t.translucency.hover))
             .text_size(px(ty.body))
             .text_color(rgb(c.text))
             .child(div().flex_1().truncate().child(name))
-            .child(pm_shell::symbol::symbol(
+            .child(gs_shell::symbol::symbol(
                 "chevron.up.chevron.down",
                 m.symbol_panel,
-                pm_shell::symbol::Weight::Medium,
+                gs_shell::symbol::Weight::Medium,
                 c.secondary,
                 window,
             ))
@@ -1379,16 +1379,16 @@ fn render(
         .id("caption-actions")
         .role(Role::Button)
         .aria_label("Caption Actions")
-        .tooltip(pm_shell::view::tooltip(&t, "Caption Actions"))
+        .tooltip(gs_shell::view::tooltip(&t, "Caption Actions"))
         .flex_none()
         .size(px(m.hit))
         .flex()
         .items_center()
         .justify_center()
-        .child(pm_shell::symbol::symbol(
+        .child(gs_shell::symbol::symbol(
             "ellipsis.circle",
             m.symbol_panel,
-            pm_shell::symbol::Weight::Medium,
+            gs_shell::symbol::Weight::Medium,
             c.secondary,
             window,
         ))
@@ -1473,11 +1473,11 @@ fn render(
                         .h(px(m.control))
                         .px(px(t.space.md))
                         .rounded(px(m.control_radius))
-                        .bg(pm_shell::kit::ink(c.text, t.translucency.hover))
-                        .child(pm_shell::symbol::symbol(
+                        .bg(gs_shell::kit::ink(c.text, t.translucency.hover))
+                        .child(gs_shell::symbol::symbol(
                             "magnifyingglass",
                             m.symbol_inline,
-                            pm_shell::symbol::Weight::Medium,
+                            gs_shell::symbol::Weight::Medium,
                             c.muted,
                             window,
                         ))
@@ -1508,7 +1508,7 @@ mod tests {
             }
         }).collect();
         let project = json!({"name":"Film","fps":24,"dur":7,"work":[1,5],"layers":stack});
-        let root = pm_model::Node::from_value(model(project), 1);
+        let root = gs_model::Node::from_value(model(project), 1);
         let conversions = std::cell::Cell::new(0);
         let start = std::time::Instant::now();
         let doc = read_composition(&root, &root, |node| {

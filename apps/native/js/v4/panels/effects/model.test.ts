@@ -179,7 +179,7 @@ test("apply waits for actor ack before recents or success announcement", async (
   expect(await applying).toBe(true);
   await model.settingsSettled();
   expect(model.recent).toEqual(["blur"]);
-  expect(saved).toEqual([["pm.fx.recent", ["blur"]]]);
+  expect(saved).toEqual([["gs.fx.recent", ["blur"]]]);
   expect(model.announcement.text).toBe("Added Gaussian Blur");
 });
 test("rejected edits never claim success or change recents", async () => {
@@ -260,7 +260,7 @@ test("collapse persists app UI state and moves a hidden focused child to its par
   expect(model.focused).toBe(row.parent!);
   expect(model.rows().some((other) => other.key === row.key)).toBe(false);
   await model.settingsSettled();
-  expect(saved).toEqual([["pm.fx.collapsed", [row.parent]]]);
+  expect(saved).toEqual([["gs.fx.collapsed", [row.parent]]]);
 });
 test("late setting hydration cannot overwrite a newer collapse or acknowledged apply", async () => {
   const { model } = fixture();

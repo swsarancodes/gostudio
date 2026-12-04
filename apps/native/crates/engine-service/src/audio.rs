@@ -1,7 +1,7 @@
 //! A viewer's audio playback (plan sections 15 and 16; contract 6): the
 //! master clock of the presenter.
 //!
-//! One control thread per viewer owns a `pm_audio::playback::Playback` (the
+//! One control thread per viewer owns a `gs_audio::playback::Playback` (the
 //! output device through `cpal`) and its own mirror of the document, fed
 //! with the same updates the render thread gets. The render thread never
 //! blocks on audio: it sends controls and reads the clock through a
@@ -11,13 +11,13 @@
 //! `requestContextWarmup` opens its AudioContext on idle the same way), so
 //! the first Play does not wait for the device to open. A new revision
 //! reaches the mixer at most every [`PROJECT_INTERVAL`] while edits stream
-//! in (pm-audio glides from what played into the new mix). A gain gesture
+//! in (gs-audio glides from what played into the new mix). A gain gesture
 //! auditions its commands on a disposable mix and bypasses that throttle.
 //!
 //! When no output device opens, [`AudioLink::failed`] says so and the
 //! presenter runs its line on the host clock instead.
 //!
-//! J/K/L, play around, and audio scrub (section 15) go to pm-audio's
+//! J/K/L, play around, and audio scrub (section 15) go to gs-audio's
 //! transport; the mixer's monitor solo follows the renderer's mixer panel,
 //! and the levels of what is heard go back to it about 30 times a second
 //! while playing ([`LEVELS_INTERVAL`]).
@@ -29,10 +29,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use pm_audio::playback::{ClockHandle, CommandReceipt, Playback, PlaybackConfig, Start};
-use pm_audio::{MixFormat, SourceCache};
-use pm_protocol::clock::{AudioLevels, SeekMode, TransportCommand, TransportState};
-use pm_protocol::common::{PlaybackRate, TickRange, Ticks};
+use gs_audio::playback::{ClockHandle, CommandReceipt, Playback, PlaybackConfig, Start};
+use gs_audio::{MixFormat, SourceCache};
+use gs_protocol::clock::{AudioLevels, SeekMode, TransportCommand, TransportState};
+use gs_protocol::common::{PlaybackRate, TickRange, Ticks};
 use serde::Serialize;
 
 use crate::media::MediaMap;
@@ -63,7 +63,7 @@ pub type LevelsSink = Box<dyn Fn(AudioLevels) + Send>;
 /// Opens a viewer's playback: the default output device in the app, a
 /// headless device side in tests.
 type DeviceOpener = Box<
-    dyn FnMut(MixFormat, Arc<SourceCache>, PlaybackConfig) -> pm_audio::Result<Playback> + Send,
+    dyn FnMut(MixFormat, Arc<SourceCache>, PlaybackConfig) -> gs_audio::Result<Playback> + Send,
 >;
 
 fn default_device_opener() -> DeviceOpener {
@@ -78,11 +78,11 @@ pub const WARM_IDLE: Duration = Duration::from_millis(100);
 /// clock's start and A/V sync): 48 kHz stereo, 512-frame buffers called
 /// back one buffer ahead of their output, and [`SIM_LATENCY_US`] to the
 /// speaker.
-pub const SIM_AUDIO_ENV: &str = "POWERMOVE_ENGINE_SIM_AUDIO";
+pub const SIM_AUDIO_ENV: &str = "GOSTUDIO_ENGINE_SIM_AUDIO";
 pub const SIM_LATENCY_US: u32 = 10_000;
 /// Diagnostic latency of the simulated device only. Physical devices keep
 /// their reported latency; no system audio setting is changed.
-pub const SIM_LATENCY_ENV: &str = "POWERMOVE_ENGINE_SIM_LATENCY_US";
+pub const SIM_LATENCY_ENV: &str = "GOSTUDIO_ENGINE_SIM_LATENCY_US";
 
 fn simulation_latency(value: Option<&str>) -> u32 {
     value
@@ -102,13 +102,13 @@ impl SimDevice {
     const RATE: u32 = 48_000;
     const BUFFER: usize = 512;
 
-    fn start(mut side: pm_audio::playback::DeviceSide, latency_us: u32) -> Self {
+    fn start(mut side: gs_audio::playback::DeviceSide, latency_us: u32) -> Self {
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopped = stop.clone();
         let thread = std::thread::Builder::new()
-            .name("pm-sim-audio".into())
+            .name("gs-sim-audio".into())
             .spawn(move || {
-                use pm_audio::clock::host_now_us;
+                use gs_audio::clock::host_now_us;
                 let buffer_us = Self::BUFFER as u64 * 1_000_000 / u64::from(Self::RATE);
                 let first = host_now_us() + 2 * buffer_us;
                 let mut out = vec![0f32; Self::BUFFER * 2];
@@ -149,10 +149,10 @@ const SOURCE_BUDGET: usize = 24 * 1024 * 1024;
 const DECODE_WORKERS: usize = 2;
 
 // The audio control thread is ordinary-priority. Keep these clock reads and
-// the diagnostic write out of pm-audio's real-time producer and callback.
+// the diagnostic write out of gs-audio's real-time producer and callback.
 fn control_profile_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("PM_AUDIO_PROFILE").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("GS_AUDIO_PROFILE").is_some())
 }
 
 fn play_receive_stamp(ctl: &AudioCtl) -> Option<u64> {
@@ -161,7 +161,7 @@ fn play_receive_stamp(ctl: &AudioCtl) -> Option<u64> {
             ctl,
             AudioCtl::Play { .. } | AudioCtl::Transport(TransportCommand::Play { .. })
         ))
-    .then(pm_audio::clock::host_now_us)
+    .then(gs_audio::clock::host_now_us)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -181,7 +181,7 @@ pub enum GainPreview {
         gesture: u64,
         /// Relative key moves are valid only against their starting revision.
         base_revision: Option<u64>,
-        commands: Vec<pm_kernel::Command>,
+        commands: Vec<gs_kernel::Command>,
     },
     Finish {
         gesture: u64,
@@ -201,13 +201,13 @@ impl GainPreview {
 struct ActiveGain {
     gesture: u64,
     base_revision: Option<u64>,
-    commands: Vec<pm_kernel::Command>,
+    commands: Vec<gs_kernel::Command>,
     commit: Option<u64>,
 }
 
 #[cfg(feature = "kernel")]
 impl ActiveGain {
-    fn preview_document(&self, doc: &pm_model::Document) -> Option<Arc<pm_model::Document>> {
+    fn preview_document(&self, doc: &gs_model::Document) -> Option<Arc<gs_model::Document>> {
         if self
             .base_revision
             .is_some_and(|base| base != doc.revision())
@@ -217,7 +217,7 @@ impl ActiveGain {
         let mut preview = doc.clone();
         for command in &self.commands {
             let ops = command
-                .plan(preview.root()?, pm_kernel::Origin::Interface)
+                .plan(preview.root()?, gs_kernel::Origin::Interface)
                 .ok()?;
             preview.apply_ops(&ops).ok()?;
         }
@@ -229,8 +229,8 @@ pub enum AudioCtl {
     #[cfg(feature = "kernel")]
     GainPreview(GainPreview),
     Document {
-        root: Option<pm_model::Node>,
-        revision: pm_protocol::common::Revision,
+        root: Option<gs_model::Node>,
+        revision: gs_protocol::common::Revision,
     },
     MemoryPressure,
     /// A transport command for the audio thread. A Play is prepared and
@@ -299,7 +299,7 @@ impl Default for SkimGrains {
             on: false,
             target: None,
             last: None,
-            grain: Duration::from_millis(pm_audio::transport::GRAIN_MIN_MS as u64),
+            grain: Duration::from_millis(gs_audio::transport::GRAIN_MIN_MS as u64),
         }
     }
 }
@@ -348,7 +348,7 @@ pub struct AudioStatus {
     pub device_callbacks: u64,
     pub starved_renders: u64,
     pub problems: Vec<String>,
-    pub start_timing: Option<pm_audio::playback::StartTiming>,
+    pub start_timing: Option<gs_audio::playback::StartTiming>,
     pub prepared_starts: Vec<i64>,
 }
 
@@ -363,7 +363,7 @@ impl AudioLink {
     /// Starts the control thread with the view's document and media;
     /// `levels` receives the levels of what is heard while playing.
     pub fn start(
-        doc: pm_model::Document,
+        doc: gs_model::Document,
         composition: String,
         media: MediaMap,
         levels: LevelsSink,
@@ -373,8 +373,8 @@ impl AudioLink {
         let status = Arc::new(Mutex::new(AudioStatus::default()));
         let (thread_clock, thread_status) = (clock.clone(), status.clone());
         let thread = crate::qos::spawn_engine_thread(
-            pm_protocol::error::EngineProcess::Interactive,
-            "pm-viewer-audio",
+            gs_protocol::error::EngineProcess::Interactive,
+            "gs-viewer-audio",
             move || {
                 Control {
                     rx,
@@ -428,13 +428,13 @@ impl AudioLink {
             self.status
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .ingress_request_us = Some(pm_audio::clock::host_now_us());
+                .ingress_request_us = Some(gs_audio::clock::host_now_us());
         }
         let sent_us = (control_profile_enabled() && matches!(&ctl, AudioCtl::Play { .. }))
-            .then(pm_audio::clock::host_now_us);
+            .then(gs_audio::clock::host_now_us);
         let _ = self.tx.send(ctl);
         if let Some(sent_us) = sent_us {
-            eprintln!("pm-audio-node-send sent_us={sent_us}");
+            eprintln!("gs-audio-node-send sent_us={sent_us}");
         }
     }
 
@@ -481,7 +481,7 @@ struct Control {
     /// Shared with the mixer after a project goes out; unshared (copied)
     /// while the controls rest, so neither an edit nor a Play waits for the
     /// copy ([`Control::unshare_document`]).
-    doc: Arc<pm_model::Document>,
+    doc: Arc<gs_model::Document>,
     composition: String,
     media: MediaMap,
     playback: Option<Playback>,
@@ -542,7 +542,7 @@ impl Control {
                 }
             }
             had_playback = self.playback.is_some();
-            memory.report(pm_protocol::lease::LeaseCategories {
+            memory.report(gs_protocol::lease::LeaseCategories {
                 other: crate::memory::bytes(
                     self.playback.as_ref().map_or(0, |p| p.cache_bytes() as u64),
                 ),
@@ -576,7 +576,7 @@ impl Control {
                         )
                 )
             });
-            let _priority = starting.then(pm_audio::playback::StartPriority::new);
+            let _priority = starting.then(gs_audio::playback::StartPriority::new);
             let mut controls = controls.into_iter().peekable();
             while let Some((ctl, received_us)) = controls.next() {
                 #[cfg(feature = "kernel")]
@@ -802,7 +802,7 @@ impl Control {
                         // The render thread times the Play's start (picture
                         // and sound on one line); a play-around starts at once.
                         let start = if matches!(command, TransportCommand::Play { .. }) {
-                            Start::Held(pm_audio::clock::host_now_us() + HELD_START_MAX_US)
+                            Start::Held(gs_audio::clock::host_now_us() + HELD_START_MAX_US)
                         } else {
                             Start::Ready
                         };
@@ -864,7 +864,7 @@ impl Control {
             AudioCtl::Document { root, revision } => {
                 // A viewer only ever resyncs the whole document (a Replace),
                 // which cannot fail; the thread's mirror is rebuilt from it.
-                *Arc::make_mut(&mut self.doc) = pm_model::Document::from_root(root, revision.get());
+                *Arc::make_mut(&mut self.doc) = gs_model::Document::from_root(root, revision.get());
                 self.broken = false;
                 self.dirty = true;
             }
@@ -957,16 +957,16 @@ impl Control {
             AudioCtl::Play { from, rate, at } => {
                 self.transport_running = true;
                 let profiled = received_us.is_some();
-                let begin_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+                let begin_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
                 let opening = self.playback.is_none();
                 if self.playback.is_none() && !self.open() {
                     return true;
                 }
-                let open_done_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+                let open_done_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
                 self.paused_at = from.max(0);
                 let dirty = self.dirty;
                 let project = dirty.then(|| self.set_project()).flatten();
-                let dispatch_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+                let dispatch_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
                 self.commands(
                     &[
                         TransportCommand::SetLoop {
@@ -985,10 +985,10 @@ impl Control {
                     },
                 );
                 if let Some(received_us) = received_us {
-                    let ack_us = pm_audio::clock::host_now_us();
+                    let ack_us = gs_audio::clock::host_now_us();
                     let project = project.unwrap_or_default();
                     eprintln!(
-                        "pm-audio-node-play received_us={received_us} begin_us={begin_us} open_done_us={open_done_us} project_start_us={} clone_done_us={} build_send_done_us={} status_done_us={} dispatch_us={dispatch_us} ack_us={ack_us} dirty={dirty} opened={opening}",
+                        "gs-audio-node-play received_us={received_us} begin_us={begin_us} open_done_us={open_done_us} project_start_us={} clone_done_us={} build_send_done_us={} status_done_us={} dispatch_us={dispatch_us} ack_us={ack_us} dirty={dirty} opened={opening}",
                         project.start_us,
                         project.clone_done_us,
                         project.build_send_done_us,
@@ -1007,8 +1007,8 @@ impl Control {
         if self.playback.is_some() || self.broken || self.doc.root().is_none() {
             return;
         }
-        let mut ev = pm_eval::Evaluator::new();
-        if pm_audio::graph::audible(&self.doc, &self.composition, &mut ev).unwrap_or(false)
+        let mut ev = gs_eval::Evaluator::new();
+        if gs_audio::graph::audible(&self.doc, &self.composition, &mut ev).unwrap_or(false)
             && self.open()
         {
             let _ = self.set_project();
@@ -1063,7 +1063,7 @@ impl Control {
         }
     }
 
-    fn record_transport_result(&self, result: pm_audio::Result<()>) {
+    fn record_transport_result(&self, result: gs_audio::Result<()>) {
         if let Err(error) = result {
             let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
             let problem = format!("transport: {error}");
@@ -1112,7 +1112,7 @@ impl Control {
         };
         #[cfg(not(feature = "kernel"))]
         let config = PlaybackConfig::default();
-        let rate = pm_audio::mixer::project_sample_rate(&self.doc);
+        let rate = gs_audio::mixer::project_sample_rate(&self.doc);
         let cache = SourceCache::new(SOURCE_BUDGET, DECODE_WORKERS);
         let started = if std::env::var(SIM_AUDIO_ENV).as_deref() == Ok("1") {
             let latency_us = simulation_latency(std::env::var(SIM_LATENCY_ENV).ok().as_deref());
@@ -1134,8 +1134,8 @@ impl Control {
         match started {
             Ok(playback) => {
                 playback.set_standard_evaluator(|| {
-                    pm_eval::Evaluator::new()
-                        .with_expressions(Arc::new(pm_render::expr::PmExprEngine))
+                    gs_eval::Evaluator::new()
+                        .with_expressions(Arc::new(gs_render::expr::GsExprEngine))
                 });
                 let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
                 status.device = playback
@@ -1168,7 +1168,7 @@ impl Control {
     }
 
     #[cfg(feature = "kernel")]
-    fn gain_document(&self) -> Option<Arc<pm_model::Document>> {
+    fn gain_document(&self) -> Option<Arc<gs_model::Document>> {
         self.gain.as_ref()?.preview_document(&self.doc)
     }
 
@@ -1186,7 +1186,7 @@ impl Control {
         };
         let profiled = control_profile_enabled();
         let mut timing = ProjectTiming {
-            start_us: profiled.then(pm_audio::clock::host_now_us).unwrap_or(0),
+            start_us: profiled.then(gs_audio::clock::host_now_us).unwrap_or(0),
             ..ProjectTiming::default()
         };
         self.last_project = Some(Instant::now());
@@ -1207,9 +1207,9 @@ impl Control {
         let doc = self.gain_document().unwrap_or_else(|| self.doc.clone());
         #[cfg(not(feature = "kernel"))]
         let doc = self.doc.clone();
-        timing.clone_done_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+        timing.clone_done_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
         let result = playback.set_project(doc, &self.composition, &self.media);
-        timing.build_send_done_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+        timing.build_send_done_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
         match result {
             Ok(problems) => {
                 let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
@@ -1230,7 +1230,7 @@ impl Control {
                 status.problems.drain(..excess);
             }
         }
-        timing.status_done_us = profiled.then(pm_audio::clock::host_now_us).unwrap_or(0);
+        timing.status_done_us = profiled.then(gs_audio::clock::host_now_us).unwrap_or(0);
         profiled.then_some(timing)
     }
 
@@ -1267,8 +1267,8 @@ fn report_playback(status: &Mutex<AudioStatus>, playback: &Playback) {
 mod tests {
     use std::path::Path;
 
-    use pm_audio::offline::{PcmFormat, WavWriter};
-    use pm_model::json::parse;
+    use gs_audio::offline::{PcmFormat, WavWriter};
+    use gs_model::json::parse;
 
     use super::*;
 
@@ -1315,7 +1315,7 @@ mod tests {
         callback_patience: Duration,
         script: impl Fn(&mut Control, usize),
     ) -> Vec<Vec<f32>> {
-        use pm_audio::clock::host_now_us;
+        use gs_audio::clock::host_now_us;
         const RATE: u32 = 48_000;
         const BUFFER: usize = 512;
         let mut layers = if embedded {
@@ -1328,7 +1328,7 @@ mod tests {
             )
         };
         let cache = SourceCache::new(24 << 20, 2);
-        let blocks = (RATE as usize * 4).div_ceil(pm_audio::source::BLOCK) as u64;
+        let blocks = (RATE as usize * 4).div_ceil(gs_audio::source::BLOCK) as u64;
         let mut paths =
             std::collections::BTreeMap::from([("a".to_owned(), Some(source.to_path_buf()))]);
         if let Some(reference) = reference {
@@ -1366,8 +1366,8 @@ mod tests {
             rx,
             clock: Default::default(),
             status: Default::default(),
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
                     parse(&project).unwrap(),
                 )),
                 1,
@@ -1439,9 +1439,9 @@ mod tests {
                 *epoch.get_or_insert(clock.epoch),
                 "restarted playback"
             );
-            let ticks_per_frame = pm_time::TICKS_PER_SECOND / i64::from(RATE);
+            let ticks_per_frame = gs_time::TICKS_PER_SECOND / i64::from(RATE);
             let media = clock
-                .media_time_at(pm_protocol::common::HostMicros::new(at).unwrap())
+                .media_time_at(gs_protocol::common::HostMicros::new(at).unwrap())
                 .get();
             assert!(
                 (media - sample as i64 * ticks_per_frame).abs() <= ticks_per_frame,
@@ -1464,17 +1464,17 @@ mod tests {
     #[cfg(feature = "kernel")]
     fn gain_sample(control: &mut Control, embedded: bool, value: f64) {
         let path = if embedded { "c.audioGain" } else { "c.gain" };
-        let command = pm_kernel::commands::properties::SetProperty::new(
+        let command = gs_kernel::commands::properties::SetProperty::new(
             "tone",
             path,
-            pm_model::Value::Number(value),
+            gs_model::Value::Number(value),
             0.0,
         );
         control.apply(
             AudioCtl::GainPreview(GainPreview::Sample {
                 gesture: 1,
                 base_revision: None,
-                commands: vec![pm_kernel::PropertyCommand::Set(command).into()],
+                commands: vec![gs_kernel::PropertyCommand::Set(command).into()],
             }),
             None,
         );
@@ -1492,12 +1492,12 @@ mod tests {
         )
         .unwrap();
         let base =
-            pm_model::Document::new(Some(pm_model::canonical::canonical_project(project)), 1);
+            gs_model::Document::new(Some(gs_model::canonical::canonical_project(project)), 1);
         let edit = ActiveGain {
             gesture: 1,
             base_revision: Some(base.revision()),
             commands: vec![
-                pm_kernel::KeyframeCommand::GraphMove {
+                gs_kernel::KeyframeCommand::GraphMove {
                     key_ids: vec!["first".into()],
                     delta: 0.,
                     value_delta: -0.25,
@@ -1599,7 +1599,7 @@ mod tests {
     #[test]
     #[cfg(feature = "kernel")]
     fn live_gain_records_two_seconds_of_interactive_audio_when_requested() {
-        let Some(path) = std::env::var_os("PM_LIVE_GAIN_CAPTURE") else {
+        let Some(path) = std::env::var_os("GS_LIVE_GAIN_CAPTURE") else {
             return;
         };
         let path = PathBuf::from(path);
@@ -1635,18 +1635,18 @@ mod tests {
                         None,
                     );
                     let mut next = control.doc.as_ref().clone();
-                    let loc = pm_kernel::model::find_layer(next.root().unwrap(), "tone").unwrap();
+                    let loc = gs_kernel::model::find_layer(next.root().unwrap(), "tone").unwrap();
                     let mut path = loc.path();
                     path.extend(["d".into(), "gain".into()]);
-                    next.apply_ops(&[pm_model::Op::Leaf(pm_model::Patch::set(
+                    next.apply_ops(&[gs_model::Op::Leaf(gs_model::Patch::set(
                         path,
-                        pm_model::Value::Number(gain),
+                        gs_model::Value::Number(gain),
                     ))])
                     .unwrap();
                     control.apply(
                         AudioCtl::Document {
                             root: next.root().cloned(),
-                            revision: pm_protocol::common::Revision::new(2).unwrap(),
+                            revision: gs_protocol::common::Revision::new(2).unwrap(),
                         },
                         None,
                     );
@@ -1687,7 +1687,7 @@ mod tests {
             rx,
             clock: Arc::new(Mutex::new(None)),
             status: status.clone(),
-            doc: Arc::new(pm_model::Document::new(None, 1)),
+            doc: Arc::new(gs_model::Document::new(None, 1)),
             composition: "C".into(),
             media: MediaMap::default(),
             playback: Some(playback),
@@ -1776,11 +1776,11 @@ mod tests {
     /// clock the picture follows and in what is heard.
     #[test]
     fn forwarded_play_that_opens_the_device_starts_at_the_playhead() {
-        use pm_audio::playback::DeviceSide;
+        use gs_audio::playback::DeviceSide;
 
         let rate = 48_000u32;
         let directory = tempfile::Builder::new()
-            .prefix("pm-node-audio-open-play-")
+            .prefix("gs-node-audio-open-play-")
             .tempdir()
             .unwrap();
         // Silence for 2 s, then a 0.5 tone: only a start at the playhead
@@ -1816,7 +1816,7 @@ mod tests {
                 rx,
                 clock: Arc::new(Mutex::new(None)),
                 status: Arc::new(Mutex::new(AudioStatus::default())),
-                doc: Arc::new(pm_model::Document::new(Some(parse(&text).unwrap()), 1)),
+                doc: Arc::new(gs_model::Document::new(Some(parse(&text).unwrap()), 1)),
                 composition: "C".into(),
                 media,
                 playback: None,
@@ -1867,7 +1867,7 @@ mod tests {
             assert_eq!(clock.media_time, playhead, "{start:?}: {clock:?}");
 
             let mut side = sides.lock().unwrap().pop().unwrap();
-            let host_start = pm_audio::clock::host_now_us();
+            let host_start = gs_audio::clock::host_now_us();
             let mut out = vec![0.0; 256 * 2];
             let (mut frame, mut first_heard) = (0u64, None);
             let deadline = Instant::now() + Duration::from_secs(10);
@@ -1903,11 +1903,11 @@ mod tests {
     /// the newer Play is heard at its own start.
     #[test]
     fn a_stale_start_never_times_a_newer_held_play() {
-        use pm_audio::playback::DeviceSide;
+        use gs_audio::playback::DeviceSide;
 
         let rate = 48_000u32;
         let directory = tempfile::Builder::new()
-            .prefix("pm-node-audio-held-start-")
+            .prefix("gs-node-audio-held-start-")
             .tempdir()
             .unwrap();
         let file = directory.path().join("tone.wav");
@@ -1928,7 +1928,7 @@ mod tests {
             rx,
             clock: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(AudioStatus::default())),
-            doc: Arc::new(pm_model::Document::new(Some(parse(&text).unwrap()), 1)),
+            doc: Arc::new(gs_model::Document::new(Some(parse(&text).unwrap()), 1)),
             composition: "C".into(),
             media: MediaMap(Arc::new(std::collections::BTreeMap::from([(
                 "a".to_string(),
@@ -1968,7 +1968,7 @@ mod tests {
         assert!(control.apply(AudioCtl::Transport(play), None));
         assert!(control.apply(AudioCtl::Transport(TransportCommand::Pause), None));
         assert!(control.apply(AudioCtl::Transport(play), None));
-        let host_start = pm_audio::clock::host_now_us();
+        let host_start = gs_audio::clock::host_now_us();
         // The first Play's start, now stale, then the second's.
         let at = host_start + 400_000;
         assert!(control.apply(
@@ -2026,7 +2026,7 @@ mod tests {
 
         let rate = 48_000u32;
         let directory = tempfile::Builder::new()
-            .prefix("pm-node-audio-problems-")
+            .prefix("gs-node-audio-problems-")
             .tempdir()
             .unwrap();
         let dir = directory.path();
@@ -2066,7 +2066,7 @@ mod tests {
             clip("bad", "b"),
             clip("late", "s"),
         );
-        let doc = pm_model::Document::new(Some(parse(&text).unwrap()), 1);
+        let doc = gs_model::Document::new(Some(parse(&text).unwrap()), 1);
         let resolver = |id: &str| {
             Some(match id {
                 "g" => good_file.clone(),
@@ -2089,7 +2089,7 @@ mod tests {
                 rate: PlaybackRate::NORMAL,
             })
             .unwrap();
-        let host_start = pm_audio::clock::host_now_us();
+        let host_start = gs_audio::clock::host_now_us();
         let mut out = vec![0.0; 256 * 2];
         let mut frame = 0u64;
         let mut heard = false;
@@ -2146,7 +2146,7 @@ mod skim_tests {
             rx,
             clock: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new(AudioStatus::default())),
-            doc: Arc::new(pm_model::Document::new(None, 1)),
+            doc: Arc::new(gs_model::Document::new(None, 1)),
             composition: "C".into(),
             media: MediaMap::default(),
             playback: Some(playback),

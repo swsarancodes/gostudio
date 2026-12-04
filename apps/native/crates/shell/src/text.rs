@@ -17,7 +17,7 @@ pub struct TextField {
     placeholder: SharedString,
     /// Drawn after the value in `muted` while not editing (`34 px`).
     unit: Option<SharedString>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     /// A composer's last submitted text, cleared once the model empties it.
     submitted: Option<String>,
     composer_epoch: Option<u64>,
@@ -58,7 +58,7 @@ impl TextField {
         kind: TextKind,
         label: &str,
         value: &str,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -140,7 +140,7 @@ impl TextField {
             } else if room > 0. && !line.is_empty() {
                 let style = window.text_style();
                 let font = Font {
-                    family: pm_design::TEXT_FONT.into(),
+                    family: gs_design::TEXT_FONT.into(),
                     ..style.font()
                 };
                 let run = TextRun {
@@ -276,7 +276,7 @@ impl TextField {
             .items_center()
             .gap(px(t.space.xs))
             .text_size(px(t.typography.body))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(
                 div()
                     .relative()
@@ -303,7 +303,7 @@ impl TextField {
                                             let _ = owner.update(cx, |_, cx| cx.notify());
                                         }
                                     }
-                                    let (_, live) = pm_design::dots::snapshot_visibility(
+                                    let (_, live) = gs_design::dots::snapshot_visibility(
                                         pixels.borrow().captured(),
                                         build.ready,
                                     );
@@ -419,7 +419,7 @@ impl TextField {
         self.slot.set_selection(0, end);
         cx.notify();
     }
-    pub fn set_tokens(&mut self, tokens: pm_design::Tokens) {
+    pub fn set_tokens(&mut self, tokens: gs_design::Tokens) {
         let resized = self.tokens.typography.body != tokens.typography.body;
         self.tokens = tokens;
         match self.code.clone() {
@@ -670,7 +670,7 @@ impl Render for TextField {
             })
             .text_color(rgb(self.ink.unwrap_or(self.tokens.colors.text)))
             .text_size(px(self.tokens.typography.body))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _window, cx| {
@@ -777,7 +777,7 @@ impl Render for TextField {
                                     }
                                 }
                             }
-                            let (_, live) = pm_design::dots::snapshot_visibility(
+                            let (_, live) = gs_design::dots::snapshot_visibility(
                                 dense || pixels.borrow().captured(),
                                 build.ready,
                             );

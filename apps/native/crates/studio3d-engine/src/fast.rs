@@ -1,6 +1,6 @@
 //! Studio's inexpensive forward preview. Geometry and texture identities are
 //! retained; camera motion updates only a small instance/camera upload.
-//! The legacy pm-render raster pass expects file maps and Scene3d geometry;
+//! The legacy gs-render raster pass expects file maps and Scene3d geometry;
 //! Studio already supplies resolved live map arrays and immutable Mesh Arcs.
 //! Keeping this adapter on that boundary avoids re-evaluating the document.
 use crate::{
@@ -58,7 +58,7 @@ impl Raster {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Studio Fast forward"),
             source: wgpu::ShaderSource::Wgsl(
-                format!("{}\n{}", pm_studio::gpu::DISPLAY_TONE_WGSL, include_str!("fast.wgsl")).into(),
+                format!("{}\n{}", gs_studio::gpu::DISPLAY_TONE_WGSL, include_str!("fast.wgsl")).into(),
             ),
         });
         let entries = [
@@ -907,7 +907,7 @@ mod tests {
     }
     #[test]
     fn fast_depth_keeps_close_surfaces_in_front_of_other_layers() {
-        let gpu = pm_gpu::Gpu::new("Fast close surfaces").unwrap();
+        let gpu = gs_gpu::Gpu::new("Fast close surfaces").unwrap();
         let mut fast = Raster::new(gpu.device.clone(), gpu.queue.clone());
         let request = depth_request();
         let source = Planes {
@@ -919,7 +919,7 @@ mod tests {
         input.instances[1].world.0[14] = -0.00002;
         let center_alpha = |layer: &LayerTexture| {
             let rgba =
-                pm_gpu::readback::read_raw(&gpu.device, &gpu.queue, &layer.texture).unwrap();
+                gs_gpu::readback::read_raw(&gpu.device, &gpu.queue, &layer.texture).unwrap();
             rgba[(24 * 64 + 32) * 4 + 3]
         };
         for orthographic in [true, false] {
@@ -940,7 +940,7 @@ mod tests {
     }
     #[test]
     fn fast_depth_and_clip_planes_match_full_surface_queries() {
-        let gpu = pm_gpu::Gpu::new("Fast depth regression").unwrap();
+        let gpu = gs_gpu::Gpu::new("Fast depth regression").unwrap();
         let mut full =
             StudioService::with_device(gpu.device.clone(), gpu.queue.clone(), 64, 48).unwrap();
         let mut fast = Raster::new(gpu.device.clone(), gpu.queue.clone());

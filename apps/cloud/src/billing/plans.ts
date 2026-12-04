@@ -1,11 +1,11 @@
 /* The plans the website lists (apps/www/src/lib/Pricing.svelte). Free is the absence of a plan: no credits.
-   `forSale`: offered and bought now. Aero isn't yet (owner, 2026-11-26); its subscriptions, if any, still resolve. */
-export type PlanId = 'aerolite' | 'aero';
+   `forSale`: offered and bought now. goStudio Agent isn't yet (owner, 2026-11-26); its subscriptions, if any, still resolve. */
+export type PlanId = 'goagentlite' | 'goagent';
 /** `lookupKey` is only what stripe-setup names the price it creates; the Worker never resolves a plan by it. */
-export interface Plan { id: PlanId; name: string; priceCents: number; credits: number; lookupKey: string; envPrice: 'STRIPE_PRICE_AEROLITE' | 'STRIPE_PRICE_AERO'; forSale: boolean }
+export interface Plan { id: PlanId; name: string; priceCents: number; credits: number; lookupKey: string; envPrice: 'STRIPE_PRICE_GOAGENTLITE' | 'STRIPE_PRICE_GOAGENT'; forSale: boolean }
 export const PLANS: readonly Plan[] = [
-  { id: 'aerolite', name: 'Aerolite', priceCents: 999, credits: 1000, lookupKey: 'powermove_aerolite_monthly', envPrice: 'STRIPE_PRICE_AEROLITE', forSale: true },
-  { id: 'aero', name: 'Aero', priceCents: 1999, credits: 2500, lookupKey: 'powermove_aero_monthly', envPrice: 'STRIPE_PRICE_AERO', forSale: false },
+  { id: 'goagentlite', name: 'goStudio Agent Lite', priceCents: 999, credits: 1000, lookupKey: 'gostudio_goagentlite_monthly', envPrice: 'STRIPE_PRICE_GOAGENTLITE', forSale: true },
+  { id: 'goagent', name: 'goStudio Agent', priceCents: 1999, credits: 2500, lookupKey: 'gostudio_goagent_monthly', envPrice: 'STRIPE_PRICE_GOAGENT', forSale: false },
 ];
 export const isPlanId = (value: unknown): value is PlanId => PLANS.some(plan => plan.id === value);
 export const isForSale = (value: unknown): value is PlanId => PLANS.some(plan => plan.id === value && plan.forSale);

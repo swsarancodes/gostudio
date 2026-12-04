@@ -29,7 +29,7 @@ test("DOM bridge receives realm/generation, shared canvas factory and owned task
   expect(context.realm).toBe("dom");
   expect(context.generation).toBe(2);
   context.task(() => {
-    realm.PM.proj.name = "remote event";
+    realm.GS.proj.name = "remote event";
   });
   host.drain();
   expect(host.state.document.name).toBe("remote event");

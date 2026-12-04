@@ -1,6 +1,6 @@
 //! Release Pre-comp mirrors main's reversible carrier group and timing rules.
-use pm_kernel::{Command, CompCommand, DocumentStore, Origin};
-use pm_model::{Value, json::parse};
+use gs_kernel::{Command, CompCommand, DocumentStore, Origin};
+use gs_model::{Value, json::parse};
 
 fn fixture() -> Value {
     parse(r##"{"id":"release-contract","name":"Release","compId":"root","w":128,"h":128,"fps":30,"dur":10,"bg":"#000000","assets":{},"layers":[
@@ -19,7 +19,7 @@ fn fixture() -> Value {
       {"id":"orphan","type":"null","name":"Orphan","from":2,"dur":2,"parent":"outside","group":"absent","matteSource":"missing","p":{}}
     ]}}}"##).unwrap()
 }
-fn obj(v: &mut Value) -> &mut pm_model::Map {
+fn obj(v: &mut Value) -> &mut gs_model::Map {
     v.as_object_mut().unwrap()
 }
 fn host(v: &mut Value) -> &mut Value {
@@ -270,17 +270,17 @@ fn e12_release_guards_are_atomic_and_match_main_admission() {
                 obj(&mut source(&mut v)[0]).insert("type", Value::from("extension"));
                 obj(&mut source(&mut v)[0]).insert("d", {
                     let role = if case == "camera" {
-                        pm_scene3d::schema::Role::Camera
+                        gs_scene3d::schema::Role::Camera
                     } else {
-                        pm_scene3d::schema::Role::Light
+                        gs_scene3d::schema::Role::Light
                     };
                     let input = if case == "camera" {
                         serde_json::json!({})
                     } else {
                         serde_json::json!({"light":{"type":"point","p":{},"castShadow":true}})
                     };
-                    let data = pm_scene3d::schema::layer_data(role, input).unwrap();
-                    pm_scene3d::to_model(
+                    let data = gs_scene3d::schema::layer_data(role, input).unwrap();
+                    gs_scene3d::to_model(
                         &serde_json::json!({"definition":role.definition(),"data":data}),
                     )
                 });
@@ -314,7 +314,7 @@ fn e12_release_guards_are_atomic_and_match_main_admission() {
                     .get("d")
                     .and_then(|d| d.get("definition"))
                     .and_then(Value::as_str),
-                Some(format!("powermove.3d.{case}").as_str()),
+                Some(format!("gostudio.3d.{case}").as_str()),
                 "fixture must keep its 3D scene definition"
             );
         }

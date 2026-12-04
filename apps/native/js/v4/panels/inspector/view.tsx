@@ -775,7 +775,7 @@ function Property({
         // Under its row, from the label's x to the panel's inset: the
         // expression in the fixed-width face, as many lines as it has, and
         // what is wrong with it or with the value. A valid one says nothing.
-        <div data-pm-slot="detail" style={column}>
+        <div data-gs-slot="detail" style={column}>
           {row.expression ? (
             <TextField
               id={`expression:${row.id}`}
@@ -1472,7 +1472,7 @@ function VectorAnimatorStack({
         <div
           key={animator.id}
           id={`vector-animator:${animator.id}`}
-          data-pm-drop="files"
+          data-gs-drop="files"
           style={{
             ...well,
             borderRadius: token("metrics.panel_radius"),
@@ -1633,7 +1633,7 @@ export function InspectorPanel({
     !target.first.locked;
   const accepts = (event: SurfaceEvent) =>
     canDrop &&
-    event.drag?.types.includes("application/x-powermove-effect") &&
+    event.drag?.types.includes("application/x-gostudio-effect") &&
     event.drag.data !== undefined;
   const locked = target.kind === "layers" && target.first.locked;
   const content: ComponentChildren =
@@ -2028,7 +2028,7 @@ export function InspectorPanel({
     >
       <div
         id="inspector:header"
-        data-pm-slot="header"
+        data-gs-slot="header"
         style={{
           ...horizontal,
           justifyContent: "space-between",

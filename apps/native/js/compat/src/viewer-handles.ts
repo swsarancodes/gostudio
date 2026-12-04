@@ -1,4 +1,4 @@
-/** Registration-time checks mirror pm-fx-defs::handles. UI declarations stay
+/** Registration-time checks mirror gs-fx-defs::handles. UI declarations stay
  * on the definition; render snapshots do not need them. */
 export function validateViewerHandles(def: any): void {
   for (const p of Array.isArray(def?.params) ? def.params : [])
@@ -69,7 +69,7 @@ export function gradientDeclarations(key: string): string {
   let out = `uniform float u_${key}Count;\n`;
   for (let i = 0; i < 16; i++)
     out += `uniform float u_${key}P${i}; uniform vec4 u_${key}C${i};\n`;
-  out += `vec4 pm_${key}(float t){vec4 c=u_${key}C0; float p=u_${key}P0;\n`;
+  out += `vec4 gs_${key}(float t){vec4 c=u_${key}C0; float p=u_${key}P0;\n`;
   for (let i = 1; i < 16; i++)
     out += `if(u_${key}Count>${i}.5){if(t<=u_${key}P${i}) return mix(c,u_${key}C${i},clamp((t-p)/max(u_${key}P${i}-p,1e-8),0.,1.));c=u_${key}C${i};p=u_${key}P${i};}\n`;
   return out + "return c;}\n";

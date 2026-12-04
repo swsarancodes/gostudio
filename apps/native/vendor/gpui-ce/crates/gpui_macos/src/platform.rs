@@ -1,4 +1,4 @@
-// Powermove modified: native S2 interop; see vendor/gpui-ce/POWERMOVE.md.
+// goStudio modified: native S2 interop; see vendor/gpui-ce/GOSTUDIO.md.
 use crate::{
     MacDispatcher, MacDisplay, MacKeyboardLayout, MacKeyboardMapper, MacWindow,
     events::key_to_native, haptic_feedback::MacHaptics, pasteboard::Pasteboard, renderer,
@@ -556,7 +556,7 @@ impl Platform for MacPlatform {
             self.0.lock().app_delegate = Some(app_delegate);
 
             let pool = NSAutoreleasePool::new();
-            // Powermove P-LAUNCH (NativeGPUI 0003, 0007): finish launching
+            // goStudio P-LAUNCH (NativeGPUI 0003, 0007): finish launching
             // now and run the app's callback directly. Left to `run`, AppKit
             // sends `applicationDidFinishLaunching:` only once LaunchServices'
             // open-application Apple Event has arrived, 15-25 ms of idle main
@@ -1323,7 +1323,7 @@ fn get_mac_platform(object: &GPUIApplicationDelegate) -> &MacPlatform {
     unsafe { &*(platform_ptr as *const MacPlatform) }
 }
 
-/// Powermove P-LAUNCH-TRACE (`PM_LAUNCH_TRACE`): the process start, then
+/// goStudio P-LAUNCH-TRACE (`GS_LAUNCH_TRACE`): the process start, then
 /// the first wait for events after each traced present.
 fn trace_launch() {
     use core_foundation_sys::runloop::*;

@@ -498,7 +498,7 @@ impl ConfigureWork {
     pub fn run(self, host: &mut impl ConfigureHost) -> ConfigureReply {
         let result = (|| {
             let input = self.input;
-            let body = serde_json::json!({"model":input.model,"messages":[{"role":"user","content":"Reply with OK."}],"tools":[{"type":"function","function":{"name":"powermove_check","description":"Not needed; reply with text.","parameters":{"type":"object","properties":{}}}}],"stream":false});
+            let body = serde_json::json!({"model":input.model,"messages":[{"role":"user","content":"Reply with OK."}],"tools":[{"type":"function","function":{"name":"gostudio_check","description":"Not needed; reply with text.","parameters":{"type":"object","properties":{}}}}],"stream":false});
             let response = host.test(&input.base_url, input.key.as_ref(), body)?;
             if response.status != 200 {
                 return Err(ServiceError::message(
@@ -582,7 +582,7 @@ pub fn detected_local(preset: &str, payload: &Value) -> Option<LocalServer> {
     })
 }
 
-/// A03's changed Project Auto mode. The actual pm-agents argument/permission
+/// A03's changed Project Auto mode. The actual gs-agents argument/permission
 /// owner must supply measured runtime support; unknown is never advertised.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudePermissionMode {
@@ -740,7 +740,7 @@ mod tests {
     impl ConfigureHost for ConfigureDouble {
         fn test(&mut self, _: &str, _: Option<&Secret>, body: Value) -> Result<Response> {
             self.calls.push("test");
-            assert_eq!(body["tools"][0]["function"]["name"], "powermove_check");
+            assert_eq!(body["tools"][0]["function"]["name"], "gostudio_check");
             assert_eq!(body["stream"], false);
             Ok(Response {
                 status: self.status,

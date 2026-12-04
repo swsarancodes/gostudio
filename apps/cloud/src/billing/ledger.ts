@@ -81,7 +81,7 @@ export interface BillingState {
   period: { start: string; end: string } | null;
   daily: Array<{ date: string; credits: number }>;
   plans: Array<{ id: string; name: string; priceCents: number; credits: number }>;
-  /** Extra usage: whole credits left (they never expire); whether Aero can spend them now (only with an active,
+  /** Extra usage: whole credits left (they never expire); whether goStudio Agent can spend them now (only with an active,
       paid plan, and not paused); and `paused` while a payment of it is refunded or disputed and a teammate hasn't
       resolved it. */
   extra: { remaining: number; usable: boolean; paused: boolean };
@@ -134,10 +134,10 @@ export async function billingState(db: Db, userId: string, unit: number | null, 
 /** Serialises everything that changes what an account may spend (admitting a request, a subscription's period
     changing) for the rest of the transaction. */
 export async function lockBalance(tx: Db, userId: string) {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`aero-balance:${userId}`}))`);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`goagent-balance:${userId}`}))`);
 }
 
-/** The subscription and period an Aero request spends against now, by the database's clock (sampled with the
+/** The subscription and period an goStudio Agent request spends against now, by the database's clock (sampled with the
     subscription, after any lock the caller holds): a paid plan whose period hasn't ended. Past the period's end,
     before the renewal arrives, there is nothing to spend against. */
 export async function spendingPeriod(db: Db, userId: string): Promise<{ subscriptionId: string; period: Period } | null> {
@@ -186,7 +186,7 @@ export async function extraPaused(db: Db, userId: string): Promise<boolean> {
   return Boolean(open);
 }
 
-/** What an Aero request may draw from each pool now, in nano-USD (never below zero): the period's plan credits,
+/** What an goStudio Agent request may draw from each pool now, in nano-USD (never below zero): the period's plan credits,
     then extra usage. Extra usage only for a paid period and while it isn't paused (`extraBlocked` says which, with
     the extra usage that waits). */
 export async function available(db: Db, userId: string, period: Period, unit: number): Promise<{ planNano: number; extraNano: number; extraBlocked: 'paused' | 'unpaid' | null; extraWaitingNano: number }> {
@@ -201,7 +201,7 @@ export async function available(db: Db, userId: string, period: Period, unit: nu
 export const exhausted = (pool: { extraBlocked: 'paused' | 'unpaid' | null; extraWaitingNano: number }) =>
   pool.extraBlocked === 'paused' && pool.extraWaitingNano > 0 ? 'extra_usage_paused' : 'credits_exhausted';
 
-/** What an Aero request may spend now, in nano-USD: plan credits and extra usage less running holds, or nothing. */
+/** What an goStudio Agent request may spend now, in nano-USD: plan credits and extra usage less running holds, or nothing. */
 export async function spendable(db: Db, userId: string, unit: number): Promise<{ remainingNano: number; subscriptionId: string | null; period: Period | null; refusal: string }> {
   const current = await spendingPeriod(db, userId);
   if (!current) return { remainingNano: 0, subscriptionId: null, period: null, refusal: 'credits_exhausted' };

@@ -260,7 +260,7 @@ impl GizmoSurface {
             let run = TextRun {
                 len: text.len(),
                 font: Font {
-                    family: pm_design::TEXT_FONT.into(),
+                    family: gs_design::TEXT_FONT.into(),
                     features: FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])),
                     ..window.text_style().font()
                 },

@@ -2,7 +2,7 @@
 //! only publishes immutable trees and enqueues input; JavaScript runs on owners.
 use crate::{session::Controller, v4_view::SurfaceView};
 use gpui::{prelude::*, *};
-use pm_builtins::{BUILTIN_PANELS, Builtins, PlatformRequest, Publication};
+use gs_builtins::{BUILTIN_PANELS, Builtins, PlatformRequest, Publication};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -80,7 +80,7 @@ pub(crate) fn panel_context_location(panel: &str) -> Option<&'static str> {
 pub(crate) fn window_slot(
     owner: Option<&WeakEntity<Controller>>,
     id: &str,
-    tokens: &pm_design::Tokens,
+    tokens: &gs_design::Tokens,
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<AnyElement> {
@@ -139,7 +139,7 @@ fn scroll_thumb(
     handle: &ScrollHandle,
     width: f32,
     height: f32,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
 ) -> Option<AnyElement> {
     let max = f32::from(handle.max_offset().y);
     if max <= 0.5 || height <= 0. {
@@ -161,7 +161,7 @@ fn scroll_thumb(
             .w(px(thick))
             .h(px((length - SCROLL_THUMB_INSET * 2.).max(thick)))
             .rounded(px(thick / 2.))
-            .bg(pm_shell::kit::ink(
+            .bg(gs_shell::kit::ink(
                 t.colors.text,
                 t.translucency.faint * 0.8,
             ))
@@ -194,8 +194,8 @@ fn parse_hex_rgb(hex: &str) -> Option<u32> {
     (hex.len() == 6).then(|| u32::from_str_radix(hex, 16).ok()).flatten()
 }
 
-fn build_part_choices(state: &PartMenuState) -> Vec<pm_shell::transient::Choice> {
-    use pm_shell::transient::Choice;
+fn build_part_choices(state: &PartMenuState) -> Vec<gs_shell::transient::Choice> {
+    use gs_shell::transient::Choice;
     let mut choices = Vec::new();
     let modified_count = state
         .parts
@@ -346,7 +346,7 @@ pub struct Host {
         Arc<Builtins>,
         u64,
         Vec<(Value, Option<Value>)>,
-        Option<pm_shell::transient::ComposerPicker>,
+        Option<gs_shell::transient::ComposerPicker>,
     )>,
     /// The Agent panel is in the workspace's docks (pinned), and whether its
     /// toolbar item has parked it (hidden, its place kept).
@@ -376,13 +376,13 @@ pub struct Host {
     /// asks for it (the menu checkmarks): a scrub or a gesture reaches the
     /// editor from inside the timeline's own update, where reading the
     /// `TimelineSurface` aborts the app (2.0.9's crash).
-    pub(crate) timeline_edit_tool: Option<Rc<std::cell::Cell<pm_panel_timeline::EditTool>>>,
+    pub(crate) timeline_edit_tool: Option<Rc<std::cell::Cell<gs_panel_timeline::EditTool>>>,
     /// Where the shell last placed the timeline panel, and its header height;
     /// `None` while it isn't drawn. The native playhead and timecode follow it.
-    pub timeline_place: Option<(pm_shell::layout::Rect, f32)>,
+    pub timeline_place: Option<(gs_shell::layout::Rect, f32)>,
     /// The viewer panel's rect (its bar is the top `metrics.header`), for the
     /// bar's native timecode layer while playing.
-    pub viewer_place: Option<pm_shell::layout::Rect>,
+    pub viewer_place: Option<gs_shell::layout::Rect>,
     frame_outline: crate::playback::FrameOutline,
     pub gizmos: Option<Entity<crate::gizmo::GizmoSurface>>,
     /// The window's open panels, and closed built-ins whose isolates are going.
@@ -440,7 +440,7 @@ pub struct Host {
     pub settings_page: Option<String>,
     /// The Settings window's AppKit chrome while this editor hosts it, and
     /// where its back and forward go (PM-375).
-    pub settings_chrome: Option<std::rc::Rc<pm_shell::settings_window::SettingsChrome>>,
+    pub settings_chrome: Option<std::rc::Rc<gs_shell::settings_window::SettingsChrome>>,
     pub(crate) settings_history: crate::settings_window::History,
     pub(crate) settings_form: Option<crate::settings_window::form::Form>,
     /// This editor's entity while it hosts Settings (its picker lists the
@@ -456,9 +456,9 @@ pub struct Host {
     /// Projects whose offline clips the person chose to export without, this
     /// session: their later exports go without them and say so, not asking again.
     pub export_without_offline: BTreeSet<String>,
-    pub export_tasks: Arc<std::sync::Mutex<pm_promedia::tasks::BackgroundTasks>>,
-    pub media_runtime: pm_panel_media::readiness::ObservedRuntime,
-    media_probes: Arc<pm_builtins::delivery::MediaProbes>,
+    pub export_tasks: Arc<std::sync::Mutex<gs_promedia::tasks::BackgroundTasks>>,
+    pub media_runtime: gs_panel_media::readiness::ObservedRuntime,
+    media_probes: Arc<gs_builtins::delivery::MediaProbes>,
     /// The last settled observations and the single worker reading media.
     media_probe_refresh: MediaProbeRefresh,
     /// Whether the cached readiness belongs to the current resolved inputs.
@@ -477,10 +477,10 @@ pub struct Host {
     /// to the panels' workers (never their locks on the main thread).
     pub(crate) show_missing: bool,
     /// The application Agent panel's runs while a project is open.
-    agent_carry: Option<pm_builtins::AgentCarry>,
+    agent_carry: Option<gs_builtins::AgentCarry>,
 }
-fn media_stamp(published: &pm_kernel::Published) -> pm_panel_media::Stamp {
-    pm_panel_media::Stamp {
+fn media_stamp(published: &gs_kernel::Published) -> gs_panel_media::Stamp {
+    gs_panel_media::Stamp {
         project: published.project.clone(),
         document: published.snapshot.doc_id,
         revision: published.revision(),
@@ -609,14 +609,14 @@ impl Controller {
                     return Err("Click inside the composition".into());
                 }
                 let viewer = v.viewer.as_ref().ok_or("Viewer unavailable")?;
-                let time = pm_protocol::common::Ticks::new(
-                    (v.time() * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
+                let time = gs_protocol::common::Ticks::new(
+                    (v.time() * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
                 )
                 .map_err(|e| e.to_string())?;
                 viewer
                     .sample_color(
                         time,
-                        pm_protocol::common::Size {
+                        gs_protocol::common::Size {
                             width: v.dimensions[0].round() as u32,
                             height: v.dimensions[1].round() as u32,
                         },
@@ -655,23 +655,23 @@ impl Controller {
             }
         };
         runtime.set_presets_folder(&self.mcp.profile);
-        let environment = pm_agents::launch::Environment::current(
+        let environment = gs_agents::launch::Environment::current(
             self.mcp.profile.clone(),
-            pm_mcp::catalog::names(),
-            pm_mcp::catalog::composition_names(),
+            gs_mcp::catalog::names(),
+            gs_mcp::catalog::composition_names(),
         );
         // The development switch: Settings › Providers (keys of the person's
         // own) and the fake model. Shipping builds leave it off.
-        let switch = cfg!(feature = "aero-trial")
+        let switch = cfg!(feature = "goagent-trial")
             || (cfg!(debug_assertions)
                 && (environment
                     .vars
-                    .get("PM_AERO_DEV")
+                    .get("GS_GOAGENT_DEV")
                     .is_some_and(|value| value == "1")
-                    || self.mcp.profile.join("aero-dev").is_file()));
+                    || self.mcp.profile.join("goagent-dev").is_file()));
         let profile = self.mcp.profile.clone();
         let (environment, open) =
-            agent_environment(environment, crate::cloud::aero_account(cx), switch, profile);
+            agent_environment(environment, crate::cloud::goagent_account(cx), switch, profile);
         runtime.set_agent_environment(environment, open);
         let observation_kernel = self.kernel.clone();
         runtime.set_agent_capture(Arc::new(move |project, document, revision, time| {
@@ -868,9 +868,9 @@ impl Host {
 impl Controller {
     /// The observed media runtime with each video's proxy and optimized
     /// media and Always Play Original, as the pro media service has them.
-    fn rendition_runtime(&self) -> pm_panel_media::readiness::ObservedRuntime {
+    fn rendition_runtime(&self) -> gs_panel_media::readiness::ObservedRuntime {
         use crate::pro_media::Status;
-        use pm_panel_media::ProxyStatus;
+        use gs_panel_media::ProxyStatus;
         let (Some(project), Some(published)) = (
             self.session.as_ref().map(|s| s.project.clone()),
             self.published.as_ref(),
@@ -890,7 +890,7 @@ impl Controller {
         let observed = if self.builtins.media_observation_current {
             self.builtins.media_runtime.clone()
         } else {
-            pm_panel_media::readiness::ObservedRuntime::default()
+            gs_panel_media::readiness::ObservedRuntime::default()
         };
         observed
             .with_posters(
@@ -913,7 +913,7 @@ impl Controller {
                 state.play_original = self.pro_media.plays_original(&project, id);
                 // Transcribe Speech on Import, while it works on the clip.
                 use crate::transcripts::Status as Heard;
-                use pm_panel_media::TranscriptStatus;
+                use gs_panel_media::TranscriptStatus;
                 state.transcript = match transcripts.as_ref().and_then(|t| t.status(&project, id)) {
                     Some(Heard::Waiting) => Some(TranscriptStatus::Waiting),
                     Some(Heard::Transcribing(percent)) => {
@@ -963,7 +963,7 @@ impl Controller {
             let observed = cx
                 .background_executor()
                 .spawn(async move {
-                    pm_builtins::delivery::observe_media(
+                    gs_builtins::delivery::observe_media(
                         &published.project,
                         &published.snapshot,
                         &originals,
@@ -1006,7 +1006,7 @@ impl Controller {
                         v.message = error;
                         // A failed read is settled until the inputs change.
                         // Old readiness is not proof of these new inputs.
-                        let unknown = pm_panel_media::readiness::ObservedRuntime::default();
+                        let unknown = gs_panel_media::readiness::ObservedRuntime::default();
                         v.builtins.media_runtime = match &v.published {
                             Some(p) => unknown.rebound(media_stamp(p)),
                             None => unknown,
@@ -1050,7 +1050,7 @@ impl Controller {
             .unwrap_or(1.);
         let facts = json!({"time":self.time(),"playing":playing,"looping":self.playback.looping,
             "svgChanged": self.svg_changed_on_disk(),
-            "channels":crate::viewer2::CHANNELS.iter().find(|(m, _, _)| *m == self.channels).map_or("viewer.showRGB", |(_, _, c)| c),"effectiveQuality":effective,"layerFailures":failures,"studioRefineProgress":status.as_ref().and_then(|s|s.refine_progress),"studioExportEstimate":status.as_ref().map(|s|&s.export_estimate),"studioDenoiser":if pm_engine_service::studio::OIDN{"oidn"}else{"guided"},"focusPart":self.part_focus.as_ref().map(|(layer,slot,seq)|json!({"layer":layer,"slot":slot,"seq":seq})),"stage":self.view.stage,"timelineShown":self.timeline_shown,"light":self.host.borrow().tokens.scheme==pm_design::Scheme::Light,
+            "channels":crate::viewer2::CHANNELS.iter().find(|(m, _, _)| *m == self.channels).map_or("viewer.showRGB", |(_, _, c)| c),"effectiveQuality":effective,"layerFailures":failures,"studioRefineProgress":status.as_ref().and_then(|s|s.refine_progress),"studioExportEstimate":status.as_ref().map(|s|&s.export_estimate),"studioDenoiser":if gs_engine_service::studio::OIDN{"oidn"}else{"guided"},"focusPart":self.part_focus.as_ref().map(|(layer,slot,seq)|json!({"layer":layer,"slot":slot,"seq":seq})),"stage":self.view.stage,"timelineShown":self.timeline_shown,"light":self.host.borrow().tokens.scheme==gs_design::Scheme::Light,
             "mediaSettings":self.media_settings_fact(),"storageSettings":Value::Null,"skimming":self.skimming.on,"shortcuts":self.shortcuts_page,"settingsHeader":header,"settingsVersion":crate::updates::current_version(),"updates":crate::updates::available(cx),"cloud":crate::cloud::fact(cx),"provider":crate::providers::fact(cx),"agentClients":crate::agent_clients::fact(cx),
             // The Agent panel is a popover while its own window is open, a docked panel otherwise.
             "agentPopover":self.builtins.opening_windows.contains("agent")
@@ -1151,7 +1151,7 @@ impl Controller {
             return;
         };
         self.builtins.followed = Some(frame);
-        let time = frame as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+        let time = frame as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
         self.builtins.updating = true;
         let check = runtime.clone();
         let started = std::time::Instant::now();
@@ -1173,7 +1173,7 @@ impl Controller {
                 if let Some(Err(error)) = match ticket {
                     Ok(ticket) => Some(ticket.await.map(|_| ())),
                     Err(error) => Some(Err(error)),
-                } && error != pm_runtime_v8::Error::Superseded
+                } && error != gs_runtime_v8::Error::Superseded
                 {
                     eprintln!("Panel {panel} update: {error}");
                 }
@@ -1238,7 +1238,7 @@ impl Controller {
     fn font_menu(
         &mut self,
         runtime: &Arc<Builtins>,
-        request: &pm_builtins::PlatformRequest,
+        request: &gs_builtins::PlatformRequest,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1248,8 +1248,8 @@ impl Controller {
             previous.0.platform_reply(previous.1, Ok(Value::Null));
         }
         let options: Vec<Value> = families.iter().map(|f| json!({"label": f})).collect();
-        if let Some(choice) = pm_shell::agent_menu::claim(
-            &pm_shell::agent_menu_windows(&self.host.borrow().window),
+        if let Some(choice) = gs_shell::agent_menu::claim(
+            &gs_shell::agent_menu_windows(&self.host.borrow().window),
             &options,
         ) {
             let family = choice.and_then(|i| families.get(i)).cloned();
@@ -1259,7 +1259,7 @@ impl Controller {
         let anchor = request.input["anchor"].as_u64().and_then(|id| {
             let view = self.builtins.views.get(&request.panel)?;
             let b = view.read(cx).anchor_bounds(id)?;
-            Some(pm_shell::layout::Rect {
+            Some(gs_shell::layout::Rect {
                 x: f32::from(b.origin.x),
                 y: f32::from(b.origin.y),
                 w: f32::from(b.size.width),
@@ -1269,7 +1269,7 @@ impl Controller {
         let choices = families
             .iter()
             .map(|f| {
-                pm_shell::transient::Choice::new(f.clone(), format!("fontPick:{f}"))
+                gs_shell::transient::Choice::new(f.clone(), format!("fontPick:{f}"))
                     .checked(f == current)
                     .in_font(f.clone())
             })
@@ -1293,7 +1293,7 @@ impl Controller {
     fn part_menu(
         &mut self,
         runtime: &Arc<Builtins>,
-        request: &pm_builtins::PlatformRequest,
+        request: &gs_builtins::PlatformRequest,
         cx: &mut Context<Self>,
     ) {
         if let Some(prev) = self.builtins.part_pick.take() {
@@ -1308,7 +1308,7 @@ impl Controller {
         let anchor = request.input["anchor"].as_u64().and_then(|id| {
             let view = self.builtins.views.get(&request.panel)?;
             let b = view.read(cx).anchor_bounds(id)?;
-            Some(pm_shell::layout::Rect {
+            Some(gs_shell::layout::Rect {
                 x: f32::from(b.origin.x),
                 y: f32::from(b.origin.y),
                 w: f32::from(b.size.width),
@@ -1381,8 +1381,8 @@ impl Controller {
                 .filter(|(l, k)| !l.is_empty() && !k.is_empty())
                 .map(|(l, k)| (l.to_owned(), k.to_owned()))
         };
-        let assets = target.as_ref().map(|_| -> Arc<dyn pm_scene3d::geometry::AssetGeometry> {
-            Arc::new(pm_scene3d::geometry::FileAssets::new(
+        let assets = target.as_ref().map(|_| -> Arc<dyn gs_scene3d::geometry::AssetGeometry> {
+            Arc::new(gs_scene3d::geometry::FileAssets::new(
                 self.media.originals.clone().into_iter().collect(),
             ))
         });
@@ -1411,7 +1411,7 @@ impl Controller {
         let choices = studio_add_choices();
         let anchor = self.host.borrow().viewer_rect.get().map(|r| {
             let width = 320f32.min(r.w.max(200.));
-            pm_shell::layout::Rect {
+            gs_shell::layout::Rect {
                 x: r.x + (r.w - width) / 2.,
                 y: r.y + (r.h * 0.12).min(56.),
                 w: width,
@@ -1426,10 +1426,10 @@ impl Controller {
     fn agent_menu(
         &mut self,
         runtime: &Arc<Builtins>,
-        request: &pm_builtins::PlatformRequest,
+        request: &gs_builtins::PlatformRequest,
         cx: &mut Context<Self>,
     ) {
-        use pm_shell::transient::ComposerPicker;
+        use gs_shell::transient::ComposerPicker;
         let picker = ComposerPicker::named(request.input["picker"].as_str());
         let search = picker.map(|kind| {
             matches!(kind, ComposerPicker::Model | ComposerPicker::Threads)
@@ -1442,7 +1442,7 @@ impl Controller {
         let anchor = request.input["anchor"].as_u64().and_then(|id| {
             let view = self.builtins.views.get(&request.panel)?;
             let b = view.read(cx).anchor_bounds(id)?;
-            Some(pm_shell::layout::Rect {
+            Some(gs_shell::layout::Rect {
                 x: f32::from(b.origin.x),
                 y: f32::from(b.origin.y),
                 w: f32::from(b.size.width),
@@ -1454,7 +1454,7 @@ impl Controller {
         // menu) are their own popovers (PM-727), answered as the menus are:
         // the chosen row's value.
         if request.input["picker"] == "chooser" {
-            let spec = pm_shell::ChooserSpec::from_request(&request.input);
+            let spec = gs_shell::ChooserSpec::from_request(&request.input);
             let values: Vec<(Value, Option<Value>)> =
                 options.iter().map(|o| (o["value"].clone(), None)).collect();
             let dismiss = Some(format!("dismissAgentPicker:{}", request.id));
@@ -1492,7 +1492,7 @@ impl Controller {
             .iter()
             .enumerate()
             .map(|(i, o)| {
-                let mut c = pm_shell::transient::Choice::new(
+                let mut c = gs_shell::transient::Choice::new(
                     o["label"].as_str().unwrap_or_default(),
                     format!("agentPick:{i}"),
                 );
@@ -1739,7 +1739,7 @@ impl Controller {
                     Err(e) => Err(e),
                 };
                 if let Err(error) = result
-                    && error != pm_runtime_v8::Error::Superseded
+                    && error != gs_runtime_v8::Error::Superseded
                 {
                     eprintln!("Panel {id} update: {error}");
                 }
@@ -1953,7 +1953,7 @@ impl Controller {
         &mut self,
         runtime: &Arc<Builtins>,
         id: String,
-        error: pm_runtime_v8::Error,
+        error: gs_runtime_v8::Error,
         cx: &mut Context<Self>,
     ) {
         if self.builtins.parking.contains(&id) {
@@ -1999,7 +1999,7 @@ impl Controller {
                         v.builtin_did_mount(&check, id, generation, cx);
                     }
                     Err(error) if error.is_memory() => {}
-                    Err(pm_runtime_v8::Error::StaleGeneration) => {
+                    Err(gs_runtime_v8::Error::StaleGeneration) => {
                         // A user fork took over while the old realm was leaving.
                         v.builtins.memory_recovery.remove(&id);
                     }
@@ -2049,8 +2049,8 @@ impl Controller {
             .justify_center()
             .gap(px(8.))
             .p(px(t.space.sm))
-            .bg(pm_shell::kit::ink(t.colors.panel, 1.))
-            .text_color(pm_shell::kit::ink(t.colors.text, 1.))
+            .bg(gs_shell::kit::ink(t.colors.panel, 1.))
+            .text_color(gs_shell::kit::ink(t.colors.text, 1.))
             .child(panel_recovery_message(id, retry))
             .when(retry, |body| {
                 body.child(
@@ -2059,7 +2059,7 @@ impl Controller {
                         .px(px(12.))
                         .py(px(4.))
                         .rounded(px(t.metrics.control_radius))
-                        .bg(pm_shell::kit::ink(t.colors.raised, 1.))
+                        .bg(gs_shell::kit::ink(t.colors.raised, 1.))
                         .role(Role::Button)
                         .tab_index(0)
                         .aria_label("Reload")
@@ -2111,11 +2111,11 @@ impl Controller {
         }
         for p in runtime.take_publications() {
             if p.panel
-                .split_once(pm_builtins::SLOT_PREFIX)
+                .split_once(gs_builtins::SLOT_PREFIX)
                 .is_some_and(|(owner, slot)| {
-                    !pm_builtins::is_valid_slot(slot) || pm_builtins::is_protected_surface(owner)
+                    !gs_builtins::is_valid_slot(slot) || gs_builtins::is_protected_surface(owner)
                 })
-                || (pm_builtins::is_protected_surface(&p.panel)
+                || (gs_builtins::is_protected_surface(&p.panel)
                     && (p.panel != "settings"
                         || !runtime.is_panel_generation("settings", p.generation)))
             {
@@ -2125,14 +2125,14 @@ impl Controller {
                 continue;
             }
             effect_controls_changed |= matches!(p.panel.as_str(),"layer-effects"|"inspector");
-            if p.panel.ends_with(pm_builtins::VIEWER_OVERLAY) {
+            if p.panel.ends_with(gs_builtins::VIEWER_OVERLAY) {
                 if let Some(overlays) = &self.builtins.overlays {
                     let runtime = runtime.clone();
                     overlays.update(cx, |o, cx| o.publish(runtime, p, cx));
                 }
                 continue;
             }
-            if p.panel.contains(pm_builtins::SLOT_PREFIX) {
+            if p.panel.contains(gs_builtins::SLOT_PREFIX) {
                 if let Some(view) = self.builtins.slots.get(&p.panel) {
                     view.update(cx, |v, cx| v.publish(p, cx));
                 } else {
@@ -2180,7 +2180,7 @@ impl Controller {
             .is_some_and(|(session, document)| self.mcp.latest_turn(&session.project, document).is_some());
         self.host
             .borrow_mut()
-            .set_agent_status(pm_shell::AgentStatus {
+            .set_agent_status(gs_shell::AgentStatus {
                 working,
                 attention,
                 unread,
@@ -2256,7 +2256,7 @@ impl Controller {
 
     fn native_timeline_body(
         &mut self,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         self.published.as_ref()?.snapshot.root()?;
@@ -2287,7 +2287,7 @@ impl Controller {
     pub fn builtin_panel(
         &mut self,
         id: &str,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -2313,7 +2313,7 @@ impl Controller {
         if id == "timeline"
             && let Some(p) = &self.published
         {
-            let scheme = if t.scheme == pm_design::Scheme::Dark {
+            let scheme = if t.scheme == gs_design::Scheme::Dark {
                 "dark"
             } else {
                 "light"
@@ -2388,13 +2388,13 @@ impl Controller {
             // With Studio 3D views the main viewer is the first pane.
             let split = self.host.borrow().viewer_split.get();
             let (body_w, body_h) = if split > 1 {
-                let r = pm_shell::layout::Rect {
+                let r = gs_shell::layout::Rect {
                     x: 0.,
                     y: 0.,
                     w: bounds.w,
                     h: body_h,
                 };
-                let first = pm_shell::layout::view_tiles(r, split, t.metrics.border * 2.)[0];
+                let first = gs_shell::layout::view_tiles(r, split, t.metrics.border * 2.)[0];
                 (first.w, first.h)
             } else {
                 (bounds.w, body_h)
@@ -2530,7 +2530,7 @@ impl Controller {
         // a wheel step inside what it recorded replays it shifted, with no
         // render or layout of the panel; its AppKit controls sit in the
         // body's slot region and move with it (P-SLOT-REGION, PM-696).
-        let top_slots = if id == pm_builtins::PROJECT_PANEL {
+        let top_slots = if id == gs_builtins::PROJECT_PANEL {
             self.slot_elements("assets.toolbar", &t, window, cx)
         } else if id == "inspector" {
             self.slot_elements("inspector.top", &t, window, cx)
@@ -2596,12 +2596,12 @@ impl Controller {
     pub(crate) fn slot_elements(
         &mut self,
         slot_id: &str,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         if (self.builtins.slots.is_empty() && self.builtins.pending_slots.is_empty())
-            || !pm_builtins::is_valid_slot(slot_id)
+            || !gs_builtins::is_valid_slot(slot_id)
         {
             return vec![];
         }
@@ -2609,7 +2609,7 @@ impl Controller {
             || slot_id.starts_with("statusBar.")
             || slot_id.starts_with("viewer.controls.");
         let matches_slot = |key: &str| {
-            key.split_once(pm_builtins::SLOT_PREFIX)
+            key.split_once(gs_builtins::SLOT_PREFIX)
                 .is_some_and(|(_, slot)| slot == slot_id)
         };
         let ready_keys: Vec<String> = self
@@ -2658,7 +2658,7 @@ impl Controller {
     pub fn builtin_header(
         &mut self,
         id: &str,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         tabbed: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -2792,7 +2792,7 @@ impl Controller {
     /// Agent sidebar.
     pub(crate) fn store_agent_panel(
         &mut self,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -2813,11 +2813,11 @@ impl Controller {
         let (tasks, revision, active_thread) = runtime.agent_launcher_tasks();
         let panel_open =
             self.agent_open(cx) || (self.builtins.agent_docked && !self.builtins.agent_parked);
-        let snapshot = pm_shell::agent_launcher::Snapshot {
+        let snapshot = gs_shell::agent_launcher::Snapshot {
             tasks: tasks
                 .into_iter()
                 .map(|(id, title, step, started_at, attention, running)| {
-                    pm_shell::agent_launcher::Task {
+                    gs_shell::agent_launcher::Task {
                         id,
                         title,
                         step,
@@ -2926,7 +2926,7 @@ impl Controller {
             self.refresh_waiting_folders(cx);
             self.refresh_storage(cx);
             // Settings › Account shows the plan and credits as they are now:
-            // an Aero turn since the last read spent some.
+            // an goStudio Agent turn since the last read spent some.
             cx.defer(crate::cloud::refresh_billing);
             // Settings is a window of its own, one for the app (PM-375): an
             // open one comes forward on the page asked for; one another
@@ -2980,8 +2980,8 @@ impl Controller {
                 WindowKind::PopUp,
             ),
             "settings" => (
-                pm_shell::settings_window::default_size().0 as f32,
-                pm_shell::settings_window::default_size().1 as f32,
+                gs_shell::settings_window::default_size().0 as f32,
+                gs_shell::settings_window::default_size().1 as f32,
                 WindowKind::Normal,
             ),
             _ => (m.sheet_width_wide, m.settings_height, WindowKind::Dialog),
@@ -3011,7 +3011,7 @@ impl Controller {
                 self.builtins
                     .settings_page
                     .take()
-                    .or_else(pm_shell::settings_window::remembered_section)
+                    .or_else(gs_shell::settings_window::remembered_section)
             })
             .flatten();
         let id = id.to_owned();
@@ -3108,7 +3108,7 @@ impl Controller {
                     )))),
                 |window, cx| {
                     if let Some(tokens) = &popover {
-                        pm_shell::popover_frame(window, tokens);
+                        gs_shell::popover_frame(window, tokens);
                     }
                     cx.new(|cx| {
                         cx.observe(&owner, |_, _, cx| cx.notify()).detach();
@@ -3199,7 +3199,7 @@ impl Controller {
                             let owner = cx.entity();
                             cx.defer(move |cx| {
                                 let Ok(view) = handle.update(cx, |_, window, _| {
-                                    pm_shell::settings_window::gpui_view(window)
+                                    gs_shell::settings_window::gpui_view(window)
                                 }) else {
                                     return;
                                 };
@@ -3270,14 +3270,14 @@ impl Controller {
         let Some(root) = p.snapshot.root() else {
             return;
         };
-        if pm_kernel::model::comp_node(root, Some(id)).is_none() {
+        if gs_kernel::model::comp_node(root, Some(id)).is_none() {
             return;
         }
         if let Some(viewer) = &self.viewer {
-            let _ = viewer.command(pm_protocol::clock::TransportCommand::Pause);
+            let _ = viewer.command(gs_protocol::clock::TransportCommand::Pause);
         }
         self.call(
-            pm_kernel::Call::OpenComposition {
+            gs_kernel::Call::OpenComposition {
                 comp_id: id.into(),
                 document: p.snapshot.doc_id,
             },
@@ -3297,12 +3297,12 @@ impl Controller {
             return;
         };
         if let Some(id) = group.as_deref() {
-            let layers = pm_kernel::model::list_layers(root, None);
+            let layers = gs_kernel::model::list_layers(root, None);
             if !layers.iter().any(|l| l.id == id && l.kind == "group") {
                 return;
             }
         }
-        let current = pm_panel_timeline::focused_group_for_published(p);
+        let current = gs_panel_timeline::focused_group_for_published(p);
         if current == group {
             return;
         }
@@ -3312,25 +3312,25 @@ impl Controller {
         let kernel = self.kernel.clone();
         let next_group = group.clone();
         cx.spawn(async move |_, _| {
-            use pm_kernel::state::{STATE_CHANGED, StateOp, StateTransaction};
+            use gs_kernel::state::{STATE_CHANGED, StateOp, StateTransaction};
             let mut state = kernel.state();
             for attempt in 1..=8 {
                 let mut ui = state.ui.get(&project).cloned().unwrap_or_default();
                 let mut timeline = ui.timeline.as_object().cloned().unwrap_or_default();
                 let mut native = timeline
                     .get("nativeModel")
-                    .and_then(pm_model::Value::as_object)
+                    .and_then(gs_model::Value::as_object)
                     .cloned()
                     .unwrap_or_default();
                 native.insert(
                     "focusedGroup",
                     next_group
                         .as_deref()
-                        .map(pm_model::Value::from)
-                        .unwrap_or(pm_model::Value::Null),
+                        .map(gs_model::Value::from)
+                        .unwrap_or(gs_model::Value::Null),
                 );
-                timeline.insert("nativeModel", pm_model::Value::Object(native));
-                ui.timeline = pm_model::Value::Object(timeline);
+                timeline.insert("nativeModel", gs_model::Value::Object(native));
+                ui.timeline = gs_model::Value::Object(timeline);
                 match kernel
                     .state_transaction(StateTransaction {
                         expected_revision: Some(state.revision),
@@ -3342,7 +3342,7 @@ impl Controller {
                     .await
                 {
                     Some(Ok(_)) | None => break,
-                    Some(Err(pm_kernel::KernelFailure::Storage(m)))
+                    Some(Err(gs_kernel::KernelFailure::Storage(m)))
                         if m == STATE_CHANGED && attempt < 8 =>
                     {
                         state = kernel.state();
@@ -3354,7 +3354,7 @@ impl Controller {
         .detach();
         if clear_selection {
             self.call(
-                pm_kernel::SelectionCall::Layers {
+                gs_kernel::SelectionCall::Layers {
                     ids: Vec::new(),
                     add: false,
                 }
@@ -3396,7 +3396,7 @@ impl Controller {
                         }
                         Some("pause") => {
                             if let Some(viewer) = &self.viewer {
-                                let _ = viewer.command(pm_protocol::clock::TransportCommand::Pause);
+                                let _ = viewer.command(gs_protocol::clock::TransportCommand::Pause);
                             }
                         }
                         Some("command") => {
@@ -3435,7 +3435,7 @@ impl Controller {
                     Ok(Value::Null)
                 }
                 "project.effect" => {
-                    match serde_json::from_value::<pm_panel_media::HostRequest>(
+                    match serde_json::from_value::<gs_panel_media::HostRequest>(
                         request.input.clone(),
                     ) {
                         Ok(effect)
@@ -3446,7 +3446,7 @@ impl Controller {
                             }) =>
                         {
                             match effect.effect {
-                                pm_panel_media::Effect::Deleted { message } => {
+                                gs_panel_media::Effect::Deleted { message } => {
                                     let owner = effect.owner;
                                     crate::v4_native::announce(&self.host.borrow().window, &message);
                                     let kernel = self.kernel.clone();
@@ -3456,9 +3456,9 @@ impl Controller {
                                             move |cx| {
                                                 let pending = kernel.call(
                                                     &owner.project,
-                                                    pm_kernel::Request::new(
-                                                        pm_kernel::Caller::native(),
-                                                        pm_kernel::HistoryCall::Undo,
+                                                    gs_kernel::Request::new(
+                                                        gs_kernel::Caller::native(),
+                                                        gs_kernel::HistoryCall::Undo,
                                                     )
                                                     .with_document(owner.document)
                                                     .outside_revision(owner.revision),
@@ -3473,32 +3473,32 @@ impl Controller {
                                     }));
                                     cx.notify();
                                 }
-                                pm_panel_media::Effect::OpenComposition(id) => {
+                                gs_panel_media::Effect::OpenComposition(id) => {
                                     self.open_builtin_composition(&id, cx)
                                 }
-                                pm_panel_media::Effect::CompositionSettings(id) => {
+                                gs_panel_media::Effect::CompositionSettings(id) => {
                                     self.composition_sheet(true, Some(id), cx)
                                 }
-                                pm_panel_media::Effect::NewComposition => {
+                                gs_panel_media::Effect::NewComposition => {
                                     self.composition_sheet(false, None, cx)
                                 }
-                                pm_panel_media::Effect::Reveal { path, .. } => {
+                                gs_panel_media::Effect::Reveal { path, .. } => {
                                     let path = std::path::Path::new(&path);
                                     if path.exists() {
                                         crate::platform::reveal(path);
                                     }
                                 }
-                                pm_panel_media::Effect::PickFiles { replace } => {
+                                gs_panel_media::Effect::PickFiles { replace } => {
                                     let place = replace.is_none();
                                     self.pick_media(replace, place, cx)
                                 }
-                                pm_panel_media::Effect::PickFolder { folder } => {
+                                gs_panel_media::Effect::PickFolder { folder } => {
                                     self.pick_media_folder(folder, cx)
                                 }
                                 // A drop on the panel: assets only, no layers. Option
                                 // keeps a dropped folder's files apart instead of
                                 // offering them as a sequence.
-                                pm_panel_media::Effect::Import {
+                                gs_panel_media::Effect::Import {
                                     files,
                                     folder,
                                     as_folder,
@@ -3508,12 +3508,12 @@ impl Controller {
                                     as_folder,
                                     cx,
                                 ),
-                                pm_panel_media::Effect::Renditions { action, assets } => {
+                                gs_panel_media::Effect::Renditions { action, assets } => {
                                     self.renditions(action, assets, cx)
                                 }
                                 // Space on the selection: Quick Look, as in Finder.
-                                pm_panel_media::Effect::TogglePreview(id)
-                                | pm_panel_media::Effect::ShowPreview(id) => {
+                                gs_panel_media::Effect::TogglePreview(id)
+                                | gs_panel_media::Effect::ShowPreview(id) => {
                                     let runtime = self.builtins.runtime.clone();
                                     cx.spawn(async move |this, cx| {
                                         let selection = match runtime {
@@ -3552,19 +3552,19 @@ impl Controller {
                                 // Double-click or Return on a ready item, and the
                                 // item menus (v1 `addFromAsset`, `Comps.fromAsset`,
                                 // `Comps.addToTimeline`).
-                                pm_panel_media::Effect::AddAsset(id) => {
+                                gs_panel_media::Effect::AddAsset(id) => {
                                     self.add_to_timeline(&[id], &[], cx)
                                 }
-                                pm_panel_media::Effect::NestComposition(id) => {
+                                gs_panel_media::Effect::NestComposition(id) => {
                                     self.add_to_timeline(&[], &[id], cx)
                                 }
-                                pm_panel_media::Effect::NewCompFromAsset(id) => {
+                                gs_panel_media::Effect::NewCompFromAsset(id) => {
                                     self.new_comp_from_asset(&id, cx)
                                 }
-                                pm_panel_media::Effect::InterpretFootage(id) => {
+                                gs_panel_media::Effect::InterpretFootage(id) => {
                                     self.interpret_asset_sheet(id, cx)
                                 }
-                                pm_panel_media::Effect::ConfirmDelete {
+                                gs_panel_media::Effect::ConfirmDelete {
                                     token,
                                     assets,
                                     references,
@@ -3575,8 +3575,8 @@ impl Controller {
                                     references,
                                     cx,
                                 ),
-                                pm_panel_media::Effect::Focus(_)
-                                | pm_panel_media::Effect::ClearPreview => {}
+                                gs_panel_media::Effect::Focus(_)
+                                | gs_panel_media::Effect::ClearPreview => {}
                                 other => {
                                     self.message =
                                         format!("Native media action unavailable: {other:?}")
@@ -3609,11 +3609,11 @@ impl Controller {
                         let time = viewer
                             .status()
                             .frame
-                            .map_or(pm_protocol::common::Ticks::ZERO, |f| f.time);
+                            .map_or(gs_protocol::common::Ticks::ZERO, |f| f.time);
                         if let Err(error) = viewer.estimate_studio_export_scaled(
                             stamp,
                             time,
-                            pm_protocol::common::Size::new(n("width") as u32, n("height") as u32),
+                            gs_protocol::common::Size::new(n("width") as u32, n("height") as u32),
                             n("frames").max(1),
                             request.input["renderScale"].as_f64().unwrap_or(1.) as f32,
                         ) {
@@ -3742,7 +3742,7 @@ impl Controller {
                     }
                     Ok(Value::Null)
                 }
-                // Aero on Free: Checkout for the plan the backend offers.
+                // goStudio Agent on Free: Checkout for the plan the backend offers.
                 "agent.subscribe" => {
                     crate::cloud::subscribe_offered(cx);
                     Ok(Value::Null)
@@ -3814,7 +3814,7 @@ impl Controller {
                                 editor.makeKeyWindow();
                             }
                         }
-                        let picked = pm_shell::region_pick::pick(&editor).recv().await.ok().flatten();
+                        let picked = gs_shell::region_pick::pick(&editor).recv().await.ok().flatten();
                         if let Some(rect) = picked {
                             let _ = editor_handle.update(cx, |_, window, cx| {
                                 let _ = this.update(cx, |v, cx| {
@@ -3976,21 +3976,21 @@ impl Controller {
                 }
                 "agent.visual" => {
                     let input = &request.input;
-                    let dark = self.host.borrow().tokens.scheme == pm_design::Scheme::Dark;
-                    let document = pm_agents::visual::document(
+                    let dark = self.host.borrow().tokens.scheme == gs_design::Scheme::Dark;
+                    let document = gs_agents::visual::document(
                         input["html"].as_str().unwrap_or_default(),
                         dark,
                     );
                     let parent = crate::platform::ns_window(window)
                         .unwrap_or_else(|| self.host.borrow().window.clone());
-                    let viewer = pm_compat_host::visual::show(
+                    let viewer = gs_compat_host::visual::show(
                         Some(&parent),
                         input["id"].as_str().unwrap_or_default(),
                         input["title"].as_str().unwrap_or("Visualization"),
                         &document,
                         input["height"].as_f64().unwrap_or(360.),
                     );
-                    // An ordinary window: forward only while Powermove is
+                    // An ordinary window: forward only while goStudio is
                     // active, otherwise behind the other apps (P-CHILD).
                     gpui_macos::child_window::present(&viewer, true);
                     Ok(Value::Null)
@@ -4005,7 +4005,7 @@ impl Controller {
                     let path = input["path"].as_str().unwrap_or_default().to_owned();
                     let reveal = input["reveal"] == true;
                     if input["remote"] == true {
-                        if !(pm_services::surfaces::agent_reply::safe_link(&path)
+                        if !(gs_services::surfaces::agent_reply::safe_link(&path)
                             && crate::platform::open_url(&path))
                         {
                             self.errors
@@ -4072,7 +4072,7 @@ impl Controller {
                     self.update_builtins(cx);
                     Ok(Value::Null)
                 }
-                // Delete Thread asks first, as v1's PM.confirm.
+                // Delete Thread asks first, as v1's GS.confirm.
                 "agent.delete" => {
                     let thread = request.input["thread"]
                         .as_str()
@@ -4288,7 +4288,7 @@ impl Controller {
                     let choose = move |index: Option<usize>, _: &mut App| {
                         runtime.platform_reply(request.id, Ok(json!(index)));
                     };
-                    if request.panel == pm_builtins::PROJECT_PANEL && self.extensions_listen() {
+                    if request.panel == gs_builtins::PROJECT_PANEL && self.extensions_listen() {
                         let at = window.mouse_position();
                         self.extension_rows_menu(
                             vec![("assets:context", request.input["context"].clone())],
@@ -4510,7 +4510,7 @@ impl Controller {
                     use crate::alert::{Alert, Button};
                     let title = request.input["title"]
                         .as_str()
-                        .unwrap_or("Powermove")
+                        .unwrap_or("goStudio")
                         .to_owned();
                     let message = request.input["message"]
                         .as_str()
@@ -4669,7 +4669,7 @@ impl Controller {
                 if after.is_some() {
                     let layer = metal::MetalLayer::new();
                     let old = v.host.borrow().viewer_layer();
-                    if pm_engine_service::layers::configure_layer(
+                    if gs_engine_service::layers::configure_layer(
                         objc2::MainThreadMarker::new().unwrap(),
                         &layer,
                         &old.device(),
@@ -4680,7 +4680,7 @@ impl Controller {
                     {
                         let surround = v.host.borrow().tokens.viewer_surround();
                         v.agent_glow.back(&layer, surround);
-                        let crop = v.host.borrow().viewer_crop.get().map(|[x, y, canvas_width, canvas_height]| pm_engine_service::Crop { x, y, canvas_width, canvas_height });
+                        let crop = v.host.borrow().viewer_crop.get().map(|[x, y, canvas_width, canvas_height]| gs_engine_service::Crop { x, y, canvas_width, canvas_height });
                         let _ = viewer.retarget(layer, crop);
                         v.builtins.frame_outline = Default::default();
                     }
@@ -4712,7 +4712,7 @@ impl Controller {
     }
 }
 impl Controller {
-    pub(crate) fn audio_gain_preview(&self, message: pm_engine_service::audio::GainPreview) {
+    pub(crate) fn audio_gain_preview(&self, message: gs_engine_service::audio::GainPreview) {
         if let Some(viewer) = &self.viewer {
             viewer.audio_gain_preview(message.clone());
         }
@@ -4736,7 +4736,7 @@ fn is_locked_status(message: &str) -> bool {
 }
 
 impl crate::timeline_surface::Delegate for ControllerDelegate {
-    fn timing_preview(&self, snapshot: Option<pm_kernel::Snapshot>, cx: &mut App) {
+    fn timing_preview(&self, snapshot: Option<gs_kernel::Snapshot>, cx: &mut App) {
         let _ = self.0.update(cx, |v, _| {
             if let Some(viewer) = &v.viewer {
                 let _ = viewer.transient_snapshot(snapshot.clone());
@@ -4749,7 +4749,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
         });
     }
 
-    fn audio_gain_preview(&self, message: pm_engine_service::audio::GainPreview, cx: &mut App) {
+    fn audio_gain_preview(&self, message: gs_engine_service::audio::GainPreview, cx: &mut App) {
         if let Some(controller) = self.0.upgrade() {
             controller.read(cx).audio_gain_preview(message);
         }
@@ -4760,7 +4760,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
         let v = controller.read(cx);
         let status = v.viewer.as_ref()?.status();
         let levels = status.levels.as_ref()?;
-        let playing = status.clock.is_some_and(|c| c.state == pm_protocol::clock::TransportState::Playing);
+        let playing = status.clock.is_some_and(|c| c.state == gs_protocol::clock::TransportState::Playing);
         Some((std::array::from_fn(|i| levels.master.peak.get(i).or(levels.master.peak.first()).copied().unwrap_or(0.) as f64), levels.media_time.get(), playing))
     }
     fn time(&self, cx: &App) -> f64 {
@@ -4815,8 +4815,8 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
             v.tick_builtins(cx);
         });
     }
-    fn effect(&self, effect: pm_panel_timeline::HostEffect, cx: &mut App) {
-        use pm_panel_timeline::HostEffect as E;
+    fn effect(&self, effect: gs_panel_timeline::HostEffect, cx: &mut App) {
+        use gs_panel_timeline::HostEffect as E;
         let _ = self.0.update(cx, |v, cx| match effect {
             E::Status(message) => {
                 if is_locked_status(&message) {
@@ -4852,7 +4852,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
             E::FocusGroup(group) => v.focus_builtin_group(group, true, cx),
             E::CopyKeys(tracks) => {
                 crate::layer_commands::set_clipboard(crate::layer_commands::Clipboard::Keys(tracks));
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string("Powermove keyframes".into()));
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string("goStudio keyframes".into()));
             }
             // The keyframe sheets on the keys the right-click was on.
             E::EditKeyValues(keys) => {
@@ -4874,7 +4874,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
             let _ = wake.try_send(());
         }
     }
-    fn edit_tool_changed(&self, tool: pm_panel_timeline::EditTool, cx: &mut App) {
+    fn edit_tool_changed(&self, tool: gs_panel_timeline::EditTool, cx: &mut App) {
         if let Some(controller) = self.0.upgrade() {
             controller
                 .read(cx)
@@ -4883,7 +4883,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
                 .select_timeline_tool(tool.name());
         }
     }
-    fn tracks_view(&self, view: Arc<pm_panel_timeline::TimelineModel>, cx: &mut App) {
+    fn tracks_view(&self, view: Arc<gs_panel_timeline::TimelineModel>, cx: &mut App) {
         if let Some(controller) = self.0.upgrade()
             && let Some(runtime) = &controller.read(cx).builtins.runtime
         {
@@ -4892,7 +4892,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
     }
     fn timeline_outline(
         &self,
-        view: Arc<pm_panel_timeline::TimelineModel>,
+        view: Arc<gs_panel_timeline::TimelineModel>,
         refresh: bool,
         cx: &mut App,
     ) {
@@ -4978,7 +4978,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
                     let tickets = runtime.paint_clips(&clips);
                     let deadline =
                         std::time::Instant::now() + std::time::Duration::from_millis(100);
-                    let mut shapes = pm_panel_timeline::render::Decorations::new();
+                    let mut shapes = gs_panel_timeline::render::Decorations::new();
                     let mut complete = true;
                     for (_, ticket) in tickets {
                         let Ok(ticket) = ticket else { continue };
@@ -4990,7 +4990,7 @@ impl crate::timeline_surface::Delegate for ControllerDelegate {
                             continue;
                         };
                         if let Some(answer) = painter_answer(&evaluation.value) {
-                            pm_panel_timeline::render::add_decorations(
+                            gs_panel_timeline::render::add_decorations(
                                 &mut shapes,
                                 &answer,
                                 &visible,
@@ -5131,7 +5131,7 @@ impl crate::gizmo::Host for ControllerDelegate {
     }
     fn overlay(
         &self,
-        lines: Vec<pm_engine_service::OverlayLine>,
+        lines: Vec<gs_engine_service::OverlayLine>,
         at: Option<crate::gizmo_layer::Placement>,
         cx: &mut App,
     ) {
@@ -5150,7 +5150,7 @@ impl crate::gizmo::Host for ControllerDelegate {
         &self,
         at: [f32; 2],
         cx: &App,
-    ) -> Option<async_channel::Receiver<Result<pm_engine_service::SurfaceReply, String>>> {
+    ) -> Option<async_channel::Receiver<Result<gs_engine_service::SurfaceReply, String>>> {
         let c = self.0.upgrade()?;
         let viewer = c.read(cx).viewer.as_ref()?;
         let frame = viewer.status().frame?;
@@ -5159,7 +5159,7 @@ impl crate::gizmo::Host for ControllerDelegate {
                 frame.stamp,
                 frame.time,
                 at,
-                pm_engine_service::SurfaceQueryKind::Click,
+                gs_engine_service::SurfaceQueryKind::Click,
             )
             .ok()
     }
@@ -5173,17 +5173,17 @@ impl crate::gizmo::Host for ControllerDelegate {
             .0
             .update(cx, |v, cx| v.focus_builtin_group(group, false, cx));
     }
-    fn scene3d_assets(&self, cx: &App) -> Option<Arc<dyn pm_scene3d::geometry::AssetGeometry>> {
+    fn scene3d_assets(&self, cx: &App) -> Option<Arc<dyn gs_scene3d::geometry::AssetGeometry>> {
         let c = self.0.upgrade()?;
         let originals = c.read(cx).media.originals.clone();
-        Some(Arc::new(pm_scene3d::geometry::FileAssets::new(
+        Some(Arc::new(gs_scene3d::geometry::FileAssets::new(
             originals.into_iter().collect(),
         )))
     }
     fn focus_part(&self, layer: &str, slot: Option<u64>, cx: &mut App) {
         let _ = self.0.update(cx, |v, cx| v.focus_part(layer, slot, cx));
     }
-    fn studio_view(&self, view: Option<pm_engine_service::studio::FreeView>, cx: &mut App) {
+    fn studio_view(&self, view: Option<gs_engine_service::studio::FreeView>, cx: &mut App) {
         if let Some(c) = self.0.upgrade()
             && let Some(viewer) = &c.read(cx).viewer
         {
@@ -5212,15 +5212,15 @@ impl crate::gizmo::Host for ControllerDelegate {
                 let entries = vec![
                     viewer_new_menu(),
                     // `new3d:<kind>` runs Layer ▸ Add 3D Layer with that kind.
-                    pm_shell::MenuEntry::submenu(
+                    gs_shell::MenuEntry::submenu(
                         "Add 3D Layer",
-                        pm_shell::menu::new3d()
+                        gs_shell::menu::new3d()
                             .into_iter()
                             .map(|i| match i.args.first().and_then(|a| a.as_str()) {
                                 Some(kind) => {
-                                    pm_shell::MenuEntry::item(i.label, format!("new3d:{kind}"))
+                                    gs_shell::MenuEntry::item(i.label, format!("new3d:{kind}"))
                                 }
-                                None => pm_shell::MenuEntry::separator(),
+                                None => gs_shell::MenuEntry::separator(),
                             })
                             .collect(),
                     ),
@@ -5296,7 +5296,7 @@ impl crate::gizmo::Host for ControllerDelegate {
             {
                 let layer = metal::MetalLayer::new();
                 let old = v.host.borrow().viewer_layer();
-                if pm_engine_service::layers::configure_layer(
+                if gs_engine_service::layers::configure_layer(
                     objc2::MainThreadMarker::new().unwrap(),
                     &layer,
                     &old.device(),
@@ -5307,7 +5307,7 @@ impl crate::gizmo::Host for ControllerDelegate {
                     let surround = v.host.borrow().tokens.viewer_surround();
                     v.agent_glow.back(&layer, surround);
                     let crop = v.host.borrow().viewer_crop.get().map(
-                        |[x, y, canvas_width, canvas_height]| pm_engine_service::Crop {
+                        |[x, y, canvas_width, canvas_height]| gs_engine_service::Crop {
                             x,
                             y,
                             canvas_width,
@@ -5333,7 +5333,7 @@ impl crate::gizmo::Host for ControllerDelegate {
         if let Some(controller) = self.0.upgrade()
             && let Some(viewer) = &controller.read(cx).viewer
         {
-            let _ = viewer.command(pm_protocol::clock::TransportCommand::Pause);
+            let _ = viewer.command(gs_protocol::clock::TransportCommand::Pause);
         }
     }
     fn command(&self, name: &str, cx: &mut App) {
@@ -5377,7 +5377,7 @@ struct SurfaceWindow {
     /// The editor window it belongs to (its drop targets, its bounds).
     editor: Option<AnyWindowHandle>,
     /// Settings' AppKit chrome (the owner holds it too, to update it).
-    chrome: Option<std::rc::Rc<pm_shell::settings_window::SettingsChrome>>,
+    chrome: Option<std::rc::Rc<gs_shell::settings_window::SettingsChrome>>,
 }
 impl SurfaceWindow {
     /// A press on the popover's header: a drag begins once the pointer
@@ -5410,7 +5410,7 @@ impl SurfaceWindow {
             return false;
         }
         // A release AppKit delivered elsewhere still ends the drag here.
-        if !pm_shell::left_button_held() {
+        if !gs_shell::left_button_held() {
             self.end_drag(window, cx);
             return true;
         }
@@ -5445,7 +5445,7 @@ impl SurfaceWindow {
             let native_window = crate::platform::ns_window(w)?;
             let content = native::content(&native_window);
             let at = in_editor(native::pointer(), content);
-            let shell = root.downcast::<pm_shell::view::Editor>().ok()?;
+            let shell = root.downcast::<gs_shell::view::Editor>().ok()?;
             Some(shell.update(cx, |e, cx| e.drag_from_outside(&panel, at, cx)))
         })
         .ok()
@@ -5470,7 +5470,7 @@ impl SurfaceWindow {
         let docked = drag.docking
             && cx
                 .update_window(editor, |root, _, cx| -> Option<bool> {
-                    let shell = root.downcast::<pm_shell::view::Editor>().ok()?;
+                    let shell = root.downcast::<gs_shell::view::Editor>().ok()?;
                     Some(shell.update(cx, |e, cx| e.drop_from_outside(&panel, cx)))
                 })
                 .ok()
@@ -5485,7 +5485,7 @@ impl SurfaceWindow {
             return;
         }
         let _ = cx.update_window(editor, |root, _, cx| {
-            if let Ok(shell) = root.downcast::<pm_shell::view::Editor>() {
+            if let Ok(shell) = root.downcast::<gs_shell::view::Editor>() {
                 shell.update(cx, |e, cx| e.cancel_from_outside(cx));
             }
         });
@@ -5514,7 +5514,7 @@ impl SurfaceWindow {
         }
         if let Some(editor) = self.editor {
             let _ = cx.update_window(editor, |root, _, cx| {
-                if let Ok(shell) = root.downcast::<pm_shell::view::Editor>() {
+                if let Ok(shell) = root.downcast::<gs_shell::view::Editor>() {
                     shell.update(cx, |e, cx| e.cancel_from_outside(cx));
                 }
             });
@@ -5579,7 +5579,7 @@ impl Render for SurfaceWindow {
             band = if popover || sheet { 0. } else { titlebar };
             // A panel's header row is the dock's; the popover has no dock, so
             // it shows the panel's header (Thread, New Thread, Pin) itself.
-            let rect = pm_shell::layout::Rect {
+            let rect = gs_shell::layout::Rect {
                 x: 0.,
                 y: 0.,
                 w: f32::from(size.width),
@@ -5910,10 +5910,10 @@ fn painter_answer(text: &str) -> Option<Value> {
 /// through `workspace.mutate`) as the timeline's metrics, within v1's ranges:
 /// row height, layer column (gutter) width, ruler height and keyframe size.
 pub fn timeline_chrome(
-    mut t: pm_design::Tokens,
-    workspace: &pm_model::Value,
+    mut t: gs_design::Tokens,
+    workspace: &gs_model::Value,
     surface: &Value,
-) -> pm_design::Tokens {
+) -> gs_design::Tokens {
     // The theme's timeline surface (track, gutter, accent, text, line).
     let colour = |key: &str| {
         surface[key]
@@ -5936,7 +5936,7 @@ pub fn timeline_chrome(
         .get("chrome")
         .and_then(|c| c.get("timeline"))
         .map(|c| {
-            serde_json::from_str::<Value>(&pm_model::json::to_canonical_string(c))
+            serde_json::from_str::<Value>(&gs_model::json::to_canonical_string(c))
                 .unwrap_or(Value::Null)
         })
         .unwrap_or(Value::Null);
@@ -5973,7 +5973,7 @@ pub fn timeline_chrome(
         .get("chrome")
         .and_then(|c| c.get("timelineSurfaceOrder"))
         .and_then(|o| {
-            pm_model::json::to_canonical_string(o)
+            gs_model::json::to_canonical_string(o)
                 .parse::<String>()
                 .ok()
         })
@@ -5999,7 +5999,7 @@ fn follows_view(panel: &str, selected: bool) -> bool {
 /// for nothing; with native controls hosted that held each present behind a
 /// control transaction (Fable 5.5 at 36 s: 24 fps with Properties open, 29.5
 /// closed).
-pub(crate) fn follows_selection(published: Option<&pm_kernel::Published>) -> bool {
+pub(crate) fn follows_selection(published: Option<&gs_kernel::Published>) -> bool {
     published.is_some_and(|p| !p.selection.layers().is_empty())
 }
 
@@ -6021,7 +6021,7 @@ pub(crate) fn follow_due(
     now: std::time::Instant,
 ) -> bool {
     let jumped = last_frame
-        .is_none_or(|last| (frame - last).abs() > pm_protocol::common::TICKS_PER_SECOND / 2);
+        .is_none_or(|last| (frame - last).abs() > gs_protocol::common::TICKS_PER_SECOND / 2);
     jumped || last_at.is_none_or(|at| now.duration_since(at) >= FOLLOW_EVERY)
 }
 
@@ -6029,7 +6029,7 @@ pub(crate) fn follow_due(
 mod follow_selection_tests {
     use super::{FOLLOW_EVERY, follow_due, follows_selection};
     use crate::v4_view_tests::{PROJECT, rig_project};
-    use pm_kernel::{Caller, Request, SelectionCall};
+    use gs_kernel::{Caller, Request, SelectionCall};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -6052,7 +6052,7 @@ mod follow_selection_tests {
     fn publications_while_playing(rig: &crate::v4_view_tests::Rig) -> usize {
         let _ = rig.runtime.take_publications();
         let mut published = 0;
-        let tick = pm_protocol::common::TICKS_PER_SECOND / 30;
+        let tick = gs_protocol::common::TICKS_PER_SECOND / 30;
         let start = Instant::now();
         let (mut last_frame, mut last_at) = (None, None);
         for frame in 0..60i64 {
@@ -6125,7 +6125,7 @@ mod follow_selection_tests {
     /// frame; a seek shows at once.
     #[::core::prelude::v1::test]
     fn a_playing_selected_layer_follows_about_ten_times_a_second() {
-        let tick = pm_protocol::common::TICKS_PER_SECOND / 30;
+        let tick = gs_protocol::common::TICKS_PER_SECOND / 30;
         let start = std::time::Instant::now();
         let (mut last_frame, mut last_at, mut taken) = (None, None, 0);
         for i in 0..60i64 {
@@ -6151,17 +6151,17 @@ mod follow_selection_tests {
 
 /// The viewer canvas menu's closing rows (viewer.ts): the composition's
 /// Paste and Select All Layers, then its view and settings.
-pub(crate) fn canvas_menu_tail(has_layers: bool, can_paste: bool) -> Vec<pm_shell::MenuEntry> {
-    let mut select = pm_shell::MenuEntry::item("Select All Layers", "selectAll");
+pub(crate) fn canvas_menu_tail(has_layers: bool, can_paste: bool) -> Vec<gs_shell::MenuEntry> {
+    let mut select = gs_shell::MenuEntry::item("Select All Layers", "selectAll");
     select.enabled = has_layers;
-    let mut paste = pm_shell::MenuEntry::item("Paste", "pasteLayers");
+    let mut paste = gs_shell::MenuEntry::item("Paste", "pasteLayers");
     paste.enabled = can_paste;
     vec![
         paste,
         select,
-        pm_shell::MenuEntry::separator(),
-        pm_shell::MenuEntry::item("Fit Composition in View", "fitComposition"),
-        pm_shell::MenuEntry::item("Composition Settings…", "compositionSettings"),
+        gs_shell::MenuEntry::separator(),
+        gs_shell::MenuEntry::item("Fit Composition in View", "fitComposition"),
+        gs_shell::MenuEntry::item("Composition Settings…", "compositionSettings"),
     ]
 }
 
@@ -6285,7 +6285,7 @@ impl Controller {
         let Some(published) = &self.published else {
             return Default::default();
         };
-        let Some(pm_model::doc::NodeKind::Object(assets)) = published
+        let Some(gs_model::doc::NodeKind::Object(assets)) = published
             .snapshot
             .root()
             .and_then(|r| r.get("assets"))
@@ -6319,7 +6319,7 @@ fn quick_look_files(
     ids.into_iter()
         .filter_map(|id| Some((id, originals.get(id)?)))
         .map(|(id, path)| {
-            let file = match pm_media::image::sequence::Manifest::read(path) {
+            let file = match gs_media::image::sequence::Manifest::read(path) {
                 Ok(Some(sequence)) => (sequence.first..=sequence.last)
                     .map(|n| sequence.file(n))
                     .find(|f| f.is_file())
@@ -6377,7 +6377,7 @@ mod quick_look_tests {
 
     #[test]
     fn studio_add_choices_group_every_command_and_support_flat_search() {
-        use pm_shell::transient::{Picker, PickerRow};
+        use gs_shell::transient::{Picker, PickerRow};
         let mut menu = Picker {
             choices: super::studio_add_choices(),
             grouped: true,
@@ -6424,8 +6424,8 @@ mod quick_look_tests {
     }
 }
 
-pub(crate) fn studio_add_choices() -> Vec<pm_shell::transient::Choice> {
-    use pm_shell::transient::Choice;
+pub(crate) fn studio_add_choices() -> Vec<gs_shell::transient::Choice> {
+    use gs_shell::transient::Choice;
     let item = |label: &str, cmd: &str, cat: &str, detail: &str, aliases: &[&str]| {
         let mut c = Choice::new(label, cmd).within(cat);
         c.menu_icon = match cat {
@@ -6534,17 +6534,17 @@ pub(crate) fn studio_add_choices() -> Vec<pm_shell::transient::Choice> {
     ]
 }
 
-pub(crate) fn viewer_new_menu() -> pm_shell::MenuEntry {
-    pm_shell::MenuEntry::submenu(
+pub(crate) fn viewer_new_menu() -> gs_shell::MenuEntry {
+    gs_shell::MenuEntry::submenu(
         "New",
         vec![
-            pm_shell::MenuEntry::item("Solid", "newSolid"),
-            pm_shell::MenuEntry::item("Camera", "newCamera"),
-            pm_shell::MenuEntry::item("Shape Layer", "newShape"),
-            pm_shell::MenuEntry::item("Adjustment Layer", "newAdjustment"),
-            pm_shell::MenuEntry::item("Null Object", "newNull"),
-            pm_shell::MenuEntry::separator(),
-            pm_shell::MenuEntry::item("Composition…", "newComposition"),
+            gs_shell::MenuEntry::item("Solid", "newSolid"),
+            gs_shell::MenuEntry::item("Camera", "newCamera"),
+            gs_shell::MenuEntry::item("Shape Layer", "newShape"),
+            gs_shell::MenuEntry::item("Adjustment Layer", "newAdjustment"),
+            gs_shell::MenuEntry::item("Null Object", "newNull"),
+            gs_shell::MenuEntry::separator(),
+            gs_shell::MenuEntry::item("Composition…", "newComposition"),
         ],
     )
 }
@@ -6564,7 +6564,7 @@ impl MemoryRecovery {
     }
 }
 fn builtin_title(id: &str) -> &str {
-    pm_builtins::builtin_panel(id).map_or(id, |panel| panel.title.as_str())
+    gs_builtins::builtin_panel(id).map_or(id, |panel| panel.title.as_str())
 }
 fn panel_recovery_message(id: &str, retry: bool) -> String {
     let title = builtin_title(id);
@@ -6603,7 +6603,7 @@ mod memory_recovery_tests {
 
     #[test]
     fn only_memory_errors_recover() {
-        use pm_runtime_v8::{Error, HEAP_FULL};
+        use gs_runtime_v8::{Error, HEAP_FULL};
         assert!(Error::Quota("heap").is_memory());
         assert!(Error::Quota(HEAP_FULL).is_memory());
         assert!(Error::Quota("external memory").is_memory());
@@ -6631,7 +6631,7 @@ impl Render for PanelBody {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.handle)
-            .scroll_edge_fade_y(px(pm_design::DOCK_SCROLL_FADE))
+            .scroll_edge_fade_y(px(gs_design::DOCK_SCROLL_FADE))
             .when(!native, |d| d.scroll_layer())
             .child(
                 self.view
@@ -6641,20 +6641,20 @@ impl Render for PanelBody {
     }
 }
 
-/// What every agent gets to run with. Aero ships (it runs only on Powermove
-/// inference, the Powermove account's Aerolite plan, and reaches it through
+/// What every agent gets to run with. goStudio Agent ships (it runs only on goStudio
+/// inference, the goStudio account's goStudio Agent Lite plan, and reaches it through
 /// the network client); the development switch adds Settings › Providers:
 /// the person's own keys behind the Keychain door. 2.0.6 attached the
-/// network client only with the switch on, so Aero couldn't start in
+/// network client only with the switch on, so goStudio Agent couldn't start in
 /// shipped builds.
 pub(crate) fn agent_environment(
-    mut environment: pm_agents::launch::Environment,
-    powermove: Option<Arc<dyn pm_agents::inference::PowermoveAccount>>,
+    mut environment: gs_agents::launch::Environment,
+    gostudio: Option<Arc<dyn gs_agents::inference::GoStudioAccount>>,
     switch: bool,
     profile: std::path::PathBuf,
-) -> (pm_agents::launch::Environment, Arc<pm_agents::account::Opener>) {
-    environment.aero = Some(crate::mcp::aero_launcher());
-    environment.powermove = powermove;
+) -> (gs_agents::launch::Environment, Arc<gs_agents::account::Opener>) {
+    environment.goagent = Some(crate::mcp::goagent_launcher());
+    environment.gostudio = gostudio;
     crate::provider_keys::attach_network(&mut environment);
     environment.compatible = Some(Arc::new(crate::providers::Chat { profile }));
     // Settings › Providers' Keychain only with the switch on: with it off,
@@ -6662,24 +6662,24 @@ pub(crate) fn agent_environment(
     let open = if switch {
         crate::provider_keys::attach(&mut environment)
     } else {
-        Arc::new(pm_agents::account::open_in_browser)
+        Arc::new(gs_agents::account::open_in_browser)
     };
     (environment, open)
 }
 
 #[cfg(test)]
 mod agent_environment_tests {
-    /// A shipping build (switch off) offers Aero with a network client to
-    /// reach Powermove, and keeps the person's own keys and the shared OpenAI
+    /// A shipping build (switch off) offers goStudio Agent with a network client to
+    /// reach goStudio, and keeps the person's own keys and the shared OpenAI
     /// sign-in's broker off.
     #[test]
-    fn shipping_builds_give_aero_a_network_client_and_keep_keys_off() {
+    fn shipping_builds_give_goagent_a_network_client_and_keep_keys_off() {
         let dir = tempfile::tempdir().unwrap();
-        let base = pm_agents::launch::Environment::current(dir.path().to_path_buf(), vec![], vec![]);
+        let base = gs_agents::launch::Environment::current(dir.path().to_path_buf(), vec![], vec![]);
         let (env, _) = super::agent_environment(base, None, false, dir.path().to_path_buf());
-        assert!(env.aero.is_some(), "Aero is offered");
-        assert!(env.net.is_some(), "Aero can reach Powermove");
-        assert!(env.providers(), "Aero's plan and models are read");
+        assert!(env.goagent.is_some(), "goStudio Agent is offered");
+        assert!(env.net.is_some(), "goStudio Agent can reach goStudio");
+        assert!(env.providers(), "goStudio Agent's plan and models are read");
         assert!(!env.provider_keys(), "no Keychain, key broker or sign-in watcher");
         assert!(env.secrets.is_none());
     }

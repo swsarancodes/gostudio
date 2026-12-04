@@ -72,8 +72,8 @@ impl<'a> RenderBundleEncoder<'a> {
     where
         Option<&'b BindGroup>: From<BG>,
     {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BindGroupBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BindGroupBinds);
         let bg: Option<&'b BindGroup> = bind_group.into();
         let bg = bg.map(|x| &x.inner);
         self.inner.set_bind_group(index, bg, offsets);
@@ -83,8 +83,8 @@ impl<'a> RenderBundleEncoder<'a> {
     ///
     /// Subsequent draw calls will exhibit the behavior defined by `pipeline`.
     pub fn set_pipeline(&mut self, pipeline: &'a RenderPipeline) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineBinds);
         self.inner.set_pipeline(&pipeline.inner);
     }
 
@@ -157,8 +157,8 @@ impl<'a> RenderBundleEncoder<'a> {
     /// }
     /// ```
     pub fn draw(&mut self, vertices: Range<u32>, instances: Range<u32>) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.draw(vertices, instances);
     }
 
@@ -184,8 +184,8 @@ impl<'a> RenderBundleEncoder<'a> {
     /// }
     /// ```
     pub fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.draw_indexed(indices, base_vertex, instances);
     }
 
@@ -195,8 +195,8 @@ impl<'a> RenderBundleEncoder<'a> {
     ///
     /// The structure expected in `indirect_buffer` must conform to [`DrawIndirectArgs`](crate::util::DrawIndirectArgs).
     pub fn draw_indirect(&mut self, indirect_buffer: &'a Buffer, indirect_offset: BufferAddress) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_indirect(&indirect_buffer.inner, indirect_offset);
     }
@@ -213,8 +213,8 @@ impl<'a> RenderBundleEncoder<'a> {
         indirect_buffer: &'a Buffer,
         indirect_offset: BufferAddress,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_indexed_indirect(&indirect_buffer.inner, indirect_offset);
     }

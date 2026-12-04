@@ -5,7 +5,7 @@ use super::*;
 
 fn backend(actor: &KernelActor) -> data::Backend {
     select_layer(&actor.handle(), "a");
-    let identity = pm_surface::host_api::Identity {
+    let identity = gs_surface::host_api::Identity {
         realm: "inspector".into(),
         generation: 1,
         project: "synthetic".into(),
@@ -32,11 +32,11 @@ fn act(backend: &mut data::Backend, row: &str, action: &str) -> Vec<(String, Val
         .unwrap();
     std::mem::take(&mut backend.native.platform)
 }
-fn expression(kernel: &pm_kernel::KernelHandle, channel: &str) -> Option<String> {
+fn expression(kernel: &gs_kernel::KernelHandle, channel: &str) -> Option<String> {
     let published = kernel.published("synthetic").unwrap();
     let root = published.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, "a").unwrap();
-    let layer = pm_kernel::model::layer_at(root, &at).unwrap().to_value();
+    let at = gs_kernel::model::find_layer(root, "a").unwrap();
+    let layer = gs_kernel::model::layer_at(root, &at).unwrap().to_value();
     layer
         .get("p")?
         .get(channel)?
@@ -44,10 +44,10 @@ fn expression(kernel: &pm_kernel::KernelHandle, channel: &str) -> Option<String>
         .as_str()
         .map(str::to_owned)
 }
-fn run(kernel: &pm_kernel::KernelHandle, request: Request) {
+fn run(kernel: &gs_kernel::KernelHandle, request: Request) {
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -81,11 +81,11 @@ fn a_row_lists_its_expression_and_the_field_rewrites_and_removes_it() {
     let actor = actor();
     let kernel = actor.handle();
     let mut backend = backend(&actor);
-    let set = |channel: &str| pm_kernel::Call::Transact {
+    let set = |channel: &str| gs_kernel::Call::Transact {
         label: Some("Set Expression".into()),
         expected_revision: None,
-        body: pm_kernel::WriteBody::Commands(vec![
-            pm_kernel::commands::properties::PropertyCommand::SetExpression {
+        body: gs_kernel::WriteBody::Commands(vec![
+            gs_kernel::commands::properties::PropertyCommand::SetExpression {
                 layer_id: "a".into(),
                 channel: channel.into(),
                 expression: Some(properties::STARTING_EXPRESSION.into()),
@@ -108,7 +108,7 @@ fn a_row_lists_its_expression_and_the_field_rewrites_and_removes_it() {
     let handle = listed["binding"]["handle"].as_str().unwrap().to_owned();
     let model = backend.model.as_mut().unwrap();
     let write = |properties: &mut properties::Properties,
-                 model: &mut pm_panel_inspector::Inspector,
+                 model: &mut gs_panel_inspector::Inspector,
                  text: &str| {
         properties.write(model, Caller::native(), &handle, text.into(), 0.)
     };
@@ -116,7 +116,7 @@ fn a_row_lists_its_expression_and_the_field_rewrites_and_removes_it() {
     let refused = write(&mut backend.native.properties, model, "value +").unwrap();
     let outcome = kernel.call("synthetic", refused).wait().unwrap();
     assert!(
-        !matches!(&outcome, Ok(ack) if !matches!(ack.reply, pm_kernel::Reply::Throw(_))),
+        !matches!(&outcome, Ok(ack) if !matches!(ack.reply, gs_kernel::Reply::Throw(_))),
         "{outcome:?}"
     );
     assert_eq!(
@@ -201,11 +201,11 @@ fn playback_expression_errors_follow_the_current_frame_and_clear_on_recovery() {
         &kernel,
         Request::new(
             Caller::native(),
-            pm_kernel::Call::Transact {
+            gs_kernel::Call::Transact {
                 label: Some("Set Expression".into()),
                 expected_revision: None,
-                body: pm_kernel::WriteBody::Commands(vec![
-                    pm_kernel::commands::properties::PropertyCommand::SetExpression {
+                body: gs_kernel::WriteBody::Commands(vec![
+                    gs_kernel::commands::properties::PropertyCommand::SetExpression {
                         layer_id: "a".into(),
                         channel: "opacity".into(),
                         expression: Some("time < 1 ? value : 1 / 0".into()),

@@ -280,9 +280,9 @@ fn attached(s: &str) -> bool {
             .all(|c| !c.is_alphanumeric() && !c.is_whitespace())
 }
 fn cjk(c: char) -> bool {
-    pm_cjk(c)
+    gs_cjk(c)
 }
-fn pm_cjk(c: char) -> bool {
+fn gs_cjk(c: char) -> bool {
     matches!(c as u32, 0x3040..=0x30ff | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xac00..=0xd7af | 0xf900..=0xfaff)
 }
 /// The words of a phrase timed only as a whole (or a text-only window): the

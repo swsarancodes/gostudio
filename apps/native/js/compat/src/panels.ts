@@ -137,12 +137,12 @@ export class CompatPanels {
         : this.registry.get(id);
     if (!definition) return;
     const root = this.document.createElement("section");
-    root.setAttribute("data-pm-contribution", id);
+    root.setAttribute("data-gs-contribution", id);
     // Unplaced, it neither paints nor takes pointers: the shell owns geometry.
     root.setAttribute("style", panelStyle(this.rects.get(id) ?? null));
     // The body is the extension's to style, as in the shipped app's panel body.
     const body = this.document.createElement("div");
-    body.setAttribute("data-pm-panel-body", "");
+    body.setAttribute("data-gs-panel-body", "");
     body.setAttribute(
       "style",
       "position:relative;width:100%;height:100%;box-sizing:border-box;overflow:auto",

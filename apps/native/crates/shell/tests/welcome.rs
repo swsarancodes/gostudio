@@ -1,8 +1,8 @@
 #![cfg(target_os = "macos")]
 //! The Welcome window under real input events, through GPUI's test window.
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{
     welcome::{Button, Choice, Frame, Row, Severity},
     welcome_view::WelcomeView,
 };

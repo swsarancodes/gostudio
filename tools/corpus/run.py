@@ -20,9 +20,9 @@ import sys
 import time
 from uuid import uuid4
 
-ROOT = Path('/tmp/pm-corpus')
+ROOT = Path('/tmp/gs-corpus')
 FLOOR = 8 * 1024**3
-PAUSE = Path('/tmp/pm-shots/PAUSE_LOCAL')
+PAUSE = Path('/tmp/gs-shots/PAUSE_LOCAL')
 
 class LocalPause(RuntimeError):
     pass
@@ -133,7 +133,7 @@ def freeze_tools(binary, compiler, root):
         directory=binary.parent
         if directory.name in ('examples','deps'):
             directory=directory.parent
-        compiler=directory/'pm-glsl-compiler'
+        compiler=directory/'gs-glsl-compiler'
     compiler=Path(compiler).expanduser()
     if not compiler.is_file() or compiler.is_symlink() or not os.access(compiler,os.X_OK):
         raise ShaderCompilerUnavailable('shader_compiler_unavailable')
@@ -194,7 +194,7 @@ def captured_record(record, path):
 def call(binary, args, log, timeout=180, compiler=None):
     space()
     with log.open('wb') as f:
-        env=None if compiler is None else {**os.environ,'POWERMOVE_GLSL_COMPILER':str(compiler)}
+        env=None if compiler is None else {**os.environ,'GOSTUDIO_GLSL_COMPILER':str(compiler)}
         child = subprocess.Popen([str(binary), *map(str, args)], stdout=f, stderr=subprocess.STDOUT, start_new_session=True,env=env)
         deadline=time.monotonic()+timeout
         try:
@@ -386,20 +386,20 @@ def run(args):
                 if not directory.is_dir():
                     continue
                 try:
-                    found = subprocess.run(['rg', '--files', '--no-ignore', '-g', '*.pmv', '-g', '!**/*.app/**', '-g', '!**/node_modules/**', '-g', '!**/target/**', '-g', '!**/vendor/**', str(directory)], capture_output=True, timeout=30)
+                    found = subprocess.run(['rg', '--files', '--no-ignore', '-g', '*.gsv', '-g', '!**/*.app/**', '-g', '!**/node_modules/**', '-g', '!**/target/**', '-g', '!**/vendor/**', str(directory)], capture_output=True, timeout=30)
                     files.update(os.fsdecode(p) for p in found.stdout.splitlines())
                     if found.returncode not in (0, 1):
                         summary['setup_failures'].append({'stage': 'discovery', 'class': 'unreadable_search_root'})
                 except subprocess.TimeoutExpired as error:
                     files.update(os.fsdecode(p) for p in (error.stdout or b'').splitlines())
                     summary['setup_failures'].append({'stage': 'discovery', 'class': 'discovery_timeout'})
-                    # Indexed discovery can recover known local PMVs when cloud
+                    # Indexed discovery can recover known local GSVs when cloud
                     # directory enumeration stalls. Keep the timeout visible because
                     # an index cannot certify the absence of unindexed files.
                     try:
-                        indexed=subprocess.run(['mdfind','-onlyin',str(directory),'kMDItemFSName == "*.pmv"cd'],capture_output=True,text=True,timeout=10)
+                        indexed=subprocess.run(['mdfind','-onlyin',str(directory),'kMDItemFSName == "*.gsv"cd'],capture_output=True,text=True,timeout=10)
                         if indexed.returncode==0:
-                            files.update(x for x in indexed.stdout.splitlines() if x.lower().endswith('.pmv') and not any(p in Path(x).parts for p in ('node_modules','target','vendor','.git')))
+                            files.update(x for x in indexed.stdout.splitlines() if x.lower().endswith('.gsv') and not any(p in Path(x).parts for p in ('node_modules','target','vendor','.git')))
                     except subprocess.TimeoutExpired:
                         pass
             if args.extra_files:
@@ -521,7 +521,7 @@ def run(args):
                                 linked[src] = capture(src)
                             except BatchLimit as e:
                                 capture_errors.append(str(e))
-                # Detached file associations cannot cause writes to original PMVs.
+                # Detached file associations cannot cause writes to original GSVs.
                 # A failed recorded identity cannot be bypassed by another
                 # asset's direct-path mapping or a second origin with this key.
                 (ROOT / 'media.json').write_text(json.dumps({
@@ -600,20 +600,20 @@ def main():
         clone(Path(sys.argv[2]), Path(sys.argv[3]))
         return
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/pm-target/debug/examples/pm-corpus')
-    p.add_argument('--compiler',type=Path,help='GLSL compiler helper; defaults to pm-glsl-compiler next to the build output.')
+    p.add_argument('--binary', type=Path, default=Path.home() / 'Developer/gs-target/debug/examples/gs-corpus')
+    p.add_argument('--compiler',type=Path,help='GLSL compiler helper; defaults to gs-glsl-compiler next to the build output.')
     p.add_argument('--synthetic-preflight', action='store_true', help='Prove real builtin shader translation and glow/shadow preview/export pixels with this frozen tool pair before capture (Mac).')
-    p.add_argument('--profile', type=Path, default=Path.home() / 'Library/Application Support/Powermove')
+    p.add_argument('--profile', type=Path, default=Path.home() / 'Library/Application Support/goStudio')
     p.add_argument('--projects', type=Path, action='append')
     p.add_argument('--projects-only', action='store_true', help='Use an empty library and no profile media stores; discover only the supplied project folders.')
-    p.add_argument('--extra-files', type=Path, help='Private JSON list of additional PMV source paths, for indexed discovery or targeted rechecks.')
-    p.add_argument('--report', type=Path, default=Path('/tmp/pm-corpus-summary.json'))
+    p.add_argument('--extra-files', type=Path, help='Private JSON list of additional GSV source paths, for indexed discovery or targeted rechecks.')
+    p.add_argument('--report', type=Path, default=Path('/tmp/gs-corpus-summary.json'))
     p.add_argument('--timeout', type=int, default=120)
     p.add_argument('--resume-results', action='store_true', help='Keep recorded results and continue unprocessed IDs from the owned snapshot.')
     p.add_argument('--only-ids', help='Comma-separated anonymized IDs for a targeted recheck.')
     p.add_argument('--batch-gib', type=float, default=2.0)
     p.add_argument('--resume-snapshot', action='store_true')
-    p.add_argument('--retain-for-debug', action='store_true', help='Keep metadata and private diagnostic logs, never completed batch media; remove /tmp/pm-corpus when done.')
+    p.add_argument('--retain-for-debug', action='store_true', help='Keep metadata and private diagnostic logs, never completed batch media; remove /tmp/gs-corpus when done.')
     args = p.parse_args()
     if args.projects_only and not args.projects:
         p.error('--projects-only requires at least one --projects folder')
@@ -622,7 +622,7 @@ def main():
         p.error('--batch-gib must be greater than zero and at most 2')
     if args.report.parent.resolve() != Path('/tmp').resolve():
         p.error('--report must be directly under /tmp')
-    with open('/tmp/pm-corpus-run.lock', 'a') as lock:
+    with open('/tmp/gs-corpus-run.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run(args)
 

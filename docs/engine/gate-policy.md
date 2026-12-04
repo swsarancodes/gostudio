@@ -14,15 +14,15 @@ comparison and the witness for authored intent.
 
 ## Gates that stay exact
 
-pm-eval dual-answer evaluation (1e-9); text layout (line breaks identical, advances,
-font seeds, census); retime bit for bit; the pm-vector native/wasm conformance digest;
+gs-eval dual-answer evaluation (1e-9); text layout (line breaks identical, advances,
+font seeds, census); retime bit for bit; the gs-vector native/wasm conformance digest;
 extension compat specs (`engine-extension-compat`, `engine-compat-moat`,
 `engine-compat-context`, `engine-customization-corpus`, `engine-private-setup-compat`);
 protocol fixtures; 3D picks and bounds; export stream properties (`verify.rs`).
 
 ## Pixel gates
 
-`pm_reference::compare` puts every pixel in one class. Errors are the largest channel
+`gs_reference::compare` puts every pixel in one class. Errors are the largest channel
 difference in 8-bit code values (CV).
 
 | Class | Pixels | Rule |
@@ -78,7 +78,7 @@ distances remain in the report; geometry and authored paint are still exact.
 ## Owned pending reference gaps
 
 When a stricter reference exposes an unmodelled effect or compositing defect,
-`pm-render/tests/fixtures/corpus-pending.json` records its anonymous frame ID,
+`gs-render/tests/fixtures/corpus-pending.json` records its anonymous frame ID,
 owner (L6 effects or L4 compositing), failed numeric checks and a digest of all
 measured engine, capture and reference samples. These entries are reviewed
 individually; recording observations does not admit them or pass the gate.
@@ -101,19 +101,19 @@ own-layer corpus gate: authored outlines, opacity, masks and shutter samples
 at float32, with path-mask storage asserted at R16Float. Effective 2.5D content
 is checked locally before L4 projection. These proofs retain the full-frame
 pending measurement and identify only its surrounding L4/L6 reference gap.
-Selecting captures with `PM_ENGINE_CORPUS` never disables the full-run
+Selecting captures with `GS_ENGINE_CORPUS` never disables the full-run
 not-measured check.
 
 ## The reference
 
-`engine/crates/pm-reference` (tests only) computes in f64 from the standards and the
+`engine/crates/gs-reference` (tests only) computes in f64 from the standards and the
 authored formulas, never from the engine's rendering or color code: exact supersampled
 coverage of outlines (`coverage`), Porter-Duff and W3C blending (`composite`), the exact
 Gaussian (`gaussian`), sRGB, BT.709 and BT.1886, PQ, HLG, H.273 matrices, ranges and
 primaries, and ICC matrix/TRC profiles with optional unclipped conversion (`color`).
-`tests/engine_formulas.rs` cross-checks it against pm-color.
-`pm-render/tests/support/reference.rs` builds a document's reference frame: authored
-values from pm-eval, all math from pm-reference. It models backgrounds, 2D solids,
+`tests/engine_formulas.rs` cross-checks it against gs-color.
+`gs-render/tests/support/reference.rs` builds a document's reference frame: authored
+values from gs-eval, all math from gs-reference. It models backgrounds, 2D solids,
 vectors, supported level-1 stills (declared mip-zero sampling), motion-blur
 coverage, parametric and path masks, group boundaries, precomps and track mattes.
 Child sources are painted from authored layers in f64 before parent sampling;
@@ -132,13 +132,13 @@ on every surface, holding the last source frame without browser seek padding.
 ## Effects, shaders and export
 
 - **Built-in effects** are in the frame reference (`support::reference`): the layer's
-  pixels, masks and motion-blur samples, then its chain from `pm_reference::effects` on
+  pixels, masks and motion-blur samples, then its chain from `gs_reference::effects` on
   the frame-sized effect buffer, then the composite (Normal as premultiplied
   source-over, which keeps the light an effect writes at zero alpha). A value the
   formula leaves open (a Posterize level at a storage boundary, hash noise in Grain,
   Displace and Gradient's dither) is judged by the nearest value it allows and classed
   as resampled. Effects on raster images stay unreferenced with the image. The four
-  built-in transitions (`pm_reference::effects::transition`) run on the frame: the
+  built-in transitions (`gs_reference::effects::transition`) run on the frame: the
   stack below the layer and the stack with it.
 - **Text** (`support::text_group_reference`): a text layer's built-in effects run on
   its outline reference after its masks, its transition on the frame, and motion
@@ -183,7 +183,7 @@ of a full frame at the same working and output precision. Hidden or singularly
 transformed providers retain their local content; inactive providers remain
 transparent without requiring a video frame or a full-size target.
 
-`pm-render/tests/advanced_effects.rs` contains focused source-owner checks for
+`gs-render/tests/advanced_effects.rs` contains focused source-owner checks for
 ramp coordinates, inherited transforms, source/masks/effects stages, padding,
 shutter accumulation, exact precomp/video subframes, reverse seeking and resource
 refusal/recovery. These witnesses do not replace the frozen corpus or qualify

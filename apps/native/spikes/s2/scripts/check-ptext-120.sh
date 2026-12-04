@@ -3,6 +3,6 @@
 set -eu
 repo_root="$(cd "$(dirname "$0")/../../../../.." && pwd)"
 source "$repo_root/engine/env.sh"
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 cd "$repo_root/apps/native"
 exec python3 spikes/s2/scripts/check-ptext-120.py "$@"

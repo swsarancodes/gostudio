@@ -1,22 +1,22 @@
 //! Additive panel recipes from design/panels/README §6 and the Settings/viewer reviews.
-//! Missing pm-design tokens stay unresolved; no fallback visual literals are permitted.
+//! Missing gs-design tokens stay unresolved; no fallback visual literals are permitted.
 use super::{Component, Recipe, Transition};
 use crate::{Node, Surface};
-use pm_design::Tokens;
+use gs_design::Tokens;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub const WHEEL_REST_TOKEN: &str = "motion.wheel_rest";
 pub const TREE_INDENT_TOKEN: &str = "metrics.tree_indent";
 
-/// An immutable pm-design serialization. The host can pass the newer token table
-/// independently of this crate's compiled pm-design version. Never populate this
+/// An immutable gs-design serialization. The host can pass the newer token table
+/// independently of this crate's compiled gs-design version. Never populate this
 /// from extension metadata: it is a host-owned design input.
 #[derive(Clone, Debug)]
 pub struct DesignTokenTable(Value);
 impl DesignTokenTable {
     pub fn from_design(tokens: &Tokens) -> Self {
-        Self(serde_json::to_value(tokens).expect("finite pm-design tokens"))
+        Self(serde_json::to_value(tokens).expect("finite gs-design tokens"))
     }
     pub fn from_host(table: Value) -> Self {
         Self(table)
@@ -171,7 +171,7 @@ pub enum ButtonRole {
 }
 
 pub(crate) fn options(node: &Node) -> Option<&Value> {
-    node.props.get("metadata")?.get("pmKit")
+    node.props.get("metadata")?.get("gsKit")
 }
 pub(crate) fn bool_option(node: &Node, name: &str) -> bool {
     options(node)
@@ -502,7 +502,7 @@ pub(crate) fn customize(recipe: &mut Recipe, node: &Node, t: &Tokens, table: &De
             };
             if str_option(node, "placement") == Some("inline") {
                 recipe.background = t.colors.panel_secondary;
-                recipe.material = pm_design::Material::Solid;
+                recipe.material = gs_design::Material::Solid;
                 recipe.radius = Some(t.metrics.control_radius);
             } else {
                 recipe.background = t.colors.floating;

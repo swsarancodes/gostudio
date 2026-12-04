@@ -1,9 +1,9 @@
 //! Asynchronous kernel-backed project context. A lifecycle lease supplied by
 //! the shell/session owner prevents close/reopen between preflight and ack.
-//! No lease implementation is fabricated here: pm-kernel::Call::Transact only
+//! No lease implementation is fabricated here: gs-kernel::Call::Transact only
 //! checks revisions. See the integration requirement in agentpanel.md.
 use crate::{Error, Result};
-use pm_kernel::{
+use gs_kernel::{
     Ack, Call, Caller, Command, HistoryCall, KernelHandle, Published, QueryContext, QueryMirror,
     Reply, Request, SelectionCall, Snapshot, WriteBody,
 };

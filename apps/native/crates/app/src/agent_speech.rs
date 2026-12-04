@@ -8,9 +8,9 @@ use crate::{
     captions_generate::{self, Outcome},
     transcription::{self, Failure, MODEL_MISSING, Transcript},
 };
-use pm_captions::generate::ClipTiming;
-use pm_kernel::{KernelHandle, Published};
-use pm_mcp::{Error, Result, services::FrozenProject};
+use gs_captions::generate::ClipTiming;
+use gs_kernel::{KernelHandle, Published};
+use gs_mcp::{Error, Result, services::FrozenProject};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -56,7 +56,7 @@ impl<T: Clone + Send + 'static> Job<T> {
         });
         let running = job.clone();
         std::thread::Builder::new()
-            .name("pm-agent-speech".into())
+            .name("gs-agent-speech".into())
             .spawn(move || {
                 let answer = work(&running);
                 *running.answer.lock().unwrap_or_else(|e| e.into_inner()) = Some(answer);
@@ -82,7 +82,7 @@ impl<T: Clone + Send + 'static> Job<T> {
     }
 }
 /// No model can serve the call. The text starts with `{"status":"model-required"`
-/// whichever harness relays it (Aero, Codex, Claude Code), so the agent panel
+/// whichever harness relays it (goStudio Agent, Codex, Claude Code), so the agent panel
 /// marks the step and puts an Open Transcription Settings button on it.
 fn model_required(what: &str) -> Error {
     let message = format!(
@@ -110,12 +110,12 @@ fn round(v: f64) -> f64 {
 }
 /// Source seconds to the first composition time the clip shows them.
 fn to_composition(clip: &ClipTiming, start: f64, end: f64) -> Option<(f64, f64)> {
-    let word = pm_captions::CaptionWord {
+    let word = gs_captions::CaptionWord {
         text: "x".into(),
         start,
         end,
     };
-    pm_captions::generate::map_words_to_composition(&[word], clip)
+    gs_captions::generate::map_words_to_composition(&[word], clip)
         .first()
         .map(|w| (round(w.start), round(w.end)))
 }
@@ -471,9 +471,9 @@ fn side<'a>(
     path: &PathBuf,
     rate: f64,
     edge: f64,
-) -> pm_transcribe::perception::Side<'a> {
+) -> gs_transcribe::perception::Side<'a> {
     let (reading, sound) = &readings[path];
-    pm_transcribe::perception::Side {
+    gs_transcribe::perception::Side {
         words: &reading.words,
         levels: &sound.levels,
         room: &sound.room,
@@ -496,7 +496,7 @@ impl AgentSpeech {
         match job.wait(wait_limit(args, TRANSCRIBE_WAIT)) {
             None => Ok(Err(
                 json!({"status":"transcribing","progress":job.progress(),
-                "note":"Transcription is still running in Powermove. Call again with the same arguments; it keeps going in the meantime."}),
+                "note":"Transcription is still running in goStudio. Call again with the same arguments; it keeps going in the meantime."}),
             )),
             Some(Err(failure)) => {
                 self.transcripts
@@ -582,7 +582,7 @@ impl AgentSpeech {
     }
     /// `perceive: "joins"`: every join of a composition's clips, as heard.
     fn joins(&self, frozen: &FrozenProject, args: &Value) -> Result<Value> {
-        use pm_transcribe::perception as p;
+        use gs_transcribe::perception as p;
         if !Self::ready(true) {
             return Err(model_required("read the joins"));
         }
@@ -685,7 +685,7 @@ impl AgentSpeech {
     }
     /// The cut gate (`Speech::gate_cut`).
     fn gate(&self, frozen: &FrozenProject, args: &Value) -> Option<Value> {
-        use pm_transcribe::{perception as p, pipeline::Word};
+        use gs_transcribe::{perception as p, pipeline::Word};
         let published = self.published(frozen).ok()?;
         let (_, comp) = captions_generate::composition(&published, args["compositionId"].as_str())?;
         let layer = args["layerId"].as_str()?;
@@ -720,7 +720,7 @@ impl AgentSpeech {
         } else if let Some(r) = crate::dialogue::kept_reading(&path, &self.profile) {
             r.words.clone()
         } else {
-            pm_mcp::services::Speech::words(self, frozen, args["compositionId"].as_str(), layer)?
+            gs_mcp::services::Speech::words(self, frozen, args["compositionId"].as_str(), layer)?
                 .into_iter()
                 .map(|(a, b)| Word {
                     text: "word".into(),
@@ -790,7 +790,7 @@ impl AgentSpeech {
         Some(json!({"ranges": kept, "snapped": snapped, "held": held}))
     }
 }
-impl pm_mcp::services::Speech for AgentSpeech {
+impl gs_mcp::services::Speech for AgentSpeech {
     fn transcribe(&self, frozen: &FrozenProject, args: &Value) -> Result<Value> {
         match args["perceive"].as_str() {
             Some("dialogue") => return self.dialogue(frozen, args),
@@ -862,7 +862,7 @@ impl pm_mcp::services::Speech for AgentSpeech {
         match job.wait(wait_limit(args, TRANSCRIBE_WAIT)) {
             None => Ok(
                 json!({"status":"transcribing","asset":{"id":asset},"progress":job.progress(),
-                "note":"Transcription is still running in Powermove. Call transcribe_media again with the same arguments to get the transcript; it keeps going in the meantime."}),
+                "note":"Transcription is still running in goStudio. Call transcribe_media again with the same arguments to get the transcript; it keeps going in the meantime."}),
             ),
             Some(Ok(transcript)) => {
                 if args["output"] == true {
@@ -943,7 +943,7 @@ impl pm_mcp::services::Speech for AgentSpeech {
                             language,
                             name,
                         } => {
-                            let mut command = json!({"type":"add_captions","id":pm_kernel::new_id("L"),
+                            let mut command = json!({"type":"add_captions","id":gs_kernel::new_id("L"),
                                 "name":name,"from":0,"cues":cues});
                             if let Some(language) = &language {
                                 command["language"] = json!(language);
@@ -1027,7 +1027,7 @@ impl pm_mcp::services::Speech for AgentSpeech {
                 Arc::new(move |p| progress.report(p)),
             )
         });
-        let id = pm_kernel::new_id("captions");
+        let id = gs_kernel::new_id("captions");
         self.captions
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -1044,8 +1044,8 @@ mod tests {
     /// back `classic`).
     #[test]
     fn a_caption_job_finished_by_its_job_id_keeps_what_it_was_asked_for() {
-        use pm_mcp::services::Speech;
-        let actor = pm_kernel::KernelActor::spawn(Default::default());
+        use gs_mcp::services::Speech;
+        let actor = gs_kernel::KernelActor::spawn(Default::default());
         let speech = AgentSpeech::new(actor.handle(), std::path::PathBuf::new());
         let job = Job::start(7, |_| {
             Ok(captions_generate::Outcome::Captions {
@@ -1088,12 +1088,12 @@ mod tests {
     }
 
     use super::*;
-    use pm_transcribe::pipeline::{Segment, Word};
+    use gs_transcribe::pipeline::{Segment, Word};
     /// The no-model answer, as every harness relays it (bare, or after an
     /// `Error: ` prefix), is what the panel turns into its Settings button.
     #[test]
     fn no_model_reads_as_needs_model_in_the_panel() {
-        use pm_panel_agentpanel::activity::media_outcome;
+        use gs_panel_agentpanel::activity::media_outcome;
         let error = model_required("time each word");
         assert_eq!(error.code, MODEL_MISSING);
         let answer: Value = serde_json::from_str(&error.message).unwrap();
@@ -1103,7 +1103,7 @@ mod tests {
                 .unwrap()
                 .contains("Open Transcription Settings")
         );
-        for tool in ["transcribe_media", "mcp__powermove__generate_captions"] {
+        for tool in ["transcribe_media", "mcp__gostudio__generate_captions"] {
             for text in [error.message.clone(), format!("Error: {}", error.message)] {
                 assert_eq!(
                     media_outcome(tool, &json!(text)),

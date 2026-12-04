@@ -11,7 +11,7 @@ mod chrome;
 mod cut_review;
 pub use agent_host::AgentCarry;
 pub use models::APPLICATION_AGENT_STORE;
-pub use pm_panel_inspector::EffectClipboard;
+pub use gs_panel_inspector::EffectClipboard;
 pub use properties::STARTING_EXPRESSION;
 pub use settings::{MASTERING_PEAKS, RESOLUTIONS, set_notification_status};
 
@@ -62,12 +62,12 @@ mod ui_surfaces;
 pub use ui_surfaces::{BUILTIN_SLOTS, is_protected_surface, is_valid_slot};
 pub mod virtualization;
 mod wakers;
-/// Opt-in panel timings (`PM_NATIVE_MAIN_TRACE=1`).
+/// Opt-in panel timings (`GS_NATIVE_MAIN_TRACE=1`).
 pub(crate) fn tracing() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("PM_NATIVE_MAIN_TRACE").as_deref() == Ok("1"))
+    *ON.get_or_init(|| std::env::var("GS_NATIVE_MAIN_TRACE").as_deref() == Ok("1"))
 }
-/// `PM_PANEL {json}` on stderr while tracing, with wall-clock `w` (ms) to
+/// `GS_PANEL {json}` on stderr while tracing, with wall-clock `w` (ms) to
 /// line up with the app's lines.
 pub(crate) fn trace(mut value: Value) {
     if tracing() {
@@ -76,7 +76,7 @@ pub(crate) fn trace(mut value: Value) {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64)
         );
-        eprintln!("PM_PANEL {value}");
+        eprintln!("GS_PANEL {value}");
     }
 }
 pub(crate) fn ms(d: std::time::Duration) -> f64 {
@@ -84,9 +84,9 @@ pub(crate) fn ms(d: std::time::Duration) -> f64 {
 }
 
 use data::Backend;
-use pm_kernel::KernelHandle;
-use pm_runtime_v8::*;
-use pm_surface::{
+use gs_kernel::KernelHandle;
+use gs_runtime_v8::*;
+use gs_surface::{
     Surface, events::EventDetail, host_api::*, host_data::HostDataService, interaction::Interaction,
 };
 use serde_json::{Value, json};
@@ -216,9 +216,9 @@ struct Entry {
 #[derive(Clone)]
 pub struct RetainedAsset {
     pub id: String,
-    pub metadata: pm_model::Value,
-    pub original: pm_kernel::media_archive::Original,
-    pub previous: Option<pm_kernel::media_archive::Original>,
+    pub metadata: gs_model::Value,
+    pub original: gs_kernel::media_archive::Original,
+    pub previous: Option<gs_kernel::media_archive::Original>,
 }
 
 /// One host/pool per project window. A realm and native state exist separately
@@ -229,7 +229,7 @@ pub struct RetainedAsset {
 /// line, rows `inset` apart. `width` is the grid's own width, inside the
 /// panel's `inset` margins (W − 2·inset); a grid without one yet is laid
 /// out at the narrowest column.
-fn project_layout(grid: bool, width: Option<f64>, m: &pm_design::Metrics) -> Value {
+fn project_layout(grid: bool, width: Option<f64>, m: &gs_design::Metrics) -> Value {
     if !grid {
         return json!({"columns": 1, "rowHeight": m.row});
     }
@@ -251,8 +251,8 @@ fn project_layout(grid: bool, width: Option<f64>, m: &pm_design::Metrics) -> Val
 mod project_layout_tests {
     #[test]
     fn project_card_curves_and_dot_derive_from_the_outer_shape() {
-        for scheme in [pm_design::Scheme::Dark, pm_design::Scheme::Light] {
-            let mut tokens = pm_design::Tokens::new(scheme, Default::default());
+        for scheme in [gs_design::Scheme::Dark, gs_design::Scheme::Light] {
+            let mut tokens = gs_design::Tokens::new(scheme, Default::default());
             tokens.apply_patch([("metrics.control_radius", 16.)]).unwrap();
             let m = tokens.metrics;
             let frame = (m.control_radius - m.media_comp_inset).max(2.);
@@ -269,7 +269,7 @@ mod project_layout_tests {
     /// columns of at least the narrowest thumbnail (media-browser §2).
     #[test]
     fn the_project_grid_lays_out_columns_from_its_width() {
-        let m = pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()).metrics;
+        let m = gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()).metrics;
         let list = super::project_layout(false, Some(900.), &m);
         assert_eq!(list["columns"], 1);
         assert_eq!(list["rowHeight"].as_f64(), Some(f64::from(m.row)));
@@ -340,7 +340,7 @@ struct Broker {
     /// locking any panel's `Entry` or `Backend` (which V8 workers hold across
     /// host calls, saves, and agent snapshots).
     panel_generations: Mutex<BTreeMap<String, u64>>,
-    panel_writers: Mutex<BTreeMap<String, pm_kernel::Writer>>,
+    panel_writers: Mutex<BTreeMap<String, gs_kernel::Writer>>,
     /// Direct handle to the live `"agent"` panel's state for non-blocking
     /// handoff (`carry_agent`) without locking the agent panel's `Entry`/`Backend`.
     live_agent: Mutex<Option<agent_host::SharedAgent>>,
@@ -351,8 +351,8 @@ struct Broker {
     drop_lookup: Mutex<Option<DropLookup>>,
     errors: Mutex<Vec<String>>,
     facts: Mutex<Value>,
-    timeline_view: Arc<Mutex<Option<Arc<pm_panel_timeline::TimelineModel>>>>,
-    timeline_outline: Arc<Mutex<Option<Arc<pm_panel_timeline::TimelineModel>>>>,
+    timeline_view: Arc<Mutex<Option<Arc<gs_panel_timeline::TimelineModel>>>>,
+    timeline_outline: Arc<Mutex<Option<Arc<gs_panel_timeline::TimelineModel>>>>,
     platform_replies: Mutex<BTreeMap<u64, Value>>,
     timeline_requests: Mutex<BTreeMap<u64, (String, u64)>>,
     platform_ids: std::sync::atomic::AtomicU64,
@@ -459,7 +459,7 @@ impl EffectDesk {
                     .iter()
                     .filter(|id| {
                         model.layer(id).is_ok_and(|l| {
-                            l.get("type").and_then(pm_model::Value::as_str) != Some("audio")
+                            l.get("type").and_then(gs_model::Value::as_str) != Some("audio")
                         })
                     })
                     .count();
@@ -468,13 +468,13 @@ impl EffectDesk {
                 }
                 let (mut request, per_layer) = match model.paste_selected_effects(caller) {
                     Ok(pasted) => pasted,
-                    Err(pm_panel_inspector::InspectorError::EmptyEdit) => {
+                    Err(gs_panel_inspector::InspectorError::EmptyEdit) => {
                         return Ok(json!({"reason": "unavailable"}));
                     }
                     Err(error) => return Err(error.to_string()),
                 };
                 let count = per_layer * targets;
-                if let pm_kernel::Call::Transact { label, .. } = &mut request.call {
+                if let gs_kernel::Call::Transact { label, .. } = &mut request.call {
                     *label = Some(
                         if count == 1 {
                             "Paste Effect"
@@ -489,7 +489,7 @@ impl EffectDesk {
                     .kernel
                     .call_blocking(&self.0.project, request)
                     .map_err(|e| e.to_string())?;
-                if let pm_kernel::Reply::Throw(error) = ack.reply {
+                if let gs_kernel::Reply::Throw(error) = ack.reply {
                     return Err(error.to_string());
                 }
                 Ok(json!({"pasted": count}))
@@ -545,14 +545,14 @@ impl Builtins {
         tool: &str,
         args: &Value,
     ) -> std::result::Result<Value, String> {
-        use pm_agents::Access;
-        use pm_agents::Provider;
+        use gs_agents::Access;
+        use gs_agents::Provider;
         let closed = || {
             "Open the Agent panel in this project's window before controlling its threads."
                 .to_owned()
         };
         let missing = || "This thread does not exist in the current project.".to_owned();
-        let failed = |e: pm_panel_agentpanel::Error| format!("{e:?}");
+        let failed = |e: gs_panel_agentpanel::Error| format!("{e:?}");
         let (agent, link) = {
             let backend = self.backend("agent").map_err(|_| closed())?;
             let backend = backend.shared();
@@ -579,7 +579,7 @@ impl Builtins {
             }
             Ok(out)
         };
-        let run_effect = |effect: &pm_panel_agentpanel::model::Effect| {
+        let run_effect = |effect: &gs_panel_agentpanel::model::Effect| {
             agent_host::run_effect(
                 &agent,
                 &link,
@@ -676,7 +676,7 @@ impl Builtins {
         let provider_of = |name: &str| match name {
             "chatgpt" => Provider::Chatgpt,
             "claude" => Provider::Claude,
-            "aero" => Provider::Aero,
+            "goagent" => Provider::GoAgent,
             _ => Provider::Compatible,
         };
         let message = args["message"].as_str().unwrap_or_default();
@@ -698,14 +698,14 @@ impl Builtins {
                     Provider::Chatgpt => "ChatGPT",
                     Provider::Claude => "Claude",
                     Provider::Compatible => "your compatible provider",
-                    Provider::Aero => "Aero",
+                    Provider::GoAgent => "goStudio Agent",
                 };
                 return Err(format!(
                     "Sign in to {name} in Settings › Agents before starting a run."
                 ));
             }
             if tool == "thread_launch" {
-                let id = pm_kernel::new_id("agent-thread");
+                let id = gs_kernel::new_id("agent-thread");
                 state.panel.launch_background(&id, now).map_err(failed)?;
                 (id, None, false)
             } else {
@@ -788,7 +788,7 @@ impl Builtins {
                 }
                 agent_host::admit_send(&state, &thread)?;
             }
-            let run = steer.clone().unwrap_or_else(|| pm_kernel::new_id("run"));
+            let run = steer.clone().unwrap_or_else(|| gs_kernel::new_id("run"));
             let effect = state
                 .panel
                 .send_message(
@@ -796,7 +796,7 @@ impl Builtins {
                     message,
                     &[],
                     &run,
-                    &pm_kernel::new_id("request"),
+                    &gs_kernel::new_id("request"),
                     now,
                 )
                 .map_err(failed)?;
@@ -809,7 +809,7 @@ impl Builtins {
             effect
         };
         let delivery = match (&effect.kind, steer.is_some()) {
-            (pm_panel_agentpanel::model::EffectKind::Answer { .. }, _) => "answered",
+            (gs_panel_agentpanel::model::EffectKind::Answer { .. }, _) => "answered",
             (_, true) => "live",
             _ => "started",
         };
@@ -843,14 +843,14 @@ impl Builtins {
     /// Call it off the main thread.
     pub fn bring_workspace(&self) -> std::result::Result<bool, String> {
         let closed = || "Open the Agent panel to bring your workspace.".to_owned();
-        let failed = |e: pm_panel_agentpanel::Error| format!("{e:?}");
+        let failed = |e: gs_panel_agentpanel::Error| format!("{e:?}");
         let (agent, link) = {
             let backend = self.backend("agent").map_err(|_| closed())?;
             let backend = backend.shared();
             let agent = backend.native.agent.clone().ok_or_else(closed)?;
             (agent, backend.native.agent_link.clone())
         };
-        let run_effect = |effect: &pm_panel_agentpanel::model::Effect| {
+        let run_effect = |effect: &gs_panel_agentpanel::model::Effect| {
             agent_host::run_effect(
                 &agent,
                 &link,
@@ -865,7 +865,7 @@ impl Builtins {
             let mut state = agent.shared();
             state
                 .panel
-                .new_thread(&pm_kernel::new_id("agent-thread"), now)
+                .new_thread(&gs_kernel::new_id("agent-thread"), now)
                 .map_err(failed)?
         };
         let access = agent
@@ -893,8 +893,8 @@ impl Builtins {
                             &thread,
                             label,
                             &[],
-                            &pm_kernel::new_id("run"),
-                            &pm_kernel::new_id("request"),
+                            &gs_kernel::new_id("run"),
+                            &gs_kernel::new_id("request"),
                             now,
                         )
                         .map_err(failed)?,
@@ -931,7 +931,7 @@ impl Builtins {
     /// access before sending. Call it off the main thread.
     pub fn draft_agent_prompt(&self, prompt: &str) -> std::result::Result<(), String> {
         let closed = || "Open the Agent panel first.".to_owned();
-        let failed = |e: pm_panel_agentpanel::Error| format!("{e:?}");
+        let failed = |e: gs_panel_agentpanel::Error| format!("{e:?}");
         let (agent, link) = {
             let backend = self.backend("agent").map_err(|_| closed())?;
             let backend = backend.shared();
@@ -943,7 +943,7 @@ impl Builtins {
             let mut state = agent.shared();
             let thread = state
                 .panel
-                .new_thread(&pm_kernel::new_id("agent-thread"), now)
+                .new_thread(&gs_kernel::new_id("agent-thread"), now)
                 .map_err(failed)?;
             state
                 .panel
@@ -969,7 +969,7 @@ impl Builtins {
     /// passage"). Call it off the main thread.
     pub fn draft_agent_context(&self, text: &str) -> std::result::Result<(), String> {
         let closed = || "Open the Agent panel first.".to_owned();
-        let failed = |e: pm_panel_agentpanel::Error| format!("{e:?}");
+        let failed = |e: gs_panel_agentpanel::Error| format!("{e:?}");
         let (agent, link) = {
             let backend = self.backend("agent").map_err(|_| closed())?;
             let backend = backend.shared();
@@ -1045,8 +1045,8 @@ impl Builtins {
                 object.remove(key);
             }
         }
-        let prepared = pm_agents::visual::prepare(&input)?;
-        let id = format!("visual-{}", pm_kernel::new_id("reply"));
+        let prepared = gs_agents::visual::prepare(&input)?;
+        let id = format!("visual-{}", gs_kernel::new_id("reply"));
         let thread = {
             let mut state = agent.shared();
             let thread = state.runs.live(run).ok_or(GONE)?.thread.clone();
@@ -1064,10 +1064,10 @@ impl Builtins {
                     agent_host::now_ms(),
                 )
                 .map_err(|e| match e {
-                    pm_panel_agentpanel::Error::Invalid("four visual replies") => {
+                    gs_panel_agentpanel::Error::Invalid("four visual replies") => {
                         "This run already published four visual replies. Continue in a follow-up message.".to_owned()
                     }
-                    pm_panel_agentpanel::Error::UnknownId(_) | pm_panel_agentpanel::Error::Stale => {
+                    gs_panel_agentpanel::Error::UnknownId(_) | gs_panel_agentpanel::Error::Stale => {
                         "The visualization’s thread was removed.".to_owned()
                     }
                     _ => "The visual reply could not be saved. Free storage and try again.".to_owned(),
@@ -1126,7 +1126,7 @@ impl Builtins {
                 .panel
                 .attach_records(&thread, records, &mut store, now)
                 .map_err(|e| match e {
-                    pm_panel_agentpanel::Error::Invalid("six attachments per message") => {
+                    gs_panel_agentpanel::Error::Invalid("six attachments per message") => {
                         "A message can carry six attachments.".to_owned()
                     }
                     e => format!("{e:?}"),
@@ -1276,7 +1276,7 @@ impl Builtins {
     pub fn preset_sheet(&self, hint: Value) -> Result<Ticket<Evaluation>> {
         self.show_preset_sheet(hint);
         match self.realm_of("fxbrowser") {
-            Ok(realm) => realm.eval("__pmBuiltin.publish()"),
+            Ok(realm) => realm.eval("__gsBuiltin.publish()"),
             Err(Error::Closed) => self.mount_builtin("fxbrowser"),
             Err(e) => Err(e),
         }
@@ -1287,7 +1287,7 @@ impl Builtins {
         layer: &str,
         definition: &str,
         time: f64,
-    ) -> std::result::Result<Vec<pm_kernel::Command>, String> {
+    ) -> std::result::Result<Vec<gs_kernel::Command>, String> {
         let backend = self
             .backend(panel)
             .map_err(|_| "The Effects panel closed.".to_owned())?;
@@ -1321,8 +1321,8 @@ impl Builtins {
                 .map_err(|e| e.to_string())?
         };
         match request.call {
-            pm_kernel::Call::Transact {
-                body: pm_kernel::WriteBody::Commands(commands),
+            gs_kernel::Call::Transact {
+                body: gs_kernel::WriteBody::Commands(commands),
                 ..
             } => Ok(commands),
             _ => Err("This effect can't be added here.".into()),
@@ -1333,17 +1333,17 @@ impl Builtins {
     /// kernel call to make; declined or stale, nothing.
     pub fn project_confirm_delete(
         &self,
-        owner: pm_panel_media::Stamp,
+        owner: gs_panel_media::Stamp,
         token: u64,
         approved: bool,
-    ) -> Result<Option<pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>>>
+    ) -> Result<Option<gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>>>
     {
         let backend = self.backend(PROJECT_PANEL)?;
         let command = {
             let mut backend = backend.shared();
-            let request = pm_panel_media::v4::Request {
+            let request = gs_panel_media::v4::Request {
                 owner,
-                action: pm_panel_media::v4::Action::Input(pm_panel_media::Input::ConfirmDelete {
+                action: gs_panel_media::v4::Action::Input(gs_panel_media::Input::ConfirmDelete {
                     token,
                     approved,
                 }),
@@ -1375,7 +1375,7 @@ impl Builtins {
         let panel = &backend.native.project.panel;
         if compositions {
             match panel.selected_item() {
-                Some(pm_panel_media::ItemId::Composition(id)) => (vec![], vec![id.clone()]),
+                Some(gs_panel_media::ItemId::Composition(id)) => (vec![], vec![id.clone()]),
                 _ => Default::default(),
             }
         } else {
@@ -1384,7 +1384,7 @@ impl Builtins {
     }
     /// What the Project panel is dragging (its `dragstart`): the items the
     /// timeline or the viewer places when it is dropped there.
-    pub fn project_drag(&self) -> Option<pm_panel_media::Drag> {
+    pub fn project_drag(&self) -> Option<gs_panel_media::Drag> {
         let backend = self.backend(PROJECT_PANEL).ok()?;
         let backend = backend.shared();
         backend.native.project.panel.drag.clone()
@@ -1428,7 +1428,7 @@ impl Builtins {
                     text,
                     &[],
                     &current_run,
-                    &pm_kernel::new_id("request"),
+                    &gs_kernel::new_id("request"),
                     now,
                 )
             }
@@ -1481,7 +1481,7 @@ impl Builtins {
             // Children settle/archive first; final receipts retain their own owner.
             for id in ids.iter().rev() {
                 if let Some(stop) = candidate
-                    .archive_thread(id, &pm_kernel::new_id("thread"), true, now)
+                    .archive_thread(id, &gs_kernel::new_id("thread"), true, now)
                     .map_err(|e| format!("{e:?}"))?
                 {
                     stops.push(stop);
@@ -1554,7 +1554,7 @@ impl Builtins {
         let busy = session.run.is_some();
         let steps: Vec<Value> = session.trace.rows.values().cloned().collect();
         let mut activity = if busy {
-            pm_agents::conversation::message_text(&json!({"role":"trace","steps":steps}))
+            gs_agents::conversation::message_text(&json!({"role":"trace","steps":steps}))
         } else {
             String::new()
         };
@@ -1750,7 +1750,7 @@ impl Builtins {
             .builtin_panel_realm(panel, self.broker.wake.clone())?;
         self.start_in(
             panel,
-            format!("{BUNDLE}\n__pmBuiltin.mount({})", json!(panel)),
+            format!("{BUNDLE}\n__gsBuiltin.mount({})", json!(panel)),
             realm,
         )
     }
@@ -1876,13 +1876,13 @@ impl Builtins {
     /// What agent runs may use. Without this the panel reports no connection.
     pub fn set_agent_environment(
         &self,
-        environment: pm_agents::launch::Environment,
-        open: std::sync::Arc<pm_agents::account::Opener>,
+        environment: gs_agents::launch::Environment,
+        open: std::sync::Arc<gs_agents::account::Opener>,
     ) {
         self.broker.agent.set_environment(environment, open);
     }
     /// Settings › Providers' accounts (the app's key sheet saves through them).
-    pub fn agent_accounts(&self) -> Option<std::sync::Arc<pm_agents::account::Accounts>> {
+    pub fn agent_accounts(&self) -> Option<std::sync::Arc<gs_agents::account::Accounts>> {
         self.broker.agent.accounts()
     }
     pub fn set_agent_capture(&self, capture: std::sync::Arc<agent_context::FrameCapture>) {
@@ -1915,7 +1915,7 @@ impl Builtins {
         self.broker.extensions.shared().insert(id.into());
         let realm = self.pool.realm(RealmKind::V4Extension(id.into()))?;
         let ticket = realm.eval(format!(
-            "{BUNDLE}\n__pmBuiltin.mountExtension({},{},undefined,{})",
+            "{BUNDLE}\n__gsBuiltin.mountExtension({},{},undefined,{})",
             json!(id),
             json!(graph.to_string()),
             hot.map_or(Value::Null, |h| json!(h)),
@@ -1925,7 +1925,7 @@ impl Builtins {
     }
     /// Before a rebuilt extension reloads: its `api.hot.data` as JSON text.
     pub fn hot(&self, id: &str) -> Result<Ticket<Evaluation>> {
-        self.realm_of(id)?.eval("__pmBuiltin.hot()")
+        self.realm_of(id)?.eval("__gsBuiltin.hot()")
     }
     /// A surface that was disabled, removed or rebuilt. Closing the realm revokes
     /// its writer on the isolate owner; the same id can mount again.
@@ -2037,32 +2037,32 @@ impl Builtins {
     /// Runs a contributed toolbar button handler in its extension's realm.
     pub fn run_toolbar(&self, panel: &str, id: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runToolbar({})", json!(id)))
+            .eval_discrete(format!("__gsBuiltin.runToolbar({})", json!(id)))
     }
     /// Runs a dropdown item by its published `actionKey`.
     pub fn run_toolbar_menu(&self, panel: &str, key: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runToolbarMenu({})", json!(key)))
+            .eval_discrete(format!("__gsBuiltin.runToolbarMenu({})", json!(key)))
     }
     /// Runs a contributed Add menu item by its id.
     pub fn run_toolbar_add_item(&self, panel: &str, id: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runToolbarAddItem({})", json!(id)))
+            .eval_discrete(format!("__gsBuiltin.runToolbarAddItem({})", json!(id)))
     }
     /// Runs a clickable status bar item by its id.
     pub fn run_status_bar(&self, panel: &str, id: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runStatusBar({})", json!(id)))
+            .eval_discrete(format!("__gsBuiltin.runStatusBar({})", json!(id)))
     }
     /// Runs a contributed panel header action in its extension's realm.
     pub fn run_panel_header(&self, panel: &str, key: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runPanelHeader({})", json!(key)))
+            .eval_discrete(format!("__gsBuiltin.runPanelHeader({})", json!(key)))
     }
     /// Runs a contributed macOS menu bar item in its extension's realm.
     pub fn run_menu_bar(&self, panel: &str, key: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runMenuBar({})", json!(key)))
+            .eval_discrete(format!("__gsBuiltin.runMenuBar({})", json!(key)))
     }
     /// Tells extension realms which custom tool (if any) is currently active.
     pub fn set_active_tool(&self, active: Option<(&str, &str)>) {
@@ -2071,13 +2071,13 @@ impl Builtins {
                 .filter(|(owner, _)| *owner == panel)
                 .map(|(_, tool)| json!(tool))
                 .unwrap_or(Value::Null);
-            let _ = realm.eval_discrete(format!("__pmBuiltin.toolState({id})"));
+            let _ = realm.eval_discrete(format!("__gsBuiltin.toolState({id})"));
         }
     }
     /// Routes a viewer pointer or keyboard event to an active custom tool.
     pub fn tool_event(&self, panel: &str, tool_id: &str, event: &Value) -> Result<Ticket<Evaluation>> {
         let realm = self.realm_of(panel)?;
-        let script = format!("__pmBuiltin.toolEvent({},{})", json!(tool_id), event);
+        let script = format!("__gsBuiltin.toolEvent({},{})", json!(tool_id), event);
         if event["type"] == "move" {
             realm.eval_latest(
                 StateChannel::Pointer {
@@ -2104,7 +2104,7 @@ impl Builtins {
         if targets.is_empty() {
             return;
         }
-        let script = format!("__pmBuiltin.emitEvent({},{})", json!(name), payload);
+        let script = format!("__gsBuiltin.emitEvent({},{})", json!(name), payload);
         for panel in targets {
             if let Ok(realm) = self.realm_of(&panel) {
                 let _ = if matches!(name, "time" | "playback") {
@@ -2137,7 +2137,7 @@ impl Builtins {
         {
             return Vec::new();
         }
-        let script = format!("__pmBuiltin.gatherMenu({},{})", json!(location), ctx);
+        let script = format!("__gsBuiltin.gatherMenu({},{})", json!(location), ctx);
         self.user_realms()
             .into_iter()
             .map(|(id, realm)| (id, realm.eval(script.clone())))
@@ -2146,12 +2146,12 @@ impl Builtins {
     /// The person chose `key` from the items `panel` gave the last gather.
     pub fn run_menu(&self, panel: &str, key: &str) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.runMenu({})", json!(key)))
+            .eval_discrete(format!("__gsBuiltin.runMenu({})", json!(key)))
     }
     /// Clip decorations for the timeline's visible clips from each realm
     /// with a painter (`timeline.paint`); each answers JSON text.
     pub fn paint_clips(&self, clips: &Value) -> Vec<(String, Result<Ticket<Evaluation>>)> {
-        let script = format!("__pmBuiltin.paintClips({clips})");
+        let script = format!("__gsBuiltin.paintClips({clips})");
         let painters = self.broker.painters.shared().1.clone();
         self.user_realms()
             .into_iter()
@@ -2171,14 +2171,14 @@ impl Builtins {
     /// Where the composition sits in the viewer, for extension overlays:
     /// `{x, y, width, height, scale}` in overlay points.
     pub fn viewer_frame(&self, frame: &Value) {
-        let script = format!("__pmBuiltin.viewerFrame({frame})");
+        let script = format!("__gsBuiltin.viewerFrame({frame})");
         for (_, realm) in self.user_realms() {
             let _ = realm.eval_latest(StateChannel::ViewerFrame, script.clone());
         }
     }
     pub fn run_command(&self, panel: &str, id: &str, args: &[Value]) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?.eval_discrete(format!(
-            "__pmBuiltin.runCommand({},{})",
+            "__gsBuiltin.runCommand({},{})",
             json!(id),
             json!(args)
         ))
@@ -2257,7 +2257,7 @@ impl Builtins {
             .map(|(id, realm)| {
                 (
                     id,
-                    realm.eval_latest(StateChannel::Publication, "__pmBuiltin.publish()"),
+                    realm.eval_latest(StateChannel::Publication, "__gsBuiltin.publish()"),
                 )
             })
             .collect();
@@ -2281,7 +2281,7 @@ impl Builtins {
             .map(|(id, realm)| {
                 (
                     id,
-                    realm.eval_latest(StateChannel::Publication, "__pmBuiltin.publish()"),
+                    realm.eval_latest(StateChannel::Publication, "__gsBuiltin.publish()"),
                 )
             })
             .collect()
@@ -2312,7 +2312,7 @@ impl Builtins {
         if !self.forks.shared().contains_key(panel) && !self.needs_publication(panel) {
             return None;
         }
-        Some(realm.eval_latest(StateChannel::Publication, "__pmBuiltin.publish()"))
+        Some(realm.eval_latest(StateChannel::Publication, "__gsBuiltin.publish()"))
     }
     /// The Export sheet's encoder checks end on a worker, which only wakes
     /// the host: the sheet is published again here, once per finished check,
@@ -2323,7 +2323,7 @@ impl Builtins {
         let finished = std::mem::take(&mut probe.lock().unwrap().unpublished);
         finished.then(|| {
             self.realm_of("export").and_then(|realm| {
-                realm.eval_latest(StateChannel::Publication, "__pmBuiltin.publish()")
+                realm.eval_latest(StateChannel::Publication, "__gsBuiltin.publish()")
             })
         })
     }
@@ -2339,7 +2339,7 @@ impl Builtins {
         (last != revision)
             .then(|| self.realms.shared().get("settings").cloned())
             .flatten()
-            .map(|realm| realm.eval_latest(StateChannel::Publication, "__pmBuiltin.publish()"))
+            .map(|realm| realm.eval_latest(StateChannel::Publication, "__gsBuiltin.publish()"))
     }
     pub fn take_publications(&self) -> Vec<Publication> {
         std::mem::take(&mut *self.broker.publications.shared())
@@ -2348,25 +2348,25 @@ impl Builtins {
     }
     /// Read-only native view state. Sharing the Arc adds no projection work
     /// or project writes to painting; speed edits consume it on the worker.
-    pub fn update_timeline_view(&self, view: Arc<pm_panel_timeline::TimelineModel>) {
+    pub fn update_timeline_view(&self, view: Arc<gs_panel_timeline::TimelineModel>) {
         *self.broker.timeline_view.shared() = Some(view);
     }
     pub fn update_timeline_outline(
         &self,
-        view: Arc<pm_panel_timeline::TimelineModel>,
+        view: Arc<gs_panel_timeline::TimelineModel>,
         refresh: bool,
     ) -> bool {
         *self.broker.timeline_outline.shared() = Some(view);
         // Geometry can change without a new project, selection, or time
         // subscription value. Refresh the outline's native projection.
         refresh && self.realm_of("timeline").is_ok_and(|realm| {
-            realm.notify_latest(StateChannel::TimelineOutline, "__pmBuiltin.publish(true)").is_ok()
+            realm.notify_latest(StateChannel::TimelineOutline, "__gsBuiltin.publish(true)").is_ok()
         })
     }
     fn prepare_timeline_request(
         &self,
-        mut request: pm_kernel::Request,
-    ) -> std::result::Result<pm_kernel::Request, String> {
+        mut request: gs_kernel::Request,
+    ) -> std::result::Result<gs_kernel::Request, String> {
         let published = self
             .broker
             .kernel
@@ -2386,7 +2386,7 @@ impl Builtins {
     pub fn update_media(
         &self,
         originals: BTreeMap<String, std::path::PathBuf>,
-        observed: pm_panel_media::readiness::ObservedRuntime,
+        observed: gs_panel_media::readiness::ObservedRuntime,
     ) {
         for entry in self.broker.all_entries() {
             let backend = entry.shared().backend.clone();
@@ -2420,14 +2420,14 @@ impl Builtins {
     /// A metadata-only StoredAsset is never sufficient for live admission.
     pub fn admit_media(
         &self,
-        owner: &pm_panel_media::Stamp,
+        owner: &gs_panel_media::Stamp,
         items: Vec<RetainedAsset>,
-        into: &pm_panel_media::Destination,
+        into: &gs_panel_media::Destination,
         replace: Option<String>,
-        place: Vec<pm_kernel::Command>,
-        caller: pm_kernel::Caller,
+        place: Vec<gs_kernel::Command>,
+        caller: gs_kernel::Caller,
     ) -> std::result::Result<
-        pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>,
+        gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>,
         String,
     > {
         if self.broker.application || owner.project != self.broker.project {
@@ -2438,13 +2438,13 @@ impl Builtins {
             .kernel
             .published(&owner.project)
             .ok_or("Project closed")?;
-        let catalog = pm_panel_media::Catalog::published(&published)
+        let catalog = gs_panel_media::Catalog::published(&published)
             .map_err(|_| "The project's media could not be read")?;
         let mut stored = Vec::new();
         let mut bindings = Vec::new();
         for item in items {
             let id = replace.as_ref().unwrap_or(&item.id).clone();
-            stored.push(pm_panel_media::StoredAsset {
+            stored.push(gs_panel_media::StoredAsset {
                 id: item.id,
                 metadata: item.metadata,
                 original_version: item.original.version().into(),
@@ -2454,8 +2454,8 @@ impl Builtins {
                 .root()
                 .and_then(|r| r.get("assets"))
                 .and_then(|a| a.get(&id))
-                .map(pm_model::Node::to_value);
-            bindings.push(pm_kernel::MediaBinding {
+                .map(gs_model::Node::to_value);
+            bindings.push(gs_kernel::MediaBinding {
                 asset: id,
                 expected,
                 original: item.original,
@@ -2471,7 +2471,7 @@ impl Builtins {
                 &into.new_folders,
             )
             .map_err(|error| match error {
-                pm_panel_media::Error::MissingItem => "That folder is no longer in the project",
+                gs_panel_media::Error::MissingItem => "That folder is no longer in the project",
                 _ => "The import no longer matches the project",
             })?;
         if !place.is_empty() {
@@ -2499,11 +2499,11 @@ impl Builtins {
         );
     }
     pub fn observe_render_queue(&self, queue: Value) -> Result<Ticket<Evaluation>> {
-        self.realm_of("export")?.eval(format!("runtime.engine('export.queueObserve',{});__pmBuiltin.publish()", queue))
+        self.realm_of("export")?.eval(format!("runtime.engine('export.queueObserve',{});__gsBuiltin.publish()", queue))
     }
     pub fn observe_export_destination(&self, destination: Value) -> Result<Ticket<Evaluation>> {
         self.realm_of("export")?.eval(format!(
-            "runtime.engine('export.destinationObserve',{});__pmBuiltin.publish()", destination
+            "runtime.engine('export.destinationObserve',{});__gsBuiltin.publish()", destination
         ))
     }
     /// A disk inventory prepared by the app worker for this Export sheet.
@@ -2540,7 +2540,7 @@ impl Builtins {
     /// extensions mounted by other windows.
     /// Reads immutable panel writer identities without locking any panel's
     /// `Entry` or `Backend`.
-    pub fn extension_effects(&self) -> Vec<(String, pm_protocol::definitions::DefinitionSnapshot)> {
+    pub fn extension_effects(&self) -> Vec<(String, gs_protocol::definitions::DefinitionSnapshot)> {
         let extension_ids: Vec<String> = self.extension_realms.shared().keys().cloned().collect();
         if extension_ids.is_empty() {
             return Vec::new();
@@ -2562,7 +2562,7 @@ impl Builtins {
                 let id = owners.get(&entry.owner)?;
                 let snapshot = entry.definition.get("nativeSnapshot")?;
                 let definition =
-                    serde_json::from_str(&pm_model::json::to_canonical_string(snapshot)).ok()?;
+                    serde_json::from_str(&gs_model::json::to_canonical_string(snapshot)).ok()?;
                 Some((id.clone(), definition))
             })
             .collect()
@@ -2572,7 +2572,7 @@ impl Builtins {
         self.realm_of("export")?.eval_latest(
             StateChannel::ExportProgress,
             format!(
-                "runtime.engine('export.observe',{});__pmBuiltin.publish()",
+                "runtime.engine('export.observe',{});__gsBuiltin.publish()",
                 run
             ),
         )
@@ -2581,16 +2581,16 @@ impl Builtins {
     pub fn show_section(&self, panel: &str, section: &str) -> Result<Ticket<Evaluation>> {
         let section = serde_json::to_string(section).unwrap_or_default();
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.show({section})"))
+            .eval_discrete(format!("__gsBuiltin.show({section})"))
     }
     /// Something done in a panel's native chrome (Settings' sidebar and
     /// search field), for the panel's model.
     pub fn panel_act(&self, panel: &str, intent: &Value) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?
-            .eval_discrete(format!("__pmBuiltin.act({intent})"))
+            .eval_discrete(format!("__gsBuiltin.act({intent})"))
     }
     pub fn show(&self, panel: &str) -> Result<Ticket<Evaluation>> {
-        self.realm_of(panel)?.eval_discrete("__pmBuiltin.show()")
+        self.realm_of(panel)?.eval_discrete("__gsBuiltin.show()")
     }
     /// A shell-admitted mask reveal uses the same model and persistence as M in the timeline.
     pub fn reveal_masks(&self) -> Result<Ticket<Evaluation>> {
@@ -2600,7 +2600,7 @@ impl Builtins {
             .elapsed()
             .as_millis() as u64;
         self.realm_of("timeline")?.eval_discrete(format!(
-            "__pmBuiltin.command('panel.timeline',{})",
+            "__gsBuiltin.command('panel.timeline',{})",
             json!({"type":"keyDown","millis":millis,"event":{"key":"m","repeat":false}})
         ))
     }
@@ -2618,7 +2618,7 @@ impl Builtins {
     /// include decimal document/revision stamps from the inspected frame.
     pub fn timeline_action(&self, intent: Value) -> Result<Ticket<Evaluation>> {
         self.realm_of("timeline")?
-            .eval_discrete(format!("__pmBuiltin.command('panel.timeline',{})", intent))
+            .eval_discrete(format!("__gsBuiltin.command('panel.timeline',{})", intent))
     }
 
     /// A panel's own command with `intent`, exactly as its controls send it.
@@ -2629,7 +2629,7 @@ impl Builtins {
         intent: &Value,
     ) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?.eval_discrete(format!(
-            "__pmBuiltin.command({},{})",
+            "__gsBuiltin.command({},{})",
             json!(command),
             intent
         ))
@@ -2643,7 +2643,7 @@ impl Builtins {
     pub fn write(&self, panel: &str, handle: &str, value: Value) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?.eval_barrier(
             StateChannel::Parameter(handle.to_owned()),
-            format!("__pmBuiltin.write({},{})", json!(handle), value),
+            format!("__gsBuiltin.write({},{})", json!(handle), value),
         )
     }
     pub fn write_sample(
@@ -2654,7 +2654,7 @@ impl Builtins {
     ) -> Result<Ticket<Evaluation>> {
         self.realm_of(panel)?.eval_latest(
             StateChannel::Parameter(handle.to_owned()),
-            format!("__pmBuiltin.write({},{})", json!(handle), value),
+            format!("__gsBuiltin.write({},{})", json!(handle), value),
         )
     }
     /// Every panel of this window copies and pastes effects through
@@ -2769,7 +2769,7 @@ impl Builtins {
                 .map_err(Error::Host)?;
             let wire = serde_json::to_string(&ev).map_err(|e| Error::Host(e.to_string()))?;
             let realm = self.realm_of(owner)?;
-            return realm.eval_discrete(format!("__pmBuiltin.overlayEvent({wire})"));
+            return realm.eval_discrete(format!("__gsBuiltin.overlayEvent({wire})"));
         }
         if let Some((owner, slot)) = panel.split_once(SLOT_PREFIX) {
             let entry = self.broker.entry(owner).ok_or(Error::Closed)?;
@@ -2782,7 +2782,7 @@ impl Builtins {
             let wire = serde_json::to_string(&ev).map_err(|e| Error::Host(e.to_string()))?;
             let realm = self.realm_of(owner)?;
             return realm.eval_discrete(format!(
-                "__pmBuiltin.slotEvent({},{wire})",
+                "__gsBuiltin.slotEvent({},{wire})",
                 json!(slot)
             ));
         }
@@ -2820,7 +2820,7 @@ impl Builtins {
         // break selection when a panel republishes with fresh node IDs under lag.
         let mut target = target;
         let semantic = semantic.and_then(|id| {
-            let matches = |node: &pm_surface::Node| {
+            let matches = |node: &gs_surface::Node| {
                 node.props.get("id").and_then(Value::as_str) == Some(id.as_str())
             };
             if entry.surface.node(target).is_some_and(matches) {
@@ -2849,7 +2849,7 @@ impl Builtins {
             .map_err(Error::Host)?;
         event.plan.semantic = semantic;
         let wire = serde_json::to_string(&event).map_err(|e| Error::Host(e.to_string()))?;
-        Ok(format!("__pmBuiltin.event({wire})"))
+        Ok(format!("__gsBuiltin.event({wire})"))
     }
 
     /// A press may republish before its click lands. Activation still reaches
@@ -2986,7 +2986,7 @@ impl Builtins {
         panel: &str,
         handle: &str,
         value: f64,
-    ) -> Option<pm_kernel::Request> {
+    ) -> Option<gs_kernel::Request> {
         if panel != "inspector" {
             return None;
         }
@@ -3003,7 +3003,7 @@ impl Builtins {
         panel: &str,
         handle: &str,
         value: f64,
-    ) -> Option<pm_kernel::Request> {
+    ) -> Option<gs_kernel::Request> {
         if panel != "inspector" {
             return None;
         }
@@ -3016,7 +3016,7 @@ impl Builtins {
         backend: &mut data::Backend,
         handle: &str,
         value: f64,
-    ) -> Option<pm_kernel::Request> {
+    ) -> Option<gs_kernel::Request> {
         if !backend.native.properties.is_gain_handle(handle) {
             return None;
         }
@@ -3026,8 +3026,8 @@ impl Builtins {
         else {
             return None;
         };
-        let pm_kernel::Call::Transact {
-            body: pm_kernel::WriteBody::Commands(commands),
+        let gs_kernel::Call::Transact {
+            body: gs_kernel::WriteBody::Commands(commands),
             ..
         } = &request.call
         else {
@@ -3036,10 +3036,10 @@ impl Builtins {
         let document = backend.model.as_ref()?.document_id();
         (!commands.is_empty()
             && commands.iter().all(|command| match command {
-                pm_kernel::Command::Property(pm_kernel::PropertyCommand::Set(set)) => {
+                gs_kernel::Command::Property(gs_kernel::PropertyCommand::Set(set)) => {
                     matches!(set.channel.as_str(), "c.gain" | "c.audioGain")
                 }
-                pm_kernel::Command::Content(pm_kernel::ContentCommand::Set { patch, .. }) => {
+                gs_kernel::Command::Content(gs_kernel::ContentCommand::Set { patch, .. }) => {
                     patch.len() == 1
                         && (patch.get("gain").is_some() || patch.get("audioGain").is_some())
                 }
@@ -3050,8 +3050,8 @@ impl Builtins {
 
     pub fn commit_gain_scrub(
         &self,
-        request: pm_kernel::Request,
-    ) -> pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>> {
+        request: gs_kernel::Request,
+    ) -> gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>> {
         self.broker.kernel.call(&self.broker.project, request)
     }
 
@@ -3061,16 +3061,16 @@ impl Builtins {
         &self,
         panel: &str,
         label: Option<&str>,
-    ) -> Result<pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>>
+    ) -> Result<gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>>
     {
         let caller = self.backend(panel)?.shared().caller;
         Ok(self.broker.kernel.call(
             &self.broker.project,
-            pm_kernel::Request::new(
+            gs_kernel::Request::new(
                 caller,
                 // Named for the control dragged (Lift, Curve, Temperature),
                 // as v1's grade undo steps were.
-                pm_kernel::GestureCall::Begin {
+                gs_kernel::GestureCall::Begin {
                     label: label.unwrap_or("Change Property").into(),
                 },
             ),
@@ -3082,7 +3082,7 @@ impl Builtins {
         handle: &str,
         gesture: u64,
         value: Value,
-    ) -> Result<pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>>
+    ) -> Result<gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>>
     {
         let backend = self.backend(panel)?;
         let (caller, command) = {
@@ -3095,13 +3095,13 @@ impl Builtins {
         let models::NativeCommand::Kernel(request) = command else {
             return Err(Error::Invalid("binding is not a document property"));
         };
-        let pm_kernel::Call::Transact { body, .. } = request.call else {
+        let gs_kernel::Call::Transact { body, .. } = request.call else {
             return Err(Error::Invalid("binding is not a scrubbable edit"));
         };
         let request = self
-            .prepare_timeline_request(pm_kernel::Request::new(
+            .prepare_timeline_request(gs_kernel::Request::new(
                 caller,
-                pm_kernel::GestureCall::Step {
+                gs_kernel::GestureCall::Step {
                     gesture,
                     body,
                     replace: true,
@@ -3115,18 +3115,18 @@ impl Builtins {
         panel: &str,
         gesture: u64,
         commit: bool,
-    ) -> Result<pm_kernel::Pending<std::result::Result<pm_kernel::Ack, pm_kernel::KernelFailure>>>
+    ) -> Result<gs_kernel::Pending<std::result::Result<gs_kernel::Ack, gs_kernel::KernelFailure>>>
     {
         let caller = self.backend(panel)?.shared().caller;
         let call = if commit {
-            pm_kernel::GestureCall::Commit { gesture }
+            gs_kernel::GestureCall::Commit { gesture }
         } else {
-            pm_kernel::GestureCall::Cancel { gesture }
+            gs_kernel::GestureCall::Cancel { gesture }
         };
         Ok(self
             .broker
             .kernel
-            .call(&self.broker.project, pm_kernel::Request::new(caller, call)))
+            .call(&self.broker.project, gs_kernel::Request::new(caller, call)))
     }
     fn backend(&self, panel: &str) -> Result<Arc<Mutex<Backend>>> {
         self.broker
@@ -3390,7 +3390,7 @@ impl EngineProxy for Broker {
         };
         match operation {
             "tokens.row" => Ok(json!(
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default())
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default())
                     .metrics
                     .row
             )),
@@ -3433,8 +3433,8 @@ impl EngineProxy for Broker {
                         }
                     }
                     // A panel's host work is the V8 stage a stall holds up
-                    // (`pm_perf::stall`), with its backend locked as here.
-                    pm_perf::stall::stall(pm_perf::stall::Stage::V8);
+                    // (`gs_perf::stall`), with its backend locked as here.
+                    gs_perf::stall::stall(gs_perf::stall::Stage::V8);
                     backend.tick().map_err(Error::Host)?;
                     self.forward_platform(&mut backend, panel, generation.number);
                 }
@@ -3470,12 +3470,12 @@ impl EngineProxy for Broker {
             }
             "effects.set" | "transitions.set" | "layers.set" => {
                 let (registry, expected_kind) = match operation {
-                    "effects.set" => ("effects", pm_protocol::definitions::DefinitionKind::Effect),
+                    "effects.set" => ("effects", gs_protocol::definitions::DefinitionKind::Effect),
                     "transitions.set" => (
                         "transitions",
-                        pm_protocol::definitions::DefinitionKind::Transition,
+                        gs_protocol::definitions::DefinitionKind::Transition,
                     ),
-                    _ => ("layers", pm_protocol::definitions::DefinitionKind::Layer),
+                    _ => ("layers", gs_protocol::definitions::DefinitionKind::Layer),
                 };
                 let list = input
                     .as_array()
@@ -3495,10 +3495,10 @@ impl EngineProxy for Broker {
                 let mut ops = vec![];
                 for item in list {
                     let mut definition = item["definition"].clone();
-                    let snapshot: pm_protocol::definitions::DefinitionSnapshot =
+                    let snapshot: gs_protocol::definitions::DefinitionSnapshot =
                         serde_json::from_value(item["snapshot"].clone())
                             .map_err(|e| Error::Host(e.to_string()))?;
-                    pm_protocol::Validate::validate(&snapshot)
+                    gs_protocol::Validate::validate(&snapshot)
                         .map_err(|e| Error::Host(e.message))?;
                     let id = definition["id"]
                         .as_str()
@@ -3524,13 +3524,13 @@ impl EngineProxy for Broker {
                         if old.id == id && old.definition == definition {
                             continue;
                         }
-                        ops.push(pm_kernel::state::StateOp::Dispose {
+                        ops.push(gs_kernel::state::StateOp::Dispose {
                             token: token.clone(),
                         });
                     }
-                    ops.push(pm_kernel::state::StateOp::Register {
+                    ops.push(gs_kernel::state::StateOp::Register {
                         registry: registry.into(),
-                        entry: pm_kernel::state::Registration {
+                        entry: gs_kernel::state::Registration {
                             project: Some(self.project.clone()),
                             token,
                             owner,
@@ -3545,13 +3545,13 @@ impl EngineProxy for Broker {
                     previous
                         .iter()
                         .filter(|old| !tokens.contains(&old.token))
-                        .map(|old| pm_kernel::state::StateOp::Dispose {
+                        .map(|old| gs_kernel::state::StateOp::Dispose {
                             token: old.token.clone(),
                         }),
                 );
                 if !ops.is_empty() {
                     self.kernel
-                        .state_transaction(pm_kernel::state::StateTransaction {
+                        .state_transaction(gs_kernel::state::StateTransaction {
                             expected_revision: None,
                             ops,
                         })
@@ -3909,7 +3909,7 @@ impl EngineProxy for Broker {
             "project.layout" => Ok(project_layout(
                 input.get("view").and_then(Value::as_str) == Some("grid"),
                 input.get("width").and_then(Value::as_f64),
-                &pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()).metrics,
+                &gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()).metrics,
             )),
             "platform.enqueue" => {
                 let mut requests = self.platform.shared();
@@ -4228,9 +4228,9 @@ impl Broker {
         if let Some(owner) = self.panel_writers.shared().get(panel).copied() {
             let pending = self
                 .kernel
-                .state_transaction(pm_kernel::state::StateTransaction {
+                .state_transaction(gs_kernel::state::StateTransaction {
                     expected_revision: None,
-                    ops: vec![pm_kernel::state::StateOp::DisposeOwner { owner }],
+                    ops: vec![gs_kernel::state::StateOp::DisposeOwner { owner }],
                 });
             // The transaction is already queued on the kernel actor's FIFO
             // channel. Never block the main thread waiting for its ack: wait
@@ -4255,7 +4255,7 @@ impl HostProxy for Broker {
         _: &Generation,
         _: FetchRequest,
         _: Cancellation,
-    ) -> Result<Box<dyn pm_runtime_v8::HostRequest>> {
+    ) -> Result<Box<dyn gs_runtime_v8::HostRequest>> {
         Err(Error::Host(
             "built-in network access requires service permission".into(),
         ))
@@ -4294,7 +4294,7 @@ fn is_main_thread() -> bool {
 /// A fork's mount script: the fork's module graph drawing built-in `panel`.
 fn fork_source(fork: &str, graph: &Value, panel: &str) -> String {
     format!(
-        "{BUNDLE}\n__pmBuiltin.mountExtension({},{},{})",
+        "{BUNDLE}\n__gsBuiltin.mountExtension({},{},{})",
         json!(fork),
         json!(graph.to_string()),
         json!(panel)
@@ -4340,7 +4340,7 @@ fn timeline_patch(input: &Value) -> Value {
 pub mod linked_folders;
 
 impl Builtins {
-    pub fn update_folder_sync(&self, mut folders: BTreeMap<String, pm_panel_media::FolderSync>) {
+    pub fn update_folder_sync(&self, mut folders: BTreeMap<String, gs_panel_media::FolderSync>) {
         if let Some(p) = self.broker.kernel.published(&self.broker.project) {
             if let Some(value) = p.snapshot.document.to_value() {
                 let (all, roots) = linked_folders::linked(&crate::data::wire(&value));

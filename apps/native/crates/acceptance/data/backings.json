@@ -387,7 +387,7 @@
   "W076": {
     "id": "metal-authored-frame-oracles",
     "needs_macos": true,
-    "missing": "Real pm-engine-service/Metal render/readback backing and independent decoded pixel/geometry/color oracle, GPU loss/recovery and cache generation/resource assertions; EngineHook doubles provide no pixels."
+    "missing": "Real gs-engine-service/Metal render/readback backing and independent decoded pixel/geometry/color oracle, GPU loss/recovery and cache generation/resource assertions; EngineHook doubles provide no pixels."
   },
   "W077": {
     "id": "physical-paired-performance-oracles",

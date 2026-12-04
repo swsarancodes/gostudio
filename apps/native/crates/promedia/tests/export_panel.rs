@@ -1,4 +1,4 @@
-use pm_promedia::export_panel::*;
+use gs_promedia::export_panel::*;
 use serde_json::json;
 fn options() -> Options {
     serde_json::from_value(json!({"format":"mp4","scale":1,"width":1920,"height":1080,
@@ -83,7 +83,7 @@ fn png_chooses_folder_and_project_uses_portable_writer() {
     begin(&mut h, "Film", &o, true, 1).unwrap();
     assert_eq!(h.calls[1], "choose:Film.png:true");
     o.format = Format::Json;
-    h.destination = Some(Destination::File("film.pmv".into()));
+    h.destination = Some(Destination::File("film.gsv".into()));
     assert_eq!(
         begin(&mut h, "Film", &o, true, 1).unwrap(),
         BeginResult::Started(10)
@@ -189,7 +189,7 @@ fn portable_project_does_not_validate_hidden_raster_fields() {
     o.height = 2;
     assert!(o.validate().is_ok());
     let mut h = Host {
-        destination: Some(Destination::File("wide.pmv".into())),
+        destination: Some(Destination::File("wide.gsv".into())),
         ..Host::default()
     };
     assert_eq!(
@@ -198,8 +198,8 @@ fn portable_project_does_not_validate_hidden_raster_fields() {
     );
 }
 
-fn planned() -> pm_protocol::priority::ExportSettings {
-    use pm_protocol::{
+fn planned() -> gs_protocol::priority::ExportSettings {
+    use gs_protocol::{
         color::{OutputColor, Precision},
         common::{FrameRate, Size, TickRange, Ticks},
         priority::*,
@@ -226,14 +226,14 @@ fn planned() -> pm_protocol::priority::ExportSettings {
 }
 #[test]
 fn engine_mapping_preserves_native_plan_and_exact_rate_without_proxy_fallback() {
-    use pm_protocol::priority::*;
+    use gs_protocol::priority::*;
     let i = options().intent(true, 1).unwrap();
     let base = planned();
     let settings = i.engine_settings(base.clone()).unwrap().unwrap();
     assert_eq!(settings.format, ExportFormat::H264);
     assert_eq!(
         settings.frame_rate,
-        pm_protocol::common::FrameRate::new(30000, 1001)
+        gs_protocol::common::FrameRate::new(30000, 1001)
     );
     assert_eq!(settings.range, base.range);
     assert_eq!(settings.size, base.size);
@@ -247,8 +247,8 @@ fn engine_mapping_preserves_native_plan_and_exact_rate_without_proxy_fallback() 
     assert_eq!(i.sidecar, "srt");
 }
 #[test]
-fn every_render_format_maps_to_real_engine_contract_and_pmv_does_not_render() {
-    use pm_protocol::{color::OutputColor, priority::*};
+fn every_render_format_maps_to_real_engine_contract_and_gsv_does_not_render() {
+    use gs_protocol::{color::OutputColor, priority::*};
     for format in [
         Format::Prores,
         Format::Mp4,
@@ -297,7 +297,7 @@ fn every_render_format_maps_to_real_engine_contract_and_pmv_does_not_render() {
 
 #[test]
 fn every_profile_codec_and_depth_reaches_the_engine_and_old_settings_mean_today() {
-    use pm_protocol::priority::*;
+    use gs_protocol::priority::*;
     let old = options();
     assert_eq!(
         (old.profile, old.codec, old.depth),
@@ -312,7 +312,7 @@ fn every_profile_codec_and_depth_reaches_the_engine_and_old_settings_mean_today(
         let i = o.intent(true, 0).unwrap();
         let mut base = planned();
         if matches!(o.format, Format::Png | Format::Still) {
-            base.color = pm_protocol::color::OutputColor::SrgbImage;
+            base.color = gs_protocol::color::OutputColor::SrgbImage;
         }
         let mapped = i.engine_settings(base).unwrap().unwrap();
         (mapped.format, mapped.alpha)
@@ -357,9 +357,9 @@ fn every_profile_codec_and_depth_reaches_the_engine_and_old_settings_mean_today(
 }
 #[test]
 fn hdr_delivery_picks_a_ten_bit_codec_and_bt2100_tags() {
-    use pm_promedia::export_panel::DynamicRange;
-    use pm_protocol::color::OutputColor;
-    use pm_protocol::priority::{Container, ExportFormat};
+    use gs_promedia::export_panel::DynamicRange;
+    use gs_protocol::color::OutputColor;
+    use gs_protocol::priority::{Container, ExportFormat};
     let mut options: Options = serde_json::from_value(serde_json::json!({
         "format":"mp4","scale":1,"width":640,"height":360,"fps":30,"range":"all",
         "quality":"high","mblur":false,"audio":false,"alpha":false,
@@ -452,16 +452,16 @@ fn hlg_hevc_keeps_dolby_vision_unless_turned_off() {
     );
     assert!(without(&options));
     // PQ and ProRes have no Dolby Vision to leave out.
-    options.dynamic_range = pm_promedia::export_panel::DynamicRange::Pq;
+    options.dynamic_range = gs_promedia::export_panel::DynamicRange::Pq;
     assert!(!without(&options));
-    options.dynamic_range = pm_promedia::export_panel::DynamicRange::Hlg;
+    options.dynamic_range = gs_promedia::export_panel::DynamicRange::Hlg;
     options.format = Format::Prores;
     assert!(!without(&options));
 }
 
-fn hdr_base() -> pm_protocol::priority::ExportSettings {
-    use pm_protocol::common::{FrameRate, Size, TickRange, Ticks};
-    use pm_protocol::priority::*;
+fn hdr_base() -> gs_protocol::priority::ExportSettings {
+    use gs_protocol::common::{FrameRate, Size, TickRange, Ticks};
+    use gs_protocol::priority::*;
     ExportSettings {
         format: ExportFormat::H264,
         alpha: AlphaOutput::None,
@@ -475,10 +475,10 @@ fn hdr_base() -> pm_protocol::priority::ExportSettings {
         audio: false,
         audio_index_playhead: None,
         motion_blur: false,
-        color: pm_protocol::color::OutputColor::Rec709QuickTime {
-            candidate: pm_protocol::color::QuickTimeTag::Cicp1_13_1,
+        color: gs_protocol::color::OutputColor::Rec709QuickTime {
+            candidate: gs_protocol::color::QuickTimeTag::Cicp1_13_1,
         },
-        precision: pm_protocol::color::Precision::Float16,
+        precision: gs_protocol::color::Precision::Float16,
         dither: false,
         draft_from_proxies: false,
         delivery: Default::default(),
@@ -502,7 +502,7 @@ fn a_hidden_draft_choice_never_reaches_the_engine() {
         let mut base = planned();
         base.draft_from_proxies = false;
         if matches!(format, Format::Png | Format::Still) {
-            base.color = pm_protocol::color::OutputColor::SrgbImage;
+            base.color = gs_protocol::color::OutputColor::SrgbImage;
         }
         let mapped = o
             .intent(true, 0)
@@ -524,7 +524,7 @@ fn a_hidden_draft_choice_never_reaches_the_engine() {
 }
 #[test]
 fn export_defaults_normalize_exactly_as_main() {
-    use pm_promedia::export_panel::normalize_defaults as n;
+    use gs_promedia::export_panel::normalize_defaults as n;
     let d = n(&json!(null), 25.);
     assert_eq!(
         d,
@@ -561,8 +561,8 @@ fn prores(extra: serde_json::Value) -> Options {
 
 #[test]
 fn colour_label_start_timecode_and_sound_coding_reach_the_engine() {
-    use pm_protocol::color::{OutputColor, QuickTimeTag};
-    use pm_protocol::priority::{AudioCoding as Wire, ExportTimecode};
+    use gs_protocol::color::{OutputColor, QuickTimeTag};
+    use gs_protocol::priority::{AudioCoding as Wire, ExportTimecode};
     let mut base = planned();
     base.color = OutputColor::Rec709QuickTime {
         candidate: QuickTimeTag::Cicp1_13_1,

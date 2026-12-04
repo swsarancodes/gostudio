@@ -10,10 +10,10 @@ use crate::{
     sheets::{OpenSheet, from_surface},
 };
 use gpui::{AppContext, Context};
-use pm_media::image::Rendition;
-use pm_media::interpret::{AlphaChoice, Field as Read, Interpretation, Origin, VideoReading};
-use pm_model::{Map, Value};
-use pm_protocol::color::{AlphaMode, MatrixCoefficients, Primaries, Range, Transfer};
+use gs_media::image::Rendition;
+use gs_media::interpret::{AlphaChoice, Field as Read, Interpretation, Origin, VideoReading};
+use gs_model::{Map, Value};
+use gs_protocol::color::{AlphaMode, MatrixCoefficients, Primaries, Range, Transfer};
 use std::{path::Path, rc::Rc};
 
 // Every value the engine reads is a choice here: an override the sheet could
@@ -108,19 +108,19 @@ const PIXEL_ASPECTS: [(&str, (i64, i64)); 8] = [
     ("Anamorphic 2:1 (2.0)", (2, 1)),
 ];
 /// The file's field order as a Fields choice's stored value.
-fn field_value(order: &pm_media::probe::FieldOrder) -> &'static str {
+fn field_value(order: &gs_media::probe::FieldOrder) -> &'static str {
     match order {
-        pm_media::probe::FieldOrder::TopFirst => "topFirst",
-        pm_media::probe::FieldOrder::BottomFirst => "bottomFirst",
+        gs_media::probe::FieldOrder::TopFirst => "topFirst",
+        gs_media::probe::FieldOrder::BottomFirst => "bottomFirst",
         _ => "progressive",
     }
 }
-fn field_override_value(order: &pm_media::interlace::FieldOverride) -> Option<&'static str> {
+fn field_override_value(order: &gs_media::interlace::FieldOverride) -> Option<&'static str> {
     match order {
-        pm_media::interlace::FieldOverride::Auto => None,
-        pm_media::interlace::FieldOverride::TopFirst => Some("topFirst"),
-        pm_media::interlace::FieldOverride::BottomFirst => Some("bottomFirst"),
-        pm_media::interlace::FieldOverride::Progressive => Some("progressive"),
+        gs_media::interlace::FieldOverride::Auto => None,
+        gs_media::interlace::FieldOverride::TopFirst => Some("topFirst"),
+        gs_media::interlace::FieldOverride::BottomFirst => Some("bottomFirst"),
+        gs_media::interlace::FieldOverride::Progressive => Some("progressive"),
     }
 }
 
@@ -150,10 +150,10 @@ fn origin(origin: &Origin, automatic: &str) -> String {
         Origin::File { source } => format!("From the file ({source})."),
         Origin::Default { rule } => format!("The file doesn’t say: {rule}."),
         Origin::Override => format!("Set here. Automatic is {automatic}."),
-        Origin::PowermoveOne { file: Some(file) } => {
-            format!("As Powermove 1 showed it; the file says {file}.")
+        Origin::GoStudioOne { file: Some(file) } => {
+            format!("As goStudio 1 showed it; the file says {file}.")
         }
-        Origin::PowermoveOne { file: None } => "As Powermove 1 showed it.".into(),
+        Origin::GoStudioOne { file: None } => "As goStudio 1 showed it.".into(),
     }
 }
 
@@ -167,10 +167,10 @@ fn popup<T: PartialEq + std::fmt::Debug>(
     read: Option<(&T, &Origin)>,
 ) -> Field {
     let automatic = read.map(|(value, _)| label(choices, value));
-    // A v1 project's asset reads as Powermove 1 showed it until a value is
+    // A v1 project's asset reads as goStudio 1 showed it until a value is
     // chosen here.
     let first = match read {
-        Some((_, Origin::PowermoveOne { .. })) => "As in Powermove 1",
+        Some((_, Origin::GoStudioOne { .. })) => "As in goStudio 1",
         _ => "Automatic",
     };
     // The pop-up names the value short ("Automatic (Limited)"); the line
@@ -213,12 +213,12 @@ fn matte_hex(matte: [f64; 3]) -> String {
 
 /// Tone Mapping's choices (an HDR source in an SDR project): the Color
 /// Space Transform's labels, then the reference conversion, stored by
-/// pm-media's names.
+/// gs-media's names.
 fn tones() -> Vec<(&'static str, &'static str)> {
-    pm_color::cst::TONE_MAPPING
+    gs_color::cst::TONE_MAPPING
         .into_iter()
         .chain(["Reference (pro editors' HDR to SDR)"])
-        .zip(pm_media::interpret::TONE_MAPPING)
+        .zip(gs_media::interpret::TONE_MAPPING)
         .collect()
 }
 
@@ -268,15 +268,15 @@ pub fn surface(
         _ => "Perceptual, to SDR white",
     };
     let automatic = Origin::Default { rule: rule.into() };
-    let names = pm_media::interpret::TONE_MAPPING;
+    let names = gs_media::interpret::TONE_MAPPING;
     let mut tone = popup(
         "toneMapping",
         "Tone Mapping",
         &choices,
         chosen.tone_mapping.and_then(|i| names.get(i as usize)),
         tone_read.map(|t| {
-            let method = pm_media::interpret::default_tone_mapping(t.transfer)
-                .unwrap_or(pm_media::interpret::DEFAULT_TONE_MAPPING);
+            let method = gs_media::interpret::default_tone_mapping(t.transfer)
+                .unwrap_or(gs_media::interpret::DEFAULT_TONE_MAPPING);
             (&names[method as usize], &automatic)
         }),
     );
@@ -396,7 +396,7 @@ pub fn surface(
 
 /// `[num, den]` as the document stores a rational.
 fn rational(num: i64, den: i64) -> Value {
-    pm_model::json::parse(&format!("[{num},{den}]")).expect("a JSON array")
+    gs_model::json::parse(&format!("[{num},{den}]")).expect("a JSON array")
 }
 
 /// What the pop-ups say, as indexes: 0 is Automatic.
@@ -554,24 +554,24 @@ impl Chosen {
 /// Worker: the file as the engine reads it under `chosen` (`sequence`: the
 /// asset is an image sequence).
 fn video_reading(path: &Path, chosen: &Interpretation, sequence: bool) -> Option<VideoReading> {
-    let probed = pm_media::probe::probe(path).ok()?;
+    let probed = gs_media::probe::probe(path).ok()?;
     let video = probed.probe.video.as_ref()?;
-    let mut reading = pm_media::interpret::resolve_video(video, chosen);
+    let mut reading = gs_media::interpret::resolve_video(video, chosen);
     if chosen.electron_color {
-        as_in_powermove_1(&mut reading, video, sequence);
+        as_in_gostudio_1(&mut reading, video, sequence);
     }
     Some(reading)
 }
 
 /// What a v1 project's asset is read with when nothing is chosen here: the
-/// reading Powermove 1 showed (the renderer's own rule), naming the file's.
-fn as_in_powermove_1(
+/// reading goStudio 1 showed (the renderer's own rule), naming the file's.
+fn as_in_gostudio_1(
     reading: &mut VideoReading,
-    video: &pm_media::probe::VideoProbe,
+    video: &gs_media::probe::VideoProbe,
     sequence: bool,
 ) {
     let v1 =
-        pm_media::probe::color::electron_frame_reading(&video.color, &video.codec.codec, sequence);
+        gs_media::probe::color::electron_frame_reading(&video.color, &video.codec.codec, sequence);
     fn adopt<T: PartialEq + Copy + std::fmt::Debug>(
         field: &mut Read<T>,
         v1: T,
@@ -581,7 +581,7 @@ fn as_in_powermove_1(
         field.automatic = v1;
         if !field.origin.is_override() {
             field.value = v1;
-            field.origin = Origin::PowermoveOne {
+            field.origin = Origin::GoStudioOne {
                 file: (file != v1).then(|| label(choices, &file)),
             };
         }
@@ -623,8 +623,8 @@ impl Controller {
                     .get("name")
                     .and_then(|n| n.to_value().as_str().map(str::to_owned))
                     .unwrap_or_else(|| asset.clone());
-                let chosen = pm_render::footage::interpretation(record).unwrap_or_default();
-                let sequence = pm_render::footage::is_sequence(record);
+                let chosen = gs_render::footage::interpretation(record).unwrap_or_default();
+                let sequence = gs_render::footage::is_sequence(record);
                 (asset, kind == "video", name, chosen, sequence)
             })
         });
@@ -647,7 +647,7 @@ impl Controller {
                             .and_then(|p| video_reading(&p, &chosen, sequence));
                         let gain_map = path
                             .filter(|_| !video && !sequence)
-                            .is_some_and(|p| pm_media::image::has_gain_map(&p).unwrap_or(false));
+                            .is_some_and(|p| gs_media::image::has_gain_map(&p).unwrap_or(false));
                         (reading, gain_map)
                     }
                 })
@@ -713,7 +713,7 @@ mod tests {
     }
 
     fn parsed(interpret: &Map) -> Interpretation {
-        let json: serde_json::Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+        let json: serde_json::Value = serde_json::from_str(&gs_model::json::to_canonical_string(
             &Value::Object(interpret.clone()),
         ))
         .unwrap();
@@ -758,7 +758,7 @@ mod tests {
         }
     }
 
-    /// Frame rate, fields and pixel aspect are written as pm-media reads them
+    /// Frame rate, fields and pixel aspect are written as gs-media reads them
     /// (a rate as its exact rational, an aspect as a ratio), shown again
     /// when the sheet opens, and removed by Automatic (PM-495).
     #[test]
@@ -778,7 +778,7 @@ mod tests {
         let read = parsed(&interpret);
         let rate = read.frame_rate.unwrap();
         assert_eq!((rate.num(), rate.den()), (24000, 1001));
-        assert_eq!(read.field_order, pm_media::interlace::FieldOverride::BottomFirst);
+        assert_eq!(read.field_order, gs_media::interlace::FieldOverride::BottomFirst);
         assert_eq!(read.pixel_aspect, Some((10, 11)));
         // Opened again, the sheet shows them.
         let shown = Chosen::shown(&sheet(&read));
@@ -1025,7 +1025,7 @@ mod tests {
         assert_eq!(interpret.get("cleanAperture"), Some(&Value::from(true)));
     }
 
-    /// Tone Mapping is written as pm-media reads it, and Automatic
+    /// Tone Mapping is written as gs-media reads it, and Automatic
     /// (perceptual) removes it; it shows disabled with no HDR reading.
     #[test]
     fn tone_mapping_is_chosen_per_clip() {
@@ -1142,16 +1142,16 @@ mod tests {
         assert_eq!(interpret.get("gainMap"), None);
     }
 
-    /// A v1 project's asset (`videoColor`) is read as Powermove 1 showed it:
+    /// A v1 project's asset (`videoColor`) is read as goStudio 1 showed it:
     /// the sheet says so, names the file's own reading, and a value chosen
     /// here still wins. An untagged HD FFV1 clip: Rec. 601 in v1, Rec. 709
     /// natively.
     #[test]
-    fn a_v1_asset_shows_the_reading_as_in_powermove_1() {
+    fn a_v1_asset_shows_the_reading_as_in_gostudio_1() {
         let dir = tempfile::tempdir().unwrap();
         let clip = dir.path().join("untagged.mkv");
         let ffmpeg = std::path::PathBuf::from(
-            std::env::var_os("PM_FFMPEG_DIR").expect("source the native env before this test"),
+            std::env::var_os("GS_FFMPEG_DIR").expect("source the native env before this test"),
         )
         .join("bin/ffmpeg");
         let status = std::process::Command::new(ffmpeg)
@@ -1199,15 +1199,15 @@ mod tests {
             ..Default::default()
         };
         let (matrix, primaries) = shown(&v1);
-        assert_eq!(matrix.values[0], "As in Powermove 1 (Rec. 601)");
+        assert_eq!(matrix.values[0], "As in goStudio 1 (Rec. 601)");
         assert_eq!(matrix.selected, 0);
         assert_eq!(
             matrix.description.as_deref(),
-            Some("As Powermove 1 showed it; the file says Rec. 709.")
+            Some("As goStudio 1 showed it; the file says Rec. 709.")
         );
         assert_eq!(
             primaries.description.as_deref(),
-            Some("As Powermove 1 showed it."),
+            Some("As goStudio 1 showed it."),
             "{primaries:?}"
         );
         // Chosen here: the choice is in force, and Automatic is the v1 reading.

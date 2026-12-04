@@ -1,4 +1,4 @@
-/** Depth-8 composition qualification. Run the built app under pm-electron-lock.
+/** Depth-8 composition qualification. Run the built app under gs-electron-lock.
  * Synthetic references stay in the external output directory. No build occurs
  * under the lease; launchLegacyApp removes its isolated profile in finally. */
 import path from 'node:path';
@@ -134,22 +134,22 @@ const motionResults = new Map<string, Set<string>>();
 try {
   for (const witness of cases) {
     const captured = await app.evaluate(async (witness) => {
-      const PM = (window as any).PM;
-      PM.pause(); PM.replaceProject(witness.doc); PM.setTime(witness.time, { raw: true, force: true });
-      await PM.projectAssetsReady; await PM.prepareFrame(witness.time);
-      const gl = PM.GL.gl;
+      const GS = (window as any).GS;
+      GS.pause(); GS.replaceProject(witness.doc); GS.setTime(witness.time, { raw: true, force: true });
+      await GS.projectAssetsReady; await GS.prepareFrame(witness.time);
+      const gl = GS.GL.gl;
       for (let n = 0; n < 32 && gl.getError(); n++);
-      const bytes = PM.GL.renderToPixels(witness.time, 320, 180, { exporting: true,
+      const bytes = GS.GL.renderToPixels(witness.time, 320, 180, { exporting: true,
         transparent: witness.transparent, mblur: witness.mbSamples > 0,
         mbSamples: witness.mbSamples, shutter: witness.doc.shutter });
       const error = gl.getError();
-      if (PM.GL.colorDepth !== 8 || error || PM.GL.errors.size)
-        throw new Error(`Depth8 capture failed: actual=${PM.GL.colorDepth} error=${error} programs=${JSON.stringify(Array.from(PM.GL.errors))}`);
+      if (GS.GL.colorDepth !== 8 || error || GS.GL.errors.size)
+        throw new Error(`Depth8 capture failed: actual=${GS.GL.colorDepth} error=${error} programs=${JSON.stringify(Array.from(GS.GL.errors))}`);
       const pixels = new Float32Array(bytes.length);
       for (let y = 0; y < 180; y++) for (let x = 0; x < 1280; x++)
         pixels[y * 1280 + x] = bytes[(179 - y) * 1280 + x] / 255;
       if (new Set(Array.from(bytes)).size < 16) throw new Error('Degenerate composition witness');
-      return { doc: JSON.parse(JSON.stringify(PM.proj)), pixels: Array.from(pixels) };
+      return { doc: JSON.parse(JSON.stringify(GS.proj)), pixels: Array.from(pixels) };
     }, witness);
     const id = witness.id;
     if (witness.mbSamples > 0) {

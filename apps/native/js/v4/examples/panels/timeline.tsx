@@ -1,7 +1,7 @@
-import type { SurfaceEvent } from "powermove-v4";
+import type { SurfaceEvent } from "gostudio-v4";
 
 // DESIGN-TODO(opus): neutral behavior fixture only; row composition/visuals need review.
-// Inputs/requests below are synthetic test seams, not proposed Powermove host APIs.
+// Inputs/requests below are synthetic test seams, not proposed goStudio host APIs.
 export interface LayerRow {
   id: string;
   label: string;

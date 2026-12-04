@@ -121,12 +121,12 @@ export async function replayScenario(name: string): Promise<ReplayResult> {
     host,
     initial: host.publication(),
   });
-  const PM = realm.PM,
+  const GS = realm.GS,
     actual: Boundary[] = [];
   let recording = false,
     nesting = 0;
   const state = () => ({
-    project: project(PM.proj),
+    project: project(GS.proj),
     history: {
       busy: !!host.pending,
       canUndo: host.index >= 0,
@@ -172,21 +172,21 @@ export async function replayScenario(name: string): Promise<ReplayResult> {
     edit: wrap("api.edit", realm.edit),
     workspace: wrap("api.workspace", realm.workspace),
   };
-  PM.hist.clear = (() => {
-    const clear = PM.hist.clear;
+  GS.hist.clear = (() => {
+    const clear = GS.hist.clear;
     return () => capture("history.clear", () => clear());
   })();
-  PM.touch = (() => {
-    const touch = PM.touch;
-    return () => capture("PM.touch", () => touch());
+  GS.touch = (() => {
+    const touch = GS.touch;
+    return () => capture("GS.touch", () => touch());
   })();
   // A fixture reset is host-owned, rather than an extension direct-write admission.
-  PM.mkProject = () => copy(initial.project);
-  PM.replaceProject = (document: Data) => {
+  GS.mkProject = () => copy(initial.project);
+  GS.replaceProject = (document: Data) => {
     host.state.document = copy(document);
     realm.receive(host.publication());
   };
-  PM.WS.all = [PM.WS.current];
+  GS.WS.all = [GS.WS.current];
   const points: Data[] = [];
   const trace: Data = {
     apis,
@@ -239,7 +239,7 @@ export async function replayScenario(name: string): Promise<ReplayResult> {
       value,
     });
   }
-  (window as any).PM = PM;
+  (window as any).GS = GS;
   (window as any).__PMTrace = trace;
   const keyHandler = (event: any) =>
     capture("keymap.bubble", () => {

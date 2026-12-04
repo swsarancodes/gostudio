@@ -1,4 +1,4 @@
-//! Powermove notice: new file, not in upstream fx (patches P-STOP and
+//! goStudio notice: new file, not in upstream fx (patches P-STOP and
 //! P-PRETOOL). An embedder registers its own lifecycle hook handlers (the
 //! stop gate and pre_tool) on the server's hook runtime before it is frozen,
 //! so its handlers run where fx's own Stop and PreToolUse hooks do.

@@ -1,6 +1,6 @@
 //! Pinned main's docking behavior through the production shell layout API.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::layout::*;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::layout::*;
 fn tokens() -> Tokens {
     Tokens::new(Scheme::Dark, Accessibility::default())
 }
@@ -233,7 +233,7 @@ fn dock_tabs_keep_every_tab_in_a_scrollable_track() {
 }
 #[test]
 fn main_menu_has_system_show_all_delete_and_one_new_window() {
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let all: Vec<_> = menus.iter().flat_map(|(_, items)| items).collect();
     assert_eq!(all.iter().filter(|i| i.command == "newWindow").count(), 1);
     for command in [

@@ -245,7 +245,7 @@ export function createExtensionAPI(kernel, record, deps, vars = {}) {
         };
       });
     },
-    /* The backend merges kernel ids with panels the legacy PM still owns. */
+    /* The backend merges kernel ids with panels the legacy GS still owns. */
     list: () => deps.panelsBackend.list(),
     open: (panelId, dock) => {
       /* Extensions habitually open their panel from activate(), which runs on
@@ -621,7 +621,7 @@ export function createExtensionAPI(kernel, record, deps, vars = {}) {
     extensions,
     vars: createVarsAPI(vars),
     host: {
-      pm: deps.pm,
+      gs: deps.gs,
       state: deps.state,
       mount: mountComponent,
       haptic: HOST_HAPTIC,

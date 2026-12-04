@@ -1,13 +1,13 @@
 [package]
-name = "pm-recorder"
+name = "gs-recorder"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
 
 [dependencies]
-pm-vector = { path = "../../../../engine/crates/pm-vector", features = ["render"] }
-pm-text = { path = "../../../../engine/crates/pm-text", default-features = false, features = ["ink"] }
+gs-vector = { path = "../../../../engine/crates/gs-vector", features = ["render"] }
+gs-text = { path = "../../../../engine/crates/gs-text", default-features = false, features = ["ink"] }
 kurbo = "0.13.1"
 i_overlay = "9.1"
 libm = "0.2"

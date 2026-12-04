@@ -27,7 +27,7 @@ const shared=evaluate(source('apps/desktop/src/shared/agent-orchestration.ts').s
 const orchestration=evaluate(source(base+'orchestration-spec.ts'),['ORCHESTRATION_TOOLS'],shared);
 const EXTENSION_ID=vm.runInNewContext(source('packages/registry/src/manifest.ts').match(/export const EXTENSION_ID = (.*);/)[1]);
 const COMMAND_JSON_LIMIT=Number(source('apps/desktop/src/shared/edit-limits.ts').match(/= ([\d_]+)/)[1].replaceAll('_',''));
-const agent=evaluate(source(base+'spec.ts'),['POWERMOVE_AGENT_TOOLS','POWERMOVE_LIVE_INSPECTION_TOOL_NAMES','POWERMOVE_APP_AGENT_TOOLS'],{...shared,...orchestration,EXTENSION_ID,COMMAND_JSON_LIMIT});
+const agent=evaluate(source(base+'spec.ts'),['GOSTUDIO_AGENT_TOOLS','GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES','GOSTUDIO_APP_AGENT_TOOLS'],{...shared,...orchestration,EXTENSION_ID,COMMAND_JSON_LIMIT});
 const external=evaluate(source(base+'external-spec.ts'),['EXTERNAL_MCP_TOOLS','EXTERNAL_MCP_INSTRUCTIONS']);
 const harness=source('apps/desktop/src/renderer/src/legacy/assistant/harness.ts');
 const commandFields=evaluate(harness.slice(harness.indexOf('const FIELDS:'),harness.indexOf('const clone =')),['FIELDS']).FIELDS;
@@ -41,7 +41,7 @@ const timeline=source('apps/desktop/src/extensions/timeline/index.ts');
 const timelineBindings=[...timeline.matchAll(/api\.keybindings\??\.bind\((\{[^;]+?\})\);/g)].map(match=>evaluate('const binding='+match[1],['binding']).binding);
 const {normalizeChord}=evaluate(source('apps/desktop/src/renderer/src/kernel/keychord.ts'),['normalizeChord']);
 const bindings=[...keymap,...viewerBindings,...timelineBindings].map((binding,index)=>({id:`MAIN.KEY.${String(index+1).padStart(3,'0')}`,chord:normalizeChord(binding.key),command:binding.command,args:binding.args||[],priority:binding.priority||0,in_fields:binding.inFields===true,repeat:binding.repeat===true,loose:binding.looseModifiers===true,workflow:'W010',source: index<keymap.length?'apps/desktop/src/extensions/keymap-default/keymap.ts':index<keymap.length+viewerBindings.length?'apps/desktop/src/extensions/viewer/index.ts':'apps/desktop/src/extensions/timeline/index.ts'}));
-const catalog={easePresets,commandFields,tools:[...external.EXTERNAL_MCP_TOOLS,...agent.POWERMOVE_AGENT_TOOLS],inspection:agent.POWERMOVE_LIVE_INSPECTION_TOOL_NAMES,app:agent.POWERMOVE_APP_AGENT_TOOLS.map(t=>t.name),instructions:external.EXTERNAL_MCP_INSTRUCTIONS};
+const catalog={easePresets,commandFields,tools:[...external.EXTERNAL_MCP_TOOLS,...agent.GOSTUDIO_AGENT_TOOLS],inspection:agent.GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES,app:agent.GOSTUDIO_APP_AGENT_TOOLS.map(t=>t.name),instructions:external.EXTERNAL_MCP_INSTRUCTIONS};
 const result={reference,source_hashes:sources,catalog,bindings};
 const destination=path.join(__dirname,'../data/catalog-main.json');
 const output=JSON.stringify(result,null,2)+'\n';

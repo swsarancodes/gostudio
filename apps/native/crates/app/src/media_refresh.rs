@@ -2,8 +2,8 @@
 //! consumed. Tree/table clones are cheap; no project hashing runs on the UI.
 use crate::session::Controller;
 use gpui::Context;
-use pm_kernel::{Published, project_io::MediaTable};
-use pm_model::{Node, NodeKind};
+use gs_kernel::{Published, project_io::MediaTable};
+use gs_model::{Node, NodeKind};
 use std::{collections::BTreeSet, sync::Arc};
 
 #[derive(Clone)]
@@ -201,7 +201,7 @@ impl Refresh {
 /// Only a document switch clears displayed source paths immediately. A
 /// same-document replacement is published atomically by adopt_media.
 fn retire_catalog(
-    catalog: &mut pm_engine_service::MediaCatalog,
+    catalog: &mut gs_engine_service::MediaCatalog,
     ids: Option<BTreeSet<String>>,
 ) -> bool {
     if ids.is_some() {
@@ -409,7 +409,7 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::project_io::{MediaEntry, MediaSource};
+    use gs_kernel::project_io::{MediaEntry, MediaSource};
     fn inputs(document: u64, asset: &str) -> Inputs {
         Inputs {
             document,
@@ -425,7 +425,7 @@ mod tests {
     }
     #[test]
     fn background_source_refresh_keeps_visible_paths_until_adoption() {
-        let mut catalog = pm_engine_service::MediaCatalog::default();
+        let mut catalog = gs_engine_service::MediaCatalog::default();
         catalog
             .originals
             .insert("a".into(), "/synthetic/original.png".into());
@@ -471,8 +471,8 @@ mod tests {
     }
     #[test]
     fn trimming_a_precomp_does_not_restart_media_resolution() {
-        use pm_kernel::{DocumentStore, Origin, Snapshot, TimingCommand};
-        let project = pm_model::json::parse(
+        use gs_kernel::{DocumentStore, Origin, Snapshot, TimingCommand};
+        let project = gs_model::json::parse(
             r#"{
             "id":"P", "compId":"C", "compName":"Main", "w":64, "h":64, "fps":30, "dur":10,
             "layers":[{"id":"pre", "type":"precomp", "name":"Nested", "on":true,

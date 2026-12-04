@@ -1,7 +1,7 @@
 //! Text geometry uses the native font broker and the renderer's glyph outlines.
 use super::*;
-use pm_eval::{Comp, Evaluator, JsValue, Scope};
-use pm_scene3d::extrusion::{self, Bevel, Options};
+use gs_eval::{Comp, Evaluator, JsValue, Scope};
+use gs_scene3d::extrusion::{self, Bevel, Options};
 fn json(value: JsValue) -> Result<Value, String> {
     match value {
         JsValue::Number(n) => Ok(serde_json::json!(n)),
@@ -20,31 +20,31 @@ impl DocumentSource {
         materials: &mut Vec<GpuMaterial>,
         maps: &mut Vec<Arc<Vec<u8>>>,
         indices: &mut HashMap<(String, usize), usize>,
-        failures: &mut Vec<pm_render::LayerFailure>,
+        failures: &mut Vec<gs_render::LayerFailure>,
     ) -> Result<(), String> {
         let comp = Comp::resolve(&self.snapshot.document, &request.composition)
             .map_err(|e| e.to_string())?;
-        let mut ev = Evaluator::new().with_expressions(Arc::new(pm_render::expr::PmExprEngine));
+        let mut ev = Evaluator::new().with_expressions(Arc::new(gs_render::expr::GsExprEngine));
         let mut scope = Scope::open(&mut ev, &comp);
-        let time = request.ticks as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
-        let width = pm_eval::node::number(comp.member("w")).unwrap_or(1.);
-        let height = pm_eval::node::number(comp.member("h"))
+        let time = request.ticks as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
+        let width = gs_eval::node::number(comp.member("w")).unwrap_or(1.);
+        let height = gs_eval::node::number(comp.member("h"))
             .unwrap_or(1.)
             .max(1.);
-        let bridge = pm_eval::space3d::pixel_to_scene(width, height);
+        let bridge = gs_eval::space3d::pixel_to_scene(width, height);
         let flip =
-            pm_scene3d::render::gltf::math::compose([0.; 3], [0., 0., 0., 1.], [1., -1., -1.]);
+            gs_scene3d::render::gltf::math::compose([0.; 3], [0., 0., 0., 1.], [1., -1., -1.]);
         let layers: Vec<_> = scope.layers().iter().collect();
         for layer in layers {
-            let ty = pm_eval::node::member(Some(layer), "type");
-            let data = pm_eval::node::member(pm_eval::node::member(Some(layer), "d"), "extrusion");
-            if !(pm_eval::node::is_str(ty, "text") || pm_eval::node::is_str(ty, "shape"))
-                || !pm_eval::node::truthy(pm_eval::node::member(Some(layer), "threeD"))
-                || !pm_eval::node::truthy(pm_eval::node::member(data, "enabled"))
+            let ty = gs_eval::node::member(Some(layer), "type");
+            let data = gs_eval::node::member(gs_eval::node::member(Some(layer), "d"), "extrusion");
+            if !(gs_eval::node::is_str(ty, "text") || gs_eval::node::is_str(ty, "shape"))
+                || !gs_eval::node::truthy(gs_eval::node::member(Some(layer), "threeD"))
+                || !gs_eval::node::truthy(gs_eval::node::member(data, "enabled"))
             {
                 continue;
             }
-            let stored = pm_scene3d::from_model(&layer.to_value()).map_err(|e| e.to_string())?;
+            let stored = gs_scene3d::from_model(&layer.to_value()).map_err(|e| e.to_string())?;
             if !extrusion::enabled(&stored) {
                 continue;
             }
@@ -68,9 +68,9 @@ impl DocumentSource {
                 .map(|(k, v)| (k, v.clone()))
                 .collect();
                 for (path, channel) in channels {
-                    let prop = pm_eval::address::find_prop(
+                    let prop = gs_eval::address::find_prop(
                         &layer,
-                        &pm_model::JsString::from(path.as_str()),
+                        &gs_model::JsString::from(path.as_str()),
                     )
                     .map_err(|e| e.message)?;
                     let value = if let Some(prop) = prop.node() {
@@ -84,11 +84,11 @@ impl DocumentSource {
                     };
                     let parts: Vec<_> = path.split('.').collect();
                     if parts[0] == "geo" {
-                        pm_scene3d::schema::validate_channel("extrusion", parts[1], value.clone())
+                        gs_scene3d::schema::validate_channel("extrusion", parts[1], value.clone())
                             .map_err(|e| e.to_string())?;
                         data["p"][parts[1]] = value;
                     } else {
-                        pm_scene3d::schema::validate_channel("surface", parts[2], value.clone())
+                        gs_scene3d::schema::validate_channel("surface", parts[2], value.clone())
                             .map_err(|e| e.to_string())?;
                         data["surfaces"][parts[1]]["properties"][parts[2]] = value;
                     }
@@ -111,7 +111,7 @@ impl DocumentSource {
                         .map_err(|_| "Text extrusion cache poisoned")?
                         .extrusion_outlines(&mut scope, &layer, time, tolerance)?
                 } else {
-                    pm_render::vector::extrusion_outlines(&mut scope, &layer, time, tolerance)?
+                    gs_render::vector::extrusion_outlines(&mut scope, &layer, time, tolerance)?
                 };
                 if outlines.is_empty() {
                     return Ok(());
@@ -210,15 +210,15 @@ impl DocumentSource {
                         }
                     }
                 }
-                let attributes = pm_studio3d_engine::extract::VertexAttributes {
+                let attributes = gs_studio3d_engine::extract::VertexAttributes {
                     colors: Arc::new(colors),
                     ..Default::default()
                 }
                 .shared()?;
                 let world = scope.world3d(&layer, time, false).map_err(|e| e.message)?;
-                let world = pm_scene3d::render::gltf::math::multiply(
+                let world = gs_scene3d::render::gltf::math::multiply(
                     &bridge,
-                    &pm_scene3d::render::gltf::math::multiply(&world, &flip),
+                    &gs_scene3d::render::gltf::math::multiply(&world, &flip),
                 );
                 let world = Transform(world.map(|v| v as f32));
                 world.validate()?;
@@ -239,7 +239,7 @@ impl DocumentSource {
                 scene.materials.truncate(checkpoint.2);
                 maps.truncate(checkpoint.3);
                 indices.retain(|_, i| *i < checkpoint.3);
-                failures.push(pm_render::LayerFailure {
+                failures.push(gs_render::LayerFailure {
                     composition: request.composition.clone(),
                     layer: id.into(),
                     message,

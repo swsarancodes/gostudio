@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, catalog, transport::Rpc};
+use gs_mcp::{Automation, McpSession, catalog, transport::Rpc};
 use serde_json::{Value, json};
 use std::{
     io::Write,
@@ -12,7 +12,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-test"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-test"));
         let host = Arc::new(Mutex::new(
             Automation::new(root.clone(), root.join("exports")).unwrap(),
         ));
@@ -59,8 +59,8 @@ fn project_session_includes_hand_editing_guidance() {
         json!({"prompt":"Set up the app","context":"app"}),
     ] {
         let opened = value(fixture.session().call("start_session", args));
-        assert_eq!(opened["instructions"], pm_agents::AGENT_INSTRUCTIONS);
-        assert!(pm_agents::AGENT_INSTRUCTIONS.contains("Leave the project ready for hand editing"));
+        assert_eq!(opened["instructions"], gs_agents::AGENT_INSTRUCTIONS);
+        assert!(gs_agents::AGENT_INSTRUCTIONS.contains("Leave the project ready for hand editing"));
     }
     let start_tool = catalog::spec("start_session").unwrap();
     assert!(
@@ -81,7 +81,7 @@ fn scripted_agent_commits_a_five_second_title_card_ready_for_hand_editing() {
             "jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}
         }))
         .unwrap();
-    assert_eq!(initialized["result"]["serverInfo"]["name"], "powermove");
+    assert_eq!(initialized["result"]["serverInfo"]["name"], "gostudio");
     let mut id = 1;
     let mut tool = |name, arguments| {
         id += 1;
@@ -202,11 +202,11 @@ fn all_schemas_equal_executed_tag_source() {
 /// What tools/list shows an agent: run_script, then `tools` that a script
 /// can't replace, in catalog order.
 fn agent_listing(tools: Vec<Value>) -> Value {
-    let mut listed = vec![pm_mcp::script::spec()];
+    let mut listed = vec![gs_mcp::script::spec()];
     listed.extend(
         tools
             .into_iter()
-            .filter(|t| pm_mcp::script::AGENT_TOOLS.contains(&t["name"].as_str().unwrap_or(""))),
+            .filter(|t| gs_mcp::script::AGENT_TOOLS.contains(&t["name"].as_str().unwrap_or(""))),
     );
     Value::Array(listed)
 }
@@ -244,8 +244,8 @@ fn captured_installed_stdio_pairs_replay_with_owner_3d_contract() {
                 // Live viewer guidance is a pinned delta over the frozen catalog.
                 let viewer = include_bytes!("../fixtures/viewer-handles-native-catalog.json");
                 assert_eq!(
-                    pm_model::hash::sha256_hex(viewer),
-                    "8a91a83136fe5583fdc864670e713f0233d1cf9025cc7a50357c0f58b68d6293"
+                    gs_model::hash::sha256_hex(viewer),
+                    "b4ffd2ac38dd450189d14a9f50c52030de7fa262dd5c92521bdbb5854cffa9d2"
                 );
                 let viewer: Value = serde_json::from_slice(viewer).unwrap();
                 let speed: Value =
@@ -300,7 +300,7 @@ fn captured_installed_stdio_pairs_replay_with_owner_3d_contract() {
             {
                 // Every agent's instructions replace the captured catalog's.
                 let mut expected = pair["response"].clone();
-                expected["result"]["instructions"] = json!(pm_agents::AGENT_INSTRUCTIONS);
+                expected["result"]["instructions"] = json!(gs_agents::AGENT_INSTRUCTIONS);
                 expected
             } else {
                 pair["response"].clone()
@@ -409,13 +409,13 @@ fn guarded_session_commit_squashes_and_undo_works() {
     let mut host = f.host.lock().unwrap();
     assert_eq!(host.store(&id).unwrap().history().len(), 1);
     host.kernel().unwrap().sync_all();
-    let pm_kernel::journal::Recovery::Recovered(recovered) =
+    let gs_kernel::journal::Recovery::Recovered(recovered) =
         host.kernel().unwrap().recover(&id, None, None)
     else {
         panic!("expected recoverable grouped history");
     };
     assert_eq!(recovered.history.len(), 1, "squash must reach the journal");
-    host.undo(&id, pm_kernel::Origin::Agent, 777).unwrap();
+    host.undo(&id, gs_kernel::Origin::Agent, 777).unwrap();
     assert_eq!(host.read_document(&id).unwrap()["layers"], json!([]));
 }
 #[test]
@@ -480,8 +480,8 @@ fn interleaved_edits_refuse_rollback_and_do_not_squash() {
         h.apply_commands(
             &id,
             vec![
-                pm_kernel::CompCommand::Set {
-                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                gs_kernel::CompCommand::Set {
+                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                         name: Some("Foreign work".into()),
                         ..Default::default()
                     }),
@@ -489,7 +489,7 @@ fn interleaved_edits_refuse_rollback_and_do_not_squash() {
                 .into(),
             ],
             "Foreign edit",
-            pm_kernel::Origin::Agent,
+            gs_kernel::Origin::Agent,
             revision,
             778,
         )
@@ -532,7 +532,7 @@ fn batches_are_atomic_and_use_revision_guards() {
             &id,
             vec![],
             "stale",
-            pm_kernel::Origin::Mcp,
+            gs_kernel::Origin::Mcp,
             revision + 1,
             900
         )
@@ -580,7 +580,7 @@ fn selection_errors_never_change_selection() {
     );
 }
 #[test]
-fn create_save_reopen_library_and_pmv() {
+fn create_save_reopen_library_and_gsv() {
     let f = Fixture::new();
     let id = f.create();
     let mut s = f.session();
@@ -590,7 +590,7 @@ fn create_save_reopen_library_and_pmv() {
     let path = PathBuf::from(saved["path"].as_str().unwrap());
     assert!(path.exists());
     assert!(
-        pm_kernel::locks::FileLock::acquire(&pm_kernel::locks::project_lock_path(&path)).is_ok(),
+        gs_kernel::locks::FileLock::acquire(&gs_kernel::locks::project_lock_path(&path)).is_ok(),
         "an independent export must not become the live document's lock"
     );
     value(s.call(
@@ -599,17 +599,17 @@ fn create_save_reopen_library_and_pmv() {
     ));
     let second = value(s.call("save_project", json!({})));
     assert_ne!(second["path"], saved["path"]);
-    let opened = pm_kernel::open_project(&path, pm_kernel::OpenOptions::default()).unwrap();
-    let store = pm_kernel::DocumentStore::open(opened);
+    let opened = gs_kernel::open_project(&path, gs_kernel::OpenOptions::default()).unwrap();
+    let store = gs_kernel::DocumentStore::open(opened);
     assert_eq!(store.layers()[0].id, "L-a");
     assert_eq!(store.layers()[0].name, "Synthetic solid");
     let second = PathBuf::from(second["path"].as_str().unwrap());
-    let opened = pm_kernel::open_project(&second, pm_kernel::OpenOptions::default()).unwrap();
-    let store = pm_kernel::DocumentStore::open(opened);
+    let opened = gs_kernel::open_project(&second, gs_kernel::OpenOptions::default()).unwrap();
+    let store = gs_kernel::DocumentStore::open(opened);
     assert_eq!(store.layers()[0].name, "Second save");
     value(s.call("finish_session", json!({"commit":true})));
     f.host.lock().unwrap().save_library(&id).unwrap();
-    let lib = pm_kernel::LibraryStore::open(&f.root);
+    let lib = gs_kernel::LibraryStore::open(&f.root);
     assert!(lib.load(&id).unwrap().is_some());
 }
 
@@ -639,24 +639,24 @@ fn restore_validates_then_remains_undoable() {
             .last()
             .unwrap()
             .cause,
-        pm_kernel::document::ChangeCause::Restore { .. }
+        gs_kernel::document::ChangeCause::Restore { .. }
     ));
     h.kernel().unwrap().sync_all();
-    let pm_kernel::journal::Recovery::Recovered(recovered) =
+    let gs_kernel::journal::Recovery::Recovered(recovered) =
         h.kernel().unwrap().recover(&id, None, None)
     else {
         panic!("expected recoverable rollback");
     };
     assert_eq!(recovered.history.len(), 2);
     assert!(
-        pm_model::canonical::realize_project(recovered.document.to_value().unwrap())
+        gs_model::canonical::realize_project(recovered.document.to_value().unwrap())
             .get("layers")
             .unwrap()
             .as_array()
             .unwrap()
             .is_empty()
     );
-    h.undo(&id, pm_kernel::Origin::Agent, 901).unwrap();
+    h.undo(&id, gs_kernel::Origin::Agent, 901).unwrap();
     assert_eq!(h.store(&id).unwrap().layers()[0].id, "L-restore");
 }
 
@@ -766,30 +766,30 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
 
 #[test]
 fn actor_save_handoff_keeps_session_generation_and_file_lock() {
-    use pm_kernel::session::{SessionSource, ShellCall, ShellReply};
-    let root = std::env::temp_dir().join(pm_kernel::new_id("pm-mcp-actor-save"));
+    use gs_kernel::session::{SessionSource, ShellCall, ShellReply};
+    let root = std::env::temp_dir().join(gs_kernel::new_id("gs-mcp-actor-save"));
     std::fs::create_dir_all(&root).unwrap();
     // Every copy of the app this user runs shares one lock folder; this
     // test's is its own, so nothing lands in the real one.
-    let config = |name: &str| pm_kernel::KernelConfig {
+    let config = |name: &str| gs_kernel::KernelConfig {
         journal_root: Some(root.join(name).join("journals")),
         lock_root: Some(root.join("locks")),
         ..Default::default()
     };
-    let attach = |kernel: &pm_kernel::KernelHandle, name: &str| {
+    let attach = |kernel: &gs_kernel::KernelHandle, name: &str| {
         block_on(kernel.shell(ShellCall::AttachLibrary {
             profile: root.join(name),
-            format: pm_kernel::persistence::DiskFormat::V1_2,
+            format: gs_kernel::persistence::DiskFormat::V1_2,
             electron_profile: None,
         }))
         .unwrap()
         .unwrap();
     };
-    let actor = pm_kernel::KernelActor::spawn(config("agent"));
+    let actor = gs_kernel::KernelActor::spawn(config("agent"));
     let kernel = actor.handle();
     attach(&kernel, "agent");
     // Another copy of the app (another profile) opening the same file.
-    let other = pm_kernel::KernelActor::spawn(config("other"));
+    let other = gs_kernel::KernelActor::spawn(config("other"));
     attach(&other.handle(), "other");
     let open_elsewhere = |path: &std::path::Path| {
         let ShellReply::Opened {
@@ -811,7 +811,7 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     };
     let source = || {
         SessionSource::New(
-            pm_model::json::parse(
+            gs_model::json::parse(
                 &json!({
                     "id":"P-actor", "compId":"C-actor", "compName":"Main", "comps":{},
                     "name":"Synthetic actor save", "w":200,"h":100,"fps":30,"dur":2,
@@ -831,8 +831,8 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     .unwrap() else {
         panic!("expected open session");
     };
-    let host = pm_mcp::ActorAutomation::new(kernel.clone());
-    let path = root.join("actor.pmv");
+    let host = gs_mcp::ActorAutomation::new(kernel.clone());
+    let path = root.join("actor.gsv");
     assert!(matches!(
         block_on(host.save_as(session.clone(), path.clone())).unwrap(),
         ShellReply::Saved {
@@ -844,7 +844,7 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     // opens it only as a copy, before and after a save in place.
     assert_eq!(
         open_elsewhere(&path),
-        pm_kernel::locks::OpenDecision::AsCopy(pm_kernel::locks::CopyReason::Locked)
+        gs_kernel::locks::OpenDecision::AsCopy(gs_kernel::locks::CopyReason::Locked)
     );
     assert!(matches!(
         block_on(host.save(session.clone())).unwrap(),
@@ -852,7 +852,7 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     ));
     assert_eq!(
         open_elsewhere(&path),
-        pm_kernel::locks::OpenDecision::AsCopy(pm_kernel::locks::CopyReason::Locked)
+        gs_kernel::locks::OpenDecision::AsCopy(gs_kernel::locks::CopyReason::Locked)
     );
     block_on(kernel.shell(ShellCall::Close(session.clone())))
         .unwrap()
@@ -860,7 +860,7 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     // Closed, the lock is released: the other copy may write it.
     assert_eq!(
         open_elsewhere(&path),
-        pm_kernel::locks::OpenDecision::Writable
+        gs_kernel::locks::OpenDecision::Writable
     );
     assert!(
         block_on(host.save(session)).is_err(),
@@ -868,7 +868,7 @@ fn actor_save_handoff_keeps_session_generation_and_file_lock() {
     );
     actor.shutdown();
     other.shutdown();
-    assert!(pm_kernel::open_project(&path, pm_kernel::OpenOptions::default()).is_ok());
+    assert!(gs_kernel::open_project(&path, gs_kernel::OpenOptions::default()).is_ok());
     std::fs::remove_dir_all(root).unwrap();
 }
 #[test]
@@ -900,7 +900,7 @@ fn automation_events_and_unwired_hooks_are_truthful() {
     assert!(event.revision > 0);
     assert!(h.surfaces.is_none());
     assert!(
-        h.capture_frames(&pm_mcp::CaptureRequest {
+        h.capture_frames(&gs_mcp::CaptureRequest {
             project_id: id.clone(),
             revision: h.revision(&id).unwrap(),
             times: vec![0.],
@@ -918,7 +918,7 @@ fn loopback_authentication_catalog_and_descriptor_lifetime() {
         os::unix::fs::PermissionsExt,
     };
     let f = Fixture::new();
-    let mut server = pm_mcp::transport::LoopbackServer::start(&f.root, f.host.clone()).unwrap();
+    let mut server = gs_mcp::transport::LoopbackServer::start(&f.root, f.host.clone()).unwrap();
     let file = server.descriptor_path().to_owned();
     let descriptor: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     assert_eq!(
@@ -969,9 +969,9 @@ fn binary_proxy_edits_and_disconnect_rolls_back() {
     use std::io::{BufRead, BufReader};
     let f = Fixture::new();
     let id = f.create();
-    let mut server = pm_mcp::transport::LoopbackServer::start(&f.root, f.host.clone()).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_powermove-mcp"))
-        .args(["--powermove-mcp", "--profile"])
+    let mut server = gs_mcp::transport::LoopbackServer::start(&f.root, f.host.clone()).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gostudio-mcp"))
+        .args(["--gostudio-mcp", "--profile"])
         .arg(&f.root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1102,7 +1102,7 @@ fn library_navigation_and_trash_restore_are_durable_boundaries() {
     );
     value(s.call("finish_session", json!({"commit":false})));
     assert!(
-        pm_kernel::LibraryStore::open(&f.root)
+        gs_kernel::LibraryStore::open(&f.root)
             .load(&second)
             .unwrap()
             .is_some()
@@ -1138,13 +1138,13 @@ fn legacy_command_result_bodies_match_tag_source() {
 }
 #[test]
 fn registry_definitions_back_effect_and_transition_commands() {
-    use pm_kernel::state::{Registration, StateOp, StateSnapshot, StateTransaction};
-    let owner = pm_kernel::Writer {
+    use gs_kernel::state::{Registration, StateOp, StateSnapshot, StateTransaction};
+    let owner = gs_kernel::Writer {
         realm: 101,
         generation: 1,
     };
     let def = |id: &str| {
-        Registration{project:None,token:format!("token-{id}"),owner,id:id.into(),definition:pm_model::json::parse(&json!({"id":id,"version":1,"label":"Synthetic definition","params":[{"k":"amount","type":"number","def":0.5}]}).to_string()).unwrap()}
+        Registration{project:None,token:format!("token-{id}"),owner,id:id.into(),definition:gs_model::json::parse(&json!({"id":id,"version":1,"label":"Synthetic definition","params":[{"k":"amount","type":"number","def":0.5}]}).to_string()).unwrap()}
     };
     let (state, _) = StateSnapshot::default()
         .stage(StateTransaction {
@@ -1167,7 +1167,7 @@ fn registry_definitions_back_effect_and_transition_commands() {
     start(&mut s);
     add(&mut s, "L-a");
     let p = f.host.lock().unwrap().read_document(&id).unwrap();
-    let batch=pm_mcp::commands::plan_with_definitions(&p,&[],&[
+    let batch=gs_mcp::commands::plan_with_definitions(&p,&[],&[
         json!({"type":"add_effect","target":"L-a","effect":"synthetic-fx"}),
         json!({"type":"set_transition","layer":"L-a","edge":"in","transition":{"type":"synthetic-transition","dur":0.5}})
     ],0.,Some(&state)).unwrap();
@@ -1182,7 +1182,7 @@ fn registry_definitions_back_effect_and_transition_commands() {
         &id,
         batch.commands,
         "Synthetic definitions",
-        pm_kernel::Origin::Agent,
+        gs_kernel::Origin::Agent,
         revision,
         904,
     )
@@ -1197,7 +1197,7 @@ fn registry_definitions_back_effect_and_transition_commands() {
 /// agent adds a crossfade with no extension installed.
 #[test]
 fn built_in_transitions_apply_without_an_extension() {
-    let state = pm_kernel::state::StateSnapshot::seeded();
+    let state = gs_kernel::state::StateSnapshot::seeded();
     for id in ["crossfade", "wipe", "slide", "zoom"] {
         assert!(state.provider("transitions", id).is_some(), "{id}");
     }
@@ -1207,7 +1207,7 @@ fn built_in_transitions_apply_without_an_extension() {
     start(&mut s);
     add(&mut s, "L-a");
     let p = f.host.lock().unwrap().read_document(&id).unwrap();
-    let batch = pm_mcp::commands::plan_with_definitions(
+    let batch = gs_mcp::commands::plan_with_definitions(
         &p,
         &[],
         &[json!({"type":"set_transition","layer":"L-a","edge":"in",
@@ -1222,7 +1222,7 @@ fn built_in_transitions_apply_without_an_extension() {
         &id,
         batch.commands,
         "Crossfade",
-        pm_kernel::Origin::Agent,
+        gs_kernel::Origin::Agent,
         revision,
         905,
     )
@@ -1256,14 +1256,14 @@ fn transform_layers_runs_over_the_batch_selection() {
         {"path":"properties.opacity","value":{"op":"multiply","args":[{"ref":"current"},0.5]}}
     ]}});
     let batch =
-        pm_mcp::commands::plan(&project, &["b".to_owned()], std::slice::from_ref(&edit), 0.)
+        gs_mcp::commands::plan(&project, &["b".to_owned()], std::slice::from_ref(&edit), 0.)
             .unwrap();
     assert_eq!(batch.commands.len(), 1);
-    let mut store = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let mut store = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     );
     store
-        .transact("Transform", pm_kernel::Origin::Agent, &batch.commands)
+        .transact("Transform", gs_kernel::Origin::Agent, &batch.commands)
         .unwrap();
     let after = store.root().unwrap().to_value();
     let layers = after
@@ -1274,7 +1274,7 @@ fn transform_layers_runs_over_the_batch_selection() {
         .unwrap()
         .as_array()
         .unwrap();
-    let opacity = |l: &pm_model::Value| {
+    let opacity = |l: &gs_model::Value| {
         let v = l
             .get("p")
             .unwrap()
@@ -1286,7 +1286,7 @@ fn transform_layers_runs_over_the_batch_selection() {
     };
     assert_eq!(opacity(&layers[0]), 100., "not selected");
     assert_eq!(opacity(&layers[1]), 50.);
-    assert!(pm_mcp::commands::plan(&project, &[], &[edit], 0.).is_err());
+    assert!(gs_mcp::commands::plan(&project, &[], &[edit], 0.).is_err());
 }
 
 #[test]
@@ -1477,7 +1477,7 @@ fn paired_cut_transition_add_and_remove_uses_v1_edge_objects() {
             {"type":"add_layer","id":"cut-b","layerType":"solid","from":2,"duration":2}
         ]}),
     ));
-    let state = pm_kernel::state::StateSnapshot::seeded();
+    let state = gs_kernel::state::StateSnapshot::seeded();
     for (index, transition) in [
         json!({"type":"crossfade","dur":0.5}),
         Value::Null,
@@ -1490,7 +1490,7 @@ fn paired_cut_transition_add_and_remove_uses_v1_edge_objects() {
         let project = host.read_document(&id).unwrap();
         let raw = json!({"type":"set_transition","layer":"cut-a","edge":"out","pairedWith":"cut-b","offset":-0.2,"transition":transition});
         catalog::validate("apply_commands", &json!({"commands":[raw.clone()]})).unwrap();
-        let cleaned = pm_mcp::commands::clean_commands(&[raw]).unwrap();
+        let cleaned = gs_mcp::commands::clean_commands(&[raw]).unwrap();
         assert_eq!(
             cleaned[0]["pairedWith"], "cut-b",
             "MCP must not silently turn a pair into a standalone fade"
@@ -1504,14 +1504,14 @@ fn paired_cut_transition_add_and_remove_uses_v1_edge_objects() {
                 .any(|field| field == "pairedWith")
         );
         let batch =
-            pm_mcp::commands::plan_with_definitions(&project, &[], &cleaned, 0., Some(&state))
+            gs_mcp::commands::plan_with_definitions(&project, &[], &cleaned, 0., Some(&state))
                 .unwrap();
         let revision = host.revision(&id).unwrap();
         host.apply_commands(
             &id,
             batch.commands,
             "Transition",
-            pm_kernel::Origin::Mcp,
+            gs_kernel::Origin::Mcp,
             revision,
             986 + index as u32,
         )
@@ -1537,9 +1537,9 @@ fn paired_cut_transition_add_and_remove_uses_v1_edge_objects() {
             host.apply_commands(
                 &id,
                 vec![
-                    pm_kernel::LayerCommand::Set {
+                    gs_kernel::LayerCommand::Set {
                         layer_id: "cut-a".into(),
-                        patch: pm_kernel::commands::layers::LayerPatch {
+                        patch: gs_kernel::commands::layers::LayerPatch {
                             from: Some(0.5),
                             ..Default::default()
                         },
@@ -1547,7 +1547,7 @@ fn paired_cut_transition_add_and_remove_uses_v1_edge_objects() {
                     .into(),
                 ],
                 "Move Clip",
-                pm_kernel::Origin::Mcp,
+                gs_kernel::Origin::Mcp,
                 revision,
                 990,
             )
@@ -1611,7 +1611,7 @@ fn fork_tool_description_explains_the_next_step() {
 
 /// An agent grades through MCP the way the Color panel does: Color Wheels,
 /// Curves and the other grading effects add by id. An id that names no
-/// effect (an Aero turn tried "curves" and "colorCorrection") is refused as
+/// effect (an goStudio Agent turn tried "curves" and "colorCorrection") is refused as
 /// invalid, never "not available in this build", with the closest ids and
 /// every id it may use.
 #[test]
@@ -1670,7 +1670,7 @@ fn colour_effects_add_by_id_and_a_wrong_id_names_the_right_ones() {
         assert!(message.contains("colorWheels (Color Wheels)"), "{message}");
         assert!(message.contains("colorCurves (Color Curves)"), "{message}");
     }
-    // The list get_workspace_state and Aero's project effects give (the
+    // The list get_workspace_state and goStudio Agent's project effects give (the
     // shell half of get_workspace_state isn't in a headless host).
     let effects = f.host.lock().unwrap().effects(Some(&id));
     let listed = effects

@@ -1,4 +1,4 @@
-# pm-runtime-v8 — P2 package 8, waves 1–2
+# gs-runtime-v8 — P2 package 8, waves 1–2
 
 Headless runtime infrastructure in `apps/native/crates/runtime-v8`, pinned to
 rusty_v8 **152.2.0** (V8 **15.2.124.1-rusty**). No Node, Chromium, UI, kernel or
@@ -18,7 +18,7 @@ explicit native-port option, never an inferred independent legacy cluster. A
 compat provider replacement routes the whole editor closure to one trusted Compat
 isolate. Each v4 extension key has its own isolate. The compiler kind restores the pinned Svelte compiler snapshot. Direct
 `RuntimePool::realm(Store(..))` is rejected: Store clusters use `StorePool` and
-the separate `pm-store-helper` executable.
+the separate `gs-store-helper` executable.
 
 `Realm::{eval,reload,invoke_retained,pin}` return `Ticket<T>` immediately. Tickets
 implement Future and `try_take`; there is no blocking wait or join API. Sources
@@ -139,7 +139,7 @@ modules first use native OXC **0.152.0**, pinned for Rust 1.96.1, targeting ES20
 OXC 0.156.0 requires Rust 1.97 and was therefore not selected for this crate.
 
 The source path follows `v1.2.0:apps/desktop/src/main/extensions/compiler.ts`:
-client output, runes enabled, external component CSS and a `powermove:styles`
+client output, runes enabled, external component CSS and a `gostudio:styles`
 `add` acquisition import. Module output stays ESM. Source maps/warnings are kept;
 Svelte errors preserve name, code, filename, positions and frame. Neither compiler
 path executes the authored source. The bounded derived-output cache keys exact
@@ -262,7 +262,7 @@ which compiles the **same production sources**, binary and integration tests:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
+cd /workspace/gostudio
 cargo test --locked --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml
 cargo test --locked --release --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml -- --nocapture
 cargo clippy --locked --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml --all-targets --no-deps -- -D warnings
@@ -281,7 +281,7 @@ idle pin retirement and control-global-independent cleanup. All inputs are
 synthetic; no private profile, project or secret is used.
 
 The required workspace command `cd apps/native && cargo test --locked -p
-pm-runtime-v8` was attempted. Cargo refuses to update the **shared native
+gs-runtime-v8` was attempted. Cargo refuses to update the **shared native
 Cargo.lock** under `--locked`; that file is outside this lane's ownership.
 The integration lane must regenerate it for the runtime/OXC dependencies. libc
 is pinned to **0.2.186**, matching the existing S1 workspace consumer. The
@@ -337,24 +337,24 @@ Test lane: `feat/na-macverify`, based on native-engine commit
 `ff42d751fbf6a9266cd2ba1a8e25345b60baa5d7`.
 ARM64, macOS 27.2 (26B5086k), debug/test configuration.
 No V8 source build, release signing, notarization or publication was performed.
-All inputs were synthetic; logs remain under `/tmp/pm-macverify/`.
+All inputs were synthetic; logs remain under `/tmp/gs-macverify/`.
 
-The local S1 artifact at `/private/tmp/pm-s1-v8-artifact-final` passed all five
+The local S1 artifact at `/private/tmp/gs-s1-v8-artifact-final` passed all five
 `SHA256SUMS` checks. Its archive and binding match the pinned hashes in
 s1-v8.md; both overrides below were set and `V8_FROM_SOURCE` was unset.
-Every build/test used the shared build lock and `~/Developer/pm-target`.
+Every build/test used the shared build lock and `~/Developer/gs-target`.
 Disk checks stayed above the required 8 GiB.
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
-export RUSTY_V8_ARCHIVE=/private/tmp/pm-s1-v8-artifact-final/librusty_v8.a
-export RUSTY_V8_SRC_BINDING_PATH=/private/tmp/pm-s1-v8-artifact-final/src_binding.rs
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
+export RUSTY_V8_ARCHIVE=/private/tmp/gs-s1-v8-artifact-final/librusty_v8.a
+export RUSTY_V8_SRC_BINDING_PATH=/private/tmp/gs-s1-v8-artifact-final/src_binding.rs
 unset V8_FROM_SOURCE
-flock /tmp/pm-build.lock cargo +1.96.1 build --locked \
+flock /tmp/gs-build.lock cargo +1.96.1 build --locked \
   --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml \
   --features macos-sandbox
-flock /tmp/pm-build.lock cargo +1.96.1 test --locked \
+flock /tmp/gs-build.lock cargo +1.96.1 test --locked \
   --manifest-path apps/native/crates/runtime-v8/isolated/Cargo.toml \
   --features macos-sandbox -- --nocapture
 ```
@@ -366,7 +366,7 @@ flock /tmp/pm-build.lock cargo +1.96.1 test --locked \
 | Production Store helper IPC | PASS: cluster reuse/separation, inherited pipes, engine/fetch/abort forwarding, idle timer effects, bounded admission, stop/spawn failure, cleanup and storage restart tests. Helper reports `platform=macos`, `seatbelt=true`. |
 | Fatal helper OOM | PASS: fatal V8 diagnostic and expected abort/trap required by the test; trusted parent and sibling helper retained their values. |
 | Compiler/lifecycle coverage | PASS: compiler snapshot/TypeScript/CSS/cache/error paths, activation/reload, retained generations, quotas and watchdog tests in the 55-unit suite. |
-| JS compat bundle inside pm-runtime-v8 | NOT RUN. [compat-realm.md](compat-realm.md) provides the JS embedding contract, but no executable pm-runtime-v8 runner or Rust kernel adapter for `apps/native/js/compat`; that adapter is explicitly listed as integration work. The runtime's synthetic `RealmKind::Compat` routing tests pass, which does not establish execution of the actual compat bundle/corpus. |
+| JS compat bundle inside gs-runtime-v8 | NOT RUN. [compat-realm.md](compat-realm.md) provides the JS embedding contract, but no executable gs-runtime-v8 runner or Rust kernel adapter for `apps/native/js/compat`; that adapter is explicitly listed as integration work. The runtime's synthetic `RealmKind::Compat` routing tests pass, which does not establish execution of the actual compat bundle/corpus. |
 
 The pinned test log reports Store snapshot **402,464 bytes**, used V8 heap
 **156,080 bytes**, physical V8 heap **786,432 bytes**, external **34 bytes**,
@@ -384,7 +384,7 @@ only.
 
 ### Later P2 bundle integration — 2026-11-01
 
-`pm-compat-runner` now executes the actual compat bundle and remote-DOM event
+`gs-compat-runner` now executes the actual compat bundle and remote-DOM event
 closures in this runtime, with eight native tests. The extension inventory and
 remaining kernel/WebKit/Store capture gates are recorded in
 extcheck-p2.md. This supersedes only the missing executable
@@ -424,7 +424,7 @@ capacity categories; N8 all sampling/callbacks/disposal remain on V8 owners.
 No user files, extension sources, registrations or existing consumers are pruned.
 
 Linux: `cargo test --locked --manifest-path apps/native/Cargo.toml
--p pm-runtime-v8` passes **69 tests** (61 unit, eight helper integration; no
+-p gs-runtime-v8` passes **69 tests** (61 unit, eight helper integration; no
 ignored tests). All-target package Clippy with `--no-deps -- -D warnings` and
 rustfmt pass. The existing native/isolated lockfiles suffice; no dependency or
 workspace membership changes are needed.

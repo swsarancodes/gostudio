@@ -1,11 +1,11 @@
-import type { ChannelValue, EditCommand, Layer, PowermoveAPI } from 'powermove';
+import type { ChannelValue, EditCommand, Layer, GoStudioAPI } from 'gostudio';
 import { inspectorTargets } from './multi-edit';
 import type { InspectorAPI } from './multi-edit';
 
 type SelectionAnimationAPI = InspectorAPI & {
-  anim: InspectorAPI['anim'] & Pick<PowermoveAPI['anim'], 'hasKeyAt' | 'removeKey' | 'setKeyOn'>;
-  history: Pick<PowermoveAPI['history'], 'do'>;
-  project: Pick<PowermoveAPI['project'], 'get'>;
+  anim: InspectorAPI['anim'] & Pick<GoStudioAPI['anim'], 'hasKeyAt' | 'removeKey' | 'setKeyOn'>;
+  history: Pick<GoStudioAPI['history'], 'do'>;
+  project: Pick<GoStudioAPI['project'], 'get'>;
 };
 
 export function selectionChannels(api: InspectorAPI, layer: Layer, paths: string[]) {

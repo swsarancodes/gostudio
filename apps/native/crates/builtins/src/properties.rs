@@ -1,8 +1,8 @@
 //! Properties presentation using model-issued, selection-fenced leases.
-use pm_kernel::commands::timing::{RetimeMode, TimingCommand};
-use pm_kernel::{Caller, Request};
-use pm_model::{Node, NodeKind};
-use pm_panel_inspector::{
+use gs_kernel::commands::timing::{RetimeMode, TimingCommand};
+use gs_kernel::{Caller, Request};
+use gs_model::{Node, NodeKind};
+use gs_panel_inspector::{
     Binding, FieldType, Inspector, PropertyId,
     v4_properties::{V4Action, V4Adapter, V4Plan},
 };
@@ -17,9 +17,9 @@ pub struct Properties {
     handles: BTreeMap<String, String>,
     /// What each font family offers for variation, read once (CoreText
     /// enumerates every installed face); Refresh Fonts forgets it.
-    fonts: BTreeMap<String, pm_panel_inspector::content::FontFacts>,
+    fonts: BTreeMap<String, gs_panel_inspector::content::FontFacts>,
     /// The axes the Type Settings rows were built from, by row id.
-    axes: BTreeMap<String, pm_panel_inspector::content::FontAxis>,
+    axes: BTreeMap<String, gs_panel_inspector::content::FontAxis>,
     collapsed: BTreeMap<String, bool>,
     selection: Vec<String>,
     document: Option<u64>,
@@ -51,7 +51,7 @@ pub struct Properties {
     /// per asset into `slots`).
     pub originals: BTreeMap<String, std::path::PathBuf>,
     slots: BTreeMap<String, Vec<Value>>,
-    model_parts: BTreeMap<String, Vec<pm_scene3d::geometry::ModelPart>>,
+    model_parts: BTreeMap<String, Vec<gs_scene3d::geometry::ModelPart>>,
     part_names: BTreeMap<String, String>,
     /// The model part a viewer double-click requested, tracked by request
     /// number so each request expands its section once.
@@ -63,7 +63,7 @@ pub struct Properties {
     /// used to label effect controls added to Text Animators.
     pub effect_params: std::collections::HashMap<
         (String, String),
-        pm_panel_inspector::v4_effects::ParameterPresentation,
+        gs_panel_inspector::v4_effects::ParameterPresentation,
     >,
 }
 /// A transition the registry offers: its id, name, definition and each
@@ -72,7 +72,7 @@ pub struct Properties {
 pub struct RegisteredTransition {
     pub id: String,
     pub label: String,
-    pub definition: pm_kernel::commands::effects::TransitionDefinition,
+    pub definition: gs_kernel::commands::effects::TransitionDefinition,
     pub labels: BTreeMap<String, String>,
 }
 const PART_TRANSFORMS: &[(&str, &str, &[&str], &str, f64)] = &[
@@ -131,16 +131,16 @@ fn part_material_default(
 }
 
 /// The two transition fields and their slot names.
-const TRANSITION_EDGES: [(&str, &str, pm_kernel::commands::effects::Edge); 2] = [
+const TRANSITION_EDGES: [(&str, &str, gs_kernel::commands::effects::Edge); 2] = [
     (
         "transitionIn",
         "in",
-        pm_kernel::commands::effects::Edge::In,
+        gs_kernel::commands::effects::Edge::In,
     ),
     (
         "transitionOut",
         "out",
-        pm_kernel::commands::effects::Edge::Out,
+        gs_kernel::commands::effects::Edge::Out,
     ),
 ];
 /// What Add Expression… starts from, as the shipped editor did.
@@ -181,7 +181,7 @@ fn studio_record(layer: &Node) -> Value {
         if matches!(
             definition,
             Some(
-                pm_scene3d::schema::OBJECT | pm_scene3d::schema::LIGHT | pm_scene3d::schema::CAMERA
+                gs_scene3d::schema::OBJECT | gs_scene3d::schema::LIGHT | gs_scene3d::schema::CAMERA
             )
         ) {
             data.insert("data".into(), member(content, "data"));
@@ -227,7 +227,7 @@ impl Properties {
             }
         };
         let error = runtime_error
-            .or_else(|| pm_kernel::commands::properties::expression_diagnostic(&source));
+            .or_else(|| gs_kernel::commands::properties::expression_diagnostic(&source));
         Ok(Some(
             json!({"binding":{"handle":handle,"channels":[key]},"source":source,"error":error}),
         ))
@@ -301,13 +301,13 @@ impl Properties {
             .and_then(|id| model.layer_node(id).ok())
             .map(studio_record);
         let studio = record.as_ref().and_then(|r| {
-            if let Some((role, _)) = pm_panel_studio3d::properties::fields(r) {
+            if let Some((role, _)) = gs_panel_studio3d::properties::fields(r) {
                 let data = &r["d"]["data"];
-                let env = pm_panel_studio3d::properties::environment(data);
+                let env = gs_panel_studio3d::properties::environment(data);
                 return Some((role, env, studio_label(role, env, data)));
             }
             if r["type"] == "null" && r["threeD"] == true && r["d"]["studio3d"] == true {
-                return Some((pm_panel_studio3d::properties::Role::Object, None, "3D Null"));
+                return Some((gs_panel_studio3d::properties::Role::Object, None, "3D Null"));
             }
             None
         });
@@ -319,7 +319,7 @@ impl Properties {
             // The inspector uses the Camera label to format camera headings.
             let named = target["first"]["name"].as_str().unwrap_or("") == *label;
             target["first"]["typeLabel"] = json!(
-                if named && *role != pm_panel_studio3d::properties::Role::Camera {
+                if named && *role != gs_panel_studio3d::properties::Role::Camera {
                     "3D Layer"
                 } else {
                     label
@@ -458,7 +458,7 @@ impl Properties {
                 };
                 let state = match model.binding_state(&field.binding, time) {
                     Ok(state) => state,
-                    Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                    Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                     Err(error) => return Err(error.to_string()),
                 };
                 let lease = self.lease(model, id, field.binding.clone())?;
@@ -636,7 +636,7 @@ impl Properties {
             if model.selected_layers().len() == 1
                 && let Some(record) = record.as_ref()
             {
-                if let Some((role, fields)) = pm_panel_studio3d::properties::fields(record) {
+                if let Some((role, fields)) = gs_panel_studio3d::properties::fields(record) {
                     sections.extend(self.part_sections(model, &layer, record, time)?);
                     sections
                         .extend(self.scene_sections(model, &layer, record, role, fields, time)?);
@@ -649,7 +649,7 @@ impl Properties {
                     let rows = self.transform_3d(model, &layer, *role, time)?;
                     if !rows.is_empty() {
                         let transform = json!({"id":"transform","title":"Transform","collapsed":self.collapsed.get("transform").copied().unwrap_or(false),"rows":rows});
-                        if *role == pm_panel_studio3d::properties::Role::Camera {
+                        if *role == gs_panel_studio3d::properties::Role::Camera {
                             sections.insert(0, transform);
                         } else {
                             sections.push(transform);
@@ -731,7 +731,7 @@ impl Properties {
                         let binding = Binding::Property(PropertyId::new(&layer, *path));
                         let state = match model.binding_state(&binding, time) {
                             Ok(state) => state,
-                            Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                            Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                             Err(error) => return Err(error.to_string()),
                         };
                         let value = state
@@ -890,7 +890,7 @@ impl Properties {
                 // Gather effects on this layer and their animatable controls.
                 let layer_fx = layer_record
                     .get("fx")
-                    .and_then(pm_model::Value::as_array)
+                    .and_then(gs_model::Value::as_array)
                     .cloned()
                     .unwrap_or_default();
                 let mut name_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -914,12 +914,12 @@ impl Properties {
                 let mut fx_groups: Vec<(String, Vec<FxControlMeta>)> = Vec::new();
                 let mut fx_lookup: BTreeMap<(String, String), FxControlMeta> = BTreeMap::new();
                 for fx in &layer_fx {
-                    let Some(fx_id) = fx.get("id").and_then(pm_model::Value::as_str) else {
+                    let Some(fx_id) = fx.get("id").and_then(gs_model::Value::as_str) else {
                         continue;
                     };
                     let fx_type = fx
                         .get("type")
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .unwrap_or("");
                     let base_name = model.effect_display_name(fx);
                     let display_name = if name_counts.get(&base_name).copied().unwrap_or(0) > 1 {
@@ -929,27 +929,27 @@ impl Properties {
                     } else {
                         base_name
                     };
-                    let params: Vec<pm_panel_inspector::ParamDefinition> =
+                    let params: Vec<gs_panel_inspector::ParamDefinition> =
                         match model.effect_parameters(&layer, fx_id) {
                             Ok(list) => list.into_iter().map(|(_, p)| p).collect(),
-                            Err(pm_panel_inspector::InspectorError::MissingDefinition(_)) => fx
+                            Err(gs_panel_inspector::InspectorError::MissingDefinition(_)) => fx
                                 .get("p")
-                                .and_then(pm_model::Value::as_object)
+                                .and_then(gs_model::Value::as_object)
                                 .map(|m| {
                                     m.iter()
                                         .filter_map(|(k, v)| {
                                             let inner = v.get("v").unwrap_or(v);
                                             let kind = match inner {
-                                                pm_model::Value::Number(_) => "number",
-                                                pm_model::Value::Bool(_) => "toggle",
-                                                pm_model::Value::String(s)
+                                                gs_model::Value::Number(_) => "number",
+                                                gs_model::Value::Bool(_) => "toggle",
+                                                gs_model::Value::String(s)
                                                     if s.as_bytes().starts_with(b"#") =>
                                                 {
                                                     "color"
                                                 }
                                                 _ => return None,
                                             };
-                                            Some(pm_panel_inspector::ParamDefinition {
+                                            Some(gs_panel_inspector::ParamDefinition {
                                                 key: k.to_string_lossy(),
                                                 kind: kind.into(),
                                                 default: inner.clone(),
@@ -985,7 +985,7 @@ impl Properties {
                             .as_ref()
                             .map(|p| p.label.clone())
                             .filter(|s| !s.is_empty())
-                            .unwrap_or_else(|| pm_surface::humanize(&param.key));
+                            .unwrap_or_else(|| gs_surface::humanize(&param.key));
                         let unit = pres
                             .as_ref()
                             .and_then(|p| p.unit.clone())
@@ -1163,7 +1163,7 @@ impl Properties {
                         rows.push(row);
                     }
                     // Built-in animated text properties (removable).
-                    for spec in pm_panel_inspector::text_animators::ANIMATOR_PROPERTIES {
+                    for spec in gs_panel_inspector::text_animators::ANIMATOR_PROPERTIES {
                         let key = spec.key;
                         if animator["p"].get(key).is_none() {
                             continue;
@@ -1183,12 +1183,12 @@ impl Properties {
                         };
                         let wire_val = super::data::wire(&state.value);
                         let control = match spec.kind {
-                            pm_panel_inspector::text_animators::AnimatorPropertyKind::Color => {
+                            gs_panel_inspector::text_animators::AnimatorPropertyKind::Color => {
                                 let hex =
                                     self.lease(model, &format!("{path}#hex"), binding.clone())?;
                                 json!({"kind":"colour","binding":lease,"value":wire_val,"hexBinding":hex,"hex":wire_val})
                             }
-                            pm_panel_inspector::text_animators::AnimatorPropertyKind::Number(_) => {
+                            gs_panel_inspector::text_animators::AnimatorPropertyKind::Number(_) => {
                                 let mut axis = json!({"binding":lease,"value":wire_val,"unit":spec.unit,"step":spec.step,"precision":2});
                                 if let Some(min) = spec.min {
                                     axis["min"] = json!(min);
@@ -1214,8 +1214,8 @@ impl Properties {
                     // Additional dynamic channels on `animator.p`: variable font axes & effect controls.
                     if let Some(p_map) = animator["p"].as_object() {
                         for key in p_map.keys() {
-                            if pm_panel_inspector::text_animators::is_selector_channel(key)
-                                || pm_panel_inspector::text_animators::animator_property_spec(key)
+                            if gs_panel_inspector::text_animators::is_selector_channel(key)
+                                || gs_panel_inspector::text_animators::animator_property_spec(key)
                                     .is_some()
                             {
                                 continue;
@@ -1255,7 +1255,7 @@ impl Properties {
                                 }
                                 rows.push(row);
                             } else if let Some((fx_id, param_key)) =
-                                pm_eval::text_anim::parse_effect_channel(key)
+                                gs_eval::text_anim::parse_effect_channel(key)
                             {
                                 let path = format!("ta.{id}.{key}");
                                 let binding = Binding::Property(PropertyId::new(&layer, &path));
@@ -1276,7 +1276,7 @@ impl Properties {
                                     Some(m) => format!("{} · {}", m.fx_name, m.param_label),
                                     None => format!(
                                         "{fx_id} · {}",
-                                        pm_surface::humanize(param_key)
+                                        gs_surface::humanize(param_key)
                                     ),
                                 };
                                 let kind = meta.map(|m| m.kind.as_str()).unwrap_or_else(|| {
@@ -1334,7 +1334,7 @@ impl Properties {
 
                     // Build the Add menu (properties, font axes, and effect controls).
                     let mut add_items = vec![json!({"label":"Properties","header":true})];
-                    for spec in pm_panel_inspector::text_animators::ANIMATOR_PROPERTIES {
+                    for spec in gs_panel_inspector::text_animators::ANIMATOR_PROPERTIES {
                         let present = animator["p"].get(spec.key).is_some();
                         add_items.push(json!({
                             "id": format!("prop:{}", spec.key),
@@ -1387,7 +1387,7 @@ impl Properties {
                     }
                     animators.push(json!({"id":id,"name":animator["name"],"rows":rows,"addItems":add_items}));
                 }
-                let presets = pm_panel_inspector::text_animators::preset_menu()
+                let presets = gs_panel_inspector::text_animators::preset_menu()
                     .into_iter()
                     .map(|(id, label)| json!({"id":id,"label":label,"disabled":id.is_none()}))
                     .collect::<Vec<_>>();
@@ -1490,10 +1490,10 @@ impl Properties {
         &mut self,
         model: &mut Inspector,
         layer: &str,
-        role: pm_panel_studio3d::properties::Role,
+        role: gs_panel_studio3d::properties::Role,
         time: f64,
     ) -> Result<Vec<Value>, String> {
-        use pm_panel_studio3d::properties::Role;
+        use gs_panel_studio3d::properties::Role;
         let mut rows = vec![];
         let camera = if role == Role::Camera {
             Some(studio_record(
@@ -1555,7 +1555,7 @@ impl Properties {
                 let binding = Binding::Property(PropertyId::new(layer, path));
                 let state = match model.binding_state(&binding, time) {
                     Ok(state) => state,
-                    Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                    Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                     Err(error) => return Err(error.to_string()),
                 };
                 let Some(value) = state.value.as_f64() else {
@@ -1629,18 +1629,18 @@ impl Properties {
     }
     /// The composition's sky control when it contains a Studio scene.
     fn scene_section(&mut self, model: &mut Inspector) -> Result<Option<Value>, String> {
-        use pm_panel_studio3d::properties::SKIES;
+        use gs_panel_studio3d::properties::SKIES;
         let snapshot = &model.published().snapshot;
         let Some(comp) = snapshot
             .root()
-            .and_then(|root| pm_kernel::model::comp_node(root, snapshot.open_comp().as_deref()))
+            .and_then(|root| gs_kernel::model::comp_node(root, snapshot.open_comp().as_deref()))
         else {
             return Ok(None);
         };
         let mut has_studio = false;
         let mut world = None;
-        for layer in pm_kernel::model::layers_of(comp) {
-            has_studio |= pm_eval::address::layer3d_role(layer).is_some();
+        for layer in gs_kernel::model::layers_of(comp) {
+            has_studio |= gs_eval::address::layer3d_role(layer).is_some();
             if world.is_none() {
                 world = layer
                     .get("d")
@@ -1769,21 +1769,21 @@ impl Properties {
             let parts = self.originals.get(asset).and_then(|path| {
                 let name = path.file_name()?.to_str()?;
                 let bytes = std::fs::read(path).ok()?;
-                let source = pm_scene3d::import::load(name, &bytes).ok()?;
-                Some(pm_scene3d::geometry::model_parts(&source))
+                let source = gs_scene3d::import::load(name, &bytes).ok()?;
+                Some(gs_scene3d::geometry::model_parts(&source))
             });
             if let Some(parts) = parts {
                 self.model_parts.insert(asset.to_owned(), parts);
             }
         }
-        let active = pm_panel_studio3d::properties::active_part(&model.published().selection)
+        let active = gs_panel_studio3d::properties::active_part(&model.published().selection)
             .and_then(|(selected, key)| (selected == layer).then(|| key.to_owned()));
         let mut parts = self.model_parts.get(asset).cloned().unwrap_or_default();
         if let Some(saved) = object["parts"].as_object() {
             for (key, part) in saved {
                 if !parts.iter().any(|entry| &entry.key == key) {
                     let raw = part["name"].as_str().unwrap_or("Part").to_owned();
-                    parts.push(pm_scene3d::geometry::ModelPart {
+                    parts.push(gs_scene3d::geometry::ModelPart {
                         key: key.clone(),
                         name: raw.clone(),
                         raw_name: raw,
@@ -1804,7 +1804,7 @@ impl Properties {
             .and_then(|key| parts.iter().find(|part| part.key == key));
         let saved = &object["parts"];
         let defaults =
-            pm_scene3d::schema::properties("part", None).map_err(|error| error.to_string())?;
+            gs_scene3d::schema::properties("part", None).map_err(|error| error.to_string())?;
         self.part_names.extend(
             parts
                 .iter()
@@ -1840,7 +1840,7 @@ impl Properties {
                     "v":part.key, "label":part.name, "parent":part.parent, "depth":part.depth,
                     "children":children.get(part.key.as_str()).copied().unwrap_or(0),
                     "visible":visibility.or_else(|| channel["v"].as_bool()).unwrap_or(true),
-                    "edited":pm_scene3d::part_material::edited(&saved[&part.key], &defaults),
+                    "edited":gs_scene3d::part_material::edited(&saved[&part.key], &defaults),
                 })
             })
             .collect();
@@ -1860,7 +1860,7 @@ impl Properties {
             "id":"3d.part", "title":"Parts", "collapsed":self.collapsed.get("3d.part").copied().unwrap_or(false),
             "parts":{
                 "layer":layer, "active":selected.map(|p| &p.key), "activeName":selected.map(|p| &p.name),
-                "activeEdited":selected.is_some_and(|p| pm_scene3d::part_material::edited(&saved[&p.key], &defaults)),
+                "activeEdited":selected.is_some_and(|p| gs_scene3d::part_material::edited(&saved[&p.key], &defaults)),
                 "items":items,
             },
             "rows":rows,
@@ -1882,7 +1882,7 @@ impl Properties {
                     ))
                 })
                 .map(|(name, bytes)| {
-                    pm_scene3d::import::material_slot_values_from_file(&name, &bytes)
+                    gs_scene3d::import::material_slot_values_from_file(&name, &bytes)
                 })
                 .unwrap_or_default();
             if self.originals.contains_key(asset) {
@@ -1891,7 +1891,7 @@ impl Properties {
         }
         let slots = self.slots.get(asset).cloned().unwrap_or_default();
         let locked = !model.editable(layer);
-        let live = pm_panel_studio3d::extrude::sources(model.published(), layer)
+        let live = gs_panel_studio3d::extrude::sources(model.published(), layer)
             .map_err(|e| e.to_string())?;
         for slot in slots
             .into_iter()
@@ -1952,7 +1952,7 @@ impl Properties {
             // AE 27: a layer, group or composition as the part's material.
             let mut options = vec![json!({"v":null,"label":"None"})];
             options.extend(live.iter().cloned());
-            let value = pm_panel_studio3d::extrude::source_value(
+            let value = gs_panel_studio3d::extrude::source_value(
                 &object["sourceMaterials"][index.to_string()]["color"],
             );
             let id = format!("3d.part.{index}.map.color");
@@ -1977,7 +1977,7 @@ impl Properties {
         record: &Value,
         time: f64,
     ) -> Result<Vec<Value>, String> {
-        use pm_panel_studio3d::extrude;
+        use gs_panel_studio3d::extrude;
         let locked = !model.editable(layer);
         let on = extrude::enabled(record);
         let Some(data) = extrude::data(record) else {
@@ -1995,7 +1995,7 @@ impl Properties {
             let binding = Binding::Property(PropertyId::new(layer, path));
             let state = match model.binding_state(&binding, time) {
                 Ok(state) => state,
-                Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => return Ok(None),
+                Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => return Ok(None),
                 Err(error) => return Err(error.to_string()),
             };
             let value = super::data::wire(&state.value);
@@ -2092,7 +2092,7 @@ impl Properties {
         if !on {
             return Ok(sections);
         }
-        let sources = pm_panel_studio3d::extrude::sources(model.published(), layer)
+        let sources = gs_panel_studio3d::extrude::sources(model.published(), layer)
             .map_err(|e| e.to_string())?;
         let surfaces = extrude::SURFACE_LABELS.iter()
             .filter(|(surface, _)| *surface != "bevel" || bevel != "none")
@@ -2201,11 +2201,11 @@ impl Properties {
         model: &mut Inspector,
         layer: &str,
         record: &Value,
-        role: pm_panel_studio3d::properties::Role,
-        fields: Vec<pm_panel_studio3d::properties::Field>,
+        role: gs_panel_studio3d::properties::Role,
+        fields: Vec<gs_panel_studio3d::properties::Field>,
         time: f64,
     ) -> Result<Vec<Value>, String> {
-        use pm_panel_studio3d::properties::Role;
+        use gs_panel_studio3d::properties::Role;
         let data = &record["d"]["data"];
         let locked = !model.editable(layer);
         let mut groups: Vec<(&'static str, Vec<Value>)> = vec![];
@@ -2224,7 +2224,7 @@ impl Properties {
                 json!({"kind":"toggle","binding":lease,"value":value}),
             )
         };
-        let env = pm_panel_studio3d::properties::environment(data);
+        let env = gs_panel_studio3d::properties::environment(data);
         let mut shelf: Option<Value> = None;
         let choice = |this: &mut Self, id: &str, label: &str, value: Value, options: Value| {
             let lease = this.control_lease(id);
@@ -2273,7 +2273,7 @@ impl Properties {
                     ),
                 );
                 if mode == "sky" {
-                    let skies = pm_panel_studio3d::properties::SKIES
+                    let skies = gs_panel_studio3d::properties::SKIES
                         .iter()
                         .map(|(v, label, detail)| json!({"v":v,"label":label,"detail":detail}))
                         .collect::<Vec<_>>();
@@ -2348,7 +2348,7 @@ impl Properties {
                 // What is scattered and where, as pickers over the scene's
                 // models (hidden scatter sources included) and surfaces.
                 for (key, label) in [("model", "Object"), ("surface", "Surface")] {
-                    let options = pm_panel_studio3d::properties::scatter_options(
+                    let options = gs_panel_studio3d::properties::scatter_options(
                         model.published(),
                         layer,
                         key,
@@ -2420,7 +2420,7 @@ impl Properties {
                     );
                 }
                 if object["useSourceMaterials"] != true {
-                    let options = pm_panel_studio3d::properties::screens(model.published(), layer)
+                    let options = gs_panel_studio3d::properties::screens(model.published(), layer)
                         .map_err(|e| e.to_string())?
                         .into_iter()
                         .collect::<Vec<_>>();
@@ -2433,7 +2433,7 @@ impl Properties {
                         json!({"id":"3d.finish","label":"Finish","hidden":true,"locked":locked,"control":{"kind":"choice","binding":lease,"value":null,"options":[]}}),
                     );
                     shelf = Some(json!(
-                        pm_panel_studio3d::properties::finishes()
+                        gs_panel_studio3d::properties::finishes()
                             .as_array()
                             .into_iter()
                             .flatten()
@@ -2476,7 +2476,7 @@ impl Properties {
                     let maps = &object["material"]["maps"];
                     // AE 27: a layer, group or composition can be the picture
                     // on a Color or Emissive map, live.
-                    let live = pm_panel_studio3d::extrude::sources(model.published(), layer)
+                    let live = gs_panel_studio3d::extrude::sources(model.published(), layer)
                         .map_err(|e| e.to_string())?;
                     for (slot, label) in [
                         ("color", "Color Map"),
@@ -2486,7 +2486,7 @@ impl Properties {
                         ("emissive", "Emissive Map"),
                         ("ao", "Occlusion Map"),
                     ] {
-                        let value = pm_panel_studio3d::extrude::source_value(&maps[slot]);
+                        let value = gs_panel_studio3d::extrude::source_value(&maps[slot]);
                         let mut options = images.clone();
                         if matches!(slot, "color" | "emissive") {
                             options.extend(live.iter().cloned());
@@ -2551,7 +2551,7 @@ impl Properties {
             let binding = Binding::Property(PropertyId::new(layer, &field.id));
             let state = match model.binding_state(&binding, time) {
                 Ok(state) => state,
-                Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                 Err(error) => return Err(error.to_string()),
             };
             let value = super::data::wire(&state.value);
@@ -2660,7 +2660,7 @@ impl Properties {
                 // What the Light tool's panel used to hold lives here with the
                 // rest of the light (3d-studio.md §8): colour temperature, its
                 // distance from what it lights, and Aim At.
-                if let Ok(panel) = pm_panel_studio3d::properties::light_panel(
+                if let Ok(panel) = gs_panel_studio3d::properties::light_panel(
                     model.published(),
                     time,
                     "area",
@@ -2830,7 +2830,7 @@ impl Properties {
                 let binding = Binding::Property(PropertyId::new(layer, &path));
                 let state = match model.binding_state(&binding, time) {
                     Ok(state) => state,
-                    Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                    Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                     Err(error) => return Err(error.to_string()),
                 };
                 let lease = self.lease(model, &path, binding)?;
@@ -2888,7 +2888,7 @@ impl Properties {
             .map(|d| member(d, "style"))
             .unwrap_or_default();
         let style =
-            serde_json::to_value(pm_captions::normalize_caption_style(&style)).unwrap_or_default();
+            serde_json::to_value(gs_captions::normalize_caption_style(&style)).unwrap_or_default();
         let locked = !model.editable(layer);
         let mut groups: Vec<(&str, &str, Vec<Value>)> = vec![
             ("captions", "Captions", vec![]),
@@ -2919,7 +2919,7 @@ impl Properties {
             json!({"kind":"number","axes":[axis]})
         };
         let choice = |pairs: &[(&str, &str)]| json!({"kind":"choice","options":pairs.iter().map(|(v, l)| json!({"v":v,"label":l})).collect::<Vec<_>>()});
-        let mut presets: Vec<(String, String)> = pm_captions::caption_presets()
+        let mut presets: Vec<(String, String)> = gs_captions::caption_presets()
             .iter()
             .map(|p| (p.id.clone(), p.label.clone()))
             .collect();
@@ -3074,10 +3074,10 @@ impl Properties {
             .find(|transition| transition.id == kind)
             .cloned()
             .or_else(|| {
-                let spec = pm_kernel::commands::transition_edges::builtin_spec(kind)?;
+                let spec = gs_kernel::commands::transition_edges::builtin_spec(kind)?;
                 Some(RegisteredTransition {
                     id: kind.to_owned(),
-                    label: pm_surface::humanize(kind),
+                    label: gs_surface::humanize(kind),
                     definition: spec.definition,
                     labels: BTreeMap::new(),
                 })
@@ -3144,7 +3144,7 @@ impl Properties {
                 let binding = Binding::Property(PropertyId::new(layer, &path));
                 let state = match model.binding_state(&binding, time) {
                     Ok(state) => state,
-                    Err(pm_panel_inspector::InspectorError::MissingProperty(_)) => continue,
+                    Err(gs_panel_inspector::InspectorError::MissingProperty(_)) => continue,
                     Err(error) => return Err(error.to_string()),
                 };
                 let value = super::data::wire(&state.value);
@@ -3178,7 +3178,7 @@ impl Properties {
                     .as_ref()
                     .and_then(|r| r.labels.get(&param.key))
                     .cloned()
-                    .unwrap_or_else(|| pm_surface::humanize(&param.key));
+                    .unwrap_or_else(|| gs_surface::humanize(&param.key));
                 let animation = if state.key_at_playhead {
                     "key-at-playhead"
                 } else if state.animated {
@@ -3197,14 +3197,14 @@ impl Properties {
             if paired {
                 let published = model.published();
                 let fitted = published.snapshot.root().and_then(|root| {
-                    let loc = pm_kernel::model::find_layer(root, layer)?;
-                    pm_kernel::commands::transition_edges::fitted_edge(
-                        root, pm_kernel::model::layer_at(root, &loc)?, edge,
+                    let loc = gs_kernel::model::find_layer(root, layer)?;
+                    gs_kernel::commands::transition_edges::fitted_edge(
+                        root, gs_kernel::model::layer_at(root, &loc)?, edge,
                     )
                 });
                 let actual = fitted.map_or(0., |edge| edge.duration);
                 if actual < duration - 1e-6 {
-                    let reason = pm_kernel::commands::transition_edges::SHORTENED_REASON;
+                    let reason = gs_kernel::commands::transition_edges::SHORTENED_REASON;
                     section["note"] = json!(if actual <= 0. {
                         format!("{reason} · plain cut")
                     } else {
@@ -3223,10 +3223,10 @@ impl Properties {
         caller: Caller,
         handle: &str,
         control: &str,
-        value: pm_model::Value,
+        value: gs_model::Value,
         time: f64,
     ) -> Result<Request, String> {
-        use pm_kernel::commands::effects::{Edge, EffectCommand, TransitionSpec, retime_transition};
+        use gs_kernel::commands::effects::{Edge, EffectCommand, TransitionSpec, retime_transition};
         if self.document != Some(model.document_id())
             || self.selection != model.selected_layers()
             || self.selection.len() != 1
@@ -3255,10 +3255,10 @@ impl Properties {
         let revision = model.revision();
         let make_request = |label, commands| Ok(Request::new(
             caller,
-            pm_kernel::Call::Transact {
+            gs_kernel::Call::Transact {
                 label: Some(label),
                 expected_revision: Some(revision),
-                body: pm_kernel::WriteBody::Commands(commands),
+                body: gs_kernel::WriteBody::Commands(commands),
             },
         ));
         if let Some(param) = what.strip_prefix("p.") {
@@ -3272,8 +3272,8 @@ impl Properties {
                 let other = if edge == Edge::In { "transitionOut" } else { "transitionIn" };
                 let commands = [(layer.as_str(), field), (peer, other)].into_iter()
                     .map(|(clip, channel)| {
-                        pm_kernel::PropertyCommand::Set(
-                            pm_kernel::commands::properties::SetProperty::new(
+                        gs_kernel::PropertyCommand::Set(
+                            gs_kernel::commands::properties::SetProperty::new(
                                 clip, format!("{channel}.p.{param}"), value.clone(), time,
                             ),
                         ).into()
@@ -3319,7 +3319,7 @@ impl Properties {
         let spec = Box::new(TransitionSpec {
             definition,
             duration: Some(next_duration),
-            params: pm_model::Map::new(),
+            params: gs_model::Map::new(),
         });
         let command = if let Some(peer) = peer {
             let (left, right) = if edge == Edge::Out {
@@ -3417,7 +3417,7 @@ impl Properties {
         model: &mut Inspector,
         caller: Caller,
         handle: &str,
-        value: pm_model::Value,
+        value: gs_model::Value,
         time: f64,
     ) -> Result<Request, String> {
         if let Some((address, _)) = self.handles.iter().find(|(_, h)| *h == handle)
@@ -3461,21 +3461,21 @@ impl Properties {
             let list = animators.as_array_mut().ok_or("Invalid animators")?;
             let animator = list
                 .iter_mut()
-                .find(|a| a.get("id").and_then(pm_model::Value::as_str) == Some(id))
+                .find(|a| a.get("id").and_then(gs_model::Value::as_str) == Some(id))
                 .ok_or("Animator removed")?;
             animator
                 .as_object_mut()
                 .ok_or("Invalid animator")?
                 .insert(field, value);
-            let mut patch = pm_model::Map::new();
+            let mut patch = gs_model::Map::new();
             patch.insert("animators", animators);
             return Ok(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Edit Text Animator".into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Content(
-                        pm_kernel::ContentCommand::Set {
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Content(
+                        gs_kernel::ContentCommand::Set {
                             layer_id: layer,
                             patch,
                             time,
@@ -3536,19 +3536,19 @@ impl Properties {
                 return Err("The selection changed".into());
             }
             let value = super::data::wire(&value);
-            let patch = pm_model::json::parse(&json!({ key: value }).to_string())
+            let patch = gs_model::json::parse(&json!({ key: value }).to_string())
                 .map_err(|e| e.to_string())?;
-            let edit = pm_kernel::commands::captions::CaptionEdit::Style {
+            let edit = gs_kernel::commands::captions::CaptionEdit::Style {
                 style: patch,
                 language: None,
             };
             return Ok(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Caption Style".into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::CaptionCommand::Edit { layer_id, edit }.into(),
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::CaptionCommand::Edit { layer_id, edit }.into(),
                     ]),
                 },
             ));
@@ -3582,37 +3582,37 @@ impl Properties {
         {
             let layer = model.primary().ok_or("Choose a layer")?.to_owned();
             let on = value.as_bool().ok_or("Expected checkbox")?;
-            let mut commands: Vec<pm_kernel::Command> = Vec::new();
-            let mut set_blur = pm_kernel::commands::properties::SetProperty::new(
+            let mut commands: Vec<gs_kernel::Command> = Vec::new();
+            let mut set_blur = gs_kernel::commands::properties::SetProperty::new(
                 &layer,
                 "dofBlur",
-                pm_model::Value::Number(if on { 35.0 } else { 0.0 }),
+                gs_model::Value::Number(if on { 35.0 } else { 0.0 }),
                 time,
             );
             set_blur.preserve_hand_edits = false;
             set_blur.mark_intent = true;
-            commands.push(pm_kernel::PropertyCommand::Set(set_blur).into());
+            commands.push(gs_kernel::PropertyCommand::Set(set_blur).into());
             if on
                 && model
                     .binding_state(&Binding::Property(PropertyId::new(&layer, "dofFocus")), time)
                     .is_err()
             {
-                let mut set_focus = pm_kernel::commands::properties::SetProperty::new(
+                let mut set_focus = gs_kernel::commands::properties::SetProperty::new(
                     &layer,
                     "dofFocus",
-                    pm_model::Value::Number(0.0),
+                    gs_model::Value::Number(0.0),
                     time,
                 );
                 set_focus.preserve_hand_edits = false;
                 set_focus.mark_intent = true;
-                commands.push(pm_kernel::PropertyCommand::Set(set_focus).into());
+                commands.push(gs_kernel::PropertyCommand::Set(set_focus).into());
             }
             return Ok(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Depth of Field".into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(commands),
+                    body: gs_kernel::WriteBody::Commands(commands),
                 },
             ));
         }
@@ -3631,9 +3631,9 @@ impl Properties {
             if control == "extrude.surface" {
                 let layer = model.primary().ok_or("Choose a layer")?;
                 let surface = value.as_str().filter(|surface| {
-                    pm_panel_studio3d::extrude::SURFACE_LABELS.iter().any(|(name, _)| name == surface)
+                    gs_panel_studio3d::extrude::SURFACE_LABELS.iter().any(|(name, _)| name == surface)
                 }).ok_or("Choose an extrusion surface")?;
-                return Ok(Request::new(caller, pm_kernel::SelectionCall::Channel(
+                return Ok(Request::new(caller, gs_kernel::SelectionCall::Channel(
                     Some(format!("studioSurface:{surface}:{layer}")),
                 ).user()));
             }
@@ -3642,23 +3642,23 @@ impl Properties {
                 .strip_prefix("part.")
                 .and_then(|part| part.split_once('.'))
                 && let Some(name) = self.part_names.get(key)
-                && pm_scene3d::part_material::TRANSFORM_FIELDS
+                && gs_scene3d::part_material::TRANSFORM_FIELDS
                     .iter()
                     .any(|(axis, _)| *axis == field)
             {
-                pm_panel_studio3d::properties::part_control(
+                gs_panel_studio3d::properties::part_control(
                     &published, time, key, field, name, value,
                 )
             } else {
-                pm_panel_studio3d::properties::command(&published, time, control, value)
+                gs_panel_studio3d::properties::command(&published, time, control, value)
             }
             .map_err(|e| e.to_string())?;
             return Ok(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(label),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(commands),
+                    body: gs_kernel::WriteBody::Commands(commands),
                 },
             ));
         }
@@ -3757,13 +3757,13 @@ impl Properties {
             let item = intent["item"].as_str().ok_or("Animator property")?;
             let (key, default_value) = if let Some(prop_key) = item.strip_prefix("prop:") {
                 if let Some(spec) =
-                    pm_panel_inspector::text_animators::animator_property_spec(prop_key)
+                    gs_panel_inspector::text_animators::animator_property_spec(prop_key)
                 {
                     let val = match spec.kind {
-                        pm_panel_inspector::text_animators::AnimatorPropertyKind::Number(n) => {
-                            pm_model::Value::Number(n)
+                        gs_panel_inspector::text_animators::AnimatorPropertyKind::Number(n) => {
+                            gs_model::Value::Number(n)
                         }
-                        pm_panel_inspector::text_animators::AnimatorPropertyKind::Color => {
+                        gs_panel_inspector::text_animators::AnimatorPropertyKind::Color => {
                             let current = model
                                 .binding_state(
                                     &Binding::Content {
@@ -3776,7 +3776,7 @@ impl Properties {
                                 .and_then(|s| s.value.as_str().map(str::to_owned))
                                 .filter(|s| !s.is_empty())
                                 .unwrap_or_else(|| "#FFFFFF".into());
-                            pm_model::Value::from(current.as_str())
+                            gs_model::Value::from(current.as_str())
                         }
                     };
                     (prop_key.to_owned(), val)
@@ -3802,7 +3802,7 @@ impl Properties {
                                 .and_then(|a| a.value.as_f64())
                         })
                         .unwrap_or(if tag == "wght" { 400.0 } else { 0.0 });
-                    (prop_key.to_owned(), pm_model::Value::Number(current))
+                    (prop_key.to_owned(), gs_model::Value::Number(current))
                 } else {
                     return Err(format!("Unknown animator property: {prop_key}"));
                 }
@@ -3829,7 +3829,7 @@ impl Properties {
                                     .map(|(_, p)| p.default)
                             })
                     })
-                    .unwrap_or(pm_model::Value::Number(0.0));
+                    .unwrap_or(gs_model::Value::Number(0.0));
                 (format!("fx.{fx_id}.{param_key}"), current)
             } else {
                 return Err(format!("Unknown animator add item: {item}"));
@@ -3854,7 +3854,7 @@ impl Properties {
         if (intent["type"] == "section-action" && intent["action"] == "mask")
             || intent["type"] == "remove-mask"
         {
-            use pm_kernel::commands::masks::{MaskCommand, MaskShape};
+            use gs_kernel::commands::masks::{MaskCommand, MaskShape};
             let layer_id = model.primary().ok_or("No selected layer")?.to_owned();
             let (label, command) = if intent["type"] == "remove-mask" {
                 let mask = intent["mask"].as_str().ok_or("Mask")?;
@@ -3870,30 +3870,30 @@ impl Properties {
                     "Add Mask",
                     MaskCommand::Add {
                         layer_id,
-                        mask_id: pm_kernel::new_id("K"),
+                        mask_id: gs_kernel::new_id("K"),
                         shape: MaskShape::Rect,
                     },
                 )
             };
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(label.into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![command.into()]),
+                    body: gs_kernel::WriteBody::Commands(vec![command.into()]),
                 },
             )));
         }
         if intent["type"] == "section-action" && intent["action"] == "set-up-studio" {
             let (label, commands) =
-                pm_panel_studio3d::properties::set_up_studio(model.published(), time)
+                gs_panel_studio3d::properties::set_up_studio(model.published(), time)
                     .map_err(|e| e.to_string())?;
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(label),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(commands),
+                    body: gs_kernel::WriteBody::Commands(commands),
                 },
             )));
         }
@@ -3913,7 +3913,7 @@ impl Properties {
                     model.editable(id)
                         && model.layer(id).ok().is_some_and(|l| {
                             matches!(
-                                l.get("type").and_then(pm_model::Value::as_str),
+                                l.get("type").and_then(gs_model::Value::as_str),
                                 Some("video" | "precomp")
                             )
                         })
@@ -3925,10 +3925,10 @@ impl Properties {
             }
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(label.into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![
+                    body: gs_kernel::WriteBody::Commands(vec![
                         TimingCommand::Retime {
                             layer_ids,
                             mode,
@@ -3954,11 +3954,11 @@ impl Properties {
             }
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Remove Transition".into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![
-                        pm_kernel::commands::effects::EffectCommand::SetTransition {
+                    body: gs_kernel::WriteBody::Commands(vec![
+                        gs_kernel::commands::effects::EffectCommand::SetTransition {
                             layer_id,
                             edge,
                             transition: None,
@@ -3977,17 +3977,17 @@ impl Properties {
             let layer_id = model.primary().ok_or("No selected layer")?.to_owned();
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some("Release Pre-comp".into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Comp(
-                        pm_kernel::commands::comps::CompCommand::ReleasePrecomp { layer_id },
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Comp(
+                        gs_kernel::commands::comps::CompCommand::ReleasePrecomp { layer_id },
                     )]),
                 },
             )));
         }
         if intent["type"] == "align" {
-            use pm_kernel::commands::transform::{AlignMode, TransformCommand};
+            use gs_kernel::commands::transform::{AlignMode, TransformCommand};
             let mode = match intent["alignment"].as_str() {
                 Some("left") => AlignMode::Left,
                 Some("hcenter") => AlignMode::HorizontalCenter,
@@ -3999,10 +3999,10 @@ impl Properties {
             };
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(mode.label().into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Transform(
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Transform(
                         TransformCommand::Align {
                             layer_ids: model.selected_layers().to_vec(),
                             mode,
@@ -4013,7 +4013,7 @@ impl Properties {
             )));
         }
         if intent["type"] == "distribute" {
-            use pm_kernel::commands::transform::{Spread, TransformCommand};
+            use gs_kernel::commands::transform::{Spread, TransformCommand};
             let spread = match intent["axis"].as_str() {
                 Some("horizontal") => Spread::HorizontalSpace,
                 Some("vertical") => Spread::VerticalSpace,
@@ -4024,10 +4024,10 @@ impl Properties {
             }
             return Ok(Some(Request::new(
                 caller,
-                pm_kernel::Call::Transact {
+                gs_kernel::Call::Transact {
                     label: Some(spread.label().into()),
                     expected_revision: Some(model.revision()),
-                    body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::Transform(
+                    body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::Transform(
                         TransformCommand::Distribute {
                             layer_ids: model.selected_layers().to_vec(),
                             spread,
@@ -4064,13 +4064,13 @@ impl Properties {
                 Some(Value::String(key)) if self.part_names.contains_key(key) => Some(key.as_str()),
                 _ => return Err("Choose a model part".into()),
             };
-            return pm_panel_studio3d::properties::select_part(layer, key)
+            return gs_panel_studio3d::properties::select_part(layer, key)
                 .map(|selection| Some(Request::new(caller, selection.user())))
                 .map_err(|error| error.to_string());
         }
         if let Some((key, field)) = row.strip_prefix("3d.part.").and_then(|p| p.split_once('.')) {
             let p = model.published();
-            let active = pm_panel_studio3d::properties::active_part(&p.selection)
+            let active = gs_panel_studio3d::properties::active_part(&p.selection)
                 .is_some_and(|(_, selected)| selected == key);
             if intent["type"] == "set-value" && matches!(field, "visible" | "reset") {
                 let layer = self.parts_layer(model)?;
@@ -4079,7 +4079,7 @@ impl Properties {
                     return Err("Choose an editable model part".into());
                 }
                 let value = intent.get("value").ok_or("Expected a model part value")?;
-                let (label, commands) = pm_panel_studio3d::properties::part_control(
+                let (label, commands) = gs_panel_studio3d::properties::part_control(
                     p,
                     time,
                     key,
@@ -4090,10 +4090,10 @@ impl Properties {
                 .map_err(|error| error.to_string())?;
                 return Ok(Some(Request::new(
                     caller,
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some(label),
                         expected_revision: Some(model.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 )));
             }
@@ -4136,7 +4136,7 @@ impl Properties {
                         "Add keyframe for"
                     }
                 );
-                let mut commands = pm_panel_studio3d::properties::part_commands(
+                let mut commands = gs_panel_studio3d::properties::part_commands(
                     model.published(),
                     time,
                     &layer,
@@ -4148,15 +4148,15 @@ impl Properties {
                 for (&field, state) in fields.iter().zip(states) {
                     let layer_id = layer.clone();
                     let channel = format!("pt.{key}.{field}");
-                    let key_id = pm_kernel::new_id("kf");
+                    let key_id = gs_kernel::new_id("kf");
                     let command = if clear {
-                        pm_kernel::KeyframeCommand::ClearAll {
+                        gs_kernel::KeyframeCommand::ClearAll {
                             layer_id,
                             channel,
                             time,
                         }
                     } else if remove {
-                        pm_kernel::KeyframeCommand::Toggle {
+                        gs_kernel::KeyframeCommand::Toggle {
                             layer_id,
                             channel,
                             time,
@@ -4170,7 +4170,7 @@ impl Properties {
                         } else {
                             time
                         };
-                        pm_kernel::KeyframeCommand::Add {
+                        gs_kernel::KeyframeCommand::Add {
                             layer_id,
                             channel,
                             time,
@@ -4182,10 +4182,10 @@ impl Properties {
                 }
                 return Ok(Some(Request::new(
                     caller,
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some(label),
                         expected_revision: Some(model.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 )));
             }
@@ -4227,7 +4227,7 @@ impl Properties {
                     .and_then(|slots| slots.iter().find(|s| s["index"].as_u64() == Some(index)));
                 let default_value = part_material_default(object, slot, prop, range);
                 let default_model = super::data::model(&default_value)?;
-                let (_, mut commands) = pm_panel_studio3d::properties::command(
+                let (_, mut commands) = gs_panel_studio3d::properties::command(
                     model.published(),
                     time,
                     &format!("part.{index}.{prop}"),
@@ -4236,11 +4236,11 @@ impl Properties {
                 .map_err(|e| e.to_string())?;
                 let channel = format!("mi.{index}.{prop}");
                 commands.push(
-                    pm_kernel::KeyframeCommand::Add {
+                    gs_kernel::KeyframeCommand::Add {
                         layer_id: layer.clone(),
                         channel: channel.clone(),
                         time,
-                        key_id: pm_kernel::new_id("kf"),
+                        key_id: gs_kernel::new_id("kf"),
                         value: Some(default_model),
                     }
                     .into(),
@@ -4249,10 +4249,10 @@ impl Properties {
                     .push(("timeline.focusGraph".into(), vec![json!(layer), json!(channel)]));
                 return Ok(Some(Request::new(
                     caller,
-                    pm_kernel::Call::Transact {
+                    gs_kernel::Call::Transact {
                         label: Some(format!("Add keyframe for {label}")),
                         expected_revision: Some(model.revision()),
-                        body: pm_kernel::WriteBody::Commands(commands),
+                        body: gs_kernel::WriteBody::Commands(commands),
                     },
                 )));
             }
@@ -4265,7 +4265,7 @@ impl Properties {
             .and_then(|rest| rest.split_once('.'))
             .filter(|(idx, prop)| {
                 idx.parse::<u64>().is_ok()
-                    && pm_scene3d::part_material::PROPERTIES.contains(prop)
+                    && gs_scene3d::part_material::PROPERTIES.contains(prop)
             })
             .map(|(idx, prop)| format!("mi.{idx}.{prop}"))
             .or_else(|| {
@@ -4288,7 +4288,7 @@ impl Properties {
         let handle = self.handles.get(path).ok_or("Unknown property row")?;
         if intent["type"] == "set-value" {
             let value =
-                pm_model::json::parse(&intent["value"].to_string()).map_err(|e| e.to_string())?;
+                gs_model::json::parse(&intent["value"].to_string()).map_err(|e| e.to_string())?;
             return self.write(model, caller, handle, value, time).map(Some);
         }
         let group;
@@ -4341,7 +4341,7 @@ impl Properties {
                 .ok()
                 .and_then(|l| {
                     l.get("name")
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .map(str::to_owned)
                 })
                 .unwrap_or_default();
@@ -4404,7 +4404,7 @@ impl Properties {
             V4Plan::Request(request) => Ok(Some(*request)),
             V4Plan::Service(intents) => {
                 // Show in Graph Editor: the Timeline's graph, on this property.
-                use pm_panel_inspector::ServiceIntent;
+                use gs_panel_inspector::ServiceIntent;
                 let mut shown = None;
                 let mut keys = vec![];
                 for intent in intents {
@@ -4441,16 +4441,16 @@ fn apple_system_family(family: &str) -> bool {
         "sf pro" | "sf pro display" | "sf pro text"
     )
 }
-fn font_facts(family: &str) -> pm_panel_inspector::content::FontFacts {
+fn font_facts(family: &str) -> gs_panel_inspector::content::FontFacts {
     let installed = (!family.is_empty())
-        .then(|| pm_text::registry::installed_family_axes(family))
+        .then(|| gs_text::registry::installed_family_axes(family))
         .flatten();
-    pm_panel_inspector::content::FontFacts {
+    gs_panel_inspector::content::FontFacts {
         readable: installed.is_some() || apple_system_family(family),
         axes: installed
             .unwrap_or_default()
             .into_iter()
-            .map(|a| pm_panel_inspector::content::FontAxis {
+            .map(|a| gs_panel_inspector::content::FontAxis {
                 tag: String::from_utf8_lossy(&a.tag.to_be_bytes()).into_owned(),
                 default: a.default as f64,
                 min: Some(a.min as f64),
@@ -4475,11 +4475,11 @@ fn axis_label(tag: &str) -> String {
 
 /// What a Studio layer is, in the header (`Key · Softbox`, `World · Sky`).
 fn studio_label(
-    role: pm_panel_studio3d::properties::Role,
+    role: gs_panel_studio3d::properties::Role,
     env: Option<&str>,
     data: &Value,
 ) -> &'static str {
-    use pm_panel_studio3d::properties::Role;
+    use gs_panel_studio3d::properties::Role;
     match (role, env) {
         (_, Some("world")) => "Sky",
         (_, Some("fog")) => "Fog Volume",

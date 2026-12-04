@@ -13,7 +13,7 @@
 //! machine that stalls longer is no longer excluded by the lock. What then
 //! protects its save in progress is the save's own record
 //! ([`crate::project_io::Owner`]): another machine never settles it unasked.
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 use std::os::{
     fd::AsRawFd,
     unix::{
@@ -222,7 +222,7 @@ impl FileLock {
         let (stop, rx) = mpsc::channel();
         let named = path.to_path_buf();
         let worker = thread::Builder::new()
-            .name("pm-lock-heartbeat".into())
+            .name("gs-lock-heartbeat".into())
             .spawn(move || {
                 while let Err(mpsc::RecvTimeoutError::Timeout) =
                     rx.recv_timeout(Duration::from_secs(5))
@@ -360,8 +360,8 @@ pub fn user_lock_root() -> PathBuf {
     }
     .or_else(|| std::env::var_os("HOME").map(PathBuf::from));
     match home {
-        Some(home) => home.join("Library/Application Support/Powermove Locks"),
-        None => std::env::temp_dir().join("com.powermove.locks"),
+        Some(home) => home.join("Library/Application Support/goStudio Locks"),
+        None => std::env::temp_dir().join("io.goml.gostudio.locks"),
     }
 }
 /// A volume only this Mac writes (`MNT_LOCAL`), where flock is authoritative.
@@ -378,7 +378,7 @@ pub(crate) fn is_local_volume(path: &Path) -> bool {
 }
 /// The record lock beside a project on a volume other machines write.
 pub fn project_lock_path(project: &Path) -> PathBuf {
-    project.with_extension("pmvlock")
+    project.with_extension("gsvlock")
 }
 /// The local lock of the project file `project`, under `root`: named by the
 /// place the project has (its folder's device and inode, and its file name).
@@ -398,7 +398,7 @@ pub fn local_lock_path(root: &Path, project: &Path) -> io::Result<PathBuf> {
     let folder = fs::metadata(folder)?;
     let mut key = format!("{}:{}:", folder.dev(), folder.ino()).into_bytes();
     key.extend_from_slice(name.as_bytes());
-    Ok(root.join(format!("{}.lock", &pm_model::hash::sha256_hex(&key)[..32])))
+    Ok(root.join(format!("{}.lock", &gs_model::hash::sha256_hex(&key)[..32])))
 }
 /// Exclusive use of the project file `project` among the instances that can
 /// reach it.
@@ -573,7 +573,7 @@ mod record_tests {
     #[test]
     fn a_local_lock_taken_while_another_releases_has_one_holder() {
         use std::sync::atomic::{AtomicUsize, Ordering};
-        let dir = std::env::temp_dir().join(format!("pm-lock-local-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-lock-local-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("one.lock");
@@ -601,14 +601,14 @@ mod record_tests {
 
     #[test]
     fn a_synced_folder_is_known_by_its_name() {
-        assert!(is_synced(Path::new("/Users/someone/Dropbox/job/cut.pmv")));
+        assert!(is_synced(Path::new("/Users/someone/Dropbox/job/cut.gsv")));
         assert!(is_synced(Path::new(
-            "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/cut.pmv"
+            "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/cut.gsv"
         )));
         assert!(is_synced(Path::new(
-            "/Users/someone/Library/CloudStorage/OneDrive-Personal/cut.pmv"
+            "/Users/someone/Library/CloudStorage/OneDrive-Personal/cut.gsv"
         )));
-        assert!(!is_synced(&std::env::temp_dir().join("job/cut.pmv")));
+        assert!(!is_synced(&std::env::temp_dir().join("job/cut.gsv")));
     }
 
     /// With the flock held, an empty, torn or malformed record is stale on a
@@ -616,7 +616,7 @@ mod record_tests {
     /// refused on a shared one, where another Mac may own it.
     #[test]
     fn an_unreadable_record_is_stale_only_where_flock_is_authoritative() {
-        let dir = std::env::temp_dir().join(format!("pm-lock-record-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-lock-record-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         for (n, torn) in [
@@ -628,7 +628,7 @@ mod record_tests {
         .into_iter()
         .enumerate()
         {
-            let path = dir.join(format!("shared-{n}.pmvlock"));
+            let path = dir.join(format!("shared-{n}.gsvlock"));
             fs::write(&path, torn).unwrap();
             assert!(FileLock::acquire_on(&path, false).is_err(), "{torn:?}");
             assert_eq!(
@@ -636,7 +636,7 @@ mod record_tests {
                 torn,
                 "a refused record is not rewritten"
             );
-            let path = dir.join(format!("local-{n}.pmvlock"));
+            let path = dir.join(format!("local-{n}.gsvlock"));
             fs::write(&path, torn).unwrap();
             let lock =
                 FileLock::acquire_on(&path, true).unwrap_or_else(|e| panic!("{torn:?}: {e}"));

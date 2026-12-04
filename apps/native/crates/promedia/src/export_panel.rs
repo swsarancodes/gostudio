@@ -33,7 +33,7 @@ impl Format {
             Self::Webm => "WebM · VP9",
             Self::Png => "PNG Sequence",
             Self::Still => "Still Frame (PNG)",
-            Self::Json => "Project File (.pmv)",
+            Self::Json => "Project File (.gsv)",
         }
     }
     pub fn video(self) -> bool {
@@ -59,7 +59,7 @@ impl Format {
             Self::Mp4 => "mp4",
             Self::Webm => "webm",
             Self::Png | Self::Still => "png",
-            Self::Json => "pmv",
+            Self::Json => "gsv",
         }
     }
 }
@@ -81,8 +81,8 @@ pub enum Profile {
     P4444Xq,
 }
 impl Profile {
-    fn engine(self) -> pm_protocol::priority::ProResProfile {
-        use pm_protocol::priority::ProResProfile as P;
+    fn engine(self) -> gs_protocol::priority::ProResProfile {
+        use gs_protocol::priority::ProResProfile as P;
         match self {
             Self::Proxy => P::Proxy,
             Self::Lt => P::Lt,
@@ -266,21 +266,21 @@ impl Options {
     }
     /// The start timecode as the engine takes it, checked against the export
     /// rate: every field in range, drop-frame only where the rate has it.
-    fn start_timecode(&self) -> Result<pm_protocol::priority::ExportTimecode, String> {
-        let rate = pm_time::rate_from_document(None, self.fps)
+    fn start_timecode(&self) -> Result<gs_protocol::priority::ExportTimecode, String> {
+        let rate = gs_time::rate_from_document(None, self.fps)
             .map_err(|e| e.to_string())?
             .rate;
         let drop_frame = self.timecode.contains(';');
         let format = if drop_frame {
-            pm_time::TimecodeFormat::drop_frame(rate)
+            gs_time::TimecodeFormat::drop_frame(rate)
                 .map_err(|_| "Drop-frame timecode (;) needs 29.97 or 59.94 fps.".to_string())?
         } else {
-            pm_time::TimecodeFormat::non_drop(rate)
+            gs_time::TimecodeFormat::non_drop(rate)
         };
         format
             .parse(&self.timecode)
             .map_err(|_| "Start timecode must be HH:MM:SS:FF at this frame rate.".to_string())?;
-        Ok(pm_protocol::priority::ExportTimecode {
+        Ok(gs_protocol::priority::ExportTimecode {
             start: self.timecode.clone(),
             drop_frame,
             reel: None,
@@ -288,7 +288,7 @@ impl Options {
     }
     /// Effective field support, without modifying dormant authored options.
     /// Engine JobSpec mapping must use this intent (straight alpha, original
-    /// media only). PMV uses save_project instead.
+    /// media only). GSV uses save_project instead.
     pub fn intent(&self, has_audio: bool, caption_layers: usize) -> Result<Intent, String> {
         self.validate()?;
         let f = self.format;
@@ -385,7 +385,7 @@ pub struct Intent {
     pub audio: bool,
     pub dynamic_range: DynamicRange,
     pub color_tag: ColorTag,
-    pub timecode: Option<pm_protocol::priority::ExportTimecode>,
+    pub timecode: Option<gs_protocol::priority::ExportTimecode>,
     pub audio_coding: AudioCoding,
     pub straight_alpha: bool,
     pub motion_blur: bool,
@@ -399,10 +399,10 @@ impl Intent {
     /// must be written/verified by the host before publishing completion.
     pub fn engine_settings(
         &self,
-        mut planned: pm_protocol::priority::ExportSettings,
-    ) -> Result<Option<pm_protocol::priority::ExportSettings>, String> {
-        use pm_protocol::priority::{AlphaOutput, Container, ExportFormat, QualityTier, WebmCodec};
-        use pm_protocol::validate::Validate;
+        mut planned: gs_protocol::priority::ExportSettings,
+    ) -> Result<Option<gs_protocol::priority::ExportSettings>, String> {
+        use gs_protocol::priority::{AlphaOutput, Container, ExportFormat, QualityTier, WebmCodec};
+        use gs_protocol::validate::Validate;
         self.options.validate()?;
         let sixteen_bit = self.options.depth == 16;
         planned.format = match self.options.format {
@@ -430,11 +430,11 @@ impl Intent {
         };
         planned.color = match self.dynamic_range {
             DynamicRange::Sdr if self.color_tag == ColorTag::Rec709 => {
-                pm_protocol::color::OutputColor::Rec709Broadcast
+                gs_protocol::color::OutputColor::Rec709Broadcast
             }
             DynamicRange::Sdr => planned.color,
-            DynamicRange::Pq => pm_protocol::color::OutputColor::Rec2100Pq,
-            DynamicRange::Hlg => pm_protocol::color::OutputColor::Rec2100Hlg,
+            DynamicRange::Pq => gs_protocol::color::OutputColor::Rec2100Pq,
+            DynamicRange::Hlg => gs_protocol::color::OutputColor::Rec2100Hlg,
         };
         planned.alpha = if self.straight_alpha {
             AlphaOutput::Straight
@@ -463,17 +463,17 @@ impl Intent {
         planned.delivery.timecode = self.timecode.clone();
         planned.delivery.audio_coding = match self.audio_coding {
             AudioCoding::Pcm24 => None,
-            AudioCoding::Pcm16 => Some(pm_protocol::priority::AudioCoding::Pcm16),
-            AudioCoding::PcmFloat => Some(pm_protocol::priority::AudioCoding::PcmFloat),
+            AudioCoding::Pcm16 => Some(gs_protocol::priority::AudioCoding::Pcm16),
+            AudioCoding::PcmFloat => Some(gs_protocol::priority::AudioCoding::PcmFloat),
         };
         planned.delivery.hide_captions = !self.burn_captions;
         planned.delivery.preview = true;
         // Still-frame timing is entirely the planner's (current playhead).
         if self.options.format != Format::Still {
-            let rate = pm_time::rate_from_document(None, self.options.fps)
+            let rate = gs_time::rate_from_document(None, self.options.fps)
                 .map_err(|e| e.to_string())?
                 .rate;
-            planned.frame_rate = pm_protocol::common::FrameRate::new(
+            planned.frame_rate = gs_protocol::common::FrameRate::new(
                 u32::try_from(rate.num()).map_err(|_| "export rate numerator overflow")?,
                 u32::try_from(rate.den()).map_err(|_| "export rate denominator overflow")?,
             );
@@ -519,7 +519,7 @@ pub trait ExportHost {
         intent: Intent,
         destination: Destination,
     ) -> Result<Self::Job, String>;
-    /// PMV4 portable writer with original-media closure; no render job/encoder.
+    /// GSV4 portable writer with original-media closure; no render job/encoder.
     fn save_project(
         &mut self,
         frozen: Self::Frozen,

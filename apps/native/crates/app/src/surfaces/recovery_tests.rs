@@ -20,7 +20,7 @@ fn ask_exact_copy_and_safe_keyboard() {
         let a = ask_recovery("Launch Film", truncated, true, false);
         assert_eq!(
             a.message,
-            "Powermove quit unexpectedly while “Launch Film” had unsaved changes."
+            "goStudio quit unexpectedly while “Launch Film” had unsaved changes."
         );
         assert_eq!(
             a.informative,
@@ -102,16 +102,16 @@ fn another_files_work_is_offered_by_name_and_left_alone_when_declined() {
     let reply = ShellReply::RecoveryRequired {
         ticket: "ticket".into(),
         recovery: RecoveryResult::FromOtherFile {
-            name: "cut.pmv".into(),
+            name: "cut.gsv".into(),
             truncated: false,
         },
     };
     let p = PreparedRecovery::from_reply(&reply, "cut restored", true, true).unwrap();
     assert_eq!(
         p.alert.message,
-        "Recover unsaved changes from “cut.pmv” into “cut restored”?"
+        "Recover unsaved changes from “cut.gsv” into “cut restored”?"
     );
-    assert!(p.alert.informative.contains("they stay with “cut.pmv”"));
+    assert!(p.alert.informative.contains("they stay with “cut.gsv”"));
     assert_eq!(labels(&p.alert), ["Recover", "Leave Them"]);
     assert_eq!(on_return(&p.alert), Some(Action::Recover));
     assert!(matches!(
@@ -172,7 +172,7 @@ fn reopening_after_a_stop_says_so_and_keeps_the_choices() {
 
 #[test]
 fn unrecoverable_says_what_could_not_be_recovered() {
-    let lost = pm_kernel::journal::LostWork {
+    let lost = gs_kernel::journal::LostWork {
         changes: 3,
         steps: vec!["Rename".into(), "work area".into()],
         from: Some(1_794_684_909),
@@ -194,7 +194,7 @@ fn unrecoverable_says_what_could_not_be_recovered() {
     );
     assert!(
         a.informative
-            .contains("They’re kept with Powermove’s recovery data."),
+            .contains("They’re kept with goStudio’s recovery data."),
         "{}",
         a.informative
     );
@@ -208,7 +208,7 @@ fn after_a_quit_signal_the_offer_is_plain() {
     let a = ask_recovery("Launch Film", false, true, true);
     assert_eq!(
         a.message,
-        "Powermove quit before the changes to “Launch Film” were saved."
+        "goStudio quit before the changes to “Launch Film” were saved."
     );
     assert_eq!(labels(&a), ["Recover", "Open as Copy", "Discard Edits", "Cancel"]);
 }

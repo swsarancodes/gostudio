@@ -5,7 +5,7 @@ use super::{
     effects::{Edge, EffectCommand, TransitionSpec},
 };
 use crate::model::{find_layer, layer_at, list_layers};
-use pm_model::{Node, Value};
+use gs_model::{Node, Value};
 
 /// The transition's existing edge, plus the adjacent edge in Tracks mode.
 /// No persistent cut object is created. Ambiguous cuts are refused rather
@@ -220,7 +220,7 @@ pub(super) fn apply_pair(
 /// browsers pass their winning definition directly instead.
 pub fn builtin_spec(kind: &str) -> Option<TransitionSpec> {
     use super::effects::{ParamDefinition, TransitionDefinition};
-    let definition = pm_fx_defs::builtins().transition(kind)?;
+    let definition = gs_fx_defs::builtins().transition(kind)?;
     Some(TransitionSpec {
         definition: TransitionDefinition {
             transition_type: kind.into(),
@@ -230,7 +230,7 @@ pub fn builtin_spec(kind: &str) -> Option<TransitionSpec> {
                 .map(|p| ParamDefinition {
                     key: p.k.clone(),
                     kind: p.kind.clone().unwrap_or_else(|| "number".into()),
-                    default: pm_model::json::parse(&p.def.to_string())
+                    default: gs_model::json::parse(&p.def.to_string())
                         .expect("JSON parameter default"),
                     min: p.min.as_ref().and_then(|n| n.as_f64()),
                     max: p.max.as_ref().and_then(|n| n.as_f64()),
@@ -244,8 +244,8 @@ pub fn builtin_spec(kind: &str) -> Option<TransitionSpec> {
 }
 
 /// One fitter for admission, capsule drawing and render/export evaluation.
-pub use pm_eval::cut_transition::{Fitted, SHORTENED_REASON, fit as fit_nodes, fitted_pair};
-pub const CUT_RETIMING_REASON: &str = pm_eval::cut_transition::RETIMING_REASON;
+pub use gs_eval::cut_transition::{Fitted, SHORTENED_REASON, fit as fit_nodes, fitted_pair};
+pub const CUT_RETIMING_REASON: &str = gs_eval::cut_transition::RETIMING_REASON;
 pub fn fitted_edge(root: &Node, layer: &Node, edge: Edge) -> Option<Fitted> {
     let field = if edge == Edge::In {
         "transitionIn"

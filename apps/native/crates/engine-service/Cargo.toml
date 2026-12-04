@@ -1,36 +1,36 @@
 [package]
-name = "pm-engine-service"
+name = "gs-engine-service"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [features]
 default = ["kernel"]
-kernel = ["dep:pm-kernel", "dep:pm-scene3d"]
-studio-oidn = ["pm-studio3d-engine/oidn"]
-native-cad-tests = ["kernel", "pm-scene3d/native-cad-tests"]
+kernel = ["dep:gs-kernel", "dep:gs-scene3d"]
+studio-oidn = ["gs-studio3d-engine/oidn"]
+native-cad-tests = ["kernel", "gs-scene3d/native-cad-tests"]
 
 [dependencies]
-pm-telemetry = { path = "../telemetry" }
-pm-memory = { path = "../../../../engine/crates/pm-memory" }
-pm-studio3d-engine = { path = "../studio3d-engine" }
+gs-telemetry = { path = "../telemetry" }
+gs-memory = { path = "../../../../engine/crates/gs-memory" }
+gs-studio3d-engine = { path = "../studio3d-engine" }
 anyhow = "1"
 async-channel = "2"
-pm-scene3d = { path = "../scene3d", optional = true }
-pm-kernel = { path = "../kernel", optional = true }
-pm-eval = { path = "../../../../engine/crates/pm-eval" }
-pm-audio = { path = "../../../../engine/crates/pm-audio" }
-pm-gpu = { path = "../../../../engine/crates/pm-gpu" }
-pm-render = { path = "../../../../engine/crates/pm-render" }
-pm-color = { path = "../../../../engine/crates/pm-color" }
-pm-text = { path = "../../../../engine/crates/pm-text", default-features = false, features = ["system"] }
-pm-media = { path = "../../../../engine/crates/pm-media" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
-pm-export = { path = "../../../../engine/crates/pm-export" }
-pm-time = { path = "../../../../engine/crates/pm-time" }
-pm-promedia = { path = "../promedia" }
+gs-scene3d = { path = "../scene3d", optional = true }
+gs-kernel = { path = "../kernel", optional = true }
+gs-eval = { path = "../../../../engine/crates/gs-eval" }
+gs-audio = { path = "../../../../engine/crates/gs-audio" }
+gs-gpu = { path = "../../../../engine/crates/gs-gpu" }
+gs-render = { path = "../../../../engine/crates/gs-render" }
+gs-color = { path = "../../../../engine/crates/gs-color" }
+gs-text = { path = "../../../../engine/crates/gs-text", default-features = false, features = ["system"] }
+gs-media = { path = "../../../../engine/crates/gs-media" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
+gs-export = { path = "../../../../engine/crates/gs-export" }
+gs-time = { path = "../../../../engine/crates/gs-time" }
+gs-promedia = { path = "../promedia" }
 blake3 = "1"
-pm-protocol = { path = "../../../../engine/crates/pm-protocol" }
+gs-protocol = { path = "../../../../engine/crates/gs-protocol" }
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"] }
 wgpu-hal = { version = "30", features = ["metal"] }
 metal = "0.33"
@@ -49,22 +49,22 @@ half = "2"
 libc = "0.2"
 mimalloc = { version = "0.1", default-features = false }
 # Per-frame work counters in the opt-in viewer trace.
-pm-perf = { path = "../../../../engine/crates/pm-perf" }
+gs-perf = { path = "../../../../engine/crates/gs-perf" }
 
 [dev-dependencies]
-# The audio-status test holds and fails decoders (pm-audio's test hooks).
-pm-audio = { path = "../../../../engine/crates/pm-audio", features = ["test-hooks"] }
-# Parallel test fixtures wait for a compiler slot (pm-glsl `test-admission`).
-pm-glsl = { path = "../../../../engine/crates/pm-glsl", features = ["test-admission"] }
+# The audio-status test holds and fails decoders (gs-audio's test hooks).
+gs-audio = { path = "../../../../engine/crates/gs-audio", features = ["test-hooks"] }
+# Parallel test fixtures wait for a compiler slot (gs-glsl `test-admission`).
+gs-glsl = { path = "../../../../engine/crates/gs-glsl", features = ["test-admission"] }
 tempfile = "3"
 # The colour tests read a proxy the app's own generator made.
-pm-proxy = { path = "../../../../engine/crates/pm-proxy" }
+gs-proxy = { path = "../../../../engine/crates/gs-proxy" }
 # Sequence export tests write 16-bit frames.
 png = "0.18"
 # A 3D layer added the way Layer ▸ Add 3D Layer adds it, rendered among 2D layers.
-pm-panel-studio3d = { path = "../panel-studio3d" }
+gs-panel-studio3d = { path = "../panel-studio3d" }
 # Which built-in effects read their layer's bounds (their shaders).
-pm-fx-defs = { path = "../../../../engine/crates/pm-fx-defs" }
+gs-fx-defs = { path = "../../../../engine/crates/gs-fx-defs" }
 
 [[test]]
 name = "fonts"

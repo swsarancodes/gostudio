@@ -1,5 +1,5 @@
 //! Synthetic transport admission: no account, HTTP request or provider CLI.
-use pm_agents::{
+use gs_agents::{
     Access,
     compatible::{self, ChatHost, Saved},
     transport::Action,

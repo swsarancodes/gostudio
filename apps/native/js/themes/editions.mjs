@@ -6,7 +6,7 @@ import { FOUNDATION_TOKENS, scalar } from "./tokens.mjs";
 import { translateTheme } from "./translator.mjs";
 
 export const COMPAT_THEME_VERSION = 1;
-export const COMPAT_THEME_MESSAGE = "powermove.compat-theme.replace";
+export const COMPAT_THEME_MESSAGE = "gostudio.compat-theme.replace";
 
 function invalid(message) {
   throw new ThemeError("invalid_edition", message);
@@ -68,7 +68,7 @@ function printRule(selector, declarations) {
   return `${selector}{\n${declarations.map(({ property, value, important }) => `  ${property}:${value}${important ? "!important" : ""};`).join("\n")}\n}\n`;
 }
 
-/** Reverse adapter for a serialized pm-design::Tokens snapshot. All generation
+/** Reverse adapter for a serialized gs-design::Tokens snapshot. All generation
  * happens on the worker/realm. No global document, Node or host calls here.
  * A resolved native scheme is required; the kernel still owns preferences.
  */
@@ -100,7 +100,7 @@ export function createCompatEdition(nativeInput, options = {}) {
   const solid = native.accessibility.reduce_transparency;
   const window = hex(native.colors.window);
   const id = `compat-v1/${scheme}${native.accessibility.increase_contrast ? "-contrast" : ""}${solid ? "-solid" : ""}`;
-  let stylesheet = `/* Powermove ${id}; generated from pm-design::Tokens. */\n`;
+  let stylesheet = `/* goStudio ${id}; generated from gs-design::Tokens. */\n`;
   const foundation = parseCss(FOUNDATION_CSS);
   const normal = Object.fromEntries(
     foundation

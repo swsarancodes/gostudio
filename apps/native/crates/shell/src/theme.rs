@@ -2,7 +2,7 @@
 //! (launch, appearance and accessibility changes), so a theme survives a switch
 //! between light and dark and Increase Contrast is always re-applied on top
 //! (`Tokens::apply_patch`).
-use pm_design::{Accessibility, PatchError, Scheme, Tokens};
+use gs_design::{Accessibility, PatchError, Scheme, Tokens};
 use std::cell::RefCell;
 
 /// Field name (`"colors.accent"`) → value, in the order the theme gave them.
@@ -32,7 +32,7 @@ pub fn parse(json: &str) -> Result<Patch, PatchError> {
         .collect()
 }
 
-/// Makes `patch` the current theme for both schemes. A patch that pm-design
+/// Makes `patch` the current theme for both schemes. A patch that gs-design
 /// rejects changes nothing (the previous theme stays).
 pub fn set(patch: Patch) -> Result<(), PatchError> {
     set_schemes(patch.clone(), patch)
@@ -49,7 +49,7 @@ pub fn set_schemes(dark: Patch, light: Patch) -> Result<(), PatchError> {
     Ok(())
 }
 
-/// Clears the theme (pm-design defaults).
+/// Clears the theme (gs-design defaults).
 pub fn clear() {
     THEME.with(|t| *t.borrow_mut() = [Vec::new(), Vec::new()]);
 }
@@ -74,10 +74,10 @@ pub fn native_tokens(t: &Tokens) -> serde_json::Map<String, serde_json::Value> {
         .collect()
 }
 
-/// Loads `PM_NATIVE_THEME` (a JSON file from the theme pipeline) at launch.
+/// Loads `GS_NATIVE_THEME` (a JSON file from the theme pipeline) at launch.
 /// Returns the error text when the file is unusable (logged at launch).
 pub fn load_from_env() -> Option<String> {
-    let path = std::env::var_os("PM_NATIVE_THEME")?;
+    let path = std::env::var_os("GS_NATIVE_THEME")?;
     let result = std::fs::read_to_string(&path)
         .map_err(|e| PatchError(e.to_string()))
         .and_then(|s| parse(&s))

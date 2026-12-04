@@ -15,10 +15,10 @@ use super::{Measures, PAGE_QUEUE, PAGE_SESSION, PANEL};
 use super::{Shared, TrySink};
 use crate::recorder::{CanvasText, NativeHost, RealmEvents, SyncLayout};
 use crate::{RasterAnswer, RasterHooks};
-use pm_compat_host::{AdmittedDomBatch, RemoteDomPanel};
-use pm_kernel::{KernelHandle, Published};
-use pm_remote_dom::protocol::Session;
-use pm_runtime_v8::{Realm, RealmKind, RuntimePool};
+use gs_compat_host::{AdmittedDomBatch, RemoteDomPanel};
+use gs_kernel::{KernelHandle, Published};
+use gs_remote_dom::protocol::Session;
+use gs_runtime_v8::{Realm, RealmKind, RuntimePool};
 use serde_json::Value;
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -273,13 +273,13 @@ impl TrySink<AdmittedDomBatch> for PageQueue<'_> {
     fn try_send(
         &mut self,
         batch: AdmittedDomBatch,
-    ) -> std::result::Result<(), pm_remote_dom::Error> {
+    ) -> std::result::Result<(), gs_remote_dom::Error> {
         let mut exports = self.0.exports.lock().unwrap();
         let queue = exports
             .batches(self.1)
-            .ok_or(pm_remote_dom::Error::Backpressure)?;
+            .ok_or(gs_remote_dom::Error::Backpressure)?;
         if queue.len() >= PAGE_QUEUE {
-            return Err(pm_remote_dom::Error::Backpressure);
+            return Err(gs_remote_dom::Error::Backpressure);
         }
         queue.push_back(batch);
         Ok(())
@@ -339,10 +339,10 @@ pub(super) fn run(start: Start, inbox: Sender<RunInput>, input: Receiver<RunInpu
 
     if let Err(error) = run.boot() {
         run.failure = Some(match error {
-            pm_runtime_v8::Error::Quota("isolate admission") => format!(
+            gs_runtime_v8::Error::Quota("isolate admission") => format!(
                 "The export's extensions could not start: the memory set aside for extensions \
                  stayed full for {} s (other open projects' extensions hold it)",
-                pm_runtime_v8::ADMISSION_PATIENCE.as_secs()
+                gs_runtime_v8::ADMISSION_PATIENCE.as_secs()
             ),
             error => format!("The export's extensions could not start: {error}"),
         });
@@ -391,7 +391,7 @@ pub(super) fn run(start: Start, inbox: Sender<RunInput>, input: Receiver<RunInpu
 }
 
 impl Run {
-    fn boot(&mut self) -> pm_runtime_v8::Result<()> {
+    fn boot(&mut self) -> gs_runtime_v8::Result<()> {
         let adapter = crate::adapter::KernelAdapter::frozen(
             self.start.kernel.clone(),
             self.start.frozen.clone(),
@@ -437,7 +437,7 @@ impl Run {
         // app's wait; the realm gives up only when the account stays stuck,
         // and a cancelled export closes it, which ends the wait.
         let realm = pool.realm(RealmKind::Compat)?;
-        let account = pm_runtime_v8::Admission::cage();
+        let account = gs_runtime_v8::Admission::cage();
         let seen = std::cell::Cell::new((account.used(), account.isolates()));
         crate::admitted(&realm, &|| {
             if self.start.cancel.load(Ordering::Acquire) {
@@ -462,7 +462,7 @@ impl Run {
                     generation: PAGE_SESSION,
                 },
             )
-            .map_err(|e| pm_runtime_v8::Error::Host(format!("{e:?}")))?,
+            .map_err(|e| gs_runtime_v8::Error::Host(format!("{e:?}")))?,
         );
         if let Some((width, height, scale)) = self.start.viewport {
             realm.eval(format!("__compat.viewport({width},{height},{scale})"))?;
@@ -591,7 +591,7 @@ impl Run {
                 Ok(_) => {
                     self.queue.pop_front();
                 }
-                Err(pm_runtime_v8::Error::Busy) => return,
+                Err(gs_runtime_v8::Error::Busy) => return,
                 Err(_) => {
                     // Asks already queued wait for answers that will not
                     // come: the export's wait ends them.
@@ -653,7 +653,7 @@ impl Run {
         self.failure = Some(match name {
             Some(name) => format!("{name} stopped responding while drawing the export{place}"),
             None => format!(
-                "Powermove's extension host stopped responding while drawing the export{place}"
+                "goStudio's extension host stopped responding while drawing the export{place}"
             ),
         });
     }
@@ -663,14 +663,14 @@ impl Run {
         };
         self.events.reading.store(true, Ordering::Release);
         struct Realmward(Vec<Value>);
-        impl TrySink<pm_remote_dom::protocol::PageMessage> for Realmward {
+        impl TrySink<gs_remote_dom::protocol::PageMessage> for Realmward {
             fn try_send(
                 &mut self,
-                message: pm_remote_dom::protocol::PageMessage,
-            ) -> std::result::Result<(), pm_remote_dom::Error> {
+                message: gs_remote_dom::protocol::PageMessage,
+            ) -> std::result::Result<(), gs_remote_dom::Error> {
                 self.0.push(
                     serde_json::to_value(message)
-                        .map_err(|_| pm_remote_dom::Error::Invalid("page message"))?,
+                        .map_err(|_| gs_remote_dom::Error::Invalid("page message"))?,
                 );
                 Ok(())
             }
@@ -716,7 +716,7 @@ impl Run {
             };
             if matches!(
                 router.enqueue(batch.clone(), &mut queue),
-                Err(pm_compat_host::Error::Backpressure)
+                Err(gs_compat_host::Error::Backpressure)
             ) {
                 full = true;
                 break;

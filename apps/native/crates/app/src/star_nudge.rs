@@ -7,17 +7,17 @@
 //! (`communityStarred`, which onboarding sets too).
 use crate::session::Controller;
 use gpui::*;
-use pm_kernel::KernelHandle;
-use pm_model::Value;
-use pm_telemetry::StarAction;
+use gs_kernel::KernelHandle;
+use gs_model::Value;
+use gs_telemetry::StarAction;
 use std::time::Duration;
 
-/// The person starred Powermove on GitHub (here or in onboarding).
+/// The person starred goStudio on GitHub (here or in onboarding).
 pub(crate) const STARRED: &str = "communityStarred";
 /// The notice's own count: `{"exports", "asks", "askedAt"}`.
 const STATE: &str = "starNudge";
-pub(crate) const URL: &str = "https://github.com/iterative-computer/powermove";
-pub(crate) const MESSAGE: &str = "Enjoying Powermove? A star on GitHub helps a lot.";
+pub(crate) const URL: &str = "https://github.com/goml/gostudio";
+pub(crate) const MESSAGE: &str = "Enjoying goStudio? A star on GitHub helps a lot.";
 const FIRST_AT: u64 = 3;
 const AGAIN_AFTER: u64 = 10;
 const ASKS: u64 = 2;
@@ -91,9 +91,9 @@ fn starred(kernel: &KernelHandle) -> bool {
 
 fn write(kernel: &KernelHandle, key: &str, value: Value) {
     drop(
-        kernel.state_transaction(pm_kernel::state::StateTransaction {
+        kernel.state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
-            ops: vec![pm_kernel::state::StateOp::Setting {
+            ops: vec![gs_kernel::state::StateOp::Setting {
                 key: key.into(),
                 value: Some(value),
             }],
@@ -102,7 +102,7 @@ fn write(kernel: &KernelHandle, key: &str, value: Value) {
 }
 
 fn report(action: StarAction, ask: u8) {
-    pm_telemetry::capture(pm_telemetry::Event::StarAsk(pm_telemetry::StarAsk {
+    gs_telemetry::capture(gs_telemetry::Event::StarAsk(gs_telemetry::StarAsk {
         action,
         ask,
     }));
@@ -248,11 +248,11 @@ mod tests {
     /// ends the asks.
     #[::core::prelude::v1::test]
     fn the_profile_keeps_the_count_and_a_star_from_onboarding_ends_it() {
-        use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
+        use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
         let temp = tempfile::tempdir().unwrap();
         let profile = temp.path().canonicalize().unwrap();
         drop(
-            pm_kernel::persistence::LibraryWriter::open(&profile, DiskFormat::V1_2, None).unwrap(),
+            gs_kernel::persistence::LibraryWriter::open(&profile, DiskFormat::V1_2, None).unwrap(),
         );
         let actor = KernelActor::spawn(KernelConfig::default());
         actor
@@ -304,7 +304,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn the_setting_keys_are_profile_settings() {
-        assert!(pm_kernel::state::is_setting(STARRED));
-        assert!(pm_kernel::state::is_setting(STATE));
+        assert!(gs_kernel::state::is_setting(STARRED));
+        assert!(gs_kernel::state::is_setting(STATE));
     }
 }

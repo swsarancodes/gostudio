@@ -1,7 +1,7 @@
 //! The API keys Settings › Providers keeps for Claude Code and Codex: an
 //! Anthropic key (Claude Code runs on it while signed out of Claude) and the
-//! OpenAI key Codex saved in its own Keychain item (shown masked). Aero never
-//! reads either: it runs only on Powermove inference (`crate::inference`).
+//! OpenAI key Codex saved in its own Keychain item (shown masked). goStudio Agent never
+//! reads either: it runs only on goStudio inference (`crate::inference`).
 use crate::account::Model;
 use crate::edge::{Net, NetRequest, Secrets, fetch};
 use crate::launch::Environment;

@@ -10,7 +10,7 @@ import { DEVELOPMENT_ONLY, productionProblems } from '../src/production';
 /** What a well-configured production Worker has. */
 const production = (data: Parameters<typeof makeEnv>[0]): CloudflareBindings => ({
   ...makeEnv(data), ENVIRONMENT: 'production', TURNSTILE_ENABLED: '1', TURNSTILE_SITE_KEY: '0x4AAAAAAFEFmLgsfY1Hnm3q', TURNSTILE_SECRET_KEY: '0x4AAAAAAFlivesecretlivesecret',
-  STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_configured', STRIPE_PRICE_AEROLITE: 'price_live_aerolite',
+  STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_configured', STRIPE_PRICE_GOAGENTLITE: 'price_live_goagentlite',
 });
 
 test('6. production refuses to serve with any development setting, or without its live keys and prices', async () =>
@@ -24,7 +24,7 @@ test('6. production refuses to serve with any development setting, or without it
       expect([name, r.status]).toEqual([name, 503]);
       expect(await r.json() as unknown).toEqual({ error: { code: 'misconfigured' } });
     }
-    for (const [name, value] of [['STRIPE_PRICE_AEROLITE', undefined], ['STRIPE_WEBHOOK_SECRET', undefined], ['TURNSTILE_SECRET_KEY', undefined], ['TURNSTILE_SITE_KEY', '1x00000000000000000000AA'], ['STRIPE_SECRET_KEY', 'sk_test_x'], ['TURNSTILE_ENABLED', '0']] as const) {
+    for (const [name, value] of [['STRIPE_PRICE_GOAGENTLITE', undefined], ['STRIPE_WEBHOOK_SECRET', undefined], ['TURNSTILE_SECRET_KEY', undefined], ['TURNSTILE_SITE_KEY', '1x00000000000000000000AA'], ['STRIPE_SECRET_KEY', 'sk_test_x'], ['TURNSTILE_ENABLED', '0']] as const) {
       const r = await app.request('/v1/store/featured', {}, { ...good, [name]: value } as CloudflareBindings);
       expect([name, r.status]).toEqual([name, 503]);
     }
@@ -81,11 +81,11 @@ test('8. the direct OAuth routes share the auth routes’ per-IP edge limit', as
     expect((await app.request('/v1/auth/oauth2/callback/google?code=x&state=y', {}, env)).status).toBe(429);
   }));
 
-test('without a usable AERO_PRICING only Aero refuses (503 misconfigured); health, the Store, /v1 and billing keep working', async () =>
+test('without a usable GOAGENT_PRICING only goStudio Agent refuses (503 misconfigured); health, the Store, /v1 and billing keep working', async () =>
   withData(async (data) => {
     const app = createApp({ data: () => data });
     for (const pricing of [undefined, '{"version":"x"}']) {
-      for (const env of [{ ...production(data), AERO_PRICING: pricing }, { ...makeEnv(data), AERO_PRICING: pricing }] as CloudflareBindings[]) {
+      for (const env of [{ ...production(data), GOAGENT_PRICING: pricing }, { ...makeEnv(data), GOAGENT_PRICING: pricing }] as CloudflareBindings[]) {
         expect(productionProblems(env)).toEqual([]);
         const user = await seedSession(data, env, `p${crypto.randomUUID().slice(0, 8)}@example.com`);
         expect((await app.request('/health', {}, env)).status).toBe(200);
@@ -94,7 +94,7 @@ test('without a usable AERO_PRICING only Aero refuses (503 misconfigured); healt
         const bill = await app.request('/v2/billing', { headers: user.headers }, env);
         expect(bill.status).toBe(200);
         expect((await bill.json() as any).credits).toEqual({ included: 0, used: 0, remaining: 0 });
-        for (const [path, init] of [['/v2/aero/models', {}], ['/v2/aero/chat/completions', { method: 'POST', body: '{}' }]] as const) {
+        for (const [path, init] of [['/v2/goagent/models', {}], ['/v2/goagent/chat/completions', { method: 'POST', body: '{}' }]] as const) {
           const r = await app.request(path, { ...init, headers: user.headers }, env);
           expect([path, r.status]).toEqual([path, 503]);
           expect(await r.json() as unknown).toEqual({ error: { code: 'misconfigured' } });

@@ -22,7 +22,7 @@ fn main() -> anyhow::Result<()> {
         "invalid duration/rate"
     );
     worker::offscreen(
-        pm_gpu::Gpu::new("S3 headless engine GPU")?,
+        gs_gpu::Gpu::new("S3 headless engine GPU")?,
         worker::Options {
             scene: render::Scene::load(&doc)?,
             pq: arg("pq").map(|p| render::Scene::pq(&p)).transpose()?,

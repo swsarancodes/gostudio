@@ -12,8 +12,8 @@ import run
 
 EXPRESSIONS = [
     '__extcheckClock.snapshot()',
-    '(async()=>{await __extcheckClock.settle(3);return {clock:__extcheckClock.snapshot(),project:PM.proj,time:PM.time,playing:PM.playing,errors:__compat.errors}})()',
-    '(()=>{PM.pause();PM.setTime(.5);return [PM.time,PM.playing]})()',
+    '(async()=>{await __extcheckClock.settle(3);return {clock:__extcheckClock.snapshot(),project:GS.proj,time:GS.time,playing:GS.playing,errors:__compat.errors}})()',
+    '(()=>{GS.pause();GS.setTime(.5);return [GS.time,GS.playing]})()',
     '__compat.loader.dispose().then(()=>true)',
 ]
 

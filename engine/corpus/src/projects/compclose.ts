@@ -58,7 +58,7 @@ function blurSlow(): CorpusProject {
 
 function blurText(): CorpusProject {
   const b = newProject('motion/blur-text', { name: 'Motion blur on text', w: 480, h: 270, backgroundFill: DARK });
-  b.add(b.layer('text', { name: 'Sliding title (blur)', mblur: true, d: { text: 'Powermove', size: 44, weight: 700, color: '#FFFFFF', align: 'left' }, p: { 'position.x': b.ch(20, [[0, 20], [2, 260]]), 'position.y': 50 } }));
+  b.add(b.layer('text', { name: 'Sliding title (blur)', mblur: true, d: { text: 'goStudio', size: 44, weight: 700, color: '#FFFFFF', align: 'left' }, p: { 'position.x': b.ch(20, [[0, 20], [2, 260]]), 'position.y': 50 } }));
   b.add(b.layer('text', { name: 'Spinning label (blur)', mblur: true, d: { text: 'Spin', size: 36, weight: 600, color: '#FF6B1A', align: 'center' }, p: { 'position.x': 120, 'position.y': 170, rotation: b.ch(0, [[0, 0], [2, 540]]) } }));
   b.add(b.layer('text', { name: 'Zooming label (blur)', mblur: true, d: { text: 'Zoom', size: 24, weight: 500, color: '#4C8DFF', align: 'center' }, p: { 'position.x': 340, 'position.y': 180, 'scale.x': b.ch(40, [[0, 40], [2, 300]]), 'scale.y': b.ch(40, [[0, 40], [2, 300]]) } }));
   const group = b.layer('group', { name: 'Text group (blur)', mblur: true, p: { 'position.x': b.ch(0, [[0, 0], [2, -120]]) } });
@@ -112,7 +112,7 @@ function spaceVector(): CorpusProject {
 
 function spaceText(): CorpusProject {
   const b = newProject('space25d/text', { name: '2.5D text', w: 640, h: 360, backgroundFill: DARK });
-  b.add(b.layer('text', { name: 'Swinging title', threeD: true, d: { text: 'Powermove', size: 56, weight: 700, color: '#FFFFFF', align: 'center' }, p: { 'position.x': 320, 'position.y': 110, 'rotation.y': b.ch(-50, [[0, -50], [2.5, 50]]), perspective: 45 } }));
+  b.add(b.layer('text', { name: 'Swinging title', threeD: true, d: { text: 'goStudio', size: 56, weight: 700, color: '#FFFFFF', align: 'center' }, p: { 'position.x': 320, 'position.y': 110, 'rotation.y': b.ch(-50, [[0, -50], [2.5, 50]]), perspective: 45 } }));
   b.add(b.layer('text', { name: 'Floor label', threeD: true, d: { text: 'on the floor', size: 40, weight: 500, color: '#FF6B1A', align: 'center' }, p: { 'position.x': 320, 'position.y': 280, 'rotation.x': 65, 'position.z': b.ch(150, [[0, 150], [2.5, -100]]) } }));
   const rig = b.layer('group', { name: '3D group of text', threeD: true, p: { 'position.x': 520, 'position.y': 200, 'anchor.x': 520, 'anchor.y': 200, 'rotation.x': b.ch(-30, [[0, -30], [2.5, 30]]) } });
   b.add(b.layer('text', { name: 'Grouped text', group: rig.id, d: { text: 'grouped', size: 30, color: '#3FCF8E', align: 'left' }, p: { 'position.x': 460, 'position.y': 200 } }));

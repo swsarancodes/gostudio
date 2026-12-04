@@ -1,4 +1,4 @@
-//! Credential scan of staged source, as main's `@powermove/registry/scan`:
+//! Credential scan of staged source, as main's `@gostudio/registry/scan`:
 //! credentials never reach the library; extensions declare `vars` instead.
 use regex::Regex;
 use std::{collections::BTreeMap, fs, path::Path, sync::OnceLock};
@@ -32,7 +32,7 @@ fn patterns() -> &'static Patterns {
                 ("a private key", r(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
             ],
             openai: r(r"(?-u:\b)sk-[A-Za-z0-9_-]{16,}(?-u:\b)"),
-            waiver: r(r"powermove-secret-ok:\s*(.{3,200})"),
+            waiver: r(r"gostudio-secret-ok:\s*(.{3,200})"),
             path_like: r(r"(?i)^(?:https?://|data:image/|\.?\.?/)"),
             hex: r(r"(?i)^#[0-9a-f]+$"),
         }
@@ -221,7 +221,7 @@ mod tests {
             scan_text("a.ts", &format!("t = `{random}`")),
             vec![(1, "a secret")]
         );
-        let waived = format!("t = '{random}' // powermove-secret-ok: public fixture id");
+        let waived = format!("t = '{random}' // gostudio-secret-ok: public fixture id");
         assert!(scan_text("a.ts", &waived).is_empty());
         assert!(scan_text("logo.png", &line).is_empty());
         for ordinary in [

@@ -1,20 +1,20 @@
 //! Menu commands over the selected layers: plain plans over a publication, so
 //! they run and test without a window. The kernel validates at execution.
 use crate::dialogs::PrecomposeDraft;
-use pm_kernel::commands::comps::PrecomposeMode;
-use pm_kernel::commands::content::ContentCommand;
-use pm_kernel::commands::groups::GroupCommand;
-use pm_kernel::commands::keyframes::{KeyframeCommand, SimplifyScope};
-use pm_kernel::commands::layers::{AddLayer, LayerPatch, ParentChange, Restack};
-use pm_kernel::commands::media::{CopiedMedia, MediaCommand};
-use pm_kernel::commands::precompose::{can_leave_attributes, next_name};
-use pm_kernel::commands::properties::SetProperty;
-use pm_kernel::commands::text::{SplitMode, TextCommand};
-use pm_kernel::commands::timing::{RetimeMode, TimeEdge, TimingCommand};
-use pm_kernel::commands::transform::{AlignMode, Spread, TransformCommand};
-use pm_kernel::model::{LayerInfo, list_layers};
-use pm_kernel::{Command, CompCommand, LayerCommand, PropertyCommand, Published, new_id};
-use pm_model::{Map, Value};
+use gs_kernel::commands::comps::PrecomposeMode;
+use gs_kernel::commands::content::ContentCommand;
+use gs_kernel::commands::groups::GroupCommand;
+use gs_kernel::commands::keyframes::{KeyframeCommand, SimplifyScope};
+use gs_kernel::commands::layers::{AddLayer, LayerPatch, ParentChange, Restack};
+use gs_kernel::commands::media::{CopiedMedia, MediaCommand};
+use gs_kernel::commands::precompose::{can_leave_attributes, next_name};
+use gs_kernel::commands::properties::SetProperty;
+use gs_kernel::commands::text::{SplitMode, TextCommand};
+use gs_kernel::commands::timing::{RetimeMode, TimeEdge, TimingCommand};
+use gs_kernel::commands::transform::{AlignMode, Spread, TransformCommand};
+use gs_kernel::model::{LayerInfo, list_layers};
+use gs_kernel::{Command, CompCommand, LayerCommand, PropertyCommand, Published, new_id};
+use gs_model::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -50,8 +50,8 @@ pub fn key_count(published: &Published, ids: &[String]) -> usize {
 
 fn layer(published: &Published, id: &str) -> Option<Value> {
     let root = published.snapshot.root()?;
-    let loc = pm_kernel::model::find_layer(root, id)?;
-    Some(pm_kernel::model::layer_at(root, &loc)?.to_value())
+    let loc = gs_kernel::model::find_layer(root, id)?;
+    Some(gs_kernel::model::layer_at(root, &loc)?.to_value())
 }
 fn kind(layer: &Value) -> Option<&str> {
     layer.get("type").and_then(Value::as_str)
@@ -60,13 +60,13 @@ fn kind(layer: &Value) -> Option<&str> {
 /// clip on the track it shows on (`TimingCommand::InTracks`); in the Layers
 /// timeline it is After Effects' layer edit, as it is.
 pub(crate) fn in_tracks(published: &Published, command: TimingCommand) -> TimingCommand {
-    let mut view = pm_panel_timeline::TimelineModel::default();
+    let mut view = gs_panel_timeline::TimelineModel::default();
     view.restore_ui(&published.ui_state);
-    if view.mode != pm_panel_timeline::TimelineMode::Tracks {
+    if view.mode != gs_panel_timeline::TimelineMode::Tracks {
         return command;
     }
-    let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
-    pm_panel_timeline::tracks::in_tracks(&index, &view.reveal, command)
+    let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+    gs_panel_timeline::tracks::in_tracks(&index, &view.reveal, command)
 }
 
 /// Where a layer made in the viewer goes while the timeline shows tracks,
@@ -89,18 +89,18 @@ pub(crate) fn place_on_top(
     let from = (time * fps).round() / fps;
     let comp_end = comp_number(published, "dur").unwrap_or(0.);
     let end = from + duration.unwrap_or_else(|| (comp_end - from).max(0.1));
-    let mut view = pm_panel_timeline::TimelineModel::default();
+    let mut view = gs_panel_timeline::TimelineModel::default();
     view.restore_ui(&published.ui_state);
-    let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
-    let (track, at) = pm_panel_timeline::tracks::top_place(&index, &view.reveal, kind, from, end);
+    let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+    let (track, at) = gs_panel_timeline::tracks::top_place(&index, &view.reveal, kind, from, end);
     Some((u32::try_from(track).ok()?, at))
 }
 
 /// Whether the timeline shows tracks (its published view).
 pub(crate) fn shows_tracks(published: &Published) -> bool {
-    let mut view = pm_panel_timeline::TimelineModel::default();
+    let mut view = gs_panel_timeline::TimelineModel::default();
     view.restore_ui(&published.ui_state);
-    view.mode == pm_panel_timeline::TimelineMode::Tracks
+    view.mode == gs_panel_timeline::TimelineMode::Tracks
 }
 
 fn plain(label: &str, commands: Vec<Command>) -> Plan {
@@ -208,7 +208,7 @@ pub enum Clipboard {
     #[default]
     Empty,
     Layers(Arc<CopiedLayers>),
-    Keys(Vec<pm_panel_timeline::ClipboardTrack>),
+    Keys(Vec<gs_panel_timeline::ClipboardTrack>),
 }
 static CLIPBOARD: Mutex<Clipboard> = Mutex::new(Clipboard::Empty);
 
@@ -408,10 +408,10 @@ pub fn copy_layers(
     let expanded = facts.expanded();
     let root = published.snapshot.root()?;
     let open = published.snapshot.open_comp();
-    let source_comp = pm_kernel::model::comp_node(root, open.as_deref())?;
-    let layers: Vec<_> = pm_kernel::model::layers_of(source_comp)
+    let source_comp = gs_kernel::model::comp_node(root, open.as_deref())?;
+    let layers: Vec<_> = gs_kernel::model::layers_of(source_comp)
         .filter(|layer| layer.get("id").and_then(crate::node_string).is_some_and(|id| expanded.contains(id)))
-        .map(pm_model::Node::to_value)
+        .map(gs_model::Node::to_value)
         .collect();
     if layers.is_empty() {
         return None;
@@ -437,7 +437,7 @@ pub fn copy_layers(
         if !seen.insert(id.clone()) {
             continue;
         }
-        let Some(comp) = comps.and_then(|comps| comps.get(&id)).map(pm_model::Node::to_value) else {
+        let Some(comp) = comps.and_then(|comps| comps.get(&id)).map(gs_model::Node::to_value) else {
             continue;
         };
         if let Some(layers) = comp.get("layers").and_then(Value::as_array) {
@@ -523,7 +523,7 @@ impl CopiedLayers {
             if let Some(layers) = comp.get("layers").and_then(Value::as_array) {
                 for layer in layers {
                     if let Some(id) = layer.get("id").and_then(Value::as_str)
-                        && pm_kernel::model::find_layer(root, id).is_some()
+                        && gs_kernel::model::find_layer(root, id).is_some()
                     {
                         layer_ids.entry(id.to_owned()).or_insert_with(|| new_id("L"));
                     }
@@ -594,23 +594,23 @@ pub fn route(name: &str, args: &[serde_json::Value]) -> Option<Route> {
     }
 }
 /// A plan's one Undo step; a selection-only plan writes nothing.
-pub fn transaction(plan: &Plan, expected_revision: Option<u64>) -> Option<pm_kernel::Call> {
+pub fn transaction(plan: &Plan, expected_revision: Option<u64>) -> Option<gs_kernel::Call> {
     if plan.commands.is_empty() {
         return None;
     }
     let label = Some(plan.label.clone());
-    let body = pm_kernel::WriteBody::Commands(plan.commands.clone());
+    let body = gs_kernel::WriteBody::Commands(plan.commands.clone());
     Some(match &plan.select {
-        Some(ids) => pm_kernel::Call::TransactWithSelection {
+        Some(ids) => gs_kernel::Call::TransactWithSelection {
             label,
             body,
             expected_revision,
-            selection: pm_kernel::SelectionCall::Layers {
+            selection: gs_kernel::SelectionCall::Layers {
                 ids: ids.clone(),
                 add: false,
             },
         },
-        None => pm_kernel::Call::Transact {
+        None => gs_kernel::Call::Transact {
             label,
             body,
             expected_revision,
@@ -712,7 +712,7 @@ impl Facts {
     fn info(&self, id: &str) -> Option<&LayerInfo> {
         self.layers.iter().find(|l| l.id == id)
     }
-    /// The selection with everything inside its groups (`PM.expandGroups`).
+    /// The selection with everything inside its groups (`GS.expandGroups`).
     fn expanded(&self) -> HashSet<&str> {
         let mut members: HashMap<&str, Vec<&str>> = HashMap::new();
         for layer in &self.layers {
@@ -786,8 +786,8 @@ pub fn host_rows(
             }
         }
         "layer-mattes" => {
-            let loc = pm_kernel::model::find_layer(root, layer)?;
-            let mut mirror = pm_kernel::QueryMirror::new(published);
+            let loc = gs_kernel::model::find_layer(root, layer)?;
+            let mut mirror = gs_kernel::QueryMirror::new(published);
             for candidate in &list_layers(root, None) {
                 if relation_at(&mut mirror, &loc, "validMatteSource", ("id", &candidate.id)) {
                     rows.push(json!({"v": candidate.id, "label": label(candidate)}));
@@ -800,7 +800,7 @@ pub fn host_rows(
 }
 /// A kernel relation question about `layer` (`wouldCycle`, `validMatteSource`).
 fn relation(
-    mirror: &mut pm_kernel::QueryMirror,
+    mirror: &mut gs_kernel::QueryMirror,
     published: &Published,
     op: &str,
     layer: &str,
@@ -809,7 +809,7 @@ fn relation(
     let Some(at) = published
         .snapshot
         .root()
-        .and_then(|root| pm_kernel::model::find_layer(root, layer))
+        .and_then(|root| gs_kernel::model::find_layer(root, layer))
     else {
         return false;
     };
@@ -817,8 +817,8 @@ fn relation(
 }
 
 fn relation_at(
-    mirror: &mut pm_kernel::QueryMirror,
-    at: &pm_kernel::model::LayerLoc,
+    mirror: &mut gs_kernel::QueryMirror,
+    at: &gs_kernel::model::LayerLoc,
     op: &str,
     (key, other): (&str, &str),
 ) -> bool {
@@ -856,23 +856,23 @@ fn parent_candidates<'a>(
         .snapshot
         .root()
         .and_then(|root| {
-            pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
+            gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())
         })
         .is_some_and(|comp| {
-            pm_kernel::model::layers_of(comp)
+            gs_kernel::model::layers_of(comp)
                 .enumerate()
                 .all(|(i, node)| {
                     layers.get(i).is_some_and(|row| row.index == i)
                         && ["parent", "group"].iter().all(|key| {
                             node.get(key).is_none_or(|value| {
-                                matches!(value.kind(), pm_model::NodeKind::Null)
+                                matches!(value.kind(), gs_model::NodeKind::Null)
                                     || crate::node_string(value).is_some()
                             })
                         })
                 })
         });
     if by_id.len() != layers.len() || !plain_relations {
-        let mut mirror = pm_kernel::QueryMirror::new(published);
+        let mut mirror = gs_kernel::QueryMirror::new(published);
         return layers
             .iter()
             .filter(|candidate| {
@@ -966,7 +966,7 @@ fn matte_pair(published: &Published, facts: &Facts) -> Option<(String, String)> 
     let [top, bottom] = facts.selected.as_slice() else {
         return None;
     };
-    let mut mirror = pm_kernel::QueryMirror::new(published);
+    let mut mirror = gs_kernel::QueryMirror::new(published);
     (!matches!(
         bottom.kind.as_str(),
         "audio" | "null" | "adjustment" | "group"
@@ -988,7 +988,7 @@ fn embedded_audio(layer: &Value) -> Option<bool> {
 }
 /// The `on` switch as the viewer shows it at `time` (it can be animated).
 fn shown(published: &Published, info: &LayerInfo, time: f64) -> bool {
-    pm_kernel::QueryMirror::new(published)
+    gs_kernel::QueryMirror::new(published)
         .queries()
         .evaluate(None, &info.id, "l.on", time)
         .ok()
@@ -1266,9 +1266,9 @@ fn selection_plan(ids: Vec<String>) -> Plan {
 /// edited, which is not the project's own while a pre-comp is open.
 fn comp_number(published: &Published, key: &str) -> Option<f64> {
     let root = published.snapshot.root()?;
-    let open = pm_kernel::model::open_comp_id(root);
-    pm_kernel::model::comp_node(root, open.as_deref())
-        .or_else(|| pm_kernel::model::comp_node(root, None))?
+    let open = gs_kernel::model::open_comp_id(root);
+    gs_kernel::model::comp_node(root, open.as_deref())
+        .or_else(|| gs_kernel::model::comp_node(root, None))?
         .get(key)?
         .to_value()
         .as_f64()
@@ -1326,9 +1326,9 @@ fn new_layer(published: &Published, kind: &str, name: &str, centred: bool, time:
         time,
     };
     let mut commands: Vec<Command> = vec![LayerCommand::Add(Box::new(add)).into()];
-    if let Some(group) = pm_panel_timeline::focused_group_for_published(published) {
+    if let Some(group) = gs_panel_timeline::focused_group_for_published(published) {
         commands.push(
-            pm_kernel::GroupCommand::MoveToGroup {
+            gs_kernel::GroupCommand::MoveToGroup {
                 layer_ids: vec![id.clone()],
                 group: Some(group),
                 time,
@@ -1406,7 +1406,7 @@ fn nudge(
     delta: [f64; 2],
     time: f64,
 ) -> Option<Plan> {
-    let mut mirror = pm_kernel::QueryMirror::new(published);
+    let mut mirror = gs_kernel::QueryMirror::new(published);
     let ids: HashSet<&str> = selected.iter().map(String::as_str).collect();
     let unlocked: Vec<String> = layers
         .iter()
@@ -1549,9 +1549,9 @@ fn unlocked(
 /// The open composition's work area (`work`), else all of it.
 fn work_area(published: &Published) -> Option<(f64, f64)> {
     let root = published.snapshot.root()?;
-    let open = pm_kernel::model::open_comp_id(root);
-    let comp = pm_kernel::model::comp_node(root, open.as_deref())
-        .or_else(|| pm_kernel::model::comp_node(root, None))?
+    let open = gs_kernel::model::open_comp_id(root);
+    let comp = gs_kernel::model::comp_node(root, open.as_deref())
+        .or_else(|| gs_kernel::model::comp_node(root, None))?
         .to_value();
     let work = comp.get("work").and_then(Value::as_array);
     let at = |i: usize| work.and_then(|w| w.get(i)).and_then(Value::as_f64);
@@ -1631,7 +1631,7 @@ pub fn command_plan(
     };
     match name {
         "editTransition" => {
-            use pm_kernel::commands::{
+            use gs_kernel::commands::{
                 effects::{Edge, EffectCommand},
                 transition_edges,
             };
@@ -1675,7 +1675,7 @@ pub fn command_plan(
             Some(plain("Edit Transition", vec![command.into()]))
         }
         "addTransition" | "removeTransition" | "addEdgeFade" => {
-            use pm_kernel::commands::{effects::Edge, transition_edges};
+            use gs_kernel::commands::{effects::Edge, transition_edges};
             let kind = args.first()?.as_str()?;
             let target = args.get(1)?.as_str()?;
             let edge = match args.get(2)?.as_str()? {
@@ -1688,14 +1688,14 @@ pub fn command_plan(
             } else {
                 Some(transition_edges::builtin_spec(kind)?)
             };
-            let mut view = pm_panel_timeline::TimelineModel::default();
+            let mut view = gs_panel_timeline::TimelineModel::default();
             view.restore_ui(&published.ui_state);
             let commands = transition_edges::plan(
                 published.snapshot.root()?,
                 target,
                 edge,
                 spec,
-                view.mode == pm_panel_timeline::TimelineMode::Tracks && name != "addEdgeFade",
+                view.mode == gs_panel_timeline::TimelineMode::Tracks && name != "addEdgeFade",
             )
             .ok()?;
             Some(plain(
@@ -1708,7 +1708,7 @@ pub fn command_plan(
             ))
         }
         "addDefaultTransition" => {
-            use pm_kernel::commands::effects::{Edge, TransitionDefinition, TransitionSpec};
+            use gs_kernel::commands::effects::{Edge, TransitionDefinition, TransitionSpec};
             let clip = layers.iter().find(|clip| {
                 selected.contains(&clip.id) && clip.kind != "audio" && !clip.effectively_locked
             })?;
@@ -1717,9 +1717,9 @@ pub fn command_plan(
             } else {
                 Edge::Out
             };
-            let mut view = pm_panel_timeline::TimelineModel::default();
+            let mut view = gs_panel_timeline::TimelineModel::default();
             view.restore_ui(&published.ui_state);
-            let commands = pm_kernel::commands::transition_edges::plan(
+            let commands = gs_kernel::commands::transition_edges::plan(
                 published.snapshot.root()?,
                 &clip.id,
                 edge,
@@ -1731,7 +1731,7 @@ pub fn command_plan(
                     duration: Some(0.5),
                     params: Map::new(),
                 }),
-                view.mode == pm_panel_timeline::TimelineMode::Tracks,
+                view.mode == gs_panel_timeline::TimelineMode::Tracks,
             )
             .ok()?;
             Some(plain("Add Default Transition", commands))
@@ -1744,7 +1744,7 @@ pub fn command_plan(
             let kind = args.first().and_then(serde_json::Value::as_str)?;
             let id = new_id("L");
             let (label, commands, select) =
-                pm_panel_studio3d::properties::add_layer(published, time, kind, &id).ok()?;
+                gs_panel_studio3d::properties::add_layer(published, time, kind, &id).ok()?;
             Some(Plan {
                 label,
                 commands,
@@ -2411,7 +2411,7 @@ pub fn disabled(published: Option<&Published>, layers: &[LayerInfo]) -> BTreeSet
         published,
         layers,
         &CommandRows::new(layers),
-        published.is_some_and(pm_panel_studio3d::viewport::supports_navigation),
+        published.is_some_and(gs_panel_studio3d::viewport::supports_navigation),
     )
 }
 
@@ -2559,15 +2559,15 @@ pub(crate) fn disabled_indexed(
     // One video layer that still carries its soundtrack.
     let soundtrack = matches!(selected.as_slice(), [l] if l.kind == "video"
     && published.snapshot.root().and_then(|root| {
-        let comp = pm_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())?;
+        let comp = gs_kernel::model::comp_node(root, published.snapshot.open_comp().as_deref())?;
         comp.get("layers").and_then(|stack| stack.at(l.index))
             .filter(|node| node.get("id").and_then(crate::node_string) == Some(l.id.as_str()))
-            .or_else(|| pm_kernel::model::find_layer(root, &l.id)
-                .and_then(|loc| pm_kernel::model::layer_at(root, &loc)))
+            .or_else(|| gs_kernel::model::find_layer(root, &l.id)
+                .and_then(|loc| gs_kernel::model::layer_at(root, &loc)))
     }).is_some_and(|node| {
         node.get("type").and_then(crate::node_string) == Some("video")
-            && matches!(node.get("d").and_then(|d| d.get("embeddedAudio")).map(pm_model::Node::kind),
-                Some(pm_model::NodeKind::Bool(true)))
+            && matches!(node.get("d").and_then(|d| d.get("embeddedAudio")).map(gs_model::Node::kind),
+                Some(gs_model::NodeKind::Bool(true)))
     }));
     for name in ["separateAudio", "toggleAudioMute"] {
         set(name, editable && soundtrack);
@@ -2767,10 +2767,10 @@ mod parent_filter_tests {
                 "from": 0, "dur": 5, "lock": i == 0 || i == 306,
             }));
         }
-        use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+        use gs_kernel::{KernelActor, KernelConfig, OpenSource};
         let actor = KernelActor::spawn(KernelConfig::default());
         let kernel = actor.handle();
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             &serde_json::json!({
                 "id": "project", "compId": "c", "w": 64, "h": 64, "fps": 30, "dur": 5,
                 "layers": stack,
@@ -2788,7 +2788,7 @@ mod parent_filter_tests {
         assert_eq!(facts.layers.len(), 639);
         let children = [facts.info("l1").unwrap(), facts.info("l2").unwrap()];
         assert!(children.iter().all(|l| l.effectively_locked));
-        let mut mirror = pm_kernel::QueryMirror::new(&published);
+        let mut mirror = gs_kernel::QueryMirror::new(&published);
         let expected: Vec<_> = facts
             .layers
             .iter()
@@ -2840,12 +2840,12 @@ pub fn palette_layers(published: &Published) -> Vec<(String, String)> {
     published
         .snapshot
         .root()
-        .map(|root| pm_kernel::model::layer_names(root, None))
+        .map(|root| gs_kernel::model::layer_names(root, None))
         .unwrap_or_default()
 }
 
 /// Last registered provider wins, just as in the Effects browser.
-pub fn palette_effects(state: &pm_kernel::state::StateSnapshot) -> Vec<(String, String)> {
+pub fn palette_effects(state: &gs_kernel::state::StateSnapshot) -> Vec<(String, String)> {
     let mut effects = std::collections::BTreeMap::new();
     for entry in state.registries.get("effects").into_iter().flatten() {
         effects.insert(
@@ -2888,7 +2888,7 @@ pub fn transition_requests(plan: &Plan) -> Vec<(String, f64)> {
     plan.commands
         .iter()
         .filter_map(|command| match command {
-            Command::Effect(pm_kernel::EffectCommand::SetPairedTransition {
+            Command::Effect(gs_kernel::EffectCommand::SetPairedTransition {
                 left,
                 transition: Some(spec),
                 ..
@@ -2902,12 +2902,12 @@ pub fn transition_notice(published: &Published, requests: &[(String, f64)]) -> O
         let clip = layer(published, id)?;
         let transition = clip.get("transitionOut")?;
         let root = published.snapshot.root()?;
-        let loc = pm_kernel::model::find_layer(root, id)?;
-        let node = pm_kernel::model::layer_at(root, &loc)?;
-        let fitted = pm_kernel::commands::transition_edges::fitted_edge(
+        let loc = gs_kernel::model::find_layer(root, id)?;
+        let node = gs_kernel::model::layer_at(root, &loc)?;
+        let fitted = gs_kernel::commands::transition_edges::fitted_edge(
             root,
             node,
-            pm_kernel::commands::effects::Edge::Out,
+            gs_kernel::commands::effects::Edge::Out,
         )?;
         let duration = fitted.duration;
         let offset = fitted.offset;
@@ -2951,7 +2951,7 @@ impl TransitionMenuFacts {
         layers: &[LayerInfo],
         time: f64,
     ) -> Option<&'static str> {
-        use pm_kernel::commands::{effects::Edge, transition_edges};
+        use gs_kernel::commands::{effects::Edge, transition_edges};
         if published
             .ui_state
             .timeline
@@ -2962,7 +2962,7 @@ impl TransitionMenuFacts {
             return None;
         }
         let root = published.snapshot.root()?;
-        let composition = pm_kernel::model::open_comp_id(root);
+        let composition = gs_kernel::model::open_comp_id(root);
         let stamp = (published.snapshot.doc_id, published.revision());
         let selected = published.selection.layers();
         if self.stamp != Some(stamp) || self.composition != composition || self.selected != selected

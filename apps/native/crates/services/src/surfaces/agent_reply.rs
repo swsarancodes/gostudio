@@ -1,6 +1,6 @@
 //! A04/A05 backing at main c7f46a0564, shared/agent-media.ts: local media grants,
 //! inert remote media and byte-range plans for agent replies. No HTML execution.
-//! Conversation grouping lives in pm-panel-agentpanel (work_groups).
+//! Conversation grouping lives in gs-panel-agentpanel (work_groups).
 use super::{DocumentStamp, Flight, Ticket};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};

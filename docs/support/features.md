@@ -1,6 +1,6 @@
-# What Powermove can do
+# What goStudio can do
 
-Everything here is in the free editor. Only Aero, Powermove's own agent, needs the Aerolite plan.
+Everything here is in the free editor. Only goStudio Agent, goStudio's own agent, needs the goStudio Agent Lite plan.
 
 ## Motion and editing
 
@@ -45,7 +45,7 @@ Choose File › Export… (⌘E) or the Export button. Exports run in the backgr
 | WebM | VP9 |
 | PNG sequence | 8-bit or 16-bit |
 | Still frame | PNG |
-| Project file | a self-contained `.pmv` with its media |
+| Project file | a self-contained `.gsv` with its media |
 
 You can also set size and frame rate, SDR or HDR (PQ or HLG), quality, audio (16-bit, 24-bit or 32-bit float PCM), motion blur, transparent background, start timecode, and captions burned in or as `.srt` or `.vtt`. You can save export presets.
 
@@ -68,7 +68,7 @@ Layer › Add 3D Layer adds shapes, lights, cameras, sky, fog, terrain and scatt
 
 ## The agent
 
-The agent panel works with Aero (with Aerolite), Claude Code or Codex. It can edit your project and build effects, panels and extensions. Its changes are undoable. See "The agent".
+The agent panel works with goStudio Agent (with goStudio Agent Lite), Claude Code or Codex. It can edit your project and build effects, panels and extensions. Its changes are undoable. See "The agent".
 
 ## Extensions and the Store
 
@@ -83,9 +83,9 @@ Panels, effects, transitions, themes and keymaps are extensions. Install more fr
 
 ## Saving and recovery
 
-Projects save as `.pmv` files. Undo history is kept between sessions. If Powermove quits with unsaved changes, it offers to recover them next time.
+Projects save as `.gsv` files. Undo history is kept between sessions. If goStudio quits with unsaved changes, it offers to recover them next time.
 
-## What Powermove doesn't do
+## What goStudio doesn't do
 
 - It doesn't open After Effects projects or run After Effects plugins.
 - It doesn't record your screen.

@@ -7,7 +7,7 @@ import {
   type WindowRequest,
 } from "./model";
 
-/** Direct worker binding to pm_panel_timeline::v4, not an invented command on
+/** Direct worker binding to gs_panel_timeline::v4, not an invented command on
  * HostClient. The application installs this binding alongside HostDataService.
  */
 export interface NativeBinding {

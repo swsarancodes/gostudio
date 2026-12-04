@@ -1,6 +1,6 @@
-# @powermove/player
+# @gostudio/player
 
-The Powermove web player, bundled for browsers. It is built with esbuild from
+The goStudio web player, bundled for browsers. It is built with esbuild from
 the Electron app's player sources (`apps/desktop/src/renderer/src/player/`) at
 the commit pinned in `build.mjs`, read through `git archive` (the Electron app
 ships from main and is not on this branch). This package holds no runtime
@@ -8,9 +8,9 @@ source of its own.
 
 ## Entry points
 
-- `@powermove/player/player`: `createPlayer` (WebGL2 canvas player) and
+- `@gostudio/player/player`: `createPlayer` (WebGL2 canvas player) and
   `createEngine` (scene evaluation without a canvas).
-- `@powermove/player/svg-player`: `createSvgPlayer`, an SVG drawing backend
+- `@gostudio/player/svg-player`: `createSvgPlayer`, an SVG drawing backend
   over the same engine, for scenes made of text, solids, shapes and groups.
 
 ## Building

@@ -10,8 +10,8 @@ use crate::{
     sheets::{OpenSheet, from_surface},
 };
 use gpui::{prelude::*, *};
-use pm_kernel::commands::timing::{RetimeMode, TimingCommand};
-use pm_model::json::Value;
+use gs_kernel::commands::timing::{RetimeMode, TimingCommand};
+use gs_model::json::Value;
 use std::rc::Rc;
 
 pub const SPEED_ERROR: &str = "Enter a speed from 5 % to 10000 %.";
@@ -42,18 +42,18 @@ pub struct Fields {
 
 impl Draft {
     /// The first selected unlocked video or audio clip.
-    pub fn of(published: &pm_kernel::Published, tracks: bool) -> Option<Self> {
+    pub fn of(published: &gs_kernel::Published, tracks: bool) -> Option<Self> {
         let root = published.snapshot.root()?;
         let selected = published.selection.layers();
-        let info = pm_kernel::model::list_layers(root, None)
+        let info = gs_kernel::model::list_layers(root, None)
             .into_iter()
             .find(|l| {
                 selected.contains(&l.id)
                     && matches!(l.kind.as_str(), "video" | "audio")
                     && !l.effectively_locked
             })?;
-        let loc = pm_kernel::model::find_layer(root, &info.id)?;
-        let layer = pm_kernel::model::layer_at(root, &loc)?.to_value();
+        let loc = gs_kernel::model::find_layer(root, &info.id)?;
+        let layer = gs_kernel::model::layer_at(root, &loc)?.to_value();
         let d = layer.get("d");
         let field = |k: &str| d.and_then(|d| d.get(k));
         let constant = |v: Option<&Value>| match v {
@@ -254,7 +254,7 @@ impl Controller {
 mod tests {
     use super::{Draft, Fields, Plan, SPEED_ERROR};
     use crate::dialogs::{DialogId, WindowId};
-    use pm_kernel::commands::timing::{RetimeMode, TimingCommand};
+    use gs_kernel::commands::timing::{RetimeMode, TimingCommand};
 
     fn draft() -> Draft {
         Draft {
@@ -277,7 +277,7 @@ mod tests {
     }
     fn speed_of(plan: &Plan) -> f64 {
         match &plan.commands[0] {
-            pm_kernel::Command::Timing(TimingCommand::SetSpeed { speed, .. }) => *speed,
+            gs_kernel::Command::Timing(TimingCommand::SetSpeed { speed, .. }) => *speed,
             other => panic!("{other:?}"),
         }
     }
@@ -319,7 +319,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             &plan.commands[0],
-            pm_kernel::Command::Timing(TimingCommand::InTracks { .. })
+            gs_kernel::Command::Timing(TimingCommand::InTracks { .. })
         ));
     }
 
@@ -337,7 +337,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             &plan.commands[0],
-            pm_kernel::Command::Timing(TimingCommand::Retime {
+            gs_kernel::Command::Timing(TimingCommand::Retime {
                 mode: RetimeMode::Reverse,
                 ..
             })

@@ -1,4 +1,4 @@
-import type { TransitionDefinition } from 'powermove';
+import type { TransitionDefinition } from 'gostudio';
 
 export const BUILTIN_TRANSITIONS: TransitionDefinition[] = [
   {

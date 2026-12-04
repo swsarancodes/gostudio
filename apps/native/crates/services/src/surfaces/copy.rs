@@ -23,9 +23,9 @@ pub fn sign_in(step: SignInStep, signup: bool, provider: &str, email: &str) -> O
     match step {
         SignInStep::Start => Some(message(
             if signup {
-                "Create Your Powermove Account"
+                "Create Your goStudio Account"
             } else {
-                "Sign In to Powermove"
+                "Sign In to goStudio"
             },
             if signup {
                 "Everything you publish to the Store lives under your handle."
@@ -37,7 +37,7 @@ pub fn sign_in(step: SignInStep, signup: bool, provider: &str, email: &str) -> O
         SignInStep::Browser => Some(message(
             "Finish Signing In in Your Browser",
             format!(
-                "Powermove opened {provider} in your browser. When you’re done there, you’ll come straight back here."
+                "goStudio opened {provider} in your browser. When you’re done there, you’ll come straight back here."
             ),
             Some("Cancel"),
         )),
@@ -75,10 +75,10 @@ pub fn auth_error(error: AuthError, provider: &str, handle: &str) -> String {
         AuthError::Browser => format!("Couldn’t open {provider}. Try again."),
         // One line each in the sign-in sheet's column.
         AuthError::EmailRejected => "Couldn’t send a code to this address.".into(),
-        // No answer at all: offline, or Powermove itself is down.
-        AuthError::Offline => "Can’t reach Powermove. Try again in a moment.".into(),
+        // No answer at all: offline, or goStudio itself is down.
+        AuthError::Offline => "Can’t reach goStudio. Try again in a moment.".into(),
         AuthError::RateLimited => "Too many tries. Wait a minute, then try again.".into(),
-        AuthError::OldClient => "Update Powermove to sign in.".into(),
+        AuthError::OldClient => "Update goStudio to sign in.".into(),
         AuthError::ReturnLink => "Couldn’t finish signing in. Try again.".into(),
         AuthError::WrongCode => "That code didn’t match. Try again.".into(),
         AuthError::ExpiredCode => "That code has expired. Send a new one.".into(),
@@ -117,7 +117,7 @@ pub fn connection(state: ProviderState, provider: &str) -> Message {
         ),
         ProviderState::Disconnected => message(
             format!("Connect {provider}"),
-            format!("Use your {provider} subscription to power the Powermove agent."),
+            format!("Use your {provider} subscription to power the goStudio agent."),
             Some(&format!("Connect {provider}")),
         ),
         ProviderState::Connecting => message(
@@ -137,7 +137,7 @@ pub fn connection(state: ProviderState, provider: &str) -> Message {
         ),
         ProviderState::Unavailable => message(
             format!("{provider} Couldn’t Start"),
-            format!("Powermove couldn’t start its {provider} service."),
+            format!("goStudio couldn’t start its {provider} service."),
             Some("Try Again"),
         ),
     }
@@ -156,7 +156,7 @@ pub fn runtime(state: RuntimeState, runtime: &str) -> Option<Message> {
     Some(match state {
         RuntimeState::Needed => message(
             "",
-            format!("Powermove needs to install {runtime} first."),
+            format!("goStudio needs to install {runtime} first."),
             Some(&format!("Install {runtime}")),
         ),
         RuntimeState::Downloading => message("", format!("Downloading {runtime}…"), Some("Cancel")),
@@ -198,7 +198,7 @@ pub fn store_failure(failure: StoreFailure) -> &'static str {
         StoreFailure::Offline => "Can’t reach the Store. Check your connection.",
         StoreFailure::RateLimited => "Too many requests. Wait a moment and try again.",
         StoreFailure::OldClient => {
-            "This version of Powermove is too old for the Store. Update Powermove and try again."
+            "This version of goStudio is too old for the Store. Update goStudio and try again."
         }
         StoreFailure::Other => "Something went wrong. Try again.",
     }
@@ -244,7 +244,7 @@ pub fn sandbox(state: &SandboxState) -> Message {
         ),
         SandboxState::CouldNotRun => message(
             "Couldn’t Check",
-            "Powermove couldn’t run the sandbox check in this window. Close this and try again.",
+            "goStudio couldn’t run the sandbox check in this window. Close this and try again.",
             Some("Check Again"),
         ),
         SandboxState::Cancelled => message(
@@ -311,28 +311,28 @@ pub fn speech_delete(model: &str, size: &str) -> Confirmation {
 }
 pub fn delete_account() -> Confirmation {
     Confirmation {
-        message: "Delete your Powermove account?".into(),
-        informative: "Any Aerolite subscription is cancelled right away. Your published extensions stay on the Store under your handle. This can’t be undone.".into(),
+        message: "Delete your goStudio account?".into(),
+        informative: "Any goStudio Agent Lite subscription is cancelled right away. Your published extensions stay on the Store under your handle. This can’t be undone.".into(),
         buttons: vec!["Cancel".into(), "Delete Account".into()],
         default: 0,
         destructive: Some(1),
     }
 }
-/// Delete Account refused: Powermove Cloud couldn't cancel the Aerolite
+/// Delete Account refused: goStudio Cloud couldn't cancel the goStudio Agent Lite
 /// subscription in Stripe (`api:billing_unavailable`), so the account stays.
 pub fn delete_account_failed(error: &str) -> Option<&'static str> {
     (error == "api:billing_unavailable").then_some(
-        "Your account wasn’t deleted because your Aerolite subscription couldn’t be cancelled. Try again in a few minutes.",
+        "Your account wasn’t deleted because your goStudio Agent Lite subscription couldn’t be cancelled. Try again in a few minutes.",
     )
 }
 pub fn registry_switch(origin: &str, to_default: bool) -> Confirmation {
     if to_default {
         Confirmation {
-            message: "Use Powermove Cloud again?".into(),
+            message: "Use goStudio Cloud again?".into(),
             informative:
-                "You’ll be signed out, and the Store will show extensions from Powermove Cloud."
+                "You’ll be signed out, and the Store will show extensions from goStudio Cloud."
                     .into(),
-            buttons: vec!["Use Powermove Cloud".into(), "Cancel".into()],
+            buttons: vec!["Use goStudio Cloud".into(), "Cancel".into()],
             default: 0,
             destructive: None,
         }
@@ -343,8 +343,8 @@ pub fn registry_switch(origin: &str, to_default: bool) -> Confirmation {
 
 pub fn claude_consent(kind: super::client_consent::PromptKind) -> Confirmation {
     match kind{
-        super::client_consent::PromptKind::Add=>Confirmation{message:"Add Powermove to the Claude app?".into(),informative:"Claude could then use Powermove’s tools on this Mac, including working in your open projects. You can change this anytime in Settings ▸ Accounts.".into(),buttons:vec!["Don’t Add".into(),"Add to Claude".into()],default:0,destructive:None},
-        super::client_consent::PromptKind::SwitchOriginal=>Confirmation{message:"Use Powermove Native with the Claude app?".into(),informative:"Claude is set up to use the original Powermove app. Switching changes that one entry in Claude’s settings, and you can change it anytime in Settings ▸ Accounts.".into(),buttons:vec!["Keep Original".into(),"Switch to Powermove Native".into()],default:0,destructive:None},
+        super::client_consent::PromptKind::Add=>Confirmation{message:"Add goStudio to the Claude app?".into(),informative:"Claude could then use goStudio’s tools on this Mac, including working in your open projects. You can change this anytime in Settings ▸ Accounts.".into(),buttons:vec!["Don’t Add".into(),"Add to Claude".into()],default:0,destructive:None},
+        super::client_consent::PromptKind::SwitchOriginal=>Confirmation{message:"Use goStudio Native with the Claude app?".into(),informative:"Claude is set up to use the original goStudio app. Switching changes that one entry in Claude’s settings, and you can change it anytime in Settings ▸ Accounts.".into(),buttons:vec!["Keep Original".into(),"Switch to goStudio Native".into()],default:0,destructive:None},
     }
 }
 pub fn external_client(client: super::agent_clients::Client) -> (&'static str, &'static str) {
@@ -382,7 +382,7 @@ pub fn external_client_row(
 ) -> Message {
     let (name, detail) = external_client(client);
     match state {
-        ExternalClientState::NotAdded => message(name, detail, Some("Add Powermove")),
+        ExternalClientState::NotAdded => message(name, detail, Some("Add goStudio")),
         ExternalClientState::Adding => message(name, detail, Some("Adding…")),
         ExternalClientState::Removing => message(name, detail, Some("Removing…")),
         ExternalClientState::Added => message(name, detail, Some("Remove")),
@@ -391,10 +391,10 @@ pub fn external_client_row(
         }
         ExternalClientState::Original => message(
             name,
-            "Claude is using the original Powermove app.",
-            Some("Add Powermove"),
+            "Claude is using the original goStudio app.",
+            Some("Add goStudio"),
         ),
-        ExternalClientState::Handwritten => message(name, "Powermove is set up in this app.", None),
+        ExternalClientState::Handwritten => message(name, "goStudio is set up in this app.", None),
         ExternalClientState::Unreadable => message(
             name,
             "Its settings can’t be edited automatically. Use Copy Setup below.",
@@ -407,7 +407,7 @@ pub fn external_client_row(
             } else {
                 "Couldn’t change this app’s settings. Try again."
             },
-            Some(if removing { "Remove" } else { "Add Powermove" }),
+            Some(if removing { "Remove" } else { "Add goStudio" }),
         ),
     }
 }
@@ -421,7 +421,7 @@ pub fn provider_context(warning: &super::providers::ContextWarning) -> String {
         count.push(c);
     }
     format!(
-        "Ollama is running {} with only {count} tokens of context, so it will lose track of Powermove’s instructions. In Ollama’s settings, set Context length to 32k or more (or set OLLAMA_CONTEXT_LENGTH=32768), then test again.",
+        "Ollama is running {} with only {count} tokens of context, so it will lose track of goStudio’s instructions. In Ollama’s settings, set Context length to 32k or more (or set OLLAMA_CONTEXT_LENGTH=32768), then test again.",
         warning.model
     )
 }
@@ -508,7 +508,7 @@ mod tests {
         assert!(
             delete
                 .informative
-                .starts_with("Any Aerolite subscription is cancelled right away."),
+                .starts_with("Any goStudio Agent Lite subscription is cancelled right away."),
             "{}",
             delete.informative
         );
@@ -530,12 +530,12 @@ mod tests {
         assert_eq!(custom.buttons[custom.default], "Cancel");
         assert_eq!(custom.message, "Use the registry at https://example.com?");
         let back = registry_switch("", true);
-        assert_eq!(back.buttons[back.default], "Use Powermove Cloud");
+        assert_eq!(back.buttons[back.default], "Use goStudio Cloud");
     }
     #[test]
     fn new_s070_consent_defaults_and_failed_remove_copy_match_spec() {
         let prompt = claude_consent(super::super::client_consent::PromptKind::Add);
-        assert_eq!(prompt.message, "Add Powermove to the Claude app?");
+        assert_eq!(prompt.message, "Add goStudio to the Claude app?");
         assert_eq!(prompt.buttons[prompt.default], "Don’t Add");
         let prompt = claude_consent(super::super::client_consent::PromptKind::SwitchOriginal);
         assert_eq!(prompt.buttons[prompt.default], "Keep Original");

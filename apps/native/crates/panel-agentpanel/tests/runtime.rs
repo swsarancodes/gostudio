@@ -1,4 +1,4 @@
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Event, RunResult,
     approvals::Authority,
     claude, codex,
@@ -6,7 +6,7 @@ use pm_agents::{
     persistence::Store,
     transport::{self, Machine, ProcessSpec},
 };
-use pm_panel_agentpanel::{
+use gs_panel_agentpanel::{
     Error,
     model::{CHECKPOINT_MS, Effect, EffectKind, Panel},
     runtime::ProviderRuns,
@@ -44,7 +44,7 @@ impl Temp {
     fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "pm-panel-worker-{}-{}",
+            "gs-panel-worker-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -206,15 +206,15 @@ fn real_pipe_question_answer_background_stream_and_reopen_preserve_receipts() {
     let notices = runs.take_notices();
     assert_eq!(
         notices.first(),
-        Some(&pm_panel_agentpanel::runtime::Notice::Sent { thread: "t".into() })
+        Some(&gs_panel_agentpanel::runtime::Notice::Sent { thread: "t".into() })
     );
     assert!(notices.iter().any(|n| matches!(
         n,
-        pm_panel_agentpanel::runtime::Notice::Question { thread, .. } if thread == "t"
+        gs_panel_agentpanel::runtime::Notice::Question { thread, .. } if thread == "t"
     )));
     assert!(notices.iter().any(|n| matches!(
         n,
-        pm_panel_agentpanel::runtime::Notice::Finished { thread, stopped: false, .. } if thread == "t"
+        gs_panel_agentpanel::runtime::Notice::Finished { thread, stopped: false, .. } if thread == "t"
     )));
     assert!(runs.take_notices().is_empty());
     let archived = panel.raw_archive().clone();
@@ -615,8 +615,8 @@ fn failed_action_ack_publication_holds_stream_until_exact_retry() {
 
 #[test]
 fn real_provider_pipes_publish_through_single_kernel_writer_and_reopen() {
-    use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
-    use pm_panel_agentpanel::store::KernelStore;
+    use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
+    use gs_panel_agentpanel::store::KernelStore;
     let temp = Temp::new();
     let profile = temp.0.join("profile");
     std::fs::create_dir(&profile).unwrap();
@@ -694,7 +694,7 @@ fn claude_steer_with_attachments_is_dispatchable() {
         .unwrap()
         .insert_text("Make it blue", 11, false);
     let mut steer = panel.submit("t", "run", "direction", 12).unwrap();
-    if let pm_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut steer.kind {
+    if let gs_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut steer.kind {
         attachments.push(json!({"name":"reference.txt","text":"blue"}));
     }
     runs.dispatch(&mut panel, &mut store, &steer, 12).unwrap();
@@ -710,7 +710,7 @@ fn claude_steer_with_attachments_is_dispatchable() {
 
 #[test]
 fn compatible_steer_with_and_without_attachments_is_dispatchable() {
-    use pm_agents::compatible::{self, ChatHost, Saved};
+    use gs_agents::compatible::{self, ChatHost, Saved};
     use std::sync::{Arc, Mutex, atomic::AtomicBool, mpsc};
     #[derive(Debug)]
     struct Held(Mutex<mpsc::Receiver<()>>);
@@ -760,7 +760,7 @@ fn compatible_steer_with_and_without_attachments_is_dispatchable() {
             .insert_text("Make it blue", 11, false);
         let mut steer = panel.submit("t", "run", "direction", 12).unwrap();
         if attached
-            && let pm_panel_agentpanel::model::EffectKind::Send { attachments, .. } =
+            && let gs_panel_agentpanel::model::EffectKind::Send { attachments, .. } =
                 &mut steer.kind
         {
             attachments.push(json!({"name":"reference.txt","text":"blue"}));
@@ -861,14 +861,14 @@ fn exec_steer_restarts_and_preserves_attachment_metadata() {
     let temp = Temp::new();
     let (mut store, mut panel, mut effect) = setup();
     let context = json!({"kind":"layer","id":"original-target"});
-    if let pm_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut effect.kind {
+    if let gs_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut effect.kind {
         attachments
             .push(json!({"name":"original.txt","content":"original", "targetContext":context}));
     }
     let handle = transport::spawn(
         spec(&temp, "idle"),
         Machine::CodexExec {
-            client: pm_agents::codex_exec::Client::new(
+            client: gs_agents::codex_exec::Client::new(
                 "run".into(),
                 Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
                 0,
@@ -887,12 +887,12 @@ fn exec_steer_restarts_and_preserves_attachment_metadata() {
         .unwrap()
         .insert_text("Make it blue", 11, false);
     let mut steer = panel.submit("t", "run", "direction", 12).unwrap();
-    if let pm_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut steer.kind {
+    if let gs_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &mut steer.kind {
         attachments
             .push(json!({"name":"new.txt","content":"blue","targetContext":{"id":"new-target"}}));
     }
     let continued = runs.continuation_effect(&steer).unwrap();
-    if let pm_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &continued.kind {
+    if let gs_panel_agentpanel::model::EffectKind::Send { attachments, .. } = &continued.kind {
         assert_eq!(attachments.len(), 2);
         assert_eq!(attachments[0]["targetContext"], context);
         assert_eq!(attachments[1]["targetContext"]["id"], "new-target");
@@ -1176,7 +1176,7 @@ fn composer_direction_on_nonlive_codex_queues_until_a_new_turn_without_a_second_
     let handle = transport::spawn(
         spec(&temp, "idle"),
         Machine::CodexExec {
-            client: pm_agents::codex_exec::Client::new(
+            client: gs_agents::codex_exec::Client::new(
                 "run".into(),
                 Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
                 0,
@@ -1206,7 +1206,7 @@ fn composer_direction_on_nonlive_codex_queues_until_a_new_turn_without_a_second_
             "t",
             "run",
             1,
-            pm_panel_agentpanel::model::Update::Complete {
+            gs_panel_agentpanel::model::Update::Complete {
                 text: "Original reply".into(),
                 error: false,
                 cancelled: false,
@@ -1223,7 +1223,7 @@ fn composer_direction_on_nonlive_codex_queues_until_a_new_turn_without_a_second_
         .unwrap();
     assert_eq!(next.message_id(), Some(message));
     assert!(
-        matches!(next.kind, pm_panel_agentpanel::model::EffectKind::Send {
+        matches!(next.kind, gs_panel_agentpanel::model::EffectKind::Send {
         steer: false, ref text, ..
     } if text == "Follow up")
     );
@@ -1284,7 +1284,7 @@ fn rejected_live_direction_stays_queued_in_original_order() {
             "t",
             "run",
             1,
-            pm_panel_agentpanel::model::Update::Complete {
+            gs_panel_agentpanel::model::Update::Complete {
                 text: String::new(),
                 error: false,
                 cancelled: false,
@@ -1307,11 +1307,11 @@ fn queue_keeps_order_edits_in_place_removes_and_drains_in_order() {
     let (_store, mut panel, _first) = setup();
     let catalogs = |_| Default::default();
     let act = |panel: &mut Panel, action: Value, now: u64| {
-        pm_panel_agentpanel::v4::dispatch(
+        gs_panel_agentpanel::v4::dispatch(
             panel,
             "t",
             &action,
-            pm_panel_agentpanel::v4::Context {
+            gs_panel_agentpanel::v4::Context {
                 run: "run",
                 request: "request",
                 new_thread: "unused",
@@ -1371,7 +1371,7 @@ fn queue_keeps_order_edits_in_place_removes_and_drains_in_order() {
             "t",
             "run",
             1,
-            pm_panel_agentpanel::model::Update::Complete {
+            gs_panel_agentpanel::model::Update::Complete {
                 text: "Done".into(),
                 error: false,
                 cancelled: false,
@@ -1466,7 +1466,7 @@ fn queued_send_now_restarts_a_turn_that_cannot_be_steered_live() {
     let handle = transport::spawn(
         spec(&temp, "idle"),
         Machine::CodexExec {
-            client: pm_agents::codex_exec::Client::new(
+            client: gs_agents::codex_exec::Client::new(
                 "run".into(),
                 Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
                 0,
@@ -1535,7 +1535,7 @@ fn the_live_step_is_the_call_in_flight_or_a_finished_sentence() {
                 "t",
                 "run",
                 sequence,
-                pm_panel_agentpanel::model::Update::Trace(value),
+                gs_panel_agentpanel::model::Update::Trace(value),
                 20,
             )
             .unwrap();
@@ -1574,7 +1574,7 @@ fn the_live_step_is_the_call_in_flight_or_a_finished_sentence() {
                 "t",
                 "run",
                 sequence,
-                pm_panel_agentpanel::model::Update::Progress(text.into()),
+                gs_panel_agentpanel::model::Update::Progress(text.into()),
                 20,
             )
             .unwrap();

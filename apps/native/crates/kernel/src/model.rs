@@ -1,16 +1,16 @@
-//! Read-only helpers over the canonical project tree (`pm_model::Node`).
+//! Read-only helpers over the canonical project tree (`gs_model::Node`).
 //!
 //! Everything here addresses layers by **id**, never by index; an index is
 //! resolved only at the moment a command builds its operations, inside the
 //! transaction's scratch document (docs/gpui/engine-boundary.md, section 5.2:
 //! "reorder invalidates indices").
 //!
-//! The canonical form (see `pm_model::canonical`) keeps the open composition
+//! The canonical form (see `gs_model::canonical`) keeps the open composition
 //! in `comps/<compId>`; a project with no `compId` keeps its layers at the
 //! top level and is handled as a single anonymous composition.
 
-use pm_model::patch::PathPart;
-use pm_model::{JsString, Node, NodeKind};
+use gs_model::patch::PathPart;
+use gs_model::{JsString, Node, NodeKind};
 
 /// Where a layer lives: which composition, and its index there *right now*.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,7 +109,7 @@ pub fn count_layer_keys(root: &Node, wanted: &(dyn Fn(&str) -> bool + Sync)) -> 
 
 /// How many wanted keys each of `layers` holds, in parallel.
 pub(crate) fn holding_keys(layers: &[&Node], wanted: &(dyn Fn(&str) -> bool + Sync)) -> Vec<usize> {
-    pm_model::parallel::map(layers.len(), |i| count_keys(layers[i], wanted))
+    gs_model::parallel::map(layers.len(), |i| count_keys(layers[i], wanted))
 }
 
 pub(crate) fn bool_of(node: &Node) -> Option<bool> {
@@ -148,9 +148,9 @@ pub fn render_comp_id(root: &Node) -> Option<String> {
 
 /// The project's Output (`color.mode` and `color.hdrTransfer`): SDR unless
 /// the mode is `hdr`, then PQ unless the transfer is `hlg`. The engine reads
-/// the same members (`pm_render::composite::project_color`).
-pub fn project_output(root: &Node) -> pm_protocol::color::ProjectOutput {
-    use pm_protocol::color::ProjectOutput;
+/// the same members (`gs_render::composite::project_color`).
+pub fn project_output(root: &Node) -> gs_protocol::color::ProjectOutput {
+    use gs_protocol::color::ProjectOutput;
     let text = |key: &str| {
         root.get("color")
             .and_then(|c| c.get(key))
@@ -172,10 +172,10 @@ pub fn project_output(root: &Node) -> pm_protocol::color::ProjectOutput {
 /// the project to 32-bit float; SDR, the default, writes nothing.
 pub fn set_new_project_output(
     project: &mut serde_json::Value,
-    output: pm_protocol::color::ProjectOutput,
+    output: gs_protocol::color::ProjectOutput,
     mastering_peak: f64,
 ) -> Result<(), &'static str> {
-    use pm_protocol::color::ProjectOutput;
+    use gs_protocol::color::ProjectOutput;
     if !output.hdr() {
         return Ok(());
     }
@@ -308,7 +308,7 @@ pub(crate) fn comp_op_path(path: &[PathPart]) -> Option<(Option<&str>, &[PathPar
     }
 }
 
-pub(crate) fn changes_layer_index(ops: &[pm_model::Op], include_locks: bool) -> bool {
+pub(crate) fn changes_layer_index(ops: &[gs_model::Op], include_locks: bool) -> bool {
     ops.iter().any(|op| {
         let Some((_, path)) = comp_op_path(op.path()) else {
             return true;
@@ -707,8 +707,8 @@ pub fn layer_ids(root: &Node, comp_id: Option<&str>) -> std::collections::HashSe
 /// value that is already canonical is returned unchanged
 /// (`canonical_project` is not idempotent: it would replace the open
 /// composition with an empty one).
-pub fn to_canonical(mut project: pm_model::Value) -> pm_model::Value {
-    use pm_model::Value;
+pub fn to_canonical(mut project: gs_model::Value) -> gs_model::Value {
+    use gs_model::Value;
     // The stored active composition lives in the top-level fields. A legacy
     // null or invalid alternate-composition map must not strand those rows.
     if let Value::Object(map) = &mut project
@@ -720,7 +720,7 @@ pub fn to_canonical(mut project: pm_model::Value) -> pm_model::Value {
             .is_some_and(|comps| comps.as_object().is_none())
     {
         eprintln!("Recovered the active composition from the stored project fields");
-        map.insert("comps", Value::Object(pm_model::Map::new()));
+        map.insert("comps", Value::Object(gs_model::Map::new()));
     }
     let already = match &project {
         Value::Object(map) => {
@@ -736,7 +736,7 @@ pub fn to_canonical(mut project: pm_model::Value) -> pm_model::Value {
     let mut project = if already {
         project
     } else {
-        pm_model::canonical::canonical_project(project)
+        gs_model::canonical::canonical_project(project)
     };
     name_keys_without_ids(&mut project);
     project
@@ -783,8 +783,8 @@ fn free_key_id(
 /// or with a derived id another key of their track already has (history
 /// written before a save names them by older places): each gets a free
 /// [`derived_key_id`]. Only the layers `ops` reach are walked.
-pub(crate) fn naming_ops(root: &Node, ops: Option<&[pm_model::Op]>) -> Vec<pm_model::Op> {
-    use pm_model::Value;
+pub(crate) fn naming_ops(root: &Node, ops: Option<&[gs_model::Op]>) -> Vec<gs_model::Op> {
+    use gs_model::Value;
     // The layers the operations reach: (composition or "" for project-level
     // layers, layer index); every layer for a whole layer list or more, or
     // without operations.
@@ -821,7 +821,7 @@ pub(crate) fn naming_ops(root: &Node, ops: Option<&[pm_model::Op]>) -> Vec<pm_mo
         name: &mut String,
         comp: &str,
         layer: &str,
-        out: &mut Vec<pm_model::Op>,
+        out: &mut Vec<gs_model::Op>,
     ) {
         match node.kind() {
             NodeKind::Object(map) => {
@@ -845,7 +845,7 @@ pub(crate) fn naming_ops(root: &Node, ops: Option<&[pm_model::Op]>) -> Vec<pm_mo
                             PathPart::Index(index as f64),
                             PathPart::Key(JsString::from("i")),
                         ]);
-                        out.push(pm_model::Op::Leaf(pm_model::patch::Patch::set(
+                        out.push(gs_model::Op::Leaf(gs_model::patch::Patch::set(
                             path,
                             Value::from(fresh.as_str()),
                         )));
@@ -929,11 +929,11 @@ pub(crate) fn naming_ops(root: &Node, ops: Option<&[pm_model::Op]>) -> Vec<pm_mo
 /// `None` when it has no key stored without an id (its own hash is that).
 /// A recovery journal's base is that document: a session whose keys moved
 /// since they were named differs from it.
-pub(crate) fn reopened_hash(document: &std::sync::Arc<pm_model::Document>) -> Option<String> {
+pub(crate) fn reopened_hash(document: &std::sync::Arc<gs_model::Document>) -> Option<String> {
     hash_reopened_stripped(&without_derived_key_ids(document))
 }
 
-pub(crate) fn hash_reopened_stripped(stripped: &pm_model::Document) -> Option<String> {
+pub(crate) fn hash_reopened_stripped(stripped: &gs_model::Document) -> Option<String> {
     let root_stripped = stripped.root()?;
     let naming = naming_ops(root_stripped, None);
     if naming.is_empty() {
@@ -941,7 +941,7 @@ pub(crate) fn hash_reopened_stripped(stripped: &pm_model::Document) -> Option<St
         return None;
     }
     let revision = stripped.revision();
-    let mut named = pm_model::Document::from_root(Some(root_stripped.clone()), revision);
+    let mut named = gs_model::Document::from_root(Some(root_stripped.clone()), revision);
     named.apply_ops_at(&naming, revision + 1).ok()?;
     named.canonical_hash()
 }
@@ -958,8 +958,8 @@ pub fn is_derived_key_id(id: &str) -> bool {
 /// Gives every key stored without an id in a canonical project its
 /// [`derived_key_id`]. Keys with ids are left alone, so naming twice is
 /// naming once.
-pub fn name_keys_without_ids(project: &mut pm_model::Value) {
-    use pm_model::Value;
+pub fn name_keys_without_ids(project: &mut gs_model::Value) {
+    use gs_model::Value;
     fn walk(v: &mut Value, comp: &str, layer: &str, path: &mut String) {
         match v {
             Value::Object(m) => {
@@ -1039,8 +1039,8 @@ pub fn name_keys_without_ids(project: &mut pm_model::Value) {
 
 /// Takes every [`derived_key_id`] off a project value (stored or
 /// canonical) about to be written.
-pub fn strip_derived_key_ids(project: &mut pm_model::Value) {
-    use pm_model::Value;
+pub fn strip_derived_key_ids(project: &mut gs_model::Value) {
+    use gs_model::Value;
     match project {
         Value::Object(m) => {
             if let Some(Value::Array(keys)) = m.get_mut("kf") {
@@ -1064,8 +1064,8 @@ pub fn strip_derived_key_ids(project: &mut pm_model::Value) {
 /// The document without its [`derived_key_id`]s, for a save: the same
 /// document when it has none.
 pub fn without_derived_key_ids(
-    document: &std::sync::Arc<pm_model::Document>,
-) -> std::sync::Arc<pm_model::Document> {
+    document: &std::sync::Arc<gs_model::Document>,
+) -> std::sync::Arc<gs_model::Document> {
     fn walk(node: &Node, path: &mut Vec<PathPart>, out: &mut Vec<Vec<PathPart>>) {
         match node.kind() {
             NodeKind::Object(map) => {
@@ -1110,17 +1110,17 @@ pub fn without_derived_key_ids(
     if deletes.is_empty() {
         return document.clone();
     }
-    let ops: Vec<pm_model::Op> = deletes
+    let ops: Vec<gs_model::Op> = deletes
         .into_iter()
-        .map(|path| pm_model::Op::Leaf(pm_model::patch::Patch::delete(path)))
+        .map(|path| gs_model::Op::Leaf(gs_model::patch::Patch::delete(path)))
         .collect();
     let revision = document.revision();
-    let mut stripped = pm_model::Document::from_root(Some(root.clone()), revision);
+    let mut stripped = gs_model::Document::from_root(Some(root.clone()), revision);
     if stripped.apply_ops_at(&ops, revision + 1).is_err() {
         // Not expected (the paths come from this tree): strip a copy.
         let mut value = root.to_value();
         strip_derived_key_ids(&mut value);
-        stripped = pm_model::Document::new(Some(value), revision);
+        stripped = gs_model::Document::new(Some(value), revision);
     }
     std::sync::Arc::new(stripped)
 }
@@ -1128,7 +1128,7 @@ pub fn without_derived_key_ids(
 #[cfg(test)]
 mod derived_key_tests {
     use super::*;
-    use pm_model::json::parse;
+    use gs_model::json::parse;
 
     /// A recovery base names keys as a reopen does: the hash of a session
     /// whose keys stayed put equals a reopen's; once a key moved it differs.
@@ -1139,8 +1139,8 @@ mod derived_key_tests {
             "layers":[{"id":"L","d":{"paths":[{"id":"o","vertices":[{"id":"v0","p":{"x":{"v":0,"kf":[{"t":0,"v":0},{"t":1,"v":1},{"t":2,"v":2}]}}},{"p":{"y":{"v":0,"kf":[{"t":0,"v":0,"i":"~C~L~d.paths.o.vertices.1.p.y~0"},{"t":1,"v":1}]}}}]}]}}]}"##,
         )
         .unwrap();
-        let reopen = |v: &pm_model::Value| {
-            std::sync::Arc::new(pm_model::Document::new(Some(to_canonical(v.clone())), 1))
+        let reopen = |v: &gs_model::Value| {
+            std::sync::Arc::new(gs_model::Document::new(Some(to_canonical(v.clone())), 1))
         };
         let session = reopen(&stored);
         assert_eq!(
@@ -1150,7 +1150,7 @@ mod derived_key_tests {
         );
         // Move the first vertex key to the end, as an edit would.
         let mut moved = session.root().unwrap().to_value();
-        fn at<'a>(v: &'a mut pm_model::Value, path: &[&str]) -> &'a mut pm_model::Value {
+        fn at<'a>(v: &'a mut gs_model::Value, path: &[&str]) -> &'a mut gs_model::Value {
             path.iter().fold(v, |v, step| match step.parse::<usize>() {
                 Ok(i) => &mut v.as_array_mut().unwrap()[i],
                 Err(_) => v.as_object_mut().unwrap().get_mut(*step).unwrap(),
@@ -1164,7 +1164,7 @@ mod derived_key_tests {
         .unwrap();
         let first = kf.remove(0);
         kf.push(first);
-        let moved = std::sync::Arc::new(pm_model::Document::new(Some(moved), 2));
+        let moved = std::sync::Arc::new(gs_model::Document::new(Some(moved), 2));
         let written = without_derived_key_ids(&moved);
         let read_back = reopen(&written.root().unwrap().to_value());
         assert_eq!(reopened_hash(&moved), read_back.canonical_hash());
@@ -1175,7 +1175,7 @@ mod derived_key_tests {
 #[cfg(test)]
 mod new_project_output_tests {
     use super::*;
-    use pm_protocol::color::ProjectOutput;
+    use gs_protocol::color::ProjectOutput;
 
     /// A project created with each Output reads back as that Output, as
     /// Settings › Project › Color › Output would have set it.
@@ -1184,8 +1184,8 @@ mod new_project_output_tests {
         for output in ProjectOutput::ALL {
             let mut value = serde_json::json!({"id":"P","w":16,"h":16,"fps":30,"dur":1});
             set_new_project_output(&mut value, output, 2000.).unwrap();
-            let root = pm_model::json::parse(&value.to_string()).unwrap();
-            let node = pm_model::Document::new(Some(to_canonical(root)), 1);
+            let root = gs_model::json::parse(&value.to_string()).unwrap();
+            let node = gs_model::Document::new(Some(to_canonical(root)), 1);
             assert_eq!(project_output(node.root().unwrap()), output);
             if output.hdr() {
                 assert_eq!(value["color"]["masteringPeak"], 2000.);

@@ -2,7 +2,7 @@
 //! test material and never used as a distribution/publisher credential.
 use ed25519_dalek::{Signer, SigningKey};
 use flate2::{Compression, write::GzEncoder};
-use pm_store_host::{
+use gs_store_host::{
     Error, Result,
     artifact::*,
     identity::*,
@@ -159,7 +159,7 @@ fn identity_stable_and_profile_scoped() {
 
 #[test]
 fn platform_session_requires_persisted_decisions_and_rechecks_revocation() {
-    use pm_store_host::adapter::StoreSession;
+    use gs_store_host::adapter::StoreSession;
     let (mut kernel, _dir, _artifacts) = installed(&[Permission::ProjectWrite]);
     assert!(matches!(
         StoreSession::admit(&kernel, &id("sample-ext")),
@@ -200,7 +200,7 @@ fn platform_session_requires_persisted_decisions_and_rechecks_revocation() {
 
 #[test]
 fn platform_session_never_routes_full_access_into_isolated_store() {
-    use pm_store_host::adapter::StoreSession;
+    use gs_store_host::adapter::StoreSession;
     let (mut kernel, _dir, _artifacts) = installed(&[Permission::FullAccess]);
     assert!(matches!(
         StoreSession::admit(&kernel, &id("sample-ext")),
@@ -1130,7 +1130,7 @@ fn permission_copy_follows_the_permission_order_and_shipped_store_labels() {
     assert_eq!(
         PERMISSION_COPY.map(|row| row.store_label),
         [
-            "Needs full access to Powermove",
+            "Needs full access to goStudio",
             "Edits your project",
             "Imports files",
             "Uses the network",
@@ -1184,7 +1184,7 @@ fn full_access_specifies_a_warning_nsalert_with_exact_copy_and_cancel_default() 
     assert!(prompt.requires_trusted_realm);
     let alert = prompt.presentation();
     assert_eq!(alert.surface, PermissionSurface::NsAlertWarning);
-    assert_eq!(alert.title, "Give Glass Blur full access to Powermove?");
+    assert_eq!(alert.title, "Give Glass Blur full access to goStudio?");
     assert_eq!(
         alert.informative_text,
         Some(
@@ -1536,7 +1536,7 @@ fn added_permission_needs_new_consent_and_removed_permission_is_inactive() {
 }
 
 /// Durable trait double: exercises actual state/decision serialization across
-/// process-like reopening, without claiming pm-kernel journal integration.
+/// process-like reopening, without claiming gs-kernel journal integration.
 struct DiskKernel {
     root: std::path::PathBuf,
 }
@@ -1757,7 +1757,7 @@ fn view_crash_requires_seal_stop_exit_and_delay_before_recreation() {
     let mut v = view();
     v.ready(100, 1).unwrap();
     assert!(matches!(
-        v.fail(100, pm_store_host::view::Failure::Crash, 10)
+        v.fail(100, gs_store_host::view::Failure::Crash, 10)
             .unwrap(),
         Action::Seal { .. }
     ));
@@ -1787,7 +1787,7 @@ fn crash_loop_disables_after_bounded_restarts_and_can_be_explicitly_reenabled() 
     let mut now = 1;
     for n in 0..3 {
         assert!(matches!(
-            fail_and_stop(&mut v, pm_store_host::view::Failure::Crash, now),
+            fail_and_stop(&mut v, gs_store_host::view::Failure::Crash, now),
             Action::ScheduleRestart { .. }
         ));
         now += 1000;
@@ -1795,7 +1795,7 @@ fn crash_loop_disables_after_bounded_restarts_and_can_be_explicitly_reenabled() 
         now += 1;
     }
     assert!(matches!(
-        fail_and_stop(&mut v, pm_store_host::view::Failure::Crash, now),
+        fail_and_stop(&mut v, gs_store_host::view::Failure::Crash, now),
         Action::Disabled { .. }
     ));
     assert_eq!(v.status(), ViewStatus::Disabled);
@@ -1805,10 +1805,10 @@ fn crash_loop_disables_after_bounded_restarts_and_can_be_explicitly_reenabled() 
 #[test]
 fn failure_window_expires_without_erasing_user_data() {
     let mut v = view();
-    fail_and_stop(&mut v, pm_store_host::view::Failure::Crash, 1);
+    fail_and_stop(&mut v, gs_store_host::view::Failure::Crash, 1);
     v.restart(101, 1000).unwrap();
     v.ready(101, 1001).unwrap();
-    let action = fail_and_stop(&mut v, pm_store_host::view::Failure::Crash, 61_000);
+    let action = fail_and_stop(&mut v, gs_store_host::view::Failure::Crash, 61_000);
     assert!(matches!(
         action,
         Action::ScheduleRestart {
@@ -1821,7 +1821,7 @@ fn failure_window_expires_without_erasing_user_data() {
 fn user_stop_does_not_automatically_restart() {
     let mut v = view();
     assert!(matches!(
-        fail_and_stop(&mut v, pm_store_host::view::Failure::UserStop, 1),
+        fail_and_stop(&mut v, gs_store_host::view::Failure::UserStop, 1),
         Action::Disabled { .. }
     ));
     assert!(v.tick(100_000).unwrap().is_none());
@@ -1838,9 +1838,9 @@ fn startup_timeout_uses_same_safe_recovery_path() {
 fn recovery_rejects_clock_reversal_and_stale_completion() {
     let mut v = view();
     v.ready(100, 5).unwrap();
-    assert!(v.fail(100, pm_store_host::view::Failure::Crash, 4).is_err());
+    assert!(v.fail(100, gs_store_host::view::Failure::Crash, 4).is_err());
     assert_eq!(v.status(), ViewStatus::Ready);
-    v.fail(100, pm_store_host::view::Failure::Crash, 6).unwrap();
+    v.fail(100, gs_store_host::view::Failure::Crash, 6).unwrap();
     assert!(v.sealed(99, 6).is_err());
     v.sealed(100, 6).unwrap();
     assert!(v.stopped(99, 7).is_err());
@@ -1856,7 +1856,7 @@ fn closing_cancels_restart_and_keeps_platform_store() {
         .unwrap();
     let key = v.token().data_store.key.clone();
     let handle = platform.store_handle(&key);
-    fail_and_stop(&mut v, pm_store_host::view::Failure::Crash, 1);
+    fail_and_stop(&mut v, gs_store_host::view::Failure::Crash, 1);
     platform.enqueue(&v.close().unwrap()).unwrap();
     assert!(v.restart(101, 1000).is_err());
     assert_eq!(platform.store_handle(&key), handle);
@@ -1906,7 +1906,7 @@ fn zero_restart_budget_and_ready_deadline_are_explicit() {
     .unwrap();
     assert!(v.ready(100, 20_000).is_err());
     assert!(matches!(
-        fail_and_stop(&mut v, pm_store_host::view::Failure::ReadyTimeout, 20_000),
+        fail_and_stop(&mut v, gs_store_host::view::Failure::ReadyTimeout, 20_000),
         Action::Disabled { .. }
     ));
 }
@@ -1926,7 +1926,7 @@ fn restore(
     let permissions: Vec<_> = target
         .map(|a| a.release.manifest.permissions.iter().copied().collect())
         .unwrap_or_default();
-    pm_store_host::install::rollback(
+    gs_store_host::install::rollback(
         k,
         a,
         &verified(version, &permissions),
@@ -1939,12 +1939,12 @@ fn restore(
 #[test]
 fn failed_stop_is_visible_and_cannot_restart_before_exit_is_confirmed() {
     let mut v = view();
-    v.fail(100, pm_store_host::view::Failure::Hang, 1).unwrap();
+    v.fail(100, gs_store_host::view::Failure::Hang, 1).unwrap();
     v.sealed(100, 1).unwrap();
     assert!(matches!(
         v.stop_failed(100).unwrap(),
         Action::Disabled {
-            reason: pm_store_host::view::Failure::PlatformFailure,
+            reason: gs_store_host::view::Failure::PlatformFailure,
             ..
         }
     ));
@@ -1959,13 +1959,13 @@ fn failed_stop_is_visible_and_cannot_restart_before_exit_is_confirmed() {
 #[test]
 fn stop_exit_deadline_does_not_pretend_successful_recovery() {
     let mut v = view();
-    v.fail(100, pm_store_host::view::Failure::Crash, 1).unwrap();
+    v.fail(100, gs_store_host::view::Failure::Crash, 1).unwrap();
     v.sealed(100, 1).unwrap();
     assert!(v.tick(20_000).unwrap().is_none());
     assert!(matches!(
         v.tick(20_001).unwrap(),
         Some(Action::Disabled {
-            reason: pm_store_host::view::Failure::PlatformFailure,
+            reason: gs_store_host::view::Failure::PlatformFailure,
             ..
         })
     ));
@@ -1984,7 +1984,7 @@ fn rollback_rejects_different_signed_release_and_corrupt_preserved_bytes() {
     .unwrap();
     let before = state(&k);
     assert_eq!(
-        pm_store_host::install::rollback(
+        gs_store_host::install::rollback(
             &mut k,
             &mut a,
             &verified("9.0.0", &[]),
@@ -2004,7 +2004,7 @@ fn rollback_rejects_different_signed_release_and_corrupt_preserved_bytes() {
 #[test]
 fn stop_deadline_starts_after_kernel_sealing_completes() {
     let mut v = view();
-    v.fail(100, pm_store_host::view::Failure::Crash, 1).unwrap();
+    v.fail(100, gs_store_host::view::Failure::Crash, 1).unwrap();
     // A slow worker seal does not count against platform process-exit time.
     v.sealed(100, 30_000).unwrap();
     assert!(v.tick(49_999).unwrap().is_none());

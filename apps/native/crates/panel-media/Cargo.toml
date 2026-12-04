@@ -1,5 +1,5 @@
 [package]
-name = "pm-panel-media"
+name = "gs-panel-media"
 description = "Headless project media browser model and kernel transaction planner"
 version.workspace = true
 edition.workspace = true
@@ -7,8 +7,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
-pm-kernel = { path = "../kernel" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-kernel = { path = "../kernel" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

@@ -1,11 +1,11 @@
 # RFC 14: Host services
 
-Status: draft, version 0. Module: `pm_protocol::host` (with the lease
+Status: draft, version 0. Module: `gs_protocol::host` (with the lease
 messages in `lease`, the Blender messages in `blender`, and the definition
 set in `definitions`). Gates Phase 2; freezes when Phase 2 starts. Owner:
 Engine and platform (host services in main). Implementations: Electron main
-(TypeScript, over the protocol messages) and the CLI host (`pm-host`,
-through the `HostServices` trait), used by `pm-cli` and, from Phase 3c, the
+(TypeScript, over the protocol messages) and the CLI host (`gs-host`,
+through the `HostServices` trait), used by `gs-cli` and, from Phase 3c, the
 hidden MCP host.
 
 ## Purpose
@@ -74,7 +74,7 @@ definition-snapshot source (contract 10), and engine crash reports
    destination folder, verifies it, and asks the host to commit it. The host
    moves it into place and returns the real path, which reaches the agent
    only after encoding and verification. An empty or unverified file is
-   removed (`commit: false`). `pm-cli` and `powermove render` accept any
+   removed (`commit: false`). `gs-cli` and `gostudio render` accept any
    path because the CLI user chose it (`userChosen`).
 6. **Agent media paths are validated by the host** (section 19): for
    `import_media`, `replace_media`, and `import_media_to_timeline`, a
@@ -96,10 +96,10 @@ definition-snapshot source (contract 10), and engine crash reports
 ## Implementation (Phase 2 infrastructure)
 
 Electron main: `HostServicesCore` (`apps/desktop/src/main/engine/services.ts`)
-behind each engine launch's host connection. CLI: `pm_host::CliHost`, which
-implements `HostServices` through `pm_host::Bound` (the trait with the
+behind each engine launch's host connection. CLI: `gs_host::CliHost`, which
+implements `HostServices` through `gs_host::Bound` (the trait with the
 connection's process, port, and envelope session). The shared sequence
-`engine/crates/pm-host/tests/fixtures/host-contract.json` runs against both
+`engine/crates/gs-host/tests/fixtures/host-contract.json` runs against both
 (invariant 9). Output handles without an envelope session bind to session
 0. Notes: `docs/engine/host-processes.md`.
 
@@ -108,7 +108,7 @@ false) asks for an owner-only temporary folder instead of a file, for PNG
 sequences. The engine writes frames into a work folder beside it and
 renames it over the temporary folder; `commitOutput` moves the folder into
 place (unique names keep both; replace merges frames into the existing
-folder) and reports the sum of the frames' bytes. `pm_host` and main's
+folder) and reports the sum of the frames' bytes. `gs_host` and main's
 `outputs.ts` implement it; the shared host contract sequence is unchanged.
 
 ## Versioning
@@ -161,7 +161,7 @@ because main's TypeScript implementation must follow.
    to decide the commit. Decided with Phase 2 export.
 4. Whether the definition-snapshot source should push to job engines
    directly (host → engine) or always through the renderer's session.
-   Section 11 says the kernel pushes to every session; jobs and `pm-cli` use
+   Section 11 says the kernel pushes to every session; jobs and `gs-cli` use
    `HostServices::definition_snapshots`.
 
 ## GPU WebCodecs export frames (EXPORT-1, withdrawn)

@@ -1,6 +1,6 @@
 //! Full key -> model-command -> effect tests. Host effects never execute IO here.
-use pm_agents::persistence::Store;
-use pm_panel_agentpanel::{
+use gs_agents::persistence::Store;
+use gs_panel_agentpanel::{
     Error,
     input::{Catalog, Intent, Key, slash_choices},
     interaction::{Submission, outside_composer_blurs},
@@ -112,7 +112,7 @@ fn slash_tab_and_pointer_share_choice_handler_and_escape_does_not_send() {
     p.draft_mut("t").unwrap().insert_text("/settings", 3, false);
     assert!(matches!(
         p.choose_slash("t", "settings", 4).unwrap().unwrap().kind,
-        EffectKind::OpenSettings(pm_panel_agentpanel::model::SettingsPage::Providers)
+        EffectKind::OpenSettings(gs_panel_agentpanel::model::SettingsPage::Providers)
     ));
     p.draft_mut("t").unwrap().insert_text("/", 5, false);
     let e = p.composer_key("t", &key("Escape"), true, ids(), 6).unwrap();
@@ -183,7 +183,7 @@ fn delayed_file_picker_targets_captured_thread_and_background_draft_is_untouched
     p.draft_mut("t").unwrap().insert_text("old", 3, false);
     p.new_thread("other", 4).unwrap();
     p.draft_mut("other").unwrap().insert_text("new", 5, false);
-    let file = pm_panel_agentpanel::composer::Attachment::from_record(
+    let file = gs_panel_agentpanel::composer::Attachment::from_record(
         json!({"id":"a","name":"A","dataBase64":""}),
     )
     .unwrap();
@@ -250,8 +250,8 @@ fn agent_shortcut_keeps_loose_modifiers_but_declines_fields_and_repeat() {
         shift: true,
         ..key("K")
     };
-    assert!(pm_panel_agentpanel::input::agent_shortcut(&chord, false));
-    assert!(pm_panel_agentpanel::input::agent_shortcut(
+    assert!(gs_panel_agentpanel::input::agent_shortcut(&chord, false));
+    assert!(gs_panel_agentpanel::input::agent_shortcut(
         &Key {
             alt: true,
             control: true,
@@ -259,8 +259,8 @@ fn agent_shortcut_keeps_loose_modifiers_but_declines_fields_and_repeat() {
         },
         false
     ));
-    assert!(!pm_panel_agentpanel::input::agent_shortcut(&chord, true));
-    assert!(!pm_panel_agentpanel::input::agent_shortcut(
+    assert!(!gs_panel_agentpanel::input::agent_shortcut(&chord, true));
+    assert!(!gs_panel_agentpanel::input::agent_shortcut(
         &Key {
             repeat: true,
             ..chord
@@ -283,7 +283,7 @@ fn modified_delete_still_arms_tokens_while_plain_text_deletion_remains_native() 
     p.add_attachments(
         "t",
         vec![
-            pm_panel_agentpanel::composer::Attachment::from_record(
+            gs_panel_agentpanel::composer::Attachment::from_record(
                 json!({"id":"a","name":"A","dataBase64":""}),
             )
             .unwrap(),

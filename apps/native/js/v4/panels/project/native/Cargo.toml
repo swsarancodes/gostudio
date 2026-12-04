@@ -1,7 +1,7 @@
 # Linux/macOS worker adapter and verification tools.
 # Explicit member of apps/native; uses its shared locked dependency graph.
 [package]
-name = "pm-project-panel-check"
+name = "gs-project-panel-check"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -18,10 +18,10 @@ name = "project-inspect-wire"
 path = "inspect_wire.rs"
 [dependencies]
 accesskit = "=0.24.1"
-pm-panel-media = { path = "../../../../../crates/panel-media" }
-pm-kernel = { path = "../../../../../crates/kernel" }
-pm-model = { path = "../../../../../../../engine/crates/pm-model" }
-pm-surface = { path = "../../../../../crates/surface" }
-pm-design = { path = "../../../../../crates/design" }
+gs-panel-media = { path = "../../../../../crates/panel-media" }
+gs-kernel = { path = "../../../../../crates/kernel" }
+gs-model = { path = "../../../../../../../engine/crates/gs-model" }
+gs-surface = { path = "../../../../../crates/surface" }
+gs-design = { path = "../../../../../crates/design" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

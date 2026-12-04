@@ -3,7 +3,7 @@
 //! backend offers as the highlighted card, dark in both appearances with the
 //! site's warm light rising from its foot. Each card, top down, on one
 //! padding: the name; the price large with a quiet period; one line saying
-//! who it is for; its action (a real push button, "Get Aerolite", which
+//! who it is for; its action (a real push button, "Get goStudio Agent Lite", which
 //! starts Checkout for that plan; Free says "Current plan"); a hairline;
 //! the features, each a check mark, a line and a quieter detail. Every size
 //! and colour is a token.
@@ -28,7 +28,7 @@ use objc2_foundation::{
     NSAlignmentOptions, NSArray, NSAttributedString, NSDictionary, NSEdgeInsets, NSObjectProtocol,
     NSPoint, NSRect, NSSize, NSString,
 };
-use pm_design::{Colors, Ink, Scheme};
+use gs_design::{Colors, Ink, Scheme};
 use serde_json::{Value, json};
 use std::{cell::OnceCell, rc::Rc};
 
@@ -339,11 +339,11 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
     let here = Colors::of(if dark { Scheme::Dark } else { Scheme::Light });
     let shape = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(card, r, r);
     if plan.offered() {
-        // Paper Powermove Aerolite: Night Zenith (#061322) with Sky-Blue
+        // Paper goStudio Agent Lite: Night Zenith (#061322) with Sky-Blue
         // aurora glow (#0284C7 / #38BDF8) and crisp sky-blue rim.
-        let night = srgb(pm_shell::brand::AEROLITE_NIGHT, 1.);
-        let deep = srgb(pm_shell::brand::AEROLITE_DEEP, 1.);
-        let sky = srgb(pm_shell::brand::AEROLITE_SKY, 1.);
+        let night = srgb(gs_shell::brand::GOAGENTLITE_NIGHT, 1.);
+        let deep = srgb(gs_shell::brand::GOAGENTLITE_DEEP, 1.);
+        let sky = srgb(gs_shell::brand::GOAGENTLITE_SKY, 1.);
         let stops = NSArray::from_retained_slice(&[deep.clone(), night.clone(), night.clone()]);
         let locations = [0., 0.46, 1.];
         // SAFETY: three locations for three colours, in the device's sRGB.
@@ -377,7 +377,7 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
             );
             objc2_app_kit::NSGraphicsContext::restoreGraphicsState_class();
         }
-        srgb(pm_shell::brand::AEROLITE_SKY, 0.28).setStroke();
+        srgb(gs_shell::brand::GOAGENTLITE_SKY, 0.28).setStroke();
         let edge = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(
             NSRect::new(
                 NSPoint::new(card.origin.x + 0.5, card.origin.y + 0.5),
@@ -402,12 +402,12 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
         srgb(here.text, 1.)
     };
     let secondary = if white {
-        srgb(pm_shell::brand::AEROLITE_TINT, 0.78)
+        srgb(gs_shell::brand::GOAGENTLITE_TINT, 0.78)
     } else {
         srgb(here.secondary, 1.)
     };
     let quiet = if white {
-        srgb(pm_shell::brand::AEROLITE_TINT, 0.60)
+        srgb(gs_shell::brand::GOAGENTLITE_TINT, 0.60)
     } else {
         srgb(here.muted, 1.)
     };
@@ -416,7 +416,7 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
     let at = layout(&ty, plan, width);
     let top = card.origin.y;
     if white
-        && let Some((wm, wm_w)) = pm_shell::brand::aerolite_wordmark_ns(20.)
+        && let Some((wm, wm_w)) = gs_shell::brand::goagentlite_wordmark_ns(20.)
     {
         let fit_w = wm_w.min(width);
         let fit_h = 20. * (fit_w / wm_w.max(1.));
@@ -462,7 +462,7 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
         line(status, &ty.note, &quiet, NSPoint::new(x, y), width);
     }
     if white {
-        srgb(pm_shell::brand::AEROLITE_LIGHT, 0.16)
+        srgb(gs_shell::brand::GOAGENTLITE_LIGHT, 0.16)
     } else {
         NSColor::separatorColor()
     }
@@ -475,7 +475,7 @@ fn draw_card(plan: &Plan, card: NSRect, r: f64, dark: bool, pixel: f64) {
     let text_x = x + side + space().sm as f64;
     let text = width - (text_x - x);
     let mark = if white {
-        srgb(pm_shell::brand::AEROLITE_SKY, 1.)
+        srgb(gs_shell::brand::GOAGENTLITE_SKY, 1.)
     } else {
         secondary.clone()
     };
@@ -586,7 +586,7 @@ impl Plans {
             card.setAccessibilityElement(false);
             card.setAccessibilityLabel(Some(&NSString::from_str(&spoken)));
             if let Some(title) = button_title {
-                // A real push button, Paper Powermove Aerolite Sky CTA pill
+                // A real push button, Paper goStudio Agent Lite Sky CTA pill
                 // with high-contrast Night Zenith label, full width in the card.
                 let button = unsafe {
                     NSButton::buttonWithTitle_target_action(
@@ -598,10 +598,10 @@ impl Plans {
                 };
                 button.setBezelStyle(NSBezelStyle::Push);
                 button.setControlSize(NSControlSize::Regular);
-                button.setBezelColor(Some(&srgb(pm_shell::brand::AEROLITE_SKY, 1.)));
+                button.setBezelColor(Some(&srgb(gs_shell::brand::GOAGENTLITE_SKY, 1.)));
                 let btn_attrs = attributes(
                     &font(text_size().base, st().heading_weight),
-                    &srgb(pm_shell::brand::AEROLITE_NIGHT, 1.),
+                    &srgb(gs_shell::brand::GOAGENTLITE_NIGHT, 1.),
                 );
                 let attr_title = unsafe {
                     NSAttributedString::initWithString_attributes(
@@ -646,15 +646,15 @@ mod tests {
     #[test]
     fn a_plan_reads_its_lines_in_order() {
         let plan = Plan::parse(
-            "Aerolite\n$9.99\nper month\nYour editing agent, with inference included.\nGet Aerolite\n1,000 credits a month\tInference for Aero, run by Powermove",
+            "goStudio Agent Lite\n$9.99\nper month\nYour editing agent, with inference included.\nGet goStudio Agent Lite\n1,000 credits a month\tInference for goStudio Agent, run by goStudio",
         );
-        assert_eq!(plan.action, Action::Button("Get Aerolite".into()));
+        assert_eq!(plan.action, Action::Button("Get goStudio Agent Lite".into()));
         assert!(plan.offered());
         assert_eq!(
             plan.features,
             [(
                 "1,000 credits a month".to_owned(),
-                "Inference for Aero, run by Powermove".to_owned()
+                "Inference for goStudio Agent, run by goStudio".to_owned()
             )]
         );
         let free = Plan::parse(

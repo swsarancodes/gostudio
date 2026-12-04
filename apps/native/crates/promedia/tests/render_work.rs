@@ -1,5 +1,5 @@
-use pm_color::scopes::*;
-use pm_promedia::{cache::*, cache_frame::*, render::*};
+use gs_color::scopes::*;
+use gs_promedia::{cache::*, cache_frame::*, render::*};
 use std::io;
 use tempfile::TempDir;
 fn request() -> FrameRequest {
@@ -270,11 +270,11 @@ fn oversized_or_incomplete_requests_refuse_before_readback() {
 }
 
 fn render_task() -> (
-    pm_promedia::tasks::BackgroundTasks,
-    pm_promedia::tasks::Ticket,
+    gs_promedia::tasks::BackgroundTasks,
+    gs_promedia::tasks::Ticket,
     Vec<RenderWork>,
 ) {
-    use pm_promedia::tasks::*;
+    use gs_promedia::tasks::*;
     let mut tasks = BackgroundTasks::default();
     tasks
         .enqueue(
@@ -304,7 +304,7 @@ fn render_task() -> (
 }
 #[test]
 fn render_task_fills_cache_and_completes_only_on_actor_receipt() {
-    use pm_promedia::{render_job::*, tasks::TaskState};
+    use gs_promedia::{render_job::*, tasks::TaskState};
     let (mut tasks, ticket, frames) = render_task();
     let identity = request().identity;
     let keys: Vec<_> = frames.iter().map(|w| w.key().unwrap()).collect();
@@ -314,7 +314,7 @@ fn render_task_fills_cache_and_completes_only_on_actor_receipt() {
     let cache = RenderCache::open(dir.path(), 4096).unwrap();
     let mut source = Engine::new(&request());
     let report = work.run(&mut source, &cache, |_| {
-        pm_promedia::proxy::Control::Continue
+        gs_promedia::proxy::Control::Continue
     });
     assert!(matches!(report.outcome, FillOutcome::Ready));
     assert_eq!(report.completed, 2);
@@ -327,7 +327,7 @@ fn render_task_fills_cache_and_completes_only_on_actor_receipt() {
 }
 #[test]
 fn render_pause_retains_completed_frames_and_resumes_with_cache_hits() {
-    use pm_promedia::{proxy::Control, render_job::*, tasks::TaskState};
+    use gs_promedia::{proxy::Control, render_job::*, tasks::TaskState};
     let (mut tasks, ticket, frames) = render_task();
     let identity = request().identity;
     let work = RenderFillWork::prepare(
@@ -367,7 +367,7 @@ fn render_pause_retains_completed_frames_and_resumes_with_cache_hits() {
 }
 #[test]
 fn render_late_cancel_wins_even_after_graph_change() {
-    use pm_promedia::{proxy::Control, render_job::*, tasks::TaskState};
+    use gs_promedia::{proxy::Control, render_job::*, tasks::TaskState};
     let (mut tasks, ticket, frames) = render_task();
     let identity = request().identity;
     let work =
@@ -383,7 +383,7 @@ fn render_late_cancel_wins_even_after_graph_change() {
 }
 #[test]
 fn render_stale_graph_does_not_complete_or_change_progress() {
-    use pm_promedia::{proxy::Control, render_job::*, tasks::TaskState};
+    use gs_promedia::{proxy::Control, render_job::*, tasks::TaskState};
     let (mut tasks, ticket, frames) = render_task();
     let identity = request().identity;
     let work =
@@ -400,7 +400,7 @@ fn render_stale_graph_does_not_complete_or_change_progress() {
 }
 #[test]
 fn render_admission_rejects_foreign_project_and_mixed_graphs() {
-    use pm_promedia::render_job::*;
+    use gs_promedia::render_job::*;
     let (mut tasks, ticket, frames) = render_task();
     let identity = request().identity;
     assert!(
@@ -425,7 +425,7 @@ fn render_admission_rejects_foreign_project_and_mixed_graphs() {
 
 #[test]
 fn render_failure_is_typed_and_stop_without_actor_request_is_atomic() {
-    use pm_promedia::{
+    use gs_promedia::{
         proxy::Control,
         render_job::*,
         tasks::{TaskFailureCode, TaskState},

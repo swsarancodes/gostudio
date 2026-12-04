@@ -1,4 +1,4 @@
-import type { PowermoveAPI, Layer, Effect, EffectParamDefinition, RasterSurface, RasterWindow, Bounds, Channel } from 'powermove';
+import type { GoStudioAPI, Layer, Effect, EffectParamDefinition, RasterSurface, RasterWindow, Bounds, Channel } from 'gostudio';
 import { createCaretMeasure, cursorBox, paintCursor, type TextGeometry, type CursorSettings } from './cursor';
 import { typedState, typedCount, cursorVisible } from './typing.js';
 
@@ -8,14 +8,14 @@ type NativeSurface = RasterSurface & {
 };
 type Raster = (layer: Layer, scale?: number, time?: number, uploaded?: (key: string) => unknown, crop?: RasterWindow) => NativeSurface | null;
 
-function enabled(api: PowermoveAPI, layer: Layer, effect: Effect, time: number) {
+function enabled(api: GoStudioAPI, layer: Layer, effect: Effect, time: number) {
   const on = effect.on as unknown;
   return on && typeof on === 'object'
     ? Boolean(api.anim.evP(layer, on as Channel, time, `${effect.id}.$enabled`))
     : Boolean(on);
 }
 
-function settingsAt(api: PowermoveAPI, layer: Layer, fx: Effect, time: number, defaults: EffectParamDefinition[]): CursorSettings {
+function settingsAt(api: GoStudioAPI, layer: Layer, fx: Effect, time: number, defaults: EffectParamDefinition[]): CursorSettings {
   return Object.fromEntries(defaults.map(p => [p.k,
     fx.p[p.k] ? api.anim.evP(layer, fx.p[p.k], time, `${fx.id}.${p.k}`) ?? p.def : p.def
   ]));
@@ -28,11 +28,11 @@ function checkedSurface(surface: NativeSurface | null): NativeSurface {
   return surface;
 }
 
-export function installTypingRaster(api: PowermoveAPI, defaults: EffectParamDefinition[]) {
+export function installTypingRaster(api: GoStudioAPI, defaults: EffectParamDefinition[]) {
   // The compatibility service boundary shadows the native raster capability and
   // restores it on disposal. No private host object or project mutation is used.
   const original = api.services.get<Raster>('raster');
-  if (typeof original !== 'function') throw new Error('This Powermove version does not expose the raster service required for character-based Typewriter.');
+  if (typeof original !== 'function') throw new Error('This goStudio version does not expose the raster service required for character-based Typewriter.');
   const measurement = createCaretMeasure();
   const cache = new Map<string, NativeSurface>();
   let pixelBudget = 0;

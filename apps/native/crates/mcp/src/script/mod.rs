@@ -1,7 +1,7 @@
 //! `run_script`: the main way every agent edits. An agent writes TypeScript
-//! against the typed `pm` API (api.d.ts, organised the way an editor works),
+//! against the typed `gs` API (api.d.ts, organised the way an editor works),
 //! the script is type-checked in strict mode before anything runs, and each
-//! `pm` function is one host tool call made through the session's own
+//! `gs` function is one host tool call made through the session's own
 //! dispatch (same access, revision and Undo rules as a direct call).
 //!
 //! The declarations are generated: effect, transition, layer-type, property
@@ -13,7 +13,7 @@
 mod registry;
 
 use crate::catalog;
-use pm_kernel::state::StateSnapshot;
+use gs_kernel::state::StateSnapshot;
 use serde_json::{Value, json};
 use std::fmt::Write;
 
@@ -26,14 +26,14 @@ const API_JS: &str = include_str!("api.js");
 /// Everything a run lists besides `run_script`: the seeing tools a script
 /// can't replace (`render_frames`, `capture_panel`, `render_effect_lab`),
 /// session and project lifecycle, `export_status` for a background export
-/// that outlives a turn, and threads. One table holds it with Aero's
-/// counterpart of each ([`pm_agents::agent_surface`]), so Aero and MCP
+/// that outlives a turn, and threads. One table holds it with goStudio Agent's
+/// counterpart of each ([`gs_agents::agent_surface`]), so goStudio Agent and MCP
 /// agents see the same tools. Every other tool (contact sheets, source
-/// samples, waveforms, exports, editing) is reached through `pm` and stays
+/// samples, waveforms, exports, editing) is reached through `gs` and stays
 /// callable by name for legacy external clients.
-pub use pm_agents::agent_surface::AGENT_TOOLS;
+pub use gs_agents::agent_surface::AGENT_TOOLS;
 
-/// Every host tool the `pm` library calls, in first-use order.
+/// Every host tool the `gs` library calls, in first-use order.
 pub fn api_tools() -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for marker in [
@@ -56,8 +56,8 @@ pub fn api_tools() -> Vec<String> {
     out
 }
 
-/// The tools a script's `pm` may call for a harness that reaches `allowed`,
-/// and `pm.show` / `pm.state`'s pseudo-calls.
+/// The tools a script's `gs` may call for a harness that reaches `allowed`,
+/// and `gs.show` / `gs.state`'s pseudo-calls.
 pub fn script_tools(allowed: impl Fn(&str) -> bool) -> Vec<String> {
     let mut tools: Vec<String> = api_tools().into_iter().filter(|t| allowed(t)).collect();
     tools.push(crate::session::SCRIPT_SHOW.to_owned());
@@ -96,7 +96,7 @@ fn tool_args() -> String {
     names.sort();
     names.dedup();
     let mut out = String::from(
-        "/** Arguments of the host tools some pm functions take whole (from the catalog's schemas). */\ninterface ToolArgs {\n",
+        "/** Arguments of the host tools some gs functions take whole (from the catalog's schemas). */\ninterface ToolArgs {\n",
     );
     for name in names {
         let schema = catalog::spec(name).map_or(Value::Null, |s| s["inputSchema"].clone());
@@ -125,10 +125,10 @@ fn entry_topic(kind: &str, row: &Value) -> String {
         }
     );
     let call = if kind == "effect" {
-        format!("await pm.effects.add(layer, {}, {{", json!(id))
+        format!("await gs.effects.add(layer, {}, {{", json!(id))
     } else {
         format!(
-            "await pm.transitions.set(clip, \"in\", {}, {{ duration: 0.5, params: {{",
+            "await gs.transitions.set(clip, \"in\", {}, {{ duration: 0.5, params: {{",
             json!(id)
         )
     };
@@ -178,26 +178,26 @@ fn entry_topic(kind: &str, row: &Value) -> String {
 }
 
 const LOOP_EXAMPLE: &str = r#"// Example: understand, assemble, tighten, finish, review.
-const files = await pm.media.understand();
+const files = await gs.media.understand();
 const talk = files.find((f) => f.transcript && f.video)!;
-const [clip] = await pm.timeline.assemble([{ media: talk.asset }]);
-const t = await pm.timeline.tighten(clip);
-await pm.captions.generate(t.clips, { style: "boxed" });
-await pm.color.grade(t.clips, { look: "cinematic" });
-await pm.text.title("Anne McClain", { kind: "lowerThird", subtitle: "NASA astronaut", at: 4 });
+const [clip] = await gs.timeline.assemble([{ media: talk.asset }]);
+const t = await gs.timeline.tighten(clip);
+await gs.captions.generate(t.clips, { style: "boxed" });
+await gs.color.grade(t.clips, { look: "cinematic" });
+await gs.text.title("Anne McClain", { kind: "lowerThird", subtitle: "NASA astronaut", at: 4 });
 const music = files.find((f) => f.kind === "audio");
-if (music) await pm.audio.duck(await pm.audio.bed(music.asset));
-await pm.audio.mixLoudness({ target: -16 });
-const review = await pm.review();
-pm.show(...review.findings.flatMap((f) => f.frames));
-const vertical = await pm.compositions.variant({ name: "Vertical", width: 1080, height: 1920 });
+if (music) await gs.audio.duck(await gs.audio.bed(music.asset));
+await gs.audio.mixLoudness({ target: -16 });
+const review = await gs.review();
+gs.show(...review.findings.flatMap((f) => f.frames));
+const vertical = await gs.compositions.variant({ name: "Vertical", width: 1080, height: 1920 });
 return { removed: t.summary, findings: review.findings.map((f) => f.message), loudness: review.loudness, vertical };"#;
 
 /// Planned `NotYetBuilt` stubs extracted from `api.d.ts`, served through
-/// `types: ["roadmap"]` / `pm.help("roadmap")` instead of cluttering `overview`.
+/// `types: ["roadmap"]` / `gs.help("roadmap")` instead of cluttering `overview`.
 pub fn roadmap() -> String {
     let mut out = String::from(
-        "Planned `pm` capabilities (typed as NotYetBuilt stubs; not yet implemented):\n",
+        "Planned `gs` capabilities (typed as NotYetBuilt stubs; not yet implemented):\n",
     );
     for line in API_DTS.lines() {
         let trimmed = line.trim();
@@ -216,11 +216,11 @@ pub fn roadmap() -> String {
 /// installed catalog with one line each, and a loop.
 pub fn overview(registry: &Registry) -> String {
     let mut out = String::from(
-        "Powermove `pm` API (strict TypeScript; errors abort before running). One Undo step per script; failures roll back atomically (keepPartial: true opts out). Promise.all runs slow reads together.\n\
-         Drill in: types [\"effects\"|\"effect:<id>\"|\"timeline\"|\"captions\"|\"commands-raw\"|\"roadmap\"|\"all\"] or pm.help(topic).\n\n",
+        "goStudio `gs` API (strict TypeScript; errors abort before running). One Undo step per script; failures roll back atomically (keepPartial: true opts out). Promise.all runs slow reads together.\n\
+         Drill in: types [\"effects\"|\"effect:<id>\"|\"timeline\"|\"captions\"|\"commands-raw\"|\"roadmap\"|\"all\"] or gs.help(topic).\n\n",
     );
     // Namespaces, one signature per line (from api.d.ts). NotYetBuilt stubs
-    // live under `pm.help("roadmap")` / `types: ["roadmap"]` instead of here.
+    // live under `gs.help("roadmap")` / `types: ["roadmap"]` instead of here.
     let mut namespace = String::new();
     let mut in_const_ns = false;
     for line in API_DTS.lines() {
@@ -231,7 +231,7 @@ pub fn overview(registry: &Registry) -> String {
         if trimmed.contains(": NotYetBuilt<") {
             continue;
         }
-        // pm.skills is taught by every agent's shared instructions (their
+        // gs.skills is taught by every agent's shared instructions (their
         // one-line skills index), so the overview leaves it out.
         if namespace == "skills" && !trimmed.starts_with("namespace ") && !trimmed.starts_with("const ") {
             continue;
@@ -250,19 +250,19 @@ pub fn overview(registry: &Registry) -> String {
             } else {
                 name.to_owned()
             };
-            let _ = writeln!(out, "pm.{namespace}:");
+            let _ = writeln!(out, "gs.{namespace}:");
         } else if let Some(name) = trimmed
             .strip_prefix("const ")
             .and_then(|r| r.strip_suffix(": {"))
         {
             in_const_ns = true;
             namespace = name.to_owned();
-            let _ = writeln!(out, "pm.{namespace}:");
+            let _ = writeln!(out, "gs.{namespace}:");
         } else if in_const_ns && trimmed == "};" {
             in_const_ns = false;
         } else if let Some(sig) = trimmed.strip_prefix("function ") {
             if line.starts_with("  function") {
-                let _ = writeln!(out, "pm.{sig}");
+                let _ = writeln!(out, "gs.{sig}");
             } else {
                 let _ = writeln!(out, "  {sig}");
             }
@@ -276,7 +276,7 @@ pub fn overview(registry: &Registry) -> String {
             let _ = writeln!(out, "  {trimmed}");
         }
     }
-    out.push_str("\nInstalled effects by category (pm.effects.describe(id) or types [\"effect:<id>\"] for parameters):\n");
+    out.push_str("\nInstalled effects by category (gs.effects.describe(id) or types [\"effect:<id>\"] for parameters):\n");
     let effects = registry.data["effects"]
         .as_array()
         .cloned()
@@ -416,7 +416,7 @@ pub fn topics() -> Vec<&'static str> {
     out
 }
 
-/// The JavaScript a script's `pm` is: the registry and help text, then the
+/// The JavaScript a script's `gs` is: the registry and help text, then the
 /// library.
 pub fn library(registry: &Registry) -> String {
     let mut help = serde_json::Map::new();
@@ -458,10 +458,10 @@ pub fn spec_for(registry: &Registry) -> Value {
     json!({
         "name": TOOL,
         "description": format!(
-            "Edit and read the project by running one TypeScript script against the typed `pm` API: the main way to make any change (cuts, layers, effects, colour, keyframes, text, captions, audio, transitions, markers, media, exports, extensions, panels). \
+            "Edit and read the project by running one TypeScript script against the typed `gs` API: the main way to make any change (cuts, layers, effects, colour, keyframes, text, captions, audio, transitions, markers, media, exports, extensions, panels). \
              The script is type-checked in strict mode first: a wrong name, id kind or parameter is reported with the valid options and nothing runs. \
-             Call with types: [\"overview\"] once to read every pm function and the full installed catalog ({effect_count} effects, {transition_count} transitions, caption/ease presets, layer types); drill in with types: [\"effect:<id>\"], a namespace, or [\"roadmap\"]. \
-             Reads (pm.media.probe/waveform/transcribe) run in parallel with Promise.all; `pm.show(...)` hands frames back as images; `pm.state` keeps small per-session notes; `text(...)` logs; `return` a small value. No network, files, timers or modules. \
+             Call with types: [\"overview\"] once to read every gs function and the full installed catalog ({effect_count} effects, {transition_count} transitions, caption/ease presets, layer types); drill in with types: [\"effect:<id>\"], a namespace, or [\"roadmap\"]. \
+             Reads (gs.media.probe/waveform/transcribe) run in parallel with Promise.all; `gs.show(...)` hands frames back as images; `gs.state` keeps small per-session notes; `text(...)` logs; `return` a small value. No network, files, timers or modules. \
              Everything the script changes is one Undo step; on a runtime error, timeout or refusal its changes roll back atomically by default (pass keepPartial: true to keep earlier changes). \
              Limits: {DEFAULT_SECONDS}s by default (timeoutSeconds up to {MAX_SECONDS}), 64 KB of source, 128 MB of heap, 2000 calls, 16 KB of output."
         ),

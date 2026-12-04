@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CAPTION_PRESETS, normalizeCaptionStyle, presetStyle, type CaptionStyle } from 'powermove';
+  import { CAPTION_PRESETS, normalizeCaptionStyle, presetStyle, type CaptionStyle } from 'gostudio';
   import { inspectorContext, type EditBinding } from './context';
 
   /* Captions layer properties: a preset to start from, then the type, plate,

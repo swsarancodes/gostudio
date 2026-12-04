@@ -103,7 +103,7 @@ fn upgrade_comp(
             continue;
         }
         let definition = l["d"]["definition"].as_str().unwrap_or("");
-        if definition != schema::SCENE && definition != "powermove.3d.obj-model" {
+        if definition != schema::SCENE && definition != "gostudio.3d.obj-model" {
             out.push(l);
             continue;
         }
@@ -341,7 +341,7 @@ fn legacy_obj(l: &Value, comp: &Value, sampler: &mut impl LegacySampler) -> Resu
 fn mark_failed(layer: &mut Value, reason: &str) {
     let original = layer.clone();
     archive(layer, &original);
-    layer["d"]["definition"] = json!("powermove.3d.unupgraded");
+    layer["d"]["definition"] = json!("gostudio.3d.unupgraded");
     layer["native3dUpgradeDiagnostic"] = json!(reason);
     layer["native3dUpgradeIssue"] = json!(if [
         crate::presentation::MISSING_MODEL,
@@ -365,7 +365,7 @@ pub fn retry(project: &mut Value, id: &str) -> Result<Report> {
         if let Some(layers) = comp["layers"].as_array_mut() {
             for layer in layers {
                 if layer["id"] == id
-                    && layer["d"]["definition"] == "powermove.3d.unupgraded"
+                    && layer["d"]["definition"] == "gostudio.3d.unupgraded"
                     && let Some(source) = layer["native3dArchive"].get("source").cloned()
                 {
                     *layer = source;

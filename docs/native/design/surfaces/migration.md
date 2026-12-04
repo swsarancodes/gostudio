@@ -1,12 +1,12 @@
 # Native first launch, consent and outcomes
 
 Rows N001 N002 N003. Grammar: [README](README.md) §1–5. Contract:
-[first-launch.md](../../first-launch.md), model `pm-first-launch::{run, Event, Outcome,
+[first-launch.md](../../first-launch.md), model `gs-first-launch::{run, Event, Outcome,
 Step, secrets}`. These surfaces exist only in native. Everything here is written for a
 person who is anxious about their work, so every screen says what's safe.
 
-Naming: the existing app is **the original app**; this app is `Powermove` (never
-`Powermove Native` in user-facing copy).
+Naming: the existing app is **the original app**; this app is `goStudio` (never
+`goStudio Native` in user-facing copy).
 
 No new tokens. Reuses the Welcome window frame (S107).
 
@@ -15,23 +15,23 @@ No new tokens. Reuses the Welcome window frame (S107).
 The first-launch gate is the Welcome window frame, shown before any library opens,
 because the shell keeps the library closed until the coordinator returns. Layout: mark,
 `t.display` title, `t.reading` `c.secondary` line, status block, footer buttons trailing,
-with a leading `Quit Powermove` wherever waiting is possible. Closing the window
+with a leading `Quit goStudio` wherever waiting is possible. Closing the window
 quits the app. Quitting at any point is safe, and the next launch resumes.
 
 ## N001 Waiting and copying
 
 | `Event` / state | Title | Line | Status block | Buttons |
 |---|---|---|---|---|
-| `WaitingForElectron`, local | `Quit the original app to continue` | `Powermove copies your library while the original app is closed. Save your work there and quit it.` | spinner + `Waiting for the original app to quit…` | none; continues by itself |
+| `WaitingForElectron`, local | `Quit the original app to continue` | `goStudio copies your library while the original app is closed. Save your work there and quit it.` | spinner + `Waiting for the original app to quit…` | none; continues by itself |
 | Owner unknown or on another Mac | `The original app might still be open` | `It looks like the original app is using this library, possibly on another Mac. Close it there, then check again.` | | `Check Again` (default) |
 | Checkpoint | `Copying your library` | `Your original app stays unchanged, and this copy never replaces it.` | step status + step card | `Pause` |
-| `NeedsFolderAccess` | `Allow access to your media` | `Some of your original media is in {folders}, which macOS protects. When you continue, macOS asks whether Powermove can open them. Choose Allow.` | card: folder, file count | `Skip These Files`, `Continue` (default) |
-| Folder prompt unanswered | `Waiting for macOS` | `macOS is asking whether Powermove can open your files in {folder}. Choose Allow in its dialog. If you don’t see it, it may be behind this window.` | spinner + `Waiting for your answer…` | `Skip These Files` (no default) |
+| `NeedsFolderAccess` | `Allow access to your media` | `Some of your original media is in {folders}, which macOS protects. When you continue, macOS asks whether goStudio can open them. Choose Allow.` | card: folder, file count | `Skip These Files`, `Continue` (default) |
+| Folder prompt unanswered | `Waiting for macOS` | `macOS is asking whether goStudio can open your files in {folder}. Choose Allow in its dialog. If you don’t see it, it may be behind this window.` | spinner + `Waiting for your answer…` | `Skip These Files` (no default) |
 | Interrupted, resumed | same | same | `Picking up where it stopped…` then the step | `Pause` |
 | Paused | `Copying is paused` | `It picks up where it stopped. You can quit and come back.` | step, frozen `ProgressRow` | `Resume` (default) |
-| Low disk | `Not enough space` | `Powermove needs {needed} free to copy your library, and this Mac has {available}. Nothing was deleted.` | | `Check Again` (default) |
+| Low disk | `Not enough space` | `goStudio needs {needed} free to copy your library, and this Mac has {available}. Nothing was deleted.` | | `Check Again` (default) |
 | Failed | `Copying stopped` | `Your original app and library weren’t changed. {ServiceErrorCode informative}` | `Details` disclosure | `Try Again` (default) |
-| Profile refused | `Powermove can’t start` | `Its library folder isn’t usable. Your original app wasn’t changed.` | `Details` disclosure | `Quit Powermove` |
+| Profile refused | `goStudio can’t start` | `Its library folder isn’t usable. Your original app wasn’t changed.` | `Details` disclosure | `Quit goStudio` |
 
 **Steps**, from `Event::Started`/`Progress`, as a Settings-style card (title left, value
 right, inset hairlines, the running row's bar under it): `Library snapshot` (bytes),
@@ -51,8 +51,8 @@ path is included. There is no editor during the gate, so its copy points at Deta
 at a menu.
 
 **The library won't open.** Title `Your library couldn’t open`, line `Nothing was changed.
-If Powermove is open in another window or on another account, quit it, then try
-again.`, Details, `Quit Powermove` and `Try Again`. This also opens the window on a
+If goStudio is open in another window or on another account, quit it, then try
+again.`, Details, `Quit goStudio` and `Try Again`. This also opens the window on a
 launch that had none. The editor never opens without its library.
 
 **Normal path.** With nothing to review, `Your library is ready` is skipped and the editor
@@ -62,7 +62,7 @@ has something to say.
 **Later launches.** An unchanged original costs a metadata check. Otherwise its changes
 come in before the library attaches, with no gate; if that passes one second, the Welcome
 frame shows `Updating Your Library`, `Your original app stays unchanged.`, spinner +
-`Bringing in your recent work…` and `Quit Powermove`. New media then lands behind
+`Bringing in your recent work…` and `Quit goStudio`. New media then lands behind
 the open library. If the original app is running, the delta waits silently for a later
 launch.
 
@@ -76,10 +76,10 @@ person chooses to.
 
 | State | Title | Line | Buttons |
 |---|---|---|---|
-| `NeedsSecretConsent{interrupted: false}` | `Keep your sign-ins` | `secrets::PROMPT` verbatim: `Powermove can keep your extension secrets and sign-ins. Continue to allow one macOS Keychain request for Powermove Safe Storage. Your original app stays unchanged.` | `Not Now`, `Continue` (default) |
+| `NeedsSecretConsent{interrupted: false}` | `Keep your sign-ins` | `secrets::PROMPT` verbatim: `goStudio can keep your extension secrets and sign-ins. Continue to allow one macOS Keychain request for goStudio Safe Storage. Your original app stays unchanged.` | `Not Now`, `Continue` (default) |
 | Waiting for the system | same | same; status `Waiting for macOS…` | disabled |
 | Denied or cancelled | `Keychain access wasn’t allowed` | `Your sign-ins and extension values stay in the original app. You can sign in again here, or try again.` | `Continue Without Them` (default), `Try Again` |
-| `interrupted: true` | `The Keychain request didn’t finish` | `Powermove stopped before macOS answered. Continuing asks macOS one more time. Your original app stays unchanged.` | `Not Now`, `Continue` (default) |
+| `interrupted: true` | `The Keychain request didn’t finish` | `goStudio stopped before macOS answered. Continuing asks macOS one more time. Your original app stays unchanged.` | `Not Now`, `Continue` (default) |
 | Partly imported | no extra screen; N003 lists the rest | | |
 
 `Continue` here is deliberately the default: it opens a system prompt, which is the
@@ -88,7 +88,7 @@ and must not be imitated. Retries are always a fresh click, never automatic. `No
 and `Continue Without Them` finish migration without secrets: S070 and S083 then show
 signed-out states, and S011 shows *Needs re-entry*.
 
-**Model gap for the lane:** `pm-first-launch` has `resume_with_secret_consent` but no
+**Model gap for the lane:** `gs-first-launch` has `resume_with_secret_consent` but no
 explicit decline. A lane needs one (`skip_secret_consent`) so `Not Now` can reach
 `Complete`, and a later retry entry, Settings ▸ Accounts row `Bring Sign-Ins from the
 Original App…`. Until it lands the lane stops at `DESIGN-TODO(opus)`: it may not hide
@@ -113,7 +113,7 @@ are no rows. Otherwise a grouped card with one row per non-zero count, omitting 
 | `proxy_only` | `info.circle` `c.secondary` | `{n} media files came across as proxies only. Exports using them show a warning until you relink the originals.` |
 | `already_offline` | `info.circle` `c.secondary` | `{n} media files were already offline.` |
 
-Buttons: `Show Report…` (with rows), `Open Powermove` (default). Onboarding is
+Buttons: `Show Report…` (with rows), `Open goStudio` (default). Onboarding is
 skipped if the source completed it.
 
 **Migration Report** — `Window ▸ Migration Report`, a standard window like the Error Log
@@ -125,7 +125,7 @@ skipped if the source completed it.
 | `Projects That Couldn’t Be Read` | project name | `Show in Finder` |
 | `Waiting for Media` | project, count | `Relink…` |
 | `Proxy-Only Media` | file, project | `Relink…` |
-| `Kept Aside` | quarantined item, reason `Powermove couldn’t recognise this.` | `Show in Finder` |
+| `Kept Aside` | quarantined item, reason `goStudio couldn’t recognise this.` | `Show in Finder` |
 | `Conflicts` | key or file; `Both versions were kept.` | `Show in Finder` |
 | `Sign-Ins Not Copied` | account or extension display name only | `Set Up…` |
 
@@ -133,7 +133,7 @@ Footer: `Copy Report` (no paths beyond the Mac's own, no secrets), `Show Library
 Finder`. Empty section: omitted. Everything empty: `EmptyState` `checkmark.circle`,
 `Nothing to Review`, `Everything came across.`
 
-**Opening a blocked project** — alert: `Media for “{project}” is missing.` / `Powermove
+**Opening a blocked project** — alert: `Media for “{project}” is missing.` / `goStudio
 Native can’t open this copy until the media is found. The original project wasn’t
 changed.` / `Relink…` (default) · `Cancel`. Offline projects aren't blocked: they open
 with S006's offline treatment.
@@ -148,7 +148,7 @@ sides kept. No merge UI ships. The row's action stays `Show in Finder`.
 **Going back.** There is no reverse migration (owner decision, 2026-11-04), and no copy
 may suggest one. Native never touches the original library, so the original app keeps
 everything as it was at the copy. Work done in Native doesn't move back. Native's external
-`.pmv` saves stay rollback-compatible by default, but a file using something the original
+`.gsv` saves stay rollback-compatible by default, but a file using something the original
 app can't read (new 3D, for one) won't open there.
 
 Report footer adds `About Going Back…`, an alert:
@@ -156,16 +156,16 @@ Report footer adds `About Going Back…`, an alert:
 | Part | Copy |
 |---|---|
 | Message | `Your original app still has everything from before.` |
-| Informative | `Work you do in Powermove doesn’t move back to it. It can open a .pmv saved here only if it can read everything in the file. If it can’t, it refuses the file, and the file isn’t changed.` |
+| Informative | `Work you do in goStudio doesn’t move back to it. It can open a .gsv saved here only if it can read everything in the file. If it can’t, it refuses the file, and the file isn’t changed.` |
 | Button | `OK` |
 
 **Refusal in the original app.** This alert belongs to the Electron transition release, not
-to Native. The original app checks a `.pmv` before opening it and refuses a file it can't
+to Native. The original app checks a `.gsv` before opening it and refuses a file it can't
 read fully; it never opens part of one, never migrates it and never writes to it.
 
 | Part | Copy |
 |---|---|
-| Message | `“{file}” needs a newer version of Powermove.` |
+| Message | `“{file}” needs a newer version of goStudio.` |
 | Informative | `This version can’t read it, so it wasn’t opened. The file wasn’t changed.` |
 | Button | `OK` |
 
@@ -177,5 +177,5 @@ Project-library rows are unaffected, because Native's library is a separate copy
 - Don't imitate the Keychain alert, or read Keychain without a fresh click.
 - Don't show names or paths on the gate.
 - Don't describe the copy as a move.
-- Don't promise that work can go back, or that every `.pmv` from Native opens in the
+- Don't promise that work can go back, or that every `.gsv` from Native opens in the
   original app.

@@ -1,10 +1,10 @@
 use super::*;
-use crate::mcp::agent_scripts::{is_aero_script, script};
-use pm_model::Op;
+use crate::mcp::agent_scripts::{is_goagent_script, script};
+use gs_model::Op;
 use std::sync::Arc;
 
 fn glow() -> AgentGlow {
-    pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()).agent_glow()
+    gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()).agent_glow()
 }
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -158,9 +158,9 @@ fn scripts_are_counted_while_they_run() {
     assert!(during.running >= 1);
     assert!(during.generation > before.generation);
     drop(held);
-    assert!(is_aero_script("script", r#"{"op":"run","args":{}}"#));
-    assert!(!is_aero_script("script", r#"{"op":"types"}"#));
-    assert!(!is_aero_script("edit", r#"{"op":"run"}"#));
+    assert!(is_goagent_script("script", r#"{"op":"run","args":{}}"#));
+    assert!(!is_goagent_script("script", r#"{"op":"types"}"#));
+    assert!(!is_goagent_script("edit", r#"{"op":"run"}"#));
 }
 
 #[test]

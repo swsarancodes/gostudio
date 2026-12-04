@@ -5,10 +5,10 @@ use std::sync::{Arc, RwLock};
 /// Invalid CSS retains the previous paint. Unsupported color-space conversion is
 /// explicit so a host can promote before drawing, rather than silently drop it.
 pub(crate) fn parse_color(s: &str) -> Result<Option<Color>> {
-    if let Some(c) = pm_vector::render::color::parse(s) {
+    if let Some(c) = gs_vector::render::color::parse(s) {
         return Ok(Some(c));
     }
-    use pm_text::render::color::{Rejected, classify};
+    use gs_text::render::color::{Rejected, classify};
     if s.trim().to_ascii_lowercase().starts_with("light-dark(") {
         return Err(Error::NeedsPromotion("style-source CSS color"));
     }

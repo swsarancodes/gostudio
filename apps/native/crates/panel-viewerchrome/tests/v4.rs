@@ -1,6 +1,6 @@
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Reply};
-use pm_model::{Value, json::parse};
-use pm_panel_viewerchrome::{v4::Session, *};
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource, Reply};
+use gs_model::{Value, json::parse};
+use gs_panel_viewerchrome::{v4::Session, *};
 
 const FIXTURE: &str = r##"{"id":"p","name":"Launch Film","compId":"c","compName":"Launch Film","w":1920,"h":1080,"fps":24,"dur":10,"work":[1,9],"bg":"#000000","layers":[],"assets":{},"comps":{}}"##;
 fn fixture() -> (KernelActor, Controller, Viewport) {
@@ -26,7 +26,7 @@ fn fixture() -> (KernelActor, Controller, Viewport) {
     (actor, controller, viewport)
 }
 fn request(ticket: &str, element: &str, argument: Value) -> Value {
-    let mut r = pm_model::Map::new();
+    let mut r = gs_model::Map::new();
     r.insert("ticket", Value::from(ticket));
     r.insert("element", Value::from(element));
     r.insert("argument", argument);
@@ -178,9 +178,9 @@ fn selection_change_and_reopened_document_invalidate_ticket() {
         .handle()
         .call(
             "p",
-            pm_kernel::Request::new(
+            gs_kernel::Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::Channel(Some("position.x".into())),
+                gs_kernel::SelectionCall::Channel(Some("position.x".into())),
             ),
         )
         .wait()
@@ -417,16 +417,16 @@ fn focused_group_projects_breadcrumbs_and_drives_focus_action() {
         .unwrap();
     let state = actor.handle().state();
     let mut ui = state.ui.get("p").cloned().unwrap_or_default();
-    let mut native = pm_model::Map::new();
+    let mut native = gs_model::Map::new();
     native.insert("focusedGroup", Value::from("g2"));
-    let mut tl = pm_model::Map::new();
+    let mut tl = gs_model::Map::new();
     tl.insert("nativeModel", Value::Object(native));
     ui.timeline = Value::Object(tl);
     actor
         .handle()
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: Some(state.revision),
-            ops: vec![pm_kernel::state::StateOp::Ui {
+            ops: vec![gs_kernel::state::StateOp::Ui {
                 project: "p".into(),
                 next: ui,
             }],

@@ -2,7 +2,7 @@
  * The contract between a panel's `mount` / extension's `activate` and the
  * window that hosts it. Built-in panels mount through `BuiltinEnv`, and user
  * extensions receive the same environment plus all 6 capability layers
- * (`powermove/builtin`).
+ * (`gostudio/builtin`).
  */
 import type { HostClient } from "./host-api";
 import type { Json, Transport } from "./protocol";

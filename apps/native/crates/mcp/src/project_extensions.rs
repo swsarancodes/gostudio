@@ -1,4 +1,4 @@
-//! Inert extension packages in a PMV envelope. Parsing a package only returns
+//! Inert extension packages in a GSV envelope. Parsing a package only returns
 //! bytes and a report. The app owns the consent prompt and installation.
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -7,7 +7,7 @@ use std::{
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pm_model::{Node, NodeKind};
+use gs_model::{Node, NodeKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -16,7 +16,7 @@ use crate::extensions::{extension_id, project_tree};
 
 const MANIFEST: &str = "extensions/manifest";
 const FILES: &str = "extensions/files";
-pub const STORE_MARKER: &str = ".powermove-store.json";
+pub const STORE_MARKER: &str = ".gostudio-store.json";
 const MAX_PACKAGE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_BUNDLE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FILES: usize = 4_000;
@@ -318,7 +318,7 @@ impl Bundle {
         )
     }
 
-    pub fn add_to(&self, plan: &mut pm_kernel::SavePlan) -> Result<(), String> {
+    pub fn add_to(&self, plan: &mut gs_kernel::SavePlan) -> Result<(), String> {
         let (manifest, files) = self.encoded_parts();
         plan.set_export_extension_bundle(
             manifest.map(model_value).transpose()?,
@@ -344,7 +344,7 @@ impl Bundle {
         Self::read(value.as_object().ok_or("Invalid queued extension bundle.")?)
     }
 
-    pub fn read(extra: &pm_model::json::Map) -> Result<Self, String> {
+    pub fn read(extra: &gs_model::json::Map) -> Result<Self, String> {
         let Some(manifest) = extra.get(MANIFEST) else {
             return Ok(Self::default());
         };
@@ -370,7 +370,7 @@ impl Bundle {
             }
             let verified = raw
                 .and_then(|raw| raw.get(&entry.id))
-                .and_then(pm_model::Value::as_object)
+                .and_then(gs_model::Value::as_object)
                 .and_then(|encoded| {
                     if encoded.len() > MAX_FILES {
                         return None;
@@ -433,7 +433,7 @@ impl Bundle {
             "missingExtensions": missing,
             "extensionConsentRequired": missing.iter().any(|e| e.status == Status::Included),
             "extensionNotice": (!missing.is_empty()).then_some(
-                "Tell the person which extensions are missing. To install bundled extensions, ask them to open the project in Powermove and choose an installation option."
+                "Tell the person which extensions are missing. To install bundled extensions, ask them to open the project in goStudio and choose an installation option."
             ),
         })
     }
@@ -453,7 +453,7 @@ pub fn library_roots(profile: &Path) -> Vec<PathBuf> {
 
 /// Provider metadata already collected by the Library hosts.
 pub fn catalog(
-    state: &pm_kernel::state::StateSnapshot,
+    state: &gs_kernel::state::StateSnapshot,
 ) -> (BTreeMap<(String, String), String>, BTreeSet<String>) {
     let mut owners = BTreeMap::new();
     let mut unavailable = BTreeSet::new();
@@ -464,16 +464,16 @@ pub fn catalog(
             || record
                 .and_then(|r| r.get("health"))
                 .and_then(|h| h.get("state"))
-                .and_then(pm_model::Value::as_str)
+                .and_then(gs_model::Value::as_str)
                 .is_some_and(|health| health != "ok")
         {
             unavailable.insert(id.clone());
         }
         if let Some(ids) = record
             .and_then(|r| r.get("provides"))
-            .and_then(pm_model::Value::as_array)
+            .and_then(gs_model::Value::as_array)
         {
-            for definition in ids.iter().filter_map(pm_model::Value::as_str) {
+            for definition in ids.iter().filter_map(gs_model::Value::as_str) {
                 for kind in ["effect", "transition", "layer"] {
                     owners.insert((kind.into(), definition.into()), id.to_owned());
                 }
@@ -485,7 +485,7 @@ pub fn catalog(
 
 pub fn collect_from_library(
     root: &Node,
-    state: &pm_kernel::state::StateSnapshot,
+    state: &gs_kernel::state::StateSnapshot,
     profile: &Path,
     scope: &crate::app_host::ProjectExtensions,
 ) -> Bundle {
@@ -503,7 +503,7 @@ pub fn collect_from_library(
             let stored = entry
                 .definition
                 .get("owner")
-                .and_then(pm_model::Value::as_str);
+                .and_then(gs_model::Value::as_str);
             let namespace = entry.id.split_once('.').map(|(id, _)| id);
             if let Some(owner) = stored.or(namespace).filter(|id| library.contains_key(*id)) {
                 owners.insert((kind.into(), entry.id.clone()), owner.to_owned());
@@ -516,25 +516,25 @@ pub fn collect_from_library(
         .iter()
         .filter(|item| {
             (item.kind == "effect"
-                && (pm_fx_defs::catalog::main_catalog()
+                && (gs_fx_defs::catalog::main_catalog()
                     .current(&item.definition)
                     .is_some()
-                    || pm_fx_defs::catalog::v120_catalog()
+                    || gs_fx_defs::catalog::v120_catalog()
                         .current(&item.definition)
                         .is_some()))
                 || (item.kind == "transition"
-                    && pm_fx_defs::builtins()
+                    && gs_fx_defs::builtins()
                         .transitions
                         .iter()
                         .any(|d| d.id == item.definition))
-                || item.definition.starts_with("powermove.")
+                || item.definition.starts_with("gostudio.")
         })
         .map(|item| (item.kind.clone(), item.definition.clone()))
         .collect();
     Bundle::collect(refs, &library, &owners, &builtins, &unavailable, true)
 }
 
-pub fn open_report(extra: &pm_model::json::Map, profile: &Path) -> (Value, BTreeSet<String>) {
+pub fn open_report(extra: &gs_model::json::Map, profile: &Path) -> (Value, BTreeSet<String>) {
     match Bundle::read(extra) {
         Ok(bundle) if !bundle.entries.is_empty() => {
             let library = installed(&library_roots(profile));
@@ -578,7 +578,7 @@ fn valid_package(entry: &Entry, files: &Files) -> bool {
             && m["version"] == entry.version
             && files.contains_key(entry_point.trim_start_matches("./"))
     }) && files.keys().all(|path| {
-        valid_path(path) && !path.eq_ignore_ascii_case(".powermove-project-origin.json")
+        valid_path(path) && !path.eq_ignore_ascii_case(".gostudio-project-origin.json")
     }) && match entry.source.as_str() {
         "local" => !files
             .keys()
@@ -593,7 +593,7 @@ fn valid_package(entry: &Entry, files: &Files) -> bool {
 
 fn package_hash(files: &Files) -> String {
     let mut hash = Sha256::new();
-    hash.update(b"Powermove PMV extension 1\0");
+    hash.update(b"goStudio GSV extension 1\0");
     for (path, data) in files {
         hash.update((path.len() as u64).to_be_bytes());
         hash.update(path.as_bytes());
@@ -603,12 +603,12 @@ fn package_hash(files: &Files) -> String {
     format!("{:x}", hash.finalize())
 }
 
-fn model_value(value: Value) -> Result<pm_model::Value, String> {
-    pm_model::json::parse(&value.to_string()).map_err(|e| e.to_string())
+fn model_value(value: Value) -> Result<gs_model::Value, String> {
+    gs_model::json::parse(&value.to_string()).map_err(|e| e.to_string())
 }
 
-fn wire(value: &pm_model::Value) -> Result<Value, String> {
-    serde_json::from_str(&pm_model::json::to_canonical_string(value)).map_err(|e| e.to_string())
+fn wire(value: &gs_model::Value) -> Result<Value, String> {
+    serde_json::from_str(&gs_model::json::to_canonical_string(value)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@
 //! stack is native: a spec with `tabbed: true` joins the previous panel's
 //! stack, and `active: true` marks its showing tab when that isn’t the first.
 use crate::layout::{Dock, Group, Layout, VIEWER, stacks};
-use pm_design::workspace::*;
+use gs_design::workspace::*;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -654,7 +654,7 @@ pub fn generated(record: &Value) -> Vec<(String, String)> {
         })
         .collect()
 }
-/// A new record id, unique in practice (v1's `PM.uid('ws')` shape).
+/// A new record id, unique in practice (v1's `GS.uid('ws')` shape).
 pub fn new_id() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -1038,7 +1038,7 @@ mod workspace_restore_tests {
     // Private profile copies are supplied by the validation runner, never fixtures.
     #[test]
     fn copied_workspace_group_tree_round_trips() {
-        let Some(dir) = std::env::var_os("PM_WORKSPACE_REPRO") else { return; };
+        let Some(dir) = std::env::var_os("GS_WORKSPACE_REPRO") else { return; };
         let dir = std::path::Path::new(&dir);
         let kernel: Value = serde_json::from_slice(&std::fs::read(dir.join("kernel-state.json")).unwrap()).unwrap();
         let mut records = kernel["settings"]["workspaces"].as_array().cloned().unwrap_or_default();

@@ -8,9 +8,9 @@
 //! call here is an empty inline function and no network code is compiled.
 //!
 //! When it runs ([`decide`]): built with the feature, the person shares
-//! (Settings › Privacy), `PM_NO_TELEMETRY` is unset, the app has windows (not
+//! (Settings › Privacy), `GS_NO_TELEMETRY` is unset, the app has windows (not
 //! MCP or an engine job), was not started with `--profile` or as a lane or
-//! development bundle, and is the shipping bundle. `PM_TELEMETRY_DEV=1`
+//! development bundle, and is the shipping bundle. `GS_TELEMETRY_DEV=1`
 //! turns it on in any feature build, every event marked `is_internal`.
 pub mod events;
 pub mod main_thread;
@@ -26,20 +26,20 @@ use std::sync::Arc;
 
 /// The project's public client key (a write-only ingestion token, like the
 /// key in a web page; not a secret: AGENTS.md "public client/site keys").
-pub const PROJECT_TOKEN: &str = "phc_mjXkSLMUHZjZknpg6SDFfGdtme6v5uSvjQG4SeF79Bbt"; // gitleaks:allow (public PostHog client key)
+pub const PROJECT_TOKEN: &str = "phc_REPLACE_WITH_GOML_POSTHOG_KEY"; // goML's public PostHog client key goes here
 pub const HOST: &str = "https://us.i.posthog.com";
 /// Settings › Privacy › What We Collect.
 pub const DOCS_URL: &str =
-    "https://github.com/iterative-computer/powermove/blob/main/docs/telemetry.md";
+    "https://github.com/goml/gostudio/blob/main/docs/telemetry.md";
 /// The onboarding's one quiet line about it (the welcome window, PM-703).
-pub const NOTICE: &str = "Powermove shares anonymous usage and crash reports to get better. You can turn this off in Settings › Privacy.";
+pub const NOTICE: &str = "goStudio shares anonymous usage and crash reports to get better. You can turn this off in Settings › Privacy.";
 
 /// The shipping bundles and their channel.
 pub const SHIPPING: [(&str, &str); 3] = [
-    ("com.zellzoi.powermove", "release"),
-    ("com.zellzoi.powermove.native-beta", "beta"),
-    // Powermove Preview: pre-release builds on a copy of the library.
-    ("com.powermove.native.preview", "preview"),
+    ("io.goml.gostudio", "release"),
+    ("io.goml.gostudio.native-beta", "beta"),
+    // goStudio Preview: pre-release builds on a copy of the library.
+    ("io.goml.gostudio.native.preview", "preview"),
 ];
 
 /// How this process was started, for [`init`].
@@ -68,7 +68,7 @@ pub enum Mode {
     Off(&'static str),
     /// A shipping build on a person's Mac.
     Production { channel: &'static str },
-    /// `PM_TELEMETRY_DEV=1`: sent, every event marked `is_internal`.
+    /// `GS_TELEMETRY_DEV=1`: sent, every event marked `is_internal`.
     Internal,
 }
 
@@ -80,20 +80,20 @@ pub fn decide(feature: bool, env: &dyn Fn(&str) -> Option<String>, config: &Conf
     if !feature {
         return Mode::Off("built without telemetry");
     }
-    if set("PM_NO_TELEMETRY") {
-        return Mode::Off("PM_NO_TELEMETRY");
+    if set("GS_NO_TELEMETRY") {
+        return Mode::Off("GS_NO_TELEMETRY");
     }
     if config.headless {
         return Mode::Off("headless");
     }
-    if env("PM_TELEMETRY_DEV").as_deref() == Some("1") {
+    if env("GS_TELEMETRY_DEV").as_deref() == Some("1") {
         return Mode::Internal;
     }
     if config.debug_build || config.development {
         return Mode::Off("development build");
     }
-    // Harnesses that launch the app (pm-gui, acceptance, soak).
-    if set("PM_NATIVE_NO_ORIGINAL") || set("PM_NATIVE_REQUIRE_PROFILE") || set("PM_NATIVE_PROFILE")
+    // Harnesses that launch the app (gs-gui, acceptance, soak).
+    if set("GS_NATIVE_NO_ORIGINAL") || set("GS_NATIVE_REQUIRE_PROFILE") || set("GS_NATIVE_PROFILE")
     {
         return Mode::Off("launched by a harness");
     }
@@ -316,7 +316,7 @@ pub fn set_active(active: bool) {
     let _ = active;
 }
 
-/// A Powermove Account signed in: joins this install to the account's
+/// A goStudio Account signed in: joins this install to the account's
 /// other installs by its opaque id (never the e-mail).
 pub fn identify(account_id: &str) {
     #[cfg(feature = "telemetry")]
@@ -335,11 +335,11 @@ pub fn quit(clean: bool) {
     let _ = clean;
 }
 
-/// Development builds with `PM_TELEMETRY_DEV=1`: what the forced-failure
-/// checks need (`PM_TELEMETRY_DEV_FAIL=panic|abort|segv|hang` after launch).
+/// Development builds with `GS_TELEMETRY_DEV=1`: what the forced-failure
+/// checks need (`GS_TELEMETRY_DEV_FAIL=panic|abort|segv|hang` after launch).
 pub fn dev_failure() -> Option<String> {
-    (std::env::var("PM_TELEMETRY_DEV").as_deref() == Ok("1"))
-        .then(|| std::env::var("PM_TELEMETRY_DEV_FAIL").ok())
+    (std::env::var("GS_TELEMETRY_DEV").as_deref() == Ok("1"))
+        .then(|| std::env::var("GS_TELEMETRY_DEV_FAIL").ok())
         .flatten()
 }
 
@@ -357,7 +357,7 @@ mod tests {
     fn sharing_waits_for_settings_and_follows_it() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("telemetry.json"), br#"{"sharing":true}"#).unwrap();
-        let mut c = config("com.powermove.native.dev.w99");
+        let mut c = config("io.goml.gostudio.native.dev.w99");
         c.profile = dir.path().into();
         let _ = init(c);
         assert!(!sharing());
@@ -386,23 +386,23 @@ mod tests {
     #[test]
     fn only_a_shipping_build_on_a_persons_mac_sends() {
         let none = |_: &str| None;
-        let ship = config("com.zellzoi.powermove");
+        let ship = config("io.goml.gostudio");
         assert_eq!(
             decide(true, &none, &ship),
             Mode::Production { channel: "release" }
         );
         assert_eq!(
-            decide(true, &none, &config("com.zellzoi.powermove.native-beta")),
+            decide(true, &none, &config("io.goml.gostudio.native-beta")),
             Mode::Production { channel: "beta" }
         );
-        // Powermove Preview reports as its own app, never as the release.
+        // goStudio Preview reports as its own app, never as the release.
         assert_eq!(
-            decide(true, &none, &config("com.powermove.native.preview")),
+            decide(true, &none, &config("io.goml.gostudio.native.preview")),
             Mode::Production { channel: "preview" }
         );
         assert!(matches!(decide(false, &none, &ship), Mode::Off(_)));
         assert!(matches!(
-            decide(true, &none, &config("com.powermove.native.dev.w99")),
+            decide(true, &none, &config("io.goml.gostudio.native.dev.w99")),
             Mode::Off(_)
         ));
         for change in [
@@ -411,15 +411,15 @@ mod tests {
             |c: &mut Config| c.debug_build = true,
             |c: &mut Config| c.bundle_id = None,
         ] {
-            let mut c = config("com.zellzoi.powermove");
+            let mut c = config("io.goml.gostudio");
             change(&mut c);
             assert!(matches!(decide(true, &none, &c), Mode::Off(_)));
         }
         for var in [
-            "PM_NO_TELEMETRY",
-            "PM_NATIVE_NO_ORIGINAL",
-            "PM_NATIVE_PROFILE",
-            "PM_NATIVE_REQUIRE_PROFILE",
+            "GS_NO_TELEMETRY",
+            "GS_NATIVE_NO_ORIGINAL",
+            "GS_NATIVE_PROFILE",
+            "GS_NATIVE_REQUIRE_PROFILE",
         ] {
             let env = move |name: &str| (name == var).then(|| "1".to_owned());
             assert!(matches!(decide(true, &env, &ship), Mode::Off(_)), "{var}");
@@ -428,8 +428,8 @@ mod tests {
 
     #[test]
     fn the_dev_switch_sends_as_internal_but_never_headless_or_opted_out_by_env() {
-        let dev = |name: &str| (name == "PM_TELEMETRY_DEV").then(|| "1".to_owned());
-        let mut lane = config("com.powermove.native.dev.w99");
+        let dev = |name: &str| (name == "GS_TELEMETRY_DEV").then(|| "1".to_owned());
+        let mut lane = config("io.goml.gostudio.native.dev.w99");
         lane.development = true;
         lane.debug_build = true;
         assert_eq!(decide(true, &dev, &lane), Mode::Internal);
@@ -437,7 +437,7 @@ mod tests {
         lane.headless = true;
         assert!(matches!(decide(true, &dev, &lane), Mode::Off(_)));
         let both = |name: &str| {
-            matches!(name, "PM_TELEMETRY_DEV" | "PM_NO_TELEMETRY").then(|| "1".to_owned())
+            matches!(name, "GS_TELEMETRY_DEV" | "GS_NO_TELEMETRY").then(|| "1".to_owned())
         };
         lane.headless = false;
         assert!(matches!(decide(true, &both, &lane), Mode::Off(_)));

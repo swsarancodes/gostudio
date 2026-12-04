@@ -218,7 +218,7 @@ fn choose<'a>(layers: &'a [Value], target: Option<&str>) -> Result<&'a Value> {
     Ok(first)
 }
 /// Current-comp snapshot and an ID allocator supplied by the host. Selection is
-/// explicit; no global PM object and no cached array indices.
+/// explicit; no global GS object and no cached array indices.
 pub fn plan(
     comp: &Value,
     args: &Value,

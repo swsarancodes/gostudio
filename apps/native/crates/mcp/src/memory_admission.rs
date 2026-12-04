@@ -1,17 +1,17 @@
 //! Shared app/stdio admission for durable project notes. The JSON transport
 //! projects only the note fields; unrelated authored UTF-16 remains opaque.
 use crate::{Error, Result, memory};
-use pm_kernel::{Ack, MemoryCall, Notice, Reply};
-use pm_model::{JsString, Map, Node};
+use gs_kernel::{Ack, MemoryCall, Notice, Reply};
+use gs_model::{JsString, Map, Node};
 use serde_json::{Value, json};
 
 pub enum Prepared {
-    Read(pm_model::Value),
+    Read(gs_model::Value),
     Write(MemoryCall),
 }
 
 pub fn prepare(root: &Node, args: &Value) -> Result<Prepared> {
-    if root.get("memoryEnabled").map(Node::to_value) == Some(pm_model::Value::Bool(false)) {
+    if root.get("memoryEnabled").map(Node::to_value) == Some(gs_model::Value::Bool(false)) {
         return Err(Error::invalid(memory::DISABLED));
     }
     let raw = root.get("memory").map(Node::to_value);
@@ -22,7 +22,7 @@ pub fn prepare(root: &Node, args: &Value) -> Result<Prepared> {
     // Unicode view must never replace authored notes or become a tool response.
     let validation: Vec<Value> = raw
         .as_ref()
-        .and_then(pm_model::Value::as_array)
+        .and_then(gs_model::Value::as_array)
         .into_iter()
         .flatten()
         .map(|entry| {
@@ -30,8 +30,8 @@ pub fn prepare(root: &Node, args: &Value) -> Result<Prepared> {
             for key in ["id", "kind", "text", "why", "resolved"] {
                 if let Some(value) = entry.get(key) {
                     let value = match value {
-                        pm_model::Value::String(text) => json!(text.to_string_lossy()),
-                        _ => serde_json::from_str(&pm_model::json::to_canonical_string(value))
+                        gs_model::Value::String(text) => json!(text.to_string_lossy()),
+                        _ => serde_json::from_str(&gs_model::json::to_canonical_string(value))
                             .unwrap_or(Value::Null),
                     };
                     item.insert(key.into(), value);
@@ -49,20 +49,20 @@ pub fn prepare(root: &Node, args: &Value) -> Result<Prepared> {
     memory::apply(&validation, args, now, "validation", "agent")?;
     let text = |key: &str| args.get(key).and_then(Value::as_str).map(JsString::from);
     let operation = match args["operation"].as_str() {
-        Some("add") => pm_model::memory::Operation::Add {
+        Some("add") => gs_model::memory::Operation::Add {
             kind: args["kind"].as_str().unwrap_or("").into(),
             text: text("text").unwrap_or_default(),
             why: text("why"),
             resolved: args["resolved"] == true,
         },
-        Some("update") => pm_model::memory::Operation::Update {
+        Some("update") => gs_model::memory::Operation::Update {
             id: text("id").unwrap_or_default(),
             kind: args.get("kind").and_then(Value::as_str).map(str::to_owned),
             text: text("text"),
             why: text("why"),
             resolved: args.get("resolved").and_then(Value::as_bool),
         },
-        Some("remove") => pm_model::memory::Operation::Remove {
+        Some("remove") => gs_model::memory::Operation::Remove {
             id: text("id").unwrap_or_default(),
         },
         _ => {
@@ -75,14 +75,14 @@ pub fn prepare(root: &Node, args: &Value) -> Result<Prepared> {
         expected: root.get("memory").map(Node::to_value),
         operation,
         now,
-        id: pm_kernel::new_id("mem").as_str().into(),
+        id: gs_kernel::new_id("mem").as_str().into(),
     }))
 }
 
 /// Main's `list` over the authored notes, newest first, without sanitizing them.
-pub fn list(memory: Option<&pm_model::Value>, args: &Value) -> pm_model::Value {
+pub fn list(memory: Option<&gs_model::Value>, args: &Value) -> gs_model::Value {
     let all = memory
-        .and_then(pm_model::Value::as_array)
+        .and_then(gs_model::Value::as_array)
         .cloned()
         .unwrap_or_default();
     let mut selected: Vec<_> = all
@@ -93,9 +93,9 @@ pub fn list(memory: Option<&pm_model::Value>, args: &Value) -> pm_model::Value {
         })
         .cloned()
         .collect();
-    let time = |e: &pm_model::Value| {
+    let time = |e: &gs_model::Value| {
         e.get("updatedAt")
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
             .unwrap_or(0.0)
     };
     selected.sort_by(|a, b| time(b).total_cmp(&time(a)));
@@ -106,28 +106,28 @@ pub fn list(memory: Option<&pm_model::Value>, args: &Value) -> pm_model::Value {
         .clamp(1.0, 100.0) as usize;
     selected.truncate(limit);
     let mut result = Map::new();
-    result.insert("memory", pm_model::Value::Array(selected));
-    result.insert("total", pm_model::Value::Number(all.len() as f64));
-    pm_model::Value::Object(result)
+    result.insert("memory", gs_model::Value::Array(selected));
+    result.insert("total", gs_model::Value::Number(all.len() as f64));
+    gs_model::Value::Object(result)
 }
 
-pub fn result(ack: Ack) -> Result<pm_model::Value> {
+pub fn result(ack: Ack) -> Result<gs_model::Value> {
     if let Some(Notice::NotDurable { message }) = ack.notice {
         return Err(Error {
             code: "io_error".into(),
             message: format!(
                 "Project notes remain applied but durability failed: {message}. Read the notes before retrying."
             ),
-            backing: Some("pm-kernel".into()),
+            backing: Some("gs-kernel".into()),
         });
     }
     match ack.reply {
         Reply::Memory { entry, total, .. } => {
             let mut result = Map::new();
-            result.insert("ok", pm_model::Value::Bool(true));
-            result.insert("entry", entry.unwrap_or(pm_model::Value::Null));
-            result.insert("total", pm_model::Value::Number(total as f64));
-            Ok(pm_model::Value::Object(result))
+            result.insert("ok", gs_model::Value::Bool(true));
+            result.insert("entry", entry.unwrap_or(gs_model::Value::Null));
+            result.insert("total", gs_model::Value::Number(total as f64));
+            Ok(gs_model::Value::Object(result))
         }
         other => Err(Error::kernel(other)),
     }
@@ -135,8 +135,8 @@ pub fn result(ack: Ack) -> Result<pm_model::Value> {
 
 /// Checked convenience projection for structured callers. Wire callers encode
 /// the model directly into MCP text so JavaScript UTF-16 remains exact.
-pub fn unicode(value: pm_model::Value) -> Result<Value> {
-    serde_json::from_str(&pm_model::json::to_canonical_string(&value)).map_err(|_| {
+pub fn unicode(value: gs_model::Value) -> Result<Value> {
+    serde_json::from_str(&gs_model::json::to_canonical_string(&value)).map_err(|_| {
         Error::unavailable(
             "Structured Unicode projection of project notes; use the MCP text response",
         )

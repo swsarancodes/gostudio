@@ -1,5 +1,5 @@
 use super::*;
-use pm_kernel::state::{Registration, StateOp, StateTransaction};
+use gs_kernel::state::{Registration, StateOp, StateTransaction};
 
 fn builtin() -> Registry {
     registry(&StateSnapshot::seeded(), None)
@@ -21,7 +21,7 @@ fn with_extension(project: &str) -> StateSnapshot {
                 entry: Registration {
                     project: Some(project.into()),
                     token: format!("{}.{}.effects.{}", 7, 1, "filmHalation"),
-                    owner: pm_kernel::tx::Caller::native().writer,
+                    owner: gs_kernel::tx::Caller::native().writer,
                     id: "filmHalation".into(),
                     definition: crate::model(&definition),
                 },
@@ -34,7 +34,7 @@ fn with_extension(project: &str) -> StateSnapshot {
 #[test]
 fn the_declarations_type_check_in_strict_mode_with_no_any() {
     let declarations = declarations(&builtin());
-    let errors = pm_runtime_v8::check_declarations(&declarations).unwrap();
+    let errors = gs_runtime_v8::check_declarations(&declarations).unwrap();
     assert!(errors.is_empty(), "{errors:#?}");
     for any in [
         ": any", "<any>", "any[]", " any;", "any |", "| any", "(any)",
@@ -51,7 +51,7 @@ fn registry_types_match_the_live_registry_including_an_extension_effect() {
     let state = with_extension("p1");
     let here = registry(&state, Some("p1"));
     let elsewhere = registry(&state, Some("p2"));
-    let built_in = pm_fx_defs::catalog::main_effects();
+    let built_in = gs_fx_defs::catalog::main_effects();
     for effect in &built_in.effects {
         assert!(
             here.declarations
@@ -88,13 +88,13 @@ fn registry_types_match_the_live_registry_including_an_extension_effect() {
         overview(&here).contains("filmHalation — Red glow bleeding around highlights. (extension)")
     );
     let wrapped = |body: &str| format!("async function __main() {{{body}\n}}");
-    let script = "const [l] = await pm.layers.list();\nawait pm.effects.add(l.id, 'filmHalation', { amount: 80, mode: 1 });";
+    let script = "const [l] = await gs.layers.list();\nawait gs.effects.add(l.id, 'filmHalation', { amount: 80, mode: 1 });";
     assert!(
-        pm_runtime_v8::type_check(&declarations(&here), &wrapped(script))
+        gs_runtime_v8::type_check(&declarations(&here), &wrapped(script))
             .unwrap()
             .is_empty()
     );
-    let refused = pm_runtime_v8::type_check(&declarations(&elsewhere), &wrapped(script)).unwrap();
+    let refused = gs_runtime_v8::type_check(&declarations(&elsewhere), &wrapped(script)).unwrap();
     assert_eq!(refused.len(), 1, "{refused:?}");
     assert!(
         refused[0].message.contains("\"filmHalation\""),
@@ -105,7 +105,7 @@ fn registry_types_match_the_live_registry_including_an_extension_effect() {
 /// Every function api.d.ts declares exists in the library, and the library
 /// has nothing undeclared.
 #[test]
-fn the_runtime_pm_is_exactly_the_declared_pm() {
+fn the_runtime_gs_is_exactly_the_declared_gs() {
     let mut declared = vec![];
     let mut path: Vec<String> = vec![];
     let mut in_const_ns = false;
@@ -152,38 +152,38 @@ fn the_runtime_pm_is_exactly_the_declared_pm() {
     }
     declared.sort();
     declared.dedup(); // overloads (timeline.cut) are one function
-    let api = pm_runtime_v8::ScriptApi {
+    let api = gs_runtime_v8::ScriptApi {
         library: library(&builtin()),
         tools: vec![],
     };
     let mut call = |_: &str, _: Value| Ok(Value::Null);
-    let run = pm_runtime_v8::run_script(
-        "const out: string[] = [];\nconst walk = (o: object, at: string) => { for (const [k, v] of Object.entries(o)) { if (typeof v === 'function') out.push(at + k); else if (v && typeof v === 'object') walk(v, at + k + '.'); } };\nwalk(pm, '');\nreturn out.sort();",
+    let run = gs_runtime_v8::run_script(
+        "const out: string[] = [];\nconst walk = (o: object, at: string) => { for (const [k, v] of Object.entries(o)) { if (typeof v === 'function') out.push(at + k); else if (v && typeof v === 'object') walk(v, at + k + '.'); } };\nwalk(gs, '');\nreturn out.sort();",
         &api,
-        &pm_runtime_v8::ScriptLimits::default(),
+        &gs_runtime_v8::ScriptLimits::default(),
         &mut call,
         None,
         None,
     );
     assert!(run.failure.is_none(), "{:?}", run.failure);
     let runtime: Vec<String> = serde_json::from_str(run.value.as_deref().unwrap()).unwrap();
-    // `pm` itself is a namespace: its own functions are `pm.<name>`.
+    // `gs` itself is a namespace: its own functions are `gs.<name>`.
     let declared: Vec<String> = declared
         .into_iter()
-        .map(|d| d.trim_start_matches("pm.").to_owned())
+        .map(|d| d.trim_start_matches("gs.").to_owned())
         .collect();
     assert_eq!(runtime, declared);
 }
 
-/// Every catalog tool is either reached through `pm` or listed for agents
+/// Every catalog tool is either reached through `gs` or listed for agents
 /// because a script can't do it; nothing the API calls is unknown.
 #[test]
-fn every_catalog_capability_is_reachable_from_pm_or_listed() {
+fn every_catalog_capability_is_reachable_from_gs_or_listed() {
     let reachable = api_tools();
     for name in catalog::names().into_iter().filter(|n| n != TOOL) {
         assert!(
             reachable.contains(&name) || AGENT_TOOLS.contains(&name.as_str()),
-            "{name} is neither in pm nor listed for agents"
+            "{name} is neither in gs nor listed for agents"
         );
     }
     for name in &reachable {
@@ -208,7 +208,7 @@ fn every_catalog_capability_is_reachable_from_pm_or_listed() {
 #[test]
 fn the_overview_example_type_checks() {
     let wrapped = format!("async function __main() {{{LOOP_EXAMPLE}\n}}");
-    let found = pm_runtime_v8::type_check(&declarations(&builtin()), &wrapped).unwrap();
+    let found = gs_runtime_v8::type_check(&declarations(&builtin()), &wrapped).unwrap();
     assert!(found.is_empty(), "{found:?}");
 }
 
@@ -219,11 +219,11 @@ fn the_overview_is_short_and_names_the_catalog() {
     for expected in [
         "Color:",
         "colorWheels — Lift",
-        "pm.effects:",
+        "gs.effects:",
         "add<E extends EffectId>(layer: LayerId",
         "Transitions:",
         "Caption presets:",
-        "await pm.media.understand()",
+        "await gs.media.understand()",
     ] {
         assert!(text.contains(expected), "{expected}\n{text}");
     }
@@ -231,7 +231,7 @@ fn the_overview_is_short_and_names_the_catalog() {
     assert!(!text.contains("Not yet built"), "{text}");
     assert!(!text.contains("NotYetBuilt"), "{text}");
     let roadmap_text = topic(&builtin(), "roadmap").unwrap();
-    for planned in ["pm.color.measure", "pm.timeline.ljCut", "pm.audio.crossfade", "pm.audio.bpm"] {
+    for planned in ["gs.color.measure", "gs.timeline.ljCut", "gs.audio.crossfade", "gs.audio.bpm"] {
         assert!(roadmap_text.contains(planned), "{planned}\n{roadmap_text}");
     }
     // The tool listing carries a short pointer, not the full effect catalog.
@@ -245,7 +245,7 @@ fn the_overview_is_short_and_names_the_catalog() {
     assert!(
         topic(&builtin(), "effect:colorCurves")
             .unwrap()
-            .contains("pm.effects.add(layer, \"colorCurves\"")
+            .contains("gs.effects.add(layer, \"colorCurves\"")
     );
 }
 
@@ -253,13 +253,13 @@ fn the_overview_is_short_and_names_the_catalog() {
 /// Experimental section.
 #[test]
 fn no_switch_code_remains() {
-    assert!(!pm_kernel::library::NATIVE_KEYS.contains(&"agentScripts"));
+    assert!(!gs_kernel::library::NATIVE_KEYS.contains(&"agentScripts"));
     let catalogue = include_str!("../../../../js/v4/panels/settings/catalogue.ts");
     assert!(!catalogue.contains("agentScripts"));
     assert!(!catalogue.contains("experimental"));
     for source in [
         include_str!("../session/script.rs"),
-        include_str!("../aero_tools.rs"),
+        include_str!("../goagent_tools.rs"),
         include_str!("../session.rs"),
     ] {
         assert!(!source.contains("scripts_enabled"));
@@ -267,11 +267,11 @@ fn no_switch_code_remains() {
     }
 }
 
-/// Every `pm` call an editing skill names is one the API declares: a skill
+/// Every `gs` call an editing skill names is one the API declares: a skill
 /// that sends an agent to a missing function costs a failed script. A call
 /// still marked not built is named only in a skill that says so.
 #[test]
-fn every_pm_call_a_skill_names_is_declared() {
+fn every_gs_call_a_skill_names_is_declared() {
     let dts = API_DTS;
     let declared = |namespace: Option<&str>, name: &str| -> Option<bool> {
         if let Some(ns) = namespace
@@ -296,9 +296,9 @@ fn every_pm_call_a_skill_names_is_declared() {
         .then_some(true)
     };
     let mut checked = 0;
-    for skill in pm_agents::skills::library_in(None) {
+    for skill in gs_agents::skills::library_in(None) {
         let text = &skill.text;
-        for (at, _) in text.match_indices("pm.") {
+        for (at, _) in text.match_indices("gs.") {
             if at > 0 && text.as_bytes()[at - 1].is_ascii_alphanumeric() {
                 continue;
             }
@@ -316,10 +316,10 @@ fn every_pm_call_a_skill_names_is_declared() {
                 Some(true) => {}
                 Some(false) => assert!(
                     text.contains("Not built yet"),
-                    "{}: pm.{path} is not built yet",
+                    "{}: gs.{path} is not built yet",
                     skill.name
                 ),
-                None => panic!("{}: pm.{path} is not declared", skill.name),
+                None => panic!("{}: gs.{path} is not declared", skill.name),
             }
             checked += 1;
         }

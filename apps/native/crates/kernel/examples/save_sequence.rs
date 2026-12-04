@@ -1,12 +1,12 @@
 //! A project's saves as the app makes them, timed. Never run on a user file.
-//! Usage: save_sequence COPY.pmv LAYER_ID
+//! Usage: save_sequence COPY.gsv LAYER_ID
 //! Opens the copy through the kernel actor (journals and backups beside it,
 //! the post-open warm-up as the app runs it), saves it with no edit (the
 //! converting save of an old file), then renames LAYER_ID and saves, four
-//! times; then reopens the saved file. PM_SAVE_TRACE=1 adds the writer's
+//! times; then reopens the saved file. GS_SAVE_TRACE=1 adds the writer's
 //! phases.
-use pm_kernel::session::{SessionSource, ShellCall, ShellReply};
-use pm_kernel::{Call, Caller, Command, KernelActor, KernelConfig, Request, WriteBody};
+use gs_kernel::session::{SessionSource, ShellCall, ShellReply};
+use gs_kernel::{Call, Caller, Command, KernelActor, KernelConfig, Request, WriteBody};
 use std::time::Instant;
 
 fn main() {
@@ -93,8 +93,8 @@ fn run() {
     drop(k);
     drop(actor);
     let t = Instant::now();
-    let reopened = pm_kernel::DocumentStore::open(
-        pm_kernel::project_io::open_project(&file, Default::default()).unwrap(),
+    let reopened = gs_kernel::DocumentStore::open(
+        gs_kernel::project_io::open_project(&file, Default::default()).unwrap(),
     );
     println!(
         "reopen saved file: {:.0} ms, {} steps",

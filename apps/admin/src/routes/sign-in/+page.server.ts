@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { Auth } from '@powermove/registry/wire';
+import { Auth } from '@gostudio/registry/wire';
 import { apiOrigin, cloud, CloudError, problem } from '$lib/server/cloud';
 import { setSession } from '$lib/server/session';
 import { HUMAN_COOKIE } from '$lib/server/human';
@@ -16,7 +16,7 @@ export const actions: Actions = {
     const clearance = event.cookies.get(HUMAN_COOKIE);
     try {
       await cloud(event, '/v1/auth/email/send', {
-        method: 'POST', body: { email }, headers: clearance ? { 'X-Powermove-Human': clearance } : {}, schema: Auth.EmailSend.Res,
+        method: 'POST', body: { email }, headers: clearance ? { 'X-goStudio-Human': clearance } : {}, schema: Auth.EmailSend.Res,
       });
       return { step: 'code' as const, email };
     } catch (error) {

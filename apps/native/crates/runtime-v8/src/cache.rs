@@ -40,7 +40,7 @@ impl CacheKey {
     pub fn prefix(version: &str, snapshot: &[u8], flags: &str) -> CachePrefix {
         let mut h = Sha256::new();
         for part in [
-            b"pm-runtime-v8/cache/v1".as_slice(),
+            b"gs-runtime-v8/cache/v1".as_slice(),
             version.as_bytes(),
             snapshot,
             flags.as_bytes(),

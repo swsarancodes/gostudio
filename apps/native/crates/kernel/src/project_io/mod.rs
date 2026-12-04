@@ -1,15 +1,15 @@
-//! Opening and saving `.pmv` projects.
+//! Opening and saving `.gsv` projects.
 //!
 //! # Open ([`open_project`])
 //!
 //! Blocking and I/O heavy: call it **off the UI thread** (GPUI callers pass
 //! it to their background executor; [`spawn_open`] is a plain-thread
-//! fallback). It reads JSON, PMV3 and PMV4 through
-//! [`pm_model::container::read_container`], then, like `ProjectFiles.open`
+//! fallback). It reads JSON, GSV3 and GSV4 through
+//! [`gs_model::container::read_container`], then, like `ProjectFiles.open`
 //! in the old app:
 //!
 //! * hashes the whole file in one pass (`hashProjectFile`), verifying every
-//!   PMV4 media checksum on the way; the hash is the file's
+//!   GSV4 media checksum on the way; the hash is the file's
 //!   [`FileVersion`], the guard every later in-place save checks;
 //! * refuses a file that changed while it was being read;
 //! * validates the stored project (`assertProjectDocument`: an object with a
@@ -17,7 +17,7 @@
 //! * splits the saved envelope (`{ v, proj, history, ws, ... }`) from the
 //!   project, keeping `history`, `ws` and every member it does not know
 //!   verbatim ([`Envelope`]);
-//! * canonicalizes the project ([`pm_model::canonical::canonical_project`]:
+//! * canonicalizes the project ([`gs_model::canonical::canonical_project`]:
 //!   every composition in `comps/<id>`, `compId` names the open one);
 //! * builds the [`MediaTable`]: every embedded record as a *range of the file
 //!   it came from* (never loaded into memory), plus legacy base64 `media` of
@@ -27,7 +27,7 @@
 //!
 //! # Save ([`SavePlan::run`])
 //!
-//! Always writes PMV4, the format and layout of the old `ProjectSave`; see
+//! Always writes GSV4, the format and layout of the old `ProjectSave`; see
 //! the [`save`] module for the algorithm and guarantees.
 
 pub mod autosave;
@@ -45,11 +45,11 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pm_model::canonical::open_comp_id;
+use gs_model::canonical::open_comp_id;
 #[cfg(test)]
-use pm_model::container::read_container;
-use pm_model::container::{ContainerFormat, MediaRecord, ReadOptions, read_container_with_history};
-use pm_model::{JsString, Map, Value};
+use gs_model::container::read_container;
+use gs_model::container::{ContainerFormat, MediaRecord, ReadOptions, read_container_with_history};
+use gs_model::{JsString, Map, Value};
 use sha2::{Digest, Sha256};
 
 pub use crate::error::kept_beside;
@@ -70,7 +70,7 @@ pub(crate) use transaction::{kept_notices, kept_seen, leftovers, pending, settle
 use crate::error::{ProjectIoError, io_err};
 use crate::history::History;
 
-/// The `v` member the old app wrote (`PM.version`). Every save writes it,
+/// The `v` member the old app wrote (`GS.version`). Every save writes it,
 /// whatever the opened file had, as the old app did.
 pub const ENVELOPE_VERSION: &str = "1.0.0";
 
@@ -85,7 +85,7 @@ pub enum MediaSource {
         file: Arc<FileVersion>,
         offset: u64,
         length: u64,
-        /// Known for PMV4 sources; PMV3 records carry none.
+        /// Known for GSV4 sources; GSV3 records carry none.
         sha256: Option<String>,
     },
     /// A file on disk (an import or a linked clip). `length` is what the
@@ -125,7 +125,7 @@ impl MediaEntry {
     /// source project or creates a source-side lock. Checks version and digest.
     /// The version check is the save path's: the container was hashed at open,
     /// and identity, size, mtime and ctime rehash it only when it changed, so a
-    /// project with many items is never hashed once per item (a 285 MB PMV3
+    /// project with many items is never hashed once per item (a 285 MB GSV3
     /// file sat on Opening for minutes). An item's own digest proves its bytes.
     pub fn copy_to(&self, destination: &Path) -> Result<(), ProjectIoError> {
         use std::io::{Read, Seek, SeekFrom, Write};
@@ -351,7 +351,7 @@ impl ProjectFile {
     pub fn untitled() -> ProjectFile {
         ProjectFile {
             path: None,
-            format: ContainerFormat::Pmv4,
+            format: ContainerFormat::Gsv4,
             version: None,
             envelope: Envelope::default(),
             media: MediaTable::default(),
@@ -365,7 +365,7 @@ pub struct OpenedProject {
     pub file: ProjectFile,
     /// The canonical project (the open composition in `comps/<compId>`) as a
     /// revisioned tree at revision 1, built on the opening thread.
-    pub document: pm_model::Document,
+    pub document: gs_model::Document,
     /// The open composition (`None` for a legacy root-layers project).
     pub open_comp: Option<String>,
     /// The saved undo history, when replayable.
@@ -375,7 +375,7 @@ pub struct OpenedProject {
 /// How to open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpenOptions {
-    /// Verify every PMV4 media checksum while hashing the file. On by
+    /// Verify every GSV4 media checksum while hashing the file. On by
     /// default, as in the old app.
     pub verify_media: bool,
 }
@@ -438,7 +438,7 @@ fn read_range(
         };
         if n == 0 {
             return Err(ProjectIoError::Container(
-                pm_model::container::ContainerError::Invalid("The project container is truncated."),
+                gs_model::container::ContainerError::Invalid("The project container is truncated."),
             ));
         }
         if !take(&buf[..n]) {
@@ -453,7 +453,7 @@ fn read_range(
 /// checksums, records in parallel.
 fn verify_media(file: &File, path: &Path, media: &[&MediaRecord]) -> Result<(), ProjectIoError> {
     let bad = || {
-        ProjectIoError::Container(pm_model::container::ContainerError::Invalid(
+        ProjectIoError::Container(gs_model::container::ContainerError::Invalid(
             "The project media checksum does not match.",
         ))
     };
@@ -468,7 +468,7 @@ fn verify_media(file: &File, path: &Path, media: &[&MediaRecord]) -> Result<(), 
         .copied()
         .filter(|r| r.length > 0 && r.sha256.is_some())
         .collect();
-    pm_model::parallel::map(ranges.len(), |i| {
+    gs_model::parallel::map(ranges.len(), |i| {
         let record = ranges[i];
         let mut hash = Sha256::new();
         read_range(file, path, record.offset, record.length, |bytes| {
@@ -565,9 +565,9 @@ pub fn open_project(path: &Path, options: OpenOptions) -> Result<OpenedProject, 
 }
 
 /// Legacy files predate native colour management. Keep their preview intent
-/// on each asset so saving to PMV4 does not lose it, and native imports keep
+/// on each asset so saving to GSV4 does not lose it, and native imports keep
 /// their tagged/HDR reading. Explicit Interpret Footage fields still win.
-/// Projects read from a v1 library slot take the same rule as a PMV4 file
+/// Projects read from a v1 library slot take the same rule as a GSV4 file
 /// (`LibraryStore::load`), so a project reads its video the same however it
 /// is opened, and a Save As and reopen never changes the picture.
 pub(crate) fn adopt_electron_rendering(project: &mut Value, legacy_container: bool) {
@@ -580,7 +580,7 @@ pub(crate) fn adopt_electron_rendering(project: &mut Value, legacy_container: bo
                         .get("d")
                         .and_then(|d| d.get("definition"))
                         .and_then(Value::as_str)
-                        .is_some_and(|id| id.starts_with("powermove.3d."))
+                        .is_some_and(|id| id.starts_with("gostudio.3d."))
                 })
             })
     };
@@ -616,7 +616,7 @@ pub(crate) fn adopt_electron_asset(asset: &mut Value, legacy_container: bool) {
     };
     if asset.get("kind").and_then(Value::as_str) == Some("video")
         && !asset.contains_key("videoColor")
-        // New native imports write timing:2. Older Electron PMV4 files
+        // New native imports write timing:2. Older Electron GSV4 files
         // have the same container version as native, so the asset's own
         // legacy timing provenance identifies their preview reading.
         && (legacy_container
@@ -632,7 +632,7 @@ pub(crate) fn adopt_electron_asset(asset: &mut Value, legacy_container: bool) {
 
 #[cfg(test)]
 pub(crate) fn from_container(
-    container: pm_model::container::Container,
+    container: gs_model::container::Container,
     path: Option<PathBuf>,
     version: Option<Arc<FileVersion>>,
 ) -> Result<OpenedProject, ProjectIoError> {
@@ -641,10 +641,10 @@ pub(crate) fn from_container(
 
 /// Splits, validates and canonicalizes a decoded container.
 fn from_container_with_history(
-    container: pm_model::container::Container,
+    container: gs_model::container::Container,
     path: Option<PathBuf>,
     version: Option<Arc<FileVersion>>,
-    mut raw_history: Option<pm_model::json::RawHistory>,
+    mut raw_history: Option<gs_model::json::RawHistory>,
 ) -> Result<OpenedProject, ProjectIoError> {
     let format = container.format;
     // `document.proj || document`.
@@ -656,10 +656,10 @@ fn from_container_with_history(
         other => (Map::new(), other, false),
     };
     validate_stored_project(&project)?;
-    adopt_electron_rendering(&mut project, format != ContainerFormat::Pmv4);
+    adopt_electron_rendering(&mut project, format != ContainerFormat::Gsv4);
     crate::asset_order::adopt(&mut project, container.asset_order);
     if let Some(metadata) = container.legacy_metadata {
-        let key = "nativePmv3Metadata";
+        let key = "nativeGsv3Metadata";
         let retained = match fields.remove(key) {
             Some(old) if old == metadata => old,
             Some(old) => Value::Array(vec![old, metadata]),
@@ -761,7 +761,7 @@ fn from_container_with_history(
         let (retained, history) = History::from_saved_json(raw.json(), open_comp.as_deref());
         (Some(retained), history)
     } else {
-        pm_model::parallel::join(
+        gs_model::parallel::join(
             || {
                 parsed_history
                     .as_ref()
@@ -791,7 +791,7 @@ fn from_container_with_history(
             },
             media,
         },
-        document: pm_model::Document::new(Some(canonical), 1),
+        document: gs_model::Document::new(Some(canonical), 1),
         open_comp,
         history,
     };
@@ -802,9 +802,9 @@ fn from_container_with_history(
 /// Share the vector upgrade between file and library opens.
 pub(crate) fn canonical_with_vectors(project: Value) -> Value {
     let mut canonical = crate::model::to_canonical(project);
-    if pm_eval::vector::migrate_project(
+    if gs_eval::vector::migrate_project(
         &mut canonical,
-        Some(Arc::new(pm_wasm::expr::PmExpressions)),
+        Some(Arc::new(gs_wasm::expr::GsExpressions)),
     ) {
         crate::model::name_keys_without_ids(&mut canonical);
     }
@@ -927,7 +927,7 @@ fn reachable_in_stored(project: &Value, history: Option<&Value>) -> HashSet<Stri
                     continue;
                 };
                 for patch in patches {
-                    let Ok(patch) = pm_model::Patch::from_value(patch) else {
+                    let Ok(patch) = gs_model::Patch::from_value(patch) else {
                         continue;
                     };
                     collect_patch_assets(&patch, &mut ids, &mut add_keys);
@@ -944,11 +944,11 @@ fn reachable_in_stored(project: &Value, history: Option<&Value>) -> HashSet<Stri
 }
 
 pub(crate) fn collect_patch_assets(
-    patch: &pm_model::Patch,
+    patch: &gs_model::Patch,
     ids: &mut HashSet<String>,
     add_keys: &mut impl FnMut(Option<&Value>, &mut HashSet<String>),
 ) {
-    use pm_model::PathPart;
+    use gs_model::PathPart;
     if !patch.exists {
         return;
     }
@@ -1002,7 +1002,7 @@ pub fn spawn_open(
     options: OpenOptions,
 ) -> std::thread::JoinHandle<Result<OpenedProject, ProjectIoError>> {
     std::thread::Builder::new()
-        .name("pm-open-project".into())
+        .name("gs-open-project".into())
         .spawn(move || open_project(&path, options))
         .expect("spawn the open thread")
 }

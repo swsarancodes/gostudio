@@ -1,5 +1,5 @@
 [package]
-name = "pm-native-s3-spike"
+name = "gs-native-s3-spike"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -16,12 +16,12 @@ debug = 0
 incremental = false
 
 [[bin]]
-name = "pm-native-s3-spike"
+name = "gs-native-s3-spike"
 path = "../src/main.rs"
 required-features = ["ui"]
 
 [[bin]]
-name = "pm-native-s3-headless"
+name = "gs-native-s3-headless"
 path = "../src/headless.rs"
 
 [features]
@@ -32,12 +32,12 @@ ui = ["dep:gpui", "dep:gpui_macos"]
 anyhow = "1"
 gpui = { package = "gpui-ce", path = "../../../vendor/gpui-ce/crates/gpui", default-features = false, optional = true }
 gpui_macos = { package = "gpui_ce_macos", path = "../../../vendor/gpui-ce/crates/gpui_macos", optional = true }
-pm-gpu = { path = "../../../../../engine/crates/pm-gpu" }
-pm-render = { path = "../../../../../engine/crates/pm-render" }
-pm-model = { path = "../../../../../engine/crates/pm-model" }
-pm-export = { path = "../../../../../engine/crates/pm-export" }
-pm-time = { path = "../../../../../engine/crates/pm-time" }
-pm-protocol = { path = "../../../../../engine/crates/pm-protocol" }
+gs-gpu = { path = "../../../../../engine/crates/gs-gpu" }
+gs-render = { path = "../../../../../engine/crates/gs-render" }
+gs-model = { path = "../../../../../engine/crates/gs-model" }
+gs-export = { path = "../../../../../engine/crates/gs-export" }
+gs-time = { path = "../../../../../engine/crates/gs-time" }
+gs-protocol = { path = "../../../../../engine/crates/gs-protocol" }
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"] }
 wgpu-hal = { version = "30", features = ["metal"] }
 metal = "0.33"

@@ -1,7 +1,7 @@
 # Native first launch
 
 Existing users update and are done. `apps/native/crates/first-launch`
-(`pm-first-launch`) copies the original app's profile on a worker. `app/src/first_run.rs`
+(`gs-first-launch`) copies the original app's profile on a worker. `app/src/first_run.rs`
 runs that flow behind the Welcome window (`shell/src/welcome_view.rs`). The source
 profile and user projects are read-only inputs.
 
@@ -14,10 +14,10 @@ superseded by the owner's no-reverse/no-archive-Restore-UI decision.
 
 ## Paths
 
-`pm_first_launch::default_paths` is the one layout both sides use: source
-`Application Support/Powermove`, library `Application Support/com.zellzoi.powermove.native-beta`.
-`--profile` or `PM_NATIVE_PROFILE` isolates a run from both; it only migrates when
-`PM_NATIVE_ELECTRON_PROFILE` names a source, which is how synthetic profiles run.
+`gs_first_launch::default_paths` is the one layout both sides use: source
+`Application Support/goStudio`, library `Application Support/io.goml.gostudio.native-beta`.
+`--profile` or `GS_NATIVE_PROFILE` isolates a run from both; it only migrates when
+`GS_NATIVE_ELECTRON_PROFILE` names a source, which is how synthetic profiles run.
 
 ## What a launch does
 
@@ -29,7 +29,7 @@ superseded by the owner's no-reverse/no-archive-Restore-UI decision.
 | `Migrate` | The gate: wait for the original app, copy, Keychain consent if encrypted values exist, outcomes. Onboarding follows only if the source never finished it. A clean outcome opens the editor with no click. |
 | `Later` | No gate. Changes in the original app merge before the library attaches, then new media lands behind the open library. An unchanged source costs a metadata walk. |
 
-The library, and the MCP server after it, attach only after this. `--powermove-mcp`
+The library, and the MCP server after it, attach only after this. `--gostudio-mcp`
 refuses while a copy is pending, because a library made first would block the copy.
 If the library can't open, the editor stays closed: the Welcome window says so, with
 Details, `Try Again` and `Quit`. A failed later merge doesn't stop the launch. It goes to
@@ -47,7 +47,7 @@ Window ▸ Error Log and the status bar, and resumes next launch.
    Trash stays trash. Refused histories and unreadable slots stay in the checkpoint.
 4. Stream media into the host layout, BLAKE3 verified. The closure records verified,
    proxy-only, offline, missing, unclassified and poster outcomes. The shipped app's
-   IndexedDB origin (`app_powermove_*`) is captured first; a development server's
+   IndexedDB origin (`app_gostudio_*`) is captured first; a development server's
    origin holding the same key never overrides it. Opened projects read these bytes
    from `Media Store` by `storageKey` (kernel `library_media`).
 5. Import localStorage, register extensions (`extensions-shared` read-only, plus an
@@ -57,7 +57,7 @@ Window ▸ Error Log and the status bar, and resumes next launch.
 original at its `sourcePath` is read only when nothing captured has its bytes. Opening one
 in a folder macOS protects (Desktop, Documents, Downloads, iCloud Drive, cloud storage,
 other volumes; matched after resolving symlinked ancestors) goes through
-`pm_native_migrate::source_access`. Each folder has a persisted `Outcome` in
+`gs_native_migrate::source_access`. Each folder has a persisted `Outcome` in
 `migration.json` (`folder_outcomes`): a folder without one is never opened. In the
 foreground it is named in `Allow access to your media` (`Outcome::NeedsFolderAccess`, then
 `run_with_folder_access`), and Continue/Skip answer only the folders shown. An allowed

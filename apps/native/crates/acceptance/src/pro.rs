@@ -1,16 +1,16 @@
 //! W079–W083 domain evidence through the production actor. No decoder or UI.
 use crate::fixture::{Scratch, layer, without_revision};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     pro_edit::{Edge, ProEditCommand as Edit, SplitTail, TrackTarget},
     pro_links::ProLinkCommand as Link,
     pro_source::*,
 };
-use pm_kernel::pro_editing::{ProAction, ProReply, ProRequest};
-use pm_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
-use pm_kernel::{
+use gs_kernel::pro_editing::{ProAction, ProReply, ProRequest};
+use gs_kernel::session::{SessionHandle, SessionSource, ShellCall, ShellReply};
+use gs_kernel::{
     Call, Caller, Command, HistoryCall, KernelActor, Origin, Reply, Request, WriteBody,
 };
-use pm_mcp::ActorAutomation;
+use gs_mcp::ActorAutomation;
 use serde_json::{Value, json};
 type Check = Result<(), String>;
 struct Project {
@@ -33,7 +33,7 @@ impl Project {
         handle
             .shell(ShellCall::AttachLibrary {
                 profile: scratch.0.join("profile"),
-                format: pm_kernel::persistence::DiskFormat::V1_2,
+                format: gs_kernel::persistence::DiskFormat::V1_2,
                 electron_profile: None,
             })
             .wait()
@@ -56,7 +56,7 @@ impl Project {
         let opened = handle
             .shell(ShellCall::Open {
                 id: "P-pro".into(),
-                source: SessionSource::New(pm_model::json::parse(&doc.to_string()).unwrap()),
+                source: SessionSource::New(gs_model::json::parse(&doc.to_string()).unwrap()),
                 electron_profile: None,
             })
             .wait()
@@ -129,7 +129,7 @@ impl Project {
         let path = self
             .scratch
             .0
-            .join(format!("{}.pmv", pm_kernel::new_id("synthetic-pro")));
+            .join(format!("{}.gsv", gs_kernel::new_id("synthetic-pro")));
         self.host
             .kernel
             .shell(ShellCall::SaveAs {
@@ -140,12 +140,12 @@ impl Project {
             .wait()
             .ok_or("actor stopped")?
             .map_err(|e| format!("{e:?}"))?;
-        let opened = pm_kernel::project_io::open_project(&path, Default::default())
+        let opened = gs_kernel::project_io::open_project(&path, Default::default())
             .map_err(|e| e.to_string())?;
-        let mut saved = pm_kernel::DocumentStore::open(opened);
-        let realize = |s: &pm_kernel::DocumentStore| -> Value {
-            serde_json::from_str(&pm_model::json::to_canonical_string(
-                &pm_model::canonical::realize_project(s.snapshot().document.to_value().unwrap()),
+        let mut saved = gs_kernel::DocumentStore::open(opened);
+        let realize = |s: &gs_kernel::DocumentStore| -> Value {
+            serde_json::from_str(&gs_model::json::to_canonical_string(
+                &gs_model::canonical::realize_project(s.snapshot().document.to_value().unwrap()),
             ))
             .unwrap()
         };
@@ -212,7 +212,7 @@ pub fn roll() -> Check {
     let p = Project::new(false, false)?;
     let roll = |delta: f64| -> Check {
         let action = ProAction::decode(
-            &pm_model::json::parse(
+            &gs_model::json::parse(
                 &json!({"op":"roll","leftId":"a","rightId":"b","delta":delta,"linked":true})
                     .to_string(),
             )
@@ -363,7 +363,7 @@ pub fn links() -> Check {
         linked: true,
     })?;
     let before_cancel = p.document()?;
-    p.call(pm_kernel::EditCall::Begin {
+    p.call(gs_kernel::EditCall::Begin {
         label: "Cancelled linked gesture".into(),
     })?;
     p.edit(Edit::Move {
@@ -371,7 +371,7 @@ pub fn links() -> Check {
         delta: 1.,
         linked: true,
     })?;
-    p.call(pm_kernel::EditCall::Cancel)?;
+    p.call(gs_kernel::EditCall::Cancel)?;
     assert_eq!(
         without_revision(p.document()?),
         without_revision(before_cancel)
@@ -394,7 +394,7 @@ pub fn links() -> Check {
     Ok(())
 }
 pub fn shuttle() -> Check {
-    use pm_kernel::commands::pro_transport::*;
+    use gs_kernel::commands::pro_transport::*;
     let p = Project::new(false, false)?;
     let before = p.host.inspect_project("P-pro").unwrap();
     let mut state = ShuttleState {
@@ -429,7 +429,7 @@ pub fn shuttle() -> Check {
     else {
         return Err("reverse declined".into());
     };
-    let ui = pm_kernel::state::UiState {
+    let ui = gs_kernel::state::UiState {
         transport: state
             .transport_value(&before.ui_state.transport)
             .map_err(|e| e.to_string())?,
@@ -437,8 +437,8 @@ pub fn shuttle() -> Check {
     };
     p.host
         .kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
-            ops: vec![pm_kernel::state::StateOp::Ui {
+        .state_transaction(gs_kernel::state::StateTransaction {
+            ops: vec![gs_kernel::state::StateOp::Ui {
                 project: "P-pro".into(),
                 next: ui,
             }],

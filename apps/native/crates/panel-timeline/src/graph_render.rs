@@ -4,8 +4,8 @@
 //! come from the native evaluator; the renderer never fits, samples or
 //! changes a curve.
 use crate::render::{Error, Op, Rect, SceneSelection, Viewport};
-use pm_design::Tokens;
-use pm_kernel::commands::keyframes::EaseSide;
+use gs_design::Tokens;
+use gs_kernel::commands::keyframes::EaseSide;
 use serde_json::json;
 #[derive(Clone, Copy, Debug)]
 pub struct Point {
@@ -51,9 +51,9 @@ pub enum KeyShape {
 }
 impl KeyShape {
     /// The shape of stored key `key`.
-    pub fn of(key: &pm_model::Value) -> Self {
-        let text = |k: &str| key.get(k).and_then(pm_model::Value::as_str);
-        if key.get("hold").and_then(pm_model::Value::as_bool) == Some(true)
+    pub fn of(key: &gs_model::Value) -> Self {
+        let text = |k: &str| key.get(k).and_then(gs_model::Value::as_str);
+        if key.get("hold").and_then(gs_model::Value::as_bool) == Some(true)
             || text("outInterp") == Some("hold")
         {
             Self::Hold
@@ -348,11 +348,11 @@ pub fn sample(
         });
     }
     let mut all_speed = !items.is_empty();
-    let ease_influence = |stored_key: &pm_model::Value, field: &str| -> f64 {
+    let ease_influence = |stored_key: &gs_model::Value, field: &str| -> f64 {
         stored_key
             .get(field)
             .and_then(|e| e.get("influence"))
-            .and_then(pm_model::Value::as_f64)
+            .and_then(gs_model::Value::as_f64)
             .filter(|v| v.is_finite())
             .unwrap_or(33.33)
             .clamp(0.1, 100.)
@@ -467,7 +467,7 @@ pub fn sample(
                     });
                     let shape = KeyShape::of(&stored[i]);
                     let interp = |idx: usize, field: &str| {
-                        stored[idx].get(field).and_then(pm_model::Value::as_str) == Some("bezier")
+                        stored[idx].get(field).and_then(gs_model::Value::as_str) == Some("bezier")
                     };
                     let holds = |idx: usize| KeyShape::of(&stored[idx]) == KeyShape::Hold;
                     let out_ok =
@@ -605,7 +605,7 @@ pub fn sample(
                 let value_handles = if speed {
                     vec![]
                 } else {
-                    pm_kernel::commands::keyframes::handle_points(&stored)
+                    gs_kernel::commands::keyframes::handle_points(&stored)
                 };
                 // For non-expression, non-spring Value Graph segments, use exact
                 // cubic Béziers (razor-sharp at any zoom); fall back to dense
@@ -633,12 +633,12 @@ pub fn sample(
                         } else {
                             let out_is_bezier = stored[seg_idx]
                                 .get("outInterp")
-                                .and_then(pm_model::Value::as_str)
+                                .and_then(gs_model::Value::as_str)
                                 == Some("bezier")
                                 || stored[seg_idx].get("eo").is_some();
                             let in_is_bezier = stored[seg_idx + 1]
                                 .get("inInterp")
-                                .and_then(pm_model::Value::as_str)
+                                .and_then(gs_model::Value::as_str)
                                 == Some("bezier")
                                 || stored[seg_idx + 1].get("ei").is_some();
                             let controls = if out_is_bezier || in_is_bezier {
@@ -724,7 +724,7 @@ pub fn sample(
                     };
                     let shape = KeyShape::of(&stored[i]);
                     let interp = |key: usize, field: &str| {
-                        stored[key].get(field).and_then(pm_model::Value::as_str) == Some("bezier")
+                        stored[key].get(field).and_then(gs_model::Value::as_str) == Some("bezier")
                     };
                     let holds = |key: usize| KeyShape::of(&stored[key]) == KeyShape::Hold;
                     // v1: a side shows its handle when it has a neighbour that way,
@@ -1816,7 +1816,7 @@ mod tests {
     fn axes_keep_their_colours_and_keys_their_shapes() {
         // X, Y and Z by axis, others in turn, from the appearance's tokens:
         // each reads apart from its neighbours and from the plot's ground.
-        for scheme in [pm_design::Scheme::Light, pm_design::Scheme::Dark] {
+        for scheme in [gs_design::Scheme::Light, gs_design::Scheme::Dark] {
             let t = Tokens::new(scheme, Default::default());
             let inks = [
                 t.graph_curve("position.x", 3),
@@ -1832,7 +1832,7 @@ mod tests {
             }
             assert_ne!(t.graph_key_selected(), t.graph_handle_selected());
         }
-        let key = |json: &str| KeyShape::of(&pm_model::json::parse(json).unwrap());
+        let key = |json: &str| KeyShape::of(&gs_model::json::parse(json).unwrap());
         assert_eq!(key(r#"{"outInterp":"hold"}"#), KeyShape::Hold);
         assert_eq!(key(r#"{"hold":true,"outInterp":"bezier"}"#), KeyShape::Hold);
         assert_eq!(
@@ -1849,10 +1849,10 @@ mod tests {
 
     #[test]
     fn linked_scale_and_combined_position_collapse_xy_until_unlinked_or_separated() {
-        use pm_kernel::DocumentStore;
+        use gs_kernel::DocumentStore;
         use std::sync::Arc;
         let make = |extra: &str, key: &str| {
-            let project = pm_model::json::parse(&format!(
+            let project = gs_model::json::parse(&format!(
                 r#"{{
                     "id": "p", "name": "GraphXY", "w": 1920, "h": 1080, "fps": 30, "dur": 5,
                     "layers": [{{
@@ -1886,7 +1886,7 @@ mod tests {
                 _ => 0.,
             })
         };
-        let tokens = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let tokens = Tokens::new(gs_design::Scheme::Dark, Default::default());
 
         // Default linked scale + combined position:
         // - Scale collapses to 1 curve named "Scale"

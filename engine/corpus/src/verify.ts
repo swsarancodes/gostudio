@@ -27,7 +27,7 @@ export function verifyCapture(dir: string): VerifyResult {
   const manifestPath = path.join(dir, 'manifest.json');
   if (!existsSync(manifestPath)) return { problems: [`${manifestPath} is missing`], checked, unlisted: [] };
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  if (manifest.format !== 'powermove-engine-corpus' || manifest.version !== 1) problems.push(`unexpected manifest format ${manifest.format} v${manifest.version}`);
+  if (manifest.format !== 'gostudio-engine-corpus' || manifest.version !== 1) problems.push(`unexpected manifest format ${manifest.format} v${manifest.version}`);
 
   const check = (record: FileRecord | undefined, what: string): Buffer | null => {
     if (!record) return null;
@@ -93,7 +93,7 @@ export function verifyCapture(dir: string): VerifyResult {
     if (data.length !== width * height * 16) problems.push(`${what}: float data is ${data.length} bytes, expected ${width * height * 16}`);
     try {
       const parsed = JSON.parse(header.toString('utf8'));
-      if (parsed.format !== 'powermove-corpus-rgba32f' || parsed.version !== 1
+      if (parsed.format !== 'gostudio-corpus-rgba32f' || parsed.version !== 1
           || parsed.width !== width || parsed.height !== height || parsed.time !== time
           || parsed.channels !== 4 || parsed.sampleType !== 'f32' || parsed.endianness !== 'little'
           || parsed.rowOrder !== 'top-down' || parsed.alpha !== 'premultiplied'
@@ -245,7 +245,7 @@ export function verifyCapture(dir: string): VerifyResult {
         if (dump) {
           try {
             const parsed = JSON.parse(dump.toString('utf8'));
-            if (parsed.format !== 'powermove-corpus-blender' || parsed.time !== sample.time) problems.push(`${at}: Blender dump has format ${parsed.format} at ${parsed.time}`);
+            if (parsed.format !== 'gostudio-corpus-blender' || parsed.time !== sample.time) problems.push(`${at}: Blender dump has format ${parsed.format} at ${parsed.time}`);
             for (const pass of [parsed.final, parsed.preview, parsed.export, parsed.exportAlpha]) for (const snapshot of pass?.snapshots ?? []) for (const asset of snapshot.assets ?? []) {
               if (!(project.blender?.assets ?? []).some((record: FileRecord) => record.file === asset.file && record.sha256 === asset.sha256)) problems.push(`${at}: Blender asset ${asset.file} is not in the project's asset list`);
             }
@@ -259,7 +259,7 @@ export function verifyCapture(dir: string): VerifyResult {
         if (dump) {
           try {
             const parsed = JSON.parse(dump.toString('utf8'));
-            if (parsed.format !== 'powermove-corpus-eval' || parsed.time !== sample.time) problems.push(`${at}: evaluation dump has format ${parsed.format} at ${parsed.time}`);
+            if (parsed.format !== 'gostudio-corpus-eval' || parsed.time !== sample.time) problems.push(`${at}: evaluation dump has format ${parsed.format} at ${parsed.time}`);
           } catch (error) { problems.push(`${at}: evaluation dump is not JSON: ${(error as Error).message}`); }
         }
       }

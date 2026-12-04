@@ -1,44 +1,44 @@
 # Export through the job engine
 
-> **Implementation map partly historical.** `pm-export`'s pipeline below is
-> current; pm-node's job service, pm-engine and Electron main's job and agent
+> **Implementation map partly historical.** `gs-export`'s pipeline below is
+> current; gs-node's job service, gs-engine and Electron main's job and agent
 > wiring were removed. Native exports run as a same-binary child through
-> `pm-engine-service` `jobs` ([engine-service.md](../native/engine-service.md)).
+> `gs-engine-service` `jobs` ([engine-service.md](../native/engine-service.md)).
 
 Design notes for the Phase 2 export lane: plan section 17 (pipeline, encoder
 input, dither, muxers, agent delivery, presets), section 20 (agents and MCP:
 `export_video`, snapshots, `render_frames`), section 22 (the CLI), section 25
-(infrastructure: `pm-cli parity` for renders; codec generation,
+(infrastructure: `gs-cli parity` for renders; codec generation,
 transparency, time, and cadence bars), section 26's Phase 2 list and gate,
 contracts 12, 13, and 14. Branch `feat/ne-jobexport`. The Phase 3b delivery
 lane (every format at cutover, presets, the Render Queue, offline media at
 export; branch `feat/ne-exports`) is [its own part below](#phase-3b-delivery). The plan stays the
 authority; this file records what was built, how it behaves, and what was
 measured. It builds on [delivery.md](delivery.md) (the VideoToolbox encoder,
-muxers, verification, atomic output), [pm-render.md](pm-render.md), and
-[pm-audio.md](pm-audio.md).
+muxers, verification, atomic output), [gs-render.md](gs-render.md), and
+[gs-audio.md](gs-audio.md).
 
 ## The pieces
 
 | Where | What |
 |---|---|
-| `engine/crates/pm-export/src/render.rs` | The job pipeline: capability check, pm-render frames, pm-audio's offline mix, encoder input, VideoToolbox, AVAssetWriter, verification, atomic in-place output; agent stills (JPEG, PNG) |
-| `engine/crates/pm-export/src/par.rs` | Row-parallel CPU conversion at the caller's QoS |
-| `engine/crates/pm-node/src/jobs/` | The job engine's service: three lanes and the GPU gate |
-| `engine/crates/pm-engine/src/jobs.rs`, `engine.rs` | Routing `submitJob`, `cancelJobs`, `agentFrames` to the service with a frozen document; read-your-writes waits; host calls by token; playback signals from viewers |
+| `engine/crates/gs-export/src/render.rs` | The job pipeline: capability check, gs-render frames, gs-audio's offline mix, encoder input, VideoToolbox, AVAssetWriter, verification, atomic in-place output; agent stills (JPEG, PNG) |
+| `engine/crates/gs-export/src/par.rs` | Row-parallel CPU conversion at the caller's QoS |
+| `engine/crates/gs-node/src/jobs/` | The job engine's service: three lanes and the GPU gate |
+| `engine/crates/gs-engine/src/jobs.rs`, `engine.rs` | Routing `submitJob`, `cancelJobs`, `agentFrames` to the service with a frozen document; read-your-writes waits; host calls by token; playback signals from viewers |
 | `apps/desktop/src/main/engine/agent-jobs.ts` | Main's side: job snapshot sessions, export settings, contract 12's reply rule, `get_render_status`, run cancels, agent frame sessions |
 | `apps/desktop/src/main/agent-tools/bridge.ts` | `export_video`, `render_frames`, `get_render_status` behind Use New Engine, with capability routing to the current exporter and capture |
 | `apps/desktop/src/main/engine/outputs.ts` | Destinations and commits (contract 14), now also removing the job engine's work files |
-| `engine/crates/pm-cli` | `pm-cli render` and `pm-cli parity render` |
+| `engine/crates/gs-cli` | `gs-cli render` and `gs-cli parity render` |
 
 ## Pipeline
 
 ```text
 JobDocument (frozen Arc<Document> at the session's revision)
-  → plan_export: capability check (pm_render::unsupported_with_media + pm-audio's mix graph problems)
-  → per frame: GpuGate admits bands → pm-render (project depth, Standard) → readback
+  → plan_export: capability check (gs_render::unsupported_with_media + gs-audio's mix graph problems)
+  → per frame: GpuGate admits bands → gs-render (project depth, Standard) → readback
       ─(sync_channel(1))→ encoder input (convert.rs: matrix, siting, dither; row-parallel)
-                         + pm-audio offline mix for the frame's samples
+                         + gs-audio offline mix for the frame's samples
                          → VideoToolbox → AVAssetWriter → verify → rename over the host's file
 ```
 
@@ -62,7 +62,7 @@ JobDocument (frozen Arc<Document> at the session's revision)
 - **Precision**: saved `project.colorDepth` selects 8-bit normalized, 16-bit
   float, or 32-bit float working targets. The desktop still sends a Float32
   request hint for wire compatibility; it does not promote project depth.
-- **Audio**: `pm_audio::MixGraph` over the composition with a source cache;
+- **Audio**: `gs_audio::MixGraph` over the composition with a source cache;
   the samples of export frame n are `[sample(tick(n)), sample(tick(n + 1)))`
   at the project rate, so totals equal `round(duration × sr)`. Audio
   problems (undecodable sources) route the export.
@@ -92,10 +92,10 @@ JobDocument (frozen Arc<Document> at the session's revision)
 ## Capability routing
 
 `plan_export` fails with `JobError::Unsupported` before anything is
-written when pm-render cannot draw the composition (text, shapes, effects,
+written when gs-render cannot draw the composition (text, shapes, effects,
 masks, mattes, transitions, non-normal blends, motion blur, 2.5D, Blender,
-compat level 2, and the rest of pm-render.md's list), when a medium cannot
-be read, or when pm-audio cannot decode an audio source. The job ends
+compat level 2, and the rest of gs-render.md's list), when a medium cannot
+be read, or when gs-audio cannot decode an audio source. The job ends
 `failed` with code `unsupported`; agent frames fail per frame with the same
 code. Main treats `unsupported` and `mediaOffline` (the host media store
 cannot hand the engine the file) as routing, not failure: `export_video`
@@ -104,7 +104,7 @@ logs `export_video routed to the current engine: <reasons>`. A layer with
 `mblur` on routes even when the export asks for motion blur off; the
 current exporter is the conservative answer there.
 
-## The job engine's service (`pm-node`)
+## The job engine's service (`gs-node`)
 
 Three lanes, each a utility-QoS thread with its own `Renderer` on one GPU
 device:
@@ -130,7 +130,7 @@ device:
 
 ### The GPU gate (contract 13, amendment 12)
 
-Every GPU submission of every lane passes one gate (`pm-node`
+Every GPU submission of every lane passes one gate (`gs-node`
 `jobs/gate.rs`): one submission in flight across the job engine, a lane
 never submits while a higher class waits, and while anything plays,
 `JobSlicer` sizes each submission (bands of 16 output rows rendered as
@@ -143,16 +143,16 @@ guard: a render that fails after admission (or panics) reports
 calibrating anything. Before this, one failed render left the gate taken
 and every later batch and export waited forever (the review reproduced it
 with a text layer added and removed). Agent stills also route through
-`pm_render::unsupported_with_media` (once per composition per batch,
+`gs_render::unsupported_with_media` (once per composition per batch,
 `StillRouting`) before any GPU work, as exports do in `plan_export`.
 
 **GPU time, not wall time.** The gate used to measure each submission from
 `queue.submit` to completion, which counts the wait behind the interactive
 engine's frames: a 16-row band of a 720 px still measured 3.8 ms. The
 renderer now brackets each frame's commands, inside the frame's own command
-buffer (`pm_render::CommandBracket`, additive), with two one-workgroup
+buffer (`gs_render::CommandBracket`, additive), with two one-workgroup
 dispatches whose passes take end-of-encoder timestamps
-(`pm_export::gpu_time::GpuSpan`; the second reads a texel of the frame's
+(`gs_export::gpu_time::GpuSpan`; the second reads a texel of the frame's
 output, so it runs after it; the samples are resolved in a later
 submission, because resolving them in the same command buffer returned the
 previous span's end). Idle, spans match the work (a 16-row band of the
@@ -190,7 +190,7 @@ bound: 3 batches in 60 s instead of 30. The back-off replaced it.
 
 The job engine slices while anything plays. Two sources, merged in main
 (`NativeEngine`): the interactive engine's own deadline signals (its viewer
-sessions' `Transport` events, `pm-engine` `viewer_transport`, with a fixed
+sessions' `Transport` events, `gs-engine` `viewer_transport`, with a fixed
 60 Hz budget because viewers do not report their refresh rate), and the
 editor's transport (`engine:editor-playback`, sent by the legacy runtime's
 `transport` hook; main takes the frame budget from the window's display,
@@ -246,15 +246,15 @@ With Use New Engine on and the job engine running:
   width, scaled for portrait compositions) on the window's `job` session,
   which is resynced at a new revision only when the canonical hash changed.
   The media tools' contact sheets take the same path.
-- **Exports folder**: `~/Powermove`; background tests set
-  `POWERMOVE_AGENT_EXPORTS`.
+- **Exports folder**: `~/goStudio`; background tests set
+  `GOSTUDIO_AGENT_EXPORTS`.
 
 `apps/desktop/docs/MCP.md` documents `mode` and `get_render_status`; the
 agent instructions (`codex/instructions.ts`) tell agents to follow a queued
 export with `get_render_status`.
 - **Relinks**: the service keeps resolved media paths per session with the
   digest of the asset record they were resolved for
-  (`pm_export::render::asset_records`); a relinked asset (changed record)
+  (`gs_export::render::asset_records`); a relinked asset (changed record)
   is resolved again, and assets that left the document leave the cache.
 - **Destinations of routed exports**: an agent export from a window always
   gets its own unique file, even while a routed export sheet job's chosen
@@ -279,7 +279,7 @@ are below.
 
 ## The CLI
 
-- `pm-cli render <project.pmv|.json> -o <out.mov|.mp4>` renders PMV4, PMV3,
+- `gs-cli render <project.gsv|.json> -o <out.mov|.mp4>` renders GSV4, GSV3,
   or JSON through the same pipeline: presets `master` (ProRes 422 HQ),
   `master-alpha` (ProRes 4444), `web` (H.264), or explicit format, quality,
   alpha, range, rate, size, color, dither, precision, composition, and
@@ -287,7 +287,7 @@ are below.
   folder; linked media is read from its `sourcePath`. Exit 3 lists the
   reasons the engine cannot render a project, which the app routes to the
   current engine; existing files are kept unless `--force`.
-- `pm-cli parity render` renders every corpus project the engine supports,
+- `gs-cli parity render` renders every corpus project the engine supports,
   at every captured sample, through `render_frame` (the path exports and
   agent stills take) and compares with the legacy captures by section 25's
   classes; routed projects are listed with their reasons.
@@ -304,7 +304,7 @@ are below.
   measured up to 9.2 ms during 4K playback). Per-pass Metal command buffer
   times (`gpuStartTime`/`gpuEndTime`) are not reachable through wgpu.
 - **The interactive engine's playback budget** stays a fixed 60 Hz
-  (`pm-engine` `VIEWER_FRAME_BUDGET_US`) because viewers do not report
+  (`gs-engine` `VIEWER_FRAME_BUDGET_US`) because viewers do not report
   their refresh rate; the editor relay takes the display's rate (this Mac's
   panel runs at 120 Hz).
 - **Agent snapshots during the editor's own playback** in the real app were
@@ -338,7 +338,7 @@ measured.
 | H.264 High | MP4 or MOV | `420v` | VideoToolbox, VBR at the tier | no | AAC in MP4, PCM in MOV |
 | HEVC Main / Main10 | MP4 or MOV | `420v` / `x420` (10-bit, MSB-aligned) | VideoToolbox, VBR at the tier | 8-bit only | |
 | HEVC with alpha | MOV | `v0a8`, codec type `muxa` | VideoToolbox, average bit rate (its encoder accepts VBR and fails every frame, -12912) | straight or premultiplied (`almo` box's mode byte: 0 straight, 2 premultiplied) | depth 32 |
-| WebM VP9 / VP8 | WebM | `yuv420p` / `yuva420p` | libvpx through `pm_media`'s FFmpeg bindings (today's realtime settings: deadline realtime, VP9 cpu-used 7, row-mt and tile columns) | yes (`alpha_mode` tag) | design at 48 kHz; frame-exact; the export's colour tags |
+| WebM VP9 / VP8 | WebM | `yuv420p` / `yuva420p` | libvpx through `gs_media`'s FFmpeg bindings (today's realtime settings: deadline realtime, VP9 cpu-used 7, row-mt and tile columns) | yes (`alpha_mode` tag) | design at 48 kHz; frame-exact; the export's colour tags |
 | PNG sequence / still | folder of `<name>_00000.png` (≥ 5 digits) / file | RGBA8 or RGBA16, straight alpha | `png` crate | yes | `sRGB` chunk plus `cICP` (1-13-0, or 1-1-0 with "Rec.709 image"), full range; verified lossless |
 
 `ExportSpec::input_format()` picks the input from codec and alpha.
@@ -358,7 +358,7 @@ tolerances.
   PNG takes odd sizes; video is rounded to even pixels.
 - Audio: PCM 16, 24 (MOV default), 32-bit float, or AAC (AudioToolbox,
   MP4 default, priming in `edts`) in QuickTime family files; Opus in WebM
-  (mixed at 48 kHz). Integer PCM is converted with `pm_audio::offline::encode`
+  (mixed at 48 kHz). Integer PCM is converted with `gs_audio::offline::encode`
   and TPDF dither seeded by the export sample index, so two exports of a
   project are identical.
 - Timecode: `DeliveryOptions.timecode {start, dropFrame, reel}`; MOV only,
@@ -478,7 +478,7 @@ folder's path.
   an existing folder, then removes the frames of an earlier, longer export of
   the same sequence (same `<name>_<digits>.<ext>` name, digit count and
   extension), so the folder never mixes old and new frames; other files stay.
-  `pm-host`, main's `outputs.ts` and `pm_export::AtomicOutput` implement it.
+  `gs-host`, main's `outputs.ts` and `gs_export::AtomicOutput` implement it.
 
 ## Gaps (Phase 3b)
 
@@ -496,7 +496,7 @@ folder's path.
   message is not wired.
 - **Routed queue jobs** fail with the reason rather than running today's
   exporter unattended; engine-only formats cannot fall back.
-- **16-bit PNG still sources** are routed by pm-render; the bars use 12-bit
+- **16-bit PNG still sources** are routed by gs-render; the bars use 12-bit
   ProRes 4444 XQ sources instead.
 - **Export safety** covers preview renders at reduced sizes and f16 only;
   proxies, Blender previews, and the Phase 4b disk cache do not exist yet.
@@ -522,7 +522,7 @@ the legacy boundary. Every composition is considered, while the stored open
 composition wins over its stale `comps` copy. Documents whose layers are all
 level 2 use direct float unpremultiplication before byte quantization, so
 low-alpha color retains its precision. `Pipeline::new` (and so
-`pm_export::export`) defaults to the legacy boundary, so a caller that never
+`gs_export::export`) defaults to the legacy boundary, so a caller that never
 calls `set_legacy_png` keeps today's level 1 bytes; the job renderer selects
 direct precision only for all-level-2 documents. Linear and 16-bit output
 retain their existing conversions.
@@ -565,7 +565,7 @@ EXPORT-DITHER-1) and the f32 mix:
   encoder window, its preload and page, the GPU frame transport and the `hostEncode`
   protocol are deleted.
 - **Samples**: integer PCM decodes with one scale on both sides of zero (1/32768,
-  AES17), not Chromium's 1/32767 above zero (`pm_media::audio`).
+  AES17), not Chromium's 1/32767 above zero (`gs_media::audio`).
 - A frame today's mux drops (COMPCLOSE-1) is moot: every frame is written.
 
 **Open: the 4:2:0 decimation filter (CHROMA-420-1).** `VERTICAL_420` and point
@@ -604,7 +604,7 @@ frame requests still require every requested frame. Frame sessions pin media lik
 sessions, including across project changes.
 
 Native `save_project` asks for a single serialized document envelope, workspace
-and Undo snapshot, after pending imports finish. The host writes the same PMV3
+and Undo snapshot, after pending imports finish. The host writes the same GSV3
 container as today's agent save, then records the project with `Projects.put`.
 The shared `project-assets.ts` helpers retain linked-original conversion and
 Undo-reachable media. Each save gets an exclusive owner-only name and media
@@ -613,10 +613,10 @@ their metadata stays in the document. Source changes during copying fail by
 name and leave no output. Private document-plan responses have a separate bounded
 budget from paginated public agent state.
 
-`powermove render <project> <output> [options]` invokes the native CLI without a
+`gostudio render <project> <output> [options]` invokes the native CLI without a
 shell, preserves its exit code and signals, and accepts user-chosen destinations
 outside the agent exports folder. A missing runtime is
-`native-renderer-unavailable`. `pm-cli render --param NAME=JSON` validates all
+`native-renderer-unavailable`. `gs-cli render --param NAME=JSON` validates all
 values before applying them to its isolated document, retaining each parameter's
 definition. Existing definition snapshots, host fonts and Blender service remain
 in the native CLI; a missing WebGL runner remains a named headless failure.
@@ -629,9 +629,9 @@ validates its (empty) arguments with today's strict schema and message.
 
 Targeted tests cover native failures before/after job acceptance and during
 recovery; pinning and playback isolation; incomplete frames; media binding
-lifetimes; PMV3 byte equality, missing originals, MIME, Undo and exclusive naming; CLI argument boundaries;
+lifetimes; GSV3 byte equality, missing originals, MIME, Undo and exclusive naming; CLI argument boundaries;
 parameter validation and rendered expression changes. The desktop MCP smoke now
-checks native text, publication followed by frames, and host-packed PMV3 media and
+checks native text, publication followed by frames, and host-packed GSV3 media and
 Undo. `e2e/engine-agent-observation.spec.ts` measures twenty five-frame 720 px
 observations during a UHD project's playback. Only measured runs establish its
 performance result.
@@ -643,11 +643,11 @@ User programs draw natively on every host (E-R1); only programs the native
 pipeline cannot translate request the desktop's WebGL runner in on-demand
 Chromium (hidden-host.md). This is the shader runner only; composition frames
 remain native.
-The hidden tabs present CPU snapshots from `pm-node`.
+The hidden tabs present CPU snapshots from `gs-node`.
 
 See hidden-host.md for runtime wiring, reproducible gates and
 remaining compatibility dependencies. Both macOS architectures build through
-`pm-node-addon`, `pm-bridge-addon` and the shipping release profile; no LTO
+`gs-node-addon`, `gs-bridge-addon` and the shipping release profile; no LTO
 profile override is required after the release-build repair. Assembly requires
 matching LGPL FFmpeg and native image-decoder licenses, matching architecture
 checks, and clean Node 22 load tests before distributing artifacts.
@@ -672,7 +672,7 @@ workers remain utility.
 Exports mix with the playback `Mixer`: nested speed, sourceTime, remapped
 precompositions and embedded soundtracks sound in the file as they play.
 Today's exporter ignored speed and dropped remapped precompositions; that
-bug is not reproduced (2026-11-06). `pm-audio`'s `an_export_mix_*` tests
+bug is not reproduced (2026-11-06). `gs-audio`'s `an_export_mix_*` tests
 pin both cases.
 
 ## Native cloud export lane — 2026-11-01
@@ -680,7 +680,7 @@ pin both cases.
 Branch: `feat/na-cloud-export`. This section records Linux software delivery;
 **the whole-app export parity gate remains open**. It does not supersede the
 historical measurements above or claim that macOS/renderer tests ran on Linux.
-Changes stay in `engine/crates/pm-export/**` and this document, plus the
+Changes stay in `engine/crates/gs-export/**` and this document, plus the
 explicitly authorized native-workspace lockfile dependency edge.
 
 ### Frozen reference and decisions
@@ -701,7 +701,7 @@ the project/session lane's responsibility, not an encoder format.
 | Native macOS encoders remain the default on macOS | N1/N8: no Node/Chromium path is introduced. `engine` is a default feature with macOS-only renderer/media dependencies; Linux builds the encoding core even with default features. `--no-default-features` also builds that core. |
 | Explicit HDR mastering intent | N3: `ColorTags::Rec2100Pq { white_nits }` and `Rec2100Hlg { white_nits, peak_nits }` convert linear Rec.709 → linear BT.2020 → ST 2084/HLG → BT.2020 nonconstant-luminance YUV before quantization. Standard working input is decoded first; alpha is unassociated before the nonlinear transform. HLG inverts the BT.2100 reference-display OOTF. Window/display headroom never changes file pixels. Eight-bit HDR is rejected. |
 | Unsupported HEVC alpha is an error | N3/N4: the available software encoder cannot encode Apple's HEVC alpha layers. Reject before creating work files, rather than flattening or substituting another codec. The VideoToolbox implementation remains available behind `Sink`. |
-| Preserve every replaced output | N4: `Overwrite::Replace` copies previous output bytes into an owner-only `.powermove-export-archive` beside the output before replacement. Replaced and stale same-sequence PNG frames are also retained there. Archive failure prevents replacement; unrelated files stay. Host-owned `InPlace` scratch files are not user archives. |
+| Preserve every replaced output | N4: `Overwrite::Replace` copies previous output bytes into an owner-only `.gostudio-export-archive` beside the output before replacement. Replaced and stale same-sequence PNG frames are also retained there. Archive failure prevents replacement; unrelated files stay. Host-owned `InPlace` scratch files are not user archives. |
 | No check-then-rename overwrite race | N4: filesystems without hard links use atomic no-replace rename (`renameat2` on Linux, `renamex_np` on macOS); unavailable operations fail safely. |
 | Exact range sampling is shared | N3/N7: `schedule::FrameSchedule` takes authored in/out ticks and an exact rational export rate. The macOS job renderer delegates to it. Frame counts retain the authored positive half-up count rule; tick/sample conversion uses ties-to-even. Nonzero in points and adjacent audio intervals are preserved. |
 | Keep quantization independent of codec builds | N3: PCM16 uses deterministic index/channel TPDF, PCM24 rounds once, and float PCM preserves samples. A macOS-only test compares these portable bytes with the engine's native quantizer. |
@@ -744,9 +744,9 @@ The host must supply an appropriate FFmpeg/ffprobe build with the requested
 software codecs. **The app's existing LGPL FFmpeg build does not include
 libx264/libx265/prores_ks; this lane does not change its licensing or bundle
 GPL encoders into the macOS app.** No dependency versions changed. `engine/Cargo.lock` remains unchanged; the
-native-workspace lock adds only pm-export's already-pinned `serde_json` production
+native-workspace lock adds only gs-export's already-pinned `serde_json` production
 dependency edge. Both workspace checks use `--locked`. The native consumer was also checked with
-`cargo check --manifest-path apps/native/Cargo.toml --locked -p pm-export --lib`.
+`cargo check --manifest-path apps/native/Cargo.toml --locked -p gs-export --lib`.
 
 ### Option → status matrix
 
@@ -777,7 +777,7 @@ the owned test file. No captured personal media or external fixtures are needed.
 | Cancel, drop, failed spawn/probe, replacement | Verified cleanup and preservation; archives and no-clobber race covered | APFS/exFAT and macOS no-replace fallback must be exercised |
 | GIF | No GIF export exists in the frozen sheet; not added | No shipped obligation found |
 | Web-animation export | Excluded by current owner decision | No code added |
-| Project-file export (`json`/PMV) | Outside encoder lane | Session/project owner retains it |
+| Project-file export (`json`/GSV) | Outside encoder lane | Session/project owner retains it |
 
 ### Validation and remaining work
 
@@ -797,13 +797,13 @@ Reproduce from the repository (activate the installed toolchain first):
 
 ```sh
 cd engine
-cargo test --locked -p pm-export -- --nocapture
-cargo test --locked -p pm-export --no-default-features -- --nocapture
-cargo clippy --locked -p pm-export --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-export -- --check
+cargo test --locked -p gs-export -- --nocapture
+cargo test --locked -p gs-export --no-default-features -- --nocapture
+cargo clippy --locked -p gs-export --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-export -- --check
 ```
 
-Required outside this lane: extend `pm-protocol`'s output-color/mastering model
+Required outside this lane: extend `gs-protocol`'s output-color/mastering model
 and the native export adapter so a job can carry explicit PQ/HLG mastering
 intent; the current `OutputColor` wire enum cannot express it. Mastering display
 primaries/white point, MaxCLL/MaxFALL, and truthful HDR source metadata must not

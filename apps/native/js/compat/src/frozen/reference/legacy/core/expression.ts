@@ -3,7 +3,7 @@
  * Bounded project-expression parser and interpreter.
  *
  * Expressions are editable project data, so they must not execute JavaScript in
- * the privileged editor document. This deliberately supports Powermove's
+ * the privileged editor document. This deliberately supports goStudio's
  * numeric expression language—not statements, assignment, constructors,
  * prototypes, closures, or arbitrary function calls.
  */

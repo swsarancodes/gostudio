@@ -5,12 +5,12 @@ use crate::dialogs::{DialogId, Field, NativePiece, Surface, WindowId};
 use crate::session::Controller;
 use crate::sheets::{OpenSheet, from_surface};
 use gpui::Context;
-use pm_kernel::commands::properties::{PropertyCommand, expression_diagnostic};
-use pm_kernel::{Call, Caller, Reply, Request, WriteBody};
+use gs_kernel::commands::properties::{PropertyCommand, expression_diagnostic};
+use gs_kernel::{Call, Caller, Reply, Request, WriteBody};
 use std::rc::Rc;
 
 /// What a new expression starts from (`ChannelRow.svelte`).
-pub use pm_builtins::STARTING_EXPRESSION as STARTING;
+pub use gs_builtins::STARTING_EXPRESSION as STARTING;
 /// The names an expression can use, under the field (the shipped hint).
 const HINT: &str = "t: layer seconds · T: composition seconds · value: the keyframed value · wiggle(f,a) random(s) linear(x,x0,x1,y0,y1) ease(…) loop(d,x) param(\"name\")";
 const VALID: &str = "Expression is valid";
@@ -98,7 +98,7 @@ impl Target {
 /// Where `typed` stops parsing, in its own UTF-16 code units (the editor
 /// underlines it); `None` when it parses or the reason names no place.
 pub fn problem_at(typed: &str) -> Option<usize> {
-    let e = pm_expr::Expression::parse(typed, pm_expr::Dialect::Native).err()?;
+    let e = gs_expr::Expression::parse(typed, gs_expr::Dialect::Native).err()?;
     e.location().map(|l| l.offset)
 }
 /// The line under the field while typing: the problem, or that it is valid.

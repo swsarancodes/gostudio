@@ -1,6 +1,6 @@
-# Releasing Powermove V2
+# Releasing goStudio V2
 
-One manual workflow, `.github/workflows/release-v2.yml` (Actions › Release Powermove V2),
+One manual workflow, `.github/workflows/release-v2.yml` (Actions › Release goStudio V2),
 builds, signs, notarizes and publishes a V2 release. Its steps live in
 `apps/native/packaging/release.sh` and `package.py`, so a local dry run runs the same code.
 
@@ -8,10 +8,10 @@ A release is one GitHub release `v<version>` marked **Latest**, with five assets
 
 | Asset | Read by |
 | --- | --- |
-| `Powermove-<v>-mac-arm64.dmg` | people downloading V2 |
-| `Powermove-<v>-mac-arm64.zip` | both updaters (one signed, notarized, stapled app) |
+| `goStudio-<v>-mac-arm64.dmg` | people downloading V2 |
+| `goStudio-<v>-mac-arm64.zip` | both updaters (one signed, notarized, stapled app) |
 | `latest-mac.yml`, `beta-mac.yml` | V1's electron-updater 6.8.3 (stable and beta V1 users) |
-| `appcast.xml` | V2's Sparkle 2.10.1, at `https://github.com/iterative-computer/powermove/releases/latest/download/appcast.xml` |
+| `appcast.xml` | V2's Sparkle 2.10.1, at `https://github.com/goml/gostudio/releases/latest/download/appcast.xml` |
 
 The appcast lives on the GitHub release because the same publish step that ships the ZIP
 ships the feed, with no second host to deploy or keep in step. Its download links point at
@@ -19,12 +19,12 @@ the tagged release, so they never change.
 
 **V1 → V2.** V1 checks 30 seconds after launch and every 4 hours, downloads the ZIP in the
 background (SHA-512 checked) and Squirrel.Mac swaps the app in place when the person quits.
-Squirrel only accepts a bundle with the same identifier (`com.zellzoi.powermove`) that
+Squirrel only accepts a bundle with the same identifier (`io.goml.gostudio`) that
 satisfies V1's designated requirement (Developer ID, Team `8JTS5XWJJN`;
 `packaging/v1-designated-requirement.txt`, read from the signed V1 1.3.2). The workflow runs
 that exact check (`package.py continuity`) before and after notarization. V1 users on
 macOS 13 are not offered V2 (`minimumSystemVersion: 23.0.0`, the Darwin version of macOS 14).
-On its first launch V2 finds `~/Library/Application Support/Powermove` and no library of its
+On its first launch V2 finds `~/Library/Application Support/goStudio` and no library of its
 own, so it runs the migration (Bring It In) into its own profile before the editor opens.
 
 **V2 → V2.** Sparkle checks once a day, shows its update window with the notes, verifies the
@@ -41,8 +41,8 @@ lane and profile launches never use the public feed (`crates/app/src/updates.rs`
    curl -LO https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz
    shasum -a 256 Sparkle-2.10.1.tar.xz   # 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
    mkdir Sparkle && tar -xJf Sparkle-2.10.1.tar.xz -C Sparkle
-   ./Sparkle/bin/generate_keys --account powermove-v2             # prints the public key
-   ./Sparkle/bin/generate_keys --account powermove-v2 -x sparkle-private.txt
+   ./Sparkle/bin/generate_keys --account gostudio-v2             # prints the public key
+   ./Sparkle/bin/generate_keys --account gostudio-v2 -x sparkle-private.txt
    ```
 
    `generate_keys` keeps the private key in your login Keychain. Put the public key in the
@@ -65,7 +65,7 @@ lane and profile launches never use the public feed (`crates/app/src/updates.rs`
    requirement and keeps `signed-app-<v>`, `symbols-<v>` and `dry-run-<v>` (DMG and feeds signed
    with a throwaway key, checked with electron-updater 6.8.3's own parser). Nothing is published.
 2. Install the dry-run DMG on a spare account and open it (not notarized: Control-click › Open).
-   Check that Powermove › Check for Updates… opens Sparkle's window: this is the first launch
+   Check that goStudio › Check for Updates… opens Sparkle's window: this is the first launch
    of a Developer ID build, where the hardened runtime loads Sparkle and the FFmpeg libraries.
 3. **Release.** Run workflow again with the same version and notes and *Dry run* unchecked.
    Approve the `release` deployment when GitHub asks. The job notarizes and staples the app
@@ -87,13 +87,13 @@ Ad-hoc signing on a dev bundle with a loopback feed, a throwaway key in a tempor
 
 ```sh
 source engine/env.sh
-eval "$(apps/native/packaging/release-inputs.sh /private/tmp/pm-release/inputs | sed 's/^/export /')"
+eval "$(apps/native/packaging/release-inputs.sh /private/tmp/gs-release/inputs | sed 's/^/export /')"
 apps/native/packaging/release.sh build
-export PM_RELEASE_VERSION=2.0.0 PM_RELEASE_CHANNEL=dev PM_RELEASE_ADHOC=1 \
-  PM_SPARKLE_FEED=http://127.0.0.1:8765/appcast.xml PM_SPARKLE_PUBLIC_KEY=<throwaway public key>
-apps/native/packaging/release.sh app /private/tmp/pm-release/app.noindex
-apps/native/packaging/release.sh archive /private/tmp/pm-release/app.noindex/Powermove.app /private/tmp/pm-release/out
-PM_RELEASE_EPHEMERAL_KEY=1 apps/native/packaging/release.sh feeds /private/tmp/pm-release/out/Powermove-2.0.0-mac-arm64.zip /private/tmp/pm-release/out/feeds
+export GS_RELEASE_VERSION=2.0.0 GS_RELEASE_CHANNEL=dev GS_RELEASE_ADHOC=1 \
+  GS_SPARKLE_FEED=http://127.0.0.1:8765/appcast.xml GS_SPARKLE_PUBLIC_KEY=<throwaway public key>
+apps/native/packaging/release.sh app /private/tmp/gs-release/app.noindex
+apps/native/packaging/release.sh archive /private/tmp/gs-release/app.noindex/goStudio.app /private/tmp/gs-release/out
+GS_RELEASE_EPHEMERAL_KEY=1 apps/native/packaging/release.sh feeds /private/tmp/gs-release/out/goStudio-2.0.0-mac-arm64.zip /private/tmp/gs-release/out/feeds
 python3 -m unittest discover -s apps/native/packaging/tests -p 'test_*.py'
 ```
 
@@ -106,10 +106,10 @@ V1 1.3.2's own app satisfies the recorded requirement; Sparkle updated a V2 buil
 2.0.1 in place on a normal quit and refused an edited (unsigned) appcast.
 
 Not proven here: the Squirrel.Mac swap from a running V1 (a production-id bundle on the owner's
-Mac would register `powermove://` and `.pmv` with LaunchServices), Developer ID signing,
+Mac would register `gostudio://` and `.gsv` with LaunchServices), Developer ID signing,
 notarization and the hardened runtime (the first dry run and step 2 above prove those), and
 the first V2 launch migrating a real V1 profile after the swap (the code path is
-`first_run::Plan::resolve` → `pm_first_launch::detect` → `Launch::Migrate`). V1 builds older
+`first_run::Plan::resolve` → `gs_first_launch::detect` → `Launch::Migrate`). V1 builds older
 than electron-updater 6.8.3 may not honour `minimumSystemVersion`. Keychain items V1 created
 are readable by V2 only if their access control trusts V1's requirement, which V2 satisfies;
 not checked (Keychain rule). What's New has no release-notes source in shipped builds.

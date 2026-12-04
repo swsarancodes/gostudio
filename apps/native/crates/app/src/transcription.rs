@@ -4,7 +4,7 @@
 //! a time, as main's transcription process does. Media audio is decoded with
 //! FFmpeg and resampled to 16 kHz mono on that thread. Everything here blocks:
 //! call [`transcribe`] off the main thread.
-use pm_transcribe::{
+use gs_transcribe::{
     pipeline::{self, Audio, Recognizer, Segment, Timing},
     runtime::{Model, RunResult, Runtime},
     store::{Store, catalog_with_aligner},
@@ -24,10 +24,10 @@ pub fn install(profile: &Path) {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let root = profile.join("models").join("transcription");
-        match Store::open(&root, catalog_with_aligner(), Arc::new(pm_builtins::speech::changed)) {
+        match Store::open(&root, catalog_with_aligner(), Arc::new(gs_builtins::speech::changed)) {
             // Models Handy or Hex already downloaded are offered too.
             Ok(store) => {
-                pm_builtins::speech::install(store.finding(speech_places()));
+                gs_builtins::speech::install(store.finding(speech_places()));
                 // Settings shows whether a cloud key is saved; the Keychain is read on a worker.
                 std::thread::spawn(refresh_cloud_key);
             }
@@ -37,20 +37,20 @@ pub fn install(profile: &Path) {
 }
 /// Where other apps' speech models are looked for: this user's home. A
 /// development build looks only in a review's scratch home
-/// (`PM_NATIVE_REVIEW_SPEECH_HOME`), never the real one: a lane app can't be
+/// (`GS_NATIVE_REVIEW_SPEECH_HOME`), never the real one: a lane app can't be
 /// given another `HOME`.
-fn speech_places() -> Option<pm_transcribe::found::Places> {
+fn speech_places() -> Option<gs_transcribe::found::Places> {
     if !cfg!(debug_assertions) {
-        return pm_transcribe::found::Places::from_env();
+        return gs_transcribe::found::Places::from_env();
     }
-    let home = std::env::var_os("PM_NATIVE_REVIEW_SPEECH_HOME")?;
-    pm_transcribe::found::Places::with_env(|name| (name == "HOME").then(|| home.clone()))
+    let home = std::env::var_os("GS_NATIVE_REVIEW_SPEECH_HOME")?;
+    gs_transcribe::found::Places::with_env(|name| (name == "HOME").then(|| home.clone()))
 }
 pub fn store() -> Option<&'static Store> {
-    pm_builtins::speech::store()
+    gs_builtins::speech::store()
 }
 /// The runtime folder: the bundle's `Resources/transcribe`, else
-/// `PM_TRANSCRIBE_RUNTIME` (development).
+/// `GS_TRANSCRIBE_RUNTIME` (development).
 fn runtime_dir() -> Option<PathBuf> {
     let bundled = std::env::current_exe()
         .ok()?
@@ -59,7 +59,7 @@ fn runtime_dir() -> Option<PathBuf> {
         .map(|c| c.join("Resources").join("transcribe"))
         .filter(|d| d.join("contract.json").is_file());
     bundled.or_else(|| {
-        std::env::var_os("PM_TRANSCRIBE_RUNTIME")
+        std::env::var_os("GS_TRANSCRIBE_RUNTIME")
             .map(PathBuf::from)
             .filter(|d| d.join("contract.json").is_file())
     })
@@ -116,7 +116,7 @@ pub const MODEL_MISSING: &str = "transcription-model-missing";
 
 /// The tag handed to the model, or `None` to let it detect (main's
 /// `decodeLanguage`).
-fn decode_language(model: &pm_transcribe::store::Model, requested: Option<&str>) -> Option<String> {
+fn decode_language(model: &gs_transcribe::store::Model, requested: Option<&str>) -> Option<String> {
     if model.languages == "en" {
         return None;
     }
@@ -139,7 +139,7 @@ fn decode_language(model: &pm_transcribe::store::Model, requested: Option<&str>)
 /// The language a transcript is labelled with (main's `transcriptLanguage`,
 /// then the model's own detection when it lists that language).
 fn label_language(
-    model: &pm_transcribe::store::Model,
+    model: &gs_transcribe::store::Model,
     requested: Option<&str>,
     setting: &str,
     detected: Option<&str>,
@@ -165,7 +165,7 @@ fn label_language(
 
 struct Job {
     request: Request,
-    model: pm_transcribe::store::Model,
+    model: gs_transcribe::store::Model,
     file: PathBuf,
     /// The word-timing aligner's weights, when it is downloaded.
     aligner: Option<PathBuf>,
@@ -185,7 +185,7 @@ fn worker() -> &'static Mutex<mpsc::Sender<Ask>> {
     WORKER.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Ask>();
         std::thread::Builder::new()
-            .name("pm-transcription".into())
+            .name("gs-transcription".into())
             .spawn(move || {
                 let mut runtime: Option<&'static Runtime> = None;
                 let mut loaded: Option<(PathBuf, Model<'static>)> = None;
@@ -239,7 +239,7 @@ fn run(
     if runtime.is_none() {
         let dir = runtime_dir().ok_or_else(|| {
             Failure::Failed(
-                "Transcription can’t start: its runtime is missing. Reinstall Powermove.".into(),
+                "Transcription can’t start: its runtime is missing. Reinstall goStudio.".into(),
             )
         })?;
         let loaded = Runtime::load(&dir).map_err(|e| Failure::Failed(e.to_string()))?;
@@ -294,15 +294,15 @@ fn run(
 }
 /// The aligner, loaded once per process (about 380 MB) and kept; `None`
 /// when its file can't be read, so words keep the model's own times.
-fn aligner(file: &Path) -> Option<Arc<pm_transcribe::align::Aligner>> {
-    static LOADED: Mutex<Option<(PathBuf, Arc<pm_transcribe::align::Aligner>)>> = Mutex::new(None);
+fn aligner(file: &Path) -> Option<Arc<gs_transcribe::align::Aligner>> {
+    static LOADED: Mutex<Option<(PathBuf, Arc<gs_transcribe::align::Aligner>)>> = Mutex::new(None);
     let mut loaded = LOADED.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((path, aligner)) = loaded.as_ref()
         && path == file
     {
         return Some(aligner.clone());
     }
-    match pm_transcribe::align::Aligner::load(file) {
+    match gs_transcribe::align::Aligner::load(file) {
         Ok(a) => {
             let a = Arc::new(a);
             *loaded = Some((file.to_owned(), a.clone()));
@@ -320,14 +320,14 @@ struct Engine<'a, 'r> {
     cancel: Arc<AtomicBool>,
 }
 impl Recognizer for Engine<'_, '_> {
-    fn run(&mut self, samples: &[f32]) -> Result<RunResult, pm_transcribe::runtime::Error> {
+    fn run(&mut self, samples: &[f32]) -> Result<RunResult, gs_transcribe::runtime::Error> {
         self.model
             .run(samples, self.language.as_deref(), &self.cancel)
     }
 }
 /// A media file's best audio stream from `start` seconds, as 16 kHz mono.
 struct Decoded {
-    decoder: pm_media::audio::AudioDecoder,
+    decoder: gs_media::audio::AudioDecoder,
     resampler: pipeline::Resampler,
     rate: f64,
     /// Source seconds read so far, from the file's start.
@@ -341,7 +341,7 @@ impl Decoded {
         if !path.is_file() {
             return Err("The media file could not be found.".into());
         }
-        let mut decoder = pm_media::audio::AudioDecoder::open(path, None).map_err(|e| {
+        let mut decoder = gs_media::audio::AudioDecoder::open(path, None).map_err(|e| {
             if e.to_string().contains("no audio stream") {
                 NO_AUDIO.to_owned()
             } else {
@@ -398,7 +398,7 @@ impl Audio for Decoded {
 /// The model a request runs on, its folder, the language handed to it and
 /// the Spoken Language setting.
 pub struct Resolved {
-    pub model: pm_transcribe::store::Model,
+    pub model: gs_transcribe::store::Model,
     pub dir: PathBuf,
     pub language: Option<String>,
     setting: String,
@@ -440,10 +440,10 @@ pub fn cache_id_now(word_timestamps: bool) -> String {
 /// The tag aligned transcripts carry beside their model id.
 const ALIGNED: &str = "aligned";
 /// The cloud provider as a model: timed words in every language Scribe hears.
-fn cloud_model() -> pm_transcribe::store::Model {
-    pm_transcribe::store::Model {
+fn cloud_model() -> gs_transcribe::store::Model {
+    gs_transcribe::store::Model {
         id: "elevenlabs-scribe-v3".into(),
-        name: pm_transcribe::cloud::SCRIBE_NAME.into(),
+        name: gs_transcribe::cloud::SCRIBE_NAME.into(),
         description: "Cloud transcription with your ElevenLabs key.".into(),
         family: "cloud".into(),
         languages: "multi".into(),
@@ -462,11 +462,11 @@ fn cloud_model() -> pm_transcribe::store::Model {
 }
 /// The ElevenLabs key's Keychain item (this build's own, as provider keys are).
 fn cloud_key_service() -> String {
-    let id = crate::platform::bundle_id().unwrap_or_else(|| "com.powermove.native.dev".into());
+    let id = crate::platform::bundle_id().unwrap_or_else(|| "io.goml.gostudio.native.dev".into());
     format!("{id} ElevenLabs")
 }
 fn read_cloud_key() -> Option<String> {
-    use pm_agents::edge::Secrets as _;
+    use gs_agents::edge::Secrets as _;
     let bytes = crate::provider_keys::Keychain
         .read(&cloud_key_service(), "api-key")
         .ok()
@@ -475,11 +475,11 @@ fn read_cloud_key() -> Option<String> {
 }
 /// Tells Settings whether a key is saved (masked). Worker only.
 pub fn refresh_cloud_key() {
-    pm_builtins::speech::set_cloud_key(read_cloud_key().map(|k| pm_agents::keys::mask(&k)));
+    gs_builtins::speech::set_cloud_key(read_cloud_key().map(|k| gs_agents::keys::mask(&k)));
 }
 /// Saves the person's ElevenLabs key. Worker only.
 pub fn save_cloud_key(key: &str) -> Result<(), String> {
-    use pm_agents::edge::Secrets as _;
+    use gs_agents::edge::Secrets as _;
     let key = key.trim();
     if key.len() < 8 || key.contains(char::is_whitespace) {
         return Err("That doesn’t look like an ElevenLabs API key.".into());
@@ -490,7 +490,7 @@ pub fn save_cloud_key(key: &str) -> Result<(), String> {
 }
 /// Forgets the key; cloud transcription turns off with it. Worker only.
 pub fn remove_cloud_key() -> Result<(), String> {
-    use pm_agents::edge::Secrets as _;
+    use gs_agents::edge::Secrets as _;
     crate::provider_keys::Keychain.delete(&cloud_key_service(), "api-key")?;
     if let Some(store) = store() {
         store.set_cloud(false)?;
@@ -663,9 +663,9 @@ fn transcribe_in_cloud(
         return Err(Failure::Cancelled);
     }
     progress(0.05);
-    let scratch = std::env::temp_dir().join("pm-cloud-transcription");
-    let heard = pm_transcribe::cloud::scribe(
-        pm_transcribe::cloud::SCRIBE_ENDPOINT,
+    let scratch = std::env::temp_dir().join("gs-cloud-transcription");
+    let heard = gs_transcribe::cloud::scribe(
+        gs_transcribe::cloud::SCRIBE_ENDPOINT,
         key,
         &samples,
         language.as_deref(),
@@ -694,7 +694,7 @@ fn transcribe_in_cloud(
         })
         .collect();
     progress(1.);
-    let seconds = samples.len() as f64 / pm_transcribe::runtime::SAMPLE_RATE as f64;
+    let seconds = samples.len() as f64 / gs_transcribe::runtime::SAMPLE_RATE as f64;
     Ok(Transcript {
         model_id,
         language: heard.language.or(language),
@@ -707,8 +707,8 @@ fn transcribe_in_cloud(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_transcribe::store::catalog;
-    fn model(id: &str) -> pm_transcribe::store::Model {
+    use gs_transcribe::store::catalog;
+    fn model(id: &str) -> gs_transcribe::store::Model {
         catalog().into_iter().find(|m| m.id == id).unwrap()
     }
     /// An aligned transcript is named apart from the model's own, so turning

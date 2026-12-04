@@ -1,7 +1,7 @@
 //! Semantic inspection for v4/MCP hosts; IDs address the same model actions as
 //! local input. No MCP tool catalog or v1–3 service contract is replaced here.
 use crate::*;
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 pub const ELEMENT_IDS: &[&str] = &[
     "viewer.zoom",
     "viewer.zoom.in",

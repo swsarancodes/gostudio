@@ -321,7 +321,7 @@ fn writer() -> &'static Writer {
     WRITER.get_or_init(|| {
         let (jobs, inbox) = mpsc::channel();
         std::thread::Builder::new()
-            .name("pm-window-session".into())
+            .name("gs-window-session".into())
             .spawn(move || serve(inbox))
             .expect("window session writer");
         Writer {
@@ -495,7 +495,7 @@ mod writer_tests {
     /// One test: the writer and its error are the process's.
     #[test]
     fn writes_leave_the_caller_at_once_land_in_order_and_never_overwrite_a_bad_file() {
-        let dir = std::env::temp_dir().join(format!("pm-session-writer-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-session-writer-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("session.json");
         {
@@ -729,7 +729,7 @@ mod quit_front_tests {
     use super::*;
     #[test]
     fn the_window_in_front_when_a_quit_began_stays_the_front_one() {
-        let dir = std::env::temp_dir().join(format!("pm-session-front-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-session-front-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("session.json");
         let w = |id: u64| WindowState {

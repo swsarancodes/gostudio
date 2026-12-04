@@ -1,12 +1,12 @@
 //! Keyframe tracks (`prop.kf`) with the old app's semantics.
 //!
-//! Ports `PM.KF`, `setKeyOn`, `setKeysOn`, `PM.removeKey` and
-//! `PM.normalizeKeyframes` (`legacy/core/anim.ts`, `model.ts`),
+//! Ports `GS.KF`, `setKeyOn`, `setKeysOn`, `GS.removeKey` and
+//! `GS.normalizeKeyframes` (`legacy/core/anim.ts`, `model.ts`),
 //! `temporalKeys` (`legacy/core/temporal-bridge.ts`), and the edit half of
 //! `core/anim/temporal-ease.ts` (`adoptTemporalEase`, `normalizeKeyEase`,
 //! `easyEase`, `setInterpolation`, `setHold`, `applyUnitCurve`,
 //! `applyContinuity`, `setHandleFromPoint`). The evaluation half is
-//! `pm_eval::temporal`, which these functions reuse.
+//! `gs_eval::temporal`, which these functions reuse.
 //!
 //! Keys are plain `Value` objects so fields the core does not know (springs,
 //! extension data) survive every edit.
@@ -14,11 +14,11 @@
 // `!(x > y)` is deliberate: true for NaN, as in JavaScript.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
-use pm_eval::temporal::{
+use gs_eval::temporal::{
     self, AUTO_INFLUENCE, EASY_EASE_INFLUENCE, EPSILON, EaseKeyframe, Interp, LINEAR_INFLUENCE,
     Side, TemporalEase, clamp_influence, ease_from_unit_handle, make_ease,
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::values::{js_round, num, s, snap};
 
@@ -33,7 +33,7 @@ pub(crate) fn js_number(v: &Value) -> f64 {
         Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
         Value::Number(n) => *n,
-        Value::String(s) => pm_model::json::string_to_number(&s.to_string_lossy()),
+        Value::String(s) => gs_model::json::string_to_number(&s.to_string_lossy()),
         Value::Array(a) if a.is_empty() => 0.0,
         Value::Array(a) if a.len() == 1 => js_number(&a[0]),
         _ => f64::NAN,
@@ -44,10 +44,10 @@ fn pair(v: [f64; 2]) -> Value {
     Value::Array(vec![Value::Number(v[0]), Value::Number(v[1])])
 }
 
-/// `PM.KF(t, v, ease)`: a key with legacy unit handles (numeric tracks are
+/// `GS.KF(t, v, ease)`: a key with legacy unit handles (numeric tracks are
 /// converted to native ease by [`temporal_keys`]).
 pub(crate) fn legacy_key(t: f64, v: Value, ease: &str, id: String) -> Value {
-    let (eo, ei) = pm_eval::easing::handles(ease);
+    let (eo, ei) = gs_eval::easing::handles(ease);
     let mut m = Map::new();
     m.insert("t", Value::Number(t));
     m.insert("v", v);
@@ -355,7 +355,7 @@ pub(crate) fn apply_presets(keys: &mut [Value], edits: &[(String, String, Option
         if let Some(h) = hold {
             set_hold_flag(keys, index, *h);
         }
-        let (eo, ei) = pm_eval::easing::handles(ease);
+        let (eo, ei) = gs_eval::easing::handles(ease);
         if numeric(keys[index].get("v")) {
             apply_unit_curve(keys, index, [eo[0], eo[1], ei[0], ei[1]]);
         } else {
@@ -634,7 +634,7 @@ pub(crate) fn set_handle(
     done
 }
 
-/// `PM.removeKey(p, k)` for several ids: a channel losing its last key keeps
+/// `GS.removeKey(p, k)` for several ids: a channel losing its last key keeps
 /// that key's value.
 pub(crate) fn remove_keys(prop: &mut Value, ids: &std::collections::HashSet<&str>) -> bool {
     let before = keys_of(prop).len();
@@ -659,7 +659,7 @@ pub(crate) fn remove_keys(prop: &mut Value, ids: &std::collections::HashSet<&str
     true
 }
 
-/// `round(x, 3)` (`PM.round`).
+/// `round(x, 3)` (`GS.round`).
 pub(crate) fn round3(x: f64) -> f64 {
     js_round(x * 1000.0) / 1000.0
 }

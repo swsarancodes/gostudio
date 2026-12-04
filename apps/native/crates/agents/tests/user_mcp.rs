@@ -1,5 +1,5 @@
 mod support;
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Provider,
     launch::{Environment, Request},
 };
@@ -48,11 +48,11 @@ for line in sys.stdin:
         )
         .unwrap();
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o700)).unwrap();
-        fs::write(t.0.join(".claude.json"),json!({"mcpServers":{"fixture":{"command":"fixture-only-never-execute","env":{"MODE":"test"}},"powermove":{"command":"wrong"}}}).to_string()).unwrap();
-        fs::write(t.0.join("config.toml"),"[mcp_servers.fixture]\ncommand='fixture-only-never-execute'\nrequired=true\n[mcp_servers.powermove]\ncommand='wrong'\n").unwrap();
+        fs::write(t.0.join(".claude.json"),json!({"mcpServers":{"fixture":{"command":"fixture-only-never-execute","env":{"MODE":"test"}},"gostudio":{"command":"wrong"}}}).to_string()).unwrap();
+        fs::write(t.0.join("config.toml"),"[mcp_servers.fixture]\ncommand='fixture-only-never-execute'\nrequired=true\n[mcp_servers.gostudio]\ncommand='wrong'\n").unwrap();
         let env = Environment {
             profile: t.0.join("profile"),
-            executable: "/fixture/powermove".into(),
+            executable: "/fixture/gostudio".into(),
             vars: BTreeMap::from([
                 ("HOME".into(), t.0.display().to_string()),
                 ("CODEX_HOME".into(), t.0.display().to_string()),
@@ -65,7 +65,7 @@ for line in sys.stdin:
             composition_tools: vec!["get_project_state".into()],
             ..Default::default()
         };
-        let h = pm_agents::launch::launch(
+        let h = gs_agents::launch::launch(
             &env,
             Request {
                 run: "fixture-run".into(),
@@ -110,8 +110,8 @@ for line in sys.stdin:
                 );
             }
             assert_eq!(
-                config["mcpServers"]["powermove"]["command"],
-                "/fixture/powermove"
+                config["mcpServers"]["gostudio"]["command"],
+                "/fixture/gostudio"
             );
             if access != Access::Computer {
                 assert_eq!(
@@ -127,8 +127,8 @@ for line in sys.stdin:
                 servers["fixture"]["command"],
                 "fixture-only-never-execute"
             );
-            assert_eq!(servers["powermove"]["required"], true);
-            assert_eq!(servers["powermove"]["command"], "/fixture/powermove");
+            assert_eq!(servers["gostudio"]["required"], true);
+            assert_eq!(servers["gostudio"]["command"], "/fixture/gostudio");
         }
         drop(h);
     }

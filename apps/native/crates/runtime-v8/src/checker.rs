@@ -1,6 +1,6 @@
 //! The agent-script type checker: TypeScript 5.9.3's own checker (vendored
 //! unmodified in `checker/`) in a V8 isolate on its own thread. A script that
-//! does not type-check against its run's `pm` declarations never runs.
+//! does not type-check against its run's `gs` declarations never runs.
 //!
 //! The isolate stays warm between checks: the es2022 lib and the declarations
 //! are parsed once and reused while their text is unchanged, so a check costs
@@ -81,7 +81,7 @@ fn send(job: Job) -> Result<(), String> {
     };
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
-        .name("pm-script-checker".into())
+        .name("gs-script-checker".into())
         .stack_size(STACK)
         .spawn(move || run(rx))
         .map_err(|e| format!("The type checker could not start: {e}"))?;
@@ -491,7 +491,7 @@ type LayerId = Brand<"layer">;
 type CompositionId = Brand<"composition">;
 type EffectId = "colorCurves" | "colorWheels" | "applyColorLut" | "blur";
 interface EffectParams { colorCurves: { amount?: number; mode?: 0 | 1 | 2 }; colorWheels: { lift?: number }; applyColorLut: { intensity?: number }; blur: { amount?: number } }
-declare const pm: {
+declare const gs: {
   effects: { add<E extends EffectId>(layer: LayerId, effect: E, params?: EffectParams[E]): Promise<{ id: string }> };
   layers: { first(): Promise<LayerId> };
   compositions: { open(): Promise<CompositionId> };
@@ -506,7 +506,7 @@ declare const pm: {
         let started = std::time::Instant::now();
         let clean = type_check(
             DECLS,
-            &wrap("const l = await pm.layers.first();\nawait pm.effects.add(l, \"colorCurves\", { amount: 2, mode: 1 });"),
+            &wrap("const l = await gs.layers.first();\nawait gs.effects.add(l, \"colorCurves\", { amount: 2, mode: 1 });"),
         )
         .unwrap();
         let cold = started.elapsed();
@@ -514,7 +514,7 @@ declare const pm: {
         let started = std::time::Instant::now();
         let found = type_check(
             DECLS,
-            &wrap("const l = await pm.layers.first();\nawait pm.effects.add(l, \"curves\");"),
+            &wrap("const l = await gs.layers.first();\nawait gs.effects.add(l, \"curves\");"),
         )
         .unwrap();
         let warm = started.elapsed();
@@ -534,7 +534,7 @@ declare const pm: {
         // A composition id where a layer id goes.
         let kind = type_check(
             DECLS,
-            &wrap("const c = await pm.compositions.open();\nawait pm.effects.add(c, \"blur\");"),
+            &wrap("const c = await gs.compositions.open();\nawait gs.effects.add(c, \"blur\");"),
         )
         .unwrap();
         assert!(
@@ -546,7 +546,7 @@ declare const pm: {
         // A wrong parameter type, an out-of-enum value and an unknown key.
         let params = type_check(
             DECLS,
-            &wrap("const l = await pm.layers.first();\nawait pm.effects.add(l, \"colorCurves\", { amount: \"2\" });\nawait pm.effects.add(l, \"colorCurves\", { mode: 7 });\nawait pm.effects.add(l, \"colorCurves\", { amout: 1 });"),
+            &wrap("const l = await gs.layers.first();\nawait gs.effects.add(l, \"colorCurves\", { amount: \"2\" });\nawait gs.effects.add(l, \"colorCurves\", { mode: 7 });\nawait gs.effects.add(l, \"colorCurves\", { amout: 1 });"),
         )
         .unwrap();
         assert_eq!(params.len(), 3, "{params:?}");
@@ -613,7 +613,7 @@ const a: D3<string> = null as unknown as D3<number>;
         let after = Instant::now();
         let ok = type_check_with(
             DECLS,
-            &wrap("const l = await pm.layers.first(); return l;"),
+            &wrap("const l = await gs.layers.first(); return l;"),
             Duration::from_secs(10),
             None,
         )

@@ -6,31 +6,31 @@ Run on the owner's Mac, never in CI with real data. Sources are read-only.
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 cd apps/native
-flock /tmp/pm-build.lock cargo build --locked -p pm-native-app --example pm-corpus
+flock /tmp/gs-build.lock cargo build --locked -p gs-native-app --example gs-corpus
 cd ../..
 cd engine
-flock /tmp/pm-build.lock cargo build --locked -p pm-glsl --bin pm-glsl-compiler
+flock /tmp/gs-build.lock cargo build --locked -p gs-glsl --bin gs-glsl-compiler
 cd ..
 python3 tools/corpus/run.py
 ```
 
 Requires macOS/APFS for database metadata, `rg`, FFmpeg and at least **8 GiB of APFS container free space throughout each batch**.
 Run Cargo from `apps/native` to select the pinned toolchain. All builds/tests must
-also hold `/tmp/pm-build.lock`. Do not delete another lane's build artifacts.
+also hold `/tmp/gs-build.lock`. Do not delete another lane's build artifacts.
 
-The private `/tmp/pm-corpus` root is exclusively created with mode 0700. A single
+The private `/tmp/gs-corpus` root is exclusively created with mode 0700. A single
 driver lock prevents overlapping runs. Only library and database **metadata** is
 retained between batches; the entire media library is never copied. The kernel
-reader inventories indexed, trash, orphan and autosave slots. Associated `.pmv`
+reader inventories indexed, trash, orphan and autosave slots. Associated `.gsv`
 files and files under Documents/Desktop/Downloads/Movies are separate entries;
 repeat `--projects DIRECTORY` to replace those search roots. Searches time out
 after 30 seconds; Spotlight supplies indexed candidates as a fallback. The
 timeout remains visible because an index cannot certify unindexed files.
-`--extra-files PRIVATE_JSON` accepts an additional private list of source PMVs.
+`--extra-files PRIVATE_JSON` accepts an additional private list of source GSVs.
 
-Chromium LevelDB is copied through `pm-native-migrate`, without opening a database
+Chromium LevelDB is copied through `gs-native-migrate`, without opening a database
 engine or recovering the original. `BlobCopy::Deferred` captures the blob file
 identities but no ordinary media payloads. External wrapped database values are
 materialized only when required to decode metadata. `Snapshot::copy_blob` copies
@@ -66,12 +66,12 @@ Library file associations are detached unless remapped to a copied file. No
 original project is opened through a writable session. There is no Keychain,
 Electron, extension execution, media GC, source cleanup or production-profile
 write. No GUI app is launched. Any added on-screen run must first check
-`/tmp/pm-shots/is_locked.sh` and exclusively create `/tmp/pm-shots/gui.lock`;
+`/tmp/gs-shots/is_locked.sh` and exclusively create `/tmp/gs-shots/gui.lock`;
 remove only the lock it owns and quit any launched app.
 
 For every eligible project the worker attempts:
 
-1. Kernel open with persisted history and PMV media.
+1. Kernel open with persisted history and GSV media.
 2. Windowless Metal samples at start, midpoint and 90% duration. Missing original
    media cannot silently count as a render pass.
 3. Transport playback that advances, followed by eight deterministic seeks,
@@ -80,7 +80,7 @@ For every eligible project the worker attempts:
 4. Offline stereo audio mixes at the sampled positions, checking graph/decoder
    errors and finite samples without opening a speaker device.
 5. A composition-name edit through the **actual app MCP adapter**, commit, kernel
-   session SaveAs to a temporary PMV and document equality after reopen.
+   session SaveAs to a temporary GSV and document equality after reopen.
 6. Service-child H.264 MP4 and ProRes MOV exports of a 0.1-second range, with audio
    enabled, followed by complete FFmpeg decoding with errors fatal.
 
@@ -92,7 +92,7 @@ defect. Whole-worker timeouts kill the process group
 and export descendants. Oversized inputs remain explicit coverage blockers rather
 than bypassing the batch limit. Results use pass/fail/blocked separately.
 
-A `/tmp/pm-shots/PAUSE_LOCAL` marker prevents admission, stops an active
+A `/tmp/gs-shots/PAUSE_LOCAL` marker prevents admission, stops an active
 headless child and preserves the private root/batch. After the marker is gone,
 `--resume-snapshot --resume-results` restarts only the unfinished batch from the
 retained metadata snapshot. Use `nice -n 20` and four Cargo jobs while the owner
@@ -104,7 +104,7 @@ Disk stops retain completed stage checkpoints and mark unfinished work blocked;
 resuming recorded results continues to other entries. Use `--only-ids` for a
 later resource-blocked recheck. Pause stops preserve the unfinished batch itself.
 `--retain-for-debug` temporarily retains metadata and private error logs, **never
-completed batch media**; remove `/tmp/pm-corpus` when done. An existing root is
+completed batch media**; remove `/tmp/gs-corpus` when done. An existing root is
 refused unless `--resume-snapshot` explicitly selects this user's owned snapshot
 of the same profile. Deferred sources that changed since capture remain refused.
 `--resume-results` skips recorded entries; `--only-ids` selects anonymous IDs for
@@ -122,7 +122,7 @@ repeated parsing of large project documents during a resource-limited resume.
 The discovered file list and its search limitations are retained for the same
 search roots; a resume does not erase earlier discovery timeouts.
 
-`/tmp/pm-corpus-summary.json` contains only anonymized hash prefixes, counts,
+`/tmp/gs-corpus-summary.json` contains only anonymized hash prefixes, counts,
 byte sizes and fixed status/failure labels. Private manifests, exceptions and
 media never belong in Git. Public evidence is `docs/native/corpus-p1.md`.
 Identical content in separate library/file entries is intentionally counted twice.
@@ -144,7 +144,7 @@ python3 tools/corpus/synthetic.py --effect glow
 python3 tools/corpus/synthetic.py --effect shadow
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/corpus -p test_runner.py
 # From apps/native, with engine/env.sh sourced and the shared target set:
-flock /tmp/pm-build.lock cargo test --locked -p pm-native-migrate -p pm-first-launch -p pm-kernel
+flock /tmp/gs-build.lock cargo test --locked -p gs-native-migrate -p gs-first-launch -p gs-kernel
 ```
 
 
@@ -157,13 +157,13 @@ with `--retain-for-debug`. Rotation qualification remains a separate explicit
 `synthetic.py --rotated` check; the production guard is intentionally unchanged.
 
 Portable checks live in the standalone workspace `tools/corpus/checks` (own
-lockfile). Build `pm-glsl-compiler` with `--locked` from `engine`, export its
-absolute path as `POWERMOVE_GLSL_COMPILER`, then run:
+lockfile). Build `gs-glsl-compiler` with `--locked` from `engine`, export its
+absolute path as `GOSTUDIO_GLSL_COMPILER`, then run:
 
 ```sh
 cargo +1.96.1 test --locked --manifest-path tools/corpus/checks/Cargo.toml
 cargo +1.96.1 build --locked --manifest-path tools/corpus/checks/Cargo.toml
-export PM_CORPUS_CHECKS="$CARGO_TARGET_DIR/debug/pm-corpus-checks"
+export GS_CORPUS_CHECKS="$CARGO_TARGET_DIR/debug/gs-corpus-checks"
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/corpus -p test_runner.py
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/corpus -p test_real_tools.py
 ```

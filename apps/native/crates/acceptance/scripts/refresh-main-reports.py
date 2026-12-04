@@ -21,7 +21,7 @@ def csv_text(fields, rows):
 
 
 def render(report):
-    if report.get("format") != "powermove.acceptance.main" or report.get("reference") != REFERENCE:
+    if report.get("format") != "gostudio.acceptance.main" or report.get("reference") != REFERENCE:
         raise ValueError("expected the pinned main reference")
     if report.get("scope") != "full-inventory" or report.get("compatibility") is None:
         raise ValueError("full main and compatibility inventories required")

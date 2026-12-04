@@ -1,15 +1,15 @@
 //! Layer groups.
 //!
-//! Ports `PM.groupLayers`, `PM.ungroupLayers`, `PM.moveToGroup` and
-//! `PM.normalizeGroupStack` of `legacy/core/layer-groups.ts`, with the
-//! geometry from the engine's `pm-edit` kernels (`groups::group_placement`,
+//! Ports `GS.groupLayers`, `GS.ungroupLayers`, `GS.moveToGroup` and
+//! `GS.normalizeGroupStack` of `legacy/core/layer-groups.ts`, with the
+//! geometry from the engine's `gs-edit` kernels (`groups::group_placement`,
 //! `groups::move_to_group`, `groups::ungroup`), and the group lock policy of
 //! `policyCommand`.
 
 use std::collections::HashSet;
 
-use pm_eval::bounds::NoHost;
-use pm_model::{Map, Value};
+use gs_eval::bounds::NoHost;
+use gs_model::{Map, Value};
 
 use super::{Cx, layers, values};
 use crate::error::CommandError;
@@ -89,7 +89,7 @@ fn index_of(layers: &[Value], id: &str) -> Option<usize> {
         .position(|l| values::text(l, "id") == Some(id))
 }
 
-/// `PM.groupLayers(ids, name)`.
+/// `GS.groupLayers(ids, name)`.
 pub(super) fn group(
     cx: &mut Cx<'_>,
     ids: &[String],
@@ -170,8 +170,8 @@ pub(super) fn group(
         {
             has_transformable = true;
             let is_3d = matches!(
-                node.get("threeD").map(pm_model::Node::kind),
-                Some(pm_model::NodeKind::Bool(true))
+                node.get("threeD").map(gs_model::Node::kind),
+                Some(gs_model::NodeKind::Bool(true))
             );
             if !is_3d {
                 all_three_d = false;
@@ -247,7 +247,7 @@ pub(super) fn group(
         let time = values::finite(time, "time")?;
         let mut measure = cx.measure(false)?;
         cx.kernel(comp.as_deref(), |edit| {
-            pm_edit::groups::group_placement(edit, index, time, &mut *measure, &mut NoHost)
+            gs_edit::groups::group_placement(edit, index, time, &mut *measure, &mut NoHost)
                 .map(|_| ())
         })?;
         cx.check_fonts()?;
@@ -255,7 +255,7 @@ pub(super) fn group(
     Ok(())
 }
 
-/// `PM.ungroupLayers(ids)`: the checks here, the rebasing and baking in the
+/// `GS.ungroupLayers(ids)`: the checks here, the rebasing and baking in the
 /// engine's `groups::ungroup` kernel.
 fn ungroup(cx: &mut Cx<'_>, ids: &[String], time: f64) -> Result<(), CommandError> {
     let comp = check_targets(cx, ids)?;
@@ -268,7 +268,7 @@ fn ungroup(cx: &mut Cx<'_>, ids: &[String], time: f64) -> Result<(), CommandErro
         .map(|head| match values::text(&head, "id") {
             Some(id) if wanted.contains(id) && values::text(&head, "type") == Some("group") => cx
                 .find(id)
-                .and_then(|loc| cx.layer_node(&loc).map(pm_model::Node::to_value))
+                .and_then(|loc| cx.layer_node(&loc).map(gs_model::Node::to_value))
                 .unwrap_or(head),
             _ => head,
         })
@@ -316,7 +316,7 @@ fn ungroup(cx: &mut Cx<'_>, ids: &[String], time: f64) -> Result<(), CommandErro
     }
     let time = values::finite(time, "time")?;
     cx.kernel(comp.as_deref(), |edit| {
-        pm_edit::groups::ungroup(edit, &groups, time).map(|_| ())
+        gs_edit::groups::ungroup(edit, &groups, time).map(|_| ())
     })?;
     // The kernel moves the members; the group itself goes (or becomes a null
     // when outside layers use it as a transform parent).
@@ -391,7 +391,7 @@ fn constant(prop: Option<&Value>, value: &Value) -> bool {
     }
 }
 
-/// `PM.moveToGroup(ids, target)`.
+/// `GS.moveToGroup(ids, target)`.
 fn move_to_group(
     cx: &mut Cx<'_>,
     ids: &[String],

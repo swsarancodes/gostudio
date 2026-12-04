@@ -3,7 +3,7 @@ use crate::{
     library::{LibraryError, LibraryStore, NATIVE_KEYS, STATIC_KEYS},
     tx::Writer,
 };
-use pm_model::json::{Value, parse};
+use gs_model::json::{Value, parse};
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,7 +124,7 @@ fn builtin_registries() -> Arc<BTreeMap<String, Vec<Registration>>> {
         std::sync::OnceLock::new();
     SEED.get_or_init(|| {
         let register =
-            |registry: &str, kind: &str, definition: &pm_fx_defs::Definition| StateOp::Register {
+            |registry: &str, kind: &str, definition: &gs_fx_defs::Definition| StateOp::Register {
                 registry: registry.into(),
                 entry: Registration {
                     project: None,
@@ -135,12 +135,12 @@ fn builtin_registries() -> Arc<BTreeMap<String, Vec<Registration>>> {
                         .expect("JSON definition"),
                 },
             };
-        let ops = pm_fx_defs::catalog::main_effects()
+        let ops = gs_fx_defs::catalog::main_effects()
             .effects
             .iter()
             .map(|d| register("effects", "effect", d))
             .chain(
-                pm_fx_defs::builtins()
+                gs_fx_defs::builtins()
                     .transitions
                     .iter()
                     .map(|d| register("transitions", "transition", d)),
@@ -601,7 +601,7 @@ pub enum StateOp {
         owner: Writer,
     },
     Extension(ExtensionEntry),
-    /// Forgets an extension whose folder is gone (deleted outside Powermove):
+    /// Forgets an extension whose folder is gone (deleted outside goStudio):
     /// its entry and on/off preference go; its saved values stay.
     RemoveExtension {
         id: String,
@@ -638,7 +638,7 @@ impl StateSnapshot {
     /// Serialize a rollback record when Agent storage migrates from the library
     /// and there is no legacy snapshot to preserve.
     pub(crate) fn legacy_rollback_snapshot(&self) -> Value {
-        use pm_model::json::Map;
+        use gs_model::json::Map;
         let settings = self.settings.iter()
             .map(|(key, value)| (key.clone().into(), value.clone()))
             .collect();
@@ -703,7 +703,7 @@ fn extension_key(id: &str) -> String {
 }
 
 fn extension_value(entry: &ExtensionEntry) -> Value {
-    use pm_model::json::Map;
+    use gs_model::json::Map;
     let mut record = Map::new();
     record.insert("id", Value::from(entry.id.clone()));
     record.insert("installed", Value::Bool(entry.installed));

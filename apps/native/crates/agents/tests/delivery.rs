@@ -1,4 +1,4 @@
-use pm_agents::{
+use gs_agents::{
     Effects, Event, RunResult,
     delivery::{Delivery, Queue, Surface},
 };

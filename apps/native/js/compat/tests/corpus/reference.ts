@@ -25,7 +25,7 @@ const families: Record<string, string> = {
   ease: "makeEase",
   space3d: "makeSpace3D",
 };
-export async function sourceFacades(PM: Data): Promise<Data> {
+export async function sourceFacades(GS: Data): Promise<Data> {
   const source = await tagSource("kernel/install.ts"),
     tree = ts.createSourceFile(
       "install.ts",
@@ -56,14 +56,14 @@ export async function sourceFacades(PM: Data): Promise<Data> {
   )(space);
   const helpers = Object.keys(space);
   return new Function(
-    "PM",
+    "GS",
     ...helpers,
     `const EMPTY_AFFINE=[1,0,0,1,0,0], EMPTY_MAT3=[1,0,0,0,1,0,0,0,1], EMPTY_MAT4=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];\n${code}\nreturn { ${Object.entries(
       families,
     )
-      .map(([key, fn]) => `${key}: ${fn}(PM)`)
+      .map(([key, fn]) => `${key}: ${fn}(GS)`)
       .join(",")} };`,
-  )(PM, ...helpers.map((name) => space[name]));
+  )(GS, ...helpers.map((name) => space[name]));
 }
 export async function contract(): Promise<
   Record<string, { member: string; optional: boolean }[]>
@@ -75,7 +75,7 @@ export async function contract(): Promise<
       .filter(ts.isInterfaceDeclaration)
       .map((node) => [node.name.text, node]),
   );
-  const api = interfaces.get("PowermoveAPI")!;
+  const api = interfaces.get("GoStudioAPI")!;
   const result: Record<string, { member: string; optional: boolean }[]> = {};
   for (const node of api.members) {
     if (

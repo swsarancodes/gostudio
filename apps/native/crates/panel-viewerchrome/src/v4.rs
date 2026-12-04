@@ -2,7 +2,7 @@
 //! The application routes project channel `viewer.chrome` and command
 //! `viewer.chrome.drive` here. These routes still need application registration.
 use crate::*;
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 pub const CHANNEL: &str = "viewer.chrome";
 pub const COMMAND: &str = "viewer.chrome.drive";
@@ -78,11 +78,11 @@ impl Session {
         let shown = model.chrome.navigation.shown(viewport)?;
         let lost = model.chrome.navigation.out_of_view(viewport, false)?;
         let root = model.snapshot.root().ok_or(Error::Closed)?;
-        let comp = pm_kernel::model::comp_node(root, model.composition.as_deref())
+        let comp = gs_kernel::model::comp_node(root, model.composition.as_deref())
             .ok_or(Error::Invalid("composition"))?;
         let title = match comp.get("name").map(Node::kind) {
             Some(NodeKind::String(name)) => name.clone(),
-            None => pm_model::JsString::from(""),
+            None => gs_model::JsString::from(""),
             _ => return Err(Error::Invalid("composition name")),
         };
         let layers = match comp.get("layers").map(Node::kind) {
@@ -99,8 +99,8 @@ impl Session {
                 layer.get("threeD").map(Node::kind),
                 Some(NodeKind::Bool(true))
             );
-            studio |= plane || definition.is_some_and(|id| id.starts_with("powermove.3d."));
-            studio_3d |= definition == Some("powermove.3d.object")
+            studio |= plane || definition.is_some_and(|id| id.starts_with("gostudio.3d."));
+            studio_3d |= definition == Some("gostudio.3d.object")
                 || (plane
                     && matches!(
                         layer.get("type").and_then(node_text),
@@ -134,7 +134,7 @@ impl Session {
         if let Some(NodeKind::Object(comps)) = root.get("comps").map(Node::kind) {
             let mut parents: std::collections::HashMap<String, Vec<Value>> = Default::default();
             for (id, comp) in comps.iter() {
-                for layer in pm_kernel::model::layers_of(comp) {
+                for layer in gs_kernel::model::layers_of(comp) {
                     if layer.get("type").and_then(node_text) != Some("precomp") {
                         continue;
                     }
@@ -179,7 +179,7 @@ impl Session {
             .and_then(Value::as_str)
             .filter(|s| !s.is_empty());
         if let Some(mut cur) = focused_group {
-            let layers = pm_kernel::model::list_layers(root, model.composition.as_deref());
+            let layers = gs_kernel::model::list_layers(root, model.composition.as_deref());
             let mut chain = Vec::new();
             let mut seen = std::collections::HashSet::new();
             while seen.insert(cur.to_owned()) {
@@ -308,7 +308,7 @@ impl Session {
 mod collapse_tests {
     #[test]
     fn the_collapse_width_is_the_token() {
-        let t = pm_design::Tokens::new(Default::default(), Default::default());
+        let t = gs_design::Tokens::new(Default::default(), Default::default());
         assert_eq!(
             super::VIEWER_3D_COLLAPSE,
             t.metrics.viewer_3d_collapse as f64

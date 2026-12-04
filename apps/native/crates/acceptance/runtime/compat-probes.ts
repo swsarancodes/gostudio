@@ -7,7 +7,7 @@ import * as compat from "../../../js/compat/src";
 import { RemoteDOM } from "../../../js/remote-dom/src/shim";
 import type { RecorderHost, SurfaceVersion } from "../../../js/compat/src/canvas";
 const assert = (condition: unknown, message: string) => { if (!condition) throw Error(message); };
-Object.assign(globalThis, { PowermoveCompat: { ...compat, RemoteDOM } });
+Object.assign(globalThis, { GoStudioCompat: { ...compat, RemoteDOM } });
 let remoteEvidence: unknown;
 let remoteReceive: ((message: any) => void) | undefined;
 export function run(id: string): boolean | Promise<boolean> {
@@ -71,7 +71,7 @@ export function run(id: string): boolean | Promise<boolean> {
         assert(calls.at(-1) === "after-error" && errors.length === 1 && (errors[0] as any).error === error, "event failure attribution preserves following subscribers"); errors.length = 0;
         outer.dispose(); first.dispose(); calls.length = 0;
         second.api.events.emit("outer", payload); assert(calls.join(":") === "second", "other owner remains");
-        second.dispose(); calls.length = 0; realm.PM.bus.emit("outer", payload); assert(calls.length === 0, "owner cleanup");
+        second.dispose(); calls.length = 0; realm.GS.bus.emit("outer", payload); assert(calls.length === 0, "owner cleanup");
       }
       first.dispose(); second.dispose(); realm.dispose();
       assert(errors.length === 0, "no swallowed callback errors");
@@ -134,6 +134,6 @@ export function run(id: string): boolean | Promise<boolean> {
   }
   throw Error("unknown compat probe");
 }
-Object.assign(globalThis, { PowermoveAcceptance: { run, evidence: () => remoteEvidence,
+Object.assign(globalThis, { GoStudioAcceptance: { run, evidence: () => remoteEvidence,
   receive(message: unknown) { const callback = remoteReceive; remoteReceive = undefined;
     if (!callback) throw Error("No pending native router event"); callback(message); return remoteEvidence; } } });

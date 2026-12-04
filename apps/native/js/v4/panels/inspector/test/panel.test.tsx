@@ -118,7 +118,7 @@ for (const name of cases)
       if (name === "drop")
         await p.drive("inspector:content", "dragover", {
           drag: {
-            types: ["application/x-powermove-effect"],
+            types: ["application/x-gostudio-effect"],
             data: { type: "blur" },
             effect: "copy",
           },
@@ -454,7 +454,7 @@ test("header/menu anchors, alignment roving focus and exact effect destination",
     await p.drive("align:hcenter", "keydown", { key: "Enter" });
     await p.drive("inspector:content", "drop", {
       drag: {
-        types: ["application/x-powermove-effect"],
+        types: ["application/x-gostudio-effect"],
         data: { type: "blur" },
         effect: "copy",
       },

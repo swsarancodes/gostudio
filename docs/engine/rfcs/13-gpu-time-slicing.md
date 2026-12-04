@@ -1,6 +1,6 @@
 # RFC 13: GPU time slicing and deadline signals
 
-Status: draft, version 0. Module: `pm_protocol::slicing`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::slicing`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: Engine and platform (priority and
 slicing, section 27). Producers: the interactive engine (signals), host
 services in main (relay and policy). Consumer: the job engine.
@@ -35,8 +35,8 @@ buffers bounded at 2 ms and predicted to a 1 ms target, one in flight, a
 1 ms alignment guard, a 100 ms yield after a miss, Blender paused during
 playback.
 
-Implementation: `pm_protocol::slicing` (types and governor), and in
-`pm-engine` the cost model and slice planner (`pm_engine::slicing`: per-pass
+Implementation: `gs_protocol::slicing` (types and governor), and in
+`gs-engine` the cost model and slice planner (`gs_engine::slicing`: per-pass
 per-unit costs calibrated from GPU timestamps, corrected from the 90th
 percentile of measured over predicted time, packing work units into command
 buffers under the target and the alignment deadline, refusing any unit
@@ -123,7 +123,7 @@ playback, and sends `playbackStopped` itself when the interactive engine
 dies (`apps/desktop/src/main/engine/native-engine.ts`). The interactive
 engine sends `frameDone` on the direct port (`Engine::signal_deadline`);
 the job engine feeds every signal to `JobSlicer`. Job infrastructure starts
-at utility QoS (`pm-node`); user-started export workers and the shared
+at utility QoS (`gs-node`); user-started export workers and the shared
 JavaScript transport during their active work change class under
 invariant 10. Notes: `docs/engine/host-processes.md`.
 

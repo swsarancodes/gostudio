@@ -1,13 +1,13 @@
 //! Evaluated Studio World and fog transport. No authored state or UI work.
 use super::*;
-use pm_studio3d_engine::environment::{AdaptiveSampling, Atmosphere, Sky, Volume, VolumeShape};
+use gs_studio3d_engine::environment::{AdaptiveSampling, Atmosphere, Sky, Volume, VolumeShape};
 
 pub(super) fn apply(
-    r: &pm_scene3d::service::ResolvedScene,
+    r: &gs_scene3d::service::ResolvedScene,
     scene: &mut Scene,
     composition: &str,
-    failures: &mut Vec<pm_render::LayerFailure>,
-    image: &dyn Fn(&Value) -> Result<pm_studio3d_engine::environment::EnvironmentMap, String>,
+    failures: &mut Vec<gs_render::LayerFailure>,
+    image: &dyn Fn(&Value) -> Result<gs_studio3d_engine::environment::EnvironmentMap, String>,
 ) -> Result<(), String> {
     let objects = r.scene["objects"]
         .as_array()
@@ -87,7 +87,7 @@ pub(super) fn apply(
                 .or(light)
                 .and_then(|o| o["id"].as_str())
                 .ok_or("Invalid Studio World owner")?;
-            failures.push(pm_render::LayerFailure {
+            failures.push(gs_render::LayerFailure {
                 composition: composition.into(),
                 layer: owner.into(),
                 message,
@@ -143,14 +143,14 @@ pub(super) fn apply(
             if scene.world.volumes.len() >= 32 {
                 return Err("Studio supports at most 32 fog volumes".into());
             }
-            let mut probe = pm_studio3d_engine::environment::World::default();
+            let mut probe = gs_studio3d_engine::environment::World::default();
             probe.volumes.push(volume.clone());
             probe.validate()?;
             scene.world.volumes.push(volume);
             Ok(())
         })();
         if let Err(message) = result {
-            failures.push(pm_render::LayerFailure {
+            failures.push(gs_render::LayerFailure {
                 composition: composition.into(),
                 layer: id.into(),
                 message,

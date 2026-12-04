@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Powermove Native · editor mockup v3</title>
+<title>goStudio Native · editor mockup v3</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--
   Self-contained reference for docs/native/design/language.md. Colours and
-  metrics are pm-design tokens (docs/native/design/tokens.md). Three states,
+  metrics are gs-design tokens (docs/native/design/tokens.md). Three states,
   each in dark and light:
     A  Editor: Project, viewer, timeline, Properties with a colour popover
     B  Agent: Effect Controls on the left, agent panel docked right
@@ -13,11 +13,11 @@
 -->
 <style>
 .dark{--win:#111111;--panel:#1A1A1A;--panel2:#161616;--viewer:#0E0E0E;--field:#262626;--float:#2C2C2C;--hover:#232323;--sep:#303030;
-  --t1:#F2F2F2;--t2:#B4B4B4;--t3:#949494;--acc:#FF6019;--acctx:#FF8A55;--wash:#3C241A;--onacc:#fff;--self:#3A3A3A;--ok:#3FCF8E;--warn:#F59E0B;--bad:#F36357;
+  --t1:#F2F2F2;--t2:#B4B4B4;--t3:#949494;--acc:#e47600;--acctx:#FF8A55;--wash:#3C241A;--onacc:#fff;--self:#3A3A3A;--ok:#3FCF8E;--warn:#F59E0B;--bad:#F36357;
   --lb-blue:#3B4250;--lb-violet:#4A3B6B;--lb-orange:#7A3A1F;--lb-green:#24503A;--lb-teal:#1F4B52;--lb-gray:#3A3A3A;
   --glass:rgba(58,58,62,.52);--glass-rim:rgba(255,255,255,.12);--glass-hi:rgba(255,255,255,.14);--shadow:0 18px 48px rgba(0,0,0,.6);--frame:rgba(255,255,255,.09);color-scheme:dark}
 .light{--win:#EEEEF1;--panel:#FDFDFE;--panel2:#F5F5F7;--viewer:#E6E6EA;--field:#F3F3F6;--float:#FFFFFF;--hover:#EBEBEF;--sep:#D4D4D8;
-  --t1:#1B1D23;--t2:#52545A;--t3:#62646A;--acc:#F0580A;--acctx:#B93800;--wash:#FBE9E1;--onacc:#fff;--self:#D5D5DA;--ok:#117A52;--warn:#A15C00;--bad:#C22A1F;
+  --t1:#1B1D23;--t2:#52545A;--t3:#62646A;--acc:#DA6D00;--acctx:#B93800;--wash:#FBE9E1;--onacc:#fff;--self:#D5D5DA;--ok:#117A52;--warn:#A15C00;--bad:#C22A1F;
   --lb-blue:#C9D4E8;--lb-violet:#D8CFF0;--lb-orange:#F7CFB6;--lb-green:#C5E3D1;--lb-teal:#C2E2E3;--lb-gray:#DCDCE0;
   --glass:rgba(255,255,255,.62);--glass-rim:rgba(20,22,28,.08);--glass-hi:rgba(20,22,28,.07);--shadow:0 18px 48px rgba(20,22,28,.22);--frame:rgba(20,22,28,.12);color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -123,8 +123,8 @@ code{font:12px "SF Mono",ui-monospace,Menlo,monospace;background:var(--field);bo
 .legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px;max-width:1200px;color:#bbb;font-size:12px;line-height:1.45;margin-top:10px}
 .legend b{color:#eee;font-weight:600}
 </style></head><body>
-<h1>Powermove Native — editor mockup v3</h1>
-<p class="lede">Refines the owner-approved v2 to <a style="color:#ff8a55" href="language.md">language.md</a>: system toolbar with a glass tool capsule, untinted sidebar toggles and one orange Export; solid neutral panels; a viewer bar with pop-ups instead of chips over the image; inspector rows on one shared value column with tabular numbers and muted units; timeline with neutral timecode, label-colour clips, a ring (not an orange fill) for selection and a render bar; a colour popover, the agent panel and a Composition Settings sheet. Every colour is a pm-design token.</p>
+<h1>goStudio Native — editor mockup v3</h1>
+<p class="lede">Refines the owner-approved v2 to <a style="color:#ff8a55" href="language.md">language.md</a>: system toolbar with a glass tool capsule, untinted sidebar toggles and one orange Export; solid neutral panels; a viewer bar with pop-ups instead of chips over the image; inspector rows on one shared value column with tabular numbers and muted units; timeline with neutral timecode, label-colour clips, a ring (not an orange fill) for selection and a render bar; a colour popover, the agent panel and a Composition Settings sheet. Every colour is a gs-design token.</p>
 <div id="out"></div>
 <div class="legend">
   <div><b>Materials.</b> Glass only on the toolbar, popover frame and sheet frame. Everything with dense content is solid; popover and sheet content sit on solid floating/panel material.</div>
@@ -187,7 +187,7 @@ function project(){
   return `<div class="ph"><div class="seg"><span class="on">Project</span><span>Effect Controls</span></div><div class="r"><span class="ib">${ic('search','s13')}</span><span class="ib">${ic('plus','s13')}</span></div></div>
   <div class="grid">
    ${th('radial-gradient(60% 80% at 40% 50%,#9c4a22,#3c1a0e 70%,#1d0d07)','Atmosphere_loop.mov','1920×1080 · 48 MB','0:12',true)}
-   ${th('#ecebe8','powermove-mark.svg','SVG · 141×116','',false,'<svg width="132" height="76" viewBox="0 0 130 74"><path d="M0 30 Q20 30 26 18 Q32 4 50 14 Q65 22 80 14 Q98 4 104 18 Q110 30 130 30 V74 H0Z" fill="#fff"/></svg>')}
+   ${th('#ecebe8','gostudio-mark.svg','SVG · 141×116','',false,'<svg width="132" height="76" viewBox="0 0 130 74"><path d="M0 30 Q20 30 26 18 Q32 4 50 14 Q65 22 80 14 Q98 4 104 18 Q110 30 130 30 V74 H0Z" fill="#fff"/></svg>')}
    ${th('#20382c','VO_take03.wav','48 kHz · 4.1 MB','0:24',false,'<svg style="position:absolute;left:6px;bottom:10px" width="120" height="30" data-wave="120,30"></svg>')}
    ${th('#2a2a2a radial-gradient(#666 .6px,transparent .8px) 0 0/7px 7px','Grain_35mm.mov','1920×1080 · 22 MB','0:08',false)}
    ${th('linear-gradient(135deg,#2b3a55,#141a26)','Product_turntable.mov','3840×2160 · 610 MB','0:20',false)}
@@ -256,9 +256,9 @@ function viewer(w,h){
       <div style="position:absolute;left:0;right:0;top:142px;text-align:center;font-size:10.5px;font-weight:600;letter-spacing:1.6px;color:#ff7a3c">DESIGN &nbsp;/&nbsp; MOTION &nbsp;/&nbsp; SYSTEM</div>
       <div style="position:absolute;left:252px;top:150px;width:40px;height:40px;border-radius:20px;background:#ff6a2c;box-shadow:0 0 30px rgba(255,106,44,.5)"></div>
       <div style="position:absolute;left:0;right:0;top:160px;text-align:center;font:700 72px/1.15 -apple-system,'SF Pro Display',system-ui;letter-spacing:-2.5px;color:#f7f3ef">Make it move.</div>
-      <div style="position:absolute;left:150px;top:166px;width:460px;height:84px;border:1px solid #FF6019">
-       ${[[-4,-4],[456,-4],[-4,80],[456,80],[226,-4],[226,80],[-4,38],[456,38]].map(([x,y])=>`<i style="position:absolute;left:${x}px;top:${y}px;width:7px;height:7px;background:#FF6019;box-shadow:0 0 0 1px #0E0E0E"></i>`).join('')}
-       <i style="position:absolute;left:229px;top:-22px;width:1px;height:18px;background:#FF6019"></i><i style="position:absolute;left:225px;top:-28px;width:9px;height:9px;border-radius:5px;border:1.5px solid #FF6019;background:#0E0E0E"></i>
+      <div style="position:absolute;left:150px;top:166px;width:460px;height:84px;border:1px solid #e47600">
+       ${[[-4,-4],[456,-4],[-4,80],[456,80],[226,-4],[226,80],[-4,38],[456,38]].map(([x,y])=>`<i style="position:absolute;left:${x}px;top:${y}px;width:7px;height:7px;background:#e47600;box-shadow:0 0 0 1px #0E0E0E"></i>`).join('')}
+       <i style="position:absolute;left:229px;top:-22px;width:1px;height:18px;background:#e47600"></i><i style="position:absolute;left:225px;top:-28px;width:9px;height:9px;border-radius:5px;border:1.5px solid #e47600;background:#0E0E0E"></i>
       </div></div>
    </div>`;
 }
@@ -315,7 +315,7 @@ function agent(){
       <div style="display:flex;gap:6px"><span class="chip pri">Apply to Kicker</span><span class="chip">Not Now</span></div></div>
     <div class="msg" style="color:var(--t2);font-size:12px">Expression used for the spring: <code>spring(0.8, 6)</code></div>
   </div>
-  <div class="composer">Ask Powermove…<span style="position:absolute;right:9px;bottom:9px;color:var(--acc)">${ic('send')}</span></div>`;
+  <div class="composer">Ask goStudio…<span style="position:absolute;right:9px;bottom:9px;color:var(--acc)">${ic('send')}</span></div>`;
 }
 
 function colorPopover(x,y){

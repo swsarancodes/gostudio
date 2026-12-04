@@ -1,6 +1,6 @@
 # Linux verification without resolving the macOS workspace or changing its lock.
 [package]
-name = "pm-remote-dom"
+name = "gs-remote-dom"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"

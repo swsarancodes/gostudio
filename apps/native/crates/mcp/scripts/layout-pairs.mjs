@@ -6,6 +6,6 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const source = tag('apps/desktop/src/renderer/src/legacy/assistant/harness.ts');
 const body = source.slice(source.indexOf('function panelLayoutDigest()'), source.indexOf('async function rollBackLiveTransaction'));
 const { panelLayoutDigest } = evaluate(body, ['panelLayoutDigest'], {
-  PM: { WS: { current: input.workspace }, PANELS: Object.fromEntries(input.panels.map(panel => [panel.id, panel])) }
+  GS: { WS: { current: input.workspace }, PANELS: Object.fromEntries(input.panels.map(panel => [panel.id, panel])) }
 });
 process.stdout.write(JSON.stringify(panelLayoutDigest()));

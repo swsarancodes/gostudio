@@ -1,5 +1,5 @@
-use pm_engine_service::*;
-use pm_protocol::{
+use gs_engine_service::*;
+use gs_protocol::{
     clock::{SeekMode, TransportCommand as C},
     common::{PlaybackRate, Size, TICKS_PER_SECOND, TickRange, Ticks},
 };
@@ -10,10 +10,10 @@ use std::{
 use transport::{ShuttleKey::*, shuttle};
 
 fn snapshot() -> Snapshot {
-    let project = pm_model::json::parse(include_str!("fixtures/shapes.json")).unwrap();
+    let project = gs_model::json::parse(include_str!("fixtures/shapes.json")).unwrap();
     #[cfg(feature = "kernel")]
     {
-        pm_kernel::document::DocumentStore::new_untitled(project).snapshot()
+        gs_kernel::document::DocumentStore::new_untitled(project).snapshot()
     }
     #[cfg(not(feature = "kernel"))]
     {
@@ -21,8 +21,8 @@ fn snapshot() -> Snapshot {
         Snapshot {
             doc_id: ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             revision: 1,
-            document: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(project)),
+            document: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(project)),
                 1,
             )),
         }
@@ -49,7 +49,7 @@ fn config(s: Snapshot) -> ViewerConfig {
             crop: None,
         },
         layer: None,
-        rate: pm_time::Rate::FPS_30,
+        rate: gs_time::Rate::FPS_30,
         end: Some(3 * TICKS_PER_SECOND),
         audio: false,
     }
@@ -139,7 +139,7 @@ fn cache_key_includes_every_content_coordinate() {
         crop: None,
         moment: policy::Moment::Paused,
         scale: 1f64.to_bits(),
-        sampling: pm_render::sampling::Sampling::Final,
+        sampling: gs_render::sampling::Sampling::Final,
         finished: false,
         studio_view: 0,
         focus_group: 0,
@@ -194,7 +194,7 @@ fn cache_key_includes_every_content_coordinate() {
     assert_ne!(
         k,
         policy::CacheKey {
-            sampling: pm_render::sampling::Sampling::Playback,
+            sampling: gs_render::sampling::Sampling::Playback,
             ..k
         }
     );
@@ -332,12 +332,12 @@ fn released(service: &EngineService) -> memory::CacheUsage {
 #[test]
 fn retiring_the_last_view_releases_its_document_and_shared_caches() {
     let service =
-        EngineService::start(pm_gpu::Gpu::new("project-retirement-test").unwrap()).unwrap();
+        EngineService::start(gs_gpu::Gpu::new("project-retirement-test").unwrap()).unwrap();
     let c = config(snapshot());
     let document = Arc::downgrade(&c.snapshot.document);
     let v = service.viewer(c).unwrap();
     let (scopes, results) = async_channel::bounded(1);
-    v.scopes(Some((pm_render::scopes::ScopeConfig::PANEL, scopes)))
+    v.scopes(Some((gs_render::scopes::ScopeConfig::PANEL, scopes)))
         .unwrap();
     wait_frame(&v, v.stamp().unwrap());
     v.retire();
@@ -356,7 +356,7 @@ fn retiring_the_last_view_releases_its_document_and_shared_caches() {
 /// to the GPU). Outside the range a paused picture is drawn and refined.
 #[test]
 fn a_paused_frame_in_a_rendered_range_shows_the_rendered_frame() {
-    let service = EngineService::start(pm_gpu::Gpu::new("paused-disk-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("paused-disk-test").unwrap()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let disk = service.render_cache();
     disk.set_storage(Some((dir.path().join("frames"), 1 << 30)))
@@ -364,7 +364,7 @@ fn a_paused_frame_in_a_rendered_range_shows_the_rendered_frame() {
     let viewer = service.viewer(config(snapshot())).unwrap();
     wait_frame(&viewer, viewer.stamp().unwrap());
     // Frames 30 to 32 rendered (the fill child), once the scene is read.
-    let exe = std::path::Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = std::path::Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     let start = Instant::now();
     while disk
         .start_fill(1., 1.1, exe, jobs::Activity::default(), |_| {})
@@ -413,7 +413,7 @@ fn a_paused_frame_in_a_rendered_range_shows_the_rendered_frame() {
 /// pause compile and upload everything again.) The still stays as it was.
 #[test]
 fn a_stop_releases_idle_targets_and_keeps_the_engine_warm() {
-    let service = EngineService::start(pm_gpu::Gpu::new("stopped-warm-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("stopped-warm-test").unwrap()).unwrap();
     let viewer = service.viewer(config(snapshot())).unwrap();
     viewer
         .command(C::Play {
@@ -429,7 +429,7 @@ fn a_stop_releases_idle_targets_and_keeps_the_engine_warm() {
     while viewer
         .status()
         .clock
-        .is_none_or(|c| c.state != pm_protocol::clock::TransportState::Stopped)
+        .is_none_or(|c| c.state != gs_protocol::clock::TransportState::Stopped)
     {
         assert!(Instant::now() < deadline, "playback did not stop");
         std::thread::sleep(Duration::from_millis(10));
@@ -466,7 +466,7 @@ fn a_stop_releases_idle_targets_and_keeps_the_engine_warm() {
 #[test]
 fn closing_the_last_view_retires_device_pools_and_reopens_with_identical_exact_pixels() {
     let service =
-        EngineService::start(pm_gpu::Gpu::new("idle-device-renewal-test").unwrap()).unwrap();
+        EngineService::start(gs_gpu::Gpu::new("idle-device-renewal-test").unwrap()).unwrap();
     let input = snapshot();
     let first = service.viewer(config(input.clone())).unwrap();
     first.capture_next().unwrap();
@@ -491,7 +491,7 @@ fn closing_the_last_view_retires_device_pools_and_reopens_with_identical_exact_p
 
 #[test]
 fn closing_one_document_keeps_the_other_view_usable() {
-    let service = EngineService::start(pm_gpu::Gpu::new("other-project-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("other-project-test").unwrap()).unwrap();
     let first = config(snapshot());
     let closed = Arc::downgrade(&first.snapshot.document);
     let a = service.viewer(first).unwrap();
@@ -515,7 +515,7 @@ fn closing_one_document_keeps_the_other_view_usable() {
 
 #[test]
 fn large_source_automatic_preview_uses_hd_proxy_but_exports_and_original_mode_do_not() {
-    use pm_engine_service::MediaMode;
+    use gs_engine_service::MediaMode;
     let mut catalog = MediaCatalog {
         originals: [("large".into(), "original.mov".into())].into(),
         proxies: [("large".into(), "hd.mov".into())].into(),
@@ -546,7 +546,7 @@ fn large_source_automatic_preview_uses_hd_proxy_but_exports_and_original_mode_do
 /// to the disk cache was a playing one reading that proxy.
 #[test]
 fn rendered_frames_are_drawn_from_originals_while_playback_reads_an_hd_proxy() {
-    let service = EngineService::start(pm_gpu::Gpu::new("rendered-media-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("rendered-media-test").unwrap()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let disk = service.render_cache();
     disk.set_storage(Some((dir.path().join("frames"), 1 << 30)))
@@ -577,7 +577,7 @@ fn rendered_frames_are_drawn_from_originals_while_playback_reads_an_hd_proxy() {
 #[test]
 fn worker_exact_cache_and_revision_resize_retirement() {
     let s = snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("service-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("service-test").unwrap()).unwrap();
     let v = service.viewer(config(s.clone())).unwrap();
     wait_frame(&v, v.stamp().unwrap());
     v.command(C::Seek {
@@ -602,7 +602,7 @@ fn worker_exact_cache_and_revision_resize_retirement() {
     let old = v.stamp().unwrap();
     let next = Snapshot {
         revision: s.revision + 1,
-        document: Arc::new(pm_model::Document::new(
+        document: Arc::new(gs_model::Document::new(
             s.document.to_value(),
             s.revision + 1,
         )),
@@ -635,13 +635,13 @@ fn worker_exact_cache_and_revision_resize_retirement() {
 /// the other's cached frames or reinstall definitions: neither pins resources.
 #[test]
 fn two_viewers_keep_each_others_cached_frames() {
-    let service = EngineService::start(pm_gpu::Gpu::new("two-viewers-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("two-viewers-test").unwrap()).unwrap();
     let a = service.viewer(config(snapshot())).unwrap();
     let b = service.viewer(config(snapshot())).unwrap();
     b.studio_preview(studio::Preview::Refine).unwrap();
     wait_frame(&a, a.stamp().unwrap());
     wait_frame(&b, b.stamp().unwrap());
-    let seek = |v: &pm_engine_service::Viewer, seconds| {
+    let seek = |v: &gs_engine_service::Viewer, seconds| {
         v.command(C::Seek {
             time: Ticks::from_whole_seconds(seconds),
             mode: SeekMode::Scrub,
@@ -667,7 +667,7 @@ fn composition_identity_cannot_reuse_other_pixels_at_one_content_revision() {
     let snapshot = snapshot();
     let original = snapshot.open_comp().unwrap();
     let mut project: serde_json::Value = serde_json::from_str(
-        &pm_model::json::to_canonical_string(&snapshot.document.to_value().unwrap()),
+        &gs_model::json::to_canonical_string(&snapshot.document.to_value().unwrap()),
     )
     .unwrap();
     let mut alternate = project["comps"][&original].clone();
@@ -676,8 +676,8 @@ fn composition_identity_cannot_reuse_other_pixels_at_one_content_revision() {
         layer["d"]["color"] = serde_json::json!("#00FF00");
     }
     project["comps"]["alternate"] = alternate;
-    let document = Arc::new(pm_model::Document::new(
-        Some(pm_model::json::parse(&project.to_string()).unwrap()),
+    let document = Arc::new(gs_model::Document::new(
+        Some(gs_model::json::parse(&project.to_string()).unwrap()),
         1,
     ));
     let scene = Scene {
@@ -721,7 +721,7 @@ fn composition_identity_cannot_reuse_other_pixels_at_one_content_revision() {
 }
 #[test]
 fn worker_evaluates_locked_geometry_at_the_rendered_time() {
-    let service = EngineService::start(pm_gpu::Gpu::new("locked-overlay-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("locked-overlay-test").unwrap()).unwrap();
     let v = service.viewer(config(snapshot())).unwrap();
     v.locked_overlays(Arc::new(|_doc, _comp, time| {
         let y = if time.get() == 0 { 0.25 } else { 0.75 };
@@ -774,7 +774,7 @@ fn silent_composition_with_audio_enabled_seeks_on_the_host_clock() {
 
 #[test]
 fn viewer_shuttle_and_scrub_bursts_keep_the_latest_intent() {
-    let service = EngineService::start(pm_gpu::Gpu::new("input-burst-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("input-burst-test").unwrap()).unwrap();
     let v = service.viewer(config(snapshot())).unwrap();
     assert!(v.shuttle(L, true).unwrap());
     assert!(v.shuttle(L, true).unwrap());
@@ -795,10 +795,10 @@ fn viewer_shuttle_and_scrub_bursts_keep_the_latest_intent() {
 
 #[test]
 fn the_scope_tap_settles_on_the_frame_on_screen() {
-    let service = EngineService::start(pm_gpu::Gpu::new("scope-settle-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("scope-settle-test").unwrap()).unwrap();
     let v = service.viewer(config(snapshot())).unwrap();
     let (frames, inbox) = async_channel::bounded(1);
-    v.scopes(Some((pm_render::scopes::ScopeConfig::PANEL, frames)))
+    v.scopes(Some((gs_render::scopes::ScopeConfig::PANEL, frames)))
         .unwrap();
     let next = |timeout: Duration| {
         let deadline = Instant::now() + timeout;
@@ -815,7 +815,7 @@ fn the_scope_tap_settles_on_the_frame_on_screen() {
     // A paused picture is shown at once at the drawable's size, then
     // refined at the composition's: each is analyzed, and the scope ends on
     // the refinement, the picture that stays on screen.
-    let refined = |frame: &pm_render::scopes::ScopeFrame| frame.pixels == 640 * 360;
+    let refined = |frame: &gs_render::scopes::ScopeFrame| frame.pixels == 640 * 360;
     let settled_on = || loop {
         let frame = next(Duration::from_secs(20)).expect("the paused picture is analyzed");
         if refined(&frame) {
@@ -843,7 +843,7 @@ fn the_scope_tap_settles_on_the_frame_on_screen() {
 
 #[test]
 fn paused_notifications_are_coalesced_and_resource_pins_retire_cache() {
-    let service = EngineService::start(pm_gpu::Gpu::new("status-resource-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("status-resource-test").unwrap()).unwrap();
     let rx = service.notifications();
     let v = service.viewer(config(snapshot())).unwrap();
     // A paused picture is drawn at the drawable's size, then once more at
@@ -865,13 +865,13 @@ fn paused_notifications_are_coalesced_and_resource_pins_retire_cache() {
     let old = v.stamp().unwrap();
     // New pins (a contributed definition) retire the cache; a snapshot that
     // pins the same again (only its generation moved) retires nothing.
-    let mut contributed = pm_render::all_builtin_definitions()
+    let mut contributed = gs_render::all_builtin_definitions()
         .definitions
         .into_iter()
         .find(|d| d.id.as_str() == "invert")
         .unwrap();
     contributed.id = "ext.invert".into();
-    contributed.origin = pm_protocol::definitions::DefinitionOrigin::Local;
+    contributed.origin = gs_protocol::definitions::DefinitionOrigin::Local;
     let pins = |generation| {
         Arc::new(resources::ResourceSnapshot {
             generation,
@@ -898,10 +898,10 @@ fn paused_notifications_are_coalesced_and_resource_pins_retire_cache() {
 #[test]
 fn pending_edit_origin_belongs_to_the_new_revision() {
     let s = snapshot();
-    let engine = EngineService::start(pm_gpu::Gpu::new("edit-origin-test").unwrap()).unwrap();
+    let engine = EngineService::start(gs_gpu::Gpu::new("edit-origin-test").unwrap()).unwrap();
     let v = engine.viewer(config(s.clone())).unwrap();
     wait_frame(&v, v.stamp().unwrap());
-    let input = pm_engine_service::trace::now();
+    let input = gs_engine_service::trace::now();
     v.input_event(input);
     // An old-revision frame may complete while the kernel processes the edit.
     v.capture_next().unwrap();
@@ -912,7 +912,7 @@ fn pending_edit_origin_belongs_to_the_new_revision() {
     );
     v.snapshot(Snapshot {
         revision: s.revision + 1,
-        document: Arc::new(pm_model::Document::new(
+        document: Arc::new(gs_model::Document::new(
             s.document.to_value(),
             s.revision + 1,
         )),
@@ -928,7 +928,7 @@ fn pending_edit_origin_belongs_to_the_new_revision() {
 #[test]
 fn telemetry_headroom_does_not_invalidate_identical_pixels() {
     let engine =
-        EngineService::start(pm_gpu::Gpu::new("headroom-telemetry-test").unwrap()).unwrap();
+        EngineService::start(gs_gpu::Gpu::new("headroom-telemetry-test").unwrap()).unwrap();
     let c = config(snapshot());
     let output = c.output;
     let v = engine.viewer(c).unwrap();
@@ -952,7 +952,7 @@ fn telemetry_headroom_does_not_invalidate_identical_pixels() {
 fn playback_holds_identical_frames_instead_of_re_presenting_them() {
     // 30 fps content under 120 Hz ticks: each content frame is submitted once
     // and held for the remaining ticks; no two consecutive submissions match.
-    let service = EngineService::start(pm_gpu::Gpu::new("held-frame-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("held-frame-test").unwrap()).unwrap();
     let v = service.viewer(config(snapshot())).unwrap();
     v.command(C::Play {
         rate: PlaybackRate::NORMAL,
@@ -994,7 +994,7 @@ fn playback_holds_identical_frames_instead_of_re_presenting_them() {
 #[test]
 fn safe_areas_persist_across_revisions_and_display_moves() {
     let s = snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("safe-area-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("safe-area-test").unwrap()).unwrap();
     let v = service.viewer(config(s.clone())).unwrap();
     v.safe_areas(
         OverlayGeometry::new(vec![OverlayLine {
@@ -1012,7 +1012,7 @@ fn safe_areas_persist_across_revisions_and_display_moves() {
     // An edit publishes a new revision: time-invariant overlays stay drawn.
     v.snapshot(Snapshot {
         revision: s.revision + 1,
-        document: Arc::new(pm_model::Document::new(
+        document: Arc::new(gs_model::Document::new(
             s.document.to_value(),
             s.revision + 1,
         )),
@@ -1093,14 +1093,14 @@ fn viewer_output_switch_modes_encode_distinct_finite_signals() {
 /// taken under the state lock). The frame the playhead rests on is.
 #[test]
 fn a_rendered_range_played_or_scrubbed_copies_no_picture() {
-    let service = EngineService::start(pm_gpu::Gpu::new("settled-copy-test").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("settled-copy-test").unwrap()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let disk = service.render_cache();
     disk.set_storage(Some((dir.path().join("frames"), 1 << 30)))
         .unwrap();
     let viewer = service.viewer(config(snapshot())).unwrap();
     wait_frame(&viewer, viewer.stamp().unwrap());
-    let exe = std::path::Path::new(env!("CARGO_BIN_EXE_pm-engine-service"));
+    let exe = std::path::Path::new(env!("CARGO_BIN_EXE_gs-engine-service"));
     let start = Instant::now();
     while disk
         .start_fill(1., 1.5, exe, jobs::Activity::default(), |_| {})
@@ -1161,7 +1161,7 @@ fn a_rendered_range_played_or_scrubbed_copies_no_picture() {
     viewer.command(C::Pause).unwrap();
     let rested = wait("stopped and rested", &|s| {
         s.clock
-            .is_some_and(|c| c.state == pm_protocol::clock::TransportState::Stopped)
+            .is_some_and(|c| c.state == gs_protocol::clock::TransportState::Stopped)
     })
     .settled_copies;
     // Scrubbing over it: frames from disk, none copied.

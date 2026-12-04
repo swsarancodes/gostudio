@@ -86,7 +86,7 @@ thread_local! {
 /// tall) beside `parent`; a reply already showing is returned instead of
 /// opening twice. It isn't ordered on screen: the caller presents it through
 /// the app's window policy (P-CHILD), so it never lands above other apps
-/// while Powermove is inactive. Main thread only.
+/// while goStudio is inactive. Main thread only.
 pub fn show(
     parent: Option<&NSWindow>,
     reply: &str,

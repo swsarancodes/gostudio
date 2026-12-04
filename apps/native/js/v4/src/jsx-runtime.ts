@@ -42,15 +42,15 @@ export interface SurfaceProps {
   "aria-pressed"?: boolean;
   "aria-modal"?: boolean;
   "aria-valuenow"?: number;
-  "data-pm-component"?: string;
-  "data-pm-slot"?: string;
+  "data-gs-component"?: string;
+  "data-gs-slot"?: string;
   /** How the native host presents this element: a borderless bar pop-up
    * (inline, or quiet: no wash), a pull-down titled with its value (a
    * header's picker), a row whose selection spans its whole band,
    * code (a command, path or tool output, in the monospaced face), or a
    * plate (the grading material a Colour panel group stands on), or
    * glass (the system segmented control used for mode switches). */
-  "data-pm-variant"?:
+  "data-gs-variant"?:
     | "inline"
     | "quiet"
     | "pulldown"
@@ -59,14 +59,14 @@ export interface SurfaceProps {
     | "plate"
     | "glass";
   /** Files dropped from Finder land on this target. */
-  "data-pm-drop"?: "files";
+  "data-gs-drop"?: "files";
   /** An end-anchored scroller (`metadata.scrollAnchor: "end"`) reports
    * `{away}` when the reader leaves its end or returns. */
   onScroll?: (event: SurfaceEvent) => void;
-  "data-pm-system-placement"?: "system";
-  "data-pm-dismiss-outside"?: boolean;
-  "data-pm-live-edit"?: boolean;
-  "data-pm-indeterminate"?: boolean;
+  "data-gs-system-placement"?: "system";
+  "data-gs-dismiss-outside"?: boolean;
+  "data-gs-live-edit"?: boolean;
+  "data-gs-indeterminate"?: boolean;
   onKeyUp?: (event: SurfaceEvent) => void;
   onPointerMove?: (event: SurfaceEvent) => void;
   onPointerEnter?: (event: SurfaceEvent) => void;

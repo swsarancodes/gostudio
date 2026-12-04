@@ -1,6 +1,6 @@
 //! Coordinated writes of project files through the system's file
 //! coordination (`NSFileCoordinator`), for the kernel's saves and the moves
-//! of a recovery ([`pm_kernel::project_io::WriteCoordinator`] says what
+//! of a recovery ([`gs_kernel::project_io::WriteCoordinator`] says what
 //! that covers and what it does not).
 //!
 //! The system's call blocks until every other coordinated reader and writer
@@ -19,7 +19,7 @@ use objc2::rc::Retained;
 use objc2_foundation::{
     NSError, NSFileCoordinator, NSFileCoordinatorWritingOptions, NSFileManager, NSString, NSURL,
 };
-use pm_kernel::project_io::{SharedWriteCoordinator, TrashHook, WriteCoordinator};
+use gs_kernel::project_io::{SharedWriteCoordinator, TrashHook, WriteCoordinator};
 
 /// How long a save waits for its turn before it goes ahead without one.
 const WAIT: Duration = Duration::from_secs(5);
@@ -87,7 +87,7 @@ impl WriteCoordinator for System {
         let asking = Asking(coordinator.clone());
         let (theirs, file) = (shared.clone(), path.to_owned());
         let asked = std::thread::Builder::new()
-            .name("pm-file-coordination".into())
+            .name("gs-file-coordination".into())
             .spawn(move || objc2::rc::autoreleasepool(|_| {
                 let asking = asking;
                 let url = NSURL::fileURLWithPath(&NSString::from_str(&file.to_string_lossy()));
@@ -160,7 +160,7 @@ mod tests {
 
     fn scratch(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "pm-file-coordination-{name}-{}-{}",
+            "gs-file-coordination-{name}-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -168,7 +168,7 @@ mod tests {
                 .as_nanos()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("cut.pmv");
+        let file = dir.join("cut.gsv");
         std::fs::write(&file, b"project").unwrap();
         file
     }

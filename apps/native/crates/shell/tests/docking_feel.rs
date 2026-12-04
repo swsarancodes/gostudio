@@ -2,8 +2,8 @@
 //! drop lands exactly where its preview showed, nothing overlaps or leaves
 //! the docking area, a resize never jumps or rescales other docks, and
 //! dragging a splitter back gives the layout it began with.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::layout::*;
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::layout::*;
 
 fn tokens() -> Tokens {
     Tokens::new(Scheme::Dark, Accessibility::default())
@@ -303,8 +303,8 @@ fn a_panel_beside_another_makes_a_column_that_goes_when_emptied() {
     assert!(inspector.x > viewer.x + viewer.w);
     assert!((inspector.y - viewer.y).abs() < 0.5);
     // A workspace record keeps the column.
-    let record = pm_shell::workspace::write(&l, &pm_shell::workspace::preset("design").unwrap());
-    assert_eq!(pm_shell::workspace::layout(&record).docks, l.docks);
+    let record = gs_shell::workspace::write(&l, &gs_shell::workspace::preset("design").unwrap());
+    assert_eq!(gs_shell::workspace::layout(&record).docks, l.docks);
     // Moved back, the column goes.
     let docks = l.docks.len();
     l.move_panel_to(

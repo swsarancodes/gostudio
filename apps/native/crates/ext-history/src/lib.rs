@@ -3,7 +3,7 @@
 //! `<profile>/extension-history/<owner>~<id>`, with the extension folder as its
 //! work tree. This crate only reads extension folders and writes only inside
 //! `extension-history/`: it never creates, changes, moves or deletes anything
-//! in an extension folder, so Store uploads, `.pmv` bundles and the hot-reload
+//! in an extension folder, so Store uploads, `.gsv` bundles and the hot-reload
 //! watcher never see it. A developer's own `.git` is ignored like
 //! `node_modules`: never read, written or committed to.
 //!
@@ -27,7 +27,7 @@ use std::{
 /// The profile folder that holds every extension's history.
 pub const FOLDER: &str = "extension-history";
 /// A Store install's marker, whose `repoId` names the extension's owner.
-pub const STORE_MARKER: &str = ".powermove-store.json";
+pub const STORE_MARKER: &str = ".gostudio-store.json";
 const BRANCH: &str = "refs/heads/main";
 /// Files larger than this are build or media output, not source.
 const MAX_FILE: u64 = 32 * 1024 * 1024;
@@ -82,28 +82,28 @@ impl Author {
                 .filter(|n| !n.trim().is_empty())
                 .unwrap_or("You")
                 .into(),
-            email: "you@local.powermove".into(),
+            email: "you@local.gostudio".into(),
         }
     }
-    /// An agent, as "Claude via Powermove".
+    /// An agent, as "Claude via goStudio".
     pub fn agent(agent: &str) -> Self {
         Self {
-            name: format!("{agent} via Powermove"),
-            email: "agent@local.powermove".into(),
+            name: format!("{agent} via goStudio"),
+            email: "agent@local.gostudio".into(),
         }
     }
     /// A release installed from the Store.
     pub fn store() -> Self {
         Self {
-            name: "Powermove Store".into(),
-            email: "store@local.powermove".into(),
+            name: "goStudio Store".into(),
+            email: "store@local.gostudio".into(),
         }
     }
-    /// Powermove itself (a built-in's starting point, an automatic update).
+    /// goStudio itself (a built-in's starting point, an automatic update).
     pub fn app() -> Self {
         Self {
-            name: "Powermove".into(),
-            email: "app@local.powermove".into(),
+            name: "goStudio".into(),
+            email: "app@local.gostudio".into(),
         }
     }
 }

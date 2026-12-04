@@ -1,7 +1,7 @@
-use pm_studio3d_engine::SceneExt;
+use gs_studio3d_engine::SceneExt;
 mod common;
-use pm_studio3d_engine::extract::{MeshInstance, SceneInput, SceneRequest, SceneSource, Transform};
-use pm_studio3d_engine::{
+use gs_studio3d_engine::extract::{MeshInstance, SceneInput, SceneRequest, SceneSource, Transform};
+use gs_studio3d_engine::{
     math::{Vec3, v3},
     mesh,
     scene::{Camera, Material, Softbox, preset},
@@ -85,7 +85,7 @@ fn request() -> SceneRequest {
 }
 fn pixels(
     service: &StudioService,
-    rendered: &pm_studio3d_engine::service::RenderedScene,
+    rendered: &gs_studio3d_engine::service::RenderedScene,
 ) -> Vec<Vec<u8>> {
     rendered
         .layers
@@ -223,7 +223,7 @@ fn unsupported_or_zero_sample_final_never_claims_success() {
 #[cfg(not(feature = "oidn"))]
 #[test]
 fn without_the_denoiser_its_frames_use_the_guided_filter() {
-    assert!(!pm_studio3d_engine::OIDN);
+    assert!(!gs_studio3d_engine::OIDN);
     let mut service = StudioService::default();
     let source = Source::new();
     let tier = |denoise| Tier::Final { samples: 4, salt: 1, denoise };
@@ -262,7 +262,7 @@ impl SceneSource for Screens {
         if self.swapped.load(Ordering::SeqCst) {
             layers.swap(0, 1);
         }
-        input.maps = Some(pm_studio3d_engine::extract::TextureMaps {
+        input.maps = Some(gs_studio3d_engine::extract::TextureMaps {
             width: 1,
             height: 1,
             layers,
@@ -359,7 +359,7 @@ impl SceneSource for GreyScreen {
             let mut materials = input.scene.gpu_materials();
             materials[0].maps[1] = 0.;
             input.materials = Some(materials);
-            input.maps = Some(pm_studio3d_engine::extract::TextureMaps {
+            input.maps = Some(gs_studio3d_engine::extract::TextureMaps {
                 width: 1,
                 height: 1,
                 layers: vec![Arc::new(vec![128, 128, 128, 255])],
@@ -505,7 +505,7 @@ impl SceneSource for MappedMotion {
         let image = self.image.load(Ordering::SeqCst);
         if image < 2 {
             materials[0].maps[0] = 0.;
-            input.maps = Some(pm_studio3d_engine::extract::TextureMaps {
+            input.maps = Some(gs_studio3d_engine::extract::TextureMaps {
                 width: 1, height: 1,
                 layers: vec![Arc::new(if image == 0 {vec![255,0,0,255]} else {vec![0,0,255,255]})],
             });
@@ -600,11 +600,11 @@ impl SceneSource for BackdropSource {
     fn auxiliary_layers(
         &self,
         _request: &SceneRequest,
-    ) -> Result<Vec<pm_studio3d_engine::extract::AuxiliaryLayer>, String> {
+    ) -> Result<Vec<gs_studio3d_engine::extract::AuxiliaryLayer>, String> {
         Ok(self
             .owners
             .iter()
-            .map(|id| pm_studio3d_engine::extract::AuxiliaryLayer {
+            .map(|id| gs_studio3d_engine::extract::AuxiliaryLayer {
                 id: id.clone(),
                 include_void: true,
             })
@@ -712,12 +712,12 @@ fn fast_preserves_framing_depth_and_final_bytes() {
         let preview = pixels(&service, &fast);
         assert_eq!(full.len(), preview.len());
         // Opt-in synthetic evidence, kept outside the repository by the runner.
-        if let Some(dir) = std::env::var_os("PM_FAST_PROOF_DIR") {
+        if let Some(dir) = std::env::var_os("GS_FAST_PROOF_DIR") {
             let dir = std::path::PathBuf::from(dir);
             std::fs::create_dir_all(&dir).unwrap();
             for (index, (a, b)) in full.iter().zip(&preview).enumerate() {
                 for (mode, pixels) in [("full", a), ("fast", b)] {
-                    pm_studio3d_engine::gpu::write_png(
+                    gs_studio3d_engine::gpu::write_png(
                         &dir.join(format!("{mode}-ortho-{orthographic}-layer-{index}.png")),
                         r.width,
                         r.height,
@@ -781,7 +781,7 @@ fn fast_preserves_framing_depth_and_final_bytes() {
             overlap[pixel] = hit
                 .as_ref()
                 .is_some_and(|h| h.layer == before.layers[b].layer);
-            if std::env::var_os("PM_FAST_PROOF_DIR").is_some() && candidates <= 12 {
+            if std::env::var_os("GS_FAST_PROOF_DIR").is_some() && candidates <= 12 {
                 eprintln!(
                     "overlap diagnostic pixel=({x},{y}) FullMask={} FastCentre={} FullCentre={hit:?} confirmed={}",
                     before.layers[a].layer, before.layers[b].layer, overlap[pixel]
@@ -856,7 +856,7 @@ fn fast_matches_full_sun_exposure() {
             input.scene.environment = (Vec3::ZERO, Vec3::ZERO);
             let solar_radius = 1.5_f32.to_radians();
             let solid_angle = std::f32::consts::TAU * (1. - solar_radius.cos());
-            input.scene.extra_lights = vec![pm_studio3d_engine::scene::GpuLight::sun(
+            input.scene.extra_lights = vec![gs_studio3d_engine::scene::GpuLight::sun(
                 v3(0., 0., 1.),
                 solar_radius,
                 Vec3::splat(2. / solid_angle),

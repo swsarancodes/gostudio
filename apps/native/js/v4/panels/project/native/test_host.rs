@@ -1,8 +1,8 @@
 //! Linux test process only. Uses a real kernel actor with synthetic projects;
 //! worker blocking waits here are never used by the production bridge.
-use pm_kernel::{Caller, HistoryCall, KernelActor, KernelConfig, OpenSource};
-use pm_panel_media::v4::{ProjectBridge, Request};
-use pm_panel_media::{Availability, Catalog, MediaRuntime, RuntimeState, Stamp};
+use gs_kernel::{Caller, HistoryCall, KernelActor, KernelConfig, OpenSource};
+use gs_panel_media::v4::{ProjectBridge, Request};
+use gs_panel_media::{Availability, Catalog, MediaRuntime, RuntimeState, Stamp};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -35,7 +35,7 @@ fn run() {
                 .map_err(|e| e.to_string())?;
             if let Some(project) = value.get("initialize") {
                 let data =
-                    pm_model::json::parse(&project.to_string()).map_err(|e| format!("{e:?}"))?;
+                    gs_model::json::parse(&project.to_string()).map_err(|e| format!("{e:?}"))?;
                 kernel
                     .open("P", OpenSource::Untitled(data))
                     .wait()
@@ -59,7 +59,7 @@ fn run() {
                     HistoryCall::Redo
                 };
                 kernel
-                    .call("P", pm_kernel::Request::new(Caller::native(), call))
+                    .call("P", gs_kernel::Request::new(Caller::native(), call))
                     .wait()
                     .ok_or("kernel disconnected")?
                     .map_err(|e| format!("{e:?}"))?;

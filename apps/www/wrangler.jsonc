@@ -1,9 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "powermove-www",
+  "name": "gostudio-www",
   "main": "./worker.ts",
   "compatibility_date": "2026-09-01",
-  "account_id": "98dbb6e46f4901896327e5ff4035d637",
+  "account_id": "REPLACE_WITH_GOML_CLOUDFLARE_ACCOUNT_ID",
   "assets": {
     "directory": "./build",
     "binding": "ASSETS",
@@ -12,7 +12,6 @@
     "run_worker_first": ["/download", "/api/release", "/", "/privacy", "/privacy/*", "/terms", "/terms/*"]
   },
   "routes": [
-    { "pattern": "trypowermove.com", "custom_domain": true },
-    { "pattern": "www.trypowermove.com", "custom_domain": true }
+    { "pattern": "gostudio.goml.io", "custom_domain": true }
   ]
 }

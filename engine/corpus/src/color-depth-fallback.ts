@@ -1,7 +1,7 @@
 /** Capture today's 8-bit or float32 shader/effect project and replay its native
  * fallback requests in the real runner. Build color_depth_fallback first,
  * prepare the runner with color-depth.ts --prepare outside the Electron lock,
- * then run this script under pm-electron-lock. Outputs stay outside Git.
+ * then run this script under gs-electron-lock. Outputs stay outside Git.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
@@ -32,34 +32,34 @@ const app = await launchLegacyApp();
 try {
   await app.evaluateScript(`(()=>{${bundle};globalThis.DepthFallback=DepthFallback;return true;})()`);
   const capture = await app.evaluate(async ({ doc, depth }) => {
-    const PM = (window as any).PM;
-    const fragment = PM.GLSL_PRE + '\nuniform samplerCube u_runnerOnly;\nvoid main(){o=texture(u_tex,v_st);o.rgb=o.rgb*0.918273*texture(u_runnerOnly,vec3(0.0,0.0,1.0)).a+vec3(0.0003123,0.0004321,0.0005678);}';
+    const GS = (window as any).GS;
+    const fragment = GS.GLSL_PRE + '\nuniform samplerCube u_runnerOnly;\nvoid main(){o=texture(u_tex,v_st);o.rgb=o.rgb*0.918273*texture(u_runnerOnly,vec3(0.0,0.0,1.0)).a+vec3(0.0003123,0.0004321,0.0005678);}';
     const def = { id: 'depth.float32', label: 'Depth transport', group: 'Test', params: [], rawShader: true, passes: 3, frag: fragment };
-    const registration = PM.Kernel.effects.register('depth-gate', def);
+    const registration = GS.Kernel.effects.register('depth-gate', def);
     try {
-      PM.replaceProject(doc); PM.pause(); await PM.projectAssetsReady; await PM.prepareFrame(0);
-      const gl = PM.GL.gl, read = gl.readPixels.bind(gl);
+      GS.replaceProject(doc); GS.pause(); await GS.projectAssetsReady; await GS.prepareFrame(0);
+      const gl = GS.GL.gl, read = gl.readPixels.bind(gl);
       for (let i = 0; i < 32 && gl.getError(); i++);
       let raw: Float32Array | undefined;
       gl.readPixels = (...args: any[]) => { const result = read(...args); if (args[5] === gl.FLOAT) raw = new Float32Array(args[6]); return result; };
       let bytes: Uint8Array;
-      try { bytes = PM.GL.renderToPixels(0, 64, 32, { mblur: false, exporting: true }); } finally { gl.readPixels = read; }
+      try { bytes = GS.GL.renderToPixels(0, 64, 32, { mblur: false, exporting: true }); } finally { gl.readPixels = read; }
       const glError = gl.getError();
-      if ((depth === 32 && !raw) || PM.GL.colorDepth !== depth || glError) throw new Error(`Missing legacy depth reference: read=${!!raw}, depth=${PM.GL.colorDepth}, error=${glError}, programs=${JSON.stringify(Array.from(PM.GL.errors))}`);
+      if ((depth === 32 && !raw) || GS.GL.colorDepth !== depth || glError) throw new Error(`Missing legacy depth reference: read=${!!raw}, depth=${GS.GL.colorDepth}, error=${glError}, programs=${JSON.stringify(Array.from(GS.GL.errors))}`);
       const pixels = new Float32Array(64 * 32 * 4);
       for (let y = 0; y < 32; y++) for (let x = 0; x < 64 * 4; x++) {
         const from = (31 - y) * 64 * 4 + x;
         pixels[y * 64 * 4 + x] = raw ? raw[from]! : bytes![from]! / 255;
       }
       const glsl = { source: fragment, bodyLineOffset: 0, bodyUtf16Len: fragment.length, bodyUtf8Len: new TextEncoder().encode(fragment).length };
-      return { doc: JSON.parse(JSON.stringify(PM.proj)), pixels: Array.from(pixels), definition: { id: def.id, kind: 'effect', version: 0, origin: 'store', renderer: null, glsl, params: [], flags: { passes: 3, keepOrig: false, backdrop: false, rawShader: true, viewportSafe: false, viewportPadding: [], clamp: false } } };
+      return { doc: JSON.parse(JSON.stringify(GS.proj)), pixels: Array.from(pixels), definition: { id: def.id, kind: 'effect', version: 0, origin: 'store', renderer: null, glsl, params: [], flags: { passes: 3, keepOrig: false, backdrop: false, rawShader: true, viewportSafe: false, viewportPadding: [], clamp: false } } };
     } finally { registration.dispose(); }
   }, { doc: builder.root, depth });
   writeFileSync(path.join(out, 'project.json'), JSON.stringify(capture.doc));
   writeFileSync(path.join(out, 'definition.json'), JSON.stringify(capture.definition));
   writeFileSync(path.join(out, 'reference.f32'), new Uint8Array(new Float32Array(capture.pixels).buffer));
   for (let round = 0; round < 8; round++) {
-    const ffmpegRoot = process.env.PM_FFMPEG_DIR ?? path.join(homedir(), 'Library/Caches/powermove-engine/ffmpeg/out');
+    const ffmpegRoot = process.env.GS_FFMPEG_DIR ?? path.join(homedir(), 'Library/Caches/gostudio-engine/ffmpeg/out');
     const native = Bun.spawn([binary, out], {
       stdout: 'pipe', stderr: 'pipe',
       env: { ...process.env, DYLD_LIBRARY_PATH: [path.join(ffmpegRoot, 'lib'), process.env.DYLD_LIBRARY_PATH].filter(Boolean).join(':') },

@@ -16,9 +16,9 @@ use crate::{
     sheets::OpenSheet,
 };
 use gpui::{prelude::*, *};
-use pm_design::{Elevation, Text, Tokens, motion::Preset};
-use pm_kernel::{KernelHandle, session::ShellReply};
-use pm_shell::{
+use gs_design::{Elevation, Text, Tokens, motion::Preset};
+use gs_kernel::{KernelHandle, session::ShellReply};
+use gs_shell::{
     kit::{self, Button, Kit, Recipes, ink},
     native_control::{ControlSpec, Kind, NativeControl},
     symbol::Weight,
@@ -32,21 +32,21 @@ pub struct ThumbnailSource {
     /// `<profile>/caches/thumbnails`: `<project>.png` and its `.stamp`.
     pub dir: PathBuf,
     /// One frame of the open project as PNG, through the engine's frame path.
-    pub renderer: Option<pm_compat_runner::FrameRenderer>,
+    pub renderer: Option<gs_compat_runner::FrameRenderer>,
     /// The profile whose library holds the projects (posters drawn at idle
     /// read their stored version from it, `idle_poster`).
     pub profile: PathBuf,
     /// A frame renderer for any project, given a publication of it.
-    pub factory: Option<Rc<dyn Fn(&str) -> Option<pm_compat_runner::FrameRenderer>>>,
+    pub factory: Option<Rc<dyn Fn(&str) -> Option<gs_compat_runner::FrameRenderer>>>,
     /// The open project as it stood when Home showed: its poster says
     /// whether it has a layer that can show.
-    pub published: Option<Arc<pm_kernel::Published>>,
+    pub published: Option<Arc<gs_kernel::Published>>,
 }
 use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::Arc};
 
-/// Profile setting key: once the Home sidebar Aerolite offer is dismissed,
+/// Profile setting key: once the Home sidebar goStudio Agent Lite offer is dismissed,
 /// never show it again across sessions.
-const HOME_AEROLITE_OFFER_DISMISSED: &str = "homeAeroliteOfferDismissed";
+const HOME_GOAGENTLITE_OFFER_DISMISSED: &str = "homeGoAgentLiteOfferDismissed";
 
 /// The account row's menu: label and command (None, a separator). A
 /// command with a menu-bar key shows it (Account Settings…, ⌘,).
@@ -103,7 +103,7 @@ pub struct ProjectLibrary {
     focus: FocusHandle,
     sheet: Rc<RefCell<Option<OpenSheet>>>,
     /// Hover washes, the gliding layout toggle, cards sliding to new places.
-    motion: pm_shell::motion::Motion<u64>,
+    motion: gs_shell::motion::Motion<u64>,
     /// Decoded thumbnails by project id, with the length of the source they
     /// were read from (a new save replaces it).
     thumbs: HashMap<String, (usize, Option<Arc<Image>>)>,
@@ -140,7 +140,7 @@ pub struct ProjectLibrary {
     gallery_native: Vec<Entity<NativeControl>>,
     /// The open button menu, and where its button was last painted.
     menu: Option<Menu>,
-    /// The sidebar's Aerolite offer was permanently dismissed.
+    /// The sidebar's goStudio Agent Lite offer was permanently dismissed.
     offer_closed: bool,
     anchors: Rc<RefCell<HashMap<Menu, Bounds<Pixels>>>>,
     row_anchors: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
@@ -165,8 +165,8 @@ pub struct ProjectLibrary {
     /// Every shown card's title (`fit_title` tells apart those a cut makes alike).
     titles: Vec<String>,
     search: Option<Entity<NativeControl>>,
-    section_label: pm_shell::motion::RollingLabel,
-    count_label: pm_shell::motion::RollingLabel,
+    section_label: gs_shell::motion::RollingLabel,
+    count_label: gs_shell::motion::RollingLabel,
     /// New Project, the system's glass button: the header's one raised
     /// action. The rest of the header is drawn.
     new_project: Option<Entity<NativeControl>>,
@@ -230,7 +230,7 @@ impl ProjectLibrary {
                 .state()
                 .settings
                 .get(key)
-                .and_then(pm_model::Value::as_str)
+                .and_then(gs_model::Value::as_str)
                 .map(str::to_owned)
                 .unwrap_or_default()
         };
@@ -241,8 +241,8 @@ impl ProjectLibrary {
         let offer_closed = kernel
             .state()
             .settings
-            .get(HOME_AEROLITE_OFFER_DISMISSED)
-            == Some(&pm_model::Value::Bool(true));
+            .get(HOME_GOAGENTLITE_OFFER_DISMISSED)
+            == Some(&gs_model::Value::Bool(true));
         Self {
             slot_owner: None,
             controller,
@@ -589,17 +589,17 @@ impl ProjectLibrary {
         let _ = self.controller.set_query(query);
         self.pump(cx);
     }
-    /// Permanently dismisses the Home sidebar's Aerolite offer card across
+    /// Permanently dismisses the Home sidebar's goStudio Agent Lite offer card across
     /// windows and future launches.
-    fn dismiss_aero_offer(&mut self, cx: &mut Context<Self>) {
+    fn dismiss_goagent_offer(&mut self, cx: &mut Context<Self>) {
         self.offer_closed = true;
         drop(
             self.kernel
-                .state_transaction(pm_kernel::state::StateTransaction {
+                .state_transaction(gs_kernel::state::StateTransaction {
                     expected_revision: None,
-                    ops: vec![pm_kernel::state::StateOp::Setting {
-                        key: HOME_AEROLITE_OFFER_DISMISSED.into(),
-                        value: Some(pm_model::Value::Bool(true)),
+                    ops: vec![gs_kernel::state::StateOp::Setting {
+                        key: HOME_GOAGENTLITE_OFFER_DISMISSED.into(),
+                        value: Some(gs_model::Value::Bool(true)),
                     }],
                 }),
         );
@@ -621,11 +621,11 @@ impl ProjectLibrary {
     fn persist(&self, key: &str, value: &str) {
         drop(
             self.kernel
-                .state_transaction(pm_kernel::state::StateTransaction {
+                .state_transaction(gs_kernel::state::StateTransaction {
                     expected_revision: None,
-                    ops: vec![pm_kernel::state::StateOp::Setting {
+                    ops: vec![gs_kernel::state::StateOp::Setting {
                         key: key.into(),
-                        value: Some(pm_model::Value::String(value.into())),
+                        value: Some(gs_model::Value::String(value.into())),
                     }],
                 }),
         );
@@ -743,7 +743,7 @@ impl ProjectLibrary {
         }
     }
 }
-const PRESET_COUNT: usize = pm_builtins::RESOLUTIONS.len();
+const PRESET_COUNT: usize = gs_builtins::RESOLUTIONS.len();
 /// Space either side of Home's sheet content: the title, the controls and
 /// the cards share this one inset.
 const INSET: f32 = 24.;
@@ -867,7 +867,7 @@ mod fit_title_tests {
         assert_eq!(super::fit_title(&alone[0], &alone, 20), alone[0]);
     }
 }
-/// A moment as the system writes a short day and time ("Nov 14, 11:12 PM").
+/// A moment as the system writes a short day and time ("Nov 14, 11:12 GS").
 fn exact_time(at_ms: i64) -> String {
     use objc2_foundation::{NSDate, NSDateFormatter, NSString};
     let formatter = NSDateFormatter::new();
@@ -884,7 +884,7 @@ fn view_options() -> Vec<Value> {
     ]
 }
 impl ProjectLibrary {
-    fn motion(&mut self) -> &mut pm_shell::motion::Motion<u64> {
+    fn motion(&mut self) -> &mut gs_shell::motion::Motion<u64> {
         &mut self.motion
     }
     /// A sidebar row: symbol, label, trailing count.
@@ -899,11 +899,11 @@ impl ProjectLibrary {
         kit.nav_row(id, symbol, label, count, selected)
             .debug_selector(|| id.into())
     }
-    /// The sidebar's foot on Free, above the account: Aerolite and the plan the
+    /// The sidebar's foot on Free, above the account: goStudio Agent Lite and the plan the
     /// backend offers, its button straight to Checkout; once dismissed, never
     /// shown again. Nothing when signed out (the Sign In row), on a plan, or
     /// before the plans are read.
-    fn aero_offer(
+    fn goagent_offer(
         &self,
         kit: &Kit,
         account: &Value,
@@ -917,8 +917,8 @@ impl ProjectLibrary {
                 .kernel
                 .state()
                 .settings
-                .get(HOME_AEROLITE_OFFER_DISMISSED)
-                == Some(&pm_model::Value::Bool(true));
+                .get(HOME_GOAGENTLITE_OFFER_DISMISSED)
+                == Some(&gs_model::Value::Bool(true));
         if dismissed
             || account["signedIn"] != true
             || billing["state"] != "ready"
@@ -934,16 +934,16 @@ impl ProjectLibrary {
         let scale = window.scale_factor();
         let card_bg = linear_gradient(
             180.,
-            linear_color_stop(rgb(pm_shell::brand::AEROLITE_DEEP), 0.),
-            linear_color_stop(rgb(pm_shell::brand::AEROLITE_NIGHT), 0.58),
+            linear_color_stop(rgb(gs_shell::brand::GOAGENTLITE_DEEP), 0.),
+            linear_color_stop(rgb(gs_shell::brand::GOAGENTLITE_NIGHT), 0.58),
         )
         .color_space(ColorSpace::Oklab);
         Some(
             div()
-                .id("home-aero-offer")
-                .debug_selector(|| "home-aero-offer".into())
+                .id("home-goagent-offer")
+                .debug_selector(|| "home-goagent-offer".into())
                 .role(Role::Group)
-                .aria_label(format!("Aero, your editing agent. Get {plan}."))
+                .aria_label(format!("goStudio Agent, your editing agent. Get {plan}."))
                 .relative()
                 .mx(px(t.space.xs))
                 .mb(px(t.space.sm))
@@ -951,27 +951,27 @@ impl ProjectLibrary {
                 .flex()
                 .flex_col()
                 .gap(px(t.space.xs))
-                // Paper Powermove Aerolite Night Zenith + Sky-Blue surface.
+                // Paper goStudio Agent Lite Night Zenith + Sky-Blue surface.
                 .rounded(px(corner))
                 .bg(card_bg)
                 .border_1()
-                .border_color(ink(pm_shell::brand::AEROLITE_SKY, 0.28))
+                .border_color(ink(gs_shell::brand::GOAGENTLITE_SKY, 0.28))
                 .child(
                     div()
                         .pr(px(t.metrics.hit))
-                        .child(pm_shell::brand::aerolite_wordmark(22., scale)),
+                        .child(gs_shell::brand::goagentlite_wordmark(22., scale)),
                 )
                 .child(
                     div()
                         .pr(px(t.metrics.hit))
                         .text_role(t, Text::Caption)
-                        .text_color(ink(pm_shell::brand::AEROLITE_TINT, 0.78))
+                        .text_color(ink(gs_shell::brand::GOAGENTLITE_TINT, 0.78))
                         .child("Your editing agent, with inference included."),
                 )
                 .child(
                     div()
-                        .id("home-aero-offer-get")
-                        .debug_selector(|| "home-aero-offer-get".into())
+                        .id("home-goagent-offer-get")
+                        .debug_selector(|| "home-goagent-offer-get".into())
                         .role(Role::Button)
                         .aria_label(format!("Get {plan}"))
                         .tab_index(0)
@@ -979,14 +979,14 @@ impl ProjectLibrary {
                         .w_full()
                         .h(px(t.metrics.row))
                         .rounded(px(t.metrics.control_radius))
-                        .bg(rgb(pm_shell::brand::AEROLITE_SKY))
-                        .hover_style(|s| s.bg(rgb(pm_shell::brand::AEROLITE_LIGHT)))
+                        .bg(rgb(gs_shell::brand::GOAGENTLITE_SKY))
+                        .hover_style(|s| s.bg(rgb(gs_shell::brand::GOAGENTLITE_LIGHT)))
                         .flex()
                         .items_center()
                         .justify_center()
                         .text_role(t, Text::Label)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(pm_shell::brand::AEROLITE_NIGHT))
+                        .text_color(rgb(gs_shell::brand::GOAGENTLITE_NIGHT))
                         .child(format!("Get {plan}"))
                         .on_click(cx.listener(|_, _, _, cx| crate::cloud::subscribe_offered(cx))),
                 )
@@ -997,8 +997,8 @@ impl ProjectLibrary {
                         .top(px(t.space.xs))
                         .right(px(t.space.xs))
                         .child(
-                            kit.icon_button("home-aero-offer-close", "xmark", "Dismiss", false)
-                                .on_click(cx.listener(|v, _, _, cx| v.dismiss_aero_offer(cx))),
+                            kit.icon_button("home-goagent-offer-close", "xmark", "Dismiss", false)
+                                .on_click(cx.listener(|v, _, _, cx| v.dismiss_goagent_offer(cx))),
                         ),
                 )
                 .into_any_element(),
@@ -1284,7 +1284,7 @@ impl ProjectLibrary {
         self.motion
             .values
             .borrow_mut()
-            .insert(fade, pm_design::motion::Animated::unit(0.));
+            .insert(fade, gs_design::motion::Animated::unit(0.));
     }
     /// Draws the next waiting poster (one at a time, a moment after the last,
     /// while Home shows and nothing is opening): the project's stored version
@@ -1323,14 +1323,14 @@ impl ProjectLibrary {
             let png = cx
                 .background_executor()
                 .spawn(async move {
-                    let stored = match pm_kernel::LibraryStore::open(&profile).load(&poster) {
+                    let stored = match gs_kernel::LibraryStore::open(&profile).load(&poster) {
                         Ok(Some(stored)) => stored,
                         other => {
                             crate::diag::line(serde_json::json!({"poster": poster, "load": format!("{other:?}").chars().take(300).collect::<String>()}));
                             return None;
                         }
                     };
-                    let published = Arc::new(pm_kernel::detached_publication(&poster, stored.project));
+                    let published = Arc::new(gs_kernel::detached_publication(&poster, stored.project));
                     let png = crate::poster::write(&renderer, Some(published), &dir, &poster, taken, size, duration)?;
                     Some((png, crate::poster::blank(&crate::poster::files(&dir, &poster).1)))
                 })
@@ -1375,7 +1375,7 @@ impl ProjectLibrary {
     }
     /// A card's line of facts. Cards whose titles repeat tell apart: the
     /// edit (or, in the Trash, the deletion) is the exact day and time
-    /// ("Edited Nov 14, 11:12 PM") instead of "15 h ago", and the length
+    /// ("Edited Nov 14, 11:12 GS") instead of "15 h ago", and the length
     /// follows when it is known.
     fn mark_missing(&mut self, id: &str, missing: bool) {
         if missing {
@@ -1451,7 +1451,7 @@ impl ProjectLibrary {
         (width, height): (f32, f32),
     ) -> Div {
         let t = &kit.t;
-        let dark = t.scheme == pm_design::Scheme::Dark;
+        let dark = t.scheme == gs_design::Scheme::Dark;
         let outline = |radius: f32| {
             div()
                 .absolute()
@@ -1735,7 +1735,7 @@ impl ProjectLibrary {
                     v.open_menu(Menu::Row, window, cx);
                 }))
         });
-        let dark = t.scheme == pm_design::Scheme::Dark;
+        let dark = t.scheme == gs_design::Scheme::Dark;
         let (edge, edge_ink) = if selected {
             (1.5, 0.72)
         } else {
@@ -1865,7 +1865,7 @@ impl Render for ProjectLibrary {
         let t = self.tokens.clone();
         let (c, m) = (&t.colors, &t.metrics);
         let kit = Kit::new(&t, &self.motion, Self::motion, window, cx);
-        if self.search.is_none() && pm_shell::text::available(window) {
+        if self.search.is_none() && gs_shell::text::available(window) {
             let search = cx.new(|cx| {
                 NativeControl::header_search(
                     "Search projects",
@@ -1954,7 +1954,7 @@ impl Render for ProjectLibrary {
                 .on_click(cx.listener(|v, _, _, cx| (v.sink)(Outbound::Command("store"), cx))),
             )
             .child(div().flex_1())
-            .children(self.aero_offer(&kit, &account, window, cx))
+            .children(self.goagent_offer(&kit, &account, window, cx))
             .child(match identity {
                 Some(name) => self
                     .nav_row(
@@ -2007,7 +2007,7 @@ impl Render for ProjectLibrary {
             .or_else(|| self.notice.clone());
         // Newer work in the original app: one quiet line, never in the way.
         let recent = opening.is_none() && crate::recent_work::newer();
-        if self.new_project.is_none() && pm_shell::text::available(window) {
+        if self.new_project.is_none() && gs_shell::text::available(window) {
             let tokens = t.clone();
             let new_project = cx.new(|cx| {
                 NativeControl::new(
@@ -2104,7 +2104,7 @@ impl Render for ProjectLibrary {
                             .into_any_element(),
                         }),
                 );
-        if self.view_switch.is_none() && pm_shell::text::available(window) {
+        if self.view_switch.is_none() && gs_shell::text::available(window) {
             let tokens = t.clone();
             let index = json!(usize::from(self.layout == Layout::List));
             let switch = cx.new(|cx| {
@@ -2409,7 +2409,7 @@ impl Render for ProjectLibrary {
         };
         #[cfg(debug_assertions)]
         let body = if kit::GALLERY.load(std::sync::atomic::Ordering::Relaxed) {
-            if self.gallery_native.is_empty() && pm_shell::text::available(window) {
+            if self.gallery_native.is_empty() && gs_shell::text::available(window) {
                 type Sample = (Kind, &'static str, Value, Vec<Value>, Option<u32>);
                 let specs: [Sample; 9] = [
                     (Kind::Switch, "Switch off", json!(false), vec![], None),
@@ -2496,7 +2496,7 @@ impl Render for ProjectLibrary {
             .flex()
             .text_color(rgb(c.text))
             .text_role(&t, Text::Body)
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key))
             .child(sidebar)
@@ -2511,7 +2511,7 @@ impl Render for ProjectLibrary {
 #[cfg(debug_assertions)]
 impl ProjectLibrary {
     fn gallery(&self, kit: &Kit, cx: &App) -> AnyElement {
-        use pm_design::StripState;
+        use gs_design::StripState;
         let t = &kit.t;
         let c = &t.colors;
         let section = |title: &str| {
@@ -2774,11 +2774,11 @@ pub fn default_format() -> Format {
 /// S018's `Current` seed: the open composition's format. A key the composition
 /// doesn't author comes from the project, and a missing background from the
 /// shipped default.
-pub fn current_format(published: Option<&pm_kernel::Published>) -> Option<Format> {
+pub fn current_format(published: Option<&gs_kernel::Published>) -> Option<Format> {
     let snapshot = &published?.snapshot;
     let root = snapshot.root()?;
     let open = snapshot.open_comp();
-    let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+    let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
     let get = |key: &str| comp.get(key).or_else(|| root.get(key));
     let number = |key: &str| get(key).and_then(crate::node_number);
     Some(Format {

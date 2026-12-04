@@ -6,7 +6,7 @@
 export function installCorpusPage(): void {
   const w = window as any;
   if (w.__corpus) return;
-  const PM = w.PM;
+  const GS = w.GS;
 
   const toBase64 = (bytes: Uint8Array): string => {
     let out = '';
@@ -42,7 +42,7 @@ export function installCorpusPage(): void {
 
   const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   const isProperty = (value: any) => !!value && typeof value === 'object' && Array.isArray(value.kf) && 'v' in value;
-  const helpers = () => (globalThis as any).__powermove_runtime?.powermove;
+  const helpers = () => (globalThis as any).__gostudio_runtime?.gostudio;
 
   /** The bundled legacy helpers (inject.ts): the app's own source, loaded beside it. */
   const legacy = () => {
@@ -51,15 +51,15 @@ export function installCorpusPage(): void {
     return helpers;
   };
   /** `legacy/core/retiming.ts` sourceTime. */
-  const sourceTime = (layer: any, time: number): number => legacy().sourceTime(PM, layer, time);
+  const sourceTime = (layer: any, time: number): number => legacy().sourceTime(GS, layer, time);
 
-  /** `legacy/gl/raster.ts` resolvedTextContent, which the renderer does not expose on PM. */
+  /** `legacy/gl/raster.ts` resolvedTextContent, which the renderer does not expose on GS. */
   const resolvedTextContent = (layer: any, time: number) => {
-    const d = PM.resolveContent(layer, time);
+    const d = GS.resolveContent(layer, time);
     const value = (key: string) => {
       const source = d?.[key];
       if (!source || typeof source !== 'object' || Array.isArray(source)) return Number(source) || 0;
-      return Number(PM.evP(layer, source, time, 'c.' + key)) || 0;
+      return Number(GS.evP(layer, source, time, 'c.' + key)) || 0;
     };
     const boxWidth = Math.max(0, value('boxWidth')), boxHeight = Math.max(0, value('boxHeight'));
     const resolved: any = { ...d, boxWidth, boxHeight, paragraph: boxWidth > 0 };
@@ -67,7 +67,7 @@ export function installCorpusPage(): void {
       if (!key.startsWith('fontAxis.')) continue;
       const source = d[key];
       if (!source || typeof source !== 'object' || !Array.isArray(source.kf)) continue;
-      resolved[key] = Number(PM.evP(layer, source, time, 'c.' + key));
+      resolved[key] = Number(GS.evP(layer, source, time, 'c.' + key));
     }
     return resolved;
   };
@@ -81,9 +81,9 @@ export function installCorpusPage(): void {
    */
   const textAnimation = (layer: any, time: number) => {
     const T = legacy();
-    const d = resolvedTextContent(layer, time), layout = PM.textLayout(layer, time);
-    const animation = T.textAnimationState(PM, layer, time, layout);
-    const glyphs = T.animatedGlyphs(PM, layer, time, d, layout, animation);
+    const d = resolvedTextContent(layer, time), layout = GS.textLayout(layer, time);
+    const animation = T.textAnimationState(GS, layer, time, layout);
+    const glyphs = T.animatedGlyphs(GS, layer, time, d, layout, animation);
     // The resolved style per glyph: base typography plus every key a range style sets.
     const styleKeys = new Set(['font', 'weight', 'size', 'color', 'italic', 'tracking', ...animation.styles.flatMap((range: any) => Object.keys(range.p || {}))]);
     return {
@@ -100,11 +100,11 @@ export function installCorpusPage(): void {
     const channels: Record<string, any> = {};
     const errors: Record<string, string> = {};
     let props: any[] = [];
-    try { props = PM.allProps(layer); } catch (error: any) { errors['*allProps'] = String(error?.message || error); }
+    try { props = GS.allProps(layer); } catch (error: any) { errors['*allProps'] = String(error?.message || error); }
     for (const { key, prop } of props) {
       try {
-        channels[key] = plain(key in (layer.p || {}) ? PM.ev(layer, key, time) : PM.evP(layer, prop, time, key));
-        const message = PM.expressionErrors.get(prop);
+        channels[key] = plain(key in (layer.p || {}) ? GS.ev(layer, key, time) : GS.evP(layer, prop, time, key));
+        const message = GS.expressionErrors.get(prop);
         if (message) errors[key] = message;
       } catch (error: any) { errors[key] = String(error?.message || error); }
     }
@@ -113,32 +113,32 @@ export function installCorpusPage(): void {
     const state: any = {
       id: layer.id, name: layer.name, type: layer.type, index: comp.layers.indexOf(layer),
       definition: layer.type === 'extension' ? layer.d?.definition ?? null : undefined,
-      active: safe('active', () => PM.active(layer, time)),
+      active: safe('active', () => GS.active(layer, time)),
       channels,
       layerFields: safe('layerFields', () => ({
-        blend: isProperty(layer.blend) ? PM.evP(layer, layer.blend, time, 'l.blend') : layer.blend,
-        mblur: isProperty(layer.mblur) ? PM.evP(layer, layer.mblur, time, 'l.mblur') : layer.mblur,
-        on: isProperty(layer.on) ? PM.evP(layer, layer.on, time, 'l.on') : layer.on,
-        matteMode: isProperty(layer.matteMode) ? PM.evP(layer, layer.matteMode, time, 'l.matteMode') : layer.matteMode ?? null,
+        blend: isProperty(layer.blend) ? GS.evP(layer, layer.blend, time, 'l.blend') : layer.blend,
+        mblur: isProperty(layer.mblur) ? GS.evP(layer, layer.mblur, time, 'l.mblur') : layer.mblur,
+        on: isProperty(layer.on) ? GS.evP(layer, layer.on, time, 'l.on') : layer.on,
+        matteMode: isProperty(layer.matteMode) ? GS.evP(layer, layer.matteMode, time, 'l.matteMode') : layer.matteMode ?? null,
         matteSource: layer.matteSource ?? null, parent: layer.parent ?? null, group: layer.group ?? null, threeD, solo: !!layer.solo,
       })),
-      content: safe('content', () => PM.resolveContent(layer, time)),
-      localMatrix: layer.type === 'audio' ? null : safe('localMatrix', () => PM.localMatrix(layer, time)),
-      worldMatrix: layer.type === 'audio' ? null : safe('worldMatrix', () => PM.worldMatrix(layer, time)),
-      worldOpacity: layer.type === 'audio' ? null : safe('worldOpacity', () => PM.worldOpacity(layer, time)),
-      planeMatrix: threeD ? safe('planeMatrix', () => helpers()?.planeMatrix(PM, layer, time)) : null,
-      bounds: layer.type === 'audio' ? null : safe('bounds', () => PM.GL.bounds(layer, time)),
+      content: safe('content', () => GS.resolveContent(layer, time)),
+      localMatrix: layer.type === 'audio' ? null : safe('localMatrix', () => GS.localMatrix(layer, time)),
+      worldMatrix: layer.type === 'audio' ? null : safe('worldMatrix', () => GS.worldMatrix(layer, time)),
+      worldOpacity: layer.type === 'audio' ? null : safe('worldOpacity', () => GS.worldOpacity(layer, time)),
+      planeMatrix: threeD ? safe('planeMatrix', () => helpers()?.planeMatrix(GS, layer, time)) : null,
+      bounds: layer.type === 'audio' ? null : safe('bounds', () => GS.GL.bounds(layer, time)),
     };
     if (layer.type === 'video' || layer.type === 'precomp' || layer.type === 'audio') state.sourceTime = safe('sourceTime', () => sourceTime(layer, time));
     if (layer.type === 'text') {
-      state.textLayout = safe('textLayout', () => PM.textLayout(layer, time));
-      state.textRaster = safe('textRaster', () => { const g = PM.textRasterGeometry(layer, 1, time); return { w: g?.w, h: g?.h, anchorX: g?.anchorX, anchorY: g?.anchorY, density: g?.density, selection: g?.selection }; });
+      state.textLayout = safe('textLayout', () => GS.textLayout(layer, time));
+      state.textRaster = safe('textRaster', () => { const g = GS.textRasterGeometry(layer, 1, time); return { w: g?.w, h: g?.h, anchorX: g?.anchorX, anchorY: g?.anchorY, density: g?.density, selection: g?.selection }; });
       if (layer.d?.animators?.length || layer.d?.styles?.length) state.textAnimation = safe('textAnimation', () => textAnimation(layer, time));
     }
-    if (layer.type === 'captions') state.captionBounds = safe('captionBounds', () => PM.captionBounds(layer, time));
+    if (layer.type === 'captions') state.captionBounds = safe('captionBounds', () => GS.captionBounds(layer, time));
     if (layer.type === 'shape' && layer.d?.paths?.length) {
       state.paths = safe('paths', () => layer.d.paths.map((path: any) => ({
-        id: path.id, values: helpers()?.pathValues(PM, layer, path, time), matrix: helpers()?.groupMatrix(PM, layer, path, time),
+        id: path.id, values: helpers()?.pathValues(GS, layer, path, time), matrix: helpers()?.groupMatrix(GS, layer, path, time),
       })));
     }
     if (Object.keys(errors).length) state.errors = errors;
@@ -146,17 +146,17 @@ export function installCorpusPage(): void {
   };
 
   const compositionState = (comp: any, time: number, depth: number): any => {
-    PM.beginEval(time);
+    GS.beginEval(time);
     const layers = comp.layers.map((layer: any) => layerState(layer, time, comp));
     const nested: any[] = [];
     if (depth < 4) for (const layer of comp.layers) {
-      if (layer.type !== 'precomp' || !PM.active(layer, time)) continue;
-      const sub = PM.compOf?.(layer) || PM.proj.comps?.[layer.d?.comp];
+      if (layer.type !== 'precomp' || !GS.active(layer, time)) continue;
+      const sub = GS.compOf?.(layer) || GS.proj.comps?.[layer.d?.comp];
       if (!sub) continue;
       const at = sourceTime(layer, time);
-      PM.scope.push(sub);
+      GS.scope.push(sub);
       try { nested.push({ layer: layer.id, comp: layer.d.comp, time: at, state: compositionState(sub, at, depth + 1) }); }
-      finally { PM.scope.pop(); PM.beginEval(time); }
+      finally { GS.scope.pop(); GS.beginEval(time); }
     }
     return { id: comp.compId ?? comp.id, w: comp.w, h: comp.h, fps: comp.fps, time, layers, precomps: nested };
   };
@@ -165,14 +165,14 @@ export function installCorpusPage(): void {
     errors: [] as string[],
 
     async open(doc: any): Promise<{ hydrated: any }> {
-      await PM.Kernel.loader.builtinsReady;
-      window.dispatchEvent(new CustomEvent('pm-open-project', { detail: JSON.parse(JSON.stringify(doc)) }));
-      if (PM.ProjectsScreen?.isOpen) PM.ProjectsScreen.hide();
-      for (let i = 0; i < 200 && PM.proj?.id !== doc.id; i++) await sleep(25);
-      if (PM.proj?.id !== doc.id) throw new Error(`Project ${doc.id} did not open`);
-      await PM.projectAssetsReady;
-      PM.pause();
-      return { hydrated: JSON.parse(JSON.stringify(PM.proj)) };
+      await GS.Kernel.loader.builtinsReady;
+      window.dispatchEvent(new CustomEvent('gs-open-project', { detail: JSON.parse(JSON.stringify(doc)) }));
+      if (GS.ProjectsScreen?.isOpen) GS.ProjectsScreen.hide();
+      for (let i = 0; i < 200 && GS.proj?.id !== doc.id; i++) await sleep(25);
+      if (GS.proj?.id !== doc.id) throw new Error(`Project ${doc.id} did not open`);
+      await GS.projectAssetsReady;
+      GS.pause();
+      return { hydrated: JSON.parse(JSON.stringify(GS.proj)) };
     },
 
     /** Import the files chosen into `#corpus-media` through the app's asset path. */
@@ -181,7 +181,7 @@ export function installCorpusPage(): void {
       const out: Record<string, any> = {};
       for (const file of Array.from(input.files || [])) {
         try {
-          const asset = await PM.assets.add(file, { newAsset: true, silent: true });
+          const asset = await GS.assets.add(file, { newAsset: true, silent: true });
           out[file.name] = { id: asset.id, kind: asset.kind };
         } catch (error: any) { out[file.name] = { id: '', kind: '', error: String(error?.message || error) }; }
       }
@@ -212,7 +212,7 @@ export function installCorpusPage(): void {
         if (value && typeof value === 'object') { for (const key of Object.keys(value)) value[key] = visit(value[key]); return value; }
         return value;
       };
-      const project = JSON.parse(JSON.stringify(PM.proj));
+      const project = JSON.parse(JSON.stringify(GS.proj));
       project.layers = visit(project.layers);
       project.comps = visit(project.comps);
       return { project, count };
@@ -222,11 +222,11 @@ export function installCorpusPage(): void {
       const deadline = performance.now() + timeoutMs;
       const pending = () => {
         const out: string[] = [];
-        if (PM.assets.loading?.size) out.push(`loading: ${[...PM.assets.loading].join(', ')}`);
-        for (const [id, error] of PM.assets.errors ?? []) out.push(`error ${id}: ${error}`);
-        for (const comp of [PM.proj, ...Object.values<any>(PM.proj.comps || {})]) for (const layer of comp.layers) {
+        if (GS.assets.loading?.size) out.push(`loading: ${[...GS.assets.loading].join(', ')}`);
+        for (const [id, error] of GS.assets.errors ?? []) out.push(`error ${id}: ${error}`);
+        for (const comp of [GS.proj, ...Object.values<any>(GS.proj.comps || {})]) for (const layer of comp.layers) {
           if (layer.type !== 'video') continue;
-          const asset = PM.assets.get?.(layer.d.asset);
+          const asset = GS.assets.get?.(layer.d.asset);
           if (!asset) out.push(`video ${layer.name}: asset ${layer.d.asset} not loaded`);
           else if (asset.el && asset.el.readyState < 2) out.push(`video ${layer.name}: readyState ${asset.el.readyState}`);
         }
@@ -245,16 +245,16 @@ export function installCorpusPage(): void {
      */
     async settle(time: number, timeoutMs = 15000): Promise<{ stable: boolean; renders: number; prepareError?: string }> {
       const deadline = performance.now() + timeoutMs;
-      const w = Math.max(2, Math.round(PM.proj.w / 4)), h = Math.max(2, Math.round(PM.proj.h / 4));
+      const w = Math.max(2, Math.round(GS.proj.w / 4)), h = Math.max(2, Math.round(GS.proj.h / 4));
       let previous = '', streak = 0, renders = 0, prepareError: string | undefined;
-      PM.pause();
-      PM.Export.busy = true;
+      GS.pause();
+      GS.Export.busy = true;
       try {
         while (performance.now() < deadline) {
-          try { await PM.prepareFrame(time); prepareError = undefined; }
+          try { await GS.prepareFrame(time); prepareError = undefined; }
           catch (error: any) { prepareError = String(error?.message || error); }
-          const pixels = PM.GL.renderToPixels(time, w, h, { opaque: true, mblur: false });
-          PM.preparedVideoFrames = null;
+          const pixels = GS.GL.renderToPixels(time, w, h, { opaque: true, mblur: false });
+          GS.preparedVideoFrames = null;
           renders++;
           let hash = 2166136261;
           for (let i = 0; i < pixels.length; i++) hash = Math.imul(hash ^ pixels[i], 16777619);
@@ -266,31 +266,31 @@ export function installCorpusPage(): void {
         }
         return { stable: false, renders, ...(prepareError ? { prepareError } : {}) };
       } finally {
-        PM.preparedVideoFrames = null;
-        PM.Export.busy = false;
+        GS.preparedVideoFrames = null;
+        GS.Export.busy = false;
       }
     },
 
     /** One sample: opaque RGBA8 (export path), optional transparent float RGBA and straight-alpha RGBA8, evaluated state. */
     async capture(args: { time: number; width: number; height: number; alpha: boolean; evaluate: boolean; blurSamples?: number[] }) {
       const { time, width, height } = args;
-      const gl = PM.GL.gl;
-      const shutter = PM.proj.shutter || .5;
-      const quality = PM.quality;
+      const gl = GS.GL.gl;
+      const shutter = GS.proj.shutter || .5;
+      const quality = GS.quality;
       const out: any = { time, width, height, glErrors: [], warnings: [] };
-      PM.pause();
-      PM.Export.busy = true;
+      GS.pause();
+      GS.Export.busy = true;
       try {
-        PM.quality = 1;
+        GS.quality = 1;
         // The exporter stops when prepareFrame throws (for example on a composition cycle);
         // the corpus records the error and still captures what the compositor draws.
-        try { await PM.prepareFrame(time); }
+        try { await GS.prepareFrame(time); }
         catch (error: any) { out.prepareError = String(error?.message || error); }
         // GL error flags are sticky: drain what earlier renders (the viewer, the previous
         // project) left so the errors recorded below belong to this sample's renders.
         for (let i = 0, error = gl.getError(); error !== gl.NO_ERROR && i < 32; i++, error = gl.getError()) out.warnings.push(`GL error ${error} pending before the sample's renders`);
         const opaqueOptions = { mblur: true, mbSamples: 16, shutter, opaque: true, topDownOpaque: true };
-        const opaque = PM.GL.renderToPixels(time, width, height, opaqueOptions);
+        const opaque = GS.GL.renderToPixels(time, width, height, opaqueOptions);
         if (!opaque || opaque.length !== width * height * 4) throw new Error('Opaque capture returned no pixels');
         out.opaque = { options: opaqueOptions, base64: toBase64(opaque) };
         if (args.alpha) {
@@ -303,7 +303,7 @@ export function installCorpusPage(): void {
           };
           const alphaOptions = { transparent: true, mblur: true, mbSamples: 20, shutter };
           let px: Uint8Array;
-          try { px = PM.GL.renderToPixels(time, width, height, alphaOptions); }
+          try { px = GS.GL.renderToPixels(time, width, height, alphaOptions); }
           finally { gl.readPixels = read; }
           const captured = floats as Float32Array | null;
           if (!captured || captured.length !== width * height * 4) throw new Error('Transparent capture did not read float pixels');
@@ -338,7 +338,7 @@ export function installCorpusPage(): void {
             return result;
           };
           const options = { transparent: true, mblur: true, mbSamples: samples, shutter };
-          try { PM.GL.renderToPixels(time, width, height, options); }
+          try { GS.GL.renderToPixels(time, width, height, options); }
           finally { gl.readPixels = read; }
           const captured = floats as Float32Array | null;
           if (!captured || captured.length !== width * height * 4) throw new Error(`The ${samples}-sample capture did not read float pixels`);
@@ -346,39 +346,39 @@ export function installCorpusPage(): void {
           for (let y = 0; y < height; y++) flipped.set(captured.subarray((height - 1 - y) * rowFloats, (height - y) * rowFloats), y * rowFloats);
           (out.blur ??= []).push({ samples, options, floatBase64: toBase64(new Uint8Array(flipped.buffer)) });
         }
-        out.glErrors = [...(PM.GL.errors?.entries?.() ?? [])].map(([key, value]: any) => `${key}: ${value}`);
+        out.glErrors = [...(GS.GL.errors?.entries?.() ?? [])].map(([key, value]: any) => `${key}: ${value}`);
         const glError = gl.getError();
         if (glError) out.glErrors.push(`gl.getError() = ${glError}`);
         if (args.evaluate) {
-          const previousTime = PM.time;
+          const previousTime = GS.time;
           try {
-            PM.time = time;
-            const state = compositionState(PM.proj, time, 0);
+            GS.time = time;
+            const state = compositionState(GS.proj, time, 0);
             let scene3d = null;
             try {
-              const hasScene = [PM.proj, ...Object.values<any>(PM.proj.comps || {})].some((comp: any) => comp.layers.some((l: any) => /^powermove\.3d\.(object|light|camera)$/.test(l.d?.definition || '')));
-              if (hasScene) scene3d = plain(PM.Kernel.api('powermove.engine-corpus').scene3d.describe());
+              const hasScene = [GS.proj, ...Object.values<any>(GS.proj.comps || {})].some((comp: any) => comp.layers.some((l: any) => /^gostudio\.3d\.(object|light|camera)$/.test(l.d?.definition || '')));
+              if (hasScene) scene3d = plain(GS.Kernel.api('gostudio.engine-corpus').scene3d.describe());
             } catch (error: any) { out.warnings.push(`scene3d.describe: ${error?.message || error}`); }
             const shaderMeta: Record<string, any> = {};
-            for (const comp of [PM.proj, ...Object.values<any>(PM.proj.comps || {})]) for (const layer of comp.layers) {
+            for (const comp of [GS.proj, ...Object.values<any>(GS.proj.comps || {})]) for (const layer of comp.layers) {
               if (layer.type !== 'shader' && layer.type !== 'extension') continue;
-              try { const meta = PM.UIState?.getShaderMeta?.(layer); if (meta) shaderMeta[layer.id] = plain(meta); } catch { /* no meta */ }
+              try { const meta = GS.UIState?.getShaderMeta?.(layer); if (meta) shaderMeta[layer.id] = plain(meta); } catch { /* no meta */ }
             }
-            out.evaluated = { format: 'powermove-corpus-eval', version: 1, time, composition: state, scene3d, shaderMeta };
-          } finally { PM.time = previousTime; PM.beginEval(NaN); }
+            out.evaluated = { format: 'gostudio-corpus-eval', version: 1, time, composition: state, scene3d, shaderMeta };
+          } finally { GS.time = previousTime; GS.beginEval(NaN); }
         }
       } finally {
-        PM.preparedVideoFrames = null;
-        PM.Export.busy = false;
-        PM.quality = quality;
+        GS.preparedVideoFrames = null;
+        GS.Export.busy = false;
+        GS.quality = quality;
       }
       return out;
     },
 
-    shaderPresets(): Record<string, string> { return { ...PM.SHADER_PRESETS }; },
+    shaderPresets(): Record<string, string> { return { ...GS.SHADER_PRESETS }; },
 
     environment(): any {
-      const gl = PM.GL.gl;
+      const gl = GS.GL.gl;
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       return {
         userAgent: navigator.userAgent,
@@ -389,7 +389,7 @@ export function installCorpusPage(): void {
         maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
         floatColorBuffer: !!gl.getExtension('EXT_color_buffer_float'),
         devicePixelRatio: window.devicePixelRatio,
-        appVersion: PM.version ?? null,
+        appVersion: GS.version ?? null,
       };
     },
   };
@@ -403,19 +403,19 @@ export function installCorpusPage(): void {
  * not part of the corpus. Returns the raw `renderToPixels` bytes per label.
  */
 export function renderingPerformanceScenarios(): { images: Record<string, string>; flatMatches: boolean; errors: string[]; glError: number } {
-  const PM = (window as any).PM, GL = PM.GL, gl = GL.gl;
-  PM.pause(); PM.agentFrameCapture = true;
-  const project = PM.mkProject({ name: 'Render performance', w: 640, h: 360, fps: 30, dur: 3, bg: '#182439' });
+  const GS = (window as any).GS, GL = GS.GL, gl = GL.gl;
+  GS.pause(); GS.agentFrameCapture = true;
+  const project = GS.mkProject({ name: 'Render performance', w: 640, h: 360, fps: 30, dur: 3, bg: '#182439' });
   for (let i = 0; i < 180; i++) {
-    const group = PM.mkLayer('group', {}, project);
-    const child = PM.mkLayer('shape', {
+    const group = GS.mkLayer('group', {}, project);
+    const child = GS.mkLayer('shape', {
       d: { shape: i % 2 ? 'ellipse' : 'rect', w: 40, h: 32, radius: 7, color: i % 2 ? '#ee7733' : '#44aadd' },
       p: { 'position.x': 20 + i % 18 * 35, 'position.y': 20 + Math.floor(i / 18) * 34, opacity: 65 },
     }, project);
     child.group = group.id;
     project.layers.push(group, child);
   }
-  PM.proj = project; PM.touch();
+  GS.proj = project; GS.touch();
   const images: Record<string, Uint8Array> = {};
   const capture = (label: string, time: number, opaque: boolean, w = 320, h = 180) => {
     images[label] = GL.renderToPixels(time, w, h, { opaque, mblur: true, mbSamples: 3 });
@@ -425,36 +425,36 @@ export function renderingPerformanceScenarios(): { images: Record<string, string
   const groupedLayers = project.layers;
   project.layers = project.layers.filter((layer: any) => layer.type !== 'group');
   const owners = project.layers.map((layer: any) => layer.group);
-  project.layers.forEach((layer: any) => { layer.group = null; }); PM.touch();
+  project.layers.forEach((layer: any) => { layer.group = null; }); GS.touch();
   const flatPixels = GL.renderToPixels(0, 320, 180, { opaque: true, mblur: true, mbSamples: 3 });
   const flatMatches = groupedPixels.every((value: number, i: number) => value === flatPixels[i]);
   project.layers.forEach((layer: any, i: number) => { layer.group = owners[i]; });
-  project.layers = groupedLayers; PM.touch();
+  project.layers = groupedLayers; GS.touch();
   const group = project.layers[0], child = project.layers[1];
   group.p.opacity.v = 43;
   group.blend = 'screen';
-  PM.animate(child, 'rotation', [{ t: 0, v: 0 }, { t: 2, v: 130 }]);
-  child.mblur = true; PM.touch();
+  GS.animate(child, 'rotation', [{ t: 0, v: 0 }, { t: 2, v: 130 }]);
+  child.mblur = true; GS.touch();
   capture('styled', .75, true);
   capture('alpha', .75, false);
   capture('resize', .25, true, 160, 90);
   capture('reverse', 0, true);
-  const mask = PM.mkMask('rect', project);
+  const mask = GS.mkMask('rect', project);
   mask.p.x.v = 28; mask.p.y.v = 25; mask.p.w.v = 40; mask.p.h.v = 35;
-  group.masks.push(mask); PM.touch();
+  group.masks.push(mask); GS.touch();
   capture('mask', .75, true);
-  group.solo = true; PM.touch(); capture('solo', 1, true);
-  group.solo = false; group.masks = []; group.blend = 'normal'; group.p.opacity.v = 100; child.mblur = false; PM.touch();
-  project.backgroundFill = { type: 'none', stops: [], angle: 0 }; PM.touch();
+  group.solo = true; GS.touch(); capture('solo', 1, true);
+  group.solo = false; group.masks = []; group.blend = 'normal'; group.p.opacity.v = 100; child.mblur = false; GS.touch();
+  project.backgroundFill = { type: 'none', stops: [], angle: 0 }; GS.touch();
   capture('transparent-background', .75, false);
-  group.fx.push(PM.mkEffect('blur')); PM.touch(); capture('group-effect', .75, false);
+  group.fx.push(GS.mkEffect('blur')); GS.touch(); capture('group-effect', .75, false);
   group.fx = [];
-  group.transitionIn = { type: 'crossfade', dur: .5, p: {} }; PM.touch(); capture('transition', .25, true);
+  group.transitionIn = { type: 'crossfade', dur: .5, p: {} }; GS.touch(); capture('transition', .25, true);
   group.transitionIn = null;
-  group.matteSource = project.layers[3].id; PM.touch(); capture('matte', .75, false);
+  group.matteSource = project.layers[3].id; GS.touch(); capture('matte', .75, false);
   group.matteSource = null;
-  const outer = PM.mkLayer('group', {}, project); outer.p.opacity.v = 70;
-  group.group = outer.id; project.layers.unshift(outer); PM.touch(); capture('nested-boundary', .75, false);
+  const outer = GS.mkLayer('group', {}, project); outer.p.opacity.v = 70;
+  group.group = outer.id; project.layers.unshift(outer); GS.touch(); capture('nested-boundary', .75, false);
   const encoded: Record<string, string> = {};
   for (const [label, bytes] of Object.entries(images)) {
     let text = '';

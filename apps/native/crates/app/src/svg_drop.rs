@@ -1,21 +1,21 @@
 //! SVG drag target, aligned with the actual composition frame.
 use crate::gizmo::ViewFrame;
 use gpui::{prelude::*, *};
-use pm_design::{Elevation, Text, Tokens};
-use pm_shell::kit::Recipes;
+use gs_design::{Elevation, Text, Tokens};
+use gs_shell::kit::Recipes;
 
 pub(crate) fn filename(paths: &ExternalPaths) -> Option<String> {
     paths
         .paths()
         .iter()
-        .find(|path| pm_builtins::media_import::is_svg_path(path))
+        .find(|path| gs_builtins::media_import::is_svg_path(path))
         .and_then(|path| path.file_name())
         .map(|name| name.to_string_lossy().into_owned())
 }
 
 pub(crate) fn project_filename(drag: &crate::v4_view::PanelDrag) -> Option<&str> {
-    (drag.panel == pm_builtins::PROJECT_PANEL
-        && pm_builtins::media_import::is_svg_path(std::path::Path::new(drag.label.as_ref())))
+    (drag.panel == gs_builtins::PROJECT_PANEL
+        && gs_builtins::media_import::is_svg_path(std::path::Path::new(drag.label.as_ref())))
     .then_some(drag.label.as_ref())
 }
 

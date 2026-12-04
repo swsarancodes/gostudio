@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "${0:A:h}"
 source ../../../../engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 python3 - <<'PY'
 import os,subprocess
 s=os.statvfs('/')

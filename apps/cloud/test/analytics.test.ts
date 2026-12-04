@@ -1,4 +1,4 @@
-/* Aero & Billing analytics: the admin endpoints (auth, aggregates on seeded ledger rows, unblock) and the PostHog
+/* goStudio Agent & Billing analytics: the admin endpoints (auth, aggregates on seeded ledger rows, unblock) and the PostHog
    server events (off unless configured, never blocking, never content). */
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
@@ -7,23 +7,23 @@ import { makeEnv } from './env';
 import { seedAdmin, seedSession } from './helpers';
 import { frames, fxReduce, stack, subscribe } from './billing-helpers';
 import { createApp } from '../src/app';
-import { aeroBlocks, billingReversals, creditLedger, moderationLog, subscriptions } from '../src/db/schema';
+import { goagentBlocks, billingReversals, creditLedger, moderationLog, subscriptions } from '../src/db/schema';
 import { emitter, telemetryOn } from '../src/telemetry';
 import type { Data } from '../src/db/client';
 
 const DAY = 86_400_000;
 
-test('the Aero & Billing endpoints are admin only (RL_ADMIN and the admins row)', async () =>
+test('the goStudio Agent & Billing endpoints are admin only (RL_ADMIN and the admins row)', async () =>
   withData(async (data) => {
     const env = makeEnv(data), app = createApp({ data: () => data });
     const someone = await seedSession(data, env, 'someone@example.com');
     const admin = await seedAdmin(data, env);
-    expect((await app.request('/v1/admin/aero/overview', {}, env)).status).toBe(401);
-    expect((await app.request('/v1/admin/aero/overview', { headers: someone.headers }, env)).status).toBe(403);
-    expect((await app.request(`/v1/admin/aero/blocks/${someone.id}`, { method: 'DELETE', headers: someone.headers }, env)).status).toBe(403);
-    expect((await app.request('/v1/admin/aero/overview', { headers: admin.headers }, env)).status).toBe(200);
+    expect((await app.request('/v1/admin/goagent/overview', {}, env)).status).toBe(401);
+    expect((await app.request('/v1/admin/goagent/overview', { headers: someone.headers }, env)).status).toBe(403);
+    expect((await app.request(`/v1/admin/goagent/blocks/${someone.id}`, { method: 'DELETE', headers: someone.headers }, env)).status).toBe(403);
+    expect((await app.request('/v1/admin/goagent/overview', { headers: admin.headers }, env)).status).toBe(200);
     const limited = { ...env, RL_ADMIN: { limit: async () => ({ success: false }) } as RateLimit };
-    expect((await app.request('/v1/admin/aero/overview', { headers: admin.headers }, limited)).status).toBe(429);
+    expect((await app.request('/v1/admin/goagent/overview', { headers: admin.headers }, limited)).status).toBe(429);
   }));
 
 /** The current billing period every seeded row shares. */
@@ -36,13 +36,13 @@ const row = (userId: string, key: string, daysAgo: number, fields: Partial<typeo
 
 test('the overview adds up: usage today and over 30 days, per model and per day, subscriptions, top accounts, estimated, blocks, ceiling, reversals', async () =>
   withData(async (data) => {
-    const env = { ...makeEnv(data), AERO_GLOBAL_DAILY_USD: '50' }, app = createApp({ data: () => data });
+    const env = { ...makeEnv(data), GOAGENT_GLOBAL_DAILY_USD: '50' }, app = createApp({ data: () => data });
     const admin = await seedAdmin(data, env);
     const a = await seedSession(data, env, 'a@example.com');
     const b = await seedSession(data, env, 'b@example.com');
     const period = PERIOD;
-    // a: Aerolite, active; b: Aerolite, cancelling; plus one past due and one canceled.
-    const sub = (id: string, userId: string, status: string, cancelAtPeriodEnd = false, createdDaysAgo = 3) => ({ id, userId, stripeCustomerId: `cus_${id}`, stripePriceId: 'price_a', plan: 'aerolite', status, currentPeriodStart: period.periodStart, currentPeriodEnd: period.periodEnd, cancelAtPeriodEnd, stripeUpdatedAt: new Date(), createdAt: new Date(Date.now() - createdDaysAgo * DAY) });
+    // a: goStudio Agent Lite, active; b: goStudio Agent Lite, cancelling; plus one past due and one canceled.
+    const sub = (id: string, userId: string, status: string, cancelAtPeriodEnd = false, createdDaysAgo = 3) => ({ id, userId, stripeCustomerId: `cus_${id}`, stripePriceId: 'price_a', plan: 'goagentlite', status, currentPeriodStart: period.periodStart, currentPeriodEnd: period.periodEnd, cancelAtPeriodEnd, stripeUpdatedAt: new Date(), createdAt: new Date(Date.now() - createdDaysAgo * DAY) });
     await data.db.insert(subscriptions).values([sub('sub_a', a.id, 'active'), sub('sub_b', b.id, 'active', true, 45), sub('sub_c', admin.id, 'past_due'), sub('sub_d', admin.id, 'canceled')]);
     await data.db.insert(creditLedger).values({ userId: a.id, kind: 'grant', idempotencyKey: 'invoice:in_a', credits: 1000, ...period });
     await data.db.insert(creditLedger).values([
@@ -57,10 +57,10 @@ test('the overview adds up: usage today and over 30 days, per model and per day,
       // Forty days ago: outside the window.
       row(a.id, 'ancient', 40, { costNanoUsd: 9_000_000_000, inputTokens: 99_999, periodStart: new Date(Date.now() - 50 * DAY), periodEnd: new Date(Date.now() - 20 * DAY) }),
     ]);
-    await data.db.insert(aeroBlocks).values({ userId: b.id, reason: 'spend over hold', key: 'request:b:x' });
+    await data.db.insert(goagentBlocks).values({ userId: b.id, reason: 'spend over hold', key: 'request:b:x' });
     await data.db.insert(billingReversals).values({ invoiceId: 'in_refunded', userId: a.id, periodStart: period.periodStart, reason: 'charge.refunded', eventId: 'evt_1' });
 
-    const r = await app.request('/v1/admin/aero/overview', { headers: admin.headers }, env);
+    const r = await app.request('/v1/admin/goagent/overview', { headers: admin.headers }, env);
     expect(r.status).toBe(200);
     const o = await r.json() as any;
     // Today: $0.30 + $1.20 = $1.50 = 300 credits; 2 calls, 1 estimated; live hold excluded.
@@ -100,12 +100,12 @@ test('unblocking an account is an admin write, audit-logged', async () =>
     const env = makeEnv(data), app = createApp({ data: () => data });
     const admin = await seedAdmin(data, env);
     const blocked = await seedSession(data, env, 'blocked@example.com');
-    await data.db.insert(aeroBlocks).values({ userId: blocked.id, reason: 'spend over hold' });
-    expect((await app.request(`/v1/admin/aero/blocks/${blocked.id}`, { method: 'DELETE', headers: admin.headers }, env)).status).toBe(204);
-    expect(await data.db.select().from(aeroBlocks)).toHaveLength(0);
+    await data.db.insert(goagentBlocks).values({ userId: blocked.id, reason: 'spend over hold' });
+    expect((await app.request(`/v1/admin/goagent/blocks/${blocked.id}`, { method: 'DELETE', headers: admin.headers }, env)).status).toBe(204);
+    expect(await data.db.select().from(goagentBlocks)).toHaveLength(0);
     const [entry] = await data.db.select().from(moderationLog).where(eq(moderationLog.userId, blocked.id));
-    expect(entry).toMatchObject({ action: 'unblock_aero', actor: admin.id });
-    expect((await app.request(`/v1/admin/aero/blocks/${blocked.id}`, { method: 'DELETE', headers: admin.headers }, env)).status).toBe(404);
+    expect(entry).toMatchObject({ action: 'unblock_goagent', actor: admin.id });
+    expect((await app.request(`/v1/admin/goagent/blocks/${blocked.id}`, { method: 'DELETE', headers: admin.headers }, env)).status).toBe(404);
   }));
 
 test('PostHog is off unless configured (and off outside production unless POSTHOG_LOCAL), and emitting never blocks or throws', async () => {
@@ -134,7 +134,7 @@ function capture(hang = false) {
 }
 
 for (const hang of [false, true]) {
-  test(`server events: subscription_started, aero_call_settled (usage only, no content), credits_reversed${hang ? ', with PostHog not answering' : ''}`, async () =>
+  test(`server events: subscription_started, goagent_call_settled (usage only, no content), credits_reversed${hang ? ', with PostHog not answering' : ''}`, async () =>
     withData(async (data: Data) => {
       const posthog = capture(hang);
       const s = await stack(data);
@@ -143,16 +143,16 @@ for (const hang of [false, true]) {
         const { subscriptionId } = await subscribe(s);
         const secret = 'the secret prompt about my unreleased film';
         const started = performance.now();
-        const r = await s.request('/v2/aero/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, stream_options: { include_usage: true }, messages: [{ role: 'user', content: secret }] } });
+        const r = await s.request('/v2/goagent/chat/completions', { json: { model: 'openai/gpt-6-luna', stream: true, stream_options: { include_usage: true }, messages: [{ role: 'user', content: secret }] } });
         fxReduce(await frames(r));
         expect(performance.now() - started).toBeLessThan(3000);
         await s.stripe.refund([...s.stripe.state.invoices.values()].find(i => i.parent.subscription_details.subscription === subscriptionId)!.id);
         for (let i = 0; i < 100 && !posthog.events.some(e => e.event === 'credits_reversed'); i++) await new Promise(resolve => setTimeout(resolve, 20));
         const names = posthog.events.map(e => e.event);
         expect(names).toContain('subscription_started');
-        expect(names).toContain('aero_call_settled');
+        expect(names).toContain('goagent_call_settled');
         expect(names).toContain('credits_reversed');
-        const settled = posthog.events.find(e => e.event === 'aero_call_settled');
+        const settled = posthog.events.find(e => e.event === 'goagent_call_settled');
         expect(settled.distinct_id).toBe(s.user.id);
         expect(settled.api_key).toBe('phc_test');
         expect(settled.properties).toMatchObject({ model: 'openai/gpt-6-luna', provider: 'openai', usage_source: 'reported', estimated: false });

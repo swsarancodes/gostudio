@@ -18,7 +18,7 @@ const samples = {
 for (const [kind, token] of Object.entries(samples)) test(kind, () => expect(scanText('index.ts', `const value = '${token}'`).some((f) => f.kind === kind && f.hard)).toBe(true));
 test('entropy waiver and hard override', () => {
   const entropy = 'q7Az9M2bP4xT8nV6kR3wY5cH1jL0sD4fG9uQ';
-  const result = scanFiles([{ path: 'index.ts', text: `// powermove-secret-ok: test fixture\nconst v = '${entropy}';\nconst key = '${samples.github_token}'; // powermove-secret-ok: test fixture` }]);
+  const result = scanFiles([{ path: 'index.ts', text: `// gostudio-secret-ok: test fixture\nconst v = '${entropy}';\nconst key = '${samples.github_token}'; // gostudio-secret-ok: test fixture` }]);
   expect(result.waived.some((f) => f.kind === 'high_entropy' && f.waived === 'test fixture')).toBe(true);
   expect(result.blocked.some((f) => f.kind === 'github_token' && f.hard)).toBe(true);
 });

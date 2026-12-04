@@ -3,12 +3,12 @@ import { isProperty } from './content-properties';
 import { textAnimatorLabel } from './text-animation';
 export type PathVertex = { id:string; p:Record<string,any> };
 export type VectorPath = { id:string; name:string; parent:string|null; vertices:PathVertex[]; p:Record<string,any> };
-export function makeVectorPath(PM:any,name='Path'):VectorPath {
+export function makeVectorPath(GS:any,name='Path'):VectorPath {
   const values={x:0,y:0,rotation:0,scaleX:100,scaleY:100,closed:false,fill:'#E8E2CF',fillEnabled:true,fillOpacity:100,stroke:'#ffffff',strokeWidth:2,strokeOpacity:100,trimStart:0,trimEnd:100,trimOffset:0,copies:1,repeatX:30,repeatY:0,repeatRotation:0};
-  return {id:PM.uid('path'),name,parent:null,vertices:[],p:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,PM.P(v)]))};
+  return {id:GS.uid('path'),name,parent:null,vertices:[],p:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,GS.P(v)]))};
 }
-export function makeVertex(PM:any,x:number,y:number):PathVertex {
-  return {id:PM.uid('v'),p:Object.fromEntries(Object.entries({x,y,inX:0,inY:0,outX:0,outY:0}).map(([k,v])=>[k,PM.P(v)]))};
+export function makeVertex(GS:any,x:number,y:number):PathVertex {
+  return {id:GS.uid('v'),p:Object.fromEntries(Object.entries({x,y,inX:0,inY:0,outX:0,outY:0}).map(([k,v])=>[k,GS.P(v)]))};
 }
 export function structuredProperties(layer:any):any[] {
   const out:any[]=[];
@@ -22,8 +22,8 @@ export function structuredProperties(layer:any):any[] {
   for(const range of layer.d?.styles || [])for(const [key,prop] of Object.entries(range.p || {}))if(isProperty(prop))out.push({key:`ts.${range.id}.${key}`,prop,label:key,group:'Text range'});
   return out;
 }
-export function pathValues(PM:any,layer:any,path:VectorPath,time:number,prefix=`g.${path.id}`):any {
-  const read=(p:any,key:string)=>isProperty(p)?PM.evP(layer,p,time,key):p;
+export function pathValues(GS:any,layer:any,path:VectorPath,time:number,prefix=`g.${path.id}`):any {
+  const read=(p:any,key:string)=>isProperty(p)?GS.evP(layer,p,time,key):p;
   const values=Object.fromEntries(Object.entries(path.p).map(([k,p])=>[k,read(p,`${prefix}.${k}`)]));
   const vertices=path.vertices.map(v=>Object.fromEntries(Object.entries(v.p).map(([k,p])=>[k,Number(read(p,`${prefix}.v.${v.id}.${k}`)) || 0])));
   return {...values,vertices};
@@ -66,21 +66,21 @@ export function tracePath(context:CanvasRenderingContext2D,values:any):void {
   }
 }
 
-export function groupMatrix(PM:any,layer:any,path:VectorPath,time:number,seen=new Set<string>()):number[] {
+export function groupMatrix(GS:any,layer:any,path:VectorPath,time:number,seen=new Set<string>()):number[] {
   if(seen.has(path.id))return [1,0,0,1,0,0];seen.add(path.id);
   // A transform does not depend on vertices, fills, or strokes. Imported
   // artwork can have hundreds of paths; avoid evaluating them a second time.
   const v=Object.fromEntries(['x','y','rotation','scaleX','scaleY'].map(key=>{
-    const value=path.p[key];return [key,isProperty(value)?PM.evP(layer,value,time,`g.${path.id}.${key}`):value];
+    const value=path.p[key];return [key,isProperty(value)?GS.evP(layer,value,time,`g.${path.id}.${key}`):value];
   })),r=v.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
   const local=[c*v.scaleX/100,s*v.scaleX/100,-s*v.scaleY/100,c*v.scaleY/100,v.x,v.y];
   const parent=layer.d.paths?.find((p:VectorPath)=>p.id===path.parent);
-  return parent?PM.mul(groupMatrix(PM,layer,parent,time,seen),local):local;
+  return parent?GS.mul(groupMatrix(GS,layer,parent,time,seen),local):local;
 }
-export function pathRasterGeometry(PM:any,layer:any,time:number,scale:number,records = (layer.d.paths || []).map((path:VectorPath)=>({v:pathValues(PM,layer,path,time),matrix:groupMatrix(PM,layer,path,time)}))):any {
+export function pathRasterGeometry(GS:any,layer:any,time:number,scale:number,records = (layer.d.paths || []).map((path:VectorPath)=>({v:pathValues(GS,layer,path,time),matrix:groupMatrix(GS,layer,path,time)}))):any {
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const rec of records)for(let i=0;i<Math.min(256,Math.max(1,Math.round(rec.v.copies)));i++){
-    const r=i*rec.v.repeatRotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r),m=PM.mul(rec.matrix,[c,s,-s,c,i*rec.v.repeatX,i*rec.v.repeatY]);
+    const r=i*rec.v.repeatRotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r),m=GS.mul(rec.matrix,[c,s,-s,c,i*rec.v.repeatX,i*rec.v.repeatY]);
     for(const p of pathPoints(rec.v)){const x=m[0]*p[0]+m[2]*p[1]+m[4],y=m[1]*p[0]+m[3]*p[1]+m[5],pad=rec.v.strokeWidth*Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]))+4;
       x0=Math.min(x0,x-pad);y0=Math.min(y0,y-pad);x1=Math.max(x1,x+pad);y1=Math.max(y1,y+pad);}
   }
@@ -88,15 +88,15 @@ export function pathRasterGeometry(PM:any,layer:any,time:number,scale:number,rec
   const w=Math.max(1,x1-x0),h=Math.max(1,y1-y0),density=Math.min(scale,8192/w,8192/h);
   return {records,x0,y0,x1,y1,w,h,density,width:Math.ceil(w*density),height:Math.ceil(h*density)};
 }
-export function rasterPaths(PM:any,layer:any,time:number,scale:number,geometry=pathRasterGeometry(PM,layer,time,scale)):any {
+export function rasterPaths(GS:any,layer:any,time:number,scale:number,geometry=pathRasterGeometry(GS,layer,time,scale)):any {
   const {records,x0,y0,x1,y1,w,h,density}=geometry;
   const cv=document.createElement('canvas');cv.width=Math.ceil(w*density);cv.height=Math.ceil(h*density);
   const ctx=cv.getContext('2d')!;ctx.scale(density,density);ctx.translate(-x0,-y0);
   for(const rec of records)for(let i=0;i<Math.min(256,Math.max(1,Math.round(rec.v.copies)));i++){
     ctx.save();ctx.transform(...rec.matrix as [number,number,number,number,number,number]);ctx.translate(i*rec.v.repeatX,i*rec.v.repeatY);ctx.rotate(i*rec.v.repeatRotation*Math.PI/180);
     tracePath(ctx,rec.v);ctx.fillStyle=rec.v.fill;ctx.strokeStyle=rec.v.stroke;ctx.lineWidth=Math.max(0,rec.v.strokeWidth);
-    if(rec.v.closed && rec.v.fillEnabled && rec.v.trimEnd-rec.v.trimStart>=99.999){ctx.globalAlpha=Number.isFinite(Number(rec.v.fillOpacity))?PM.clamp(Number(rec.v.fillOpacity),0,100)/100:1;ctx.fill();}
-    if(rec.v.strokeWidth>0){ctx.globalAlpha=Number.isFinite(Number(rec.v.strokeOpacity))?PM.clamp(Number(rec.v.strokeOpacity),0,100)/100:1;ctx.stroke();}ctx.restore();
+    if(rec.v.closed && rec.v.fillEnabled && rec.v.trimEnd-rec.v.trimStart>=99.999){ctx.globalAlpha=Number.isFinite(Number(rec.v.fillOpacity))?GS.clamp(Number(rec.v.fillOpacity),0,100)/100:1;ctx.fill();}
+    if(rec.v.strokeWidth>0){ctx.globalAlpha=Number.isFinite(Number(rec.v.strokeOpacity))?GS.clamp(Number(rec.v.strokeOpacity),0,100)/100:1;ctx.stroke();}ctx.restore();
   }
   return {cv,w,h,anchorX:-x0,anchorY:-y0,selection:{x0,y0,x1,y1,w,h}};
 }
@@ -110,11 +110,11 @@ export function rasterPaths(PM:any,layer:any,time:number,scale:number,geometry=p
  * painted, at the exact backing resolution the viewer presents.
  */
 export function rasterPathsToViewport(
-  PM:any, layer:any, time:number, width:number, height:number,
+  GS:any, layer:any, time:number, width:number, height:number,
   world:[number,number,number,number,number,number], previous?:any,
 ):any {
   const paths=(layer.d?.paths || []) as VectorPath[];
-  const records=paths.map(path=>({v:pathValues(PM,layer,path,time),matrix:groupMatrix(PM,layer,path,time)}));
+  const records=paths.map(path=>({v:pathValues(GS,layer,path,time),matrix:groupMatrix(GS,layer,path,time)}));
   const signature=JSON.stringify([width,height,world,records]);
   if(previous?.signature===signature && previous.cv)return previous;
 
@@ -130,11 +130,11 @@ export function rasterPathsToViewport(
     tracePath(ctx,rec.v);
     ctx.fillStyle=rec.v.fill;ctx.strokeStyle=rec.v.stroke;ctx.lineWidth=Math.max(0,rec.v.strokeWidth);
     if(rec.v.closed && rec.v.fillEnabled && rec.v.trimEnd-rec.v.trimStart>=99.999){
-      ctx.globalAlpha=Number.isFinite(Number(rec.v.fillOpacity))?PM.clamp(Number(rec.v.fillOpacity),0,100)/100:1;
+      ctx.globalAlpha=Number.isFinite(Number(rec.v.fillOpacity))?GS.clamp(Number(rec.v.fillOpacity),0,100)/100:1;
       ctx.fill();
     }
     if(rec.v.strokeWidth>0){
-      ctx.globalAlpha=Number.isFinite(Number(rec.v.strokeOpacity))?PM.clamp(Number(rec.v.strokeOpacity),0,100)/100:1;
+      ctx.globalAlpha=Number.isFinite(Number(rec.v.strokeOpacity))?GS.clamp(Number(rec.v.strokeOpacity),0,100)/100:1;
       ctx.stroke();
     }
     ctx.restore();

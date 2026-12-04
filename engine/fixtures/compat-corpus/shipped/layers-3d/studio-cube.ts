@@ -1,6 +1,6 @@
-import type { ExtensionLayerDefinition } from 'powermove';
+import type { ExtensionLayerDefinition } from 'gostudio';
 
-export const STUDIO_CUBE_ID = 'powermove.3d.studio-cube';
+export const STUDIO_CUBE_ID = 'gostudio.3d.studio-cube';
 
 export const STUDIO_CUBE: ExtensionLayerDefinition = {
   id: STUDIO_CUBE_ID,

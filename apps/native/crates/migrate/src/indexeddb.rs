@@ -162,7 +162,7 @@ pub fn read(snapshot: &Snapshot) -> Result<MediaDatabase> {
     );
     let selected: Vec<u64> = names
         .iter()
-        .filter_map(|(id, name)| (name == "powermove-media").then_some(*id))
+        .filter_map(|(id, name)| (name == "gostudio-media").then_some(*id))
         .collect();
     // An absent database is different from a corrupt one; an empty fresh profile
     // is valid, but every record in a selected database must be decodable.

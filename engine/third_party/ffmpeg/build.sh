@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds Powermove's FFmpeg from pinned sources for macOS arm64 or x86_64.
+# Builds goStudio's FFmpeg from pinned sources for macOS arm64 or x86_64.
 #
 #   engine/third_party/ffmpeg/build.sh            # full build, then verify.sh
-#   PM_FFMPEG_JOBS=8 engine/third_party/ffmpeg/build.sh
+#   GS_FFMPEG_JOBS=8 engine/third_party/ffmpeg/build.sh
 #
 # LGPL components only: no --enable-gpl, no --enable-nonfree, no x264 or x265,
 # and no FFmpeg ProRes encoders (ProRes encode goes through VideoToolbox,
@@ -17,21 +17,21 @@
 #   manifest.json   versions, checksums, configure line, toolchain, outputs
 #
 # Environment overrides:
-#   PM_FFMPEG_ARCH       arm64 (default) or x86_64
-#   PM_FFMPEG_OUT        output directory           (default: <here>/out)
-#   PM_FFMPEG_WORK       scratch build directory    (default: <here>/work)
-#   PM_FFMPEG_DOWNLOADS  verified source cache      (default: <here>/downloads)
-#   PM_FFMPEG_JOBS       parallel jobs              (default: CPU count - 2)
-#   PM_FFMPEG_PYTHON     python >= 3.10 for meson   (default: python3 on PATH)
-#   PM_FFMPEG_SKIP_VERIFY=1   skip the verify.sh run at the end
+#   GS_FFMPEG_ARCH       arm64 (default) or x86_64
+#   GS_FFMPEG_OUT        output directory           (default: <here>/out)
+#   GS_FFMPEG_WORK       scratch build directory    (default: <here>/work)
+#   GS_FFMPEG_DOWNLOADS  verified source cache      (default: <here>/downloads)
+#   GS_FFMPEG_JOBS       parallel jobs              (default: CPU count - 2)
+#   GS_FFMPEG_PYTHON     python >= 3.10 for meson   (default: python3 on PATH)
+#   GS_FFMPEG_SKIP_VERIFY=1   skip the verify.sh run at the end
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ARCH="${PM_FFMPEG_ARCH:-arm64}"
-case "$ARCH" in arm64) FFMPEG_ARCH=aarch64 ;; x86_64) FFMPEG_ARCH=x86_64 ;; *) echo "Unsupported PM_FFMPEG_ARCH: $ARCH" >&2; exit 1 ;; esac
-OUT="${PM_FFMPEG_OUT:-$HERE/out}"
-WORK="${PM_FFMPEG_WORK:-$HERE/work}"
-DOWNLOADS="${PM_FFMPEG_DOWNLOADS:-$HERE/downloads}"
+ARCH="${GS_FFMPEG_ARCH:-arm64}"
+case "$ARCH" in arm64) FFMPEG_ARCH=aarch64 ;; x86_64) FFMPEG_ARCH=x86_64 ;; *) echo "Unsupported GS_FFMPEG_ARCH: $ARCH" >&2; exit 1 ;; esac
+OUT="${GS_FFMPEG_OUT:-$HERE/out}"
+WORK="${GS_FFMPEG_WORK:-$HERE/work}"
+DOWNLOADS="${GS_FFMPEG_DOWNLOADS:-$HERE/downloads}"
 LOCK="$HERE/sources.lock"
 
 # The deployment target follows Electron 44's minimum (LSMinimumSystemVersion 13.0).
@@ -39,7 +39,7 @@ DEPLOYMENT_TARGET="13.0"
 # The install prefix compiled into the binaries. It is never used at run time
 # (libraries load through @rpath); a fixed value keeps local paths out of the
 # shipped files and out of `ffmpeg -buildconf`.
-FAKE_PREFIX="/powermove/ffmpeg"
+FAKE_PREFIX="/gostudio/ffmpeg"
 
 log() { printf '\n==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -54,12 +54,12 @@ for tool in clang clang++ make cmake ninja pkg-config python3 curl shasum tar xz
   command -v "$tool" >/dev/null 2>&1 || die "missing build tool: $tool (see README.md, Build requirements)"
 done
 # Resolved before PATH is reordered below (macOS's /usr/bin/python3 is too old for meson).
-PYTHON="${PM_FFMPEG_PYTHON:-$(command -v python3)}"
+PYTHON="${GS_FFMPEG_PYTHON:-$(command -v python3)}"
 "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
-  || die "meson needs python3 >= 3.10 (found $("$PYTHON" --version 2>&1)); set PM_FFMPEG_PYTHON"
+  || die "meson needs python3 >= 3.10 (found $("$PYTHON" --version 2>&1)); set GS_FFMPEG_PYTHON"
 
-if [[ -n "${PM_FFMPEG_JOBS:-}" ]]; then
-  JOBS="$PM_FFMPEG_JOBS"
+if [[ -n "${GS_FFMPEG_JOBS:-}" ]]; then
+  JOBS="$GS_FFMPEG_JOBS"
 else
   JOBS=$(( $(sysctl -n hw.ncpu) - 2 ))
   (( JOBS >= 1 )) || JOBS=1
@@ -84,7 +84,7 @@ STAGE="$WORK/stage"
 TOOLS="$WORK/tools"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 # __FILE__ and similar strings in dependencies never carry local paths.
-PATH_MAP="-ffile-prefix-map=$WORK=/pm-ffmpeg"
+PATH_MAP="-ffile-prefix-map=$WORK=/gs-ffmpeg"
 BASE_FLAGS="-arch $ARCH -mmacosx-version-min=$DEPLOYMENT_TARGET $PATH_MAP"
 
 # ── Sources ──────────────────────────────────────────────────────────────────
@@ -296,7 +296,7 @@ CONFIGURE_FLAGS=(
 )
 
 if [[ "$ARCH" != "$(uname -m)" ]]; then CONFIGURE_FLAGS+=(--enable-cross-compile); fi
-export PM_FFMPEG_ARCH="$ARCH"
+export GS_FFMPEG_ARCH="$ARCH"
 
 log "configure FFmpeg $(version_of ffmpeg)"
 cd "$(src_of ffmpeg)"
@@ -379,6 +379,6 @@ DYLD_LIBRARY_PATH= "$OUT/bin/ffmpeg" -hide_banner -buildconf > "$WORK/buildconf.
 
 log "done: $OUT"
 
-if [[ "${PM_FFMPEG_SKIP_VERIFY:-0}" != 1 ]]; then
+if [[ "${GS_FFMPEG_SKIP_VERIFY:-0}" != 1 ]]; then
   "$HERE/verify.sh" "$OUT"
 fi

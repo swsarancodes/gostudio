@@ -1,4 +1,4 @@
-use pm_agents::conversation;
+use gs_agents::conversation;
 use serde_json::{Value, json};
 #[test]
 fn bounded_context_matches_unmodified_ts_thread_model() {

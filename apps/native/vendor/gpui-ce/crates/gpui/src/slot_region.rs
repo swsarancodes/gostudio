@@ -1,4 +1,4 @@
-//! Powermove P-SLOT-REGION: where content placed outside the scene (an AppKit
+//! goStudio P-SLOT-REGION: where content placed outside the scene (an AppKit
 //! control's slot) sits inside the scrolling divs around it.
 //!
 //! Each scrolling div records, while it paints, a region: its frame (in its

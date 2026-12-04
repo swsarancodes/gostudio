@@ -14,7 +14,7 @@ function load(file) {
   if (cache.has(file)) return cache.get(file);
   const src=execFileSync('git',['show',`${baseline}:apps/desktop/src/${file}.ts`],{encoding:'utf8'});
   const module={exports:{}}; cache.set(file,module.exports);
-  const fallback = new Proxy({}, {get:(_,key) => key === 'LIMITS' ? {} : key === 'POWERMOVE_LIVE_INSPECTION_TOOL_NAMES' ? [] : () => null});
+  const fallback = new Proxy({}, {get:(_,key) => key === 'LIMITS' ? {} : key === 'GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES' ? [] : () => null});
   function req(name) {
     if(name.startsWith('node:')) return require(name);
     if(name.endsWith('/ipc')) return load('shared/ipc');
@@ -31,7 +31,7 @@ function load(file) {
   cache.set(file,module.exports);return module.exports;
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-function norm(v) { return JSON.parse(JSON.stringify(v).replace(/\/tmp\/powermove-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent')); }
+function norm(v) { return JSON.parse(JSON.stringify(v).replace(/\/tmp\/gostudio-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent')); }
 async function codex(scenario) {
   const frames=[];const emit=(kind,value)=>frames.push({kind,value:norm(value)});
   class Fake extends EventEmitter {
@@ -41,7 +41,7 @@ async function codex(scenario) {
   }
   const child=new Fake();const {CodexAppServerRunner}=load('main/codex/app-server-runner');
   const runner=new CodexAppServerRunner({discoverBinary:async()=>'/fake/codex',prepareHome:async()=>'/tmp/synthetic-runtime-home',spawnProcess:()=>child,requestTimeoutMs:5000,turnTimeoutMs:5000});
-  const req={id:'oracle-run',threadId:'pm-thread',mode:'editor',prompt:'Make a progressive blur effect',schema:{type:'object'},images:[],model:'gpt-6.1-sol',reasoningEffort:'ultra',access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
+  const req={id:'oracle-run',threadId:'gs-thread',mode:'editor',prompt:'Make a progressive blur effect',schema:{type:'object'},images:[],model:'gpt-6.1-sol',reasoningEffort:'ultra',access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
   emit('run',{id:req.id,cwd:'/workspace/agent',prompt:req.prompt,schema:req.schema,model:req.model,reasoningEffort:req.reasoningEffort,imagePaths:[],config:{mcp_servers:{}},resumeThread:null});
   const result=runner.run(req,{userData:'/tmp/synthetic',onTrace:v=>emit('trace',v),onProgress:v=>emit('progress',v)}).then(v=>emit('result',v));
   for(let i=0;i<100&&!frames.some(f=>f.kind==='out'&&f.value.method==='turn/start');i++)await tick();
@@ -60,7 +60,7 @@ async function codex(scenario) {
         {id:'cmd',type:'commandExecution',command:'printf first\nprintf second',aggregatedOutput:'one\ntwo',status:'completed'},
         {id:'files',type:'fileChange',changes:[{path:'/staged/a.ts'},{path:'b.ts'},{path:'c.ts'},{path:'d.ts'}],status:'completed'},
         {id:'search',type:'webSearch',query:'motion graphics',status:'completed'},
-        {id:'mcp',type:'mcpToolCall',tool:'mcp__powermove__sample_media_frames',arguments:{assetId:'asset-1',times:[0,1],target:'source'},result:{content:[{type:'text',text:'sampled'}]},status:'completed'},
+        {id:'mcp',type:'mcpToolCall',tool:'mcp__gostudio__sample_media_frames',arguments:{assetId:'asset-1',times:[0,1],target:'source'},result:{content:[{type:'text',text:'sampled'}]},status:'completed'},
         {id:'dynamic',type:'dynamicToolCall',tool:'read_file',contentItems:[{text:'contents'}],status:'completed'},
         {id:'wait',type:'sleep',durationMs:1500,status:'completed'},
         {id:'collab',type:'collabAgentToolCall',tool:'spawnAgent',prompt:'inspect composition',status:'completed'},

@@ -15,12 +15,12 @@ These are proposed mappings. T does not certify that every CSS declaration alrea
 
 | Input / API | Shipped behavior and source | Surfaces affected | Proposed disposition |
 |---|---|---|---|
-| `api.theme.register({id,name,scheme,tokens,darkTokens,css,rootAttributes})` | `R/kernel/api.ts:387–415`; `theme-apply.ts:50–134` writes `--*` inline, then arbitrary HTML root attributes and one `style[data-powermove-theme]`; unregister/reload clears tracked keys | Entire same-document shell and panels; not restricted to colour | T tokens/known semantic rules; C for unmatched non-shell DOM rules; shell always T |
+| `api.theme.register({id,name,scheme,tokens,darkTokens,css,rootAttributes})` | `R/kernel/api.ts:387–415`; `theme-apply.ts:50–134` writes `--*` inline, then arbitrary HTML root attributes and one `style[data-gostudio-theme]`; unregister/reload clears tracked keys | Entire same-document shell and panels; not restricted to colour | T tokens/known semantic rules; C for unmatched non-shell DOM rules; shell always T |
 | `activate`, `active`, `list`, `scheme`, `setScheme` | Same API; fixed light/dark overrides user/system mode, auto uses media query; `theme:changed` event. `theme-apply.ts:16–41,66–99,143–164`; `R/legacy/app.ts:143–174` owns `data-theme` | Every token consumer, JS/canvas consumer and system-appearance dependent surface | T preference/event contract; preserve fixed/auto/system distinction |
 | Workspace `theme` | `R/layout/install.ts:38–74`: accent/bg/panel/text/line/font/mono → `--accent/--bg-window/--bg-panel/--tx/--line/--f-ui/--f-mono`; accent derives dim/text colours; radius → `--r-base=max(2,radius)/3 px` | Whole active workspace, panel chrome, controls and shell spacing/rounding | T workspace layer, applied after kernel theme |
 | Workspace `density`, `chrome`, dock/panel geometry | `R/layout/install.ts:131`; `R/legacy/core/workspace.ts:539–547`; `R/kernel/workspace-appearance.ts:26–28,150–151` | Row/header/control size, gap/padding, panel positions/sizes, viewer corners, timeline colours | T typed layout/style rules; geometry is not just a palette |
 | Appearance ownership | `extensionWorkspaceAppearance` / `extensionThemeAppearance`, `R/kernel/install.ts:749–762`, `workspace-appearance.ts`, `theme-state.ts` | Active and inactive saved workspaces; overlapping mods, user overrides | T owner/base/stack/tombstone semantics, not a flattened current value |
-| Trusted legacy DOM / `PM` access | Same live document; arbitrary selectors, `!important`, style/class/attribute mutations and injected nodes can affect all chrome | Any same-document element, including shell | Preserve extension behavior: translate shell effects; C content needing its exact DOM; audit cleanup of side effects |
+| Trusted legacy DOM / `GS` access | Same live document; arbitrary selectors, `!important`, style/class/attribute mutations and injected nodes can affect all chrome | Any same-document element, including shell | Preserve extension behavior: translate shell effects; C content needing its exact DOM; audit cleanup of side effects |
 | Store sandbox theme registration | `R/kernel/sandbox-host.ts:129–141` allows CSS containing **only custom properties** on `:root`, `html`, `body`; blocks other declarations/URL syntax and strips `rootAttributes` | Global tokens from registered theme; sandbox view inherits computed inline workspace/theme tokens and scheme (`:114–123,616`) | T token-only global contribution; C view DOM where still legacy. Do not broaden Store permissions |
 | Popouts | `R/layout/popout.ts:12–18` clones links/styles and copies density/theme/inline style once; viewer/timeline/toolbar are dock-only (`:3`) | Detached panel content + its own chrome | T native popout shell, same theme snapshot; C detached legacy content. Arbitrary extra root attrs are not copied by this helper |
 
@@ -51,7 +51,7 @@ Four shipped **appearance attributes**; five additional audio diagnostic attribu
 | `.sg-*`, `.settings-*`, `.st-*`, `.acct-*`, `.pub-*`, transcription selectors | Settings navigation/rows/extensions, Store, sign-in/publish/transcription | T native built-in surfaces; C old extension-provided DOM section where necessary |
 | `.ir*`, `.layer*`, `.tl-*`, `.ch*`, viewer/stage and panel ids | Inspector rows, layer list, timeline chrome, viewer surround | T native primitives/painters; C legacy forks requiring unchanged DOM |
 | `.spatial-*`, `.agent-*`, code/markdown/iframe/content selectors | Agent rail/composer/questions/trace/artifacts/visual-reply content | T agent chrome/composer/trace; C arbitrary authored HTML/iframe content |
-| `.drop`, `.pm-menu`, `.modal*`, `#scrim`, palette, toast, picker/listbox, pseudo-elements | Menus/sheets/floats/overlays and their visibility/focus | T native child surfaces; C legacy content in a compat overlay with correct hit-test holes |
+| `.drop`, `.gs-menu`, `.modal*`, `#scrim`, palette, toast, picker/listbox, pseudo-elements | Menus/sheets/floats/overlays and their visibility/focus | T native child surfaces; C legacy content in a compat overlay with correct hit-test holes |
 | `input`, `textarea`, `[contenteditable]`, field classes, `:focus*`, `::placeholder`, `::selection`, disabled/ARIA/data variants | Native text and shared controls | T native input/state; respect IME/selection/accessibility. The shipped blanket focus-ring suppression is not a requirement to remove native accessible focus |
 | `::-webkit-scrollbar*`, prefix-only `user-select`, `-webkit-app-region` | Browser scroll chrome, selection workaround, Electron draggable areas | T semantic scroll/select/drag behavior; discard browser workaround mechanics |
 | `::before`, `::after`, `:is`, `:where`, `:not`, `:has`, child/descendant/nth selectors | Decorations and conditional matching across all listed surfaces | T where mapped to semantic nodes/state/decorations; C arbitrary legacy content where matching cannot be lowered |
@@ -247,7 +247,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 100 | `textarea` | — | Global controls / materials / shell | T | `background`, `border`, `color`, `font`, `outline` |
 | 101 | `input::placeholder` | — | Global controls / materials / shell | T | `color` |
 | 101 | `textarea::placeholder` | — | Global controls / materials / shell | T | `color` |
-| 102 | `.pm-icon` | — | Global controls / materials / shell | T | `display`, `fill`, `flex`, `overflow`, `stroke` |
+| 102 | `.gs-icon` | — | Global controls / materials / shell | T | `display`, `fill`, `flex`, `overflow`, `stroke` |
 | 103 | `::-webkit-scrollbar` | — | Global controls / materials / shell | T | `height`, `width` |
 | 104 | `::-webkit-scrollbar-thumb` | — | Global controls / materials / shell | T | `background`, `background-clip`, `border`, `border-radius` |
 | 105 | `::-webkit-scrollbar-thumb:hover` | — | Global controls / materials / shell | T | `background`, `background-clip` |
@@ -342,7 +342,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 233 | `.export-form .sg-group>.settings-row` | — | Export dialog | T | `min-height` |
 | 235 | `.export-form .settings-copy` | — | Export dialog | T | `padding` |
 | 236 | `.export-form .settings-copy>span` | — | Export dialog | T | `max-width` |
-| 237 | `.export-form .pm-select.settings-select` | — | Export dialog | T | `max-width`, `min-width` |
+| 237 | `.export-form .gs-select.settings-select` | — | Export dialog | T | `max-width`, `min-width` |
 | 238 | `.export-form .settings-input` | — | Export dialog | T | `width` |
 | 239 | `.export-form .export-preset-save` | — | Export dialog | T | `align-items`, `display`, `gap` |
 | 240 | `.export-form .export-preset-save .settings-input` | — | Export dialog | T | `text-align`, `width` |
@@ -774,7 +774,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 799 | `.toast-icon` | — | Shared controls and status | T | `color`, `display`, `flex`, `height`, `place-items`, `width` |
 | 800 | `.toast[data-toast-error] .toast-icon` | — | Shared controls and status | T | `color` |
 | 801 | `.toast[data-toast-kind="alert"] .toast-icon` | — | Shared controls and status | T | `color` |
-| 802 | `.toast-icon .pm-icon` | — | Shared controls and status | T | `display`, `height`, `width` |
+| 802 | `.toast-icon .gs-icon` | — | Shared controls and status | T | `display`, `height`, `width` |
 | 803 | `.toast>span:not(.toast-icon)` | — | Shared controls and status | T | `min-width`, `white-space` |
 | 804 | `.toast>button` | — | Shared controls and status | T | `border-radius`, `color`, `display`, `flex`, `font-size`, `height`, `line-height`, `margin-left`, `place-items`, `width` |
 | 805 | `.toast>button:hover` | — | Shared controls and status | T | `background`, `color` |
@@ -923,7 +923,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 962 | `.agent-shell :is(.agent-word,.agent-thinking-word)` | — | Agent rail/composer/content | T | `max-width`, `overflow-wrap` |
 | 963 | `.agent-shell .agent-option-bar` | — | Agent rail/composer/content | T | `flex-wrap` |
 | 964 | `.agent-shell .agent-modelbar` | — | Agent rail/composer/content | T | `flex-wrap`, `max-width`, `overflow` |
-| 965 | `.agent-shell .agent-modelbar .pm-select` | — | Agent rail/composer/content | T | `min-width` |
+| 965 | `.agent-shell .agent-modelbar .gs-select` | — | Agent rail/composer/content | T | `min-width` |
 | 966 | `.agent-shell .agent-scroll` | — | Agent rail/composer/content | T | `overflow-x` |
 | 967 | `.agent-composer .agent-input-row` | @container (max-width:280px) | Agent rail/composer/content | T | `gap` |
 | 968 | `.agent-shell .agent-card-actions` | — | Agent rail/composer/content | T | `flex-wrap` |
@@ -1026,11 +1026,11 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 1113 | `.agent-composer-foot` | — | Agent rail/composer/content | T | `align-items`, `display`, `min-width`, `padding` |
 | 1114 | `.agent-composer-foot .agent-option-bar` | — | Agent rail/composer/content | T | `flex`, `min-width`, `padding` |
 | 1115 | `.agent-composer-foot .agent-modelbar` | — | Agent rail/composer/content | T | `color` |
-| 1116 | `.agent-composer-foot .agent-modelbar .pm-select` | — | Agent rail/composer/content | T | `padding-right` |
-| 1119 | `.agent-composer-foot .agent-modelbar .pm-select-chevron` | — | Agent rail/composer/content | T | `opacity`, `transition` |
-| 1120 | `.agent-composer-foot .agent-modelbar .pm-select:hover .pm-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
-| 1120 | `.agent-composer-foot .agent-modelbar .pm-select:focus-visible .pm-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
-| 1120 | `.agent-composer-foot .agent-modelbar .pm-select[aria-expanded=true] .pm-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
+| 1116 | `.agent-composer-foot .agent-modelbar .gs-select` | — | Agent rail/composer/content | T | `padding-right` |
+| 1119 | `.agent-composer-foot .agent-modelbar .gs-select-chevron` | — | Agent rail/composer/content | T | `opacity`, `transition` |
+| 1120 | `.agent-composer-foot .agent-modelbar .gs-select:hover .gs-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
+| 1120 | `.agent-composer-foot .agent-modelbar .gs-select:focus-visible .gs-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
+| 1120 | `.agent-composer-foot .agent-modelbar .gs-select[aria-expanded=true] .gs-select-chevron` | — | Agent rail/composer/content | T | `opacity` |
 | 1121 | `.agent-composer textarea::-webkit-scrollbar` | — | Agent rail/composer/content | T | `display` |
 | 1122 | `.agent-composer textarea::placeholder` | — | Agent rail/composer/content | T | `color` |
 | 1123 | `.agent-round` | — | Agent rail/composer/content | T | `border-radius`, `display`, `flex`, `height`, `place-items`, `transition`, `width` |
@@ -1223,66 +1223,66 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 1279 | `.ps-empty b` | — | Project library | T | `color`, `font-size`, `font-weight`, `margin-bottom` |
 | 1279 | `.ps-empty span` | — | Project library | T | `font-size`, `line-height`, `max-width`, `text-wrap` |
 | 1279 | `.ps-empty button` | — | Project library | T | `margin-top` |
-| 1283 | `select.pm-select-native` | — | Shared select/listbox/menu | T | `flex`, `height`, `margin`, `min-width`, `opacity`, `padding`, `pointer-events`, `position`, `width` |
-| 1284 | `.pm-select` | — | Shared select/listbox/menu | T | `-webkit-appearance`, `align-items`, `appearance`, `background-image`, `color`, `cursor`, `display`, `font`, `gap`, `justify-content`, `padding-right`, `position`, `text-align` |
-| 1285 | `.pm-select-label` | — | Shared select/listbox/menu | T | `flex`, `min-width`, `overflow`, `text-overflow`, `white-space` |
-| 1286 | `.pm-select[data-empty]` | — | Shared select/listbox/menu | T | `color` |
-| 1287 | `.pm-select-chevron` | — | Shared select/listbox/menu | T | `color`, `flex`, `height`, `margin-top`, `position`, `right`, `top`, `transition`, `width` |
-| 1288 | `.pm-select:hover .pm-select-chevron` | — | Shared select/listbox/menu | T | `color` |
-| 1288 | `.pm-select[aria-expanded=true] .pm-select-chevron` | — | Shared select/listbox/menu | T | `color` |
-| 1289 | `.pm-select:focus-visible` | — | Shared select/listbox/menu | T | `box-shadow`, `outline` |
-| 1290 | `.pm-select:disabled` | — | Shared select/listbox/menu | T | `opacity`, `pointer-events` |
-| 1292 | `.pm-select.sel` | — | Shared select/listbox/menu | T | `font-family`, `font-size`, `height`, `padding` |
-| 1293 | `.pm-select.sel .pm-select-chevron` | — | Shared select/listbox/menu | T | `height`, `margin-top`, `right`, `width` |
-| 1295 | `.agent-modelbar .pm-select` | — | Shared select/listbox/menu | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `flex`, `font`, `max-width`, `min-width`, `padding` |
-| 1296 | `.agent-modelbar .pm-select.provider` | — | Shared select/listbox/menu | T | `max-width` |
-| 1297 | `.agent-modelbar .pm-select.effort` | — | Shared select/listbox/menu | T | `color`, `flex`, `max-width` |
-| 1298 | `.agent-modelbar .pm-select-chevron` | — | Shared select/listbox/menu | T | `height`, `margin-top`, `right`, `width` |
-| 1299 | `.agent-modelbar .pm-select:hover` | — | Shared select/listbox/menu | T | `background`, `color` |
-| 1299 | `.agent-modelbar .pm-select:focus-visible` | — | Shared select/listbox/menu | T | `background`, `color` |
+| 1283 | `select.gs-select-native` | — | Shared select/listbox/menu | T | `flex`, `height`, `margin`, `min-width`, `opacity`, `padding`, `pointer-events`, `position`, `width` |
+| 1284 | `.gs-select` | — | Shared select/listbox/menu | T | `-webkit-appearance`, `align-items`, `appearance`, `background-image`, `color`, `cursor`, `display`, `font`, `gap`, `justify-content`, `padding-right`, `position`, `text-align` |
+| 1285 | `.gs-select-label` | — | Shared select/listbox/menu | T | `flex`, `min-width`, `overflow`, `text-overflow`, `white-space` |
+| 1286 | `.gs-select[data-empty]` | — | Shared select/listbox/menu | T | `color` |
+| 1287 | `.gs-select-chevron` | — | Shared select/listbox/menu | T | `color`, `flex`, `height`, `margin-top`, `position`, `right`, `top`, `transition`, `width` |
+| 1288 | `.gs-select:hover .gs-select-chevron` | — | Shared select/listbox/menu | T | `color` |
+| 1288 | `.gs-select[aria-expanded=true] .gs-select-chevron` | — | Shared select/listbox/menu | T | `color` |
+| 1289 | `.gs-select:focus-visible` | — | Shared select/listbox/menu | T | `box-shadow`, `outline` |
+| 1290 | `.gs-select:disabled` | — | Shared select/listbox/menu | T | `opacity`, `pointer-events` |
+| 1292 | `.gs-select.sel` | — | Shared select/listbox/menu | T | `font-family`, `font-size`, `height`, `padding` |
+| 1293 | `.gs-select.sel .gs-select-chevron` | — | Shared select/listbox/menu | T | `height`, `margin-top`, `right`, `width` |
+| 1295 | `.agent-modelbar .gs-select` | — | Shared select/listbox/menu | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `flex`, `font`, `max-width`, `min-width`, `padding` |
+| 1296 | `.agent-modelbar .gs-select.provider` | — | Shared select/listbox/menu | T | `max-width` |
+| 1297 | `.agent-modelbar .gs-select.effort` | — | Shared select/listbox/menu | T | `color`, `flex`, `max-width` |
+| 1298 | `.agent-modelbar .gs-select-chevron` | — | Shared select/listbox/menu | T | `height`, `margin-top`, `right`, `width` |
+| 1299 | `.agent-modelbar .gs-select:hover` | — | Shared select/listbox/menu | T | `background`, `color` |
+| 1299 | `.agent-modelbar .gs-select:focus-visible` | — | Shared select/listbox/menu | T | `background`, `color` |
 | 1301 | `.agent-access` | — | Shared select/listbox/menu | T | `align-items`, `border-radius`, `color`, `display`, `flex`, `font-size`, `height`, `padding`, `transition`, `white-space` |
 | 1302 | `.agent-access:hover` | — | Shared select/listbox/menu | T | `background`, `color` |
 | 1302 | `.agent-access:focus-visible` | — | Shared select/listbox/menu | T | `background`, `color` |
 | 1302 | `.agent-access[aria-expanded=true]` | — | Shared select/listbox/menu | T | `background`, `color` |
 | 1303 | `.agent-access[data-tone=warning]` | — | Shared select/listbox/menu | T | `color` |
-| 1304 | `.pm-select.ps-sort` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
-| 1304 | `.pm-select.settings-select` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
-| 1304 | `.pm-select.settings-appearance` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
-| 1304 | `.pm-select.export-select` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
-| 1306 | `.pm-menu` | — | Shared select/listbox/menu | T | `background`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `max-width`, `outline`, `overflow-x`, `overflow-y`, `padding`, `position`, `scrollbar-width`, `z-index` |
-| 1307 | `:root[data-theme="dark"] .pm-menu` | — | Shared select/listbox/menu | T | `box-shadow` |
-| 1308 | `.pm-menu` | — | Shared select/listbox/menu | T | `-webkit-user-select`, `cursor`, `user-select` |
-| 1308 | `.pm-menu *` | — | Shared select/listbox/menu | T | `-webkit-user-select`, `cursor`, `user-select` |
-| 1309 | `.pm-menu[data-side=bottom]` | — | Shared select/listbox/menu | T | `transform-origin` |
-| 1310 | `.pm-menu[data-side=top]` | — | Shared select/listbox/menu | T | `transform-origin` |
-| 1311 | `.pm-menu[data-state=open]` | — | Shared select/listbox/menu | T | `animation` |
-| 1312 | `.pm-menu[data-state=closed]` | — | Shared select/listbox/menu | T | `animation`, `pointer-events` |
-| 1315 | `.pm-menu[data-side=top]` | — | Shared select/listbox/menu | T | `--pm-menu-slide` |
-| 1316 | `.pm-menu-glider` | — | Shared select/listbox/menu | T | `background`, `border-radius`, `height`, `left`, `opacity`, `pointer-events`, `position`, `right`, `top`, `transition` |
-| 1317 | `.pm-menu-glider.on` | — | Shared select/listbox/menu | T | `opacity` |
-| 1318 | `:has(> [data-blink]) > .pm-menu-glider` | — | Shared select/listbox/menu | T | `transition` |
-| 1319 | `:has(> [data-blink=off]) > .pm-menu-glider` | — | Shared select/listbox/menu | T | `opacity` |
-| 1320 | `.pm-menu-item` | — | Shared select/listbox/menu | T | `align-items`, `border-radius`, `color`, `display`, `gap`, `height`, `padding`, `position`, `white-space`, `z-index` |
-| 1321 | `.pm-menu-item[aria-disabled=true]` | — | Shared select/listbox/menu | T | `color`, `pointer-events` |
-| 1322 | `.pm-menu-label` | — | Shared select/listbox/menu | T | `flex`, `min-width`, `overflow`, `text-overflow` |
-| 1323 | `.pm-menu-check` | — | Shared select/listbox/menu | T | `color`, `height`, `opacity`, `position`, `right`, `width` |
-| 1324 | `.pm-menu-item[aria-selected=true] .pm-menu-check` | — | Shared select/listbox/menu | T | `opacity` |
-| 1325 | `.pm-menu[data-state]` | @media(prefers-reduced-motion:reduce) | Shared select/listbox/menu | T | `animation` |
-| 1325 | `.pm-menu-glider` | @media(prefers-reduced-motion:reduce) | Shared select/listbox/menu | T | `transition` |
-| 1328 | `.pm-popover .pm-menu-item` | — | Shared select/listbox/menu | T | `padding` |
-| 1329 | `.pm-popover .pm-menu-item[role=menuitemradio]` | — | Shared select/listbox/menu | T | `padding-right` |
-| 1330 | `.pm-menu-item[aria-checked=true] .pm-menu-check` | — | Shared select/listbox/menu | T | `opacity` |
-| 1331 | `.pm-menu-header` | — | Shared select/listbox/menu | T | `padding`, `position`, `z-index` |
-| 1332 | `.pm-menu-sep` | — | Shared select/listbox/menu | T | `background`, `height`, `margin` |
-| 1334 | `.pm-menu-icon` | — | Shared select/listbox/menu | T | `color`, `flex`, `height`, `width` |
-| 1335 | `.pm-menu-item.has-detail` | — | Shared select/listbox/menu | T | `align-items`, `height`, `min-height`, `padding-bottom`, `padding-top`, `white-space` |
-| 1336 | `.pm-menu-item.has-detail .pm-menu-icon` | — | Shared select/listbox/menu | T | `margin-top` |
-| 1337 | `.pm-menu-text` | — | Shared select/listbox/menu | T | `display`, `flex`, `flex-direction`, `gap`, `min-width` |
-| 1338 | `.pm-menu-detail` | — | Shared select/listbox/menu | T | `color`, `font-size`, `font-weight`, `line-height`, `max-width` |
-| 1339 | `.pm-menu-item[data-tone=warning]` | — | Shared select/listbox/menu | T | `color` |
-| 1339 | `.pm-menu-item[data-tone=warning] .pm-menu-icon` | — | Shared select/listbox/menu | T | `color` |
-| 1339 | `.pm-menu-item[data-tone=warning] .pm-menu-detail` | — | Shared select/listbox/menu | T | `color` |
-| 1340 | `.pm-menu-header.agent-access-head` | — | Shared select/listbox/menu | T | `color`, `font-size`, `font-weight`, `padding` |
+| 1304 | `.gs-select.ps-sort` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
+| 1304 | `.gs-select.settings-select` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
+| 1304 | `.gs-select.settings-appearance` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
+| 1304 | `.gs-select.export-select` | — | Shared select/listbox/menu | T | `border`, `box-shadow` |
+| 1306 | `.gs-menu` | — | Shared select/listbox/menu | T | `background`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `max-width`, `outline`, `overflow-x`, `overflow-y`, `padding`, `position`, `scrollbar-width`, `z-index` |
+| 1307 | `:root[data-theme="dark"] .gs-menu` | — | Shared select/listbox/menu | T | `box-shadow` |
+| 1308 | `.gs-menu` | — | Shared select/listbox/menu | T | `-webkit-user-select`, `cursor`, `user-select` |
+| 1308 | `.gs-menu *` | — | Shared select/listbox/menu | T | `-webkit-user-select`, `cursor`, `user-select` |
+| 1309 | `.gs-menu[data-side=bottom]` | — | Shared select/listbox/menu | T | `transform-origin` |
+| 1310 | `.gs-menu[data-side=top]` | — | Shared select/listbox/menu | T | `transform-origin` |
+| 1311 | `.gs-menu[data-state=open]` | — | Shared select/listbox/menu | T | `animation` |
+| 1312 | `.gs-menu[data-state=closed]` | — | Shared select/listbox/menu | T | `animation`, `pointer-events` |
+| 1315 | `.gs-menu[data-side=top]` | — | Shared select/listbox/menu | T | `--gs-menu-slide` |
+| 1316 | `.gs-menu-glider` | — | Shared select/listbox/menu | T | `background`, `border-radius`, `height`, `left`, `opacity`, `pointer-events`, `position`, `right`, `top`, `transition` |
+| 1317 | `.gs-menu-glider.on` | — | Shared select/listbox/menu | T | `opacity` |
+| 1318 | `:has(> [data-blink]) > .gs-menu-glider` | — | Shared select/listbox/menu | T | `transition` |
+| 1319 | `:has(> [data-blink=off]) > .gs-menu-glider` | — | Shared select/listbox/menu | T | `opacity` |
+| 1320 | `.gs-menu-item` | — | Shared select/listbox/menu | T | `align-items`, `border-radius`, `color`, `display`, `gap`, `height`, `padding`, `position`, `white-space`, `z-index` |
+| 1321 | `.gs-menu-item[aria-disabled=true]` | — | Shared select/listbox/menu | T | `color`, `pointer-events` |
+| 1322 | `.gs-menu-label` | — | Shared select/listbox/menu | T | `flex`, `min-width`, `overflow`, `text-overflow` |
+| 1323 | `.gs-menu-check` | — | Shared select/listbox/menu | T | `color`, `height`, `opacity`, `position`, `right`, `width` |
+| 1324 | `.gs-menu-item[aria-selected=true] .gs-menu-check` | — | Shared select/listbox/menu | T | `opacity` |
+| 1325 | `.gs-menu[data-state]` | @media(prefers-reduced-motion:reduce) | Shared select/listbox/menu | T | `animation` |
+| 1325 | `.gs-menu-glider` | @media(prefers-reduced-motion:reduce) | Shared select/listbox/menu | T | `transition` |
+| 1328 | `.gs-popover .gs-menu-item` | — | Shared select/listbox/menu | T | `padding` |
+| 1329 | `.gs-popover .gs-menu-item[role=menuitemradio]` | — | Shared select/listbox/menu | T | `padding-right` |
+| 1330 | `.gs-menu-item[aria-checked=true] .gs-menu-check` | — | Shared select/listbox/menu | T | `opacity` |
+| 1331 | `.gs-menu-header` | — | Shared select/listbox/menu | T | `padding`, `position`, `z-index` |
+| 1332 | `.gs-menu-sep` | — | Shared select/listbox/menu | T | `background`, `height`, `margin` |
+| 1334 | `.gs-menu-icon` | — | Shared select/listbox/menu | T | `color`, `flex`, `height`, `width` |
+| 1335 | `.gs-menu-item.has-detail` | — | Shared select/listbox/menu | T | `align-items`, `height`, `min-height`, `padding-bottom`, `padding-top`, `white-space` |
+| 1336 | `.gs-menu-item.has-detail .gs-menu-icon` | — | Shared select/listbox/menu | T | `margin-top` |
+| 1337 | `.gs-menu-text` | — | Shared select/listbox/menu | T | `display`, `flex`, `flex-direction`, `gap`, `min-width` |
+| 1338 | `.gs-menu-detail` | — | Shared select/listbox/menu | T | `color`, `font-size`, `font-weight`, `line-height`, `max-width` |
+| 1339 | `.gs-menu-item[data-tone=warning]` | — | Shared select/listbox/menu | T | `color` |
+| 1339 | `.gs-menu-item[data-tone=warning] .gs-menu-icon` | — | Shared select/listbox/menu | T | `color` |
+| 1339 | `.gs-menu-item[data-tone=warning] .gs-menu-detail` | — | Shared select/listbox/menu | T | `color` |
+| 1340 | `.gs-menu-header.agent-access-head` | — | Shared select/listbox/menu | T | `color`, `font-size`, `font-weight`, `padding` |
 | 1343 | `.ps-pagination` | — | Shell titlebar tabs | T | `align-items`, `color`, `display`, `font-size`, `gap`, `justify-content`, `padding` |
 | 1344 | `.ps-pagination[hidden]` | — | Shell titlebar tabs | T | `display` |
 | 1345 | `.ps-pagination .btn:focus-visible` | — | Shell titlebar tabs | T | `outline`, `outline-offset` |
@@ -1771,18 +1771,18 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 103 | `.settings-dot[data-state="unavailable"]` | — | Settings sheet, sidebar, extension settings | T | `background` |
 | 106 | `.sg-column .settings-select` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
 | 106 | `.sg-column .settings-input` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
-| 106 | `.sg-column .pm-select.settings-select` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
-| 106 | `.sg-column .pm-select.settings-appearance` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
-| 107 | `.sg-column .pm-select.settings-select` | — | Settings sheet, sidebar, extension settings | T | `max-width`, `padding-right` |
-| 107 | `.sg-column .pm-select.settings-appearance` | — | Settings sheet, sidebar, extension settings | T | `max-width`, `padding-right` |
-| 109 | `:root:not([data-theme="dark"]) .sg-column .pm-select` | — | Settings sheet, sidebar, extension settings | T | `background` |
-| 110 | `:root:not([data-theme="dark"]) .sg-column .pm-select:hover` | — | Settings sheet, sidebar, extension settings | T | `background` |
-| 110 | `:root:not([data-theme="dark"]) .sg-column .pm-select[aria-expanded="true"]` | — | Settings sheet, sidebar, extension settings | T | `background` |
+| 106 | `.sg-column .gs-select.settings-select` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
+| 106 | `.sg-column .gs-select.settings-appearance` | — | Settings sheet, sidebar, extension settings | T | `background`, `border`, `border-radius`, `box-shadow`, `color`, `font-size`, `font-weight`, `height`, `padding` |
+| 107 | `.sg-column .gs-select.settings-select` | — | Settings sheet, sidebar, extension settings | T | `max-width`, `padding-right` |
+| 107 | `.sg-column .gs-select.settings-appearance` | — | Settings sheet, sidebar, extension settings | T | `max-width`, `padding-right` |
+| 109 | `:root:not([data-theme="dark"]) .sg-column .gs-select` | — | Settings sheet, sidebar, extension settings | T | `background` |
+| 110 | `:root:not([data-theme="dark"]) .sg-column .gs-select:hover` | — | Settings sheet, sidebar, extension settings | T | `background` |
+| 110 | `:root:not([data-theme="dark"]) .sg-column .gs-select[aria-expanded="true"]` | — | Settings sheet, sidebar, extension settings | T | `background` |
 | 112 | `.sg-group .btn` | — | Settings sheet, sidebar, extension settings | T | `border-radius` |
 | 113 | `.sg-column .settings-input` | — | Settings sheet, sidebar, extension settings | T | `font-weight` |
 | 114 | `.sg-column .settings-input.is-wide` | — | Settings sheet, sidebar, extension settings | T | `width` |
 | 115 | `.sg-column .settings-input:focus-visible` | — | Settings sheet, sidebar, extension settings | T | `box-shadow` |
-| 115 | `.sg-column .pm-select:focus-visible` | — | Settings sheet, sidebar, extension settings | T | `box-shadow` |
+| 115 | `.sg-column .gs-select:focus-visible` | — | Settings sheet, sidebar, extension settings | T | `box-shadow` |
 | 116 | `.sg-column .settings-field-pair` | — | Settings sheet, sidebar, extension settings | T | `gap` |
 | 118 | `.sg-column input[type="checkbox"]` | — | Settings sheet, sidebar, extension settings | T | `-webkit-appearance`, `appearance`, `background`, `border`, `border-radius`, `box-shadow`, `cursor`, `display`, `flex`, `height`, `margin`, `place-items`, `transition`, `width` |
 | 119 | `.sg-column input[type="checkbox"]::before` | — | Settings sheet, sidebar, extension settings | T | `-webkit-mask`, `background`, `content`, `height`, `mask`, `opacity`, `transform`, `transition`, `width` |
@@ -1800,7 +1800,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 130 | `.sg-column textarea` | — | Settings sheet, sidebar, extension settings | T | `-webkit-user-select`, `user-select` |
 | 133 | `.settings-provider-fields` | — | Settings sheet, sidebar, extension settings | T | `display`, `flex-direction` |
 | 134 | `.settings-provider-fields>*+*` | — | Settings sheet, sidebar, extension settings | T | `border-top` |
-| 135 | `.settings-provider-fields .settings-row>.pm-select` | — | Settings sheet, sidebar, extension settings | T | `max-width` |
+| 135 | `.settings-provider-fields .settings-row>.gs-select` | — | Settings sheet, sidebar, extension settings | T | `max-width` |
 | 136 | `.settings-provider-fields [role="status"]` | — | Settings sheet, sidebar, extension settings | T | `overflow-wrap` |
 | 141 | `.settings-extension-root` | — | Settings sheet, sidebar, extension settings | T | `display`, `flex-direction`, `gap` |
 | 142 | `.settings-extension-root>[hidden]` | — | Settings sheet, sidebar, extension settings | T | `display` |
@@ -2211,7 +2211,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 47 | `.settings-note.tr-row-error` | — | Transcription model/settings UI | T | `color` |
 | 50 | `.tr-section-head` | — | Transcription model/settings UI | T | `align-items`, `display`, `gap`, `justify-content`, `min-height`, `padding-bottom` |
 | 51 | `.tr-section-head>.sg-section-title` | — | Transcription model/settings UI | T | `padding-bottom` |
-| 52 | `.sg-column .tr-section-head .pm-select.settings-select` | — | Transcription model/settings UI | T | `font-size`, `height` |
+| 52 | `.sg-column .tr-section-head .gs-select.settings-select` | — | Transcription model/settings UI | T | `font-size`, `height` |
 | 52 | `.sg-column .tr-section-head .settings-select` | — | Transcription model/settings UI | T | `font-size`, `height` |
 | 53 | `.tr-empty` | — | Transcription model/settings UI | T | `margin-top` |
 | 56 | `.tr-foot .tr-browse` | — | Transcription model/settings UI | T | `margin-right` |
@@ -2258,7 +2258,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 
 | Line | Exact selector | Conditions | Surface | Class | Declared properties |
 |---:|---|---|---|---|---|
-| 1 | `.pm-control-input:focus-visible` | — | Shared controls, fields, pickers and menus | T | `outline`, `outline-offset` |
+| 1 | `.gs-control-input:focus-visible` | — | Shared controls, fields, pickers and menus | T | `outline`, `outline-offset` |
 | 1 | `.num:focus-visible` | — | Shared controls, fields, pickers and menus | T | `outline`, `outline-offset` |
 | 1 | `.sel:focus-visible` | — | Shared controls, fields, pickers and menus | T | `outline`, `outline-offset` |
 | 8 | `input.num:not([type=range]):not([type=color]):not([type=file])` | — | Shared controls, fields, pickers and menus | T | `cursor`, `field-sizing`, `flex`, `min-width`, `width` |
@@ -2270,7 +2270,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 55 | `.color-picker` | — | Shared controls, fields, pickers and menus | T | `--cp-button`, `--cp-strip`, `--cp-well`, `-webkit-user-select`, `background`, `border-radius`, `box-shadow`, `color`, `font-family`, `font-size`, `outline`, `position`, `user-select`, `width`, `z-index` |
 | 72 | `:root[data-theme="dark"] .color-picker` | — | Shared controls, fields, pickers and menus | T | `--cp-strip`, `box-shadow` |
 | 76 | `.color-picker[data-side="bottom"]` | — | Shared controls, fields, pickers and menus | T | `transform-origin` |
-| 77 | `.color-picker[data-side="top"]` | — | Shared controls, fields, pickers and menus | T | `--pm-menu-slide`, `transform-origin` |
+| 77 | `.color-picker[data-side="top"]` | — | Shared controls, fields, pickers and menus | T | `--gs-menu-slide`, `transform-origin` |
 | 78 | `.color-picker[data-state="open"]` | — | Shared controls, fields, pickers and menus | T | `animation` |
 | 79 | `.color-picker[data-state="closed"]` | — | Shared controls, fields, pickers and menus | T | `animation`, `pointer-events` |
 | 81 | `.color-picker button` | — | Shared controls, fields, pickers and menus | T | `border`, `cursor`, `font`, `padding` |
@@ -2340,7 +2340,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 436 | `.fill-picker` | — | Shared controls, fields, pickers and menus | T | `animation`, `background`, `border-radius`, `box-shadow`, `outline`, `overflow`, `position`, `width`, `z-index` |
 | 447 | `:root[data-theme="dark"] .fill-picker` | — | Shared controls, fields, pickers and menus | T | `box-shadow` |
 | 450 | `.fill-picker[data-side="bottom"]` | — | Shared controls, fields, pickers and menus | T | `transform-origin` |
-| 451 | `.fill-picker[data-side="top"]` | — | Shared controls, fields, pickers and menus | T | `--pm-menu-slide`, `transform-origin` |
+| 451 | `.fill-picker[data-side="top"]` | — | Shared controls, fields, pickers and menus | T | `--gs-menu-slide`, `transform-origin` |
 | 452 | `:root .color-picker.cp-embedded` | — | Shared controls, fields, pickers and menus | T | `animation`, `background`, `border-radius`, `box-shadow`, `position`, `width`, `z-index` |
 | 461 | `.cp-embedded [hidden]` | — | Shared controls, fields, pickers and menus | T | `display` |
 | 462 | `.cp-space` | — | Shared controls, fields, pickers and menus | T | `padding`, `width` |
@@ -2576,16 +2576,16 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 
 | Line | Exact selector | Conditions | Surface | Class | Declared properties |
 |---:|---|---|---|---|---|
-| 51 | `.pm-back-title` | — | Shared controls, fields, pickers and menus | T | `color`, `font-size`, `font-weight`, `letter-spacing`, `line-height`, `margin` |
-| 52 | `.pm-back-title-inner` | — | Shared controls, fields, pickers and menus | T | `align-items`, `border-radius`, `display`, `transition`, `vertical-align` |
-| 53 | `.pm-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `align-items`, `color`, `display`, `height`, `opacity`, `overflow`, `transition`, `width` |
-| 54 | `.pm-back-title-chev :global(svg)` | — | Shared controls, fields, pickers and menus | T | `flex`, `height`, `transform`, `width` |
-| 55 | `.is-back .pm-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `opacity`, `width` |
-| 56 | `.is-back .pm-back-title-inner` | — | Shared controls, fields, pickers and menus | T | `-webkit-user-select`, `cursor`, `user-select` |
-| 57 | `.is-back .pm-back-title-inner:hover` | — | Shared controls, fields, pickers and menus | T | `color` |
-| 57 | `.is-back .pm-back-title-inner:hover .pm-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `color` |
-| 58 | `.is-back .pm-back-title-inner:focus-visible` | — | Shared controls, fields, pickers and menus | T | `box-shadow`, `outline` |
-| 59 | `.pm-back-title-chev` | @media (prefers-reduced-motion: reduce) | Shared controls, fields, pickers and menus | T | `transition` |
+| 51 | `.gs-back-title` | — | Shared controls, fields, pickers and menus | T | `color`, `font-size`, `font-weight`, `letter-spacing`, `line-height`, `margin` |
+| 52 | `.gs-back-title-inner` | — | Shared controls, fields, pickers and menus | T | `align-items`, `border-radius`, `display`, `transition`, `vertical-align` |
+| 53 | `.gs-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `align-items`, `color`, `display`, `height`, `opacity`, `overflow`, `transition`, `width` |
+| 54 | `.gs-back-title-chev :global(svg)` | — | Shared controls, fields, pickers and menus | T | `flex`, `height`, `transform`, `width` |
+| 55 | `.is-back .gs-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `opacity`, `width` |
+| 56 | `.is-back .gs-back-title-inner` | — | Shared controls, fields, pickers and menus | T | `-webkit-user-select`, `cursor`, `user-select` |
+| 57 | `.is-back .gs-back-title-inner:hover` | — | Shared controls, fields, pickers and menus | T | `color` |
+| 57 | `.is-back .gs-back-title-inner:hover .gs-back-title-chev` | — | Shared controls, fields, pickers and menus | T | `color` |
+| 58 | `.is-back .gs-back-title-inner:focus-visible` | — | Shared controls, fields, pickers and menus | T | `box-shadow`, `outline` |
+| 59 | `.gs-back-title-chev` | @media (prefers-reduced-motion: reduce) | Shared controls, fields, pickers and menus | T | `transition` |
 
 ### `apps/desktop/src/renderer/src/controls/Disclosure.svelte`
 
@@ -3057,7 +3057,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 236 | `.toast>.toast-dismiss` | — | Component Toasts | T | `color`, `margin-left` |
 | 237 | `.toast[data-toast-error]>.toast-dismiss` | — | Component Toasts | T | `margin-top` |
 | 237 | `.toast[data-toast-kind="alert"]>.toast-dismiss` | — | Component Toasts | T | `margin-top` |
-| 239 | `.toast-dismiss :global(.pm-icon)` | — | Component Toasts | T | `height`, `width` |
+| 239 | `.toast-dismiss :global(.gs-icon)` | — | Component Toasts | T | `height`, `width` |
 | 240 | `.toast>.toast-dismiss:hover` | — | Component Toasts | T | `color` |
 | 241 | `.toast>.toast-dismiss:focus-visible` | — | Component Toasts | T | `outline`, `outline-offset` |
 | 242 | `.alert-body` | — | Component Toasts | T | `display`, `flex-direction`, `gap`, `min-width`, `padding` |
@@ -3309,7 +3309,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 129 | `.agent-run-files small` | — | Panel ResultActions | T | `flex`, `font-variant-numeric` |
 | 130 | `.agent-run-files li > button:not(.agent-run-file-name)` | — | Panel ResultActions | T | `color`, `display`, `flex`, `height`, `place-items`, `width` |
 | 131 | `.agent-run-files li > button:hover:not(:disabled)` | — | Panel ResultActions | T | `color` |
-| 132 | `.agent-run-files :global(.pm-icon)` | — | Panel ResultActions | T | `height`, `width` |
+| 132 | `.agent-run-files :global(.gs-icon)` | — | Panel ResultActions | T | `height`, `width` |
 | 133 | `.agent-run-undo` | — | Panel ResultActions | T | `align-self`, `color`, `font-size`, `padding` |
 | 134 | `.agent-run-undo:hover` | — | Panel ResultActions | T | `color` |
 
@@ -3455,7 +3455,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 134 | `:global(:root[data-theme="dark"]) dialog::backdrop` | — | Panel VisualReply | T | `background` |
 | 135 | `.visual-dialog-toolbar` | — | Panel VisualReply | T | `align-items`, `color`, `display`, `flex`, `font`, `gap`, `padding` |
 | 136 | `.visual-controls` | — | Panel VisualReply | T | `align-items`, `display`, `flex`, `gap` |
-| 137 | `.visual-controls :global(.pm-icon)` | — | Panel VisualReply | T | `height`, `width` |
+| 137 | `.visual-controls :global(.gs-icon)` | — | Panel VisualReply | T | `height`, `width` |
 | 138 | `.visual-zoom` | — | Panel VisualReply | T | `font-variant-numeric`, `min-width`, `padding` |
 | 139 | `.visual-controls .iconbtn:focus-visible` | — | Panel VisualReply | T | `outline`, `outline-offset` |
 | 140 | `.visual-loading` | — | Panel VisualReply | T | `color`, `font`, `margin` |
@@ -3520,7 +3520,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 168 | `:global(.agent-launcher.drag-src)` | — | Component AgentLauncher | T | `opacity` |
 | 170 | `.agent-launcher-mark` | — | Component AgentLauncher | T | `color`, `display`, `flex`, `height`, `place-items`, `width` |
 | 171 | `.agent-launcher.compact:not(.on) .agent-launcher-mark` | — | Component AgentLauncher | T | `color` |
-| 172 | `.agent-launcher-mark :global(.pm-icon)` | — | Component AgentLauncher | T | `fill`, `height`, `width` |
+| 172 | `.agent-launcher-mark :global(.gs-icon)` | — | Component AgentLauncher | T | `fill`, `height`, `width` |
 | 173 | `.agent-launcher-mark svg` | — | Component AgentLauncher | T | `fill`, `height`, `stroke`, `stroke-linecap`, `stroke-linejoin`, `stroke-width`, `width` |
 | 174 | `.agent-launcher-spinner circle` | — | Component AgentLauncher | T | `opacity` |
 | 175 | `.agent-launcher-spinner` | — | Component AgentLauncher | T | `animation` |
@@ -3777,7 +3777,7 @@ Catalog totals: **3329 selector occurrences in 74 source files; 3310 T, 19 C; 82
 | 153 | `input` | — | Legacy Store view document | C | `-webkit-user-select`, `user-select` |
 | 153 | `textarea` | — | Legacy Store view document | C | `-webkit-user-select`, `user-select` |
 | 153 | `[contenteditable]:not([contenteditable="false"])` | — | Legacy Store view document | C | `-webkit-user-select`, `user-select` |
-| 154 | `.pm-view-error` | — | Legacy Store view document | C | `color`, `font-size`, `line-height`, `padding`, `text-wrap` |
+| 154 | `.gs-view-error` | — | Legacy Store view document | C | `color`, `font-size`, `line-height`, `padding`, `text-wrap` |
 
 ### `apps/desktop/src/renderer/src/panels/agent/visual-reply.ts`
 
@@ -3823,8 +3823,8 @@ Keyframe names are source identifiers, not a requirement to preserve browser ani
 | `apps/desktop/css/app.css` | 1081 | `@keyframes agent-jump-in` |
 | `apps/desktop/css/app.css` | 1085 | `@keyframes agent-card-in` |
 | `apps/desktop/css/app.css` | 1170 | `@keyframes agent-chip-in` |
-| `apps/desktop/css/app.css` | 1313 | `@keyframes pm-menu-in` |
-| `apps/desktop/css/app.css` | 1314 | `@keyframes pm-menu-out` |
+| `apps/desktop/css/app.css` | 1313 | `@keyframes gs-menu-in` |
+| `apps/desktop/css/app.css` | 1314 | `@keyframes gs-menu-out` |
 | `apps/desktop/css/app.css` | 1489 | `@keyframes library-view-fade` |
 | `apps/desktop/css/app.css` | 1490 | `@keyframes library-view-out` |
 | `apps/desktop/css/app.css` | 1491 | `@keyframes library-screen-in` |
@@ -3860,13 +3860,13 @@ Implementation is limited to `apps/native/js/themes` and this document. The
 edition format version is **1**, shared by **apiVersion 1–3** DOM panels; it is
 not a new extension API version. Baseline remains shipped `v1.2.0`
 (`07ed5fa17ee640659cb075f9cad1af2095011d60`), read through `git show`, plus the
-current public `pm-design::Tokens` JSON snapshot in
+current public `gs-design::Tokens` JSON snapshot in
 `apps/native/crates/design/tests/tokens.snapshot.json`. No installed extension,
 user profile, project, private corpus or private plan is an input to these artifacts.
 
 `createCompatEdition(nativeTokens, {theme?, workspace?, trust?})` reverses the
 existing foundation-token/native-field map. Supply a **serialized, resolved**
-`pm-design::Tokens`: `scheme: "Light" | "Dark"`, snake-case accessibility flags,
+`gs-design::Tokens`: `scheme: "Light" | "Dark"`, snake-case accessibility flags,
 colours as opaque sRGB RGB integers, metrics/typography as numbers. The kernel
 resolves system/user/fixed-theme preference before constructing this snapshot;
 a fixed theme inconsistent with the supplied native scheme is rejected. Runtime
@@ -3930,7 +3930,7 @@ edition)`. The complete JSON data shape is:
 
 ```js
 {
-  type: "powermove.compat-theme.replace",
+  type: "gostudio.compat-theme.replace",
   version: 1,
   documentId: "panel/inspector@document-incarnation",
   generation: 42, // positive safe integer; reserve before scheduling generation
@@ -3965,7 +3965,7 @@ snapshot rather than copying stale styles once.
 `CompatThemeReceiver(documentId, host)` uses the `replaceTheme(edition)` port.
 `createWebKitThemeHost(document, afterReplace?)` implements its render side:
 validate root attribute names before mutation, insert the foundation before
-panel styles, retain a separate `style[data-powermove-theme]` after existing
+panel styles, retain a separate `style[data-gostudio-theme]` after existing
 styles, then replace both style nodes' **textContent** and tracked root
 attributes/inline tokens in one JavaScript task. No navigation, content DOM
 replacement or HTML string parsing occurs. Prior theme-only keys disappear;

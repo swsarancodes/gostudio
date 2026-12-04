@@ -15,7 +15,7 @@
 use std::io;
 use std::thread::{Builder, JoinHandle};
 
-use pm_protocol::error::EngineProcess;
+use gs_protocol::error::EngineProcess;
 
 /// The two QoS classes used by job-engine work. Darwin's background class
 /// slows the response to playback deadline signals and has no GPU effect.
@@ -169,12 +169,12 @@ mod tests {
         let (parent, plain, engine, interactive) = std::thread::spawn(|| {
             apply_process_qos(EngineProcess::Job).unwrap();
             let plain = std::thread::spawn(current_qos).join().unwrap();
-            let engine = spawn_engine_thread(EngineProcess::Job, "pm-test-job", current_qos)
+            let engine = spawn_engine_thread(EngineProcess::Job, "gs-test-job", current_qos)
                 .unwrap()
                 .join()
                 .unwrap();
             let interactive =
-                spawn_engine_thread(EngineProcess::Interactive, "pm-test-int", current_qos)
+                spawn_engine_thread(EngineProcess::Interactive, "gs-test-int", current_qos)
                     .unwrap()
                     .join()
                     .unwrap();

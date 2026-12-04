@@ -3,11 +3,11 @@
 #[cfg(target_os = "macos")]
 fn main() {
     use gpui::{AnyElement, App, Context, Window};
-    use pm_shell::{Command, Host, integration::Integration, layout::Rect};
+    use gs_shell::{Command, Host, integration::Integration, layout::Rect};
     use std::{cell::Cell, rc::Rc, time::Duration};
     struct Guard;
     impl Integration for Guard {
-        fn observe(&self, _: &mut Context<pm_shell::view::Editor>) {}
+        fn observe(&self, _: &mut Context<gs_shell::view::Editor>) {}
         fn command(&self, _: &Command, _: &mut Window, _: &mut App) -> bool {
             false
         }
@@ -23,7 +23,7 @@ fn main() {
         fn drop_paths(&self, _: Vec<std::path::PathBuf>, _: &mut App) {}
     }
     let scratch = std::env::temp_dir().join(format!(
-        "pm-close-guard-{}-{}",
+        "gs-close-guard-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -33,7 +33,7 @@ fn main() {
     std::fs::create_dir_all(&scratch).unwrap();
     // No restored user windows and no writes to the person's shell session.
     unsafe {
-        std::env::set_var("PM_NATIVE_SHELL_STATE", scratch.join("session.json"));
+        std::env::set_var("GS_NATIVE_SHELL_STATE", scratch.join("session.json"));
     }
     let called = Rc::new(Cell::new(0));
     let factory = Rc::new(
@@ -70,8 +70,8 @@ fn main() {
             Rc::new(Guard)
         },
     );
-    pm_shell::run_integrated(metal::Device::system_default().expect("Metal"), factory).unwrap();
-    pm_shell::session::flush().unwrap();
+    gs_shell::run_integrated(metal::Device::system_default().expect("Metal"), factory).unwrap();
+    gs_shell::session::flush().unwrap();
     std::fs::remove_dir_all(scratch).unwrap();
 }
 #[cfg(not(target_os = "macos"))]

@@ -17,7 +17,7 @@ use objc2_app_kit::*;
 use objc2_core_graphics::{CGImage, CGMutablePath};
 use objc2_foundation::*;
 use objc2_web_kit::*;
-use pm_remote_dom::protocol::Batch;
+use gs_remote_dom::protocol::Batch;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -62,7 +62,7 @@ impl StoreDataStores {
     fn get_for(
         &mut self,
         trust: &Trust,
-        identity: Option<&pm_store_host::identity::DataStoreIdentity>,
+        identity: Option<&gs_store_host::identity::DataStoreIdentity>,
     ) -> Retained<WKWebsiteDataStore> {
         match trust {
             Trust::Trusted => unsafe {
@@ -585,9 +585,9 @@ define_class!(
             let Some((_, web)) = children.iter().find(|(w, _)| std::ptr::eq(&**w, &*window)) else { return };
             let tag = sender.tag();
             let script = if tag >= 0 {
-                format!("document.querySelector('[data-pm-modal-action=\"{tag}\"]')?.click()")
+                format!("document.querySelector('[data-gs-modal-action=\"{tag}\"]')?.click()")
             } else {
-                "document.querySelector('[data-pm-modal-dismiss]')?.click()".to_owned()
+                "document.querySelector('[data-gs-modal-dismiss]')?.click()".to_owned()
             };
             unsafe { web.evaluateJavaScript_completionHandler(&NSString::from_str(&script), None) };
         }
@@ -640,7 +640,7 @@ define_class!(
             // Only host-created about:blank loads; every external/file/data URL,
             // frame navigation and download is denied. Sheets are trusted only.
             // A ui.modal sheet's child loads about:blank with its frame in the fragment.
-            let allow=(url=="about:blank" || (child && url.starts_with("about:blank#pm-modal="))) && (!self.ivars().ready.get() || child || (!self.ivars().trust.is_store() && unsafe{action.targetFrame()}.is_none()));
+            let allow=(url=="about:blank" || (child && url.starts_with("about:blank#gs-modal="))) && (!self.ivars().ready.get() || child || (!self.ivars().trust.is_store() && unsafe{action.targetFrame()}.is_none()));
             done.call((if allow{WKNavigationActionPolicy::Allow}else{WKNavigationActionPolicy::Cancel},));
         }
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
@@ -652,7 +652,7 @@ define_class!(
         #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
         unsafe fn open_sheet(&self,web:&WKWebView,cfg:&WKWebViewConfiguration,action:&WKNavigationAction,_features:&WKWindowFeatures)->Option<Retained<WKWebView>>{
             let url=unsafe{action.request()}.URL().and_then(|u|u.absoluteString()).map(|s|s.to_string()).unwrap_or_default();
-            url.strip_prefix("about:blank#pm-modal=").and_then(|frame|self.make_modal(web,cfg,frame))
+            url.strip_prefix("about:blank#gs-modal=").and_then(|frame|self.make_modal(web,cfg,frame))
         }
         #[unsafe(method(webViewDidClose:))]
         unsafe fn child_closed(&self,web:&WKWebView){
@@ -848,7 +848,7 @@ impl Bridge {
             let cancel = Box::new(move || unsafe {
                 page.evaluateJavaScript_completionHandler(
                     &NSString::from_str(
-                        "document.querySelector('[data-pm-modal-dismiss]')?.click()",
+                        "document.querySelector('[data-gs-modal-dismiss]')?.click()",
                     ),
                     None,
                 )
@@ -1090,7 +1090,7 @@ impl SlotView {
             }
             let (gradient, shape) = &mask.gradients[used];
             used += 1;
-            let depth = f64::from(pm_design::DOCK_SCROLL_FADE);
+            let depth = f64::from(gs_design::DOCK_SCROLL_FADE);
             let (top, bottom) = (*top, *bottom);
             let mut stops = Vec::with_capacity(9);
             stops.push(0.);
@@ -1147,7 +1147,7 @@ impl SlotView {
 /// Adds `rect` (y up) to `path` with continuous corners of `radius` at its
 /// bottom (min y) corners and square top ones, wound as `CGPathAddRect`.
 fn add_bottom_rounded(path: &CGMutablePath, rect: NSRect, radius: f64) {
-    use pm_design::corner::{CONTINUOUS_REACH, continuous_corner, fit};
+    use gs_design::corner::{CONTINUOUS_REACH, continuous_corner, fit};
     let (x0, y0) = (rect.origin.x, rect.origin.y);
     let (x1, y1) = (x0 + rect.size.width, y0 + rect.size.height);
     let r = fit(radius, rect.size.width, rect.size.height);
@@ -1228,7 +1228,7 @@ impl PanelMirror {
         &mut self,
         id: &str,
         feedback: &PanelFeedback,
-        theme: Option<&(String, pm_design::Scheme)>,
+        theme: Option<&(String, gs_design::Scheme)>,
         theme_revision: u64,
         fonts: &[PageFace],
     ) {
@@ -1452,7 +1452,7 @@ struct PanelRenderers {
     requested: Vec<(String, Rect, Rect)>,
     canvases: CanvasCache,
     fonts: BTreeMap<String, PageFace>,
-    theme: Option<(String, pm_design::Scheme)>,
+    theme: Option<(String, gs_design::Scheme)>,
     snapshots: PanelSnapshotState,
 }
 
@@ -1467,7 +1467,7 @@ struct Activity {
 impl MacDomHost {
     pub fn new_store_remote_dom(
         mtm: MainThreadMarker,
-        session: &pm_store_host::adapter::StoreSession,
+        session: &gs_store_host::adapter::StoreSession,
         handler: Rc<dyn SyncHandler>,
         stores: &mut StoreDataStores,
         page_bundle: &str,
@@ -1513,7 +1513,7 @@ impl MacDomHost {
         handler: Rc<dyn SyncHandler>,
         stores: &mut StoreDataStores,
         page_bundle: &str,
-        identity: Option<&pm_store_host::identity::DataStoreIdentity>,
+        identity: Option<&gs_store_host::identity::DataStoreIdentity>,
     ) -> Result<Self> {
         let host = Self::with_data_store(
             mtm,
@@ -1584,7 +1584,7 @@ impl MacDomHost {
             }
             config.setURLSchemeHandler_forURLScheme(
                 Some(ProtocolObject::from_ref(&*bridge)),
-                &NSString::from_str("pmcompat"),
+                &NSString::from_str("gscompat"),
             );
             // A trusted page opens ui.modal sheets from code, not a click
             // (children stay about:blank only); a Store page never opens one.
@@ -1667,13 +1667,13 @@ impl MacDomHost {
     /// Resolved theme tokens, including accessibility, from the owning shell.
     pub fn update_native_style(
         &self,
-        light: &pm_design::Tokens,
-        dark: &pm_design::Tokens,
-        scheme: pm_design::Scheme,
+        light: &gs_design::Tokens,
+        dark: &gs_design::Tokens,
+        scheme: gs_design::Scheme,
     ) -> Result<()> {
         self.set_native_style(&crate::native_style::stylesheet(light, dark), scheme)
     }
-    pub fn update_renderer_style(&mut self, css: &str, scheme: pm_design::Scheme) {
+    pub fn update_renderer_style(&mut self, css: &str, scheme: gs_design::Scheme) {
         if let Some(renderers) = self.renderers.as_mut() {
             if renderers
                 .theme
@@ -1699,21 +1699,21 @@ impl MacDomHost {
     }
 
     /// Reuse a generated sheet across every rendering document in a window.
-    pub fn set_native_style(&self, css: &str, scheme: pm_design::Scheme) -> Result<()> {
+    pub fn set_native_style(&self, css: &str, scheme: gs_design::Scheme) -> Result<()> {
         self.send_native_style(css, scheme, None)
     }
 
     fn send_native_style(
         &self,
         css: &str,
-        scheme: pm_design::Scheme,
+        scheme: gs_design::Scheme,
         revision: Option<u64>,
     ) -> Result<()> {
         self.shared.send(serde_json::json!({
             "kind": "theme",
             "css": css,
             "snapshot_revision": revision,
-            "scheme": if scheme == pm_design::Scheme::Dark { "dark" } else { "light" },
+            "scheme": if scheme == gs_design::Scheme::Dark { "dark" } else { "light" },
         }))
     }
     pub fn web_view(&self) -> &WKWebView {
@@ -1753,7 +1753,7 @@ impl MacDomHost {
         Ok(self.evaluate_json(generation, &source))
     }
     /// One contributed panel's text and controls, as an agent reads a panel
-    /// (`get_panel_state`): its `section[data-pm-contribution]` read by a fixed
+    /// (`get_panel_state`): its `section[data-gs-contribution]` read by a fixed
     /// script (nothing an extension or caller supplies runs). Password and
     /// file inputs are left out. Invoke on AppKit and poll the ticket.
     pub fn read_contribution(&self, panel: &str) -> Result<CaptureTicket<Value>> {
@@ -3532,7 +3532,7 @@ fn random_token() -> Result<String> {
 
 /// `read_contribution`'s script: the panel's text (even off screen) and controls
 /// (role, label, value, state, panel-relative bounds), capped.
-const READ_CONTRIBUTION: &str = r#"(()=>{const root=document.querySelector('[data-pm-contribution='+JSON.stringify($ID)+']');if(!root)throw Error('no such panel');const box=root.getBoundingClientRect();const text=(root.textContent||'').replace(/\s+/g,' ').trim().slice(0,20000);const controls=[];for(const el of root.querySelectorAll('button,a[href],input,select,textarea,[role=button],[role=checkbox],[role=switch],[role=slider],[role=tab],[role=menuitem],[contenteditable=""],[contenteditable=true]')){if(controls.length>=200)break;const type=(el.getAttribute('type')||'').toLowerCase();if(type==='password'||type==='file'||type==='hidden')continue;const r=el.getBoundingClientRect();if(r.width===0&&r.height===0)continue;const tag=el.tagName;const role=el.getAttribute('role')||(tag==='A'?'link':tag==='SELECT'?'combobox':tag==='TEXTAREA'?'textbox':tag==='INPUT'?(type==='checkbox'?'checkbox':type==='radio'?'radio':type==='range'?'slider':'textbox'):el.isContentEditable?'textbox':'button');const label=(el.getAttribute('aria-label')||(el.labels&&el.labels[0]&&el.labels[0].textContent)||(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'?'':el.textContent)||el.getAttribute('placeholder')||el.getAttribute('title')||el.getAttribute('name')||'').trim().slice(0,200);const c={role,label};if((tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')&&type!=='checkbox'&&type!=='radio')c.value=String(el.value).slice(0,500);if(type==='checkbox'||type==='radio')c.checked=!!el.checked;if(el.disabled||el.getAttribute('aria-disabled')==='true')c.disabled=true;if(tag==='SELECT')c.options=Array.from(el.options).slice(0,100).map(o=>o.text);c.bounds={x:Math.round(r.left-box.left),y:Math.round(r.top-box.top),width:Math.round(r.width),height:Math.round(r.height)};controls.push(c);}return JSON.stringify({text,controls});})()"#;
+const READ_CONTRIBUTION: &str = r#"(()=>{const root=document.querySelector('[data-gs-contribution='+JSON.stringify($ID)+']');if(!root)throw Error('no such panel');const box=root.getBoundingClientRect();const text=(root.textContent||'').replace(/\s+/g,' ').trim().slice(0,20000);const controls=[];for(const el of root.querySelectorAll('button,a[href],input,select,textarea,[role=button],[role=checkbox],[role=switch],[role=slider],[role=tab],[role=menuitem],[contenteditable=""],[contenteditable=true]')){if(controls.length>=200)break;const type=(el.getAttribute('type')||'').toLowerCase();if(type==='password'||type==='file'||type==='hidden')continue;const r=el.getBoundingClientRect();if(r.width===0&&r.height===0)continue;const tag=el.tagName;const role=el.getAttribute('role')||(tag==='A'?'link':tag==='SELECT'?'combobox':tag==='TEXTAREA'?'textbox':tag==='INPUT'?(type==='checkbox'?'checkbox':type==='radio'?'radio':type==='range'?'slider':'textbox'):el.isContentEditable?'textbox':'button');const label=(el.getAttribute('aria-label')||(el.labels&&el.labels[0]&&el.labels[0].textContent)||(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'?'':el.textContent)||el.getAttribute('placeholder')||el.getAttribute('title')||el.getAttribute('name')||'').trim().slice(0,200);const c={role,label};if((tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')&&type!=='checkbox'&&type!=='radio')c.value=String(el.value).slice(0,500);if(type==='checkbox'||type==='radio')c.checked=!!el.checked;if(el.disabled||el.getAttribute('aria-disabled')==='true')c.disabled=true;if(tag==='SELECT')c.options=Array.from(el.options).slice(0,100).map(o=>o.text);c.bounds={x:Math.round(r.left-box.left),y:Math.round(r.top-box.top),width:Math.round(r.width),height:Math.round(r.height)};controls.push(c);}return JSON.stringify({text,controls});})()"#;
 
 #[cfg(test)]
 mod admission_tests {

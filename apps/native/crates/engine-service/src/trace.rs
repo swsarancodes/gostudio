@@ -16,10 +16,10 @@ pub struct Trace {
     pub render_cpu_ms: f64,
     /// Whether this frame counts its work (only a traced viewer does).
     pub count_work: bool,
-    /// The render's work counters (`pm_perf`, the render thread's own).
-    pub work: pm_perf::Counters,
+    /// The render's work counters (`gs_perf`, the render thread's own).
+    pub work: gs_perf::Counters,
     /// Source presentation indices of stand-ins, in draw order (as in
-    /// `pm_render::Rendered::stand_ins`; zero can also denote a still).
+    /// `gs_render::Rendered::stand_ins`; zero can also denote a still).
     pub source_stand_ins: Vec<usize>,
     pub drawable_asked: f64,
     pub drawable_acquired: f64,
@@ -50,16 +50,16 @@ pub fn now() -> f64 {
     objc2_quartz_core::CACurrentMediaTime()
 }
 
-/// Where the viewer diagnostic trace goes, read once: `PM_ENGINE_TRACE`, or
+/// Where the viewer diagnostic trace goes, read once: `GS_ENGINE_TRACE`, or
 /// for a development bundle launched without a custom environment
-/// (`com.powermove.native.dev.*`) its own `PMEngineTrace` default; a shipped
+/// (`io.goml.gostudio.native.dev.*`) its own `PMEngineTrace` default; a shipped
 /// app never reads the default.
 pub fn path() -> Option<&'static std::ffi::OsStr> {
     static PATH: std::sync::OnceLock<Option<std::ffi::OsString>> = std::sync::OnceLock::new();
     PATH.get_or_init(|| {
-        std::env::var_os("PM_ENGINE_TRACE").or_else(|| {
+        std::env::var_os("GS_ENGINE_TRACE").or_else(|| {
             let bundle = objc2_foundation::NSBundle::mainBundle().bundleIdentifier()?;
-            if !bundle.to_string().starts_with("com.powermove.native.dev.") {
+            if !bundle.to_string().starts_with("io.goml.gostudio.native.dev.") {
                 return None;
             }
             let key = objc2_foundation::NSString::from_str("PMEngineTrace");
@@ -108,7 +108,7 @@ impl Recorder {
             .open(path)?;
         let (sender, rx) = std::sync::mpsc::sync_channel::<serde_json::Value>(1024);
         let thread = std::thread::Builder::new()
-            .name("pm-viewer-trace".into())
+            .name("gs-viewer-trace".into())
             .spawn(move || {
                 use std::io::Write;
                 for row in rx {

@@ -28,7 +28,7 @@ const shared: Bun.BunPlugin = {
 };
 const compiler = await import(join(svelteRoot, "compiler/index.js"));
 const transpiler = new Bun.Transpiler({ loader: "ts", target: "browser" });
-const styles = "powermove-control-styles";
+const styles = "gostudio-control-styles";
 const controls: Bun.BunPlugin = {
   name: "frozen-reference-controls",
   setup(build) {
@@ -132,7 +132,7 @@ const modules = [
 const { ADAPTED_MODULES } = await import(join(root, "src/module-graph.ts"));
 await writeFile(
   join(output, "runtime-modules.txt"),
-  ["powermove", ...modules, ...Object.keys(ADAPTED_MODULES)].join("\n"),
+  ["gostudio", ...modules, ...Object.keys(ADAPTED_MODULES)].join("\n"),
 );
 const moduleImports = modules
   .map((name, index) => `import * as m${index} from ${JSON.stringify(name)};`)
@@ -168,16 +168,16 @@ import {setSelection} from ${JSON.stringify(join(reference, "state/selection.sve
 import {transport,updateControlTime} from ${JSON.stringify(join(reference, "state/transport.svelte.ts"))};
 import {styles} from '${styles}';
 ${moduleImports}
-// Extensions clone project records (structuredClone(PM.L(id))); PM.proj hands
+// Extensions clone project records (structuredClone(GS.L(id))); GS.proj hands
 // them views of those records, which a plain structured clone refuses.
 if(globalThis.structuredClone)globalThis.structuredClone=cloneAcceptingViews(globalThis.structuredClone);
-globalThis.PowermoveCompat={...compat,RemoteDOM,installLegacyRuntime,createLoader,controls:{${controlNames.join(",")}},controlStores:{doc,setSelection,transport,updateControlTime},controlStyles:styles,runtimeModules:{${moduleTable}}};`;
+globalThis.GoStudioCompat={...compat,RemoteDOM,installLegacyRuntime,createLoader,controls:{${controlNames.join(",")}},controlStores:{doc,setSelection,transport,updateControlTime},controlStyles:styles,runtimeModules:{${moduleTable}}};`;
 await write(
   "compat.js",
   await Bun.build({
     ...options,
-    entrypoints: ["powermove-realm"],
-    plugins: [shared, controls, virtual("powermove-realm", realm, root)],
+    entrypoints: ["gostudio-realm"],
+    plugins: [shared, controls, virtual("gostudio-realm", realm, root)],
   }),
 );
 const pure = [
@@ -211,20 +211,20 @@ import {definitionSnapshots} from ${JSON.stringify(join(root, "src/definitions.t
 import {panelStyle,panelFailure} from ${JSON.stringify(join(root, "src/panels.ts"))};
 import {linkRequest} from ${JSON.stringify(join(root, "src/module-graph.ts"))};
 const pure=new Set(${JSON.stringify(pure)});
-const powermove=Object.fromEntries(Object.keys(helpers).map(name=>[name,pure.has(name)?helpers[name]:(...args)=>{
-  StoreCompat.report?.('permission','powermove.'+name);
+const gostudio=Object.fromEntries(Object.keys(helpers).map(name=>[name,pure.has(name)?helpers[name]:(...args)=>{
+  StoreCompat.report?.('permission','gostudio.'+name);
   const error=new Error(name+' requires full access. Use project.apply or commands in a sandboxed extension.');
   error.name='PermissionError';error.code='full-access';throw error;
 }]));
 const registry=list=>({entries:()=>(list??[]).map(item=>({id:item.id,ownerId:"store",item}))});
 const definitions=({effects,transitions,layers})=>definitionSnapshots({effects:registry(effects),transitions:registry(transitions),layerTypes:registry(layers),ownerOrigin:()=>"store"});
-globalThis.StoreCompat={createSandboxAPI,sandboxControl,sandboxReporter,definitions,panelStyle,panelFailure,RemoteDOM,linkRequest,runtimeModules:{powermove,${moduleTable}}};`;
+globalThis.StoreCompat={createSandboxAPI,sandboxControl,sandboxReporter,definitions,panelStyle,panelFailure,RemoteDOM,linkRequest,runtimeModules:{gostudio,${moduleTable}}};`;
 await write(
   "store.js",
   await Bun.build({
     ...options,
-    entrypoints: ["powermove-store"],
-    plugins: [shared, virtual("powermove-store", store, root)],
+    entrypoints: ["gostudio-store"],
+    plugins: [shared, virtual("gostudio-store", store, root)],
   }),
 );
 await write(

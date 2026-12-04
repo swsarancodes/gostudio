@@ -1,10 +1,10 @@
 //! Store install/permission CAS on the existing kernel writer and durable state
 //! transaction. No second profile writer, renderer state, or home discovery.
-use pm_kernel::{
+use gs_kernel::{
     Kernel, KernelHandle,
     state::{ExtensionEntry, StateOp, StateSnapshot, StateTransaction},
 };
-use pm_store_host::{
+use gs_store_host::{
     Error, Result,
     identity::ExtensionId,
     install::{ExtensionState, StoreKernel},
@@ -16,9 +16,9 @@ pub(crate) const SLOT: &str = "storeHostV1";
 
 pub struct StoreArchive<'a> {
     pub profile: &'a str,
-    pub release: &'a pm_store_host::artifact::SignedRelease,
+    pub release: &'a gs_store_host::artifact::SignedRelease,
     pub archive: &'a [u8],
-    pub trust: &'a pm_store_host::artifact::TrustStore,
+    pub trust: &'a gs_store_host::artifact::TrustStore,
     pub expected: Option<u64>,
 }
 
@@ -28,7 +28,7 @@ pub trait StoreAuthority: Send + Sync + 'static {
     fn state(&self) -> Arc<StateSnapshot>;
     fn transact(&self, tx: StateTransaction) -> std::result::Result<(), String>;
     /// `(generation, realized project)` of an open project.
-    fn project(&self, project: &str) -> Option<(u64, pm_model::Value)>;
+    fn project(&self, project: &str) -> Option<(u64, gs_model::Value)>;
 }
 impl StoreAuthority for KernelHandle {
     fn state(&self) -> Arc<StateSnapshot> {
@@ -41,12 +41,12 @@ impl StoreAuthority for KernelHandle {
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
-    fn project(&self, project: &str) -> Option<(u64, pm_model::Value)> {
+    fn project(&self, project: &str) -> Option<(u64, gs_model::Value)> {
         let published = self.published(project)?;
         let document = published.snapshot.document.to_value()?;
         Some((
             published.revision() + 1,
-            pm_model::canonical::realize_project(document),
+            gs_model::canonical::realize_project(document),
         ))
     }
 }
@@ -61,13 +61,13 @@ impl StoreAuthority for Mutex<Kernel> {
             .map(|_| ())
             .map_err(|e| e.to_string())
     }
-    fn project(&self, project: &str) -> Option<(u64, pm_model::Value)> {
+    fn project(&self, project: &str) -> Option<(u64, gs_model::Value)> {
         let kernel = self.lock().unwrap();
         let project = kernel.project(project)?;
         let snapshot = project.store().snapshot();
         Some((
             project.store().revision() + 1,
-            pm_model::canonical::realize_project(snapshot.document.to_value()?),
+            gs_model::canonical::realize_project(snapshot.document.to_value()?),
         ))
     }
 }
@@ -96,7 +96,7 @@ impl StoreAuthority for ProjectStore {
         *state = next;
         Ok(())
     }
-    fn project(&self, project: &str) -> Option<(u64, pm_model::Value)> {
+    fn project(&self, project: &str) -> Option<(u64, gs_model::Value)> {
         StoreAuthority::project(&self.kernel, project)
     }
 }
@@ -141,19 +141,19 @@ impl<'a> KernelStoreAdapter<'a> {
     /// Permission prompts/grants remain the separate reviewed native flow.
     pub fn install_archive(
         &mut self,
-        artifacts: &mut impl pm_store_host::artifact::ArtifactStore,
+        artifacts: &mut impl gs_store_host::artifact::ArtifactStore,
         input: StoreArchive<'_>,
     ) -> Result<(
-        pm_store_host::install::InstallOutcome,
-        pm_store_host::artifact::VerifiedRelease,
+        gs_store_host::install::InstallOutcome,
+        gs_store_host::artifact::VerifiedRelease,
     )> {
-        let verified = pm_store_host::artifact::verify(
+        let verified = gs_store_host::artifact::verify(
             input.release,
             input.archive,
             input.trust,
-            pm_store_host::artifact::Limits::default(),
+            gs_store_host::artifact::Limits::default(),
         )?;
-        let outcome = pm_store_host::install::install(
+        let outcome = gs_store_host::install::install(
             self,
             artifacts,
             input.profile,
@@ -178,7 +178,7 @@ impl StoreKernel for KernelStoreAdapter<'_> {
             };
         };
         let state: ExtensionState =
-            serde_json::from_str(&pm_model::json::to_canonical_string(value))
+            serde_json::from_str(&gs_model::json::to_canonical_string(value))
                 .map_err(|_| Error::Invalid("kernel Store state"))?;
         if state.data_store.extension != *id {
             return Err(Error::Invalid("kernel Store identity"));
@@ -218,7 +218,7 @@ impl StoreKernel for KernelStoreAdapter<'_> {
                 .unwrap_or_default();
             let invalid = || StoreWrite::Refused(Error::Invalid("Store state"));
             let value = serde_json::to_string(next).map_err(|_| invalid())?;
-            source.insert(SLOT, pm_model::json::parse(&value).map_err(|_| invalid())?);
+            source.insert(SLOT, gs_model::json::parse(&value).map_err(|_| invalid())?);
             Ok(Some(vec![StateOp::Extension(ExtensionEntry {
                 id: id.as_str().into(),
                 installed: next.active.is_some(),
@@ -228,7 +228,7 @@ impl StoreKernel for KernelStoreAdapter<'_> {
                     .as_ref()
                     .map(|release| release.manifest.version.clone())
                     .unwrap_or_default(),
-                source: pm_model::Value::Object(source),
+                source: gs_model::Value::Object(source),
             })]))
         })
         .map_err(|error| match error {
@@ -251,12 +251,12 @@ impl From<String> for StoreWrite {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::{
+    use gs_kernel::{
         KernelConfig,
         persistence::DiskFormat,
         session::{ShellCall, ShellReply},
     };
-    use pm_store_host::{identity::DataStoreIdentity, install::DataStoreStatus};
+    use gs_store_host::{identity::DataStoreIdentity, install::DataStoreStatus};
     use std::collections::BTreeMap;
 
     fn state(id: &ExtensionId, namespace: &str) -> ExtensionState {
@@ -282,7 +282,7 @@ mod tests {
         assert!(
             matches!(
                 reply,
-                ShellReply::Library(pm_kernel::locks::OpenDecision::Writable)
+                ShellReply::Library(gs_kernel::locks::OpenDecision::Writable)
             ),
             "synthetic library {stage} admission refused: {reply:?}; lock={:?}",
             std::fs::read_to_string(profile.join("store/library.lock"))
@@ -330,7 +330,7 @@ mod tests {
                     installed: true,
                     enabled: true,
                     version: "1.0.0".into(),
-                    source: pm_model::Value::Null,
+                    source: gs_model::Value::Null,
                 })],
             })
             .unwrap();
@@ -344,8 +344,8 @@ mod tests {
     #[test]
     fn signed_archive_installs_through_native_kernel_and_tampering_never_publishes() {
         use ed25519_dalek::{Signer, SigningKey};
-        use pm_store_host::adapter::StoreSession;
-        use pm_store_host::artifact::{
+        use gs_store_host::adapter::StoreSession;
+        use gs_store_host::artifact::{
             FileArtifacts, FileSeal, ReleaseStatement, SignedRelease, TrustStore,
         };
         use sha2::{Digest, Sha256};
@@ -439,7 +439,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             outcome,
-            pm_store_host::install::InstallOutcome::Activated { revision: 1 }
+            gs_store_host::install::InstallOutcome::Activated { revision: 1 }
         );
         assert_eq!(verified.file("index.js").unwrap(), entries[1].1);
         assert!(StoreSession::admit(&store, &id).is_ok());

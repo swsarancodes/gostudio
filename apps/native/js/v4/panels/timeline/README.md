@@ -3,7 +3,7 @@
 **Provisional implementation; not a complete timeline or an application cutover.**
 The build spec is `docs/native/design/panels/timeline.md`, with the shared panel
 rules and Owner decisions in `docs/native/design/panels/README.md`. Model behavior
-comes from `pm-panel-timeline` and the tagged W1 contracts. No shipped provider,
+comes from `gs-panel-timeline` and the tagged W1 contracts. No shipped provider,
 compatibility edition, user data, extension contract or existing panel is removed.
 All visual output still requires design review.
 
@@ -14,7 +14,7 @@ It requires the existing v4 accepted-op transport, a generation-scoped
 `HostClient`, a native model adapter, an actual viewport window, a unique instance
 ID and native surface-retirement callback. Activation and teardown are awaited.
 The application still needs to register this entry in its existing timeline slot;
-no undocumented PM registration API or command namespace has been invented.
+no undocumented GS registration API or command namespace has been invented.
 
 `TimelineSession` subscribes to the v4 host data service's `project`, `selection`
 and `time` queries. These publications invalidate a native model projection;
@@ -26,7 +26,7 @@ failure, exposes errors to the host, and fences late work immediately on dispose
 Partial subscription setup is cleaned up. Native cancellation and surface/realm
 retirement run independently, and failures remain rejected.
 
-`nativeTimeline` binds the view to `pm_panel_timeline::v4::{window,dispatch}`.
+`nativeTimeline` binds the view to `gs_panel_timeline::v4::{window,dispatch}`.
 The native binding must supply the transport time, property facts, surface
 stamp and shell key-admission context. It executes and acknowledges returned
 `HostEffect`s before resolving `dispatch`; receiving an effect is not success.
@@ -65,7 +65,7 @@ a transport-only change. This is not a native paint/latency/scroller certificati
 | §4 Interactions       | Model-backed control actions; forwarding of modifiers, pointer cancellation, wheel, structured drag/drop, keyboard and range events; no optimistic edits                             | Physical pointer capture, hit testing, live drag/trim/key/graph/stagger gestures, menus/sheets, clipboard/import execution, tab services  |
 | §5 Keyboard/focus     | Header order, one track-area Tab stop, non-tabbable row controls, conditional controls; raw key/repeat/modifier forwarding; Rust resolver after shell admission                      | Real shell arbitration and field ownership, row focus/reveal/rename navigation, Control-Tab exit, native tab roving and splitter behavior |
 | §6 VoiceOver          | Real AccessKit assertions for group/outline/row labels, selected state, disabled values, units and spoken time; exact five announcement strings                                      | AXRowCount/virtual navigation, key Delete/Press, native slider/tab roles, `.medium` announcements and macOS window graft                  |
-| §7 Appearance         | pm-design token references only; validator accepts all 16 scheme/accessibility combinations                                                                                          | Real native painting, contrast/opacity/Reduce Motion behavior, screenshots and design acceptance                                            |
+| §7 Appearance         | gs-design token references only; validator accepts all 16 scheme/accessibility combinations                                                                                          | Real native painting, contrast/opacity/Reduce Motion behavior, screenshots and design acceptance                                            |
 | §8 Copy               | Spec copy and native schema/user labels; no new product error messages                                                                                                               | T6 close-tab action label needs design copy                                                                                               |
 | §9 Don't              | No accent row/clip fills, per-axis graph hues, 3D column, letter badges, new shortcut registrations, or retirement of existing consumers                                             | All unimplemented visuals remain explicit placeholders                                                                                    |
 
@@ -155,10 +155,10 @@ private fixtures, system temp-path assumptions, ffmpeg tools or Python dependenc
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove/apps/native
-cargo test --locked -p pm-panel-timeline -p pm-kernel
-cargo fmt -p pm-panel-timeline -- --check
-cargo clippy --locked -p pm-panel-timeline --all-targets --no-deps -- -D warnings
+cd /workspace/gostudio/apps/native
+cargo test --locked -p gs-panel-timeline -p gs-kernel
+cargo fmt -p gs-panel-timeline -- --check
+cargo clippy --locked -p gs-panel-timeline --all-targets --no-deps -- -D warnings
 cd js/v4
 bun install --frozen-lockfile
 bun test
@@ -191,10 +191,10 @@ The only merge conflict was the native workspace lock; all integrated panel
 entries were retained. The final fetch/merge found both bases already current.
 Only the timeline package's dependency entries changed subsequently.
 
-- `cargo test --locked -p pm-panel-timeline -p pm-kernel`: **404 passed**:
+- `cargo test --locked -p gs-panel-timeline -p gs-kernel`: **404 passed**:
   131 timeline (114 existing + 17 adapter) and 273 kernel. One existing optional
   private-profile kernel test is ignored; no failures.
-- `cargo test --locked --manifest-path crates/panel-timeline/isolated/Cargo.toml -p pm-panel-timeline --target-dir target`:
+- `cargo test --locked --manifest-path crates/panel-timeline/isolated/Cargo.toml -p gs-panel-timeline --target-dir target`:
   **131 passed**, no failures or ignored tests. Both owned lockfiles are current.
 - `bun test` in `apps/native/js/v4`: **226 passed**, including **54 timeline
   tests**, **18 snapshots**; no failures/skips. All specified states have
@@ -236,7 +236,7 @@ single-writer worker boundary.
 
 ## Renderer follow-ups — 2026-11-01
 
-`pm-panel-timeline::render` now owns the native paint plan, separate from the
+`gs-panel-timeline::render` now owns the native paint plan, separate from the
 six-op control tree. `Scene::from_model` consumes the real immutable model on a
 worker; the native `ModelPresenter` supplies schema/AX names, label colours,
 media readiness, interpolation and track labels. Layers use exact authored
@@ -276,9 +276,9 @@ visual output remains provisional pending design review.
 Run from `apps/native`:
 
 ```sh
-cargo test --locked -p pm-panel-timeline
-cargo clippy --locked -p pm-panel-timeline --all-targets --no-deps -- -D warnings
-cargo run --locked --release -p pm-panel-timeline --example render_budget
+cargo test --locked -p gs-panel-timeline
+cargo clippy --locked -p gs-panel-timeline --all-targets --no-deps -- -D warnings
+cargo run --locked --release -p gs-panel-timeline --example render_budget
 cd js/v4
 bun test panels/timeline
 bun panels/timeline/bench.tsx

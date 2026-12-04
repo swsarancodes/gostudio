@@ -166,7 +166,7 @@ const ACTION_RULES: [RegExp, string][] = [
   [/^(image|render|draw|screenshot)/, "generated images"],
   [/^computer/, "operated the computer"],
 ];
-/** Tools named exactly, as a person says what they did (Aero's ops run as
+/** Tools named exactly, as a person says what they did (goStudio Agent's ops run as
  * these names, so its rows read the same as MCP's). They outrank the
  * family words ("read 1 file") a prefix like read_ or list_ would give. */
 const NAMED: Record<string, string> = {
@@ -268,7 +268,7 @@ const searchesWeb = (toolName: unknown) =>
   /^(web|browse|fetch|search$)|url/.test(short(toolName));
 /**
  * What a run of tools did, counted as a person would say it: "Ran 3
- * commands · edited 2 files · searched the web · 1 failed". Powermove's own
+ * commands · edited 2 files · searched the web · 1 failed". goStudio's own
  * tools keep their specific words ("inspected the project").
  */
 export function workSummary(steps: Obj[], failures = true): string {
@@ -330,7 +330,7 @@ export function workSummary(steps: Obj[], failures = true): string {
   return capital(parts.join(" · "));
 }
 
-/** Powermove's edits of the composition, worded as layers, not files. */
+/** goStudio's edits of the composition, worded as layers, not files. */
 const COMPOSITION_EDITS = /^(apply_commands|edit_layer_strips|edit_3d)$/;
 /** The layers an edit's reply names as changed or new. */
 function editedLayers(output: unknown): string[] {
@@ -961,8 +961,8 @@ function unwrap(raw: string): string {
     return text;
   }
 }
-/** Built-in names for the models Powermove offers, by id without its
- *  `pm/<provider>/` prefix. */
+/** Built-in names for the models goStudio offers, by id without its
+ *  `gs/<provider>/` prefix. */
 const KNOWN_MODELS: Record<string, string> = {
   "claude-opus-5-5": "Claude Opus 5.5",
   "claude-sonnet-5-5": "Claude Sonnet 5.5",
@@ -977,10 +977,10 @@ const KNOWN_MODELS: Record<string, string> = {
 };
 /** How a model the catalogue doesn't list is named: a built-in name, else
  *  its id made readable
- *  (`pm/anthropic/claude-opus-5-5` → "Claude Opus 5.5"); never a `pm/` or
+ *  (`gs/anthropic/claude-opus-5-5` → "Claude Opus 5.5"); never a `gs/` or
  *  provider prefix. */
 export function modelDisplayName(id: string): string {
-  const bare = (id.startsWith("pm/") ? id.slice(3) : id).split("/").pop() ?? id;
+  const bare = (id.startsWith("gs/") ? id.slice(3) : id).split("/").pop() ?? id;
   const key = bare.toLowerCase().replace(/(\d)\.(\d)/g, "$1-$2");
   const known = KNOWN_MODELS[bare.toLowerCase()] ?? KNOWN_MODELS[key];
   if (known) return known;
@@ -996,9 +996,9 @@ export function modelDisplayName(id: string): string {
   // "GPT 6.2 Sol" reads as OpenAI writes it: "GPT-6.2 Sol".
   return out.join(" ").replace(/^GPT (\d)/, "GPT-$1");
 }
-/** Error text with every catalogue id (`pm/<provider>/<model>`) named. */
+/** Error text with every catalogue id (`gs/<provider>/<model>`) named. */
 export function nameModels(text: string): string {
-  return text.replace(/\bpm\/[a-z0-9-]+\/[A-Za-z0-9._-]*[A-Za-z0-9]/g, (id) => modelDisplayName(id));
+  return text.replace(/\bgs\/[a-z0-9-]+\/[A-Za-z0-9._-]*[A-Za-z0-9]/g, (id) => modelDisplayName(id));
 }
 /** The title of every sign-in failure; the card then offers a sign-in. */
 export const SIGN_IN_TITLE = "Sign-in needs attention";
@@ -1021,13 +1021,13 @@ export function presentError(raw: string): ErrorPresentation {
     const claude = /claude/i.test(outdated?.[1] ?? text);
     return result(
       `Update ${claude ? "Claude Code" : "Codex"} to use this model`,
-      "This model needs a newer version than the one Powermove has. Install the update, then try again.",
+      "This model needs a newer version than the one goStudio has. Install the update, then try again.",
     );
   }
   if (/active writer|saved agent session couldn[’']t reopen/i.test(text))
     return result(
       "Agent session couldn’t reopen",
-      "Try sending your request again. If it repeats, restart Powermove to reconnect the agent.",
+      "Try sending your request again. If it repeats, restart goStudio to reconnect the agent.",
     );
   if (
     /already (?:active|running).*conversation|run .*already active/i.test(text)
@@ -1358,11 +1358,11 @@ export function suggestions(
     ? [
         [
           "Create an extension",
-          "Help me design and build a new Powermove extension",
+          "Help me design and build a new goStudio extension",
         ],
         [
           "Improve an extension",
-          "Help me improve one of my existing Powermove extensions",
+          "Help me improve one of my existing goStudio extensions",
         ],
         [
           "Check compatibility",
@@ -1444,7 +1444,7 @@ export function slashCopy(
   return { label: `/${id}`, description: copy[id] ?? "" };
 }
 export function providerName(provider: string) {
-  if (provider === "aero") return "Aero";
+  if (provider === "goagent") return "goStudio Agent";
   return provider === "compatible"
     ? "API or local model"
     : provider === "claude"

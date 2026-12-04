@@ -3,8 +3,8 @@
 //! worker nor the main thread ever does. The latest frame always gets its turn:
 //! one that arrives too soon waits, so a settled viewer's plot shows its picture.
 use async_channel::Sender;
-use pm_gpu::bridge_out::surface::ExportedSurface;
-use pm_render::scopes::{ScopeConfig, ScopeFrame, ScopePass, ScopeReadback};
+use gs_gpu::bridge_out::surface::ExportedSurface;
+use gs_render::scopes::{ScopeConfig, ScopeFrame, ScopePass, ScopeReadback};
 use std::{
     sync::{
         Arc,
@@ -49,7 +49,7 @@ impl Tap {
         let pass = ScopePass::new(&device);
         let finished = busy.clone();
         std::thread::Builder::new()
-            .name("pm-scopes".into())
+            .name("gs-scopes".into())
             .spawn(move || worker(device, inbox, finished))
             .expect("the scope worker starts");
         Self {

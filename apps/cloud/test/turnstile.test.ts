@@ -4,7 +4,7 @@ import { withData } from './db';
 import { makeEnv, FakeEmail } from './env';
 import { files, publisher, publishRequest, uploadTree } from './publish-fixture';
 
-const post = (body: unknown, clearance?: string) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...(clearance ? { 'X-Powermove-Human': clearance } : {}) }, body: JSON.stringify(body) });
+const post = (body: unknown, clearance?: string) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...(clearance ? { 'X-goStudio-Human': clearance } : {}) }, body: JSON.stringify(body) });
 const configure = (env: CloudflareBindings) => { env.TURNSTILE_SITE_KEY = 'real-site-key'; env.TURNSTILE_SECRET_KEY = 'real-secret-key'; };
 const digest = async (ticket: string) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ticket))).toString('base64url');
 
@@ -22,7 +22,7 @@ test('email clearance is verified, bound to identity/action, expires, and never 
   expect(html).not.toContain('real-secret-key');
   expect(html).toContain("appearance:'interaction-only'");
   expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
-  const expected = { success: true, hostname: 'cloud.trypowermove.com', action: 'email_send', cdata: await digest(challenge.ticket) };
+  const expected = { success: true, hostname: 'cloud.gostudio.goml.io', action: 'email_send', cdata: await digest(challenge.ticket) };
   const verify = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(expected));
   try {
     const solved = await app.request('/v1/human/verify', post({ ticket: challenge.ticket, token: 'test-token' }), env);

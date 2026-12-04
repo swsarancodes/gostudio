@@ -1,6 +1,6 @@
 //! Whole-path key identity and the timeline's shape-to-key edit.
 use crate::{ModelError, Plan, RowId, TimelineModel};
-use pm_kernel::commands::vector::{PathEdit, VectorCommand};
+use gs_kernel::commands::vector::{PathEdit, VectorCommand};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PathKeyTarget {
@@ -131,13 +131,13 @@ fn path_id<'a>(layer: &'a crate::Layer, channel: &'a str) -> Option<&'a str> {
 mod tests {
     use super::*;
     use crate::{TimelineIndex, render::*};
-    use pm_design::{Accessibility, Scheme, Tokens};
-    use pm_kernel::{Command, Selection, Snapshot, WriteBody};
-    use pm_model::Node;
+    use gs_design::{Accessibility, Scheme, Tokens};
+    use gs_kernel::{Command, Selection, Snapshot, WriteBody};
+    use gs_model::Node;
     use std::sync::Arc;
 
     fn model() -> TimelineModel {
-        let root = pm_model::json::parse(r#"{
+        let root = gs_model::json::parse(r#"{
           "id":"p","w":100,"h":100,"fps":30,"dur":8,"comps":{},"assets":{},
           "layers":[
             {"id":"a","type":"shape","from":1,"dur":6,"collapsed":false,
@@ -158,7 +158,7 @@ mod tests {
         let snapshot = Snapshot {
             doc_id: 9,
             revision: 17,
-            document: Arc::new(pm_model::Document::from_root(
+            document: Arc::new(gs_model::Document::from_root(
                 Some(Node::from_value(root, 1)),
                 1,
             )),
@@ -201,7 +201,7 @@ mod tests {
         let plan = model.morph_drop("source", &path).unwrap();
         assert_eq!(plan.expected_document, Some(9));
         assert!(
-            matches!(&plan.calls[..], [pm_kernel::Call::Transact { expected_revision: Some(17),
+            matches!(&plan.calls[..], [gs_kernel::Call::Transact { expected_revision: Some(17),
             body: WriteBody::Commands(commands), .. }] if matches!(&commands[..],
             [Command::Vector(VectorCommand::EditPath { layer_id, path_id, time,
                 edit: PathEdit::SetMorphTarget { source_layer_id, source_path_id: None } })]
@@ -209,7 +209,7 @@ mod tests {
         );
         let plan = model.key_focused_path(2.5).unwrap();
         assert!(
-            matches!(&plan.calls[..], [pm_kernel::Call::Transact { body: WriteBody::Commands(commands), .. }]
+            matches!(&plan.calls[..], [gs_kernel::Call::Transact { body: WriteBody::Commands(commands), .. }]
             if matches!(&commands[..], [Command::Vector(VectorCommand::EditPath { edit: PathEdit::Key, time, .. })] if *time == 2.5))
         );
     }

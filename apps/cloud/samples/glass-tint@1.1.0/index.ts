@@ -1,6 +1,6 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.effects.register({
     id: `${api.id}.tint`, label: 'Glass Tint', group: 'Stylize',
     params: [

@@ -1,5 +1,5 @@
-import type { PowermoveAPI } from 'powermove';
-import * as helpers from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
+import * as helpers from 'gostudio';
 
 /*
  * The compatibility corpus's API probe (owner amendment 24). The same source
@@ -8,7 +8,7 @@ import * as helpers from 'powermove';
  * The command `<id>.run` calls each section 20 member as code written
  * before the engine does (synchronously where today's API is synchronous)
  * and compares what it gets with today's answer in the same window: the
- * current engine's own functions (`api.host.pm`, scaffolding until routing
+ * current engine's own functions (`api.host.gs`, scaffolding until routing
  * is removed), the legacy helper implementations, or a known value. The
  * command returns its record (and keeps it on `window.__compatProbe`), so
  * the test asserts behavior, not names.
@@ -74,7 +74,7 @@ async function decode(url: string): Promise<Uint8ClampedArray> {
   return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
 }
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   /* Every event, its payloads in order, from activation on. */
   const EVENTS = ['scene3d:selection', 'inspector:changed', 'project:changed', 'selection', 'time', 'transport', 'fonts', 'layout', 'theme:changed', 'extension:loaded', 'extension:unloaded', 'extensions:ready', 'extensions:changed', 'frame:rendered', 'overlay', 'invalidate'] as const;
   const log: Array<{ name: string; payload: unknown; at: number }> = [];
@@ -106,7 +106,7 @@ export default function activate(api: PowermoveAPI): void {
       const checkAsync = async (name: string, fn: () => Promise<Result>) => {
         try { out[name] = await fn(); } catch (error) { out[name] = { ok: false, detail: `threw: ${String((error as Error)?.message ?? error)}` }; }
       };
-      const pm = api.host.pm as any;
+      const gs = api.host.gs as any;
       const project = api.project.get();
       const byId = (id?: string) => (id ? api.model.layer(id) : null) as any;
       const text = byId(fixture.text) ?? (project.layers.find((l: any) => l.type === 'text') as any);
@@ -122,29 +122,29 @@ export default function activate(api: PowermoveAPI): void {
       check('project.select/selection', () => {
         api.project.select([text.id]);
         const s: any = api.project.selection();
-        return { ok: Array.isArray(s.layers) && s.layers.length === 1 && s.layers[0] === text.id && near(json(s.layers), json(pm.sel?.layers)), detail: json(s.layers) };
+        return { ok: Array.isArray(s.layers) && s.layers.length === 1 && s.layers[0] === text.id && near(json(s.layers), json(gs.sel?.layers)), detail: json(s.layers) };
       });
       check('project.setTime/time', () => {
         // Frame-aligned times read back exactly; others snap to the frame, as today.
         api.project.setTime(9 / 30); const v = api.project.time();
         api.project.setTime(0.25); const snapped = api.project.time();
         api.project.setTime(t);
-        return { ok: v === 9 / 30 && snapped === pm.snapF(0.25, project.fps) && api.project.time() === t, detail: [v, snapped] };
+        return { ok: v === 9 / 30 && snapped === gs.snapF(0.25, project.fps) && api.project.time() === t, detail: [v, snapped] };
       });
-      /* ── anim.* (pm-wasm with the engine; today's functions for the reference) ── */
+      /* ── anim.* (gs-wasm with the engine; today's functions for the reference) ── */
       const opacity = text.p.opacity;
-      check('anim.ev', () => { const a = api.anim.ev(text, 'opacity', t), b = pm.ev(text, 'opacity', t); return { ok: near(a, b) && a === 100, detail: [a, b] }; });
-      check('anim.evP', () => { const a = api.anim.evP(text, text.p['position.x'], t, 'position.x'), b = pm.evP(text, text.p['position.x'], t, 'position.x'); return { ok: near(a, b), detail: [a, b] }; });
-      check('anim.active', () => { const a = api.anim.active(text, t), b = !!pm.active(text, t), c = api.anim.active(text, 99); return { ok: a === b && a === true && c === !!pm.active(text, 99), detail: [a, b, c] }; });
-      check('anim.findProp identity', () => { const p = api.anim.findProp(text, 'opacity'); return { ok: p === opacity && p === pm.findProp(text, 'opacity') }; });
-      check('anim.allProps', () => { const a = api.anim.allProps(text), b = pm.allProps(text); return { ok: a.length === b.length && a.length > 4 && a.every((e: any, i: number) => e.key === b[i].key && e.prop === b[i].prop), detail: a.length }; });
-      check('anim.hasKeyAt', () => { const p = text.p['position.x']; const a = api.anim.hasKeyAt(text, p, 0), b = pm.hasKeyAt(text, p, 0); return { ok: a === b && !!a, detail: !!a }; });
-      check('anim.wouldCycle', () => { const a = child ? api.anim.wouldCycle(group, child.id) : null, b = child ? !!pm.wouldCycle(group, child.id) : null; return { ok: !!child && a === b && a === true && api.anim.wouldCycle(text, null) === false, detail: [a, b] }; });
-      check('anim.resolveContent', () => { const a: any = api.anim.resolveContent(text, t), b = pm.resolveContent(text, t); return { ok: near(json(a), json(b)) && a?.text === text.d.text }; });
-      check('anim.worldMatrix', () => { const a = api.anim.worldMatrix(child ?? text, t), b = pm.worldMatrix(child ?? text, t); return { ok: near(a, b) && a.length === 6, detail: a }; });
-      check('anim.localMatrix', () => { const a = api.anim.localMatrix(text, t), b = pm.localMatrix(text, t); return { ok: near(a, b), detail: a }; });
-      check('anim.transformParentMatrix', () => { const a = api.anim.transformParentMatrix(child ?? text, t), b = pm.transformParentMatrix(child ?? text, t); return { ok: near(a, b), detail: a }; });
-      check('anim.mul', () => { const m: any = [2, 0, 0, 2, 5, 7]; const a = api.anim.mul(m, m), b = pm.mul(m, m); return { ok: near(a, b) && near(a, [4, 0, 0, 4, 15, 21]), detail: a }; });
+      check('anim.ev', () => { const a = api.anim.ev(text, 'opacity', t), b = gs.ev(text, 'opacity', t); return { ok: near(a, b) && a === 100, detail: [a, b] }; });
+      check('anim.evP', () => { const a = api.anim.evP(text, text.p['position.x'], t, 'position.x'), b = gs.evP(text, text.p['position.x'], t, 'position.x'); return { ok: near(a, b), detail: [a, b] }; });
+      check('anim.active', () => { const a = api.anim.active(text, t), b = !!gs.active(text, t), c = api.anim.active(text, 99); return { ok: a === b && a === true && c === !!gs.active(text, 99), detail: [a, b, c] }; });
+      check('anim.findProp identity', () => { const p = api.anim.findProp(text, 'opacity'); return { ok: p === opacity && p === gs.findProp(text, 'opacity') }; });
+      check('anim.allProps', () => { const a = api.anim.allProps(text), b = gs.allProps(text); return { ok: a.length === b.length && a.length > 4 && a.every((e: any, i: number) => e.key === b[i].key && e.prop === b[i].prop), detail: a.length }; });
+      check('anim.hasKeyAt', () => { const p = text.p['position.x']; const a = api.anim.hasKeyAt(text, p, 0), b = gs.hasKeyAt(text, p, 0); return { ok: a === b && !!a, detail: !!a }; });
+      check('anim.wouldCycle', () => { const a = child ? api.anim.wouldCycle(group, child.id) : null, b = child ? !!gs.wouldCycle(group, child.id) : null; return { ok: !!child && a === b && a === true && api.anim.wouldCycle(text, null) === false, detail: [a, b] }; });
+      check('anim.resolveContent', () => { const a: any = api.anim.resolveContent(text, t), b = gs.resolveContent(text, t); return { ok: near(json(a), json(b)) && a?.text === text.d.text }; });
+      check('anim.worldMatrix', () => { const a = api.anim.worldMatrix(child ?? text, t), b = gs.worldMatrix(child ?? text, t); return { ok: near(a, b) && a.length === 6, detail: a }; });
+      check('anim.localMatrix', () => { const a = api.anim.localMatrix(text, t), b = gs.localMatrix(text, t); return { ok: near(a, b), detail: a }; });
+      check('anim.transformParentMatrix', () => { const a = api.anim.transformParentMatrix(child ?? text, t), b = gs.transformParentMatrix(child ?? text, t); return { ok: near(a, b), detail: a }; });
+      check('anim.mul', () => { const m: any = [2, 0, 0, 2, 5, 7]; const a = api.anim.mul(m, m), b = gs.mul(m, m); return { ok: near(a, b) && near(a, [4, 0, 0, 4, 15, 21]), detail: a }; });
       check('anim.version/touch', () => { const v = api.anim.version(); api.anim.touch(); const w = api.anim.version(); return { ok: Number.isFinite(v) && w > v, detail: [v, w] }; });
       check('anim.setKey/hasKeyAt/removeKey/applyEaseTo/setKeyOn', () => {
         const k = api.anim.setKey(text, 'opacity', 1, 50);
@@ -157,7 +157,7 @@ export default function activate(api: PowermoveAPI): void {
         api.anim.removeKey(opacity, k2 as any);
         api.anim.removeKey(opacity, k as any);
         const after = api.anim.ev(text, 'opacity', 1);
-        const todayAfter = pm.ev(text, 'opacity', 1);
+        const todayAfter = gs.ev(text, 'opacity', 1);
         api.anim.touch();
         return { ok: !!k && has === k && value === 50 && value2 === 75 && near(after, todayAfter) && opacity.kf.length === 0, detail: { value, value2, after, todayAfter, eased: json(eased), left: opacity.kf.length } };
       });
@@ -172,7 +172,7 @@ export default function activate(api: PowermoveAPI): void {
         const kept = property.expr;
         const source = 'probeUndefinedName * 2';
         const todays = (() => {
-          const c = pm.compileExpr?.(source);
+          const c = gs.compileExpr?.(source);
           if (!c?.f) return 'Expression syntax is invalid.';
           try {
             const r = c.f(t - text.from, t, api.model.curComp().fps, property.v, text, api.model.curComp(), () => 0, 'position.y', 0);
@@ -203,9 +203,9 @@ export default function activate(api: PowermoveAPI): void {
         const fill: any = api.model.normalizeFill('#ff0000');
         return { ok: p.v === 5 && Array.isArray(p.kf) && k.t === 1 && k.v === 2 && layer.type === 'solid' && !project.layers.includes(layer) && !!mask && proj.name === 'Detached project' && clone.id !== text.id && clone.d.text === text.d.text && !!fill, detail: { fill: json(fill) } };
       });
-      check('model tables', () => ({ ok: typeof api.model.CH === 'object' && Object.keys(api.model.CH).length > 5 && api.model.BLENDS.length > 3 && !!api.model.TYPE_META && api.model.MASK_SHAPES.length > 0 && api.model.CH === pm.CH }));
+      check('model tables', () => ({ ok: typeof api.model.CH === 'object' && Object.keys(api.model.CH).length > 5 && api.model.BLENDS.length > 3 && !!api.model.TYPE_META && api.model.MASK_SHAPES.length > 0 && api.model.CH === gs.CH }));
       check('model lookups', () => {
-        const parts = { layer: api.model.layer(text.id) === text, byName: api.model.byName(text.name) === text, missing: api.model.layer('missing') == null, todayMissing: pm.L?.('missing') ?? null };
+        const parts = { layer: api.model.layer(text.id) === text, byName: api.model.byName(text.name) === text, missing: api.model.layer('missing') == null, todayMissing: gs.L?.('missing') ?? null };
         return { ok: parts.layer && parts.byName && parts.missing, detail: parts };
       });
 
@@ -217,9 +217,9 @@ export default function activate(api: PowermoveAPI): void {
         const span = api.groups.span(group);
         const expanded = api.groups.expand([group.id]);
         const bounds: any = api.groups.bounds(group, t);
-        const today: any = pm.groupBounds?.(group, t) ?? pm.Groups?.bounds?.(group, t) ?? null;
+        const today: any = gs.groupBounds?.(group, t) ?? gs.Groups?.bounds?.(group, t) ?? null;
         const parts = { ancestors: anc.map((l: any) => l.id), roots: roots.map((l: any) => l.id), span: json(span), expanded };
-        const todayParts = { ancestors: (pm.groupAncestors?.(child) ?? anc).map((l: any) => l.id) };
+        const todayParts = { ancestors: (gs.groupAncestors?.(child) ?? anc).map((l: any) => l.id) };
         return { ok: anc[0] === group && roots.some((l: any) => l === group) && Number.isFinite(span.from) && expanded.includes(child.id) && !!bounds && Number.isFinite(bounds.w) && (today === null || near(json(bounds), json(today))), detail: { parts, todayParts, bounds: json(bounds), today: json(today) } };
       });
 
@@ -228,12 +228,12 @@ export default function activate(api: PowermoveAPI): void {
         const m = api.space3d.planeMatrix(text, t);
         const p = api.space3d.projectPoint(m, { x: 10, y: 20 });
         const inv = api.space3d.inversePlane(m);
-        const ref = helpers.planeMatrix(pm, text, t);
+        const ref = helpers.planeMatrix(gs, text, t);
         return { ok: Array.isArray(m) && m.length === 9 && Number.isFinite(p.x) && !!inv && api.space3d.is3DLayer(text) === false && near(json(m), json(ref)) && api.space3d.perspectiveAmount(text, t) >= 0 && api.space3d.world3D(text, t).length === 16, detail: m };
       });
       check('util', () => {
         const u = api.util;
-        return { ok: u.round(1.2345, 2) === 1.23 && u.clamp(5, 0, 2) === 2 && u.lerp(0, 10, 0.5) === 5 && u.snapF(0.51, 10) === 0.5 && u.tc(1.5, 30) === pm.tc(1.5, 30) && u.parseTc(u.tc(2, 30), 30) === 2 && /^p/.test(u.uid('p')) && near(u.hex2rgb('#ff8000'), [1, 128 / 255, 0]) && u.rgb2hex(1, 0, 0).toLowerCase() === '#ff0000', detail: u.tc(1.5, 30) };
+        return { ok: u.round(1.2345, 2) === 1.23 && u.clamp(5, 0, 2) === 2 && u.lerp(0, 10, 0.5) === 5 && u.snapF(0.51, 10) === 0.5 && u.tc(1.5, 30) === gs.tc(1.5, 30) && u.parseTc(u.tc(2, 30), 30) === 2 && /^p/.test(u.uid('p')) && near(u.hex2rgb('#ff8000'), [1, 128 / 255, 0]) && u.rgb2hex(1, 0, 0).toLowerCase() === '#ff0000', detail: u.tc(1.5, 30) };
       });
 
       /* ── transport.* ── */
@@ -248,18 +248,18 @@ export default function activate(api: PowermoveAPI): void {
       });
 
       /* ── render.* ── */
-      check('render.gl.bounds', () => { const a: any = api.render.gl.bounds(text, t), b: any = pm.GL.bounds(text, t); return { ok: !!a && near([a.x0, a.y0, a.x1, a.y1].map((v: number) => Math.round(v * 1e6)), [b.x0, b.y0, b.x1, b.y1].map((v: number) => Math.round(v * 1e6))), detail: [json(a), json(b)] }; });
+      check('render.gl.bounds', () => { const a: any = api.render.gl.bounds(text, t), b: any = gs.GL.bounds(text, t); return { ok: !!a && near([a.x0, a.y0, a.x1, a.y1].map((v: number) => Math.round(v * 1e6)), [b.x0, b.y0, b.x1, b.y1].map((v: number) => Math.round(v * 1e6))), detail: [json(a), json(b)] }; });
       check('render.gl.pick', () => {
         // Bounds are layer space: the title's center in composition space.
         const b: any = api.render.gl.bounds(text, t);
         const m = api.anim.worldMatrix(text, t);
         const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
         const x = m[0] * cx + m[2] * cy + m[4], y = m[1] * cx + m[3] * cy + m[5];
-        const a = api.render.gl.pick(x, y, t), today = pm.GL.pick(x, y, t);
-        const outside = api.render.gl.pick(-9999, -9999, t), todayOutside = pm.GL.pick(-9999, -9999, t);
+        const a = api.render.gl.pick(x, y, t), today = gs.GL.pick(x, y, t);
+        const outside = api.render.gl.pick(-9999, -9999, t), todayOutside = gs.GL.pick(-9999, -9999, t);
         return { ok: a === today && !!a && outside == todayOutside, detail: { a: a?.id, today: today?.id, text: text.id, outside: outside?.id ?? outside, todayOutside: todayOutside?.id ?? todayOutside } };
       });
-      check('render.gl.previewViewport/canvas', () => ({ ok: api.render.gl.canvas instanceof HTMLCanvasElement && api.render.gl.previewViewport === pm.GL.previewViewport }));
+      check('render.gl.previewViewport/canvas', () => ({ ok: api.render.gl.canvas instanceof HTMLCanvasElement && api.render.gl.previewViewport === gs.GL.previewViewport }));
       await checkAsync('render.gl.compileError and uiState.getShaderMeta of shader layers', async () => {
         const ok = byId(fixture.shaderOk), broken = byId(fixture.shaderBroken);
         if (!ok || !broken) return { ok: false, detail: 'no shader fixtures' };
@@ -277,7 +277,7 @@ export default function activate(api: PowermoveAPI): void {
           if (metaOk?.shaderKey && error) break;
         }
         const good = metaOk?.shaderKey ? api.render.gl.compileError(metaOk.shaderKey) : 'no key';
-        const unknown = api.render.gl.compileError('powermove:no-such-program');
+        const unknown = api.render.gl.compileError('gostudio:no-such-program');
         return {
           ok: metaOk?.shaderKey === keyOf(ok) && metaBroken?.shaderKey === keyOf(broken) && good === null && typeof error === 'string' && error.length > 0 && /probeUndeclared/.test(error) && unknown === null,
           detail: { ok: metaOk?.shaderKey, broken: metaBroken?.shaderKey, expected: [keyOf(ok), keyOf(broken)], good, error: error?.slice(0, 200) }
@@ -293,13 +293,13 @@ export default function activate(api: PowermoveAPI): void {
       });
       check('render.raster sync', () => {
         const r: any = api.render.raster(text, 1.5, t);
-        const today: any = pm.__rasterBase(text, 1.5, t);
+        const today: any = gs.__rasterBase(text, 1.5, t);
         const geometry = (s: any) => s && { w: s.w, h: s.h, cw: s.cv.width, ch: s.cv.height, anchorX: s.anchorX, anchorY: s.anchorY };
         // The pixels: a shape's raster as today's (section 25), and the
         // text's ink where today's is (its glyph edges are text-render parity,
         // gated by the typewriter test).
         const shapeR: any = shape ? api.render.raster(shape, 2, t) : null;
-        const shapeToday: any = shape ? pm.__rasterBase(shape, 2, t) : null;
+        const shapeToday: any = shape ? gs.__rasterBase(shape, 2, t) : null;
         const shapePixels = shapeR && shapeToday && shapeR.cv.width === shapeToday.cv.width && shapeR.cv.height === shapeToday.cv.height ? compare(pixels(shapeR.cv), pixels(shapeToday.cv)) : null;
         const inkBox = (c: HTMLCanvasElement) => {
           const d = pixels(c);
@@ -311,12 +311,12 @@ export default function activate(api: PowermoveAPI): void {
         const inkOk = !!ink && ink[0]!.every((v, i) => Math.abs(v - ink[1]![i]!) <= 1);
         return { ok: !!r && !(r instanceof Promise) && near(geometry(r), geometry(today)) && near(json(r.selection ?? null), json(today.selection ?? null)) && near(r.fontOffset ?? null, today.fontOffset ?? null) && !!shapePixels && same(shapePixels) && inkOk, detail: { geometry: [geometry(r), geometry(today)], shapePixels, ink } };
       });
-      check('render.textLayout', () => { const a: any = api.render.textLayout(text, t), b: any = pm.textCaretLayout(text, t); return { ok: !!a && a.lines.length === b.lines.length && a.lines.every((l: any, i: number) => l.text === b.lines[i].text && Math.abs(l.width - b.lines[i].width) <= 0.25), detail: a?.lines?.map((l: any) => l.width) }; });
+      check('render.textLayout', () => { const a: any = api.render.textLayout(text, t), b: any = gs.textCaretLayout(text, t); return { ok: !!a && a.lines.length === b.lines.length && a.lines.every((l: any, i: number) => l.text === b.lines[i].text && Math.abs(l.width - b.lines[i].width) <= 0.25), detail: a?.lines?.map((l: any) => l.width) }; });
       let engineFrame: HTMLCanvasElement | null = null;
       check('render.renderFrameTo sync, pixels as today', () => {
         const c = api.render.renderFrameTo(t, 240, 135, { mblur: false });
         engineFrame = c;
-        const today = pm.renderFrameTo(t, 240, 135, { mblur: false });
+        const today = gs.renderFrameTo(t, 240, 135, { mblur: false });
         const a = pixels(c), b = pixels(today);
         // The whole frame, the title's text included (bands reported to locate a difference).
         const band = (from: number, to: number) => compare(a.subarray(from * 240 * 4, to * 240 * 4), b.subarray(from * 240 * 4, to * 240 * 4));
@@ -364,7 +364,7 @@ export default function activate(api: PowermoveAPI): void {
           try { synced = hooks.syncShaderUniforms(ok); } catch (e) { synced = `threw: ${String((e as Error).message)}`; }
         }
         const kinds = ['viewer', 'shaderHooks', 'compositions', 'captions', 'tool', 'timeline'].map((n) => [n, typeof api.services.get(n)]);
-        return { ok: !!viewer && typeof hooks?.syncShaderUniforms === 'function' && !(typeof synced === 'string' && synced.startsWith('threw')) && api.services.get('viewer') === viewer && pm.Kernel?.services?.get?.('viewer') === viewer, detail: { kinds, synced: json(synced) } };
+        return { ok: !!viewer && typeof hooks?.syncShaderUniforms === 'function' && !(typeof synced === 'string' && synced.startsWith('threw')) && api.services.get('viewer') === viewer && gs.Kernel?.services?.get?.('viewer') === viewer, detail: { kinds, synced: json(synced) } };
       });
 
       /* ── media.* and assets.* live fields ── */
@@ -372,7 +372,7 @@ export default function activate(api: PowermoveAPI): void {
       check('media.timing', () => {
         const v = byId(fixture.video);
         if (!v) return { ok: false, detail: 'no video fixture' };
-        const today = pm.MediaTiming;
+        const today = gs.MediaTiming;
         const cut = v.from + 0.25;
         const parts = { timed: [api.media.timing.isTimed(v), today?.isTimed?.(v)], rate: [api.media.timing.rate(v), today?.rate?.(v)], earliest: [api.media.timing.earliestStart(v), today?.earliestStart?.(v)], start: [json(api.media.timing.startPatch(v, v.from + 0.1)), json(today?.startPatch?.(v, v.from + 0.1))], end: [json(api.media.timing.endPatch(v, cut)), json(today?.endPatch?.(v, cut))] };
         return { ok: !!today && Object.values(parts).every(([a, b]) => near(a, b)) && parts.timed[0] === true, detail: parts };
@@ -383,7 +383,7 @@ export default function activate(api: PowermoveAPI): void {
         const f: any = api.media.fonts;
         const families = typeof f?.families === 'function' ? f.families() : f?.families ?? f?.list?.();
         const names = Array.isArray(families) ? families.map((x: any) => (typeof x === 'string' ? x : x?.family ?? x?.name)) : [];
-        return { ok: !!f && f === pm.Fonts && names.length > 0 && names.includes('Helvetica'), detail: { same: f === pm.Fonts, count: names.length, first: names.slice(0, 4) } };
+        return { ok: !!f && f === gs.Fonts && names.length > 0 && names.includes('Helvetica'), detail: { same: f === gs.Fonts, count: names.length, first: names.slice(0, 4) } };
       });
       await checkAsync('media.audio.drawWaveform: today\'s peaks and pixels', async () => {
         const layer = byId(fixture.audio);
@@ -490,12 +490,12 @@ export default function activate(api: PowermoveAPI): void {
         return { ok: expected.length > 0 && missing.length === 0, detail: { expected: expected.length, missing } };
       });
       check('editor helpers: evaluation shims answer as today', () => {
-        const legacyPm = { ...pm, EngineDoc: undefined };
+        const legacyGs = { ...gs, EngineDoc: undefined };
         const pairs: Array<[string, unknown, unknown]> = [
-          ['resolveContent', helpers.resolveContent(pm, text, t), helpers.resolveContent(legacyPm, text, t)],
-          ['evaluatedValue', helpers.evaluatedValue(pm, text, text.p.opacity, t, 'opacity'), helpers.evaluatedValue(legacyPm, text, text.p.opacity, t, 'opacity')],
-          ['is3DLayer', helpers.is3DLayer(pm, text), helpers.is3DLayer(legacyPm, text)],
-          ['planeMatrix', helpers.planeMatrix(pm, text, t), helpers.planeMatrix(legacyPm, text, t)],
+          ['resolveContent', helpers.resolveContent(gs, text, t), helpers.resolveContent(legacyGs, text, t)],
+          ['evaluatedValue', helpers.evaluatedValue(gs, text, text.p.opacity, t, 'opacity'), helpers.evaluatedValue(legacyGs, text, text.p.opacity, t, 'opacity')],
+          ['is3DLayer', helpers.is3DLayer(gs, text), helpers.is3DLayer(legacyGs, text)],
+          ['planeMatrix', helpers.planeMatrix(gs, text, t), helpers.planeMatrix(legacyGs, text, t)],
           ['countTextUnits', helpers.countTextUnits([{ text: 'ab cd' }] as any, 'words'), 2],
           ['isProperty', helpers.isProperty(text.p.opacity), true],
           ['cueIndexAt', helpers.cueIndexAt([{ start: 0, end: 1 }, { start: 1, end: 2 }] as any, 1.5), 1]
@@ -538,7 +538,7 @@ export default function activate(api: PowermoveAPI): void {
         api.project.redo();
         const redone = count();
         api.project.undo();
-        return { ok: !!result && !(result instanceof Promise) && result.ok === true && added === before + 1 && undone === before && redone === before + 1 && count() === before && api.project.get() === pm.proj, detail: { before, added, undone, redone } };
+        return { ok: !!result && !(result instanceof Promise) && result.ok === true && added === before + 1 && undone === before && redone === before + 1 && count() === before && api.project.get() === gs.proj, detail: { before, added, undone, redone } };
       });
 
       const record = { apiVersion: api.manifest.apiVersion, out, events: [...new Set(log.map((e) => e.name))].sort() };

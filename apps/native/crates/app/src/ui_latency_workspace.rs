@@ -1,4 +1,4 @@
-//! Whole-workspace cases (PM-698): the real pm-shell editor docking the
+//! Whole-workspace cases (PM-698): the real gs-shell editor docking the
 //! built-in panels as the Design workspace places them (Colour under the
 //! Project / Effect Controls tabs), every realm running on one kernel, a selected layer
 //! with an animated position and an eight-effect stack, and a playback
@@ -19,8 +19,8 @@ use gpui::{
     AnyElement, InteractiveElement, IntoElement, MouseMoveEvent, ParentElement, ScrollHandle,
     SharedString, StatefulInteractiveElement, Styled, TouchPhase, div, size,
 };
-use pm_builtins::{Builtins, Publication};
-use pm_shell::view::Editor;
+use gs_builtins::{Builtins, Publication};
+use gs_shell::view::Editor;
 use std::{collections::HashMap, sync::Arc};
 
 /// Realms running (the Design workspace's panels plus Colour).
@@ -55,20 +55,20 @@ const VSYNC: Duration = Duration::from_nanos(8_333_333);
 /// them.
 struct Dock {
     runtime: Arc<Builtins>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     natives: Natives,
-    store: Rc<pm_shell::workspace::Store>,
+    store: Rc<gs_shell::workspace::Store>,
     pending: RefCell<HashMap<String, Publication>>,
     views: RefCell<HashMap<String, Entity<SurfaceView>>>,
     scrolls: RefCell<HashMap<String, ScrollHandle>>,
 }
 
-impl pm_shell::integration::Integration for Dock {
+impl gs_shell::integration::Integration for Dock {
     fn observe(&self, _: &mut gpui::Context<Editor>) {}
-    fn command(&self, _: &pm_shell::Command, _: &mut gpui::Window, _: &mut App) -> bool {
+    fn command(&self, _: &gs_shell::Command, _: &mut gpui::Window, _: &mut App) -> bool {
         false
     }
-    fn workspaces(&self, _: &App) -> Option<Rc<pm_shell::workspace::Store>> {
+    fn workspaces(&self, _: &App) -> Option<Rc<gs_shell::workspace::Store>> {
         Some(self.store.clone())
     }
     fn project_id(&self, _: &App) -> Option<String> {
@@ -88,7 +88,7 @@ impl pm_shell::integration::Integration for Dock {
     fn panel(
         &self,
         id: &str,
-        rect: pm_shell::layout::Rect,
+        rect: gs_shell::layout::Rect,
         window: &mut gpui::Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
@@ -143,7 +143,7 @@ impl pm_shell::integration::Integration for Dock {
                         .size_full()
                         .overflow_y_scroll()
                         .track_scroll(&handle)
-                        .scroll_edge_fade_y(px(pm_design::DOCK_SCROLL_FADE))
+                        .scroll_edge_fade_y(px(gs_design::DOCK_SCROLL_FADE))
                         .child(view.clone().cached(content)),
                 )
                 .into_any_element(),
@@ -187,8 +187,8 @@ fn workspace_project(n: usize) -> String {
     project.to_string()
 }
 
-fn add_effects(kernel: &pm_kernel::KernelHandle) {
-    use pm_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
+fn add_effects(kernel: &gs_kernel::KernelHandle) {
+    use gs_kernel::commands::effects::{AddEffect, EffectCommand, saved_builtin_definition};
     let p = published(kernel);
     let commands = EFFECTS
         .iter()
@@ -224,7 +224,7 @@ fn add_effects(kernel: &pm_kernel::KernelHandle) {
 
 /// The Design workspace, with Colour under Project / Effect Controls.
 fn layout_record() -> Value {
-    let mut record = pm_shell::workspace::preset("design").unwrap();
+    let mut record = gs_shell::workspace::preset("design").unwrap();
     let docks = record["layout"]["docks"].as_array_mut().unwrap();
     let left = docks.iter_mut().find(|d| d["id"] == "left").unwrap();
     left["panels"]
@@ -315,8 +315,8 @@ fn workspace(cx: &mut TestAppContext) -> Result<Workspace, String> {
         runtime: rig.runtime.clone(),
         tokens: shell_tokens.clone(),
         natives,
-        store: Rc::new(pm_shell::workspace::Store {
-            records: pm_shell::workspace::seeded(&[]),
+        store: Rc::new(gs_shell::workspace::Store {
+            records: gs_shell::workspace::seeded(&[]),
             project: Some(record),
             project_id: Some(PROJECT.into()),
             ..Default::default()
@@ -446,7 +446,7 @@ impl Workspace {
         }
         self.drain(probe)
     }
-    fn rect(&self, id: &str) -> Option<pm_shell::layout::Rect> {
+    fn rect(&self, id: &str) -> Option<gs_shell::layout::Rect> {
         self.editor.read_with(&self.vcx, |e, _| e.panel_rect(id))
     }
     fn click(&mut self, probe: &mut Probe, at: Point<Pixels>) {
@@ -476,9 +476,9 @@ impl Workspace {
 /// A real engine viewer playing offscreen, ticked on the display's
 /// cadence from the main thread, as the display link does.
 struct Playback {
-    _engine: pm_engine_service::EngineService,
-    viewer: pm_engine_service::Viewer,
-    rate: pm_time::Rate,
+    _engine: gs_engine_service::EngineService,
+    viewer: gs_engine_service::Viewer,
+    rate: gs_time::Rate,
     next: Instant,
     followed: Option<i64>,
     followed_at: Option<Instant>,
@@ -493,9 +493,9 @@ struct Playback {
 
 impl Playback {
     fn start(ws: &Workspace) -> Result<Self, String> {
-        use pm_engine_service::{EngineService, Output, ViewerConfig};
-        use pm_protocol::{clock::TransportCommand, common::PlaybackRate};
-        let gpu = pm_gpu::Gpu::new("ui-latency playback").map_err(|e| e.to_string())?;
+        use gs_engine_service::{EngineService, Output, ViewerConfig};
+        use gs_protocol::{clock::TransportCommand, common::PlaybackRate};
+        let gpu = gs_gpu::Gpu::new("ui-latency playback").map_err(|e| e.to_string())?;
         let engine = EngineService::start(gpu).map_err(|e| e.to_string())?;
         let p = published(&ws.rig.kernel);
         let rate = crate::session::published_rate(&p);
@@ -518,13 +518,13 @@ impl Playback {
             })
             .map_err(|e| e.to_string())?;
         viewer
-            .resources(Arc::new(pm_engine_service::resources::ResourceSnapshot {
+            .resources(Arc::new(gs_engine_service::resources::ResourceSnapshot {
                 generation: 1,
                 ..Default::default()
             }))
             .map_err(|e| e.to_string())?;
         viewer
-            .scrub(pm_protocol::common::Ticks::ZERO)
+            .scrub(gs_protocol::common::Ticks::ZERO)
             .map_err(|e| e.to_string())?;
         viewer
             .command(TransportCommand::Play {
@@ -564,7 +564,7 @@ impl Playback {
     fn tick_now(&mut self) -> Option<f64> {
         let _ = self
             .viewer
-            .display_tick(pm_engine_service::trace::now() + 1. / 120., 1. / 120.);
+            .display_tick(gs_engine_service::trace::now() + 1. / 120., 1. / 120.);
         let status = self.viewer.status();
         // Offscreen, a frame is shown once it is done: a new frame time.
         if let Some(f) = &status.frame
@@ -582,7 +582,7 @@ impl Playback {
         );
         status
             .clock
-            .map(|c| c.media_time.get() as f64 / pm_protocol::common::TICKS_PER_SECOND as f64)
+            .map(|c| c.media_time.get() as f64 / gs_protocol::common::TICKS_PER_SECOND as f64)
     }
     /// Every tick due by now, as the display link delivers them.
     fn catch_up(&mut self, ws: &mut Workspace, probe: &mut Probe) {
@@ -614,7 +614,7 @@ impl Playback {
             {
                 self.followed = Some(frame);
                 self.followed_at = Some(Instant::now());
-                let seconds = frame as f64 / pm_protocol::common::TICKS_PER_SECOND as f64;
+                let seconds = frame as f64 / gs_protocol::common::TICKS_PER_SECOND as f64;
                 if let Some(Ok(ticket)) =
                     probe.run(|| ws.rig.runtime.follow_time("inspector", seconds, true))
                 {
@@ -1067,9 +1067,9 @@ const SCROLLS: [(&str, &str, &str, bool); 7] = [
     ("W7", "Timeline, horizontal", "timeline", true),
 ];
 
-/// `PM_UI_LATENCY_CASES=K1,K1p` runs only those workspace cases (profiling).
+/// `GS_UI_LATENCY_CASES=K1,K1p` runs only those workspace cases (profiling).
 fn wanted(id: &str) -> bool {
-    std::env::var("PM_UI_LATENCY_CASES")
+    std::env::var("GS_UI_LATENCY_CASES")
         .map(|ids| ids.split(',').any(|i| i.trim() == id))
         .unwrap_or(true)
 }
@@ -1183,7 +1183,7 @@ pub(super) fn workspace_cases(cx: &mut TestAppContext, out: &mut Vec<Case>) {
         }
     };
     run_all(&mut ws, &mut None, out);
-    if std::env::var("PM_UI_LATENCY_CASES").is_ok_and(|ids| !ids.contains('p')) {
+    if std::env::var("GS_UI_LATENCY_CASES").is_ok_and(|ids| !ids.contains('p')) {
         return;
     }
     // A busy machine can hold the engine's first frames past the wait

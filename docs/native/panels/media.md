@@ -1,6 +1,6 @@
 # Media browser model — Wave 4 head start
 
-Package: `pm-panel-media`, `apps/native/crates/panel-media`. Model only; no
+Package: `gs-panel-media`, `apps/native/crates/panel-media`. Model only; no
 GPUI, AppKit, WebKit, V8, Node, pixels, styling or product copy. Reference:
 `v1.2.0` (`07ed5fa17ee640659cb075f9cad1af2095011d60`).
 
@@ -16,7 +16,7 @@ and the existing [design language](../design/language.md).
 `Catalog::published` builds an immutable index from a kernel `Published`
 snapshot. **Build catalogs, filter indexes and edit plans on a worker.** Keep
 the previous publication visible until its replacement is ready. The index
-retains canonical `pm_model::Value`, including unknown extension fields and lone
+retains canonical `gs_model::Value`, including unknown extension fields and lone
 UTF-16 surrogates; no serde JSON round-trip rewrites project data. The public
 view data and inputs use serde and stable `ItemId::{Asset,Folder,Composition}`.
 
@@ -176,7 +176,7 @@ invented: the shipped scrubbing interaction belongs to the source monitor.
 |---|---|
 | Kernel publications are the only document authority; model state is local | Kernel architecture; N3 exact intent; N7 inspectable/drivable |
 | Revision + document guard through Restore; refuse another open edit | N4 never apply stale async work to a reopened project; N3 correctness. Current nesting limitation explicitly retained above |
-| Keep canonical pm-model data and unknown fields untouched | N4 no lost user/extension data; N6 v1–3 contract |
+| Keep canonical gs-model data and unknown fields untouched | N4 no lost user/extension data; N6 v1–3 contract |
 | Bin deletion ungroups; media deletion retains archived bytes/versions and Undo graph | Shipped authored behavior; N4 archive, never delete |
 | Full known extension/3D media reference paths are supported here | M:195–244; N4/N6; do not use the narrower kernel RemoveAsset planner for this panel |
 | Accept explicit host asset order; never guess import chronology from ids | A:67–71; N3 authored order, N7 deterministic id driving; source-order producer remains host integration |
@@ -199,7 +199,7 @@ structured extension references, opaque UTF-16 metadata, stale confirmations,
 host-owner stamps, explicit asset order and serialized agent inputs/pages.
 `cargo fmt --check` and Clippy with `-D warnings` pass for this crate.
 
-An unchanged copy of pm-kernel sources/tests was also run in an external Linux
+An unchanged copy of gs-kernel sources/tests was also run in an external Linux
 regression harness (standalone manifest, same engine sources, fixture/oracle
 paths preserved, existing v1.2.0/v1.3.0 references available): **273 passed,
 0 failed, 1 pre-existing ignored**. This is a Linux regression check, not a
@@ -209,13 +209,13 @@ Run the crate checks with the repository toolchain:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
+cd /workspace/gostudio
 cargo +1.96.1 test --locked --manifest-path apps/native/crates/panel-media/isolated/Cargo.toml
 cargo +1.96.1 clippy --locked --manifest-path apps/native/crates/panel-media/isolated/Cargo.toml --all-targets -- -D warnings
 cargo +1.96.1 fmt --manifest-path apps/native/crates/panel-media/isolated/Cargo.toml --check
 ```
 
-The requested `cd apps/native && cargo test --locked -p pm-panel-media` was
+The requested `cd apps/native && cargo test --locked -p gs-panel-media` was
 attempted. It refuses because the **shared Cargo.lock needs the new workspace
 member**; that lock is outside this lane's write ownership. The integrating lane
 must update it and rerun the native workspace checks. No shared lock/manifests,

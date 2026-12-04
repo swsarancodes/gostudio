@@ -1,9 +1,9 @@
-//! The Powermove Cloud host against the fixture registry, through the same
-//! `pm-services` work the sign-in sheets submit. The session lives in a
+//! The goStudio Cloud host against the fixture registry, through the same
+//! `gs-services` work the sign-in sheets submit. The session lives in a
 //! memory vault here; the app's is the Keychain.
 use crate::cloud::{Http, Vault};
 use crate::store_window_tests::{Account as Fixture, CODE, serve_with};
-use pm_services::surfaces::{
+use gs_services::surfaces::{
     Flight,
     agent_auth::{Account, BrowserAuth, CloudReply, CloudTask, CloudWork, Secret},
 };
@@ -47,11 +47,11 @@ fn setup() -> Setup {
         _profile: profile,
     }
 }
-fn run(s: &mut Setup, work: CloudWork) -> pm_services::Result<CloudReply> {
+fn run(s: &mut Setup, work: CloudWork) -> gs_services::Result<CloudReply> {
     let task = CloudTask::new(Flight::default().start(), s.origin, work).unwrap();
     task.run(&mut s.host).result
 }
-fn account(reply: pm_services::Result<CloudReply>) -> Option<Account> {
+fn account(reply: gs_services::Result<CloudReply>) -> Option<Account> {
     match reply.unwrap() {
         CloudReply::Account(account) => account,
         other => panic!("{other:?}"),
@@ -138,8 +138,8 @@ fn browser_sign_in_exchanges_the_return_link_with_its_verifier_once() {
             .starts_with(&format!("{}v1/auth/desktop?", s.origin))
     );
     // The registry's page answers with the return link a browser follows.
-    let page = pm_compat_runner::net::send(
-        pm_runtime_v8::FetchRequest {
+    let page = gs_compat_runner::net::send(
+        gs_runtime_v8::FetchRequest {
             url: url.to_string(),
             method: "GET".into(),
             headers: vec![],
@@ -147,7 +147,7 @@ fn browser_sign_in_exchanges_the_return_link_with_its_verifier_once() {
             max_response_bytes: 4096,
             deadline: std::time::Instant::now() + std::time::Duration::from_secs(10),
         },
-        pm_compat_runner::net::Reach::Origin(s.origin),
+        gs_compat_runner::net::Reach::Origin(s.origin),
     );
     // NSURLSession may refuse the custom-scheme hop; the fixture recorded the
     // challenge either way, and its link is state + browser token.
@@ -158,10 +158,10 @@ fn browser_sign_in_exchanges_the_return_link_with_its_verifier_once() {
         .unwrap()
         .1
         .into_owned();
-    let link = format!("powermove://auth?state={state}&token=browser-{state}");
+    let link = format!("gostudio://auth?state={state}&token=browser-{state}");
     // A link for another sign-in leaves this one waiting.
     assert!(
-        auth.receive("powermove://auth?state=00&token=x", s.origin, 1)
+        auth.receive("gostudio://auth?state=00&token=x", s.origin, 1)
             .is_none()
     );
     let exchange = auth.receive(&link, s.origin, 1).unwrap();
@@ -195,7 +195,7 @@ fn an_ended_session_reads_as_signed_out_and_is_forgotten() {
     s.fixture.lock().unwrap().sessions_clear();
     assert!(
         account(Ok(CloudReply::Account(
-            pm_services::surfaces::agent_auth::CloudHost::refresh_account(&mut s.host).unwrap()
+            gs_services::surfaces::agent_auth::CloudHost::refresh_account(&mut s.host).unwrap()
         )))
         .is_none()
     );
@@ -244,18 +244,18 @@ fn offline_sign_out_forgets_the_native_and_migrated_sessions_and_reports_a_keych
     let migrated: Vec<(String, String)> = ["v1", "v2"]
         .iter()
         .map(|version| {
-            let service = format!("{} migration secrets", pm_first_launch::BETA_BUNDLE_ID);
+            let service = format!("{} migration secrets", gs_first_launch::BETA_BUNDLE_ID);
             let account = blake3::hash(format!("cloud/session:{version}").as_bytes())
                 .to_hex()
                 .to_string();
-            let writer = pm_kernel::persistence::LibraryWriter::open(
+            let writer = gs_kernel::persistence::LibraryWriter::open(
                 profile.path(),
-                pm_kernel::persistence::DiskFormat::V1_2,
+                gs_kernel::persistence::DiskFormat::V1_2,
                 None,
             )
             .unwrap();
-            pm_kernel::profile::ProfileStorage::new(&writer)
-                .register_secret(&pm_kernel::profile::SecretLocator {
+            gs_kernel::profile::ProfileStorage::new(&writer)
+                .register_secret(&gs_kernel::profile::SecretLocator {
                     id: "cloud/session".into(),
                     version: (*version).into(),
                     service: service.clone(),
@@ -265,7 +265,7 @@ fn offline_sign_out_forgets_the_native_and_migrated_sessions_and_reports_a_keych
             (service, account)
         })
         .collect();
-    let native = ("app Powermove Cloud".to_owned(), "session".to_owned());
+    let native = ("app goStudio Cloud".to_owned(), "session".to_owned());
     // Only the oldest migrated item holds a session: it is still read.
     items
         .map
@@ -350,7 +350,7 @@ fn maker() -> (Setup, std::path::PathBuf) {
     (s, profile)
 }
 fn publish(s: &mut Setup, profile: &std::path::Path, version: &str) -> Result<String, String> {
-    use pm_services::surfaces::publishing::Draft;
+    use gs_services::surfaces::publishing::Draft;
     let prepared = crate::publish::prepare(&mut s.host, profile, "my-glow", true)?;
     let mut draft = Draft::for_plan(&prepared.plan);
     draft.version = version.into();
@@ -436,7 +436,7 @@ fn finish(
     prepared: &crate::publish::Prepared,
     version: &str,
 ) -> Result<String, String> {
-    use pm_services::surfaces::publishing::Draft;
+    use gs_services::surfaces::publishing::Draft;
     let mut draft = Draft::for_plan(&prepared.plan);
     draft.version = version.into();
     draft.name = "My Glow".into();
@@ -547,14 +547,14 @@ fn publish_refuses_secrets_undeclared_permissions_store_installs_and_a_signed_ou
     // A random-looking value with its reason in the code publishes as a waiver.
     std::fs::write(
         folder.join("src/key.ts"),
-        "const id = \"Zq8Xw2Lp9Rt4Vn7Ks1Mb6Jh3Gf5Dc0Ae2Bq9Wy\"; // powermove-secret-ok: public sample id\n",
+        "const id = \"Zq8Xw2Lp9Rt4Vn7Ks1Mb6Jh3Gf5Dc0Ae2Bq9Wy\"; // gostudio-secret-ok: public sample id\n",
     )
     .unwrap();
     assert!(publish(&mut s, &profile, "0.9.0").is_ok());
     // Never an extension the Store installed, and never signed out.
     let store = profile.join("extensions/from-store");
     std::fs::create_dir_all(&store).unwrap();
-    std::fs::write(store.join(".powermove-store.json"), "{}").unwrap();
+    std::fs::write(store.join(".gostudio-store.json"), "{}").unwrap();
     assert!(crate::publish::prepare(&mut s.host, &profile, "from-store", true).is_err());
     assert!(matches!(
         run(&mut s, CloudWork::SignOut),
@@ -572,7 +572,7 @@ fn publish_refuses_secrets_undeclared_permissions_store_installs_and_a_signed_ou
 fn a_model_provider_is_discovered_tested_and_saved_with_its_key_in_the_vault() {
     use crate::providers::Host;
     use crate::store_window_tests::MODEL_KEY;
-    use pm_services::surfaces::{
+    use gs_services::surfaces::{
         agent_auth::ProviderInput,
         providers::{ConfigureWork, DiscoveryWork},
     };
@@ -611,7 +611,7 @@ fn a_model_provider_is_discovered_tested_and_saved_with_its_key_in_the_vault() {
     .result;
     assert_eq!(
         refused.unwrap_err().code,
-        pm_services::ServiceErrorCode::PermissionDenied
+        gs_services::ServiceErrorCode::PermissionDenied
     );
     assert!(host.saved().is_none());
     // The right one connects after a real chat completion.
@@ -655,9 +655,9 @@ fn a_model_provider_is_discovered_tested_and_saved_with_its_key_in_the_vault() {
 }
 
 #[test]
-fn agent_apps_get_powermove_added_and_removed_in_their_own_settings_only() {
+fn agent_apps_get_gostudio_added_and_removed_in_their_own_settings_only() {
     use crate::agent_clients::{ProfileConsent, change, registration};
-    use pm_services::surfaces::client_consent::{Answer, ConsentStore, STORE_KEY};
+    use gs_services::surfaces::client_consent::{Answer, ConsentStore, STORE_KEY};
     let home = tempfile::tempdir().unwrap();
     let profile = tempfile::tempdir().unwrap();
     let applications = home.path().join("Applications");
@@ -672,9 +672,9 @@ fn agent_apps_get_powermove_added_and_removed_in_their_own_settings_only() {
         r#"{"mcpServers":{"mine":{"command":"/usr/bin/true"}}}"#,
     )
     .unwrap();
-    let app = PathBuf::from("/Applications/Powermove.app/Contents/MacOS/powermove-native");
+    let app = PathBuf::from("/Applications/goStudio.app/Contents/MacOS/gostudio-native");
     let r = registration(profile.path(), home.path(), &applications, app).unwrap();
-    let state = |r: &pm_mcp::registration::Registration, id: &str| {
+    let state = |r: &gs_mcp::registration::Registration, id: &str| {
         r.inspect()["clients"]
             .as_array()
             .unwrap()
@@ -693,15 +693,15 @@ fn agent_apps_get_powermove_added_and_removed_in_their_own_settings_only() {
         serde_json::from_slice(&std::fs::read(home.path().join(".cursor/mcp.json")).unwrap())
             .unwrap();
     assert_eq!(
-        cursor["mcpServers"]["powermove"]["args"][0],
-        "--powermove-mcp"
+        cursor["mcpServers"]["gostudio"]["args"][0],
+        "--gostudio-mcp"
     );
     assert_eq!(state(&r, "cursor"), "connected");
     change(&r, "claude-desktop", true).unwrap();
     let claude: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&claude).unwrap()).unwrap();
     assert!(claude["mcpServers"]["mine"].is_object());
-    assert!(claude["mcpServers"]["powermove"].is_object());
+    assert!(claude["mcpServers"]["gostudio"].is_object());
     assert_eq!(change(&r, "cursor", false).unwrap(), "Removed.");
     assert_eq!(state(&r, "cursor"), "available");
     // Claude's question is answered once per profile.
@@ -751,17 +751,17 @@ fn settle(cx: &mut gpui::TestAppContext, done: impl Fn(&gpui::App) -> bool) {
 fn signed_in(cx: &gpui::App) -> bool {
     crate::cloud::fact(cx)["signedIn"] == true
 }
-/// What Aero runs on: the session the account's worker holds now.
-fn aero_session(cx: &mut gpui::TestAppContext) -> bool {
-    cx.update(|cx| crate::cloud::aero_account(cx))
+/// What goStudio Agent runs on: the session the account's worker holds now.
+fn goagent_session(cx: &mut gpui::TestAppContext) -> bool {
+    cx.update(|cx| crate::cloud::goagent_account(cx))
         .and_then(|account| account.session())
         .is_some()
 }
 
-/// The owner's Sandbox on a local stack: the session `PM_CLOUD_SESSION`
+/// The owner's Sandbox on a local stack: the session `GS_CLOUD_SESSION`
 /// gave at launch. Sign Out (Home's menu and Settings both run
 /// `cloud::sign_out`) leaves the app signed out everywhere (the account
-/// fact Home and Settings read, Aero's session), tells the registry, and the
+/// fact Home and Settings read, goStudio Agent's session), tells the registry, and the
 /// env session never comes back in this process.
 #[gpui::test]
 fn sign_out_drops_the_env_session_for_the_life_of_the_process(cx: &mut gpui::TestAppContext) {
@@ -773,7 +773,7 @@ fn sign_out_drops_the_env_session_for_the_life_of_the_process(cx: &mut gpui::Tes
         .as_str()
         .unwrap()
         .to_owned();
-    // The worker's host, as `init` makes it for `PM_CLOUD_SESSION`.
+    // The worker's host, as `init` makes it for `GS_CLOUD_SESSION`.
     let env = crate::cloud::local_session_from(origin, Some(token)).expect("a local stack");
     let profile = tempfile::tempdir().unwrap();
     let path = profile.path().to_owned();
@@ -786,7 +786,7 @@ fn sign_out_drops_the_env_session_for_the_life_of_the_process(cx: &mut gpui::Tes
         )
     });
     settle(cx, signed_in);
-    assert!(aero_session(cx));
+    assert!(goagent_session(cx));
     assert_eq!(
         cx.update(|cx| crate::cloud::fact(cx))["email"],
         "person@example.com"
@@ -799,7 +799,7 @@ fn sign_out_drops_the_env_session_for_the_life_of_the_process(cx: &mut gpui::Tes
     assert_eq!(fact["identity"], serde_json::Value::Null);
     assert_eq!(fact["email"], serde_json::Value::Null);
     assert_eq!(fact["billing"], serde_json::Value::Null);
-    assert!(!aero_session(cx), "Aero still had the env session");
+    assert!(!goagent_session(cx), "goStudio Agent still had the env session");
     // The registry was told: the old token no longer works there.
     let mut old = Http::new(
         origin,
@@ -807,14 +807,14 @@ fn sign_out_drops_the_env_session_for_the_life_of_the_process(cx: &mut gpui::Tes
         profile.path().to_owned(),
     );
     assert!(matches!(
-        pm_services::surfaces::agent_auth::CloudHost::refresh_account(&mut old),
+        gs_services::surfaces::agent_auth::CloudHost::refresh_account(&mut old),
         Ok(None)
     ));
     // Still signed out after the account is read again.
     cx.update(crate::cloud::refresh_billing);
     cx.run_until_parked();
     assert!(!cx.update(|cx| signed_in(cx)));
-    assert!(!aero_session(cx));
+    assert!(!goagent_session(cx));
 }
 
 /// A release build's own sign-in, in the Keychain (here a fake that never
@@ -827,7 +827,7 @@ fn sign_out_deletes_a_keychain_session(cx: &mut gpui::TestAppContext) {
     let origin: &'static str = Box::leak(serve_with(0, fixture).into_boxed_str());
     let sealed = fixture_session(origin);
     let items = Items::default();
-    let key = ("app Powermove Cloud".to_owned(), "session".to_owned());
+    let key = ("app goStudio Cloud".to_owned(), "session".to_owned());
     items.map.lock().unwrap().insert(key.clone(), sealed);
     let keychain = {
         let items = items.clone();
@@ -852,12 +852,12 @@ fn sign_out_deletes_a_keychain_session(cx: &mut gpui::TestAppContext) {
         )
     });
     settle(cx, signed_in);
-    assert!(aero_session(cx));
+    assert!(goagent_session(cx));
     cx.update(crate::cloud::sign_out);
     settle(cx, |cx| {
         !signed_in(cx) && crate::cloud::fact(cx)["busy"] == false
     });
-    assert!(!aero_session(cx));
+    assert!(!goagent_session(cx));
     assert!(
         items.map.lock().unwrap().is_empty(),
         "the Keychain item stayed"
@@ -877,7 +877,7 @@ struct Seen {
 }
 type Script = dyn Fn(&str, Option<&str>, usize) -> (u16, String) + Send + Sync;
 /// A registry on this Mac that answers each request from `script` (path,
-/// the X-Powermove-Human header, how many times that path was asked) and
+/// the X-goStudio-Human header, how many times that path was asked) and
 /// records what it was sent.
 fn scripted(script: Arc<Script>) -> (&'static str, Arc<Mutex<Vec<Seen>>>) {
     use std::io::{BufRead, BufReader, Read, Write};
@@ -904,7 +904,7 @@ fn scripted(script: Arc<Script>) -> (&'static str, Arc<Mutex<Vec<Seen>>>) {
                 let (name, value) = header.split_once(':').unwrap_or((&header, ""));
                 match name.to_ascii_lowercase().as_str() {
                     "content-length" => length = value.trim().parse().unwrap_or(0),
-                    "x-powermove-human" => human = Some(value.trim().to_owned()),
+                    "x-gostudio-human" => human = Some(value.trim().to_owned()),
                     "authorization" => bearer = true,
                     _ => {}
                 }
@@ -932,7 +932,7 @@ fn scripted(script: Arc<Script>) -> (&'static str, Arc<Mutex<Vec<Seen>>>) {
     (origin, seen)
 }
 const CHALLENGE: &str = r#"{"error":"human_verification_required","ticket":"signed-ticket","scope":"email_send:alice"}"#;
-fn send_email(host: &mut Http, origin: &'static str) -> pm_services::Result<CloudReply> {
+fn send_email(host: &mut Http, origin: &'static str) -> gs_services::Result<CloudReply> {
     CloudTask::new(
         Flight::default().start(),
         origin,
@@ -1148,7 +1148,7 @@ fn a_click_starts_exactly_one_checkout(cx: &mut gpui::TestAppContext) {
     let (origin, seen) = scripted(Arc::new(|path, _, _| {
         match path {
         "/v1/me" => (200, r#"{"user":{"id":"u","email":"person@example.com"},"publisher":{"handle":"person"},"settings":{"rememberInstalls":true}}"#.into()),
-        "/v2/billing" => (200, r#"{"plan":null,"status":null,"cancelAtPeriodEnd":false,"credits":{"included":0,"used":0,"remaining":0},"period":null,"daily":[],"plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]}"#.into()),
+        "/v2/billing" => (200, r#"{"plan":null,"status":null,"cancelAtPeriodEnd":false,"credits":{"included":0,"used":0,"remaining":0},"period":null,"daily":[],"plans":[{"id":"goagentlite","name":"GoAgentLite","priceCents":999,"credits":1000}]}"#.into()),
         "/v2/billing/checkout" => (200, r#"{"url":"http://127.0.0.1:9/v2/dev/checkout?s=1"}"#.into()),
         _ => (404, "{}".into()),
     }
@@ -1207,7 +1207,7 @@ fn ending_registry() -> (
         }
         match path {
             "/v1/me" => (200, r#"{"user":{"id":"u","email":"test@test.com"},"publisher":{"handle":"person"},"settings":{"rememberInstalls":true}}"#.into()),
-            "/v2/billing" => (200, r#"{"plan":null,"status":null,"cancelAtPeriodEnd":false,"credits":{"included":0,"used":0,"remaining":0},"period":null,"daily":[],"plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]}"#.into()),
+            "/v2/billing" => (200, r#"{"plan":null,"status":null,"cancelAtPeriodEnd":false,"credits":{"included":0,"used":0,"remaining":0},"period":null,"daily":[],"plans":[{"id":"goagentlite","name":"GoAgentLite","priceCents":999,"credits":1000}]}"#.into()),
             "/v1/auth/sign-out" => (200, "{}".into()),
             _ => (404, "{}".into()),
         }
@@ -1216,7 +1216,7 @@ fn ending_registry() -> (
 }
 fn start(cx: &mut gpui::TestAppContext, origin: &'static str, items: &Items) -> tempfile::TempDir {
     let sealed = serde_json::json!({"origin":origin.trim_end_matches('/'),"token":"session","expiresAt":"2099-01-01T00:00:00.000Z"});
-    let key = ("app Powermove Cloud".to_owned(), "session".to_owned());
+    let key = ("app goStudio Cloud".to_owned(), "session".to_owned());
     items
         .map
         .lock()
@@ -1258,11 +1258,11 @@ fn a_session_refused_at_launch_signs_out_everywhere(cx: &mut gpui::TestAppContex
         items.map.lock().unwrap().is_empty(),
         "the session stayed stored"
     );
-    assert!(!aero_session(cx));
+    assert!(!goagent_session(cx));
 }
 
 /// Signed in, then the server refuses the session on any later call
-/// (billing here, or Aero): signed out everywhere with the notice; signing
+/// (billing here, or goStudio Agent): signed out everywhere with the notice; signing
 /// in again would clear it. Sign Out when the server answers 401 to the
 /// sign-out itself still signs out, with no notice.
 #[gpui::test]
@@ -1281,15 +1281,15 @@ fn a_session_refused_later_signs_out_everywhere(cx: &mut gpui::TestAppContext) {
     assert!(items.map.lock().unwrap().is_empty());
 }
 
-/// Aero hears 401 for its bearer: the account forgets the session too.
+/// goStudio Agent hears 401 for its bearer: the account forgets the session too.
 #[gpui::test]
-fn aero_refused_ends_the_session_for_the_whole_app(cx: &mut gpui::TestAppContext) {
+fn goagent_refused_ends_the_session_for_the_whole_app(cx: &mut gpui::TestAppContext) {
     cx.executor().allow_parking();
     let (origin, _, _) = ending_registry();
     let items = Items::default();
     let _profile = start(cx, origin, &items);
     settle(cx, |cx| crate::cloud::fact(cx)["signedIn"] == true);
-    let account = cx.update(|cx| crate::cloud::aero_account(cx)).unwrap();
+    let account = cx.update(|cx| crate::cloud::goagent_account(cx)).unwrap();
     account.ended();
     settle(cx, signed_out_with_notice);
 }
@@ -1372,7 +1372,7 @@ fn contact_support_opens_the_page_signed_in_with_a_ticket_or_anonymously(
     settle(cx, |_| opened.lock().unwrap().len() == 2);
     assert_eq!(
         opened.lock().unwrap()[1],
-        "https://support.trypowermove.com/support"
+        "https://support.gostudio.goml.io/support"
     );
     // Signed out: no request, the anonymous page.
     cx.update(crate::cloud::sign_out);
@@ -1380,7 +1380,7 @@ fn contact_support_opens_the_page_signed_in_with_a_ticket_or_anonymously(
     cx.update(|cx| crate::cloud::contact_support_with(cx, open(&opened)));
     assert_eq!(
         opened.lock().unwrap()[2],
-        "https://support.trypowermove.com/support"
+        "https://support.gostudio.goml.io/support"
     );
     assert_eq!(
         seen.lock()

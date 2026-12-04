@@ -1,4 +1,4 @@
-use pm_acceptance::{
+use gs_acceptance::{
     catalog::Catalog,
     runner::{Filter, run_with_runtime},
     runtime::NativeRuntime,
@@ -12,7 +12,7 @@ fn main() -> std::process::ExitCode {
     match result {
         Ok(code) => std::process::ExitCode::from(code),
         Err(error) => {
-            eprintln!("pm-acceptance: {error}");
+            eprintln!("gs-acceptance: {error}");
             std::process::ExitCode::from(3)
         }
     }
@@ -69,17 +69,17 @@ fn cli() -> Result<u8, String> {
                 paths.sort();
                 let before = corpus.len();
                 for path in paths {
-                    if path.extension().is_some_and(|e| e == "pmv" || e == "json") {
+                    if path.extension().is_some_and(|e| e == "gsv" || e == "json") {
                         corpus.push(path);
                     }
                 }
                 if corpus.len() == before {
-                    return Err("corpus directory has no .pmv/.json inputs".into());
+                    return Err("corpus directory has no .gsv/.json inputs".into());
                 }
             }
             "--help" => {
                 println!(
-                    "pm-acceptance [--reference main|v1.2.0] [--workflow W033] [--case A517] [--strict] [--runtime-runner /path/to/pm-acceptance-runtime] [--compat-bundle /path/to/probes.js] [--format json|markdown|e2e-csv|blockers-csv|catalog] [--corpus /absolute/synthetic-corpus]\nExit: 0 no failures (blockers allowed), 1 failed assertion, 2 strict blockers, 3 invalid configuration. Corpus inputs are copied before opening; use public/synthetic data only."
+                    "gs-acceptance [--reference main|v1.2.0] [--workflow W033] [--case A517] [--strict] [--runtime-runner /path/to/gs-acceptance-runtime] [--compat-bundle /path/to/probes.js] [--format json|markdown|e2e-csv|blockers-csv|catalog] [--corpus /absolute/synthetic-corpus]\nExit: 0 no failures (blockers allowed), 1 failed assertion, 2 strict blockers, 3 invalid configuration. Corpus inputs are copied before opening; use public/synthetic data only."
                 );
                 return Ok(0);
             }
@@ -103,7 +103,7 @@ fn cli() -> Result<u8, String> {
     if format == "catalog" && reference == "main" {
         println!(
             "{}",
-            serde_json::to_string_pretty(pm_acceptance::main_reference::snapshot())
+            serde_json::to_string_pretty(gs_acceptance::main_reference::snapshot())
                 .map_err(|e| e.to_string())?
         );
         return Ok(0);
@@ -123,13 +123,13 @@ fn cli() -> Result<u8, String> {
         compat_bundle,
     });
     if reference == "main" {
-        let report = pm_acceptance::main_reference::run(
+        let report = gs_acceptance::main_reference::run(
             &catalog,
             &filter,
             &corpus,
             runtime
                 .as_ref()
-                .map(|r| r as &dyn pm_acceptance::runtime::RuntimeHook),
+                .map(|r| r as &dyn gs_acceptance::runtime::RuntimeHook),
         )?;
         match format.as_str() {
             "markdown" => print!("{}", report.markdown()),
@@ -148,7 +148,7 @@ fn cli() -> Result<u8, String> {
         &corpus,
         runtime
             .as_ref()
-            .map(|r| r as &dyn pm_acceptance::runtime::RuntimeHook),
+            .map(|r| r as &dyn gs_acceptance::runtime::RuntimeHook),
     )?;
     match format.as_str() {
         "markdown" => print!("{}", report.markdown()),

@@ -2,8 +2,8 @@
 //! content-addressed under one profile directory, so opening, saving or editing
 //! a project reuses earlier bytes. Never writes a project or a source file.
 use anyhow::Result;
-use pm_engine_service::MediaCatalog;
-use pm_kernel::{
+use gs_engine_service::MediaCatalog;
+use gs_kernel::{
     Snapshot,
     project_io::{MediaEntry, MediaSource, MediaTable},
 };
@@ -56,7 +56,7 @@ pub fn failure_note(count: usize) -> String {
 /// The cache object's extension. Decoders read better with the right one, so a
 /// generic type (old projects store `application/octet-stream`) falls back
 /// to the asset's `format`, then its file name.
-fn extension(media_type: &str, asset: Option<&pm_model::Node>) -> String {
+fn extension(media_type: &str, asset: Option<&gs_model::Node>) -> String {
     let known = mime_extension(media_type);
     if known != "bin" {
         return known.into();
@@ -71,7 +71,7 @@ fn extension(media_type: &str, asset: Option<&pm_model::Node>) -> String {
         .chain(name_extension)
         .find(|e| {
             KNOWN_EXTENSIONS.contains(&e.as_str())
-                || pm_scene3d::import::path::supports_extension(e)
+                || gs_scene3d::import::path::supports_extension(e)
         })
         .unwrap_or_else(|| "bin".into())
 }
@@ -146,7 +146,7 @@ fn object_key(item: &MediaEntry) -> String {
     format!("{hash:x}")
 }
 
-fn resolve(item: &MediaEntry, asset: Option<&pm_model::Node>, objects: &Path) -> Result<PathBuf> {
+fn resolve(item: &MediaEntry, asset: Option<&gs_model::Node>, objects: &Path) -> Result<PathBuf> {
     if let MediaSource::File { path, length, .. } = &item.source
         && path.extension().is_some_and(|e| e != "media")
     {
@@ -251,7 +251,7 @@ fn for_session_within(
     let assets = root.and_then(|r| r.get("assets"));
     for item in media.iter() {
         let id = item.id.to_string();
-        // Immutable versions stay in PMV/history but are not renderer aliases.
+        // Immutable versions stay in GSV/history but are not renderer aliases.
         if originals.and_then(|m| m.get(&id)).is_some() && assets.and_then(|a| a.get(&id)).is_none()
         {
             continue;
@@ -277,7 +277,7 @@ fn for_session_within(
         };
         // A sequence read in place whose folder moved is offline, as a moved
         // file is: the person relinks it by choosing one of its files.
-        if pm_media::image::sequence::Manifest::read(&resolved)
+        if gs_media::image::sequence::Manifest::read(&resolved)
             .ok()
             .flatten()
             .is_some_and(|sequence| !sequence.present())
@@ -286,14 +286,14 @@ fn for_session_within(
         }
         // Proxy bytes never stand in for an original (plan §6), whether the
         // asset says so or the first launch found the original gone.
-        if pm_builtins::delivery::embedded_proxy(snapshot, &id) || media.is_proxy_only(&id) {
+        if gs_builtins::delivery::embedded_proxy(snapshot, &id) || media.is_proxy_only(&id) {
             catalog.proxies.insert(id, resolved);
         } else {
             catalog.originals.insert(id, resolved);
         }
     }
     // Linked originals already have public document descriptors. No proxy fallback.
-    if let Some(pm_model::NodeKind::Object(assets)) = assets.map(pm_model::Node::kind) {
+    if let Some(gs_model::NodeKind::Object(assets)) = assets.map(gs_model::Node::kind) {
         for (id, value) in assets.iter() {
             let id = id.to_string();
             // Ownership selects verified bytes; old path metadata is not
@@ -329,7 +329,7 @@ fn for_session_within(
                     }),
                     None => {
                         if value.get("kind").and_then(crate::node_string) == Some("model") {
-                            match pm_scene3d::import::path::prepare(&p) {
+                            match gs_scene3d::import::path::prepare(&p) {
                                 Ok(model) => {
                                     use sha2::{Digest, Sha256};
                                     let hash = format!("{:x}", Sha256::digest(&model.bytes));
@@ -436,15 +436,15 @@ pub fn sweep_cache(cache: &Path, idle: &impl Fn() -> bool) -> std::io::Result<u6
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_kernel::project_io::MediaEntry;
+    use gs_kernel::project_io::MediaEntry;
     use std::sync::Arc;
 
     fn snapshot() -> Snapshot {
-        let project = pm_model::json::parse(
+        let project = gs_model::json::parse(
             r##"{"id":"p","name":"Synthetic","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{"a":{"name":"a.png","kind":"image"},"b":{"name":"b.png","kind":"image"}},"comps":{},"layers":[]}"##,
         )
         .unwrap();
-        pm_kernel::DocumentStore::new_untitled(project).snapshot()
+        gs_kernel::DocumentStore::new_untitled(project).snapshot()
     }
     fn table(items: &[(&str, &[u8])]) -> MediaTable {
         let mut table = MediaTable::default();
@@ -548,8 +548,8 @@ mod tests {
         for n in 1..=3 {
             fs::write(frames.join(format!("shot.{n:04}.png")), b"frame").unwrap();
         }
-        let manifest = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let manifest = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: frames.clone(),
             prefix: "shot.".into(),
             suffix: ".png".into(),
@@ -839,7 +839,7 @@ pub fn attachment_records(paths: &[std::path::PathBuf]) -> Result<Vec<serde_json
             _ => None,
         };
         let mut record =
-            serde_json::json!({"id":pm_kernel::new_id("attachment"),"name":name,"size":size});
+            serde_json::json!({"id":gs_kernel::new_id("attachment"),"name":name,"size":size});
         let encoded = || base64::engine::general_purpose::STANDARD.encode(&bytes);
         match (image, std::str::from_utf8(&bytes)) {
             (Some(mime), _) => {
@@ -880,7 +880,7 @@ pub fn attachment_records(paths: &[std::path::PathBuf]) -> Result<Vec<serde_json
             record["type"] = mime.into();
         }
         if kind == "audio" || kind == "video" {
-            if let Some(us) = pm_media::probe::probe(path)
+            if let Some(us) = gs_media::probe::probe(path)
                 .ok()
                 .and_then(|p| p.probe.duration_us)
             {
@@ -964,7 +964,7 @@ mod attachment_tests {
         let base64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);
         for (record, extension, bytes) in [
             (
-                json!({"name":"Powermove","screenPick":true,"type":"image/png","dataBase64":base64(png)}),
+                json!({"name":"goStudio","screenPick":true,"type":"image/png","dataBase64":base64(png)}),
                 "png",
                 png.as_slice(),
             ),
@@ -1067,19 +1067,19 @@ mod attachment_tests {
         let (local, remote) = (dir.path().join("a.png"), dir.path().join("b.png"));
         std::fs::write(&local, b"a").unwrap();
         std::fs::write(&remote, b"b").unwrap();
-        let project = pm_model::json::parse(&format!(
+        let project = gs_model::json::parse(&format!(
             r##"{{"id":"p","name":"Synthetic","compId":"c","w":64,"h":36,"fps":30,"dur":1,"bg":"#000000","assets":{{"a":{{"name":"a.png","kind":"image","sourcePath":{a:?}}},"b":{{"name":"b.png","kind":"image","sourcePath":{b:?}}}}},"comps":{{}},"layers":[]}}"##,
             a = local.to_string_lossy(),
             b = remote.to_string_lossy(),
         ))
         .unwrap();
-        let snapshot = pm_kernel::DocumentStore::new_untitled(project).snapshot();
+        let snapshot = gs_kernel::DocumentStore::new_untitled(project).snapshot();
         let cache = dir.path().join("cache");
         let cloud = crate::cloud_media::Fixture::new(std::slice::from_ref(&remote), &[], 0);
         let resolve = |files: &dyn crate::cloud_media::CloudFiles| {
             crate::media::for_session_within(
                 &snapshot,
-                &pm_kernel::project_io::MediaTable::default(),
+                &gs_kernel::project_io::MediaTable::default(),
                 None,
                 &cache,
                 0,

@@ -1,5 +1,5 @@
 use crate::{Drag, DragKind, DragSample, HostEffect, ModelError, Plan, TimelineModel};
-use pm_kernel::{Ack, Call, Caller, GestureCall, KernelHandle, Reply, Request, WriteBody};
+use gs_kernel::{Ack, Call, Caller, GestureCall, KernelHandle, Reply, Request, WriteBody};
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -48,8 +48,8 @@ impl From<ModelError> for ClientError {
 #[derive(Clone, Debug)]
 pub struct LayerPreviewFrame {
     pub starts: std::sync::Arc<[(String, f64)]>,
-    pub snapshot: pm_kernel::Snapshot,
-    pub gain_commands: Option<std::sync::Arc<[pm_kernel::Command]>>,
+    pub snapshot: gs_kernel::Snapshot,
+    pub gain_commands: Option<std::sync::Arc<[gs_kernel::Command]>>,
     pub trimmed: bool,
 }
 /// Absolute timeline positions for moved keys, and `None` for the keys
@@ -133,7 +133,7 @@ struct LayerPreview {
     drag: Drag,
     gain: bool,
     key_move: Option<KeyMove>,
-    commands: Vec<pm_kernel::Command>,
+    commands: Vec<gs_kernel::Command>,
     frame: Option<LayerPreviewFrame>,
     serial: u64,
     sample: Option<(DragSample, u64)>,
@@ -149,7 +149,7 @@ pub struct TimelineClient {
     active_revision: Option<u64>,
     switch_gesture: Option<u64>,
     preview: Option<LayerPreview>,
-    adopted: Option<pm_model::Value>,
+    adopted: Option<gs_model::Value>,
 }
 impl TimelineClient {
     pub fn new(
@@ -258,7 +258,7 @@ impl TimelineClient {
                             label,
                             body,
                             expected_revision,
-                            selection: pm_kernel::SelectionCall::Batch(selection),
+                            selection: gs_kernel::SelectionCall::Batch(selection),
                         }
                     }
                 }
@@ -271,7 +271,7 @@ impl TimelineClient {
     /// Explicit idempotency supplied by an agent's per-writer sequence.
     pub async fn transact_idempotent(
         &mut self,
-        commands: Vec<pm_kernel::Command>,
+        commands: Vec<gs_kernel::Command>,
         txid: u64,
     ) -> Result<Ack, ClientError> {
         let request = self.model.transact(self.caller, commands, txid);
@@ -302,7 +302,7 @@ impl TimelineClient {
                 .ok_or(ModelError::InvalidGesture)?;
             // Checked as it will run: after the lanes it shows are written.
             let mut scratch =
-                pm_model::Document::from_root(source.root().cloned(), source.revision);
+                gs_model::Document::from_root(source.root().cloned(), source.revision);
             if let Some(pin) = drag.pin_command() {
                 let ops = pin
                     .plan(
@@ -314,7 +314,7 @@ impl TimelineClient {
                     .apply_ops(&ops)
                     .map_err(|e| ClientError::Rejected(format!("{e:?}")))?;
             }
-            let command: pm_kernel::Command = command.clone().into();
+            let command: gs_kernel::Command = command.clone().into();
             command
                 .plan(
                     scratch.root().ok_or(ModelError::InvalidGesture)?,
@@ -327,7 +327,7 @@ impl TimelineClient {
                 .kernel
                 .published(&self.project)
                 .ok_or(ClientError::Closed)?;
-            let mut mirror = pm_kernel::QueryMirror::new(&published);
+            let mut mirror = gs_kernel::QueryMirror::new(&published);
             let mut evaluated = targets.clone();
             for (layer, channel) in targets {
                 if matches!(channel.as_str(), "scale.x" | "scale.y" | "scale.z") {
@@ -393,7 +393,7 @@ impl TimelineClient {
                 .kernel
                 .published(&self.project)
                 .ok_or(ClientError::Closed)?;
-            let mut mirror = pm_kernel::QueryMirror::new(&published);
+            let mut mirror = gs_kernel::QueryMirror::new(&published);
             for (layer, path) in targets {
                 let value = mirror
                     .queries()
@@ -459,7 +459,7 @@ impl TimelineClient {
             .map(|keys| &keys.frame)
     }
     fn preview_sample(&mut self, sample: DragSample) -> Result<Ack, ClientError> {
-        use pm_model::{Document, Op, Patch};
+        use gs_model::{Document, Op, Patch};
         let p = self
             .kernel
             .published(&self.project)
@@ -487,7 +487,7 @@ impl TimelineClient {
         let commands = preview.drag.commands(sample)?;
         if let Some(keys) = &mut preview.key_move {
             if let [
-                pm_kernel::Command::Keyframe(pm_kernel::KeyframeCommand::Move { key_ids, delta }),
+                gs_kernel::Command::Keyframe(gs_kernel::KeyframeCommand::Move { key_ids, delta }),
             ] = commands.as_slice()
             {
                 keys.sample(&preview.drag.start, key_ids, *delta);
@@ -500,7 +500,7 @@ impl TimelineClient {
             let root = p.snapshot.root().ok_or(ClientError::Closed)?;
             let revision = p.revision() + preview.serial + 1;
             let document = if trimmed {
-                pm_kernel::commands::timing::preview_strip_trim(
+                gs_kernel::commands::timing::preview_strip_trim(
                     root,
                     revision,
                     self.caller.origin,
@@ -525,7 +525,7 @@ impl TimelineClient {
             preview.serial = document.revision() - p.revision();
             preview.frame = Some(LayerPreviewFrame {
                 starts: [].into(),
-                snapshot: pm_kernel::Snapshot {
+                snapshot: gs_kernel::Snapshot {
                     doc_id: p.snapshot.doc_id,
                     revision: document.revision(),
                     document: std::sync::Arc::new(document),
@@ -540,7 +540,7 @@ impl TimelineClient {
         let starts: Vec<_> = commands
             .iter()
             .filter_map(|c| match c {
-                pm_kernel::Command::Layer(pm_kernel::LayerCommand::Set { layer_id, patch }) => {
+                gs_kernel::Command::Layer(gs_kernel::LayerCommand::Set { layer_id, patch }) => {
                     patch.from.map(|from| (layer_id.clone(), from))
                 }
                 _ => None,
@@ -550,7 +550,7 @@ impl TimelineClient {
         let root = p.snapshot.root().ok_or(ClientError::Closed)?;
         let mut ops = Vec::with_capacity(starts.len());
         for command in &commands {
-            let pm_kernel::Command::Layer(pm_kernel::LayerCommand::Set { layer_id: id, patch }) = command else {
+            let gs_kernel::Command::Layer(gs_kernel::LayerCommand::Set { layer_id: id, patch }) = command else {
                 continue;
             };
             let Some(from) = patch.from else { continue };
@@ -559,7 +559,7 @@ impl TimelineClient {
                 .index
                 .source_ordinal(id)
                 .ok_or_else(|| ModelError::UnknownId(id.clone()))?;
-            let mut path = pm_kernel::model::LayerLoc {
+            let mut path = gs_kernel::model::LayerLoc {
                 comp_id: preview.drag.start.comp_id.clone(),
                 index,
             }
@@ -567,10 +567,10 @@ impl TimelineClient {
             if let Some(duration) = patch.duration {
                 let mut duration_path = path.clone();
                 duration_path.push("dur".into());
-                ops.push(Op::Leaf(Patch::set(duration_path, pm_model::Value::Number(duration))));
+                ops.push(Op::Leaf(Patch::set(duration_path, gs_model::Value::Number(duration))));
             }
             path.push("from".into());
-            ops.push(Op::Leaf(Patch::set(path, pm_model::Value::Number(from))));
+            ops.push(Op::Leaf(Patch::set(path, gs_model::Value::Number(from))));
         }
         preview.serial += 1;
         let revision = p.revision() + preview.serial;
@@ -584,7 +584,7 @@ impl TimelineClient {
             starts: starts.into(),
             gain_commands: None,
             trimmed: false,
-            snapshot: pm_kernel::Snapshot {
+            snapshot: gs_kernel::Snapshot {
                 doc_id: p.snapshot.doc_id,
                 revision,
                 document: std::sync::Arc::new(document),
@@ -696,7 +696,7 @@ impl TimelineClient {
     pub async fn begin_switch_paint(
         &mut self,
         label: String,
-        commands: Vec<pm_kernel::Command>,
+        commands: Vec<gs_kernel::Command>,
     ) -> Result<(), ClientError> {
         if let Some(old) = self.switch_gesture.take() {
             let _ = self.call(GestureCall::Commit { gesture: old }.into()).await;
@@ -726,7 +726,7 @@ impl TimelineClient {
     /// Append newly swept layer switch edits to the active switch-paint gesture.
     pub async fn step_switch_paint(
         &mut self,
-        commands: Vec<pm_kernel::Command>,
+        commands: Vec<gs_kernel::Command>,
     ) -> Result<(), ClientError> {
         let Some(id) = self.switch_gesture else {
             return Ok(());
@@ -791,9 +791,9 @@ impl TimelineClient {
     /// error in the status line).
     pub async fn publish_view_from(
         &self,
-        mut state: std::sync::Arc<pm_kernel::state::StateSnapshot>,
+        mut state: std::sync::Arc<gs_kernel::state::StateSnapshot>,
     ) -> Result<(), ClientError> {
-        use pm_kernel::state::{STATE_CHANGED, StateOp, StateTransaction};
+        use gs_kernel::state::{STATE_CHANGED, StateOp, StateTransaction};
         const TRIES: usize = 8;
         for attempt in 1..=TRIES {
             let old = state.ui.get(&self.project).cloned().unwrap_or_default();
@@ -814,7 +814,7 @@ impl TimelineClient {
                 .ok_or(ClientError::Closed)?;
             match written {
                 Ok(_) => return Ok(()),
-                Err(pm_kernel::KernelFailure::Storage(m))
+                Err(gs_kernel::KernelFailure::Storage(m))
                     if m == STATE_CHANGED && attempt < TRIES =>
                 {
                     state = self.kernel.state();

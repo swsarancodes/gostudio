@@ -8,7 +8,7 @@
 //! import is the person's edit and one Undo step.
 //!
 //! While the project is open the folders are watched (FSEvents, [`watch`])
-//! and synced one way, Finder → Powermove ([`plan`] + [`Builtins::sync_linked`]):
+//! and synced one way, Finder → goStudio ([`plan`] + [`Builtins::sync_linked`]):
 //! - a new file becomes an asset in the folder mirroring its directory;
 //! - a deleted file keeps its asset, which shows as Missing; compositions
 //!   using it keep their layers;
@@ -17,10 +17,10 @@
 //!
 //! Sync writes outside Undo history (`Call::DirectWrite`): the files really
 //! are there, so ⌘Z must not take them away. The person's own edits stay
-//! undoable. Renaming a linked folder in Powermove changes only its name in
+//! undoable. Renaming a linked folder in goStudio changes only its name in
 //! the project; nothing on disk is ever renamed, moved or deleted here.
 use crate::Builtins;
-use pm_kernel::{Call, Caller, Reply, Request};
+use gs_kernel::{Call, Caller, Reply, Request};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -505,10 +505,10 @@ pub struct Synced {
 const ATTEMPTS: usize = 40;
 const WAIT: std::time::Duration = std::time::Duration::from_millis(100);
 
-fn path_of(parts: &[&str]) -> Vec<pm_model::PathPart> {
+fn path_of(parts: &[&str]) -> Vec<gs_model::PathPart> {
     parts
         .iter()
-        .map(|p| pm_model::PathPart::Key((*p).into()))
+        .map(|p| gs_model::PathPart::Key((*p).into()))
         .collect()
 }
 
@@ -516,7 +516,7 @@ impl Builtins {
     fn project_json(
         &self,
         document: u64,
-    ) -> Result<(std::sync::Arc<pm_kernel::Published>, Value), String> {
+    ) -> Result<(std::sync::Arc<gs_kernel::Published>, Value), String> {
         let published = self
             .broker
             .kernel
@@ -556,7 +556,7 @@ impl Builtins {
                 if cancel.load(Ordering::Acquire) {
                     return Err("Cancelled".into());
                 }
-                let id = pm_kernel::new_id("f");
+                let id = gs_kernel::new_id("f");
                 let parent = if *dir == root {
                     into.clone()
                 } else {
@@ -577,7 +577,7 @@ impl Builtins {
                     .cloned()
                     .unwrap_or_default();
                 match asset_record(file, &folder, *s) {
-                    Ok(record) => assets.push((pm_kernel::new_id("a"), record)),
+                    Ok(record) => assets.push((gs_kernel::new_id("a"), record)),
                     Err(error) => failed.push((base(file), error)),
                 }
             }
@@ -655,7 +655,7 @@ impl Builtins {
                 std::thread::sleep(WAIT);
                 continue;
             }
-            let plan = plan(&project, root, tree, &mut || pm_kernel::new_id("f"));
+            let plan = plan(&project, root, tree, &mut || gs_kernel::new_id("f"));
             let mut done = Synced {
                 missing: plan.missing.len(),
                 ..Default::default()
@@ -663,9 +663,9 @@ impl Builtins {
             if plan.is_empty() {
                 return Ok(done);
             }
-            let mut ops: Vec<pm_model::Op> = vec![];
+            let mut ops: Vec<gs_model::Op> = vec![];
             let mut set = |parts: &[&str], value: &Value| -> Result<(), String> {
-                ops.push(pm_model::Op::Leaf(pm_model::Patch::set(
+                ops.push(gs_model::Op::Leaf(gs_model::Patch::set(
                     path_of(parts),
                     crate::data::model(value)?,
                 )));
@@ -724,13 +724,13 @@ impl Builtins {
                         continue;
                     }
                 };
-                let id = pm_kernel::new_id("a");
+                let id = gs_kernel::new_id("a");
                 record["id"] = json!(id);
                 set(&["assets", &id], &record)?;
                 done.added += 1;
             }
             for id in &plan.removed_folders {
-                ops.push(pm_model::Op::Leaf(pm_model::Patch::delete(path_of(&[
+                ops.push(gs_model::Op::Leaf(gs_model::Patch::delete(path_of(&[
                     "assetFolders",
                     id,
                 ]))));
@@ -912,7 +912,7 @@ pub mod watch {
                     return None;
                 }
                 let queue = dispatch_queue_create(
-                    c"com.powermove.linked-folders".as_ptr(),
+                    c"io.goml.gostudio.linked-folders".as_ptr(),
                     std::ptr::null_mut(),
                 );
                 FSEventStreamSetDispatchQueue(stream, queue);

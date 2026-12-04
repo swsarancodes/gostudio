@@ -137,8 +137,8 @@ impl Device {
     /// </div>
     #[must_use]
     pub fn create_shader_module(&self, desc: ShaderModuleDescriptor<'_>) -> ShaderModule {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::ShaderModules);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::ShaderModules);
         let module = self
             .inner
             .create_shader_module(desc, wgt::ShaderRuntimeChecks::checked());
@@ -185,8 +185,8 @@ impl Device {
         desc: ShaderModuleDescriptor<'_>,
         runtime_checks: crate::ShaderRuntimeChecks,
     ) -> ShaderModule {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::ShaderModules);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::ShaderModules);
         let module = self.inner.create_shader_module(desc, runtime_checks);
         ShaderModule { inner: module }
     }
@@ -202,8 +202,8 @@ impl Device {
         &self,
         desc: ShaderModuleDescriptorPassthrough<'_>,
     ) -> ShaderModule {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::ShaderModules);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::ShaderModules);
         let module = unsafe { self.inner.create_shader_module_passthrough(&desc) };
         ShaderModule { inner: module }
     }
@@ -211,8 +211,8 @@ impl Device {
     /// Creates an empty [`CommandEncoder`].
     #[must_use]
     pub fn create_command_encoder(&self, desc: &CommandEncoderDescriptor<'_>) -> CommandEncoder {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::CommandEncoders);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::CommandEncoders);
         let encoder = self.inner.create_command_encoder(desc);
         // Each encoder starts with its own deferred-action store that travels
         // with the CommandBuffer produced by finish().
@@ -238,8 +238,8 @@ impl Device {
     /// Creates a new [`BindGroup`].
     #[must_use]
     pub fn create_bind_group(&self, desc: &BindGroupDescriptor<'_>) -> BindGroup {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BindGroupCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BindGroupCreations);
         let group = self.inner.create_bind_group(desc);
         BindGroup { inner: group }
     }
@@ -250,8 +250,8 @@ impl Device {
         &self,
         desc: &BindGroupLayoutDescriptor<'_>,
     ) -> BindGroupLayout {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BindGroupLayoutCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BindGroupLayoutCreations);
         let layout = self.inner.create_bind_group_layout(desc);
         BindGroupLayout { inner: layout }
     }
@@ -259,8 +259,8 @@ impl Device {
     /// Creates a [`PipelineLayout`].
     #[must_use]
     pub fn create_pipeline_layout(&self, desc: &PipelineLayoutDescriptor<'_>) -> PipelineLayout {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineLayoutCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineLayoutCreations);
         let layout = self.inner.create_pipeline_layout(desc);
         PipelineLayout { inner: layout }
     }
@@ -268,8 +268,8 @@ impl Device {
     /// Creates a [`RenderPipeline`].
     #[must_use]
     pub fn create_render_pipeline(&self, desc: &RenderPipelineDescriptor<'_>) -> RenderPipeline {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineCreations);
         let pipeline = self.inner.create_render_pipeline(desc);
         RenderPipeline { inner: pipeline }
     }
@@ -277,8 +277,8 @@ impl Device {
     /// Creates a mesh shader based [`RenderPipeline`].
     #[must_use]
     pub fn create_mesh_pipeline(&self, desc: &MeshPipelineDescriptor<'_>) -> RenderPipeline {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineCreations);
         let pipeline = self.inner.create_mesh_pipeline(desc);
         RenderPipeline { inner: pipeline }
     }
@@ -286,8 +286,8 @@ impl Device {
     /// Creates a [`ComputePipeline`].
     #[must_use]
     pub fn create_compute_pipeline(&self, desc: &ComputePipelineDescriptor<'_>) -> ComputePipeline {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineCreations);
         let pipeline = self.inner.create_compute_pipeline(desc);
         ComputePipeline { inner: pipeline }
     }
@@ -295,8 +295,8 @@ impl Device {
     /// Creates a [`Buffer`].
     #[must_use]
     pub fn create_buffer(&self, desc: &BufferDescriptor<'_>) -> Buffer {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BufferAllocs); crate::pm_counters::add(crate::pm_counters::Counter::BufferAllocBytes, desc.size); if desc.mapped_at_creation { crate::pm_counters::bump(crate::pm_counters::Counter::Uploads); crate::pm_counters::add(crate::pm_counters::Counter::UploadBytes, desc.size); }
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BufferAllocs); crate::gs_counters::add(crate::gs_counters::Counter::BufferAllocBytes, desc.size); if desc.mapped_at_creation { crate::gs_counters::bump(crate::gs_counters::Counter::Uploads); crate::gs_counters::add(crate::gs_counters::Counter::UploadBytes, desc.size); }
         let map_context = MapContext::new(desc.mapped_at_creation.then_some(0..desc.size));
 
         let buffer = self.inner.create_buffer(desc);
@@ -314,8 +314,8 @@ impl Device {
     /// `desc` specifies the general format of the texture.
     #[must_use]
     pub fn create_texture(&self, desc: &TextureDescriptor<'_>) -> Texture {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::TextureAllocs); crate::pm_counters::add(crate::pm_counters::Counter::TextureAllocBytes, crate::pm_counters::texture_bytes(desc));
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::TextureAllocs); crate::gs_counters::add(crate::gs_counters::Counter::TextureAllocBytes, crate::gs_counters::texture_bytes(desc));
         let texture = self.inner.create_texture(desc);
 
         Texture {
@@ -511,8 +511,8 @@ impl Device {
     /// `desc` specifies the behavior of the sampler.
     #[must_use]
     pub fn create_sampler(&self, desc: &SamplerDescriptor<'_>) -> Sampler {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::SamplerCreations);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::SamplerCreations);
         let sampler = self.inner.create_sampler(desc);
         Sampler { inner: sampler }
     }

@@ -2,7 +2,7 @@ import type { Data } from "./types";
 import type { RecorderCanvas } from "./canvas";
 
 /** Realm-local connection only. Transport uses remote-dom/src/protocol.ts v1.
- * The page never receives functions or PM/service values. Fresh sync layout and
+ * The page never receives functions or GS/service values. Fresh sync layout and
  * conditional browser-default replay are not supplied by that async protocol.
  */
 export interface RemoteDOMBridge {

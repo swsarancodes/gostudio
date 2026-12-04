@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-mode = os.environ['PM_REGISTRATION_TEST_MODE']
+mode = os.environ['GS_REGISTRATION_TEST_MODE']
 if mode == 'stall':
     time.sleep(30)
 elif mode == 'flood':
@@ -20,12 +20,12 @@ elif mode == 'no-write':
 else:
     args = sys.argv[1:]
     assert args[:2] in (['mcp', 'add'], ['mcp', 'remove'])
-    config = Path(os.environ['PM_REGISTRATION_TEST_CONFIG'])
+    config = Path(os.environ['GS_REGISTRATION_TEST_CONFIG'])
     value = json.loads(config.read_text(encoding='utf-8'))
     if args[1] == 'add':
-        assert args[2:6] == ['--scope', 'user', 'powermove', '--']
-        value.setdefault('mcpServers', {})['powermove'] = {'type': 'stdio', 'command': args[6], 'args': args[7:]}
+        assert args[2:6] == ['--scope', 'user', 'gostudio', '--']
+        value.setdefault('mcpServers', {})['gostudio'] = {'type': 'stdio', 'command': args[6], 'args': args[7:]}
     else:
-        assert args[2:] == ['--scope', 'user', 'powermove']
-        value.get('mcpServers', {}).pop('powermove', None)
+        assert args[2:] == ['--scope', 'user', 'gostudio']
+        value.get('mcpServers', {}).pop('gostudio', None)
     config.write_text(json.dumps(value), encoding='utf-8')

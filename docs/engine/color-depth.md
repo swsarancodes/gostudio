@@ -76,7 +76,7 @@ premultiplied/straight/opaque snapshot encoding.
 The reproducible capture entry point is `engine/corpus/src/color-depth.ts`.
 Build the desktop and run its `--prepare` step outside the Electron lock;
 then capture under the lock. Supply an external artifact directory. The
-`pm-render` example `color_depth_parity` reads that directory, renders every
+`gs-render` example `color_depth_parity` reads that directory, renders every
 sample, and writes native and amplified difference images and measurements.
 It fails if any output byte differs, with one reference-judged exception:
 text sampling (below). It has no residual allowlist.
@@ -88,7 +88,7 @@ capture records it). Its composition is judged against an f64 reference
 (gate-policy.md): that raster sampled bilinearly at each output pixel centre
 through the layer's quad, times its opacity, over the depth's background
 capture. Pixels within 2 px of sampled ink are Resampled under
-`pm_reference::compare` (`EIGHT_BIT` at 8, `HALF_FLOAT` at 16 and 32). Every
+`gs_reference::compare` (`EIGHT_BIT` at 8, `HALF_FLOAT` at 16 and 32). Every
 other pixel stays byte-exact, and the depth-8 PNG export must equal the
 engine's preview. Cached level-1 and level-2 rasters keep only their ink
 crop, drawn through the part of the quad it covers. The crop's quad has the
@@ -197,7 +197,7 @@ At 320×180, one output texture uses 230,400 / 460,800 / 921,600 bytes at
 8 / 16 / 32 bits respectively. The warmed target pools of this slice have the
 same 1:2:4 ratio. Concurrent debug-build timings are diagnostic only; no general
 throughput win is claimed. On the same seven projects at depths 8 and 16,
-`pm-perfbench` counted one cold frame per project, then two unmeasured warm-up
+`gs-perfbench` counted one cold frame per project, then two unmeasured warm-up
 frames and twelve measured frames, recycling each output target as production
 exports do. The cold totals at depth 8 versus 16 were 12,726,988 versus
 21,021,412 texture-allocation bytes (0.605 ratio), 132,852 versus 132,884
@@ -206,7 +206,7 @@ Warm twelve-frame totals were zero texture-allocation bytes at both depths,
 203,136 upload bytes, 552 render passes, and 48 compute passes. Depth 8 did
 not exceed depth 16 on any guarded counter in any project or phase. The
 retained output-frame targets were 1,612,800 versus 3,225,600 bytes across
-the seven pairs. The source and counts are `pm-perfbench/examples/color_depth.rs`;
+the seven pairs. The source and counts are `gs-perfbench/examples/color_depth.rs`;
 timings are informational under concurrent machine load. These synthetic
 qualification scenes do not replace the integration owner's complete native-app
 corpus gate.

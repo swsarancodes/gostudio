@@ -29,7 +29,7 @@ pub enum UserInput {
     LocalImage { path: String },
 }
 pub fn initialize() -> Value {
-    json!({"clientInfo":{"name":"powermove_agent","title":"Powermove Agent","version":"1.0.0"},"capabilities":{"experimentalApi":true,"requestAttestation":false}})
+    json!({"clientInfo":{"name":"gostudio_agent","title":"goStudio Agent","version":"1.0.0"},"capabilities":{"experimentalApi":true,"requestAttestation":false}})
 }
 pub fn method_is(method: &str, suffix: &str) -> bool {
     method == suffix
@@ -42,7 +42,7 @@ pub fn normalized_type(v: &Value) -> String {
 }
 
 /// The longest event line a provider runtime may emit. A tool result
-/// carrying frames (render_frames, a script's pm.show) is several MB of base64
+/// carrying frames (render_frames, a script's gs.show) is several MB of base64
 /// on one line; at the old 1 MiB its tool-end was dropped and the row never
 /// finished (sealed "continued").
 pub const EVENT_LINE_LIMIT: usize = 64 * 1024 * 1024;

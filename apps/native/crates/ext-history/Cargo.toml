@@ -1,5 +1,5 @@
 [package]
-name = "pm-ext-history"
+name = "gs-ext-history"
 description = "Local history for every extension folder (git objects through gix, kept outside the folder)"
 version.workspace = true
 edition.workspace = true

@@ -8,7 +8,7 @@ fn leases() -> &'static Mutex<HashSet<String>> {
 pub struct Lease(String);
 impl Lease {
     pub fn new() -> Self {
-        let id = pm_kernel::new_id("panel-session");
+        let id = gs_kernel::new_id("panel-session");
         leases().lock().unwrap().insert(id.clone());
         Self(id)
     }

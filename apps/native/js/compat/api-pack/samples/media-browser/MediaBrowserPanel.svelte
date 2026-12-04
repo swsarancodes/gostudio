@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { AssetDragPayload, AssetRecord, PowermoveAPI } from 'powermove';
+  import type { AssetDragPayload, AssetRecord, GoStudioAPI } from 'gostudio';
 
   type MediaItem = { id: string; name: string; url: string };
   type MediaSource = () => Promise<readonly MediaItem[]>;
 
-  let { api, source }: { api: PowermoveAPI; source: MediaSource } = $props();
+  let { api, source }: { api: GoStudioAPI; source: MediaSource } = $props();
   let items = $state<readonly MediaItem[]>([]);
   let imported = $state<Record<string, AssetRecord>>({});
   let busy = $state<string | null>(null);
@@ -73,34 +73,34 @@
 </script>
 
 <div class="browser" aria-busy={busy !== null}>
-  <p class="help pm-caption">Choose an image to make it available to the timeline.</p>
-  <ul class="pm-list" aria-label="Available images">
+  <p class="help gs-caption">Choose an image to make it available to the timeline.</p>
+  <ul class="gs-list" aria-label="Available images">
     {#each items as item (item.id)}
-      <li class="pm-list-item"
+      <li class="gs-list-item"
         draggable={Boolean(imported[item.id])}
         ondragstart={(event) => startDrag(event, item)}
         ondragend={endDrag}
       >
         <span>{item.name}</span>
         {#if imported[item.id]}
-          <span class="ready pm-caption">Ready to drag</span>
+          <span class="ready gs-caption">Ready to drag</span>
         {:else}
-          <button class="pm-button" type="button" disabled={busy !== null} onclick={() => importItem(item)}>
+          <button class="gs-button" type="button" disabled={busy !== null} onclick={() => importItem(item)}>
             {busy === item.id ? 'Importing' : 'Import'}
           </button>
         {/if}
       </li>
     {/each}
   </ul>
-  <button type="button" class="undo pm-button pm-button--quiet" onclick={undo}>Undo last timeline edit</button>
-  <p class="status pm-caption" role="status" aria-live="polite">{message}</p>
+  <button type="button" class="undo gs-button gs-button--quiet" onclick={undo}>Undo last timeline edit</button>
+  <p class="status gs-caption" role="status" aria-live="polite">{message}</p>
 </div>
 
 <style>
-  .browser { display:flex; flex-direction:column; gap:var(--pm-gap); padding:var(--pm-inset); }
+  .browser { display:flex; flex-direction:column; gap:var(--gs-gap); padding:var(--gs-inset); }
   .help,.status { margin:0; }
-  ul { display:flex; flex-direction:column; gap:var(--pm-space-xs); margin:0; padding:0; list-style:none; }
-  li { display:flex; align-items:center; gap:var(--pm-gap); padding:var(--pm-space-xs) var(--pm-gap); }
+  ul { display:flex; flex-direction:column; gap:var(--gs-space-xs); margin:0; padding:0; list-style:none; }
+  li { display:flex; align-items:center; gap:var(--gs-gap); padding:var(--gs-space-xs) var(--gs-gap); }
   li[draggable="true"] { cursor:grab; }
   li[draggable="true"]:active { cursor:grabbing; }
   li > span:first-child { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

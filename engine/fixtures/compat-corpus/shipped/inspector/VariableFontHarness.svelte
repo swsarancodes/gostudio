@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { PowermoveAPI } from 'powermove';
+  import type { GoStudioAPI } from 'gostudio';
   import ContentSection from './ContentSection.svelte';
   import { provideInspectorContext } from './context';
 
-  let { api, layer }: { api: PowermoveAPI; layer: any } = $props();
+  let { api, layer }: { api: GoStudioAPI; layer: any } = $props();
   provideInspectorContext(untrack(() => api));
 </script>
 

@@ -1,4 +1,4 @@
-use pm_native_migrate::library_media::{DiskMediaRecord, read_index};
+use gs_native_migrate::library_media::{DiskMediaRecord, read_index};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -54,7 +54,7 @@ fn owned_index_requires_key_identity_full_digest_and_regular_payload() {
 }
 
 #[test]
-fn main_disk_revision_and_mime_are_not_restricted_by_the_pmv4_index_contract() {
+fn main_disk_revision_and_mime_are_not_restricted_by_the_gsv4_index_contract() {
     let t = tempfile::tempdir().unwrap();
     let source = t.path().canonicalize().unwrap();
     let file = format!("{:x}.mov", Sha256::digest(b"abc"));
@@ -65,11 +65,11 @@ fn main_disk_revision_and_mime_are_not_restricted_by_the_pmv4_index_contract() {
     raw["revision"] = revision.clone().into();
     raw["type"] = mime.clone().into();
     let record = DiskMediaRecord::decode(raw, &source).unwrap();
-    let closure = pm_native_migrate::migration::ClosureInput {
+    let closure = gs_native_migrate::migration::ClosureInput {
         inventoried: Default::default(),
         references: Vec::new(),
     };
-    let result = pm_native_migrate::migration::migrate_many_with_disk(
+    let result = gs_native_migrate::migration::migrate_many_with_disk(
         &[],
         &[record],
         &closure,
@@ -84,7 +84,7 @@ fn main_disk_revision_and_mime_are_not_restricted_by_the_pmv4_index_contract() {
 
 #[test]
 fn source_link_import_verifies_full_identity_and_retries_availability_as_new_pass() {
-    use pm_native_migrate::{library_media::SourceStatus, migration::*};
+    use gs_native_migrate::{library_media::SourceStatus, migration::*};
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
     let source = root.join("linked.mov");
@@ -155,7 +155,7 @@ fn source_link_import_verifies_full_identity_and_retries_availability_as_new_pas
 
 #[test]
 fn linked_proxy_stays_proxy_and_interrupted_copy_resumes_without_deleting_sources() {
-    use pm_native_migrate::migration::*;
+    use gs_native_migrate::migration::*;
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
     let source = root.join("proxy.mov");
@@ -208,7 +208,7 @@ fn linked_proxy_stays_proxy_and_interrupted_copy_resumes_without_deleting_source
 
 #[test]
 fn interrupted_link_copy_can_resume_offline_before_public_key_was_written() {
-    use pm_native_migrate::{library_media::SourceStatus, migration::*};
+    use gs_native_migrate::{library_media::SourceStatus, migration::*};
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
     let source = root.join("source.mov");

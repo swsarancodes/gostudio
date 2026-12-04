@@ -1,7 +1,7 @@
 // @ts-nocheck: verbatim reference source (scripts/freeze-reference.ts)
-import type { PowermoveAPI } from '../kernel/api';
+import type { GoStudioAPI } from '../kernel/api';
 
-type ControlUtilAPI = Pick<PowermoveAPI, 'model' | 'util'>;
+type ControlUtilAPI = Pick<GoStudioAPI, 'model' | 'util'>;
 
 export interface FillStop {
   id: string;
@@ -17,7 +17,7 @@ export interface FillValue {
 
 export const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 
-export const round = (api: Pick<PowermoveAPI, 'util'>, value: number, precision: number): number =>
+export const round = (api: Pick<GoStudioAPI, 'util'>, value: number, precision: number): number =>
   api.util.round(value, precision);
 
 export const normalizeHex = (value: unknown): string | null => {

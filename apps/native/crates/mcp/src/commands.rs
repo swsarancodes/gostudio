@@ -7,7 +7,7 @@
 //! JSON when a result needs it), so a call costs what its commands touch, not
 //! the project's size.
 use crate::{Error, Result, json_value, model};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     captions::{AddCaptions, CaptionCommand, CaptionEdit, CaptionFormat, CueSource},
     comps::{CompPatch, NewComp},
     effects::EffectPatch,
@@ -15,11 +15,11 @@ use pm_kernel::commands::{
     layers::{AddLayer, LayerPatch, ParentChange},
     properties::{KeyMode, SetProperty},
 };
-use pm_kernel::{
+use gs_kernel::{
     Command, CompCommand, ContentCommand, DocumentStore, EffectCommand, GroupCommand,
     KeyframeCommand, LayerCommand, LibraryCommand, MarkerCommand, Origin, PropertyCommand,
 };
-use pm_model::{Node, NodeKind};
+use gs_model::{Node, NodeKind};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -99,7 +99,7 @@ fn number(v: &Value, k: &str, default: f64) -> Result<f64> {
             .ok_or_else(|| Error::invalid(format!("{k} must be a finite number"))),
     }
 }
-fn map(v: &Value) -> Result<pm_model::Map> {
+fn map(v: &Value) -> Result<gs_model::Map> {
     if v.is_null() {
         Ok(Default::default())
     } else {
@@ -191,8 +191,8 @@ pub fn layer_patch(v: &Value, time: f64) -> Result<LayerPatch> {
         continuous_raster: v["continuousRaster"].as_bool(),
         effect_space: match v["effectSpace"].as_str() {
             None => None,
-            Some("source") => Some(pm_kernel::commands::layers::EffectSpace::Source),
-            Some("composition") => Some(pm_kernel::commands::layers::EffectSpace::Composition),
+            Some("source") => Some(gs_kernel::commands::layers::EffectSpace::Source),
+            Some("composition") => Some(gs_kernel::commands::layers::EffectSpace::Composition),
             _ => return Err(Error::invalid("Invalid effectSpace")),
         },
         time,
@@ -261,7 +261,7 @@ fn comp_patch(v: &Value) -> Result<CompPatch> {
             .get("output")
             .map(|o| {
                 o.as_str()
-                    .and_then(pm_kernel::commands::comps::ProjectOutput::parse)
+                    .and_then(gs_kernel::commands::comps::ProjectOutput::parse)
                     .ok_or_else(|| Error::invalid("output must be sdr, pq or hlg"))
             })
             .transpose()?,
@@ -273,24 +273,24 @@ fn comp_patch(v: &Value) -> Result<CompPatch> {
 /// project would be: the open composition's layers (`layers`), markers and
 /// the project's library. Holding the snapshot keeps it readable after the
 /// scratch store moves on.
-struct Doc(pm_kernel::Snapshot);
+struct Doc(gs_kernel::Snapshot);
 impl Doc {
     fn of(store: &DocumentStore) -> Doc {
         Doc(store.snapshot())
     }
-    fn root(&self) -> Option<&pm_model::Node> {
+    fn root(&self) -> Option<&gs_model::Node> {
         self.0.document.root()
     }
-    fn comp(&self) -> Option<&pm_model::Node> {
+    fn comp(&self) -> Option<&gs_model::Node> {
         let root = self.root()?;
-        pm_kernel::model::comp_node(root, pm_kernel::model::open_comp_id(root).as_deref())
+        gs_kernel::model::comp_node(root, gs_kernel::model::open_comp_id(root).as_deref())
     }
-    fn layers(&self) -> impl Iterator<Item = &pm_model::Node> {
+    fn layers(&self) -> impl Iterator<Item = &gs_model::Node> {
         self.comp()
             .into_iter()
-            .flat_map(pm_kernel::model::layers_of)
+            .flat_map(gs_kernel::model::layers_of)
     }
-    fn layer_node(&self, id: &str) -> Option<&pm_model::Node> {
+    fn layer_node(&self, id: &str) -> Option<&gs_model::Node> {
         self.layers().find(|l| text_of(l.get("id")) == Some(id))
     }
     /// One layer of the open composition as JSON.
@@ -311,9 +311,9 @@ impl Doc {
             .map_or(Value::Null, |v| json_value(&v.to_value()))
     }
 }
-fn text_of(node: Option<&pm_model::Node>) -> Option<&str> {
+fn text_of(node: Option<&gs_model::Node>) -> Option<&str> {
     match node?.kind() {
-        pm_model::NodeKind::String(s) => s.as_str(),
+        gs_model::NodeKind::String(s) => s.as_str(),
         _ => None,
     }
 }
@@ -343,8 +343,8 @@ fn resolve(v: &Value, p: &Doc, selection: &[String]) -> Result<String> {
     }
     let mut matches = p
         .layers()
-        .filter(|l| match l.get("name").map(pm_model::Node::kind) {
-            Some(pm_model::NodeKind::String(n)) => n.to_string_lossy().eq_ignore_ascii_case(s),
+        .filter(|l| match l.get("name").map(gs_model::Node::kind) {
+            Some(gs_model::NodeKind::String(n)) => n.to_string_lossy().eq_ignore_ascii_case(s),
             _ => false,
         });
     match (matches.next(), matches.next()) {
@@ -371,7 +371,7 @@ fn targets(c: &Value, p: &Doc, selection: &[String]) -> Result<Vec<String>> {
 pub fn clean_commands(raw: &[Value]) -> Result<Vec<Value>> {
     if raw.is_empty() {
         return Err(Error::invalid(
-            "No valid Powermove edit commands were supplied.",
+            "No valid goStudio edit commands were supplied.",
         ));
     }
     raw.iter().enumerate().map(|(index, raw)| clean_command(raw, index, true)).collect()
@@ -447,7 +447,7 @@ fn clean_command(raw: &Value, index: usize, atomic: bool) -> Result<Value> {
         }
     }
     let mut command = Value::Object(cleaned);
-    let serialized = pm_model::json::to_canonical_string(&model(&command));
+    let serialized = gs_model::json::to_canonical_string(&model(&command));
     if serialized.encode_utf16().count() > LIMIT {
         return Err(invalid());
     }
@@ -532,7 +532,7 @@ pub fn plan_with_definitions(
     selection: &[String],
     raw: &[Value],
     time: f64,
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
 ) -> Result<Batch> {
     let cleaned = clean_commands(raw)?;
     plan_cleaned_with_definitions(project, selection, &cleaned, time, state)
@@ -543,7 +543,7 @@ pub(crate) fn plan_cleaned_with_definitions(
     selection: &[String],
     cleaned: &[Value],
     time: f64,
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
 ) -> Result<Batch> {
     plan_on(
         DocumentStore::new_untitled(model(project)),
@@ -558,11 +558,11 @@ pub(crate) fn plan_cleaned_with_definitions(
 
 /// Plans against the kernel's published snapshot (shared, never copied).
 pub(crate) fn plan_snapshot(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     selection: &[String],
     cleaned: &[Value],
     time: f64,
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
 ) -> Result<Batch> {
     plan_on(
         DocumentStore::scratch(snapshot),
@@ -576,11 +576,11 @@ pub(crate) fn plan_snapshot(
 }
 
 pub(crate) fn plan_edits(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     selection: &[String],
     cleaned: Vec<Result<Value>>,
     time: f64,
-    state: &pm_kernel::state::StateSnapshot,
+    state: &gs_kernel::state::StateSnapshot,
     mode: EditMode,
 ) -> Result<Edits> {
     plan_on(DocumentStore::scratch(snapshot), selection, cleaned.into_iter(), time, Some(state), Some(mode))
@@ -599,7 +599,7 @@ fn plan_on(
     selection: &[String],
     cleaned: impl Iterator<Item = Result<Value>>,
     time: f64,
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
     mode: Option<EditMode>,
 ) -> Result<Edits> {
     if let Some(state) = state {
@@ -647,7 +647,7 @@ fn plan_on(
                 state: if c["state"].is_object() {
                     model(&c["state"])
                 } else {
-                    pm_model::Value::Object(Default::default())
+                    gs_model::Value::Object(Default::default())
                 },
                 selection: batch.selection.clone(),
                 time,
@@ -770,7 +770,7 @@ fn plan_on(
                 .into()
             }
             "add_captions" => {
-                let id = text(&c, "id").unwrap_or_else(|| pm_kernel::new_id("L"));
+                let id = text(&c, "id").unwrap_or_else(|| gs_kernel::new_id("L"));
                 c["id"] = json!(id);
                 let source = caption_source(&mut c, true)?;
                 data = json!({"id":id});
@@ -811,7 +811,7 @@ fn plan_on(
                     Some("update") => CaptionEdit::Update(model(&c["cues"])),
                     Some("delete") => CaptionEdit::Delete(caption_target_ids(&c)?),
                     Some("split") => {
-                        let tail_id = pm_kernel::new_id("cue");
+                        let tail_id = gs_kernel::new_id("cue");
                         data = json!({"id":id,"tailId":tail_id});
                         CaptionEdit::SplitWithId {
                             id: required(&c, "id")?,
@@ -888,7 +888,7 @@ fn plan_on(
                 .into()
             }
             "add_composition" => {
-                let id = text(&c, "id").unwrap_or_else(|| pm_kernel::new_id("C"));
+                let id = text(&c, "id").unwrap_or_else(|| gs_kernel::new_id("C"));
                 let size = |k: &str| c.get(k).map(|_| number(&c, k, 0.)).transpose();
                 data = json!({"id":id});
                 CompCommand::Create {
@@ -905,7 +905,7 @@ fn plan_on(
                 .into()
             }
             "duplicate_composition" => {
-                let id = text(&c, "id").unwrap_or_else(|| pm_kernel::new_id("C"));
+                let id = text(&c, "id").unwrap_or_else(|| gs_kernel::new_id("C"));
                 data = json!({"id":id});
                 CompCommand::Duplicate {
                     comp_id: required(&c, "target")?,
@@ -914,7 +914,7 @@ fn plan_on(
                 .into()
             }
             "add_layer" => {
-                let id = text(&c, "id").unwrap_or_else(|| pm_kernel::new_id("L"));
+                let id = text(&c, "id").unwrap_or_else(|| gs_kernel::new_id("L"));
                 let from = number(&c, "from", 0.)?;
                 c["from"] = json!(from);
                 if c["layerType"] == "captions"
@@ -974,7 +974,7 @@ fn plan_on(
                 .into()
             }
             "group_layers" => {
-                let group_id = pm_kernel::new_id("L");
+                let group_id = gs_kernel::new_id("L");
                 data = json!({"id":group_id});
                 GroupCommand::Group {
                     layer_ids: targets(&c, &p, &batch.selection)?,
@@ -1019,12 +1019,12 @@ fn plan_on(
                     check_parameter_name(&definition, &name, key)?;
                     check_grade_value(&definition, key, value)?;
                 }
-                let effect_id = pm_kernel::new_id("f");
+                let effect_id = gs_kernel::new_id("f");
                 data = json!({"id":id,"effectId":effect_id});
-                EffectCommand::Add(Box::new(pm_kernel::commands::effects::AddEffect {
+                EffectCommand::Add(Box::new(gs_kernel::commands::effects::AddEffect {
                     layer_id: id,
                     effect_id,
-                    definition: pm_kernel::commands::effects::EffectDefinition {
+                    definition: gs_kernel::commands::effects::EffectDefinition {
                         effect_type: name,
                         version: definition["version"].as_u64().unwrap_or(1) as u32,
                         label: definition["label"].as_str().unwrap_or("Effect").into(),
@@ -1090,8 +1090,8 @@ fn plan_on(
             "set_transition" => {
                 let id = resolve(c.get("layer").unwrap_or(&c["target"]), &p, &batch.selection)?;
                 let edge = match c["edge"].as_str() {
-                    Some("in") => pm_kernel::commands::effects::Edge::In,
-                    Some("out") => pm_kernel::commands::effects::Edge::Out,
+                    Some("in") => gs_kernel::commands::effects::Edge::In,
+                    Some("out") => gs_kernel::commands::effects::Edge::Out,
                     _ => return Err(Error::invalid("Transition edge must be in or out")),
                 };
                 let transition = if c["transition"].is_null() {
@@ -1118,8 +1118,8 @@ fn plan_on(
                     }
                     let name = required(&c["transition"], "type")?;
                     let definition = definition(state, "transitions", &name)?;
-                    Some(Box::new(pm_kernel::commands::effects::TransitionSpec {
-                        definition: pm_kernel::commands::effects::TransitionDefinition {
+                    Some(Box::new(gs_kernel::commands::effects::TransitionSpec {
+                        definition: gs_kernel::commands::effects::TransitionDefinition {
                             transition_type: name,
                             params: parameters(&definition, comp_size(&p))?,
                         },
@@ -1133,7 +1133,7 @@ fn plan_on(
                 data = json!({"id":id,"edge":c["edge"],"transition":c["transition"]["type"]});
                 if let Some(peer) = c.get("pairedWith").filter(|v| !v.is_null()) {
                     let peer = resolve(peer, &p, &batch.selection)?;
-                    let (left, right) = if edge == pm_kernel::commands::effects::Edge::Out {
+                    let (left, right) = if edge == gs_kernel::commands::effects::Edge::Out {
                         (id, peer)
                     } else {
                         (peer, id)
@@ -1171,7 +1171,7 @@ fn plan_on(
                 .into()
             }
             "add_marker" => {
-                let id = text(&c, "id").unwrap_or_else(|| pm_kernel::new_id("marker"));
+                let id = text(&c, "id").unwrap_or_else(|| gs_kernel::new_id("marker"));
                 data = json!({"id":id});
                 MarkerCommand::Add {
                     comp: None,
@@ -1252,7 +1252,7 @@ fn plan_on(
                 .filter_map(Value::as_str)
                 .collect();
             let count = p.root().map_or(0, |root| {
-                pm_kernel::model::count_layer_keys(root, &|i| ids.contains(i))
+                gs_kernel::model::count_layer_keys(root, &|i| ids.contains(i))
             });
             let curve = if c["curve"].is_string() {
                 crate::catalog::catalog()["easePresets"][c["curve"].as_str().unwrap()].clone()
@@ -1535,7 +1535,7 @@ fn caption_text(value: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
-        Value::Number(n) => pm_model::json::number_to_js_string(n.as_f64().unwrap_or(f64::NAN)),
+        Value::Number(n) => gs_model::json::number_to_js_string(n.as_f64().unwrap_or(f64::NAN)),
         Value::Object(_) => "[object Object]".into(),
         Value::Array(items) => items
             .iter()
@@ -1568,7 +1568,7 @@ fn reserve_insert_ids(command: &mut Value, project: &Doc, layer: &str) {
         .flatten()
     {
         if cue["id"].as_str().is_some_and(|id| existing.contains(id)) {
-            cue["id"] = json!(pm_kernel::new_id("cue"));
+            cue["id"] = json!(gs_kernel::new_id("cue"));
         }
     }
 }
@@ -1585,7 +1585,7 @@ fn caption_ids(command: &mut Value) {
         }
         let id = cue["id"].as_str().unwrap_or("");
         if id.is_empty() || !seen.insert(id.to_owned()) {
-            let id = pm_kernel::new_id("cue");
+            let id = gs_kernel::new_id("cue");
             seen.insert(id.clone());
             cue["id"] = json!(id);
         }
@@ -1626,10 +1626,10 @@ fn caption_source(command: &mut Value, offset_cues: bool) -> Result<CueSource> {
             offset: number(command, "offset", 0.)?,
         };
         let mut cues = json_value(
-            &pm_kernel::commands::captions::materialize_source(&input).map_err(Error::kernel)?,
+            &gs_kernel::commands::captions::materialize_source(&input).map_err(Error::kernel)?,
         );
         for cue in cues.as_array_mut().into_iter().flatten() {
-            cue["id"] = json!(pm_kernel::new_id("cue"));
+            cue["id"] = json!(gs_kernel::new_id("cue"));
         }
         command["cues"] = cues.clone();
         return Ok(CueSource::Cues(model(&cues)));
@@ -1670,7 +1670,7 @@ fn caption_source(command: &mut Value, offset_cues: bool) -> Result<CueSource> {
 }
 
 fn definition(
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
     registry: &str,
     id: &str,
 ) -> Result<Value> {
@@ -1686,7 +1686,7 @@ fn definition(
 }
 /// What to say when an id names no registered effect or transition: the
 /// closest ids, then every id a call may use, so the next call is right.
-fn unknown_definition(state: &pm_kernel::state::StateSnapshot, registry: &str, id: &str) -> String {
+fn unknown_definition(state: &gs_kernel::state::StateSnapshot, registry: &str, id: &str) -> String {
     let fold = |s: &str| {
         s.chars()
             .filter(char::is_ascii_alphanumeric)
@@ -1740,7 +1740,7 @@ fn comp_size(p: &Doc) -> (f64, f64) {
 fn parameters(
     definition: &Value,
     (width, height): (f64, f64),
-) -> Result<Vec<pm_kernel::commands::effects::ParamDefinition>> {
+) -> Result<Vec<gs_kernel::commands::effects::ParamDefinition>> {
     definition["params"]
         .as_array()
         .unwrap_or(&vec![])
@@ -1761,7 +1761,7 @@ fn parameters(
                 }
             };
             let kind = p["type"].as_str().unwrap_or("number").to_owned();
-            Ok(pm_kernel::commands::effects::ParamDefinition {
+            Ok(gs_kernel::commands::effects::ParamDefinition {
                 key: required(p, "k")?,
                 reference: kind == "layer" || kind == "texture",
                 kind,
@@ -1917,7 +1917,7 @@ fn check_grade_value(definition: &Value, key: &str, value: &Value) -> Result<()>
 /// The registered definition of the effect a property `path` ("<effect id>.
 /// <key>") of `layer` belongs to, and the key; None for any other property.
 fn effect_parameter(
-    state: Option<&pm_kernel::state::StateSnapshot>,
+    state: Option<&gs_kernel::state::StateSnapshot>,
     layer: Option<Value>,
     path: &str,
 ) -> Option<(Value, String)> {
@@ -2024,7 +2024,7 @@ mod tests {
             json!({"type":"remove_marker","index":0}),
         ];
         let cleaned = super::clean_commands(&commands).unwrap();
-        let store = pm_kernel::DocumentStore::new_untitled(crate::model(&project));
+        let store = gs_kernel::DocumentStore::new_untitled(crate::model(&project));
         let from_json =
             super::plan_cleaned_with_definitions(&project, &["c".into()], &cleaned, 0., None)
                 .unwrap();

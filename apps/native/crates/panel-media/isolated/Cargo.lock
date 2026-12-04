@@ -721,93 +721,93 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-design"
+name = "gs-design"
 version = "0.1.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
-name = "pm-edit"
+name = "gs-edit"
 version = "0.1.0"
 dependencies = [
- "pm-eval",
- "pm-model",
- "pm-text",
- "pm-time",
+ "gs-eval",
+ "gs-model",
+ "gs-text",
+ "gs-time",
 ]
 
 [[package]]
-name = "pm-eval"
+name = "gs-eval"
 version = "0.1.0"
 dependencies = [
  "libm",
- "pm-geom3d",
- "pm-model",
- "pm-text",
- "pm-time",
- "pm-vector",
+ "gs-geom3d",
+ "gs-model",
+ "gs-text",
+ "gs-time",
+ "gs-vector",
  "serde_json",
  "skrifa",
 ]
 
 [[package]]
-name = "pm-expr"
+name = "gs-expr"
 version = "0.1.0"
 dependencies = [
- "pm-model",
+ "gs-model",
  "pxfm",
  "smallvec",
 ]
 
 [[package]]
-name = "pm-geom3d"
+name = "gs-geom3d"
 version = "0.1.0"
 dependencies = [
  "gltf",
  "image",
  "libm",
- "pm-model",
+ "gs-model",
  "serde_json",
 ]
 
 [[package]]
-name = "pm-kernel"
+name = "gs-kernel"
 version = "0.1.0"
 dependencies = [
  "flate2",
  "libc",
- "pm-edit",
- "pm-eval",
- "pm-expr",
- "pm-model",
- "pm-text",
- "pm-wasm",
+ "gs-edit",
+ "gs-eval",
+ "gs-expr",
+ "gs-model",
+ "gs-text",
+ "gs-wasm",
  "sha2",
 ]
 
 [[package]]
-name = "pm-model"
+name = "gs-model"
 version = "0.1.0"
 dependencies = [
- "pm-time",
+ "gs-time",
  "ryu-js",
  "sha2",
 ]
 
 [[package]]
-name = "pm-panel-media"
+name = "gs-panel-media"
 version = "0.1.0"
 dependencies = [
- "pm-design",
- "pm-kernel",
- "pm-model",
+ "gs-design",
+ "gs-kernel",
+ "gs-model",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "pm-text"
+name = "gs-text"
 version = "0.1.0"
 dependencies = [
  "harfrust 0.14.0",
@@ -834,11 +834,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-time"
+name = "gs-time"
 version = "0.1.0"
 
 [[package]]
-name = "pm-vector"
+name = "gs-vector"
 version = "0.1.0"
 dependencies = [
  "kurbo",
@@ -847,16 +847,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-wasm"
+name = "gs-wasm"
 version = "0.1.0"
 dependencies = [
- "pm-edit",
- "pm-eval",
- "pm-expr",
- "pm-geom3d",
- "pm-model",
- "pm-text",
- "pm-time",
+ "gs-edit",
+ "gs-eval",
+ "gs-expr",
+ "gs-geom3d",
+ "gs-model",
+ "gs-text",
+ "gs-time",
  "ryu-js",
  "serde_json",
 ]

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@powermove/remote-dom",
+      "name": "@gostudio/remote-dom",
       "dependencies": {
         "css-select": "5.2.2",
         "css-what": "6.2.2",

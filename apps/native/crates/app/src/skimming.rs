@@ -72,7 +72,7 @@ impl Controller {
         let seconds = seconds.filter(|_| self.skimming.on).map(|s| {
             crate::session::frame_start_at(self.rate, s.clamp(0., self.duration())).unwrap_or(0)
                 as f64
-                / pm_protocol::common::TICKS_PER_SECOND as f64
+                / gs_protocol::common::TICKS_PER_SECOND as f64
         });
         if self.skimming.at == seconds {
             return;
@@ -80,8 +80,8 @@ impl Controller {
         self.skimming.at = seconds;
         if let Some(v) = &self.viewer {
             let time = seconds.and_then(|s| {
-                pm_protocol::common::Ticks::new(
-                    (s * pm_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
+                gs_protocol::common::Ticks::new(
+                    (s * gs_protocol::common::TICKS_PER_SECOND as f64).round() as i64,
                 )
                 .ok()
             });
@@ -136,7 +136,7 @@ pub fn input() -> f64 {
         .with(|r| r.get())
         .unwrap_or_else(Controller::event_time)
 }
-/// Development builds: `powermove://review/skim/<from>/<to>/<seconds>`
+/// Development builds: `gostudio://review/skim/<from>/<to>/<seconds>`
 /// moves the pointer over the first editor's timeline from one time to
 /// another at 60 Hz (through the timeline's own hover handler), rests 0.5 s
 /// and leaves: background reviews cannot hover the window.
@@ -162,7 +162,7 @@ pub fn review_sweep(editor: gpui::WeakEntity<Controller>, rest: &str, cx: &mut A
             cx.background_executor().timer(wait).await;
             let at = from + (to - from) * i as f64 / steps as f64;
             let ok = cx.update(|cx| {
-                REVIEW_INPUT.with(|r| r.set(Some(pm_engine_service::trace::now())));
+                REVIEW_INPUT.with(|r| r.set(Some(gs_engine_service::trace::now())));
                 let ok = timeline
                     .update(cx, |t, cx| t.review_hover(Some(at), cx))
                     .is_ok();

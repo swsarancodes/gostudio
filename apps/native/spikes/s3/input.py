@@ -27,7 +27,7 @@ with log.open('w') as output:
             if process.poll() is not None:
                 raise RuntimeError(log.read_text())
             time.sleep(.2)
-        pid = subprocess.check_output(['pgrep', '-x', 'pm-native-s3-spike'], text=True).strip()
+        pid = subprocess.check_output(['pgrep', '-x', 'gs-native-s3-spike'], text=True).strip()
         assert pid.isdigit(), 'expected exactly one S3 app'
         subprocess.run(['osascript', '-e', f'tell application "System Events" to set frontmost of (first process whose unix id is {pid}) to true'], check=True)
         time.sleep(2)

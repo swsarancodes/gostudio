@@ -1,9 +1,9 @@
-use pm_kernel::state::{Registration, StateOp, StateTransaction};
-use pm_kernel::{
+use gs_kernel::state::{Registration, StateOp, StateTransaction};
+use gs_kernel::{
     Call, Caller, ContentCommand, HistoryCall, Kernel, KernelConfig, OpenSource, Reply, Request,
     Writer,
 };
-use pm_model::{Value, json::parse};
+use gs_model::{Value, json::parse};
 
 const SOURCE: &str = r##"{"id":"P","name":"Synthetic","w":640,"h":360,"fps":30,"dur":5,"layers":[{"id":"e","type":"extension","from":0,"dur":5,"d":{"definition":"synthetic.extension","version":"1","w":100,"h":100,"data":{"keep":"\ud800"},"params":{"amount":{"v":2,"kf":[{"id":"k","t":1,"v":5}],"extra":true},"tint":{"v":"#FFFFFF"},"visible":{"v":true},"opaque":{"v":{"future":1}}}}}],"comps":{}}"##;
 fn kernel() -> Kernel {
@@ -34,7 +34,7 @@ fn definition(kernel: &mut Kernel, version: &str) {
         })
         .unwrap();
 }
-fn set(kernel: &mut Kernel, patch: &str) -> pm_kernel::Ack {
+fn set(kernel: &mut Kernel, patch: &str) -> gs_kernel::Ack {
     kernel
         .handle(
             "P",
@@ -43,7 +43,7 @@ fn set(kernel: &mut Kernel, patch: &str) -> pm_kernel::Ack {
                 Call::Transact {
                     label: None,
                     expected_revision: None,
-                    body: pm_kernel::Command::Content(ContentCommand::Set {
+                    body: gs_kernel::Command::Content(ContentCommand::Set {
                         layer_id: "e".into(),
                         patch: parse(patch).unwrap().as_object().unwrap().clone(),
                         time: 0.,
@@ -168,7 +168,7 @@ fn super_missing() -> Kernel {
 }
 
 fn add_extension(content: &str) -> Call {
-    let command = pm_kernel::commands::layers::AddLayer {
+    let command = gs_kernel::commands::layers::AddLayer {
         id: "created".into(),
         layer_type: "extension".into(),
         comp: None,
@@ -176,7 +176,7 @@ fn add_extension(content: &str) -> Call {
         from: None,
         duration: None,
         content: parse(content).unwrap().as_object().unwrap().clone(),
-        properties: pm_model::Map::new(),
+        properties: gs_model::Map::new(),
         color: None,
         index: None,
         parent: None,
@@ -191,7 +191,7 @@ fn add_extension(content: &str) -> Call {
     Call::Transact {
         label: None,
         expected_revision: None,
-        body: pm_kernel::Command::Layer(pm_kernel::LayerCommand::Add(Box::new(command))).into(),
+        body: gs_kernel::Command::Layer(gs_kernel::LayerCommand::Add(Box::new(command))).into(),
     }
 }
 #[test]

@@ -1,9 +1,9 @@
-//! Powermove notice: new file, not in upstream fx (patches P-CAPI, P-PANIC,
+//! goStudio notice: new file, not in upstream fx (patches P-CAPI, P-PANIC,
 //! P-TOOLS, P-EVENTS, P-IMAGES, P-STOP, P-PRETOOL). The C ABI entry of the libfx core, beside upstream's N-API and
 //! WebAssembly entries. It implements include/fx_core.h (ABI 2). The
 //! runtime, input queue, attachment table, fetch bridge and runtime slots are
 //! the N-API entry's, extracted verbatim into libfx_core_runtime.zig; the
-//! Node-API surface is replaced. The host is Rust (crate pm-aero-core), which
+//! Node-API surface is replaced. The host is Rust (crate gs-goagent-core), which
 //! takes the place of sdk/engine.js.
 //!
 //! The core still speaks ACP JSON-RPC for sessions and turns: the host's
@@ -1979,8 +1979,8 @@ fn sinkSteerJoined(raw: *anyopaque, text: []const u8, input_id: ?[]const u8) hos
 // ---------------------------------------------------------------------------
 
 fn registerHooks(raw: *anyopaque, hooks: *hook_runtime.Runtime) anyerror!void {
-    try hooks.registerPreToolUse(.{ .name = "powermove.pre_tool", .ctx = raw, .run = preToolHook });
-    try hooks.registerStop(.{ .name = "powermove.stop", .ctx = raw, .run = stopHook });
+    try hooks.registerPreToolUse(.{ .name = "gostudio.pre_tool", .ctx = raw, .run = preToolHook });
+    try hooks.registerStop(.{ .name = "gostudio.stop", .ctx = raw, .run = stopHook });
 }
 
 const Asked = struct { answer: i32, text: ?[]u8 };

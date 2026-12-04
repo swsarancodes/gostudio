@@ -25,4 +25,4 @@ export {
   chordModifierCount,
 } from "./keychord";
 
-export * as powermove from "./frozen/reference/kernel/editor-helpers";
+export * as gostudio from "./frozen/reference/kernel/editor-helpers";

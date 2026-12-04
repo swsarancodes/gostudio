@@ -9,7 +9,7 @@ pub struct Temp(pub PathBuf);
 impl Temp {
     pub fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "pm-agents-test-{}-{}",
+            "gs-agents-test-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::SeqCst)
         ));

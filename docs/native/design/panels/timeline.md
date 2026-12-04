@@ -1,7 +1,7 @@
 # Timeline
 
 Panel id `timeline`, title **Timeline**, bottom dock under the left dock and
-viewer (default height `pm_design::workspace::DEFAULT_TIMELINE`). Shared
+viewer (default height `gs_design::workspace::DEFAULT_TIMELINE`). Shared
 rules: [README.md](README.md). Look: [language.md §11](../language.md#11-timeline).
 
 Behaviour source (wins on behaviour and keys):
@@ -312,7 +312,7 @@ Announcements: `Added marker at {timecode}`, `Removed marker`,
   `c.panel` (`#1A1A1A`); labels at their dark fills. Clip text `c.text` on
   label fills is ≥ 7:1 (tested).
 - **Light**: same structure (`#F5F5F7` / `#FDFDFE`); label fills are the
-  light pastel set. The playhead uses light `c.accent` (`#F0580A`).
+  light pastel set. The playhead uses light `c.accent` (`#DA6D00`).
 - **Increase Contrast**: row separators drawn; clip outlines 1 pt
   `c.separator` on every clip; selected clip ring stays 1.5 pt `c.text`;
   keyframes get a 1 pt `c.text` keyline when unselected.

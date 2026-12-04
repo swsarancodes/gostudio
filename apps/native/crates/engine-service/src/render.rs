@@ -4,14 +4,14 @@ use crate::policy::{Moment, Output};
 use crate::trace::{Trace, now};
 use anyhow::{Result, anyhow, bail};
 use foreign_types::ForeignTypeRef;
-use pm_gpu::{Gpu, Target, bridge_out::surface::ExportedSurface};
-use pm_protocol::snapshot::CompatNeed;
-use pm_protocol::{
+use gs_gpu::{Gpu, Target, bridge_out::surface::ExportedSurface};
+use gs_protocol::snapshot::CompatNeed;
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
     interop::{SurfaceFormat, SurfaceRequest},
 };
-use pm_render::{LayerFailure, RenderError, Renderer};
+use gs_render::{LayerFailure, RenderError, Renderer};
 use std::{
     collections::VecDeque,
     sync::{Arc, atomic::AtomicBool},
@@ -22,9 +22,9 @@ use std::{
 /// assets, definitions or fonts; it is independent of display output identity.
 #[derive(Clone)]
 pub struct Scene {
-    pub doc: Arc<pm_model::Document>,
+    pub doc: Arc<gs_model::Document>,
     pub comp: String,
-    pub media: Arc<pm_export::render::MediaPaths>,
+    pub media: Arc<gs_export::render::MediaPaths>,
     pub content: u64,
 }
 /// The viewer's rendered-frame cache (RGBA16F surfaces).
@@ -51,7 +51,7 @@ pub const PAUSED_FULL_BYTES: u64 = FRAME_CACHE_BYTES / 2;
 const LARGE_SCENE_LAYERS: usize = 256;
 
 pub(crate) fn large_scene(scene: &Scene) -> bool {
-    pm_eval::Comp::resolve(&scene.doc, &scene.comp)
+    gs_eval::Comp::resolve(&scene.doc, &scene.comp)
         .is_ok_and(|comp| comp.layers().len() >= LARGE_SCENE_LAYERS)
 }
 /// Keep enough of the grant for a still at a cut, with a startup reserve
@@ -111,11 +111,11 @@ impl FrameSpec {
         if output.is_zoomed() || output.width == 0 || output.height == 0 {
             return 1.;
         }
-        let Ok(comp) = pm_eval::Comp::resolve(&scene.doc, &scene.comp) else {
+        let Ok(comp) = gs_eval::Comp::resolve(&scene.doc, &scene.comp) else {
             return 1.;
         };
         let side = |key: &str| {
-            let v = pm_eval::node::to_number(comp.member(key));
+            let v = gs_eval::node::to_number(comp.member(key));
             if v.is_finite() && v > 0. { v } else { 0. }
         };
         let ratio = (side("w") / f64::from(output.width)).max(side("h") / f64::from(output.height));
@@ -138,8 +138,8 @@ impl FrameSpec {
     /// quarter of this renderer's existing grant; the output pool keeps its
     /// half-grant bound, leaving room for text and intermediate targets.
     pub fn text_grid_scale(scene: &Scene, output: &Output, grant: u64) -> Option<f64> {
-        use pm_eval::node;
-        let comp = pm_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
+        use gs_eval::node;
+        let comp = gs_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
         let layers = node::array(comp.member("layers"))?;
         let mut titles = 0;
         let mut remaining = 4096;
@@ -228,7 +228,7 @@ impl FrameSpec {
     /// A large paused viewport can have an effect that needs the original
     /// canvas. Record that picture behind the viewer on the sliced renderer.
     pub(crate) fn wide_viewport(&self, scene: &Scene) -> bool {
-        use pm_eval::node::{array, member, truthy};
+        use gs_eval::node::{array, member, truthy};
 
         let Some(crop) = self.output.crop.filter(|_| {
             self.moment == Moment::Paused && !self.exact && self.output.is_zoomed()
@@ -240,7 +240,7 @@ impl FrameSpec {
         {
             return false;
         }
-        pm_eval::Comp::resolve(&scene.doc, &scene.comp).is_ok_and(|comp| {
+        gs_eval::Comp::resolve(&scene.doc, &scene.comp).is_ok_and(|comp| {
             comp.layers().iter().any(|layer| {
                 array(member(Some(layer), "fx")).is_some_and(|fx| {
                     fx.iter().any(|effect| member(Some(effect), "on").is_none_or(|on| truthy(Some(on))))
@@ -272,19 +272,19 @@ impl FrameSpec {
         self.whole_composition(scene)
             .unwrap_or_else(|| self.render_size())
     }
-    pub(crate) fn request(&self, scene: &Scene) -> Result<pm_render::RenderRequest> {
-        use pm_protocol::frame::MotionBlurKind;
+    pub(crate) fn request(&self, scene: &Scene) -> Result<gs_render::RenderRequest> {
+        use gs_protocol::frame::MotionBlurKind;
         let playing = self.moment == Moment::Playing;
         let whole = self.whole_composition(scene);
-        let mut request = pm_render::RenderRequest::sized(
+        let mut request = gs_render::RenderRequest::sized(
             whole.unwrap_or_else(|| self.render_size()),
             Precision::Float16,
         );
         if let Some(crop) = self.output.crop.filter(|_| whole.is_none()) {
-            let comp = pm_eval::Comp::resolve(&scene.doc, &scene.comp)
+            let comp = gs_eval::Comp::resolve(&scene.doc, &scene.comp)
                 .map_err(|_| RenderError::Composition(scene.comp.clone()))?;
             let side = |key: &str| {
-                let v = pm_eval::node::to_number(comp.member(key));
+                let v = gs_eval::node::to_number(comp.member(key));
                 if v.is_finite() && v > 0. { v } else { 1. }
             };
             request.scale = Some((
@@ -301,7 +301,7 @@ impl FrameSpec {
         // delivery draws, and the one a rendered frame on disk holds: the
         // export's count (16, or the composition's own), so a paused
         // picture is the same drawn or read from disk.
-        request.motion_blur = pm_render::motion::MotionBlur::Kind(if playing && !self.exact {
+        request.motion_blur = gs_render::motion::MotionBlur::Kind(if playing && !self.exact {
             MotionBlurKind::PreviewPlaying
         } else if self.moment == Moment::Scrub && !self.exact {
             MotionBlurKind::PreviewPaused
@@ -312,9 +312,9 @@ impl FrameSpec {
         request.read_ahead = self.read_ahead();
         // A capture and a settled paused frame are the final picture:
         // final output, as an export (effects at the composition's density
-        // and over the whole frame, `pm_render::plan`).
+        // and over the whole frame, `gs_render::plan`).
         if self.final_picture(scene) {
-            request.output_kind = pm_render::OutputKind::Final;
+            request.output_kind = gs_render::OutputKind::Final;
         }
         // 3D stays at the viewer's own tier (Fast or Quality Preview; a
         // capture asks for Final itself): a paused frame is not a delivery.
@@ -344,27 +344,27 @@ impl FrameSpec {
         self.moment == Moment::Playing && !self.exact
     }
 
-    pub(crate) fn sampling(&self) -> pm_render::sampling::Sampling {
+    pub(crate) fn sampling(&self) -> gs_render::sampling::Sampling {
         if !self.exact && self.moment == Moment::Scrub && self.scale < 1. {
-            pm_render::sampling::Sampling::Playback
+            gs_render::sampling::Sampling::Playback
         } else {
-            pm_render::sampling::Sampling::Final
+            gs_render::sampling::Sampling::Final
         }
     }
 }
 /// The composition's size in whole pixels.
 fn composition_size(scene: &Scene) -> Option<Size> {
-    let comp = pm_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
+    let comp = gs_eval::Comp::resolve(&scene.doc, &scene.comp).ok()?;
     let side = |key: &str| {
-        let v = pm_eval::node::to_number(comp.member(key)).round();
+        let v = gs_eval::node::to_number(comp.member(key)).round();
         (v.is_finite() && v >= 1. && v <= f64::from(u32::MAX)).then_some(v as u32)
     };
     Some(Size::new(side("w")?, side("h")?))
 }
 /// Bounded conservative check: a title with time-dependent channels,
 /// animators, effects or masks keeps the regular playback policy.
-fn static_title(node: &pm_model::Node, depth: usize, remaining: &mut usize) -> bool {
-    use pm_model::NodeKind;
+fn static_title(node: &gs_model::Node, depth: usize, remaining: &mut usize) -> bool {
+    use gs_model::NodeKind;
     if depth > 8 || *remaining == 0 {
         return false;
     }
@@ -375,10 +375,10 @@ fn static_title(node: &pm_model::Node, depth: usize, remaining: &mut usize) -> b
                 .iter()
                 .any(|k| key.as_bytes() == k.as_bytes())
             {
-                pm_eval::node::is_nullish(Some(value))
-                    || pm_eval::node::array(Some(value)).is_some_and(|a| a.is_empty())
+                gs_eval::node::is_nullish(Some(value))
+                    || gs_eval::node::array(Some(value)).is_some_and(|a| a.is_empty())
             } else if key.as_bytes() == b"expr" {
-                !pm_eval::node::truthy(Some(value))
+                !gs_eval::node::truthy(Some(value))
             } else {
                 static_title(value, depth + 1, remaining)
             }
@@ -512,7 +512,7 @@ impl DiskUpload {
 }
 /// A set of media files as the engine last looked at them.
 struct MediaSeen {
-    media: Arc<pm_export::render::MediaPaths>,
+    media: Arc<gs_export::render::MediaPaths>,
     /// Their versions as keys take them ([`crate::render_cache::Stamp`]):
     /// a frame is kept under them only when it read these very versions.
     stamps: Vec<crate::render_cache::Stamp>,
@@ -575,7 +575,7 @@ fn split_for_settling(cache: u64) -> (u64, u64) {
 /// The grant assumed until the arbiter's first answer.
 const DEFAULT_GRANT: u64 = 512 << 20;
 /// A frame key's digest of an output tone ([`crate::policy::CacheKey::tone`]).
-fn tone_id(tone: Option<pm_render::OutputTone>) -> u64 {
+fn tone_id(tone: Option<gs_render::OutputTone>) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     format!("{tone:?}").hash(&mut hash);
@@ -599,13 +599,13 @@ pub struct Engine {
     queue: metal::CommandQueue,
     pipeline: metal::RenderPipelineState,
     pool: Vec<Arc<ExportedSurface>>,
-    pub(crate) fonts: Option<pm_render::text::host::RenderFonts>,
+    pub(crate) fonts: Option<gs_render::text::host::RenderFonts>,
     font_generation: Option<u64>,
     cache: VecDeque<CachedFrame>,
     /// Draws paused viewers' settled pictures off this thread
     /// ([`Engine::settle`]); made with the first one.
     settler: Option<crate::settle::Settler>,
-    settle_fonts: Option<pm_render::text::host::RenderFonts>,
+    settle_fonts: Option<gs_render::text::host::RenderFonts>,
     /// A settled picture handed over and not shown yet: the frame of its
     /// key presents it.
     settled: Option<CachedFrame>,
@@ -632,7 +632,7 @@ pub struct Engine {
     #[cfg(feature = "kernel")]
     studio_source_view: crate::studio::ViewCamera,
     studio_presence: Option<((u64, u64, String), crate::frame_inputs::StudioActivity)>,
-    frame_interrupt: Option<pm_render::media::Interrupt>,
+    frame_interrupt: Option<gs_render::media::Interrupt>,
     studio_content: Option<(
         bool,
         u64,
@@ -684,17 +684,17 @@ pub struct Engine {
     pub(crate) shader_cache: Option<std::path::PathBuf>,
     /// Effects the document uses that no installed provider defines; the
     /// viewer draws their layers without them.
-    pub missing_effects: Vec<pm_render::effects::versions::MissingEffect>,
+    pub missing_effects: Vec<gs_render::effects::versions::MissingEffect>,
     pub(crate) compat: Option<Arc<crate::compat::CompatStores>>,
     /// The store of the document whose frame is rendering.
     compat_document: Option<Arc<crate::compat::CompatStore>>,
     /// The peaks of the content on screen as its media were observed, and
     /// the output tone of its frames.
     hdr: Option<(HdrOf, Option<crate::color::HdrView>)>,
-    output_tone: Option<pm_render::OutputTone>,
+    output_tone: Option<gs_render::OutputTone>,
     /// Where the viewer's analysis goes, while a Scopes panel is showing.
     pub scope_frames: Option<(
-        pm_render::scopes::ScopeConfig,
+        gs_render::scopes::ScopeConfig,
         async_channel::Sender<crate::scopes::ScopeResult>,
     )>,
     scopes: Option<crate::scopes::Tap>,
@@ -719,7 +719,7 @@ pub struct Engine {
     budgeted_video: bool,
     /// The settling renderer's part of the grant ([`split_for_settling`]).
     settle_budget: u64,
-    /// PM_SCRUB_EXTRA_MIB: the borrowed scrub allowance in force (bytes).
+    /// GS_SCRUB_EXTRA_MIB: the borrowed scrub allowance in force (bytes).
     budgeted_extra: u64,
 }
 /// What an HDR view is of: content, revision, composition, and the observed
@@ -968,13 +968,13 @@ impl Engine {
         self.gpu.wait_idle();
     }
 
-    /// PM_SCRUB_EXTRA_MIB: bytes borrowed while a drag or skim asked for
+    /// GS_SCRUB_EXTRA_MIB: bytes borrowed while a drag or skim asked for
     /// video in the last two seconds, scaled with installed memory as the
     /// base budget is (×1 at 16 GB), none under memory pressure. Only decoded
     /// (60 %) and converted (40 %) frames receive it; it is returned at once
     /// on playback or export and two seconds after the drag otherwise.
     fn scrub_extra(&self) -> u64 {
-        let mib = pm_media::decode::diag::knob("PM_SCRUB_EXTRA_MIB").unwrap_or(0);
+        let mib = gs_media::decode::diag::knob("GS_SCRUB_EXTRA_MIB").unwrap_or(0);
         if mib == 0
             || crate::memory::pressure() != crate::memory::Pressure::Normal
             || !self.renderer.scrubbed_within(Duration::from_secs(2))
@@ -1013,7 +1013,7 @@ impl Engine {
         let playback = self.visible_playback
             && pressure != crate::memory::Pressure::Critical
             && extra == 0
-            && std::env::var_os("PM_PLAYBACK_RETENTION").is_none_or(|v| v != "0");
+            && std::env::var_os("GS_PLAYBACK_RETENTION").is_none_or(|v| v != "0");
         let reads_video = playback && self.renderer.reads_video();
         // A completed submission can return a surface for a turn before the
         // next needs it. Give that capacity back to the caches only after
@@ -1054,7 +1054,7 @@ impl Engine {
             // A traced viewer logs why its caches are trimmed (diagnostics).
             if crate::trace::enabled() {
                 eprintln!(
-                    "PM_MEMORY_TRIM at={:.6} request={} surfaces={} previous_surfaces={} share={} pool_bytes={} vector_bytes={}",
+                    "GS_MEMORY_TRIM at={:.6} request={} surfaces={} previous_surfaces={} share={} pool_bytes={} vector_bytes={}",
                     crate::trace::now(),
                     request != u64::MAX,
                     surfaces,
@@ -1070,8 +1070,8 @@ impl Engine {
             }
             // In-flight surfaces are pinned. Divide only the remainder,
             // so every independently reusable cache shares the same allowance.
-            let knob = pm_media::decode::diag::knob;
-            let cache = if knob("PM_ABL_SURFACES") == Some(0) {
+            let knob = gs_media::decode::diag::knob;
+            let cache = if knob("GS_ABL_SURFACES") == Some(0) {
                 share
             } else {
                 share.saturating_sub(surfaces)
@@ -1088,10 +1088,10 @@ impl Engine {
             if let Some(settler) = &self.settler {
                 settler.budget(settling);
             }
-            // PM_FIX_SHARES: the remainder after output frames favours
+            // GS_FIX_SHARES: the remainder after output frames favours
             // decoded frames (35 %) over stills (10 %); the parts still sum
             // to the grant.
-            let shares = knob("PM_FIX_SHARES") == Some(1);
+            let shares = knob("GS_FIX_SHARES") == Some(1);
             let (frame_part, image_part, decoder_part, vector_part, pool_part, text_part) =
                 if playback {
                     playback_cache_parts(reads_video)
@@ -1102,7 +1102,7 @@ impl Engine {
                 };
             let images = cache * image_part / 100;
             let frames =
-                knob("PM_ABL_FRAME_CACHE_MIB").map_or(cache * frame_part / 100, |m| m << 20);
+                knob("GS_ABL_FRAME_CACHE_MIB").map_or(cache * frame_part / 100, |m| m << 20);
             let shader_limit = if playback {
                 (cache * 3 / 100).min(32 << 20)
             } else {
@@ -1111,13 +1111,13 @@ impl Engine {
             let targets = cache * pool_part / 100;
             self.renderer.set_image_cache_budget(images);
             self.renderer
-                .apply_media_lease(pm_media::decode::service::MediaLease {
+                .apply_media_lease(gs_media::decode::service::MediaLease {
                     frame_cache: (frames + extra * 6 / 10) as usize,
-                    decoders: knob("PM_ABL_DECODERS_MIB")
+                    decoders: knob("GS_ABL_DECODERS_MIB")
                         .map_or((cache * decoder_part / 100) as usize, |m| (m << 20) as usize),
                 });
             self.renderer.set_converted_frame_budget(
-                knob("PM_ABL_CONVERTED_MIB")
+                knob("GS_ABL_CONVERTED_MIB")
                     .map_or(cache * if playback { 2 } else { 10 } / 100, |m| m << 20)
                     + extra * 4 / 10,
             );
@@ -1132,9 +1132,9 @@ impl Engine {
                 self.renderer.set_playback_retention(0, 0);
             }
             let text_budget = if playback {
-                (cache * text_part / 100).max(pm_render::text::gpu::CACHE_BYTES)
+                (cache * text_part / 100).max(gs_render::text::gpu::CACHE_BYTES)
             } else {
-                pm_render::text::gpu::CACHE_BYTES
+                gs_render::text::gpu::CACHE_BYTES
             };
             self.renderer.set_text_cache_budget(text_budget);
             let vectors = cache * vector_part / 100;
@@ -1168,7 +1168,7 @@ impl Engine {
         }
         let u = self.memory_usage();
         self.memory_client
-            .report(pm_protocol::lease::LeaseCategories {
+            .report(gs_protocol::lease::LeaseCategories {
                 frame_cache: crate::memory::bytes(u.decoded_frame_bytes + u.disk_read_ahead_bytes),
                 render_cache: crate::memory::bytes(
                     u.pyramid_bytes
@@ -1188,7 +1188,7 @@ impl Engine {
     /// A fresh engine on a new device after `lost` reported a loss. Fonts
     /// carry over; every surface, cache and program is made again.
     pub fn rebuild(&self) -> Result<Self> {
-        let gpu = Gpu::new("pm-engine-service").map_err(|e| anyhow!("{e}"))?;
+        let gpu = Gpu::new("gs-engine-service").map_err(|e| anyhow!("{e}"))?;
         let mut next = Self::without_definitions(gpu, self.shader_cache.clone())?;
         next.set_waker(self.waker.lock().unwrap().clone());
         next.resources = self.resources.clone();
@@ -1249,7 +1249,7 @@ impl Engine {
     /// Installs the full built-in catalog for eager engine construction.
     pub fn load_builtin_definitions(&mut self) -> Result<()> {
         self.renderer
-            .set_definitions(&pm_render::all_builtin_definitions())?;
+            .set_definitions(&gs_render::all_builtin_definitions())?;
         Ok(())
     }
     /// An engine whose first scene supplies its pinned definitions.
@@ -1284,8 +1284,8 @@ impl Engine {
             .new_library_with_source(
                 &format!(
                     "#define SDR_MIN {:?}\n#define SDR_MAX {:?}\n{}",
-                    pm_color::delivery::SDR_MIN,
-                    pm_color::delivery::SDR_MAX,
+                    gs_color::delivery::SDR_MIN,
+                    gs_color::delivery::SDR_MAX,
                     include_str!("viewer.metal")
                 ),
                 &metal::CompileOptions::new(),
@@ -1338,14 +1338,14 @@ impl Engine {
             )
         });
         let mut renderer = Renderer::new(gpu.device.clone(), gpu.queue.clone());
-        renderer.apply_media_lease(pm_media::decode::service::MediaLease {
+        renderer.apply_media_lease(gs_media::decode::service::MediaLease {
             frame_cache: 24 << 20,
             decoders: 32 << 20,
         });
         renderer.set_draw_reuse(true);
-        // A/B diagnostics: `PM_VECTOR_BATCHING=0` resolves every vector scene
+        // A/B diagnostics: `GS_VECTOR_BATCHING=0` resolves every vector scene
         // on its own (`Renderer::set_vector_batching`).
-        if std::env::var_os("PM_VECTOR_BATCHING").is_some_and(|v| v == "0") {
+        if std::env::var_os("GS_VECTOR_BATCHING").is_some_and(|v| v == "0") {
             renderer.set_vector_batching(false);
         }
         renderer.set_program_cache_dir(shader_cache.clone());
@@ -1448,7 +1448,7 @@ impl Engine {
             self.renderer.set_compat_rasters(
                 store
                     .clone()
-                    .map(|s| s as Arc<dyn pm_render::compat::CompatRasters>),
+                    .map(|s| s as Arc<dyn gs_render::compat::CompatRasters>),
             );
             self.compat_document = store;
         }
@@ -1456,7 +1456,7 @@ impl Engine {
     pub(crate) fn compat(&self) -> Option<&Arc<crate::compat::CompatStore>> {
         self.compat_document.as_ref()
     }
-    pub fn set_fonts(&mut self, fonts: pm_render::text::host::RenderFonts) {
+    pub fn set_fonts(&mut self, fonts: gs_render::text::host::RenderFonts) {
         // The settling renderer's fonts: the same broker with a health of
         // its own, and a renderer made again to install them.
         self.settle_fonts = Some(fonts.sibling());
@@ -1610,7 +1610,7 @@ impl Engine {
         } else {
             // With the media, the font files read: one rewritten in place
             // counts as a change of the installed fonts.
-            pm_text::system_fonts::refresh();
+            gs_text::system_fonts::refresh();
             let seen = MediaSeen {
                 media: scene.media.clone(),
                 stamps: match &self.disk {
@@ -1640,7 +1640,7 @@ impl Engine {
             .position(|seen| Arc::ptr_eq(&seen.media, &scene.media) || seen.media == scene.media)
     }
     /// Whether a frame of `scene` just rendered read its media as they
-    /// were last looked at (`reads`: `pm_render::media::take_reads`): only
+    /// were last looked at (`reads`: `gs_render::media::take_reads`): only
     /// then is it kept under the key taken from that look. A file saved
     /// again within the two seconds between looks is drawn (the frame is
     /// shown) but not kept as a frame of the file as it was, and the media
@@ -1650,7 +1650,7 @@ impl Engine {
         scene: &Scene,
         reads: &[(
             std::path::PathBuf,
-            Option<pm_text::file_version::FileVersion>,
+            Option<gs_text::file_version::FileVersion>,
         )],
     ) -> bool {
         let Some(at) = self.media_seen_at(scene) else {
@@ -1674,7 +1674,7 @@ impl Engine {
     /// round-trips on every draw/effect transition.
     pub(crate) fn set_playback_interrupt(
         &mut self,
-        interrupt: Option<pm_render::media::Interrupt>,
+        interrupt: Option<gs_render::media::Interrupt>,
     ) {
         self.renderer.set_interrupt(interrupt.clone());
         self.frame_interrupt = interrupt;
@@ -1686,21 +1686,21 @@ impl Engine {
     pub(crate) fn set_frame_interrupt(
         &mut self,
         scene: &Scene,
-        interrupt: Option<pm_render::media::Interrupt>,
+        interrupt: Option<gs_render::media::Interrupt>,
     ) {
         self.renderer.set_interrupt(interrupt.clone());
         self.frame_interrupt = interrupt.clone();
         if let Some((generation, armed)) = interrupt
             && large_scene(scene)
         {
-            let gate: pm_render::slices::Gate = Arc::new(move |_| {
+            let gate: gs_render::slices::Gate = Arc::new(move |_| {
                 generation.load(std::sync::atomic::Ordering::Acquire) != armed
             });
             if let Some(slices) = self.renderer.slices_mut() {
                 slices.set_gate(gate);
             } else {
                 let budget = Duration::from_secs_f64(crate::policy::SETTLE_SLICE_SECONDS);
-                self.renderer.set_slices(Some(pm_render::slices::Slices::new(budget, gate)));
+                self.renderer.set_slices(Some(gs_render::slices::Slices::new(budget, gate)));
             }
         } else if self.frame_interrupt.is_some() {
             self.renderer.set_slices(None);
@@ -1799,9 +1799,9 @@ impl Engine {
         self.renderer
             .set_preview_media(spec.preview_stills(scene), spec.preview_video());
         let prepare = if spec.moment == Moment::Playing && large_scene(scene) {
-            pm_render::Renderer::prepare_media_ahead
+            gs_render::Renderer::prepare_media_ahead
         } else {
-            pm_render::Renderer::prepare_media
+            gs_render::Renderer::prepare_media
         };
         prepare(
             &mut self.renderer,
@@ -1815,7 +1815,7 @@ impl Engine {
         .unwrap_or_default()
     }
     /// The definitions this engine draws with (the render cache's fingerprint).
-    pub(crate) fn definitions(&self) -> &[pm_protocol::definitions::DefinitionSnapshot] {
+    pub(crate) fn definitions(&self) -> &[gs_protocol::definitions::DefinitionSnapshot] {
         &self.resources.definitions
     }
     /// Extensions are still loading (`ResourceSnapshot::pending`).
@@ -1842,9 +1842,9 @@ impl Engine {
     pub(crate) fn camera_motion(&mut self, moving: bool) {
         self.camera_motion = moving;
     }
-    fn frame_sampling(&self, _scene: &Scene, spec: &FrameSpec) -> pm_render::sampling::Sampling {
+    fn frame_sampling(&self, _scene: &Scene, spec: &FrameSpec) -> gs_render::sampling::Sampling {
         if !spec.exact && (self.camera_motion || spec.moment == Moment::Scrub) {
-            pm_render::sampling::Sampling::Playback
+            gs_render::sampling::Sampling::Playback
         } else {
             spec.sampling()
         }
@@ -1873,7 +1873,7 @@ impl Engine {
         scene: &Scene,
         request: &crate::studio::SceneRequest,
         point: [f32; 2],
-    ) -> Result<Option<pm_render::scene3d::provider::SurfaceHit>> {
+    ) -> Result<Option<gs_render::scene3d::provider::SurfaceHit>> {
         self.sync_studio(
             scene,
             Ticks::new(request.ticks).map_err(|e| anyhow::anyhow!("{e:?}"))?,
@@ -1899,7 +1899,7 @@ impl Engine {
                 .request(&scene.doc, &scene.comp, fonts, edition);
         }
         let studio = self.draws_studio(scene, time)
-            && !pm_eval::node::is_str(pm_eval::node::member(scene.doc.root(), "render3d"), "electron");
+            && !gs_eval::node::is_str(gs_eval::node::member(scene.doc.root(), "render3d"), "electron");
         let key = (
             studio,
             // A flat scene does not keep a Studio source holding its document.
@@ -2082,7 +2082,7 @@ impl Engine {
     pub fn flush_scopes(
         &mut self,
         tap: Option<&(
-            pm_render::scopes::ScopeConfig,
+            gs_render::scopes::ScopeConfig,
             async_channel::Sender<crate::scopes::ScopeResult>,
         )>,
     ) -> Option<Duration> {
@@ -2094,13 +2094,13 @@ impl Engine {
         self.export_toned(scene, time, size, None)
     }
     /// [`Self::export`] with a delivery's output tone, as an export job's
-    /// request carries it (`pm_export::render::frame_request`).
+    /// request carries it (`gs_export::render::frame_request`).
     pub fn export_toned(
         &mut self,
         scene: &Scene,
         time: Ticks,
         size: Size,
-        output_tone: Option<pm_render::OutputTone>,
+        output_tone: Option<gs_render::OutputTone>,
     ) -> Result<Vec<f32>> {
         self.renderer.clear_scrub_mark();
         self.renderer.set_preview_media(false, false);
@@ -2108,19 +2108,19 @@ impl Engine {
         self.idle_released = false;
         self.sync_studio(scene, time)?;
         self.sync_fonts();
-        let mut request = pm_render::RenderRequest::sized(size, Precision::Float16);
+        let mut request = gs_render::RenderRequest::sized(size, Precision::Float16);
         request.export = true;
-        request.output_kind = pm_render::OutputKind::Final;
+        request.output_kind = gs_render::OutputKind::Final;
         request.output_tone = output_tone;
         self.renderer.set_draw_reuse(false);
-        let f = pm_export::render::render_frame(
+        let f = gs_export::render::render_frame(
             &mut self.renderer,
             &scene.doc,
             &scene.comp,
             time,
             &request,
             scene.media.as_ref(),
-            &pm_export::render::Unrestricted,
+            &gs_export::render::Unrestricted,
             1,
             &AtomicBool::new(false),
         );
@@ -2434,19 +2434,19 @@ impl Engine {
                 self.check_frame_interrupt()?;
                 let target = Target::wrap(surface.texture.clone());
                 let mut request = if let Some(cs) = zoom_whole_size {
-                    let mut req = pm_render::RenderRequest::sized(cs, Precision::Float16);
+                    let mut req = gs_render::RenderRequest::sized(cs, Precision::Float16);
                     req.motion_blur =
-                        pm_render::motion::MotionBlur::Kind(pm_protocol::frame::MotionBlurKind::Export);
-                    req.sampling = pm_render::sampling::Sampling::Final;
+                        gs_render::motion::MotionBlur::Kind(gs_protocol::frame::MotionBlurKind::Export);
+                    req.sampling = gs_render::sampling::Sampling::Final;
                     req.read_ahead = false;
-                    req.output_kind = pm_render::OutputKind::Final;
+                    req.output_kind = gs_render::OutputKind::Final;
                     req.viewer = true;
                     req
                 } else {
                     spec.request(scene)?
                 };
                 if !spec.exact && (self.camera_motion || spec.moment == Moment::Scrub) {
-                    request.output_kind = pm_render::OutputKind::Preview;
+                    request.output_kind = gs_render::OutputKind::Preview;
                 }
                 request.sampling = self.frame_sampling(scene, &spec);
                 request.output_tone = self.output_tone;
@@ -2454,8 +2454,8 @@ impl Engine {
                 request.point_edit_layer = (!spec.exact).then(|| self.point_edit_layer.clone()).flatten();
                 // An exact read never takes a stand-in, whatever the moment,
                 // and draws from original media without reused draws.
-                // PM_ABL_PREVIEW=0 turns preview-size media off (measurement only).
-                let preview = pm_media::decode::diag::knob("PM_ABL_PREVIEW") != Some(0);
+                // GS_ABL_PREVIEW=0 turns preview-size media off (measurement only).
+                let preview = gs_media::decode::diag::knob("GS_ABL_PREVIEW") != Some(0);
                 self.renderer.set_preview_media(
                     preview && zoom_whole_size.is_none() && spec.preview_stills(scene),
                     preview && spec.preview_video(),
@@ -2483,9 +2483,9 @@ impl Engine {
                 trace.lock().unwrap().render_start = now();
                 let cpu_start = crate::trace::thread_cpu_ms();
                 let count_work = trace.lock().unwrap().count_work;
-                let work = count_work.then(pm_perf::snapshot);
-                pm_render::media::note_reads();
-                pm_perf::stall::stall(pm_perf::stall::Stage::Render);
+                let work = count_work.then(gs_perf::snapshot);
+                gs_render::media::note_reads();
+                gs_perf::stall::stall(gs_perf::stall::Stage::Render);
                 let rendered = self.renderer.render_into(
                     &scene.doc,
                     &scene.comp,
@@ -2495,13 +2495,13 @@ impl Engine {
                     &target,
                     None,
                 );
-                let reads = pm_render::media::take_reads();
+                let reads = gs_render::media::take_reads();
                 {
                     let mut t = trace.lock().unwrap();
                     t.render_submitted = now();
                     t.render_cpu_ms = crate::trace::thread_cpu_ms() - cpu_start;
                     if let Some(work) = work {
-                        t.work = pm_perf::snapshot().since(&work);
+                        t.work = gs_perf::snapshot().since(&work);
                         if let Ok(rendered) = &rendered {
                             t.source_stand_ins = rendered.stand_ins.clone();
                         }
@@ -2511,7 +2511,7 @@ impl Engine {
                 let effect_program_us = self.renderer.take_effect_program_build_us();
                 if count_work && effect_program_us > 0 {
                     eprintln!(
-                        "PM_EFFECT_BUILD ticks={} us={effect_program_us}",
+                        "GS_EFFECT_BUILD ticks={} us={effect_program_us}",
                         time.get(),
                     );
                 }
@@ -2588,14 +2588,14 @@ impl Engine {
             // An Output reading takes the project's output tone, as delivery
             // does: SDR white on the standard range, the mastering peak on PQ.
             let mut config = *config;
-            if config.stage == pm_render::scopes::ScopeStage::Output && config.tone.is_none() {
+            if config.stage == gs_render::scopes::ScopeStage::Output && config.tone.is_none() {
                 config.tone =
                     crate::color::HdrView::of(&scene.doc, scene.comp.as_str(), &scene.media)
                         .and_then(|view| {
-                            pm_render::OutputTone::for_target(
+                            gs_render::OutputTone::for_target(
                                 view.source_peak,
                                 view.mastering_peak,
-                                config.signal == pm_render::scopes::ScopeSignal::Pq,
+                                config.signal == gs_render::scopes::ScopeSignal::Pq,
                             )
                         });
             }
@@ -2814,12 +2814,12 @@ impl Engine {
     }
     fn cache_surface_for(&mut self, size: Size, playing: bool) -> Result<Arc<ExportedSurface>> {
         let bytes = u64::from(size.width) * u64::from(size.height) * 8;
-        // PM_FIX_OUT_HALF: the output frame cache keeps within half the
+        // GS_FIX_OUT_HALF: the output frame cache keeps within half the
         // engine's grant, leaving the rest to decode and conversion.
-        let limit = if pm_media::decode::diag::knob("PM_FIX_OUT_HALF") == Some(1)
-            || pm_media::decode::diag::video2()
-            || pm_media::decode::diag::knob("PM_SCRUB_EXTRA_MIB").is_some_and(|m| m > 0)
-            || pm_media::decode::diag::knob("PM_FIX_SHARES") == Some(1)
+        let limit = if gs_media::decode::diag::knob("GS_FIX_OUT_HALF") == Some(1)
+            || gs_media::decode::diag::video2()
+            || gs_media::decode::diag::knob("GS_SCRUB_EXTRA_MIB").is_some_and(|m| m > 0)
+            || gs_media::decode::diag::knob("GS_FIX_SHARES") == Some(1)
         {
             FRAME_CACHE_BYTES.min(self.memory_client.grant() / 2)
         } else {
@@ -2979,7 +2979,7 @@ impl Engine {
         &mut self,
         scene: &Scene,
         spec: FrameSpec,
-        gate: pm_render::slices::Gate,
+        gate: gs_render::slices::Gate,
     ) -> Result<Asked> {
         self.sync_fonts();
         self.sync_hdr(scene);
@@ -3130,7 +3130,7 @@ impl Engine {
         spec: FrameSpec,
         stop: impl Fn() -> bool + Send + Sync + 'static,
     ) -> Result<bool> {
-        let gate: pm_render::slices::Gate = Arc::new(move |_| stop());
+        let gate: gs_render::slices::Gate = Arc::new(move |_| stop());
         loop {
             let ours = match self.settle(scene, spec, gate.clone())? {
                 Asked::Ready => return Ok(true),
@@ -3180,12 +3180,12 @@ impl Engine {
 /// Viewer requests tagged with their document edition for test isolation.
 #[cfg(test)]
 pub(crate) static SAMPLED: std::sync::Mutex<
-    Vec<(u64, bool, Moment, f64, pm_render::sampling::Sampling)>,
+    Vec<(u64, bool, Moment, f64, gs_render::sampling::Sampling)>,
 > = std::sync::Mutex::new(Vec::new());
 /// Every viewer request's (exact, moment, media files), for tests.
 #[cfg(test)]
 pub(crate) static MEDIA_SAMPLED: std::sync::Mutex<
-    Vec<(bool, Moment, Arc<pm_export::render::MediaPaths>)>,
+    Vec<(bool, Moment, Arc<gs_export::render::MediaPaths>)>,
 > = std::sync::Mutex::new(Vec::new());
 /// Delays every completion handler (tests: Metal's completion queue running
 /// late under load).
@@ -3386,7 +3386,7 @@ fn gpu_time(b: &metal::CommandBufferRef, start: bool) -> f64 {
 #[cfg(test)]
 mod sampling_tests {
     use super::*;
-    use pm_render::sampling::Sampling;
+    use gs_render::sampling::Sampling;
 
     #[test]
     fn only_reduced_drag_frames_take_the_playback_resampler() {
@@ -3431,9 +3431,9 @@ mod lifetime_tests {
     #[test]
     fn the_font_generation_follows_the_broker_before_a_frame() {
         let mut engine = Engine::new(Gpu::new("font-generation-test").unwrap()).unwrap();
-        let broker = pm_text::host::FontBroker::new();
+        let broker = gs_text::host::FontBroker::new();
         broker.set_generation(1);
-        engine.set_fonts(pm_render::text::host::RenderFonts::new(broker.clone()));
+        engine.set_fonts(gs_render::text::host::RenderFonts::new(broker.clone()));
         assert_eq!(engine.font_generation(), Some(1));
         broker.set_generation(2);
         assert_eq!(engine.font_generation(), Some(2));
@@ -3443,12 +3443,12 @@ mod lifetime_tests {
     #[test]
     fn a_settled_picture_that_met_a_font_failure_is_not_kept() {
         let mut engine = Engine::new(Gpu::new("refine-fonts-test").unwrap()).unwrap();
-        let broker = pm_text::host::FontBroker::new();
-        engine.set_fonts(pm_render::text::host::RenderFonts::new(broker));
+        let broker = gs_text::host::FontBroker::new();
+        engine.set_fonts(gs_render::text::host::RenderFonts::new(broker));
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 1,
             )),
@@ -3486,20 +3486,20 @@ mod lifetime_tests {
     fn a_heavy_frame_can_give_way_after_planning() {
         use std::sync::{Mutex, atomic::{AtomicU64, Ordering}};
 
-        let mut project = pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
+        let mut project = gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
         let layers = project.as_object_mut().unwrap().get_mut("layers").unwrap();
         let layers = layers.as_array_mut().unwrap();
         let template = layers[0].clone();
         *layers = (0..256).map(|i| {
             let mut layer = template.clone();
             layer.as_object_mut().unwrap().insert(
-                "id", pm_model::Value::String(format!("layer-{i}").into()),
+                "id", gs_model::Value::String(format!("layer-{i}").into()),
             );
             layer
         }).collect();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(project)), 1,
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(project)), 1,
             )),
             comp: "Pshapes-primitives-root".into(),
             media: Default::default(),
@@ -3547,9 +3547,9 @@ mod lifetime_tests {
     fn drag_frames_keep_the_documents_registered_effects() {
         let mut engine = Engine::new(Gpu::new("drag-effects-test").unwrap()).unwrap();
         let at = |revision: u64| Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 revision,
             )),
@@ -3576,9 +3576,9 @@ mod lifetime_tests {
     fn the_settling_renderer_is_held_to_its_part_of_the_grant() {
         let mut engine = Engine::new(Gpu::new("settle-grant-test").unwrap()).unwrap();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 1,
             )),
@@ -3645,9 +3645,9 @@ mod lifetime_tests {
     fn a_panic_while_settling_fails_that_picture_and_settling_goes_on() {
         let mut engine = Engine::new(Gpu::new("settle-panic-test").unwrap()).unwrap();
         let scene = |content| Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 1,
             )),
@@ -3692,9 +3692,9 @@ mod lifetime_tests {
     #[test]
     fn delayed_metal_completion_retains_the_actual_source_texture() {
         let mut engine = Engine::new(Gpu::new("completion-lease-test").unwrap()).unwrap();
-        let doc = pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(
-                pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+        let doc = gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(
+                gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
             )),
             1,
         );
@@ -3764,9 +3764,9 @@ mod lifetime_tests {
     #[test]
     fn a_settled_picture_is_the_whole_frame_and_gives_way() {
         let mut engine = Engine::new(Gpu::new("settle-slices-test").unwrap()).unwrap();
-        let doc = pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(
-                pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+        let doc = gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(
+                gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
             )),
             1,
         );
@@ -3789,7 +3789,7 @@ mod lifetime_tests {
             ..FrameSpec::exact(Ticks::from_whole_seconds(1), output)
         };
         let read = |engine: &Engine, surface: &ExportedSurface| {
-            pm_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture)
+            gs_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture)
                 .unwrap()
         };
         // Whole, as a capture draws it on this thread.
@@ -3893,9 +3893,9 @@ mod lifetime_tests {
     fn govern_returns_the_usage_it_reports() {
         let mut engine = Engine::new(Gpu::new("govern-usage-test").unwrap()).unwrap();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 1,
             )),
@@ -3962,9 +3962,9 @@ mod lifetime_tests {
     #[test]
     fn an_exact_frame_at_a_scale_is_drawn_each_time_beside_the_cached_viewer_frame() {
         let mut engine = Engine::new(Gpu::new("exact-scale-cache-test").unwrap()).unwrap();
-        let doc = pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(
-                pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+        let doc = gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(
+                gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
             )),
             1,
         );
@@ -4050,7 +4050,7 @@ mod lifetime_tests {
         // the displayed frame pinned until its replacement is handed over.
         let surface = engine.showing[0].1.surface.clone();
         let pixels =
-            pm_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture)
+            gs_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture)
                 .unwrap();
         engine.release_idle_memory();
         assert_eq!(
@@ -4065,7 +4065,7 @@ mod lifetime_tests {
         );
         assert_eq!(
             pixels,
-            pm_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture,)
+            gs_gpu::readback::read_f32(&engine.gpu.device, &engine.gpu.queue, &surface.texture,)
                 .unwrap()
         );
         engine
@@ -4087,9 +4087,9 @@ mod lifetime_tests {
         );
         assert!(draw(&mut engine, viewer), "critical pressure forced a reload");
         let edited = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
                 )),
                 2,
             )),
@@ -4163,9 +4163,9 @@ mod lifetime_tests {
     #[test]
     fn only_a_traced_frame_counts_its_work() {
         let mut engine = Engine::new(Gpu::new("work-count-test").unwrap()).unwrap();
-        let doc = pm_model::Document::new(
-            Some(pm_model::canonical::canonical_project(
-                pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
+        let doc = gs_model::Document::new(
+            Some(gs_model::canonical::canonical_project(
+                gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap(),
             )),
             1,
         );
@@ -4218,12 +4218,12 @@ mod lifetime_tests {
             }
             trace.lock().unwrap().work
         };
-        assert_eq!(draw(0, false), pm_perf::Counters::default());
-        assert!(draw(1, true).get(pm_perf::Counter::LayersPlanned) > 0);
+        assert_eq!(draw(0, false), gs_perf::Counters::default());
+        assert!(draw(1, true).get(gs_perf::Counter::LayersPlanned) > 0);
     }
     #[test]
     fn a_contributed_effect_changes_rendered_pixels_through_its_snapshot() {
-        use pm_protocol::definitions::{
+        use gs_protocol::definitions::{
             DefinitionFlags, DefinitionKind, DefinitionOrigin, DefinitionSnapshot, ParamSpec,
             WrappedGlsl,
         };
@@ -4261,11 +4261,11 @@ mod lifetime_tests {
         let size = Size::new(160, 90);
         // Contributions reach the engine as the viewer's pinned resource snapshot.
         let draw = |gpu: &str, value: &serde_json::Value, definitions: Vec<DefinitionSnapshot>| {
-            let parsed = pm_model::json::parse(&value.to_string()).unwrap();
+            let parsed = gs_model::json::parse(&value.to_string()).unwrap();
             let comp = parsed.get("compId").unwrap().as_str().unwrap().to_owned();
             let scene = Scene {
-                doc: Arc::new(pm_model::Document::new(
-                    Some(pm_model::canonical::canonical_project(parsed)),
+                doc: Arc::new(gs_model::Document::new(
+                    Some(gs_model::canonical::canonical_project(parsed)),
                     1,
                 )),
                 comp,
@@ -4319,13 +4319,13 @@ mod lifetime_tests {
     #[test]
     fn encoded_hdr_outputs_match_independent_f64_reference() {
         use crate::color::{self, Mastering};
-        use pm_color::tonemap::{hlg_oetf, pq_eotf, pq_inverse_eotf};
+        use gs_color::tonemap::{hlg_oetf, pq_eotf, pq_inverse_eotf};
         let mut engine = Engine::new(Gpu::new("mastering-reference").unwrap()).unwrap();
-        let value = pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
+        let value = gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
         let comp = value.get("compId").unwrap().as_str().unwrap().to_owned();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(value)),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(value)),
                 1,
             )),
             comp,
@@ -4392,7 +4392,7 @@ mod lifetime_tests {
                 .map(|v| v * 203.);
                 if u[2] < u[1] {
                     c = c
-                        .map(|n| pq_eotf(pm_color::tonemap::eetf(pq_inverse_eotf(n), u[1] as f64)));
+                        .map(|n| pq_eotf(gs_color::tonemap::eetf(pq_inverse_eotf(n), u[1] as f64)));
                 }
                 let expected = if u[0] == 1. {
                     c.map(pq_inverse_eotf)
@@ -4433,10 +4433,10 @@ mod playback_pool_tests {
             Engine::without_definitions(Gpu::new("scrub-past-paused").unwrap(), None).unwrap();
         let large = Size::new(1920, 1080);
         let small = Size::new(480, 270);
-        let project = pm_model::json::parse(r##"{"id":"P","compId":"C","w":1920,"h":1080,"fps":30,"dur":2,"layers":[],"comps":{},"assets":{}}"##).unwrap();
+        let project = gs_model::json::parse(r##"{"id":"P","compId":"C","w":1920,"h":1080,"fps":30,"dur":2,"layers":[],"comps":{},"assets":{}}"##).unwrap();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(project)),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(project)),
                 1,
             )),
             comp: "C".into(),
@@ -4561,10 +4561,10 @@ mod playback_pool_tests {
         let bytes = u64::from(size.width) * u64::from(size.height) * 8;
         let capacity =
             (FRAME_CACHE_BYTES.min(engine.memory_client.grant() / 2) / bytes).clamp(1, 8) as usize;
-        let project = pm_model::json::parse(r##"{"id":"P","compId":"C","w":1920,"h":1080,"fps":30,"dur":2,"layers":[],"comps":{},"assets":{}}"##).unwrap();
+        let project = gs_model::json::parse(r##"{"id":"P","compId":"C","w":1920,"h":1080,"fps":30,"dur":2,"layers":[],"comps":{},"assets":{}}"##).unwrap();
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(project)),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(project)),
                 1,
             )),
             comp: "C".into(),
@@ -4616,7 +4616,7 @@ mod paused_media_tests {
     /// A 64 × 64 composition showing 480 px of 3-px stripes at 6.25 %.
     fn stripes() -> Scene {
         let clip = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
-            "../../../../engine/crates/pm-render/tests/fixtures/video/stripes-709-limited.mp4",
+            "../../../../engine/crates/gs-render/tests/fixtures/video/stripes-709-limited.mp4",
         );
         let p = |k: &str, v: f64| format!(r#""{k}":{{"v":{v},"kf":[],"expr":null}}"#);
         let transform = [
@@ -4638,14 +4638,14 @@ mod paused_media_tests {
             "markers":[],"work":[0,1],"params":{{}}}}"##
         );
         Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
             comp: "C".into(),
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [("clip".to_string(), clip)].into(),
                 ..Default::default()
             }),
@@ -4753,9 +4753,9 @@ mod viewer_output_tests {
             "layers":[{layers}],"comps":{{}},"assets":{{}},"markers":[],"work":[0,1],"params":{{}}}}"##
         );
         Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
@@ -4765,7 +4765,7 @@ mod viewer_output_tests {
         }
     }
     /// HLG codes of BT.2020 light (1.0 = 203 cd/m²) shown at `peak`, as an
-    /// HLG delivery writes them (pm-export hdr.rs `output_ycbcra`, private).
+    /// HLG delivery writes them (gs-export hdr.rs `output_ycbcra`, private).
     fn hlg_codes(light: [f64; 3], peak: f64) -> [f64; 3] {
         let gamma = 1.2 + 0.42 * (peak / 1000.0).log10();
         let display = light.map(|v| (v * 203. / peak).max(0.0));
@@ -4775,7 +4775,7 @@ mod viewer_output_tests {
         } else {
             0.0
         };
-        display.map(|v| pm_export::hdr::hlg(v * factor))
+        display.map(|v| gs_export::hdr::hlg(v * factor))
     }
     fn halves(b: &metal::Buffer, len: usize) -> Vec<[f64; 3]> {
         let values = unsafe { std::slice::from_raw_parts(b.contents().cast::<u16>(), len * 4) };
@@ -4854,7 +4854,7 @@ mod viewer_output_tests {
     /// master) over a black-to-white gradient, drawn in the SDR view against the
     /// frame an SDR delivery renders (its output tone, then the SDR file's
     /// range), and in the EDR view against the frame a PQ delivery renders,
-    /// each tone chosen as pm-export chooses it.
+    /// each tone chosen as gs-export chooses it.
     #[test]
     fn an_hdr_projects_views_show_what_its_deliveries_render() {
         let mut engine = Engine::new(Gpu::new("hdr-delivery-view-test").unwrap()).unwrap();
@@ -4872,21 +4872,21 @@ mod viewer_output_tests {
                 ..output(w, h)
             },
         );
-        let content = pm_render::media::hdr_content(&scene.doc, &scene.comp, scene.media.as_ref());
+        let content = gs_render::media::hdr_content(&scene.doc, &scene.comp, scene.media.as_ref());
         let delivered = |engine: &mut Engine, hdr: bool| {
-            let tone = pm_render::OutputTone::for_target(content.peak_nits as f32, 300., hdr);
+            let tone = gs_render::OutputTone::for_target(content.peak_nits as f32, 300., hdr);
             let rgba = engine
                 .export_toned(&scene, Ticks::ZERO, Size::new(w, h), tone)
                 .unwrap();
             rgba.chunks_exact(4)
                 .map(|p| {
-                    [p[0], p[1], p[2]].map(|v| f64::from(pm_color::transfer::display_decode_f32(v)))
+                    [p[0], p[1], p[2]].map(|v| f64::from(gs_color::transfer::display_decode_f32(v)))
                 })
                 .collect::<Vec<_>>()
         };
-        let to_709 = pm_color::primaries::conversion(
-            pm_protocol::color::Primaries::DisplayP3,
-            pm_protocol::color::Primaries::Bt709,
+        let to_709 = gs_color::primaries::conversion(
+            gs_protocol::color::Primaries::DisplayP3,
+            gs_protocol::color::Primaries::Bt709,
         )
         .unwrap();
         let shown = |engine: &mut Engine, mastering| {
@@ -4912,7 +4912,7 @@ mod viewer_output_tests {
                 .as_ref()
                 .map_or_else(|| sub.pixels(), |b| halves(b, (w * h) as usize))
                 .into_iter()
-                .map(|p| pm_color::primaries::apply(&to_709, p))
+                .map(|p| gs_color::primaries::apply(&to_709, p))
                 .collect::<Vec<_>>()
         };
         let worst = |a: &[[f64; 3]], b: &[[f64; 3]]| {
@@ -4939,20 +4939,20 @@ mod viewer_output_tests {
         let lit = hdr_file[(h as usize / 2) * w as usize + 8];
         eprintln!("a pushed column in the PQ delivery's frame: {lit:?} (1.0 = 203 cd/m²)");
         // PQ and HLG: the view's signal against the codes each file writes
-        // from the same toned frame (pm-export hdr.rs: BT.2020, 203 cd/m²
+        // from the same toned frame (gs-export hdr.rs: BT.2020, 203 cd/m²
         // white, HLG displayed at the master with BT.2100's system gamma).
-        let to_2020 = pm_color::primaries::conversion(
-            pm_protocol::color::Primaries::Bt709,
-            pm_protocol::color::Primaries::Bt2020,
+        let to_2020 = gs_color::primaries::conversion(
+            gs_protocol::color::Primaries::Bt709,
+            gs_protocol::color::Primaries::Bt2020,
         )
         .unwrap();
         let pq_file: Vec<[f64; 3]> = hdr_file
             .iter()
-            .map(|p| pm_color::primaries::apply(&to_2020, *p).map(|v| pm_export::hdr::pq(v * 203.)))
+            .map(|p| gs_color::primaries::apply(&to_2020, *p).map(|v| gs_export::hdr::pq(v * 203.)))
             .collect();
         let hlg_file: Vec<[f64; 3]> = hdr_file
             .iter()
-            .map(|p| hlg_codes(pm_color::primaries::apply(&to_2020, *p), 300.))
+            .map(|p| hlg_codes(gs_color::primaries::apply(&to_2020, *p), 300.))
             .collect();
         let signal = |engine: &mut Engine, mastering| {
             engine.mastering = mastering;
@@ -5016,14 +5016,14 @@ mod viewer_output_tests {
                 "markers":[],"work":[0,1],"params":{{}}}}"##
             );
             Scene {
-                doc: Arc::new(pm_model::Document::new(
-                    Some(pm_model::canonical::canonical_project(
-                        pm_model::json::parse(&project).unwrap(),
+                doc: Arc::new(gs_model::Document::new(
+                    Some(gs_model::canonical::canonical_project(
+                        gs_model::json::parse(&project).unwrap(),
                     )),
                     1,
                 )),
                 comp: "C".into(),
-                media: Arc::new(pm_export::render::MediaPaths {
+                media: Arc::new(gs_export::render::MediaPaths {
                     paths: [("pic".to_string(), still.clone())].into(),
                     ..Default::default()
                 }),
@@ -5205,9 +5205,9 @@ mod viewer_output_tests {
             "comps":{{}},"assets":{{}},"markers":[],"work":[0,1],"params":{{}}}}"##
         );
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
@@ -5259,7 +5259,7 @@ mod viewer_output_tests {
         );
     }
     /// The SDR view shows a colour past white as every SDR file delivers it
-    /// (`pm_color::delivery`, channel by channel in Rec.709): two (0.8, 0.25,
+    /// (`gs_color::delivery`, channel by channel in Rec.709): two (0.8, 0.25,
     /// 0.1) solids added make (1.6, 0.5, 0.2), shown as (1, 0.5, 0.2).
     #[test]
     fn an_sdr_view_shows_out_of_range_colour_by_the_delivery_rule() {
@@ -5289,9 +5289,9 @@ mod viewer_output_tests {
             solid("b", "normal")
         );
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
@@ -5311,7 +5311,7 @@ mod viewer_output_tests {
                 ((v + 0.055) / 1.055).powf(2.4)
             }
         };
-        let l = pm_color::delivery::sdr(encoded).map(dec);
+        let l = gs_color::delivery::sdr(encoded).map(dec);
         let want = [
             0.8224621 * l[0] + 0.1775380 * l[1],
             0.0331941 * l[0] + 0.9668058 * l[1],
@@ -5346,14 +5346,14 @@ mod viewer_output_tests {
     /// A gate that holds a settled picture at its first submission until
     /// told to go on: (gate, "it is submitting", "go on").
     fn held_at_a_submission() -> (
-        pm_render::slices::Gate,
+        gs_render::slices::Gate,
         std::sync::mpsc::Receiver<()>,
         std::sync::mpsc::Sender<()>,
     ) {
         let (at, submitting) = std::sync::mpsc::channel();
         let (go, gone) = std::sync::mpsc::channel::<()>();
         let held = std::sync::Mutex::new(Some((at, gone)));
-        let gate: pm_render::slices::Gate = Arc::new(move |expected: Duration| {
+        let gate: gs_render::slices::Gate = Arc::new(move |expected: Duration| {
             if !expected.is_zero()
                 && let Some((at, gone)) = held.lock().unwrap().take()
             {
@@ -5380,15 +5380,15 @@ mod viewer_output_tests {
     #[test]
     fn a_settled_picture_of_an_old_tone_or_font_state_is_not_kept() {
         let mut engine = Engine::new(Gpu::new("settle-stale-state-test").unwrap()).unwrap();
-        let broker = pm_text::host::FontBroker::new();
+        let broker = gs_text::host::FontBroker::new();
         broker.set_generation(1);
-        engine.set_fonts(pm_render::text::host::RenderFonts::new(broker.clone()));
+        engine.set_fonts(gs_render::text::host::RenderFonts::new(broker.clone()));
         let scene = hdr_columns();
         let spec = FrameSpec {
             exact: false,
             ..FrameSpec::exact(Ticks::ZERO, output(64, 36))
         };
-        let quiet: pm_render::slices::Gate = Arc::new(|_| false);
+        let quiet: gs_render::slices::Gate = Arc::new(|_| false);
         // The view's tone changes during its last submission.
         engine.mastering = Mastering::Edr;
         let (gate, submitting, go) = held_at_a_submission();
@@ -5419,7 +5419,7 @@ mod viewer_output_tests {
         ));
         // A font is activated during its last submission.
         let later = FrameSpec {
-            time: Ticks::new(pm_time::Rate::FPS_30.frame_start(3).unwrap()).unwrap(),
+            time: Ticks::new(gs_time::Rate::FPS_30.frame_start(3).unwrap()).unwrap(),
             ..spec
         };
         let (gate, submitting, go) = held_at_a_submission();
@@ -5495,14 +5495,14 @@ mod frame_cache_tests {
             "markers":[],"work":[0,1],"params":{{}}}}"##
         );
         Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
             comp: "C".into(),
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [("pic".to_string(), path.to_path_buf())].into(),
                 ..Default::default()
             }),
@@ -5815,8 +5815,8 @@ mod frame_cache_tests {
         for n in 1..=3 {
             render(n, 40 * n as u8);
         }
-        let manifest = pm_media::image::sequence::Manifest {
-            powermove_image_sequence: 1,
+        let manifest = gs_media::image::sequence::Manifest {
+            gostudio_image_sequence: 1,
             dir: folder.clone(),
             prefix: "shot.".into(),
             suffix: ".bmp".into(),
@@ -5835,14 +5835,14 @@ mod frame_cache_tests {
               "fps":30,"imageSequence":{"fps":30,"frames":3,"first":1,"last":3}}},
             "markers":[],"work":[0,1],"params":{}}"##;
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(project).unwrap(),
                 )),
                 1,
             )),
             comp: "C".into(),
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [("clip".to_string(), retained)].into(),
                 ..Default::default()
             }),
@@ -5864,7 +5864,7 @@ mod frame_cache_tests {
             headroom: 1.,
             crop: None,
         };
-        let at = |n: i64| Ticks::new(n * pm_protocol::common::TICKS_PER_SECOND / 30).unwrap();
+        let at = |n: i64| Ticks::new(n * gs_protocol::common::TICKS_PER_SECOND / 30).unwrap();
         let spec = |moment, n| FrameSpec {
             moment,
             exact: false,
@@ -5973,12 +5973,12 @@ mod frame_cache_tests {
         // One sphere of radius 1, `squash` as tall as it is wide (an import
         // is framed to its bounds, so a uniform scale would show nothing).
         fn glb(squash: f64) -> Vec<u8> {
-            let pm_model::Value::Object(source) = pm_scene3d::to_model(
+            let gs_model::Value::Object(source) = gs_scene3d::to_model(
                 &json!({"primitive":"sphere","parameters":{"radius":1,"segments":24}}),
             ) else {
                 unreachable!()
             };
-            let g = pm_render::scene3d::model::source_of(&source)
+            let g = gs_render::scene3d::model::source_of(&source)
                 .unwrap()
                 .geometry();
             let mut bin = vec![];
@@ -6032,7 +6032,7 @@ mod frame_cache_tests {
             out.extend(bin);
             out
         }
-        use pm_scene3d::{schema::Role, service::new_layer};
+        use gs_scene3d::{schema::Role, service::new_layer};
         let mut comp = json!({"id":"test","w":64,"h":64,"fps":30,"dur":1,"backgroundFill":{"type":"none"},"layers":[]});
         let layer = |id, role, data, props| {
             new_layer(&comp, id, id, role, data, props, true, None, 0.).unwrap()
@@ -6060,15 +6060,15 @@ mod frame_cache_tests {
         comp["layers"] = json!(layers);
         let project = json!({"id":"project","compId":"test","comps":{"test":comp},
             "assets":{"model":{"id":"model","kind":"model","format":"glb","name":"Ball"}}});
-        let doc = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        let doc = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("model.glb");
         std::fs::write(&path, glb(1.)).unwrap();
-        let mut media = pm_export::render::MediaPaths::default();
+        let mut media = gs_export::render::MediaPaths::default();
         media.paths.insert("model".into(), path.clone());
         let scene = Scene {
             doc,
@@ -6132,7 +6132,7 @@ mod frame_cache_tests {
 
     /// Zooming and panning a paused Full-resolution viewer reuses the cached
     /// whole-composition surface directly in `viewer.metal` with zero
-    /// `pm_render` re-renders, even across `forget_presenter` (`retarget`).
+    /// `gs_render` re-renders, even across `forget_presenter` (`retarget`).
     #[test]
     fn zooming_and_panning_a_paused_full_frame_reuses_whole_composition_without_rerendering() {
         let dir = tempfile::tempdir().unwrap();
@@ -6163,7 +6163,7 @@ mod frame_cache_tests {
 
         // Simulate a sequence of zoomed & panned crops (including >100% zoom)
         // and a presenter retarget (`forget_presenter`). Every single frame
-        // must hit the cached whole-composition surface with zero pm_render.
+        // must hit the cached whole-composition surface with zero gs_render.
         let crops = [
             (64, 36, 0, 0, 128, 72),
             (64, 36, 32, 18, 128, 72),
@@ -6206,7 +6206,7 @@ mod frame_cache_tests {
             assert!(t.cache_hit, "step {i}: zoom/pan must hit cached whole surface");
             assert_eq!(
                 t.render_start, 0.,
-                "step {i}: zoom/pan must not invoke pm_render"
+                "step {i}: zoom/pan must not invoke gs_render"
             );
             assert_eq!(sub.pixels().len(), (w * h) as usize);
         }
@@ -6258,7 +6258,7 @@ mod frame_cache_tests {
         assert!(!t0.lock().unwrap().cache_hit);
         assert!(t0.lock().unwrap().render_start > 0.);
 
-        // Panning and re-zooming immediately hit cache with zero pm_render.
+        // Panning and re-zooming immediately hit cache with zero gs_render.
         for (x, y, cw, ch) in [(40, 20, 256, 144), (80, 40, 384, 216), (0, 0, 128, 72)] {
             let t = Arc::new(std::sync::Mutex::new(Trace::default()));
             let sub = engine
@@ -6281,8 +6281,8 @@ mod frame_cache_tests {
 
         // Document revision bump invalidates the cached whole surface.
         let scene2 = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                scene1.doc.root().map(pm_model::Node::to_value),
+            doc: Arc::new(gs_model::Document::new(
+                scene1.doc.root().map(gs_model::Node::to_value),
                 scene1.doc.revision() + 1,
             )),
             ..scene1.clone()
@@ -6365,9 +6365,9 @@ mod text_grid_tests {
             "layers":[{{"id":"T","type":"text","on":true,"from":0,"dur":3,{extra}}}]}}"##
         );
         Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::canonical::canonical_project(
-                    pm_model::json::parse(&project).unwrap(),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::canonical::canonical_project(
+                    gs_model::json::parse(&project).unwrap(),
                 )),
                 1,
             )),
@@ -6414,7 +6414,7 @@ fn keep_paused_decoders() -> bool {
     if crate::memory::pressure() != crate::memory::Pressure::Normal {
         return false;
     }
-    if std::env::var_os("PM_KEEP_PAUSED_DECODERS").is_some_and(|v| v == "0") {
+    if std::env::var_os("GS_KEEP_PAUSED_DECODERS").is_some_and(|v| v == "0") {
         return false;
     }
     let app = objc2_app_kit::NSRunningApplication::currentApplication();
@@ -6433,7 +6433,7 @@ mod layer_drag_profile {
     #[test]
     fn one_active_title_in_a_639_layer_composition() {
         crate::font_warm::tests::with_test_fonts(|fonts| {
-            if std::env::var_os("PM_PROFILE_DRAG_BASELINE").is_some() {
+            if std::env::var_os("GS_PROFILE_DRAG_BASELINE").is_some() {
                 eprintln!("Before setup reuse");
                 profile_drag(fonts.sibling(), false);
                 eprintln!("After setup reuse");
@@ -6444,7 +6444,7 @@ mod layer_drag_profile {
 
     #[test]
     fn inactive_studio_layers_do_not_attach_or_draw_even_at_final_quality() {
-        use pm_scene3d::{schema::Role, service::new_layer};
+        use gs_scene3d::{schema::Role, service::new_layer};
         use serde_json::json;
 
         let mut comp = json!({"id":"test","w":64,"h":64,"fps":30,"dur":4,"layers":[]});
@@ -6462,8 +6462,8 @@ mod layer_drag_profile {
         comp["layers"] = json!([object, disabled]);
         let project = json!({"id":"inactive-studio","compId":"test","comps":{"test":comp},"assets":{}});
         let scene = Scene {
-            doc: pm_kernel::DocumentStore::new_untitled(
-                pm_model::json::parse(&project.to_string()).unwrap(),
+            doc: gs_kernel::DocumentStore::new_untitled(
+                gs_model::json::parse(&project.to_string()).unwrap(),
             ).snapshot().document,
             comp: "test".into(),
             media: Default::default(),
@@ -6497,7 +6497,7 @@ mod layer_drag_profile {
     #[test]
     fn studio_camera_motion_keeps_the_document_source() {
         use crate::studio::SceneSource;
-        use pm_scene3d::{schema::Role, service::new_layer};
+        use gs_scene3d::{schema::Role, service::new_layer};
         use serde_json::json;
 
         let mut comp = json!({"id":"test","w":64,"h":64,"fps":30,"dur":1,"layers":[]});
@@ -6508,8 +6508,8 @@ mod layer_drag_profile {
         comp["layers"] = json!([object]);
         let project = json!({"id":"studio-camera-cache","compId":"test","comps":{"test":comp},"assets":{}});
         let scene = Scene {
-            doc: pm_kernel::DocumentStore::new_untitled(
-                pm_model::json::parse(&project.to_string()).unwrap(),
+            doc: gs_kernel::DocumentStore::new_untitled(
+                gs_model::json::parse(&project.to_string()).unwrap(),
             ).snapshot().document,
             comp: "test".into(),
             media: Default::default(),
@@ -6543,7 +6543,7 @@ mod layer_drag_profile {
         crate::font_warm::tests::with_test_fonts(fly_profile);
     }
 
-    fn fly_profile(fonts: pm_render::text::host::RenderFonts) {
+    fn fly_profile(fonts: gs_render::text::host::RenderFonts) {
         use serde_json::json;
 
         let journal = tempfile::tempdir().unwrap();
@@ -6551,7 +6551,7 @@ mod layer_drag_profile {
         let published = kernel.published(fixture::PROJECT).unwrap();
         let comp = published.snapshot.render_comp();
         let mut root: serde_json::Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(
+            serde_json::from_str(&gs_model::json::to_canonical_string(
                 &published.snapshot.document.root().unwrap().to_value(),
             ))
             .unwrap();
@@ -6579,11 +6579,11 @@ mod layer_drag_profile {
         layers.insert(0, json!({
             "id":"fly-camera", "type":"extension", "threeD":true, "on":true,
             "from":0, "dur":103, "p":{"position.z":{"v":7.}},
-            "d":{"definition":"powermove.3d.camera","data":{"camera":{"projection":"perspective","p":{}}}}
+            "d":{"definition":"gostudio.3d.camera","data":{"camera":{"projection":"perspective","p":{}}}}
         }));
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::json::parse(&root.to_string()).unwrap()),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::json::parse(&root.to_string()).unwrap()),
                 1,
             )),
             comp,
@@ -6595,7 +6595,7 @@ mod layer_drag_profile {
         let spec = FrameSpec {
             exact: false,
             ..FrameSpec::exact(
-                Ticks::new(pm_protocol::common::TICKS_PER_SECOND * 19 / 10).unwrap(),
+                Ticks::new(gs_protocol::common::TICKS_PER_SECOND * 19 / 10).unwrap(),
                 Output {
                     width: 1920,
                     height: 1080,
@@ -6647,7 +6647,7 @@ mod layer_drag_profile {
                 .collect();
             eprintln!("{name} Fly at 1.9 s");
             fixture::report(
-                ["CPU encode", "pm-render", "through GPU completion"],
+                ["CPU encode", "gs-render", "through GPU completion"],
                 &samples,
             );
 
@@ -6689,7 +6689,7 @@ mod layer_drag_profile {
             let samples: Vec<_> = (0..20)
                 .map(|i| {
                     let time = Ticks::new(
-                        spec.time.get() + i * pm_protocol::common::TICKS_PER_SECOND / 30,
+                        spec.time.get() + i * gs_protocol::common::TICKS_PER_SECOND / 30,
                     )
                     .unwrap();
                     draw(
@@ -6706,18 +6706,18 @@ mod layer_drag_profile {
                 .collect();
             eprintln!("{name} scrub with the authored camera");
             fixture::report(
-                ["CPU encode", "pm-render", "through GPU completion"],
+                ["CPU encode", "gs-render", "through GPU completion"],
                 &samples,
             );
         }
     }
 
-    fn profile_drag(fonts: pm_render::text::host::RenderFonts, reuse_setup: bool) {
+    fn profile_drag(fonts: gs_render::text::host::RenderFonts, reuse_setup: bool) {
         let journal = tempfile::tempdir().unwrap();
         let (_actor, kernel) = fixture::open(journal.path().to_owned());
         let mut engine = Engine::new(Gpu::new("639-layer-drag").unwrap()).unwrap();
         engine.set_fonts(fonts);
-        let scene = |p: &pm_kernel::Published| Scene {
+        let scene = |p: &gs_kernel::Published| Scene {
             doc: p.snapshot.document.clone(),
             comp: p.snapshot.render_comp(),
             media: Default::default(),
@@ -6727,7 +6727,7 @@ mod layer_drag_profile {
             exact: false,
             moment: Moment::Scrub,
             ..FrameSpec::exact(
-                Ticks::new((fixture::TIME * pm_protocol::common::TICKS_PER_SECOND as f64) as i64)
+                Ticks::new((fixture::TIME * gs_protocol::common::TICKS_PER_SECOND as f64) as i64)
                     .unwrap(),
                 Output {
                     width: 1555,
@@ -6807,7 +6807,7 @@ mod layer_drag_profile {
                 "sync_studio",
                 "HDR",
                 "engine encode after sync",
-                "pm-render",
+                "gs-render",
                 "through GPU completion",
             ],
             &samples,
@@ -6824,9 +6824,9 @@ mod layer_drag_profile {
 
     #[test]
     fn camera_motion_uses_playback_sampling_even_when_paused_full() {
-        let doc = Arc::new(pm_model::Document::new(
+        let doc = Arc::new(gs_model::Document::new(
             Some(
-                pm_model::json::parse(
+                gs_model::json::parse(
                     r##"{"id":"p","compId":"c","w":1920,"h":1080,"fps":30,"dur":4,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##,
                 )
                 .unwrap(),
@@ -6869,12 +6869,12 @@ mod layer_drag_profile {
         engine.camera_motion(true);
         assert_eq!(
             engine.frame_sampling(&scene, &spec),
-            pm_render::sampling::Sampling::Playback
+            gs_render::sampling::Sampling::Playback
         );
         engine.camera_motion(false);
         assert_eq!(
             engine.frame_sampling(&scene, &spec),
-            pm_render::sampling::Sampling::Final
+            gs_render::sampling::Sampling::Final
         );
     }
 }
@@ -6920,12 +6920,12 @@ mod playback_prepare_tests {
             "assets":{"clip":{"type":"video","w":64,"h":64}},
         });
         let scene = Scene {
-            doc: Arc::new(pm_model::Document::new(
-                Some(pm_model::json::parse(&project.to_string()).unwrap()),
+            doc: Arc::new(gs_model::Document::new(
+                Some(gs_model::json::parse(&project.to_string()).unwrap()),
                 1,
             )),
             comp: "root".into(),
-            media: Arc::new(pm_export::render::MediaPaths {
+            media: Arc::new(gs_export::render::MediaPaths {
                 paths: [(
                     "clip".into(),
                     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

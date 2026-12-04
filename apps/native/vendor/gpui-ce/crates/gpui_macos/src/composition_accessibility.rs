@@ -1,4 +1,4 @@
-//! Powermove P-A11Y fallback for AccessKit 0.26's closed platform-node tree.
+//! goStudio P-A11Y fallback for AccessKit 0.26's closed platform-node tree.
 //! Keep the upstream adapter and its real root/children. Wrap only the content
 //! view and (when slots exist) its AccessKit root, using ivar-free subclasses.
 //! Native descendants keep their own frame, focus, text and action implementations.

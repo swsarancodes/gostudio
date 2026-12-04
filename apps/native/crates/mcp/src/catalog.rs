@@ -482,11 +482,11 @@ pub fn backing(name: &str) -> &'static str {
             "kernel history marks, guarded restore and squash; isolated workspace"
         }
         "get_project_state" | "get_timeline" | "select_layers" | "apply_commands" => {
-            "pm-kernel document/commands/selection"
+            "gs-kernel document/commands/selection"
         }
-        "edit_layer_strips" => "pm-kernel timing/layers and atomic id-keyed operations",
+        "edit_layer_strips" => "gs-kernel timing/layers and atomic id-keyed operations",
         "list_projects" | "create_project" | "open_project" | "manage_project" | "save_project" => {
-            "pm-kernel library/shell/PMV writer"
+            "gs-kernel library/shell/GSV writer"
         }
         "render_frames"
         | "export_video"
@@ -495,11 +495,11 @@ pub fn backing(name: &str) -> &'static str {
         | "media_contact_sheet"
         | "media_waveform"
         | "transcribe_media" => "engine-service/media jobs",
-        "validate_effect" => "native effect registration checks and pm-glsl compilation",
+        "validate_effect" => "native effect registration checks and gs-glsl compilation",
         "project_memory" => {
             "kernel non-revision durable memory metadata admission and application actor binding"
         }
-        "get_panel_layout" => "pm-kernel saved workspace and winning panel registrations",
+        "get_panel_layout" => "gs-kernel saved workspace and winning panel registrations",
         "set_panel_layout" => {
             "workspace editing state and external workspace Undo/Redo continuation host"
         }
@@ -522,16 +522,16 @@ pub fn backing(name: &str) -> &'static str {
             "Store install/publish host: verified artifacts, durable StoreKernel, permission/trust, provenance, local-tree hashes and native publish confirmation"
         }
         "get_3d_scene" | "check_project" => {
-            "pm-kernel evaluated composition/3D/source-timing queries and optional live media registry"
+            "gs-kernel evaluated composition/3D/source-timing queries and optional live media registry"
         }
-        "edit_video" => "pm-kernel guarded id-keyed layer edits and source-aware timing adapter",
+        "edit_video" => "gs-kernel guarded id-keyed layer edits and source-aware timing adapter",
         "export_captions" => "native caption text exporter",
-        "edit_3d" => "pm-scene3d and guarded kernel Studio document commands",
+        "edit_3d" => "gs-scene3d and guarded kernel Studio document commands",
         "generate_captions" => "kernel caption commands and transcription runtime",
         "list_media" => {
-            "pm-kernel asset/folder/reference snapshot and optional live media registry"
+            "gs-kernel asset/folder/reference snapshot and optional live media registry"
         }
-        "manage_media" => "pm-kernel guarded asset/folder edits and native media Undo",
+        "manage_media" => "gs-kernel guarded asset/folder edits and native media Undo",
         "replace_media" | "import_media" | "import_media_to_timeline" | "update_svg_from_file" => {
             "durable media import/version service: verified bytes, fingerprints, retained versions and native Undo"
         }

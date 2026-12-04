@@ -18,7 +18,7 @@ pub mod kernel;
 #[path = "dialogs_tests.rs"]
 mod tests;
 
-use pm_builtins::RESOLUTIONS;
+use gs_builtins::RESOLUTIONS;
 use std::collections::BTreeMap;
 
 pub const NAME_ERROR: &str = "Enter a name.";

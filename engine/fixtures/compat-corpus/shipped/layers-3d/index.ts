@@ -1,8 +1,8 @@
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 import { OBJ_MODEL, OBJ_MODEL_ID } from './obj-model';
 import { STUDIO_CUBE, STUDIO_CUBE_ID } from './studio-cube';
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   api.layers.register(STUDIO_CUBE);
   api.layers.register(OBJ_MODEL);
 

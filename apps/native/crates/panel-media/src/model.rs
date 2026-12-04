@@ -273,7 +273,7 @@ impl MediaPanel {
     pub fn accept_edit(
         &mut self,
         plan: &crate::PreparedEdit,
-        ack: &pm_kernel::Ack,
+        ack: &gs_kernel::Ack,
         c: &Catalog,
         r: &dyn MediaRuntime,
     ) -> Result<Vec<Effect>, Error> {
@@ -283,7 +283,7 @@ impl MediaPanel {
         {
             return Err(Error::Stale);
         }
-        if !matches!(ack.reply, pm_kernel::Reply::Applied { .. }) {
+        if !matches!(ack.reply, gs_kernel::Reply::Applied { .. }) {
             return Err(Error::Kernel(format!("{:?}", ack.reply)));
         }
         let mut effects = self.refresh(c, r);

@@ -15,13 +15,13 @@ const groups = {
   easing: "ease ease-io",
 };
 
-// Only semantically equivalent fields in pm-design are mapped (see
+// Only semantically equivalent fields in gs-design are mapped (see
 // docs/native/design/tokens.md, "Theme mapping"). Missing fields stay typed in
 // v4; no approximation of focus stacks, fonts or easing. A token may feed more
 // than one native role. Unmapped on purpose:
 // - r-pill: "fully round" is a shape, not a radius; capsules are height / 2.
 // - hairline: CSS device-pixel workaround; native separator width is owned by
-//   pm-design and Increase Contrast.
+//   gs-design and Increase Contrast.
 // - fs-xl: v1.2.0's 18 px heading has no native role; display (22) is native-only.
 const native = {
   accent: "colors.accent",
@@ -57,7 +57,7 @@ const native = {
   "fs-lg": "typography.heading",
 };
 // Translucent colours are composited over this backdrop before projection,
-// because pm-design colours are opaque.
+// because gs-design colours are opaque.
 const backdrop = {
   "accent-dim": "--bg-panel",
   line: "--bg-panel",
@@ -282,14 +282,14 @@ export function color(text) {
   return null;
 }
 
-/** Project resolved v4 values onto pm-design fields.
+/** Project resolved v4 values onto gs-design fields.
  *
  * `baseline` holds the frozen v1.2.0 foundation values for the same scheme at
  * normal density. A value equal to its baseline is the old app's default, not
- * an authored choice, so pm-design's native default stands (listed in
+ * an authored choice, so gs-design's native default stands (listed in
  * `nativeDefaults`). Without a baseline every value projects (legacy callers).
  *
- * `nativeTokens` (`"metrics.gap" -> 6`, from the host's current pm-design
+ * `nativeTokens` (`"metrics.gap" -> 6`, from the host's current gs-design
  * tokens) makes length changes relative: a compact workspace that takes 4 px
  * off a v1.2.0 row takes 4 pt off the native row, instead of imposing the old
  * absolute size. Colours always project absolutely.

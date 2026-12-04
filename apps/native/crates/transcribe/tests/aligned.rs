@@ -1,12 +1,12 @@
 //! The new catalogue entries for real. Ignored by default.
 //!
 //! - `downloads_land_checked`: downloads the entries named in
-//!   `PM_REAL_DOWNLOAD` (comma-separated ids, e.g. `wav2vec2-base-960h`)
+//!   `GS_REAL_DOWNLOAD` (comma-separated ids, e.g. `wav2vec2-base-960h`)
 //!   from Hugging Face into a scratch store and checks each file's SHA-256.
 //! - `aligned_words_start_on_their_sound`: a speech model
-//!   (`PM_TRANSCRIBE_MODEL`, with `PM_TRANSCRIBE_RUNTIME`) through the app's
-//!   pipeline with the aligner (`PM_ALIGNER`) on spoken words after silence.
-use pm_transcribe::{
+//!   (`GS_TRANSCRIBE_MODEL`, with `GS_TRANSCRIBE_RUNTIME`) through the app's
+//!   pipeline with the aligner (`GS_ALIGNER`) on spoken words after silence.
+use gs_transcribe::{
     align::Aligner,
     pipeline::{self, Audio, Recognizer, Timing},
     runtime::{Model, RunResult, Runtime},
@@ -15,10 +15,10 @@ use pm_transcribe::{
 use std::{path::PathBuf, process::Command, sync::{Arc, atomic::AtomicBool}, time::Duration};
 
 #[test]
-#[ignore = "downloads from Hugging Face: set PM_REAL_DOWNLOAD to catalogue ids"]
+#[ignore = "downloads from Hugging Face: set GS_REAL_DOWNLOAD to catalogue ids"]
 fn downloads_land_checked() {
-    let ids = std::env::var("PM_REAL_DOWNLOAD").expect("set PM_REAL_DOWNLOAD");
-    let root = std::env::temp_dir().join(format!("pm-real-download-{}", std::process::id()));
+    let ids = std::env::var("GS_REAL_DOWNLOAD").expect("set GS_REAL_DOWNLOAD");
+    let root = std::env::temp_dir().join(format!("gs-real-download-{}", std::process::id()));
     let store = Store::open(&root, catalog_with_aligner(), Arc::new(|| {})).unwrap();
     for id in ids.split(',') {
         store.download(id).unwrap();
@@ -42,7 +42,7 @@ fn downloads_land_checked() {
 }
 
 fn say(text: &str) -> Vec<f32> {
-    let out = std::env::temp_dir().join(format!("pm-aligned-say-{}.wav", std::process::id()));
+    let out = std::env::temp_dir().join(format!("gs-aligned-say-{}.wav", std::process::id()));
     assert!(Command::new("/usr/bin/say")
         .args(["--file-format=WAVE", "--data-format=LEF32@16000", "-o"])
         .arg(&out)
@@ -66,17 +66,17 @@ impl Audio for Samples {
 }
 struct Engine<'a, 'r>(&'a mut Model<'r>);
 impl Recognizer for Engine<'_, '_> {
-    fn run(&mut self, samples: &[f32]) -> Result<RunResult, pm_transcribe::runtime::Error> {
+    fn run(&mut self, samples: &[f32]) -> Result<RunResult, gs_transcribe::runtime::Error> {
         self.0.run(samples, Some("en"), &AtomicBool::new(false))
     }
 }
 #[test]
-#[ignore = "needs PM_TRANSCRIBE_RUNTIME, PM_TRANSCRIBE_MODEL and PM_ALIGNER"]
+#[ignore = "needs GS_TRANSCRIBE_RUNTIME, GS_TRANSCRIBE_MODEL and GS_ALIGNER"]
 fn aligned_words_start_on_their_sound() {
     let var = |n: &str| PathBuf::from(std::env::var_os(n).unwrap_or_else(|| panic!("set {n}")));
-    let runtime = Runtime::load(&var("PM_TRANSCRIBE_RUNTIME")).unwrap();
-    let mut model = runtime.model(&var("PM_TRANSCRIBE_MODEL"), 4).unwrap();
-    let aligner = Aligner::load(&var("PM_ALIGNER")).unwrap();
+    let runtime = Runtime::load(&var("GS_TRANSCRIBE_RUNTIME")).unwrap();
+    let mut model = runtime.model(&var("GS_TRANSCRIBE_MODEL"), 4).unwrap();
+    let aligner = Aligner::load(&var("GS_ALIGNER")).unwrap();
     // 1.5 s of silence, a sentence, 2 s of silence, another.
     let mut audio = vec![0f32; 24_000];
     audio.extend(say("Um, so the quick brown fox jumps over the lazy dog."));

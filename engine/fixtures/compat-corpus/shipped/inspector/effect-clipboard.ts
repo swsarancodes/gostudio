@@ -1,4 +1,4 @@
-import { isProperty } from 'powermove';
+import { isProperty } from 'gostudio';
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
 type EffectLike = {

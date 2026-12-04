@@ -99,7 +99,7 @@ export function fixture(seed = initial()) {
             // Test planner has only fixture semantics; production planner is Rust.
             state.project!.summary =
               state.options.format === "json"
-                ? "Launch Film.pmv"
+                ? "Launch Film.gsv"
                 : state.options.format === "still"
                   ? "1920×1080 · frame at 00:00:00:00"
                   : "300 frames · 10 s · 1920×1080";

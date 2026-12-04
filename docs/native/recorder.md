@@ -1,6 +1,6 @@
 # P2 package 11: recorder canvas and CPU rasterizer
 
-`apps/native/crates/recorder` (`pm-recorder`) implements a windowless Rust
+`apps/native/crates/recorder` (`gs-recorder`) implements a windowless Rust
 Canvas2D command recorder. It contains no Node, Chromium, V8, WebKit, GPUI,
 AppKit or GPU dependency. This package supplies native primitives; it is **not
 production v1–3 Canvas/DOM binding certification**. The runtime must bind these
@@ -35,7 +35,7 @@ alter that version. Source retirement removes the lookup, not consumer leases.
 A self-draw must snapshot before recording, exactly like any other drawImage.
 External decoded assets must receive new versions when content changes.
 
-No additive API changes to `pm-vector` or `pm-text` were needed. Existing
+No additive API changes to `gs-vector` or `gs-text` were needed. Existing
 geometry/render consumers are retained. Both dependencies remain in their
 existing engine workspace.
 
@@ -53,8 +53,8 @@ existing engine workspace.
   caps; miter limit; odd dash duplication and offsets; path/stroke hit tests.
   fillRect/strokeRect/clearRect do not modify the default path. A degenerate
   one-dimensional strokeRect is an open capped line.
-- Solid float CSS Color 3 paint via pm-vector and in-gamut Color 4/5
-  conversion via pm-text; live aliased gradient/pattern
+- Solid float CSS Color 3 paint via gs-vector and in-gamut Color 4/5
+  conversion via gs-text; live aliased gradient/pattern
   handles and immutable draw-time paint snapshots. Linear, radial and conic
   gradients; stable duplicate stops, straight color/alpha interpolation;
   pattern repetition in both axes, transform updates, wrap-filter taps and
@@ -65,7 +65,7 @@ existing engine workspace.
   source-out/destination-in/destination-atop affect transparent source outside
   the shape inside the clip. globalAlpha scales paint; clear ignores it and
   compositing while retaining CTM/clip behavior.
-- Canvas text uses pm-text font resolution, HarfRust shaping, explicit Unicode
+- Canvas text uses gs-text font resolution, HarfRust shaping, explicit Unicode
   bidi base direction, unhinted glyph outlines, ASCII whitespace normalization
   and one-line layout. It supports style/weight/size/family shorthand (quoted
   families, absolute units, em/rem/percent, optional ignored line-height),
@@ -79,7 +79,7 @@ existing engine workspace.
   and root sizes and inherited weight for relative sizes and bolder/lighter;
   invalid font assignments retain the previous font.
 - `fillText` draws with today's Canvas2D weight (TEXT-SMOOTH-1,
-  `pm_text::render::smoothing`, as the engine's text does): glyphs dilated
+  `gs_text::render::smoothing`, as the engine's text does): glyphs dilated
   and lifted at their device size, axis-aligned glyphs on Skia's subpixel
   grid, coverage through the paint's curve. Measurement and `strokeText` are
   unchanged. `Canvas::set_text_smoothing(Smoothing::Exact)` keeps plain
@@ -100,7 +100,7 @@ existing engine workspace.
 
 ## Rasterization and promotion
 
-pm-vector resolves fill rules and expands stroked geometry in local space,
+gs-vector resolves fill rules and expands stroked geometry in local space,
 then flattens at its existing `1e-4` device-pixel tolerance. Clip intersections
 use i_overlay's i64 polygon engine. The CPU backend integrates polygon edge
 area over each pixel analytically, accumulating f64 difference rows and emitting
@@ -165,10 +165,10 @@ Run with Rust 1.96.1 from the repository root:
 
 ```sh
 source /workspace/.tools/activate.sh
-cargo test --locked --manifest-path apps/native/Cargo.toml -p pm-recorder
-cargo clippy --locked --manifest-path apps/native/Cargo.toml -p pm-recorder --all-targets --no-deps -- -D warnings
-cargo fmt --manifest-path apps/native/Cargo.toml -p pm-recorder --check
-cargo run --release --locked --manifest-path apps/native/Cargo.toml -p pm-recorder --example ext_raster_1
+cargo test --locked --manifest-path apps/native/Cargo.toml -p gs-recorder
+cargo clippy --locked --manifest-path apps/native/Cargo.toml -p gs-recorder --all-targets --no-deps -- -D warnings
+cargo fmt --manifest-path apps/native/Cargo.toml -p gs-recorder --check
+cargo run --release --locked --manifest-path apps/native/Cargo.toml -p gs-recorder --example ext_raster_1
 ```
 
 The synthetic benchmark runs 30 warmups and 100 frame samples: four changed
@@ -211,17 +211,17 @@ c-matrix, S5, architecture,
 
 - 76 recorder spec tests pass with the isolated engine-aligned lockfile; no
   ignored recorder tests. This includes independent replay on another worker,
-  analytic polygon reference pixels, source/paint lifetime, real pm-text font
+  analytic polygon reference pixels, source/paint lifetime, real gs-text font
   shaping, sparse tiles and promotion success/failure/conflict checks.
 - `cargo fmt --check` and package clippy on all targets with `-D warnings` pass.
-- Unmodified engine dependencies: pm-text's 41 unit tests and pm-vector's 68
-  unit tests pass. Four of five pm-vector legacy geometry integration tests
+- Unmodified engine dependencies: gs-text's 41 unit tests and gs-vector's 68
+  unit tests pass. Four of five gs-vector legacy geometry integration tests
   pass; **`paths_match_vector_paths_ts` fails** on this Linux x86_64 runner:
   `points of path1`, actual digest `2735fae539268e85`, fixture
   `93f367b1fabb1185`. No engine source/fixture/lockfile was modified. The
   platform-specific digest mismatch is an integration follow-up, not a green
   existing-suite claim. CoreText corpus/registry/Blink-size harnesses explicitly
-  skip on Linux. Selecting `--lib --tests` avoids the existing pm-text WASM
+  skip on Linux. Selecting `--lib --tests` avoids the existing gs-text WASM
   example's missing-level2-feature build error in the minimal-feature run.
 - Release synthetic native result before dependency-pin alignment: Rust
   recording p95 **0.002024 ms/layer**, native raster plus full readback p95

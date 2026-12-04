@@ -139,7 +139,7 @@ function JobRow({
             label={`${Math.round(job.progress * 100)} percent rendered`}
             value={job.progress}
             children={[]}
-            metadata={{ pmKit: { queueProgress: "ring" } }}
+            metadata={{ gsKit: { queueProgress: "ring" } }}
             style={{
               width: t("metrics.symbol_panel"),
               height: t("metrics.symbol_panel"),
@@ -186,7 +186,7 @@ function JobRow({
             label={`${job.name} progress`}
             value={job.progress}
             children={[]}
-            metadata={{ pmKit: { queueProgress: "bar" } }}
+            metadata={{ gsKit: { queueProgress: "bar" } }}
             style={{
               width: t("metrics.export_job_progress_width"),
               height: t("metrics.export_job_progress_height"),
@@ -222,7 +222,7 @@ function JobRow({
                 (action === "moveDown" && !canMoveDown)
               }
               attr={{ symbol }}
-              metadata={{ pmKit: { recipe: "icon_button" } }}
+              metadata={{ gsKit: { recipe: "icon_button" } }}
               style={{
                 width: t("metrics.hit"),
                 height: t("metrics.hit"),

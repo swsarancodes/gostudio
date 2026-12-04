@@ -1,5 +1,5 @@
 // Background keyboard check; Node 22+ and a headless Chromium binary.
-// node native-style-keyboard.mjs /path/to/chrome-headless-shell /path/to/pm-native.snapshot.css [capture-directory]
+// node native-style-keyboard.mjs /path/to/chrome-headless-shell /path/to/gs-native.snapshot.css [capture-directory]
 import { spawn } from "node:child_process";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 const binary = process.argv[2],
   css = await readFile(process.argv[3], "utf8"),
   out = process.argv[4];
-const profile = await mkdtemp(join(tmpdir(), "pm-style-keyboard-"));
+const profile = await mkdtemp(join(tmpdir(), "gs-style-keyboard-"));
 const child = spawn(
   binary,
   [
@@ -81,7 +81,7 @@ try {
   for (const scheme of ["light", "dark"]) {
     await call("Page.setDocumentContent", {
       frameId: frameTree.frame.id,
-      html: `<!doctype html><html data-pm-scheme="${scheme}" style="color-scheme:${scheme}"><head><style>${css}</style></head><body><div class="pm-toolbar"><input class="pm-search" type="search" placeholder="Search logos" aria-label="Search logos"><button class="pm-button">Import</button></div><div class="pm-segmented" aria-label="Format"><button aria-pressed="true">All</button><button aria-pressed="false">SVG</button></div><span id="swatch" style="color:var(--pm-focus)"></span></body></html>`,
+      html: `<!doctype html><html data-gs-scheme="${scheme}" style="color-scheme:${scheme}"><head><style>${css}</style></head><body><div class="gs-toolbar"><input class="gs-search" type="search" placeholder="Search logos" aria-label="Search logos"><button class="gs-button">Import</button></div><div class="gs-segmented" aria-label="Format"><button aria-pressed="true">All</button><button aria-pressed="false">SVG</button></div><span id="swatch" style="color:var(--gs-focus)"></span></body></html>`,
     });
     for (const expected of ["INPUT", "BUTTON"]) {
       await call("Input.dispatchKeyEvent", {
@@ -97,7 +97,7 @@ try {
         windowsVirtualKeyCode: 9,
       });
       const result = await evaluate(
-        `(()=>{const e=document.activeElement,s=getComputedStyle(e),r=getComputedStyle(document.documentElement);return {tag:e.tagName,visible:e.matches(':focus-visible'),count:document.querySelectorAll(':focus-visible').length,color:s.outlineColor,expected:getComputedStyle(document.getElementById('swatch')).color,width:s.outlineWidth,expectedWidth:r.getPropertyValue('--pm-focus-width').trim(),offset:s.outlineOffset,expectedOffset:r.getPropertyValue('--pm-focus-offset').trim()}})()`,
+        `(()=>{const e=document.activeElement,s=getComputedStyle(e),r=getComputedStyle(document.documentElement);return {tag:e.tagName,visible:e.matches(':focus-visible'),count:document.querySelectorAll(':focus-visible').length,color:s.outlineColor,expected:getComputedStyle(document.getElementById('swatch')).color,width:s.outlineWidth,expectedWidth:r.getPropertyValue('--gs-focus-width').trim(),offset:s.outlineOffset,expectedOffset:r.getPropertyValue('--gs-focus-offset').trim()}})()`,
       );
       assert.equal(result.tag, expected);
       assert.equal(result.visible, true);
@@ -118,12 +118,12 @@ try {
     );
     await call("Page.setDocumentContent", {
       frameId: frameTree.frame.id,
-      html: `<!doctype html><html data-pm-scheme="${scheme}" style="color-scheme:${scheme}"><head><style>${css}</style></head><body>
+      html: `<!doctype html><html data-gs-scheme="${scheme}" style="color-scheme:${scheme}"><head><style>${css}</style></head><body>
         <label><input id="toggle" type="checkbox">Visible</label>
         <input id="disabled" type="checkbox" checked disabled>
         <input id="mixed" type="checkbox">
-        <div data-pm-style="tokens-only"><input id="system" type="checkbox"></div>
-        <i id="accent" style="color:var(--pm-accent)"></i>
+        <div data-gs-style="tokens-only"><input id="system" type="checkbox"></div>
+        <i id="accent" style="color:var(--gs-accent)"></i>
         </body></html>`,
     });
     const checkbox = await evaluate(`(() => {
@@ -156,7 +156,7 @@ try {
     );
     await call("Page.setDocumentContent", {
       frameId: frameTree.frame.id,
-      html: `<!doctype html><html data-pm-scheme="${scheme}"><head><style>
+      html: `<!doctype html><html data-gs-scheme="${scheme}"><head><style>
         ${css}
         .insp { width: 240px; }
         .insp .row.split { height: 30px; margin: 2px 0; padding: 0 16px; }
@@ -165,7 +165,7 @@ try {
         ${["Width", "Height", "Duration", "Frame rate", "Background"]
           .map(
             (label, index) => `<div class="row split">
-            <div class="k" id="pm-control-label-${index}">${label}</div>
+            <div class="k" id="gs-control-label-${index}">${label}</div>
             <div class="vwrap"><input value="${["1920", "1080", "4s", "30", "#202024"][index]}"></div>
           </div>`,
           )

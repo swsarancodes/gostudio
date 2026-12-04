@@ -6,7 +6,7 @@ pub fn union() -> Check {
     let f = Fixture::new()?;
     let actual = f.session.tools();
     // The pinned main catalog, then the native window tools (run_command).
-    assert_eq!(actual, json!(pm_mcp::catalog::served_tools()));
+    assert_eq!(actual, json!(gs_mcp::catalog::served_tools()));
     let names = actual
         .as_array()
         .unwrap()
@@ -17,13 +17,13 @@ pub fn union() -> Check {
     for subset in ["external", "inspection", "app"] {
         // The frozen external union is represented by tools itself; allowlist
         // keys present in the production catalog must reference exposed tools.
-        if let Some(list) = pm_mcp::catalog::catalog()[subset].as_array() {
+        if let Some(list) = gs_mcp::catalog::catalog()[subset].as_array() {
             for name in list {
                 assert!(names.contains(name.as_str().unwrap()));
             }
         }
     }
-    for name in pm_mcp::catalog::IMPLEMENTED {
+    for name in gs_mcp::catalog::IMPLEMENTED {
         assert!(names.contains(name));
     }
     Ok(())
@@ -79,9 +79,9 @@ pub fn timeline() -> Check {
 pub fn layout() -> Check {
     let workspace = json!({"id":"synthetic-layout","name":"Synthetic saved layout","layout":{"docks":[{"id":"left","size":240,"panels":[{"id":"missing-provider","collapsed":true},{"id":"authored-title","title":"Authored title","flex":true,"size":180}]}]}});
     let mut f = Fixture::configured(|profile| {
-        let writer = pm_kernel::persistence::LibraryWriter::open(
+        let writer = gs_kernel::persistence::LibraryWriter::open(
             profile,
-            pm_kernel::persistence::DiskFormat::V1_2,
+            gs_kernel::persistence::DiskFormat::V1_2,
             None,
         )
         .map_err(|e| format!("{e:?}"))?;
@@ -90,7 +90,7 @@ pub fn layout() -> Check {
             ("workspaces", json!([workspace])),
         ] {
             writer
-                .set(key, pm_model::json::parse(&value.to_string()).unwrap())
+                .set(key, gs_model::json::parse(&value.to_string()).unwrap())
                 .map_err(|e| e.to_string())?;
         }
         writer.flush().map_err(|e| e.to_string())

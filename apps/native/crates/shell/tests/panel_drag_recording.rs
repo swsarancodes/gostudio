@@ -4,7 +4,7 @@
 //! window as mouse events, every frame at 60 fps piped to ffmpeg. No window
 //! opens and no OS input is sent.
 //!
-//! `PM_PANEL_DRAG_DIR=<dir> cargo test -p pm-shell --test panel_drag_recording -- --ignored`
+//! `GS_PANEL_DRAG_DIR=<dir> cargo test -p gs-shell --test panel_drag_recording -- --ignored`
 //! writes `recording-light.mp4`, `recording-dark.mp4` and `contact-sheet.png`.
 use gpui::{
     AnyElement, App, AppContext, Context, HeadlessAppContext, InputEvent, InteractiveElement,
@@ -12,8 +12,8 @@ use gpui::{
     Window, div, point, px, rgb, size,
 };
 use image::{Rgba, RgbaImage, imageops};
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{
     Command as ShellCommand,
     integration::Integration,
     layout::{Group, Layout, Rect},
@@ -305,7 +305,7 @@ fn record(scheme: Scheme, name: &str, dir: &std::path::Path, capture: bool) -> V
         })
         .unwrap();
     cx.run_until_parked();
-    pm_shell::drag::set_frame_time(Some(std::time::Instant::now()));
+    gs_shell::drag::set_frame_time(Some(std::time::Instant::now()));
     let first = capture.then(|| cx.capture_screenshot(window.into()).unwrap());
     let (w, h) = first.as_ref().map_or((0, 0), RgbaImage::dimensions);
     let scale = w as f32 / m.window_width;
@@ -347,7 +347,7 @@ fn record(scheme: Scheme, name: &str, dir: &std::path::Path, capture: bool) -> V
     // Deliver the same per-frame callbacks as the display link. The timing
     // run excludes synchronous GPU readback and the encoder's CPU load.
     let mut frame = |cx: &mut HeadlessAppContext, pointer: (f32, f32), pressed: bool| {
-        pm_shell::drag::advance_frame_time(1. / fps);
+        gs_shell::drag::advance_frame_time(1. / fps);
         cx.advance_clock(std::time::Duration::from_secs_f32(1. / fps));
         cx.update_window(window.into(), |_, w, cx| w.simulate_next_frame(cx))
             .unwrap();
@@ -481,7 +481,7 @@ fn record(scheme: Scheme, name: &str, dir: &std::path::Path, capture: bool) -> V
             "ffmpeg encodes the frames"
         );
     }
-    pm_shell::drag::set_frame_time(None);
+    gs_shell::drag::set_frame_time(None);
     eprintln!(
         "{name}: {frames} frames, {:.1} s at {fps} Hz",
         frames as f32 / fps
@@ -490,9 +490,9 @@ fn record(scheme: Scheme, name: &str, dir: &std::path::Path, capture: bool) -> V
 }
 
 #[test]
-#[ignore = "writes away-window regression evidence; set PM_PANEL_DRAG_DIR"]
+#[ignore = "writes away-window regression evidence; set GS_PANEL_DRAG_DIR"]
 fn record_panel_away_findings() {
-    let dir = PathBuf::from(std::env::var_os("PM_PANEL_DRAG_DIR").unwrap());
+    let dir = PathBuf::from(std::env::var_os("GS_PANEL_DRAG_DIR").unwrap());
     objc2::rc::autoreleasepool(|_| {
         let mut cx = HeadlessAppContext::with_platform(
             Arc::new(gpui_parley::ParleyTextSystem::new(
@@ -675,11 +675,11 @@ fn record_panel_away_findings() {
 }
 
 #[test]
-#[ignore = "writes the panel-drag recording; set PM_PANEL_DRAG_DIR"]
+#[ignore = "writes the panel-drag recording; set GS_PANEL_DRAG_DIR"]
 fn record_panel_dragging() {
-    let dir = std::path::PathBuf::from(std::env::var("PM_PANEL_DRAG_DIR").unwrap());
+    let dir = std::path::PathBuf::from(std::env::var("GS_PANEL_DRAG_DIR").unwrap());
     std::fs::create_dir_all(&dir).unwrap();
-    let capture = std::env::var_os("PM_PANEL_DRAG_TRACE_ONLY").is_none();
+    let capture = std::env::var_os("GS_PANEL_DRAG_TRACE_ONLY").is_none();
     objc2::rc::autoreleasepool(|_| {
         let rows = [
             record(Scheme::Light, "light", &dir, capture),

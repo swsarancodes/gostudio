@@ -1,7 +1,7 @@
-# Vector rendering (pm-vector, pm-render::vector)
+# Vector rendering (gs-vector, gs-render::vector)
 
 Shape layers, editable paths, solids, path masks and SVG images. Geometry (shape outlines,
-corner smoothing, path evaluation, trims, repeaters, mask outlines) is pm-vector's geometry
+corner smoothing, path evaluation, trims, repeaters, mask outlines) is gs-vector's geometry
 side: exact ports of the authored formulas, bit-identical native and wasm
 (`conformance`, `tests/legacy_geometry.rs`). This note covers how that geometry becomes
 pixels.
@@ -18,7 +18,7 @@ pixels.
 
 ## Shapes and editable paths
 
-A shape layer's content becomes a `CoverageScene` (`pm_vector::render::scene`): ordered fill
+A shape layer's content becomes a `CoverageScene` (`gs_vector::render::scene`): ordered fill
 and stroke items, each with one solid paint. Level 2 applies the world transform
 (with the size anchor) before coverage; level 1 paints a local source texture. Strokes are expanded in local space by kurbo (Canvas2D
 strokes under the current transform).
@@ -33,7 +33,7 @@ strokes under the current transform).
   through coverage without copying the outline; the device-space flattening
   tolerance remains unchanged. CPU arrays, coverage buffers and atlas pages are
   reused between submitted scenes and trimmed after large one-off work.
-- **Coverage.** `pm_render::coverage` (shared with path masks) computes each item's
+- **Coverage.** `gs_render::coverage` (shared with path masks) computes each item's
   exact area coverage on the GPU, every item of a scene in one batch, into its cell of
   an `r32float` atlas (`AtlasLayout`, 1 px gutters): exact to the flattening and its
   1/16384 px fixed point.
@@ -42,7 +42,7 @@ strokes under the current transform).
   into a target at the frame's precision, drawn 1:1 into the layer.
 - **2.5D planes.** The scene is flattened in layer space at the plane's densest density
   and projected vertex by vertex (`space25d::local`), then covered at output resolution.
-- **Extension rasters.** `Renderer::layer_raster` (`PM.raster` through the render
+- **Extension rasters.** `Renderer::layer_raster` (`GS.raster` through the render
   transport) keeps today's canvas size, anchor and selection, and paints the same scene
   onto that canvas.
 - **Cache.** `VectorCache` keys a scene by everything that changes its pixels (the world
@@ -64,16 +64,16 @@ plane; interior pixels take 1 at once. No texture, no cache.
 
 ## Text ownership
 
-Text shares the exact area coverage (`pm_render::coverage`) with shapes, masks and
+Text shares the exact area coverage (`gs_render::coverage`) with shapes, masks and
 SVG; its raster and blur are described in [text-render.md](text-render.md).
 Legacy text additionally retains the macOS Canvas2D glyph mask preblend.
 
 ## Gates
 
-`pm-render/tests/vector_gate.rs` (G-V1) and the corpus (`tests/corpus.rs`, G-C2, through
+`gs-render/tests/vector_gate.rs` (G-V1) and the corpus (`tests/corpus.rs`, G-C2, through
 `support::reference`) judge shapes and paths against exact coverage (16 × 16 cells per
 pixel; strokes as the region their joins, caps, miter limits and dashes define,
-`pm_reference::stroke`; numerical duplicate curve points are collapsed before coverage):
+`gs_reference::stroke`; numerical duplicate curve points are collapsed before coverage):
 interiors within 1 CV of today, edges at least as close as today and per pixel within the
 previous bound, geometry (alpha area and centroid) within 1e-3. Solids are judged in the
 corpus and in `tests/vector.rs`. Geometry in the corpus uses a render-only copy
@@ -101,7 +101,7 @@ See [composite.md](composite.md#path-masks) and `tests/path_masks.rs` (G-V2).
 Paused frames, exports and captures paint every SVG image at output resolution.
 The layer's box, fit window, anchor and world transform determine the
 device-space drawing. There is no editor-window raster request. An SVG project
-can render and export headlessly, including through `pm-cli`.
+can render and export headlessly, including through `gs-cli`.
 
 usvg parses the document and lays out SVG text. System fonts load lazily, once per
 process. Paths use exact area coverage. Gradients integrate premultiplied paint
@@ -170,7 +170,7 @@ Other filter primitives (feTurbulence, lighting, feDisplacementMap,
 feImage, feTile, feMorphology, feConvolveMatrix), Gaussian duplicate/wrap
 edge modes, patterns, embedded images and crisp-edge paint use resvg at
 output resolution with an RGBA8 store; `SvgDocument::unsupported_feature`
-names the feature. Every fallback is visible: pm-perf counts it
+names the feature. Every fallback is visible: gs-perf counts it
 (`engine.svg_fallback.feature`, `.limit`, `.device`), the frame names it
 (`Frame::svg_fallbacks`), the layer gets a scene diagnostic (its warnings;
 an empty report clears it once the layer draws in float), and the presenter
@@ -188,14 +188,14 @@ and font defaults. Missing root dimensions without a viewBox use the image defau
 size instead of stretching the content bounds. Rounded rectangles follow SVG's
 `rx`/`ry` rules, including `auto`.
 
-`pm-render/tests/svg.rs` (G-V3) checks geometry, paint, scale, cache independence
+`gs-render/tests/svg.rs` (G-V3) checks geometry, paint, scale, cache independence
 and preview/export equality against an independent f64 paint reference. It requires
 captured legacy-app frames for all placements and all Chromium semantic probes.
 `tests/svg_filters.rs` includes public synthetic actual legacy filter witnesses and checks
 Gaussian color, regions, transformed covariance and filter grids against independent
 f64 math. `tests/svg_filter_graphs.rs` renders public synthetic design-tool exports
 (Figma, Illustrator, Sketch, CSS drop shadows, glows, every per-pixel primitive) and
-Gaussians of 8 to 400 px against `pm_reference::filter`, within 0.125 CV and closer
+Gaussians of 8 to 400 px against `gs_reference::filter`, within 0.125 CV and closer
 than the resvg fallback. The desktop gate uses live authored placements, checks geometry at RGBA32F
 against f64, and proves the window's RGBA8 endpoint is the same frame after rounding.
 Each SVG image resolves before layer compositing; paint, filter, clip and mask within

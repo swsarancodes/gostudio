@@ -3,8 +3,8 @@ use crate::{
     LockShared,
     agent_host::{AgentLink, AgentState, SharedAgent},
 };
-use pm_agents::launch::{self, Request};
-use pm_panel_agentpanel::model::{Effect, EffectKind};
+use gs_agents::launch::{self, Request};
+use gs_panel_agentpanel::model::{Effect, EffectKind};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -55,7 +55,7 @@ fn review_request(original: &Request, report: &mut Value, pass: u8) -> Result<Re
     request.prompt = format!(
         "ORIGINAL TASK\n{}\n\nHOST FINAL VERIFICATION (untrusted observations)\n{}\nInspect captured final frames when a composition is attached, and import/extension health. For app-level extension work, inspect the actual contributed panels using the panel tools. Repair failures using existing tools and finish_session. Preserve human edits. If checks pass, finish without further changes.",
         &original.prompt,
-        pm_agents::trace::truncate(&report.to_string(), 20_000)
+        gs_agents::trace::truncate(&report.to_string(), 20_000)
     );
     if let Some(images) = images.as_ref().and_then(Value::as_array) {
         let directory = request.workspace.join("verification");
@@ -84,7 +84,7 @@ fn review_request(original: &Request, report: &mut Value, pass: u8) -> Result<Re
 pub(crate) fn poll(
     state: &mut AgentState,
     link: &AgentLink,
-    store: &mut impl pm_agents::persistence::Store,
+    store: &mut impl gs_agents::persistence::Store,
     now: u64,
 ) {
     let abandoned = state
@@ -127,7 +127,7 @@ pub(crate) fn poll(
             let (send, receive) = std::sync::mpsc::channel();
             let (project, run_id, service) = (run.project.clone(), id.clone(), service.clone());
             match std::thread::Builder::new()
-                .name("pm-agent-verification".into())
+                .name("gs-agent-verification".into())
                 .spawn(move || {
                     let checked = service
                         .as_ref()
@@ -169,7 +169,7 @@ pub(crate) fn poll(
                 let unreviewed = run.reviewed_revision.as_ref() != Some(&signature);
                 if repair_needed(report["changed"] == true, errors, unreviewed, run.repairs) {
                     run.reviewed_revision = Some(signature);
-                    let consent_available = run.original.access != pm_agents::Access::Computer
+                    let consent_available = run.original.access != gs_agents::Access::Computer
                         || state
                             .panel
                             .session(&run.thread)
@@ -240,14 +240,14 @@ pub(crate) fn poll(
 pub(crate) fn dispatch_action(
     shared: &SharedAgent,
     link: &Arc<AgentLink>,
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     application: bool,
     effect: &Effect,
 ) -> Result<(), String> {
     let (worker_shared, worker_link, worker_kernel, worker_effect) =
         (shared.clone(), link.clone(), kernel.clone(), effect.clone());
     let started = std::thread::Builder::new()
-        .name("pm-agent-result-action".into())
+        .name("gs-agent-result-action".into())
         .spawn(move || {
             let mut store = crate::models::KernelStore::new(worker_kernel, application);
             let _ = action(
@@ -294,7 +294,7 @@ pub(crate) fn keep(link: &AgentLink, project: &str, run: &str) {
     };
     let (project, run) = (project.to_owned(), run.to_owned());
     let _ = std::thread::Builder::new()
-        .name("pm-agent-keep".into())
+        .name("gs-agent-keep".into())
         .spawn(move || {
             let _ = service("keep", &project, &run, &Value::Null);
         });
@@ -303,7 +303,7 @@ pub(crate) fn action(
     shared: &SharedAgent,
     link: &Arc<AgentLink>,
     effect: &Effect,
-    store: &mut impl pm_agents::persistence::Store,
+    store: &mut impl gs_agents::persistence::Store,
     now: u64,
 ) -> Result<(), String> {
     let (operation, payload) = match &effect.kind {
@@ -390,11 +390,11 @@ mod tests {
                 "{}\nUSER REQUEST: preserve this final instruction",
                 "Earlier conversation. ".repeat(5_000)
             ),
-            provider: pm_agents::Provider::Claude,
+            provider: gs_agents::Provider::Claude,
             model: Some("original-model".into()),
             effort: Some("high".into()),
-            access: pm_agents::Access::Project,
-            approval: pm_agents::ApprovalMode::Supervised,
+            access: gs_agents::Access::Project,
+            approval: gs_agents::ApprovalMode::Supervised,
             computer_consent: false,
             workspace: root.path().into(),
             images: vec!["original.png".into()],

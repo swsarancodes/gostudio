@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
-use pm_kernel::{DocumentStore, ProjectIoError, SaveReceipt};
+use gs_kernel::project_io::{OpenOptions, SaveOptions, SaveTarget, open_project};
+use gs_kernel::{DocumentStore, ProjectIoError, SaveReceipt};
 
 /// A fresh directory under the system temp dir, removed on drop.
 pub struct TempDir(pub PathBuf);
@@ -18,7 +18,7 @@ impl TempDir {
             .unwrap()
             .as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "pm-kernel-{tag}-{}-{nanos}-{}",
+            "gs-kernel-{tag}-{}-{nanos}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -55,11 +55,11 @@ impl Drop for TempDir {
 /// A Trash for tests: a file goes into `dir`, intact, under a fresh name;
 /// a file on another volume goes into a `.Trashes` folder beside it, as the
 /// system's Trash has one per volume.
-pub fn trash(dir: &Path) -> pm_kernel::project_io::TrashHook {
+pub fn trash(dir: &Path) -> gs_kernel::project_io::TrashHook {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let dir = dir.to_owned();
-    pm_kernel::project_io::TrashHook(std::sync::Arc::new(move |path: &Path| {
+    gs_kernel::project_io::TrashHook(std::sync::Arc::new(move |path: &Path| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let name = format!("{}-{name}", N.fetch_add(1, Ordering::Relaxed));
         std::fs::create_dir_all(&dir)?;
@@ -96,7 +96,7 @@ pub fn ts_fixture(name: &str) -> PathBuf {
 
 pub fn engine_fixture(rel: &str) -> PathBuf {
     crate_dir()
-        .join("../../../../engine/crates/pm-model/tests/fixtures")
+        .join("../../../../engine/crates/gs-model/tests/fixtures")
         .join(rel)
 }
 
@@ -140,10 +140,10 @@ pub fn read(path: &Path) -> Vec<u8> {
 
 pub fn opacity_of(store: &DocumentStore, layer: &str) -> Option<f64> {
     let root = store.root()?;
-    let loc = pm_kernel::model::find_layer(root, layer)?;
-    let node = pm_kernel::model::layer_at(root, &loc)?;
+    let loc = gs_kernel::model::find_layer(root, layer)?;
+    let node = gs_kernel::model::layer_at(root, &loc)?;
     match node.get("p")?.get("opacity")?.get("v")?.kind() {
-        pm_model::NodeKind::Number(n) => Some(*n),
+        gs_model::NodeKind::Number(n) => Some(*n),
         _ => None,
     }
 }

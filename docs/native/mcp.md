@@ -2,9 +2,9 @@
 
 ## Current state (2026-11-05)
 
-The app and the `powermove-mcp` binary share one tool path: `McpSession` over
+The app and the `gostudio-mcp` binary share one tool path: `McpSession` over
 `Automation`. `Automation` either owns a kernel (headless binary) or attaches to
-the running app through `pm_mcp::app_host::Host` (`Automation::attached`). The
+the running app through `gs_mcp::app_host::Host` (`Automation::attached`). The
 app's `Connection` only adds its session fence. Error strings therefore match
 between the two hosts. `ActorAutomation` remains for acceptance scenarios and has
 no production caller.
@@ -21,8 +21,8 @@ window still shows. A windowless host uses slot 0.
 `app/src/mcp_services.rs` holds the production hosts:
 
 - `export_video` and `render_frames` run the same `--engine-job` child as the
-  Export panel. Exports land in `~/Powermove`, or `<profile>/exports` for an
-  explicit `--profile`. Effects need `pm-glsl-compiler` beside the executable;
+  Export panel. Exports land in `~/goStudio`, or `<profile>/exports` for an
+  explicit `--profile`. Effects need `gs-glsl-compiler` beside the executable;
   `package.py --glsl-compiler` puts it there.
   Windowless projects also own raster wrappers, base layer rasters and the
   shared font registry. A hidden WebKit document answers extensions' DOM
@@ -30,18 +30,18 @@ window still shows. A windowless host uses slot 0.
   no editor window is shown. This keeps text-replacing and caret effects active
   in headless captures as well as shader-only effects.
 - `probe_media`, `sample_media_frames`, `media_contact_sheet` and
-  `media_waveform` read originals through `pm-media`. Layer targets refuse until
+  `media_waveform` read originals through `gs-media`. Layer targets refuse until
   evaluated clip timing exists; pass `assetId`. The `informative` frame scan
   refuses. Loudness is peak level only.
 - `import_media`, `replace_media` and `import_media_to_timeline` retain originals
   through `Archive::retain_path` and admit them with `Call::AdmitMedia`, so they
   use normal media Undo. Kinds and types come from Import Media's table
-  (`pm_builtins::media_import::classify`), plus glTF and OBJ models. Images
+  (`gs_builtins::media_import::classify`), plus glTF and OBJ models. Images
   aren't converted and videos get no playback proxy.
   3D models import but aren't placed; use `edit_3d`. `list_media` reports
   availability from the kernel's media table.
 - `publish_extensions`, `fork_builtin_extension` and `stage_fork_rebase` follow
-  main's contract through `pm_mcp::extensions` and the app's
+  main's contract through `gs_mcp::extensions` and the app's
   `extension_authoring.rs`; see [extensions-app.md](extensions-app.md#agent-authoring).
 - Panel and workspace tools (`open_panel`, `get_panel_state`, `interact_panel`,
   `capture_panel`, `computer_use_panel`, `set_panel_layout`,
@@ -65,7 +65,7 @@ the running binary in both directions.
 <!-- refused-tools -->
 | Tools | What is missing |
 |---|---|
-| `capture_panel`, `computer_use_panel`, `get_panel_state`, `get_workspace_state`, `interact_panel`, `list_commands`, `open_panel`, `run_command`, `set_panel_layout` | A window: only the headless `--powermove-mcp` host refuses these. The running app answers them on its main thread (`app/src/panel_bridge.rs`). |
+| `capture_panel`, `computer_use_panel`, `get_panel_state`, `get_workspace_state`, `interact_panel`, `list_commands`, `open_panel`, `run_command`, `set_panel_layout` | A window: only the headless `--gostudio-mcp` host refuses these. The running app answers them on its main thread (`app/src/panel_bridge.rs`). |
 | `store_install`, `store_library`, `store_publish`, `store_publish_prepare`, `store_uninstall`, `store_update` | Install and update: the Store serves no release signature yet (`GET /v1/store/releases/<id>/signature`, [store-host.md](store-host.md)), and public hashes come over the same channel as the bytes, so nothing can be verified. Library, uninstall and publish: main's provenance, update checks and publish confirmation aren't ported. |
 | `thread_launch`, `thread_send`, `thread_cancel` | A window: only the headless host refuses these. The app runs them on the window's Agent panel (`Builtins::agent_thread_control`). |
 | `orchestrator_capabilities`, `delegate_task`, `task_status`, `task_send`, `task_cancel`, `thread_watch`, `thread_unwatch`, `publish_visual_reply` | A window: only the headless host refuses these. The app runs them for the calling provider run (`--agent-run`) on its window's Agent panel (`builtins/src/agent_tasks.rs`). |
@@ -73,7 +73,7 @@ the running binary in both directions.
 
 The sections below are older dated notes. Where they differ, this section wins.
 
-Crate: `apps/native/crates/mcp` (`pm-mcp`); binary: `powermove-mcp`.
+Crate: `apps/native/crates/mcp` (`gs-mcp`); binary: `gostudio-mcp`.
 Status: **67 tools / 67 schema-identical / 21 standalone bodies + 10 host-backed adapters / 36 pending**.
 `catalog::IMPLEMENTED` contains 31 bodies/adapters; `HOST_BACKED` identifies the
 ten that require an injected engine/export worker, native Store transport or
@@ -126,13 +126,13 @@ row's input schema, description and name match v1.2.0.
 | `publish_extensions` | Yes | Pending | V8/Svelte compiler exists; missing complete API pack, source scanner, isolated activation validation and atomic source promotion/reload coordinator |
 | `import_media_to_timeline` | Yes | Pending | ImportQueue/MediaCatalog exist; missing durable original-byte admission, retained versions, media Undo and coordinated timeline placement |
 | `finish_session` | Yes | Implemented | Actor-bound kernel mark/squash/restore + journal publication |
-| `orchestrator_capabilities` | Yes | Pending | pm-agents provider protocols exist; missing root-run/provider/model catalog and application orchestration manager |
+| `orchestrator_capabilities` | Yes | Pending | gs-agents provider protocols exist; missing root-run/provider/model catalog and application orchestration manager |
 | `delegate_task` | Yes | Pending | Missing root-owned task graph, inherited authority/approvals, provider selection, durable child scope and delivery coordinator |
 | `task_status` | Yes | Pending | Missing root-owned task records, bounded wait and terminal-result acknowledgement coordinator |
 | `task_cancel` | Yes | Pending | Missing root/task ownership, descendant cancellation and provider child draining coordinator |
 | `task_send` | Yes | Pending | Missing task ownership, live steering and interrupt/resume coordinator preserving task/workspace identity |
 | `thread_launch` | Yes | Pending | Missing ordinary conversation creation/run host and inherited project/planning authority |
-| `thread_list` | Yes | Pending | pm-agents conversation persistence exists; missing authorized project-scoped ordinary-thread inventory |
+| `thread_list` | Yes | Pending | gs-agents conversation persistence exists; missing authorized project-scoped ordinary-thread inventory |
 | `thread_read` | Yes | Pending | Missing authorized project-scoped ordinary-thread read/context adapter |
 | `thread_send` | Yes | Pending | Missing ordinary-thread steering/continuation and model/effort selection coordinator |
 | `thread_watch` | Yes | Pending | Missing run-specific watch ownership and automatic result delivery/resume coordinator |
@@ -142,10 +142,10 @@ row's input schema, description and name match v1.2.0.
 | `get_timeline` | Yes | Implemented | Kernel snapshot, transport time, query evaluation; paged strips |
 | `edit_layer_strips` | Yes | Implemented | Kernel timing/layer commands + atomic id-keyed operations |
 | `manage_project` | Yes | Implemented | Kernel shell library operations; active-project rename via CompCommand |
-| `save_project` | Yes | Implemented | Generation-bound shell SaveAs / Save; PMV4 writer and locks |
+| `save_project` | Yes | Implemented | Generation-bound shell SaveAs / Save; GSV4 writer and locks |
 | `export_video` | Yes | Adapter | ExportChild video worker; frozen options, immutable snapshot and verified output path |
 | `get_3d_scene` | Yes | Implemented | Kernel allProps/evaluation/compositionScene queries; frozen v1.2.0 result projection |
-| `edit_3d` | Yes | Pending | `pm-kernel::Scene3dCommand::plan` still returns NotImplemented; missing complete frozen scene command/validation adapter |
+| `edit_3d` | Yes | Pending | `gs-kernel::Scene3dCommand::plan` still returns NotImplemented; missing complete frozen scene command/validation adapter |
 | `fork_builtin_extension` | Yes | Adapter | Native `BuiltinSources`: explicit shipped root, frozen manifest validation, inert run staging and pristine merge base |
 | `get_project_state` | Yes | Implemented | Kernel snapshot, selection, query evaluation; paged digest |
 | `list_media` | Yes | Implemented | Kernel asset/folder/reference digest; optional MediaRegistry reports real runtime availability |
@@ -153,7 +153,7 @@ row's input schema, description and name match v1.2.0.
 | `import_media` | Yes | Pending | Missing durable original-byte storage/fingerprint/probe admission and coordinated kernel/media Undo; AddAsset alone is metadata |
 | `manage_media` | Yes | Implemented | Guarded kernel metadata edits and native Undo; never deletes stored/source bytes |
 | `select_layers` | Yes | Implemented | Kernel SelectionCall; ephemeral selection publication |
-| `inspect_creative_workspace` | Yes | Pending | Missing native After Effects preference/layout and script/CEP/plugin inventory reader; no equivalent in pm-services |
+| `inspect_creative_workspace` | Yes | Pending | Missing native After Effects preference/layout and script/CEP/plugin inventory reader; no equivalent in gs-services |
 | `set_panel_layout` | Yes | Pending | Kernel workspace facts exist; missing workspace edit service and external workspace Undo/Redo continuations |
 | `get_panel_layout` | Yes | Implemented | Kernel project/named workspace snapshot + winning panel registrations; tagged digest |
 | `inspect_creative_extension` | Yes | Pending | Missing opaque creative-tool inventory and bounded no-symlink source/include reader |
@@ -175,7 +175,7 @@ row's input schema, description and name match v1.2.0.
 | `media_waveform` | Yes | Adapter | EngineHook measured audio/image worker; frozen windows, silence/loudness and time mapping |
 | `transcribe_media` | Yes | Pending | No native speech model/session/job/cache service or original PCM staging binding; promedia Decoder is an injected trait |
 | `check_project` | Yes | Implemented | Kernel active/worldOpacity/sourceTime queries; optional media status and measured peaks |
-| `store_search` | Yes | Adapter | Rust listing projection → `NativeStoreReads` → actual `pm-services::store::StoreTransport` GET `/v1/store/extensions` |
+| `store_search` | Yes | Adapter | Rust listing projection → `NativeStoreReads` → actual `gs-services::store::StoreTransport` GET `/v1/store/extensions` |
 | `store_extension` | Yes | Adapter | Rust detail/release-history projection → native Store transport GET `/v1/store/x/{handle}/{slug}` |
 | `store_source` | Yes | Adapter | Rust release-ID tree/file adapter → native Store transport GET release/tree and coordinate `/r/{version}/file/{path}` |
 | `store_library` | Yes | Pending | Missing full installed manifest/health/trust/provenance snapshot, local-tree hashing and update-check binding |
@@ -184,7 +184,7 @@ row's input schema, description and name match v1.2.0.
 | `store_uninstall` | Yes | Pending | Archive-preserving store-host uninstall exists; missing durable StoreKernel and extension registry/runtime refresh binding |
 | `store_publish_prepare` | Yes | Pending | Missing publisher identity/provenance, local source-tree collection, permission/secret scanner and publish-plan coordinator |
 | `store_publish` | Yes | Pending | Missing authenticated publisher, prepared-plan revalidation and native publish confirmation/receipt host |
-| `generate_captions` | Yes | Pending | pm-captions is pure cue/text data; missing speech/model job host and kernel caption command admission (still NotImplemented) |
+| `generate_captions` | Yes | Pending | gs-captions is pure cue/text data; missing speech/model job host and kernel caption command admission (still NotImplemented) |
 | `export_captions` | Yes | Implemented | ExportChild caption method; default pure Rust SRT/WebVTT exporter |
 
 ## Wave 2 kernel/engine audit
@@ -242,7 +242,7 @@ Acceptance integration: **do not use `edit_video` as W033.unavailable**.
 `get_workspace_state` remains pending in every standalone configuration. Other
 stable pending choices are `import_media`, `replace_media`, `edit_3d`,
 `generate_captions`, `capture_panel`, `computer_use_panel` and the Store/agent
-families. This lane does not edit pm-acceptance.
+families. This lane does not edit gs-acceptance.
 
 ## Wave 3 backing audit and native bindings
 
@@ -252,7 +252,7 @@ pending with exact missing backing in the table above. Existing service crates
 provide primitives, not every end-to-end MCP guarantee:
 
 * `kernel/src/commands/captions.rs` and `scene3d.rs` still return
-  `CommandError::NotImplemented`. `pm-captions` supplies normalization, editing
+  `CommandError::NotImplemented`. `gs-captions` supplies normalization, editing
   and subtitle codecs, not a speech model/service or kernel command admission.
   `promedia/src/media.rs::MediaCatalog` retains original/proxy relationships;
   `promedia/src/codec.rs::{Decoder,Encoder}` are injected traits. These do not
@@ -269,14 +269,14 @@ provide primitives, not every end-to-end MCP guarantee:
   but that does not certify encoded MCP captures with arbitrary active extension
   producers/project fonts. Existing six EngineHook/ExportChild adapters remain
   explicit application integration requirements.
-* `pm-agents` implements provider protocols, runtime/approval and conversation
+* `gs-agents` implements provider protocols, runtime/approval and conversation
   primitives. The frozen root-task graph, ordinary-thread coordinator, watches,
   provider catalog and automatic delivery are not an MCP-hosted service yet.
 
 ### Concrete host bindings within the MCP-owned path
 
 The app binds the MCP worker's Store reads and media registry in
-`apps/native/crates/app/src/mcp_services.rs`. The standalone `powermove-mcp`
+`apps/native/crates/app/src/mcp_services.rs`. The standalone `gostudio-mcp`
 binary does not discover an HTTP client, app resource root or loaded catalog.
 
 Rust maps catalog listings, full detail/release histories and release-ID-addressed
@@ -358,7 +358,7 @@ are immediate commit boundaries, outside composition snapshot rollback.
 
 `save_project` uses the current generation-bound session. First export uses
 shell SaveAs in the explicit host exports directory; later saves use shell Save.
-The kernel owns locking, PMV4 media packing, associated-file metadata, library
+The kernel owns locking, GSV4 media packing, associated-file metadata, library
 checkpoint and journal rebasing. Recovery-copy/fallback results are surfaced
 as errors with their kernel details, never represented as a successful save to
 the original file. The asynchronous actor adapter also exposes Save/SaveAs and
@@ -413,14 +413,14 @@ adds an authenticated IPv4-loopback bridge. Its random credential lives only
 in a mode-0600 `mcp/connection.json` under the explicit profile, inside a private
 directory; descriptor creation refuses another owner. Shutdown closes/joins
 clients, attempts their rollbacks and removes only its own descriptor.
-`--powermove-mcp` runs the stdio proxy against that descriptor. It never starts
+`--gostudio-mcp` runs the stdio proxy against that descriptor. It never starts
 or attaches to an installed editor implicitly.
 
 Example with a **new disposable profile**, after building with the pinned
 workspace toolchain:
 
 ```sh
-powermove-mcp --profile /absolute/disposable-native-profile --exports /absolute/disposable-exports
+gostudio-mcp --profile /absolute/disposable-native-profile --exports /absolute/disposable-exports
 ```
 
 The standalone `Automation` serializes its sole Kernel owner behind the worker
@@ -467,7 +467,7 @@ to block the UI thread or create another kernel writer.
 | Guard whole-run restores conservatively | A cancelled run must not remove acknowledged foreign work. |
 | Bind runs to document identity as well as ID/revision | Reopening the same ID creates a different document lifetime. |
 | Keep standalone ownership separate from the app actor adapter | Missing actor hooks must not lead to a second writer in the application. |
-| Use session SaveAs/Save instead of direct PMV writes | File locks, destination, metadata, recovery and journal rebasing stay coordinated. |
+| Use session SaveAs/Save instead of direct GSV writes | File locks, destination, metadata, recovery and journal rebasing stay coordinated. |
 | Keep applied notices alongside acknowledgements | A durability warning does not mean an edit failed to apply. |
 | Provide inert staging and explicit host hooks | No unimplemented scripting, rendering or extension activation is advertised as functional. |
 
@@ -490,7 +490,7 @@ to block the UI thread or create another kernel writer.
 
 ### Engine and media
 
-* Bind the existing pm-engine-service Headless renderer and export-child jobs to
+* Bind the existing gs-engine-service Headless renderer and export-child jobs to
   EngineHook/ExportChild in the app, with original media resolution, project fonts,
   active extension definitions, encoded PNG/JPEG and child cancellation/reaping.
   The Linux standalone binary has no real engine service. Decoder/probe, measured
@@ -521,8 +521,8 @@ to block the UI thread or create another kernel writer.
 **62 MCP tests pass** (5 unit, 24 existing conformance, 22 wave-2 and 11 wave-3).
 **273 kernel tests pass, 1 optional test ignored**. **10 native backend tests
 pass** (5 source/manifest/fork/archive tests and 5 actual service transport/catalog
-binding tests). Package formatting and strict all-target Clippy pass for pm-mcp
-and pm-mcp-backends. Both required Git tags must be fetched (`v1.2.0`, `v1.3.0`)
+binding tests). Package formatting and strict all-target Clippy pass for gs-mcp
+and gs-mcp-backends. Both required Git tags must be fetched (`v1.2.0`, `v1.3.0`)
 for the existing kernel/MCP source-oracle tests; a first combined run stopped
 because this fresh checkout lacked v1.3.0, then the full run passed after fetching
 it. No kernel source change was required.
@@ -538,9 +538,9 @@ provider login, installed app/profile scan or user project was used.
 
 ```sh
 # From apps/native
-cargo test --locked -p pm-mcp -p pm-kernel
-cargo fmt -p pm-mcp -- --check
-cargo clippy --locked -p pm-mcp --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-mcp -p gs-kernel
+cargo fmt -p gs-mcp -- --check
+cargo clippy --locked -p gs-mcp --all-targets --no-deps -- -D warnings
 ```
 
 macOS still needs application dependency/lockfile integration, native transport
@@ -555,7 +555,7 @@ Wave 2 verification: **51 MCP tests pass** (5 unit + 24 existing integration +
 22 new integration tests); **267 kernel tests pass, 1 optional test ignored**.
 The required combined default test run passed; one earlier kernel selection-event
 ordering failure passed its exact retry and the full rerun without kernel edits.
-Package formatting and strict all-target Clippy pass with no pm-mcp warnings;
+Package formatting and strict all-target Clippy pass with no gs-mcp warnings;
 Linux still reports the existing unused `path` warning in kernel locks.rs.
 Verification runs on Linux with pinned Rust 1.96.1 and Node 24.19.0.
 Node is test-only. All runtime additions are Rust; no Node/Chromium dependency or
@@ -571,11 +571,11 @@ its outputs. Those image bytes prove transport integrity, not Metal/FFmpeg pixel
 correctness. The checked-in PNG/JPEG fixture contains only synthetic flat colour.
 `scene-v1.2.0.json` and `export-v1.2.0.json` are generated by tagged code and the
 tag's Zod 4.6.5, never by native output. The 3D fixtures canonicalize object-key
-ordering before digesting, matching pm-model's documented unordered-object
+ordering before digesting, matching gs-model's documented unordered-object
 semantics; arrays retain their order. No live app/profile/project was captured.
 
 Regenerate those two fixtures with `scripts/scene-fixtures.mjs` and a disposable
-npm prefix containing Zod 4.6.5; set `PM_ORACLE_MODULE_ROOT` to that prefix.
+npm prefix containing Zod 4.6.5; set `GS_ORACLE_MODULE_ROOT` to that prefix.
 Ordinary Rust tests consume the committed fixtures and require only Node with
 `stripTypeScriptTypes`, not npm or Zod. The frozen 67-tool catalog and stored
 installed transport replay remain unchanged.
@@ -583,9 +583,9 @@ installed transport replay remain unchanged.
 Required commands, from `apps/native`:
 
 ```sh
-cargo test --locked -p pm-mcp -p pm-kernel
-cargo fmt -p pm-mcp -- --check
-cargo clippy --locked -p pm-mcp --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-mcp -p gs-kernel
+cargo fmt -p gs-mcp -- --check
+cargo clippy --locked -p gs-mcp --all-targets --no-deps -- -D warnings
 ```
 
 macOS verification still required: real Headless pixels/fonts/extension producers,
@@ -612,7 +612,7 @@ npm/Zod. Generation refuses unexpected TypeError/ReferenceError failures instead
 of recording broken seams as expected tool errors:
 
 ```sh
-PM_ORACLE_MODULE_ROOT=/absolute/disposable-npm-prefix \
+GS_ORACLE_MODULE_ROOT=/absolute/disposable-npm-prefix \
   node apps/native/crates/mcp/scripts/error-pairs.mjs --write
 ```
 
@@ -659,7 +659,7 @@ The acceptance/W1 owners must append this attribution correction and retain
 both cases as blocked on that additive implementation; those files are outside
 this lane's ownership. The existing acceptance blocker therefore remains visible.
 
-### Real PMV ingress for A506 consumers
+### Real GSV ingress for A506 consumers
 
 `Automation::open_file(id, absolute_working_path)` exposes the kernel's
 `PrepareOpen(File)`/adoption path without changing any frozen tool schema. It
@@ -669,11 +669,11 @@ Call this on the MCP worker with an explicitly selected working copy before
 starting a session. Recovery/copy outcomes remain errors requiring the host's
 existing decision flow; they are never silently accepted as writable originals.
 
-A synthetic real PCM WAV is packed into a PMV, copied to a working file, opened
+A synthetic real PCM WAV is packed into a GSV, copied to a working file, opened
 through this public ingress, edited and saved through MCP, then reopened with the
 production reader and again through public ingress. The test verifies every WAV
 byte, native persisted Undo history, opaque memory/unknown fields and unchanged
-original PMV bytes. This supplies the previously missing MCP-owned ingress for
+original GSV bytes. This supplies the previously missing MCP-owned ingress for
 A506's acceptance fixture. It does not certify every real-project media case,
 decoding, migration or audible playback.
 
@@ -732,7 +732,7 @@ the recorded oracle locale, including uppercase names and Unicode content.
 native Unicode collation. The root native lockfile adds only the MCP dependency
 edges and four required collation packages, with no version upgrades. The owned
 backend lockfile is also reconciled with the real dependency graph (including
-its previously absent pm-promedia→pm-protocol edges); no dependency was bulk-upgraded.
+its previously absent gs-promedia→gs-protocol edges); no dependency was bulk-upgraded.
 No new crate/workspace member, Node runtime, Chromium dependency or visual
 surface was introduced. **No DESIGN-TODO(opus) was added:** no design choice or
 provisional UI was made.
@@ -741,7 +741,7 @@ provisional UI was made.
 
 | Tools | Required backing still absent on this base |
 | --- | --- |
-| `orchestrator_capabilities`, `delegate_task`, `task_status`, `task_cancel`, `task_send`, `thread_launch`, `thread_send`, `thread_watch`, `thread_unwatch`, `thread_cancel`, `publish_visual_reply` | Root-owned provider/model/task/thread/watch/visual-attachment coordinator, authority, durable lifecycle, cancellation/draining and delivery. pm-agents provider/conversation primitives alone are insufficient. |
+| `orchestrator_capabilities`, `delegate_task`, `task_status`, `task_cancel`, `task_send`, `thread_launch`, `thread_send`, `thread_watch`, `thread_unwatch`, `thread_cancel`, `publish_visual_reply` | Root-owned provider/model/task/thread/watch/visual-attachment coordinator, authority, durable lifecycle, cancellation/draining and delivery. gs-agents provider/conversation primitives alone are insufficient. |
 | `publish_extensions`, `stage_fork_rebase` | Complete API pack, provenance/base inventory, compiler/scanner/isolated activation admission and atomic promotion/reload/rebase coordinator. |
 | `import_media_to_timeline`, `import_media`, `replace_media` | Durable original-byte/fingerprint/probe admission, retained runtime versions and native media Undo coordinated with the kernel. File-open ingress does not implement media import. |
 | `edit_3d` | Complete scene edit/validation admission: `kernel/src/commands/scene3d.rs` still returns `NotImplemented`. |
@@ -819,8 +819,8 @@ completion or Mac/application conformance claim.
   Desktop, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio and OpenCode. Seven
   JSON variants and Codex TOML have native writers; Claude Code uses an injected
   CLI trait with source-paired argument/result checks. Missing CLI backing is
-  a visible error. Native `powermove-native` bundle paths are recognized alongside
-  legacy `Powermove` paths. No Node launcher or automatic startup setup is added.
+  a visible error. Native `gostudio-native` bundle paths are recognized alongside
+  legacy `goStudio` paths. No Node launcher or automatic startup setup is added.
 - **Claude Desktop connect requires `RegistrationConsent::ask` approval.** An
   absent or denying consent host returns before settings, archives, directories
   or receipts are written. Inspection and constructors cannot register a client.
@@ -924,17 +924,17 @@ Commands below run from the repository root after sourcing the activation script
 
 | Command | Final result |
 | --- | --- |
-| `cargo test --locked --manifest-path apps/native/Cargo.toml -p pm-mcp` | 126 passed, zero failed/ignored, normal parallel harness. |
-| `cargo test --locked --manifest-path apps/native/Cargo.toml -p pm-mcp -p pm-kernel -- --test-threads=1` | 399 passed (126 MCP + 273 kernel), zero failed, one pre-existing optional real-profile smoke test ignored. |
+| `cargo test --locked --manifest-path apps/native/Cargo.toml -p gs-mcp` | 126 passed, zero failed/ignored, normal parallel harness. |
+| `cargo test --locked --manifest-path apps/native/Cargo.toml -p gs-mcp -p gs-kernel -- --test-threads=1` | 399 passed (126 MCP + 273 kernel), zero failed, one pre-existing optional real-profile smoke test ignored. |
 | `cargo test --locked --manifest-path apps/native/crates/mcp/backends/Cargo.toml` | 10 passed, zero failed/ignored. |
-| `cargo clippy --locked --manifest-path apps/native/Cargo.toml -p pm-mcp --all-targets -- -D warnings` | Clean. |
+| `cargo clippy --locked --manifest-path apps/native/Cargo.toml -p gs-mcp --all-targets -- -D warnings` | Clean. |
 | `cargo clippy --locked --manifest-path apps/native/crates/mcp/backends/Cargo.toml --all-targets -- -D warnings` | Clean. |
-| `cargo fmt --manifest-path apps/native/Cargo.toml -p pm-mcp -- --check` | Clean. |
+| `cargo fmt --manifest-path apps/native/Cargo.toml -p gs-mcp -- --check` | Clean. |
 | `cargo fmt --manifest-path apps/native/crates/mcp/backends/Cargo.toml -- --check` | Clean. |
 | `node apps/native/crates/mcp/scripts/main-oracle.mjs` | 68 current tool names/descriptions/schemas identical. |
 | `node apps/native/crates/mcp/scripts/tag-oracle.mjs` | 67 historical tool names/descriptions/schemas identical. |
-| `PM_ORACLE_MODULE_ROOT=work/oracle node apps/native/crates/mcp/scripts/main-error-pairs.mjs` | 213 current source gate/parser refusals unchanged. |
-| `PM_ORACLE_MODULE_ROOT=work/oracle node apps/native/crates/mcp/scripts/error-pairs.mjs` | 209 historical source gate/parser refusals unchanged. |
+| `GS_ORACLE_MODULE_ROOT=work/oracle node apps/native/crates/mcp/scripts/main-error-pairs.mjs` | 213 current source gate/parser refusals unchanged. |
+| `GS_ORACLE_MODULE_ROOT=work/oracle node apps/native/crates/mcp/scripts/error-pairs.mjs` | 209 historical source gate/parser refusals unchanged. |
 
 The last two optional fixture-regeneration checks require a disposable npm
 prefix with the source's Zod 4.6.5; committed fixtures suffice for normal Rust

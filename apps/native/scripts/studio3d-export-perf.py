@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure the app's real MCP -> Export panel worker -> encoder path.
 
-Run under nice -n 10 flock /tmp/pm-build.lock. Uses a fresh, private profile
+Run under nice -n 10 flock /tmp/gs-build.lock. Uses a fresh, private profile
 and a cloned input; edits only its in-memory work area through kernel commands.
 No renderer sample/noise settings are changed. Results include startup/encode.
 """
@@ -130,7 +130,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     out = args.out.resolve()
     project = args.project.resolve()
-    cloned = out / "source.pmv"
+    cloned = out / "source.gsv"
     if subprocess.run(["cp", "-c", str(project), str(cloned)], capture_output=True).returncode:
         shutil.copyfile(project, cloned)
     source_hash = sha256(project)
@@ -138,8 +138,8 @@ def main():
         raise RuntimeError("Input clone checksum mismatch")
     profile = out / "profile"
     profile.mkdir()
-    env = dict(os.environ, STUDIO_TIMINGS="1", PM_EXPORT_PROFILE="1")
-    if args.oidn_device:env["PM_STUDIO_OIDN_DEVICE"]=args.oidn_device
+    env = dict(os.environ, STUDIO_TIMINGS="1", GS_EXPORT_PROFILE="1")
+    if args.oidn_device:env["GS_STUDIO_OIDN_DEVICE"]=args.oidn_device
     if args.library_dir:
         env["DYLD_LIBRARY_PATH"] = os.pathsep.join(str(p.resolve(strict=True)) for p in args.library_dir)
     if args.sample_counts:
@@ -159,7 +159,7 @@ def main():
     signal.signal(signal.SIGTERM, interrupted)
     started = time.monotonic()
     with (out / "native.log").open("wb") as log:
-        process = subprocess.Popen([str(executable), "--powermove-mcp", "--profile", str(profile), str(cloned)],
+        process = subprocess.Popen([str(executable), "--gostudio-mcp", "--profile", str(profile), str(cloned)],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, env=env, start_new_session=True)
         # Read-only footprint samplers attach to this private instance, never
         # to another lane's process or the owner's running editor.

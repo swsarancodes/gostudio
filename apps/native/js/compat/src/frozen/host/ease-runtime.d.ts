@@ -1,1 +1,1 @@
-export function install(PM: Record<string, any>): void;
+export function install(GS: Record<string, any>): void;

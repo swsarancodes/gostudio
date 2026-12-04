@@ -28,7 +28,7 @@ padding, so a region equals the corresponding full-frame pixels.
 | Nine blend modes (normal, add, screen, multiply, overlay, soft light, difference, lighten, darken), keyframed blend modes, with opacity | Drawn | Corpus `composite/blend-modes`, `composite/blend-animated`: ≤ 1 CV, 100% within 1; `tests/composite.rs` against the f64 `FRAG_COMPOSITE` in both encodings and precisions |
 | Blend modes over translucent stacks, including today's drift | Drawn | `composite/blend-modes-alpha`: bit-exact (opaque and transparent float), see "Today's composite drift" |
 | Unknown and keyed blend modes, unknown and keyed matte modes | Drawn | `composite/unknown-modes` (4 samples): bit-exact |
-| Parametric masks: rect and ellipse, add and subtract, subtract-only coverage, feather (smoothstep, the 0.01 threshold), rotation, negative and tiny sizes, animated channels, animatable enable and mode, the 8-mask limit, masks on rotated, scaled, and skewed layers, singular world matrices | Drawn | `composite/masks` (3 samples), v1 `masks/more-than-eight`: ≤ 1 CV, transparent float ≤ 0.25 CV; `tests/composite.rs` coverage against `pm_vector::ParametricMasks::coverage` |
+| Parametric masks: rect and ellipse, add and subtract, subtract-only coverage, feather (smoothstep, the 0.01 threshold), rotation, negative and tiny sizes, animated channels, animatable enable and mode, the 8-mask limit, masks on rotated, scaled, and skewed layers, singular world matrices | Drawn | `composite/masks` (3 samples), v1 `masks/more-than-eight`: ≤ 1 CV, transparent float ≤ 0.25 CV; `tests/composite.rs` coverage against `gs_vector::ParametricMasks::coverage` |
 | Track mattes: alpha, alpha inverted, luma (Rec.709 on premultiplied E), luma inverted; hidden sources still matte and never draw; source opacity, masks, and blend mode apply; nested mattes; keyframed modes; sources outside their time span give an empty matte; cycles stop at depth 8 | Drawn | `composite/mattes` (3 samples): ≤ 1 CV, float ≤ 0.62 CV; `tests/composite.rs` |
 | Styled groups (opacity, blend, masks, matte) as compositing boundaries, nested; transform-only groups flattened with blended members | Drawn | `composite/groups`: ≤ 1 CV, float 0.25 CV |
 | Precomps with blend modes and masks, mattes inside precomps, precomps as mattes | Drawn | `composite/precomps` (2 samples) |
@@ -89,7 +89,7 @@ previous bound and remains a failing gate when the bound is exceeded.
 
 The matte pass is a `CompPlan` holding only the source, drawn with `{ ...source,
 on: true }` (`Scope::active_forced_on`), carrying today's `matteDepth` (8, carried
-into precomps as `PM._renderOptions3D` carries it). A group used as a matte source
+into precomps as `GS._renderOptions3D` carries it). A group used as a matte source
 recurses until the stack overflows today; here it reports the group and mattes
 with nothing, the same picture.
 
@@ -145,7 +145,7 @@ ones too, with no count limit) is a filled outline (nonzero) in output pixels:
 the layer's `scaledWorld`, the mask's `translate`/`rotate`, and for a bezier
 mask its path's own `translate`/`rotate`/`scale` and `tracePath` closed and
 untrimmed; a parametric mask is an `ellipse` or a signed `rect`
-(`pm_vector::mask`). Each is feathered by the Gaussian of
+(`gs_vector::mask`). Each is feathered by the Gaussian of
 σ = max(0, feather) · |world x| / 2 px, transparent outside the output, and
 drawn in order onto one coverage canvas with `source-over` (add) or
 `destination-out` (subtract); the canvas starts covered when no mask adds. The
@@ -164,7 +164,7 @@ shapes), all on the GPU but the outline:
   `min(1, |area|)`. Exact for outlines that do not overlap themselves; where
   one does, a pixel's winding areas add before the clamp.
 - **Feather.** The exact separable Gaussian of the box-reconstructed pixels
-  (`pm_reference::gaussian`'s weights, 4.5σ, normalized). Up to σ ≈ 5.6 every
+  (`gs_reference::gaussian`'s weights, 4.5σ, normalized). Up to σ ≈ 5.6 every
   pixel is summed; beyond, the blur is exact at nodes ⌊0.36σ⌋ px apart (σₐ = s
   at the nodes, the rest on the node lattice) and 6-point Lagrange in between:
   within 2⁻¹² of the exact blur at any σ, `O(1)` taps per pixel. σ is the
@@ -276,15 +276,15 @@ outside the repository.)
 | `tests/color.rs` | Invariant (2), pipeline transparency (ProRes 4444 XQ → `y416`, ProRes 422 HQ → `v216`), and invariant (1) for 4:2:0, each with linear blending on too | Pass: 0 samples differ |
 | `tests/corpus.rs` | Every supported corpus project of the default captures (v1, render, effects, composite, motion, compclose, compclose2, compclose3), by the gate policy (gate-policy.md): interior within 1 CV of today, edges at least as close to the reference as today, preview == export | Pass |
 | `tests/text_corpus.rs` | Text and captions projects of the same captures, with the built-in definitions | 2026-10-19: `space/groups-25d` drawn: text within the text class, every other pixel exact (max 0); `space/layers-25d` skipped (SVG images, the SVG route) |
-| `tests/path_masks.rs` (G-V2) | 54 path mask coverage canvases (the sweep of today's capture `masks-20261018-171840-8e3cd12e`) against `pm_reference` coverage ⊗ exact Gaussian: within the precision bound, at least as close as today (two-part rule), unfeathered geometry within 10⁻³, repeatable | Pass: engine ≤ 0.08 CV, today up to 95 CV |
-| `composite::gaussian` unit tests | The plan within 2⁻¹² of `pm_reference::gaussian` (steps, bands, impulses, checkerboards, σ 0.02 to 60, both sides of each node spacing); GPU passes equal the CPU model within one f16 step | Pass |
+| `tests/path_masks.rs` (G-V2) | 54 path mask coverage canvases (the sweep of today's capture `masks-20261018-171840-8e3cd12e`) against `gs_reference` coverage ⊗ exact Gaussian: within the precision bound, at least as close as today (two-part rule), unfeathered geometry within 10⁻³, repeatable | Pass: engine ≤ 0.08 CV, today up to 95 CV |
+| `composite::gaussian` unit tests | The plan within 2⁻¹² of `gs_reference::gaussian` (steps, bands, impulses, checkerboards, σ 0.02 to 60, both sides of each node spacing); GPU passes equal the CPU model within one f16 step | Pass |
 | `tests/space25d_picks.rs` | 2.5D layers draw where they are picked; level 2 text on planes | Pass: 338,211 drawn pixels, all picked; level 2 placement 0 misses (motion.md). Samples where a layer draws nothing (today's capture is transparent there too) check no box |
-| `pm-vector` `tests/canvas2d.rs` | Level 1 shape and path rasters against today's, including the viewport sweep | 529 cases: 503 exact, 22 within 1, 4 pinned; the radius-24 cases and every `viewport-*` case must be bit-exact |
-| `pm-color` unit tests | Composite and matte references | Pass |
+| `gs-vector` `tests/canvas2d.rs` | Level 1 shape and path rasters against today's, including the viewport sweep | 529 cases: 503 exact, 22 within 1, 4 pinned; the radius-24 cases and every `viewport-*` case must be bit-exact |
+| `gs-color` unit tests | Composite and matte references | Pass |
 | App: `project-settings.test.ts`, `settings/project-color.test.ts`, `shared/project-color.test.ts`, `engine-stamp.test.ts`, `e2e/project-color.spec.ts` | The Color rows, Undo, the stamp, hidden without the new engine | Pass |
 
 Recapture the corpus cases with
-`pm-electron-lock bun engine/corpus/src/capture.ts --only composite/ --label composite --skip-scenarios --skip-real --no-eval`.
+`gs-electron-lock bun engine/corpus/src/capture.ts --only composite/ --label composite --skip-scenarios --skip-real --no-eval`.
 
 ## Gaps
 
@@ -297,8 +297,8 @@ Recapture the corpus cases with
 
 ## Changes outside the lane
 
-- `pm-eval`: `Evaluator::active_forced_on` and `Scope::active_forced_on`.
-- `pm-render`: `plan.rs` (composite nodes in `draw_layer`, matte passes,
+- `gs-eval`: `Evaluator::active_forced_on` and `Scope::active_forced_on`.
+- `gs-render`: `plan.rs` (composite nodes in `draw_layer`, matte passes,
   `build_with_effects`), `exec.rs` (pass split, `resolve_draws`, `draw_pass`,
   linear decode of solids, backgrounds, and 3D output), `renderer.rs` (project color,
   precision floor, effect host, encoded flip), `pipelines.rs` and
@@ -306,12 +306,12 @@ Recapture the corpus cases with
   `media.rs` (converted stills and frames keyed by working encoding),
   `capability.rs` (blend modes, parametric masks, mattes, and supported project
   color no longer routed; path masks and masks on 3D objects routed).
-- `pm-render/tests`: `headless.rs` capability expectations, `color.rs` linear
+- `gs-render/tests`: `headless.rs` capability expectations, `color.rs` linear
   variants, `corpus.rs` and `support/mod.rs` (composite captures; the drift
   entry, since removed; `routing_forbidden`), `text_corpus.rs` (the capture's
   16 motion-blur samples, routing forbidden).
 - Phase 3c closure (lane compclose). Outside `composite/`, `motion/`,
-  `space25d/`, `sampling/`, `vector/`, and pm-vector, with the reason:
+  `space25d/`, `sampling/`, `vector/`, and gs-vector, with the reason:
   - `plan.rs` (about 300 lines): the blurred slow path, per-sample 3D state of
     blurred 3D objects, level 2 on planes, the path mask route through
     `layer_masks` (now given the output size);
@@ -327,7 +327,7 @@ Recapture the corpus cases with
     the texture is `Rgba8Unorm` and sample-only whatever the precision, which
     `MediaCache::image` documents and a debug assertion checks;
   - `exec.rs`, `shader_layers/plan.rs`: level 2 pyramids and target sizes;
-  - `pm-node` `present/document.rs`: the removed reasons' and the new reason's
+  - `gs-node` `present/document.rs`: the removed reasons' and the new reason's
     descriptions;
   - tests outside the lane: `text_corpus.rs` (built-in definitions, the
     fonts-and-definitions check, failure images of the "rest" pixels),

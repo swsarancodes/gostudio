@@ -6,7 +6,7 @@
 //! probe, store bytes) is the media lane's; the core only records the
 //! asset entry it produces.
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::{Cx, values};
 use crate::project_io::MediaEntry;
@@ -184,7 +184,7 @@ fn set_asset_folder(
     });
     for id in asset_ids {
         let path = vec!["assets".into(), id.as_str().into(), "folder".into()];
-        let Some(asset) = cx.lookup(&path[..2]).map(pm_model::Node::to_value) else {
+        let Some(asset) = cx.lookup(&path[..2]).map(gs_model::Node::to_value) else {
             continue;
         };
         if asset.as_object().is_none() {
@@ -210,14 +210,14 @@ fn layer_asset(layer: &Value) -> Option<&str> {
     layer.get("d")?.get("asset")?.as_str()
 }
 
-/// `PM.MediaImport.removeAsset(project, id)`: layers showing the asset go
+/// `GS.MediaImport.removeAsset(project, id)`: layers showing the asset go
 /// with it (children parented to them are unparented), then the entry.
 fn remove_asset(cx: &mut Cx<'_>, asset_id: &str) -> Result<(), CommandError> {
     if cx.lookup(&["assets".into(), asset_id.into()]).is_none() {
         return Err(CommandError::Invalid("Media not found".into()));
     }
-    let comps: Vec<String> = match cx.root().get("comps").map(pm_model::Node::kind) {
-        Some(pm_model::NodeKind::Object(m)) => m
+    let comps: Vec<String> = match cx.root().get("comps").map(gs_model::Node::kind) {
+        Some(gs_model::NodeKind::Object(m)) => m
             .keys()
             .filter_map(|k| k.as_str().map(str::to_owned))
             .collect(),

@@ -32,7 +32,7 @@ pub use snapshot::{Channel, Key, Layer, Marker, Row, RowId, TimelineIndex, Trans
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use pm_kernel::{Call, Caller, Command, Published, Request, Selection, SelectionCall, WriteBody};
+use gs_kernel::{Call, Caller, Command, Published, Request, Selection, SelectionCall, WriteBody};
 
 /// Presentation facts only. DESIGN-TODO(opus): render these through the frozen v4 API.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -107,11 +107,11 @@ struct CachedTrackLayout {
 }
 
 /// The focused group id stored in the timeline's persisted UI state, if any.
-pub fn focused_group_from_ui(ui: &pm_kernel::state::UiState) -> Option<&str> {
+pub fn focused_group_from_ui(ui: &gs_kernel::state::UiState) -> Option<&str> {
     ui.timeline
         .get("nativeModel")
         .and_then(|v| v.get("focusedGroup"))
-        .and_then(pm_model::Value::as_str)
+        .and_then(gs_model::Value::as_str)
         .filter(|s| !s.is_empty())
 }
 
@@ -120,7 +120,7 @@ pub fn focused_group_from_ui(ui: &pm_kernel::state::UiState) -> Option<&str> {
 pub fn focused_group_for_published(published: &Published) -> Option<String> {
     let id = focused_group_from_ui(&published.ui_state)?;
     let root = published.snapshot.root()?;
-    let layers = pm_kernel::model::list_layers(root, None);
+    let layers = gs_kernel::model::list_layers(root, None);
     layers
         .iter()
         .any(|l| l.id == id && l.kind == "group")
@@ -142,16 +142,16 @@ pub enum ToolbarDensity {
 }
 
 impl TimelineChrome {
-    pub fn from_workspace(workspace: &pm_model::Value) -> Self {
+    pub fn from_workspace(workspace: &gs_model::Value) -> Self {
         let chrome = workspace.get("chrome").and_then(|c| c.get("timeline"));
         let field = |name| chrome.and_then(|c| c.get(name));
         let toolbar_density = match field("toolbarDensity") {
-            Some(pm_model::Value::String(value)) if value == "compact" => ToolbarDensity::Compact,
-            Some(pm_model::Value::String(value)) if value == "comfortable" => ToolbarDensity::Comfortable,
+            Some(gs_model::Value::String(value)) if value == "compact" => ToolbarDensity::Compact,
+            Some(gs_model::Value::String(value)) if value == "comfortable" => ToolbarDensity::Comfortable,
             _ => ToolbarDensity::Normal,
         };
         Self {
-            hide_type_badges: matches!(field("showTypeBadges"), Some(pm_model::Value::Bool(false))),
+            hide_type_badges: matches!(field("showTypeBadges"), Some(gs_model::Value::Bool(false))),
             toolbar_density,
         }
     }
@@ -205,7 +205,7 @@ pub struct TimelineModel {
     pub reveal_target: Option<RevealTarget>,
     /// The published timeline UI last restored. The native tracks and the
     /// outline each hold a model; a disclosure one publishes reaches the other.
-    ui_seen: Option<pm_model::json::Value>,
+    ui_seen: Option<gs_model::json::Value>,
     history_applied: usize,
     history_entries: usize,
 }
@@ -296,7 +296,7 @@ impl TimelineModel {
             && self.chrome == TimelineChrome::from_workspace(&published.workspace)
     }
 
-    fn follows_snapshot(&self, snapshot: &pm_kernel::Snapshot) -> bool {
+    fn follows_snapshot(&self, snapshot: &gs_kernel::Snapshot) -> bool {
         self.index.source.as_ref().is_some_and(|s| {
             s.doc_id == snapshot.doc_id
                 && s.revision == snapshot.revision
@@ -331,7 +331,7 @@ impl TimelineModel {
                 if change.revision != published.revision() {
                     return false;
                 }
-                use pm_kernel::{ChangeCause, commands::Origin};
+                use gs_kernel::{ChangeCause, commands::Origin};
                 matches!(
                     change.cause,
                     ChangeCause::Write {
@@ -1412,7 +1412,7 @@ pub fn property_label(path: &str) -> String {
         "light.intensity" => "Intensity",
         "light.color" => "Light Color",
         "environment.ambient" => "Ambient",
-        _ => return pm_surface::humanize(path),
+        _ => return gs_surface::humanize(path),
     }
     .to_owned()
 }

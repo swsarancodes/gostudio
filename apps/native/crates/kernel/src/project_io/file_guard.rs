@@ -6,8 +6,8 @@
 
 use std::borrow::Cow;
 
-use pm_model::json::write::{JsonTree, View};
-use pm_model::{Map, Node, Value};
+use gs_model::json::write::{JsonTree, View};
+use gs_model::{Map, Node, Value};
 
 use crate::history::{History, HistorySnapshot};
 
@@ -138,13 +138,13 @@ fn layer_needs_native<T: JsonTree>(layer: &T) -> bool {
     };
     // Deliberately do not inspect arbitrary extension-owned JSON.
     match text(field(content, "definition")) {
-        Some("powermove.3d.object") => field(data, "object").is_some_and(studio_object),
-        Some("powermove.3d.light") => field(data, "light").is_some_and(studio_light),
-        Some("powermove.3d.camera") => {
+        Some("gostudio.3d.object") => field(data, "object").is_some_and(studio_object),
+        Some("gostudio.3d.light") => field(data, "light").is_some_and(studio_light),
+        Some("gostudio.3d.camera") => {
             field(data, "camera").is_some_and(studio_camera)
                 || field(data, "environment").is_some_and(studio_environment)
         }
-        Some("powermove.3d.scene") => field(data, "scene").is_some_and(|scene| {
+        Some("gostudio.3d.scene") => field(data, "scene").is_some_and(|scene| {
             any_array(field(scene, "objects"), studio_object)
                 || any_array(field(scene, "lights"), studio_light)
                 || field(scene, "camera").is_some_and(studio_camera)
@@ -259,7 +259,7 @@ fn history_needs_native(root: Option<&Node>, saved: &Value, mut judged: Judged<'
             } else {
                 &record.forward.to_vec()
             };
-            let mut replay = pm_model::Document::from_root(Some(state), root.rev());
+            let mut replay = gs_model::Document::from_root(Some(state), root.rev());
             if replay.apply_ops_at(ops, root.rev() + 1).is_err() {
                 return true;
             }
@@ -432,8 +432,8 @@ mod tests {
         save::{SaveLayout, SavePlan},
     };
     use crate::{DocumentStore, Origin};
-    use pm_model::container::{ReadOptions, read_container};
-    use pm_model::json::{parse, to_canonical_string};
+    use gs_model::container::{ReadOptions, read_container};
+    use gs_model::json::{parse, to_canonical_string};
     use std::fs::{self, File};
     use std::io::Write;
     use std::path::{Path, PathBuf};
@@ -447,7 +447,7 @@ mod tests {
             // macOS /tmp and /var are system symlinks. Test only canonical roots.
             let root = std::env::temp_dir().canonicalize().unwrap();
             let path = root.join(format!(
-                "pm-fileguard-{}-{}-{}",
+                "gs-fileguard-{}-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -554,7 +554,7 @@ mod tests {
             "hydration": FROZEN_HYDRATION_TS,
             "proposal": proposal,
         });
-        let runtime = std::env::var_os("PM_TEST_JS_RUNTIME").unwrap_or_else(|| "node".into());
+        let runtime = std::env::var_os("GS_TEST_JS_RUNTIME").unwrap_or_else(|| "node".into());
         let mut child = Command::new(runtime)
             .args(["--input-type=module", "-e", ORACLE_JS])
             .stdin(Stdio::piped())
@@ -603,7 +603,7 @@ mod tests {
                 parse(r#"{"exact":0.1234567890123456,"text":"🧭 é","requiresEngine":"opaque"}"#)
                     .unwrap(),
             );
-            let path = save(&dir, &format!("{kind}.pmv"), p, Value::Null);
+            let path = save(&dir, &format!("{kind}.gsv"), p, Value::Null);
             assert_marked(&path, false);
             cases.push((path, false));
         }
@@ -611,7 +611,7 @@ mod tests {
             "third.party.layer",
             r#"{"type":"future-layer","object":{"material":{"p":{"clearcoat":1}}},"requiresEngine":"not-project-metadata"}"#,
         );
-        let path = save(&dir, "opaque-extension.pmv", project(&layer), Value::Null);
+        let path = save(&dir, "opaque-extension.gsv", project(&layer), Value::Null);
         assert_marked(&path, false);
         cases.push((path, false));
         // An export frame rate the person chose: its record is the Export
@@ -624,7 +624,7 @@ mod tests {
             )
             .unwrap(),
         );
-        let path = save(&dir, "chosen-export-rate.pmv", chosen, Value::Null);
+        let path = save(&dir, "chosen-export-rate.gsv", chosen, Value::Null);
         assert_marked(&path, false);
         cases.push((path, false));
         oracle(&cases);
@@ -666,7 +666,7 @@ mod tests {
             projects.push(p);
         }
         for (i, p) in projects.into_iter().enumerate() {
-            let path = save(&dir, &format!("feature-{i}.pmv"), p, Value::Null);
+            let path = save(&dir, &format!("feature-{i}.gsv"), p, Value::Null);
             assert_marked(&path, true);
             cases.push((path, true));
         }
@@ -679,16 +679,16 @@ mod tests {
         let mut cases = Vec::new();
         for (i, (definition, data)) in [
             (
-                "powermove.3d.object",
+                "gostudio.3d.object",
                 r#"{"object":{"source":{"primitive":"box"},"material":{"p":{"roughness":0.4}}}}"#,
             ),
-            ("powermove.3d.light", r#"{"light":{"type":"sun"}}"#),
+            ("gostudio.3d.light", r#"{"light":{"type":"sun"}}"#),
             (
-                "powermove.3d.camera",
+                "gostudio.3d.camera",
                 r#"{"camera":{"p":{"fov":45}},"environment":{"shadows":true}}"#,
             ),
             (
-                "powermove.3d.scene",
+                "gostudio.3d.scene",
                 r#"{"scene":{"version":1,"objects":[],"lights":[]}}"#,
             ),
         ]
@@ -703,7 +703,7 @@ mod tests {
             // Raw legacy 3D and its old defaults alone are not a requirement.
             assert!(!project_needs_native(&p));
             let original = p.get("layers").unwrap().as_array().unwrap()[0].clone();
-            let path = save(&dir, &format!("legacy-3d-{i}.pmv"), p, Value::Null);
+            let path = save(&dir, &format!("legacy-3d-{i}.gsv"), p, Value::Null);
             assert_marked(&path, true);
             let saved = document(&path);
             let archived = saved
@@ -729,29 +729,29 @@ mod tests {
         let mut cases = Vec::new();
         let mut layers = vec![
             extension(
-                "powermove.3d.object",
+                "gostudio.3d.object",
                 r#"{"object":{"source":{"primitive":"roundedBox"}}}"#,
             ),
             extension(
-                "powermove.3d.object",
+                "gostudio.3d.object",
                 r#"{"object":{"material":{"screen":null}}}"#,
             ),
-            extension("powermove.3d.light", r#"{"light":{"type":"area"}}"#),
+            extension("gostudio.3d.light", r#"{"light":{"type":"area"}}"#),
             extension(
-                "powermove.3d.light",
+                "gostudio.3d.light",
                 r#"{"light":{"p":{"width":2,"height":1.2}}}"#,
             ),
             extension(
-                "powermove.3d.camera",
+                "gostudio.3d.camera",
                 r#"{"camera":{"p":{"fStop":0,"focusDistance":0}}}"#,
             ),
             extension(
-                "powermove.3d.camera",
+                "gostudio.3d.camera",
                 r#"{"environment":{"shadowCatcher":false}}"#,
             ),
-            extension("powermove.3d.camera", r#"{"environment":{"samples":64}}"#),
+            extension("gostudio.3d.camera", r#"{"environment":{"samples":64}}"#),
             extension(
-                "powermove.3d.scene",
+                "gostudio.3d.scene",
                 r#"{"scene":{"objects":[{"material":{"screen":"C"}}]}}"#,
             ),
         ];
@@ -769,14 +769,14 @@ mod tests {
             "subsurface",
         ] {
             layers.push(extension(
-                "powermove.3d.object",
+                "gostudio.3d.object",
                 &format!(r#"{{"object":{{"material":{{"p":{{"{key}":{{"v":0,"kf":[]}}}}}}}}}}"#),
             ));
         }
         for (i, layer) in layers.iter().enumerate() {
             let path = save(
                 &dir,
-                &format!("studio-{i}.pmv"),
+                &format!("studio-{i}.gsv"),
                 project(layer),
                 Value::Null,
             );
@@ -799,7 +799,7 @@ mod tests {
             ))
             .unwrap(),
         );
-        let path = save(&dir, "nested.pmv", p, Value::Null);
+        let path = save(&dir, "nested.gsv", p, Value::Null);
         assert_marked(&path, true);
         oracle(&[(path, true)]);
     }
@@ -808,7 +808,7 @@ mod tests {
     fn partial_undo_redo_dictionary_and_root_relative_history_are_guarded() {
         let dir = TempDir::new();
         let p = project(&extension(
-            "powermove.3d.object",
+            "gostudio.3d.object",
             r#"{"object":{"material":{"p":{}}}}"#,
         ));
         let mut cases = Vec::new();
@@ -828,7 +828,7 @@ mod tests {
             let history = parse(&format!(r#"{{"version":1,"paths":"{paths}","index":{index},"entries":[{{"label":"Studio channel","forward":[{}],"backward":[{}]}}]}}"#,patch(forward),patch(backward))).unwrap();
             let path = save(
                 &dir,
-                &format!("history-{i}.pmv"),
+                &format!("history-{i}.gsv"),
                 p.clone(),
                 history.clone(),
             );
@@ -838,7 +838,7 @@ mod tests {
         }
         let history = parse(r#"{"version":1,"paths":"composition","index":-1,"entries":[{"label":"Future layer","forward":[{"path":["comps","C","layers"],"exists":true,"value":[{"id":"future","type":"future-layer"}]}],"backward":[{"path":["comps","C","layers"],"exists":true,"value":[]}]}]}"#).unwrap();
         let packed = crate::history::pack(history);
-        let path = save(&dir, "dictionary.pmv", p, packed.clone());
+        let path = save(&dir, "dictionary.gsv", p, packed.clone());
         assert_eq!(document(&path).get("history"), Some(&packed));
         assert_marked(&path, true);
         cases.push((path, true));
@@ -860,7 +860,7 @@ mod tests {
             let history = parse(&format!(r#"{{"version":1,"paths":"composition","index":-1,"entries":[{{"label":"Future requirement","forward":[{{"path":{path},"exists":true,"value":{value}}}],"backward":[]}}]}}"#)).unwrap();
             let output = save(
                 &dir,
-                &format!("declaration-{i}.pmv"),
+                &format!("declaration-{i}.gsv"),
                 project(r#"{"id":"L","type":"shape"}"#),
                 history.clone(),
             );
@@ -877,7 +877,7 @@ mod tests {
         let history = parse(r#"{"version":99,"futureUndo":{"kept":true}}"#).unwrap();
         let path = save(
             &dir,
-            "unknown-history.pmv",
+            "unknown-history.gsv",
             project(r#"{"id":"L","type":"shape"}"#),
             history.clone(),
         );
@@ -902,7 +902,7 @@ mod tests {
         p.as_object_mut()
             .unwrap()
             .insert(MARKER, Value::from("future-engine"));
-        let path = save(&dir, "root-requirement.pmv", p, Value::Null);
+        let path = save(&dir, "root-requirement.gsv", p, Value::Null);
         assert_eq!(
             document(&path).get("proj").unwrap().get(MARKER),
             Some(&Value::from("future-engine"))
@@ -915,7 +915,7 @@ mod tests {
         let dir = TempDir::new();
         let path = save(
             &dir,
-            "project.pmv",
+            "project.gsv",
             project(r#"{"id":"L","type":"future-layer"}"#),
             Value::Null,
         );
@@ -983,7 +983,7 @@ mod tests {
     #[test]
     fn save_plan_freezes_requirement_and_workspace_is_not_feature_data() {
         let dir = TempDir::new();
-        let path = dir.path("frozen.pmv");
+        let path = dir.path("frozen.gsv");
         let mut store = DocumentStore::new_untitled(project(r#"{"id":"L","type":"shape"}"#));
         let workspace =
             parse(r#"{"layers":[{"type":"future-layer"}],"assets":{"A":{"storage":"linked"}}}"#)
@@ -1007,11 +1007,11 @@ mod tests {
     // Vendored, unchanged reader/validator extracts, identical at the audited
     // release references. Hydration uses the five exact decisive statements above its
     // source boundary; it does not claim to emulate the full renderer.
-    const FROZEN_INCREMENTAL_TS: &str = r####"/** PMV4 keeps immutable media at stable offsets and publishes a complete tail index.
+    const FROZEN_INCREMENTAL_TS: &str = r####"/** GSV4 keeps immutable media at stable offsets and publishes a complete tail index.
  * Writers build a sibling clone and atomically replace the file; live files are
  * never appended in place. Unreachable records are removed by compaction. */
-export const INCREMENTAL_MAGIC = new TextEncoder().encode('PMV4\n');
-const END_MAGIC = new TextEncoder().encode('PMV4END\n');
+export const INCREMENTAL_MAGIC = new TextEncoder().encode('GSV4\n');
+const END_MAGIC = new TextEncoder().encode('GSV4END\n');
 export const PROJECT_FOOTER_BYTES = 64;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 export interface ProjectRecord { offset: number; length: number; sha256: string }
@@ -1069,7 +1069,7 @@ export function decodeIncrementalProject(bytes: Uint8Array): { document: any; me
   return { document: JSON.parse(new TextDecoder().decode(content(index.document))), media: index.media.map(r => ({ ...r, data: content(r) })), binary: true };
 }
 "####;
-    const FROZEN_CONTAINER_DECODE_TS: &str = r####"export const MAGIC = new Uint8Array([0x50, 0x4d, 0x56, 0x33, 0x0a]); // PMV3\n
+    const FROZEN_CONTAINER_DECODE_TS: &str = r####"export const MAGIC = new Uint8Array([0x50, 0x4d, 0x56, 0x33, 0x0a]); // GSV3\n
 export interface ProjectContainerMedia {
   id: string;
   type: string;
@@ -1089,7 +1089,7 @@ export function isProjectContainer(value: Uint8Array): boolean {
   return value.byteLength >= MAGIC.length && MAGIC.every((byte, index) => value[index] === byte);
 }
 
-/** PMV3 stores media as raw bytes, avoiding base64's 33% size and transient string copies. */
+/** GSV3 stores media as raw bytes, avoiding base64's 33% size and transient string copies. */
 export function encodeProjectContainer(document: any, media: ProjectContainerMedia[]): Uint8Array {
   let offset = 0;
   const descriptors = media.map(item => {
@@ -1165,11 +1165,11 @@ export function encodeProjectContainerBlob(document: Uint8Array[], media: Array<
     return entry;
   });
   const header = new Blob(['{"document":', ...document as Uint8Array<ArrayBuffer>[], ',"media":', JSON.stringify(descriptors), '}']);
-  if (header.size > 0xffffffff) throw new Error('The document metadata exceeds the PMV3 header format.');
+  if (header.size > 0xffffffff) throw new Error('The document metadata exceeds the GSV3 header format.');
   const prefix = new Uint8Array(MAGIC.length + 4);
   prefix.set(MAGIC);
   new DataView(prefix.buffer).setUint32(MAGIC.length, header.size, true);
-  return new Blob([prefix, header, ...media.map(item => item.data)], { type: 'application/x-powermove' });
+  return new Blob([prefix, header, ...media.map(item => item.data)], { type: 'application/x-gostudio' });
 }
 
 export interface ProjectMediaRange { id: string; type: string; offset: number; length: number; revision?: string; sha256?: string }
@@ -1214,18 +1214,18 @@ export function decodeProjectContainer(input: string | Uint8Array | ArrayBuffer)
     const FROZEN_VALIDATOR_TS: &str = r####"export function assertProjectDocument(document: any): void {
   const project = document?.proj || document;
   if (!project || !Array.isArray(project.layers) || !Number.isFinite(project.w) || !Number.isFinite(project.h)) {
-    throw new Error('This is not a Powermove project.');
+    throw new Error('This is not a goStudio project.');
   }
 }
 "####;
-    const FROZEN_HYDRATION_TS: &str = r####"export function hydrateBoundary(p, PM) {
+    const FROZEN_HYDRATION_TS: &str = r####"export function hydrateBoundary(p, GS) {
   const base = {};
   Object.assign(base, p);
   const container = base;
   for (const L of base.layers) {
-      if (L.type != null && !PM.TYPE_META[L.type]) L.type = 'null';
+      if (L.type != null && !GS.TYPE_META[L.type]) L.type = 'null';
       L.collapsed = L.collapsed !== false; L.fx = Array.isArray(L.fx) ? L.fx : []; L.p = L.p && typeof L.p === 'object' ? L.p : {}; L.d = L.d && typeof L.d === 'object' ? L.d : {};
-      const fresh = PM.mkLayer(L.type || 'null', {}, container);
+      const fresh = GS.mkLayer(L.type || 'null', {}, container);
       Object.keys(L.p).forEach(k => { if (!(k in fresh.p)) delete L.p[k]; });
   }
   return base;
@@ -1254,21 +1254,21 @@ const sha256HexOf = async bytes => sha256Hex(bytes);
 const old = await load(prefix + request.incremental + request.container + request.validator + request.hydration);
 const transition = await load(request.proposal);
 const roster = ['solid','text','shape','image','video','audio','adjustment','shader','extension','null','group','precomp','captions'];
-const PM = {TYPE_META:Object.fromEntries(roster.map(k => [k,{}])), mkLayer:()=>({p:{}})};
+const GS = {TYPE_META:Object.fromEntries(roster.map(k => [k,{}])), mkLayer:()=>({p:{}})};
 let comparisons = 0;
 for (const reference of ['v1.2.0@07ed5fa17', 'v1.3.0@3a4edb1f9', 'v1.3.1@5458b5449', 'v1.3.2/main@c7f46a056']) {
   for (const {path,guarded} of request.cases) {
     const bytes = fs.readFileSync(path), initialHash = hash(bytes);
     const decoded = old.decodeProjectContainer(bytes);
     old.assertProjectDocument(decoded.document);
-    // Both production async-index and complete-buffer PMV4 entry points.
+    // Both production async-index and complete-buffer GSV4 entry points.
     const streamed = await old.readIncrementalIndex(bytes.length, async (o,n) => bytes.subarray(o,o+n));
     assert.deepEqual(JSON.parse(bytes.subarray(streamed.document.offset,streamed.document.offset+streamed.document.length)),decoded.document);
     const doc = decoded.document;
     const requirement = [doc,doc.proj].some(p => p && Object.hasOwn(p,'requiresEngine') && p.requiresEngine != null);
     assert.equal(requirement,guarded,reference + ':' + path);
     const untouched = JSON.stringify(doc);
-    if (guarded) assert.throws(() => transition.assertLegacyReadable(doc), e => e.code === 'PMV_REQUIRES_NATIVE');
+    if (guarded) assert.throws(() => transition.assertLegacyReadable(doc), e => e.code === 'GSV_REQUIRES_NATIVE');
     else transition.assertLegacyReadable(doc);
     assert.equal(JSON.stringify(doc),untouched,'proposal cannot mutate input');
 
@@ -1278,8 +1278,8 @@ for (const reference of ['v1.2.0@07ed5fa17', 'v1.3.0@3a4edb1f9', 'v1.3.1@5458b54
     const project = structuredClone(doc.proj);
     const futureField = {exact:0.1234567890123456,text:'🧭 é'};
     project.futureField = futureField;
-    const unknown = project.layers.find(l => l.type != null && !PM.TYPE_META[l.type]);
-    const hydrated = old.hydrateBoundary(project,PM);
+    const unknown = project.layers.find(l => l.type != null && !GS.TYPE_META[l.type]);
+    const hydrated = old.hydrateBoundary(project,GS);
     assert.deepEqual(hydrated.futureField,futureField);
     if (unknown) {
       assert.equal(unknown.type,'null','shipped hydrator loses unknown layer type');
@@ -1294,20 +1294,20 @@ for (const reference of ['v1.2.0@07ed5fa17', 'v1.3.0@3a4edb1f9', 'v1.3.1@5458b54
     assert.throws(() => old.decodeProjectContainer(unsupported), /The project index is invalid\./);
     await assert.rejects(old.readIncrementalIndex(unsupported.length,async(o,n)=>unsupported.subarray(o,o+n)), /The project index is invalid\./);
     const unknownMagic = Buffer.from(bytes);
-    unknownMagic.set(Buffer.from('PMV5\n'));
+    unknownMagic.set(Buffer.from('GSV5\n'));
     assert.throws(() => old.decodeProjectContainer(unknownMagic), SyntaxError);
     const corrupted = Buffer.from(bytes);
     corrupted[streamed.document.offset] ^= 1;
     assert.throws(() => old.decodeProjectContainer(corrupted), /content checksum/);
 
-    // PMV3 has no numeric container-version guard; an extra header field is ignored.
-    const pmv3 = old.encodeProjectContainer(doc,[]);
-    const header = JSON.parse(new TextDecoder().decode(pmv3.subarray(9)));
+    // GSV3 has no numeric container-version guard; an extra header field is ignored.
+    const gsv3 = old.encodeProjectContainer(doc,[]);
+    const header = JSON.parse(new TextDecoder().decode(gsv3.subarray(9)));
     header.version = 999;
     const headerBytes = Buffer.from(JSON.stringify(header));
-    const pmv3Prefix = Buffer.from(pmv3.subarray(0,9));
-    pmv3Prefix.writeUInt32LE(headerBytes.length,5);
-    const decoded3 = old.decodeProjectContainer(Buffer.concat([pmv3Prefix,headerBytes]));
+    const gsv3Prefix = Buffer.from(gsv3.subarray(0,9));
+    gsv3Prefix.writeUInt32LE(headerBytes.length,5);
+    const decoded3 = old.decodeProjectContainer(Buffer.concat([gsv3Prefix,headerBytes]));
     assert.deepEqual(decoded3.document,doc);
     assert.equal(hash(fs.readFileSync(path)),initialHash,'reader/proposal tests never rewrite native file');
     comparisons++;
@@ -1317,12 +1317,12 @@ for (const holder of ['envelope','project']) {
   for (const value of ['native','future-engine',false,0,{},[]]) {
     const doc = {proj:{w:1,h:1,layers:[]}};
     (holder === 'project' ? doc.proj : doc).requiresEngine = value;
-    assert.throws(() => transition.assertLegacyReadable(doc),e=>e.code === 'PMV_REQUIRES_NATIVE');
+    assert.throws(() => transition.assertLegacyReadable(doc),e=>e.code === 'GSV_REQUIRES_NATIVE');
   }
   for (const value of [2,'2',{},false]) {
     const doc = {proj:{w:1,h:1,layers:[]}};
     (holder === 'project' ? doc.proj : doc).minReaderVersion = value;
-    assert.throws(() => transition.assertLegacyReadable(doc),e=>e.code === 'PMV_READER_TOO_OLD');
+    assert.throws(() => transition.assertLegacyReadable(doc),e=>e.code === 'GSV_READER_TOO_OLD');
   }
 }
 for (const value of [null,0,1]) transition.assertLegacyReadable({proj:{minReaderVersion:value},requiresEngine:null});

@@ -1,6 +1,6 @@
 //! Viewer controls declared by effects, including local/agent registrations.
 use super::*;
-use pm_fx_defs::handles::{Handle, Mapping, PointBinding, Stop};
+use gs_fx_defs::handles::{Handle, Mapping, PointBinding, Stop};
 use std::collections::BTreeMap;
 #[derive(Clone)]
 pub(super) struct Control {
@@ -42,7 +42,7 @@ impl Control {
         let mut set = SetProperty::new(
             &self.layer,
             format!("{}{}", self.prefix, self.stop_key()?),
-            pm_model::json::parse(&json).ok()?,
+            gs_model::json::parse(&json).ok()?,
             time,
         );
         set.preserve_hand_edits = false;
@@ -88,27 +88,27 @@ pub(super) struct EffectIndex {
     layers: std::collections::HashMap<String, usize>,
 }
 
-fn effect_layers(p: &pm_kernel::Published) -> (IndexKey, Option<&pm_model::Node>) {
+fn effect_layers(p: &gs_kernel::Published) -> (IndexKey, Option<&gs_model::Node>) {
     let comp = p.snapshot.open_comp();
     let layers = p
         .snapshot
         .root()
-        .and_then(|root| pm_kernel::model::comp_node(root, comp.as_deref()))
+        .and_then(|root| gs_kernel::model::comp_node(root, comp.as_deref()))
         .and_then(|comp| comp.get("layers"));
-    ((p.snapshot.doc_id, comp, layers.map(pm_model::Node::rev)), layers)
+    ((p.snapshot.doc_id, comp, layers.map(gs_model::Node::rev)), layers)
 }
 
 impl EffectIndex {
-    fn new(p: &pm_kernel::Published) -> Self {
+    fn new(p: &gs_kernel::Published) -> Self {
         let (key, layers) = effect_layers(p);
         let mut candidates = std::collections::HashMap::new();
-        if let Some(pm_model::NodeKind::Array(layers)) = layers.map(pm_model::Node::kind) {
+        if let Some(gs_model::NodeKind::Array(layers)) = layers.map(gs_model::Node::kind) {
             for (i, layer) in layers.iter().enumerate() {
                 let kind = layer.get("type").and_then(crate::node_string);
-                let has_effect = matches!(layer.get("fx").map(pm_model::Node::kind),
-                    Some(pm_model::NodeKind::Array(fx)) if fx.iter().any(|effect| {
-                        !matches!(effect.get("on").map(pm_model::Node::kind),
-                            Some(pm_model::NodeKind::Bool(false)))
+                let has_effect = matches!(layer.get("fx").map(gs_model::Node::kind),
+                    Some(gs_model::NodeKind::Array(fx)) if fx.iter().any(|effect| {
+                        !matches!(effect.get("on").map(gs_model::Node::kind),
+                            Some(gs_model::NodeKind::Bool(false)))
                     }));
                 if (has_effect || kind == Some("extension")
                     || (kind == Some("shader")
@@ -128,7 +128,7 @@ impl EffectIndex {
 
     fn read_controls(
         &self,
-        p: &pm_kernel::Published,
+        p: &gs_kernel::Published,
         kernel: &KernelHandle,
         time: f64,
     ) -> Vec<Control> {
@@ -143,28 +143,28 @@ impl EffectIndex {
         let comp_id = p.snapshot.open_comp();
         let mut controls = Vec::new();
         for id in p.selection.layers() {
-            let loc = self.layers.get(id).map(|&index| pm_kernel::model::LayerLoc {
+            let loc = self.layers.get(id).map(|&index| gs_kernel::model::LayerLoc {
                 comp_id: comp_id.clone(),
                 index,
             });
             let Some(loc) = loc else { continue };
-            let Some(layer) = pm_kernel::model::layer_at(root, &loc) else {
+            let Some(layer) = gs_kernel::model::layer_at(root, &loc) else {
                 continue;
             };
             let string = |key| layer.get(key).and_then(crate::node_string);
             let mut declarations = Vec::new();
-            if let Some(pm_model::NodeKind::Array(fx)) = layer.get("fx").map(pm_model::Node::kind) {
+            if let Some(gs_model::NodeKind::Array(fx)) = layer.get("fx").map(gs_model::Node::kind) {
                 for effect in fx.iter() {
-                    let enabled = effect.get("on").map(pm_model::Node::kind);
-                    if matches!(enabled, Some(pm_model::NodeKind::Bool(false))) {
+                    let enabled = effect.get("on").map(gs_model::Node::kind);
+                    if matches!(enabled, Some(gs_model::NodeKind::Bool(false))) {
                         continue;
                     }
                     let Some(eid) = effect.get("id").and_then(crate::node_string) else {
                         continue;
                     };
                     let open = !matches!(
-                        effect.get("open").map(pm_model::Node::kind),
-                        Some(pm_model::NodeKind::Bool(false))
+                        effect.get("open").map(gs_model::Node::kind),
+                        Some(gs_model::NodeKind::Bool(false))
                     );
                     let Some(kind) = effect.get("type").and_then(crate::node_string) else {
                         continue;
@@ -172,27 +172,27 @@ impl EffectIndex {
                     let Some(registration) = state.provider("effects", kind) else {
                         continue;
                     };
-                    let Ok(definition) = serde_json::from_str::<pm_fx_defs::Definition>(
-                        &pm_model::json::to_canonical_string(&registration.definition),
+                    let Ok(definition) = serde_json::from_str::<gs_fx_defs::Definition>(
+                        &gs_model::json::to_canonical_string(&registration.definition),
                     ) else {
                         continue;
                     };
                     // Resolve the saved revision, never bind today's keys to an old implementation.
-                    let catalog = pm_fx_defs::catalog::EffectCatalog::new(vec![definition]);
+                    let catalog = gs_fx_defs::catalog::EffectCatalog::new(vec![definition]);
                     let Ok(catalog) = catalog else { continue };
                     let version = effect.get("version").and_then(|node| {
-                        serde_json::from_str(&pm_model::json::to_canonical_string(&node.to_value()))
+                        serde_json::from_str(&gs_model::json::to_canonical_string(&node.to_value()))
                             .ok()
                     });
                     let Ok(definition) = catalog.instance(kind, version.as_ref()) else {
                         continue;
                     };
-                    if let Ok(handles) = pm_fx_defs::handles::parse(
+                    if let Ok(handles) = gs_fx_defs::handles::parse(
                         definition.metadata.get("viewerHandles"),
                         &definition.params,
                     ) {
                         if !handles.is_empty() {
-                            let animated = matches!(enabled, Some(pm_model::NodeKind::Object(_)));
+                            let animated = matches!(enabled, Some(gs_model::NodeKind::Object(_)));
                             declarations.push((
                                 format!("{eid}."),
                                 handles,
@@ -210,13 +210,13 @@ impl EffectIndex {
                     .and_then(|id| state.provider("layerTypes", id))
                 {
                     if let Ok(raw) = serde_json::from_str::<serde_json::Value>(
-                        &pm_model::json::to_canonical_string(&registration.definition),
+                        &gs_model::json::to_canonical_string(&registration.definition),
                     ) {
-                        if let Ok(params) = serde_json::from_value::<Vec<pm_fx_defs::Parameter>>(
+                        if let Ok(params) = serde_json::from_value::<Vec<gs_fx_defs::Parameter>>(
                             raw["params"].clone(),
                         ) {
                             if let Ok(handles) =
-                                pm_fx_defs::handles::parse(raw.get("viewerHandles"), &params)
+                                gs_fx_defs::handles::parse(raw.get("viewerHandles"), &params)
                             {
                                 declarations.push(("x.".into(), handles, None));
                             }
@@ -229,7 +229,7 @@ impl EffectIndex {
             if string("type") == Some("shader") {
                 if let Some(raw) = layer.get("d").and_then(|d| d.get("viewerHandles")) {
                     if let Ok(handles) = serde_json::from_str::<Vec<Handle>>(
-                        &pm_model::json::to_canonical_string(&raw.to_value()),
+                        &gs_model::json::to_canonical_string(&raw.to_value()),
                     ) {
                         declarations.push(("u.".into(), handles, None));
                     }
@@ -238,7 +238,7 @@ impl EffectIndex {
             if declarations
                 .iter()
                 .all(|(_, handles, _)| handles.is_empty())
-                || pm_kernel::model::is_locked(root, &loc)
+                || gs_kernel::model::is_locked(root, &loc)
             {
                 continue;
             }
@@ -269,7 +269,7 @@ impl EffectIndex {
             else {
                 continue;
             };
-            let world = pm_fx_defs::handles::source_mapping(world, origin).0;
+            let world = gs_fx_defs::handles::source_mapping(world, origin).0;
             for (prefix, declarations, effect) in declarations {
                 for declaration in declarations {
                     let mut keys: Vec<String> = declaration
@@ -303,11 +303,11 @@ impl EffectIndex {
                             .ok()
                             .and_then(|v| {
                                 serde_json::from_str::<serde_json::Value>(
-                                    &pm_model::json::to_canonical_string(&v),
+                                    &gs_model::json::to_canonical_string(&v),
                                 )
                                 .ok()
                             })
-                            .and_then(|v| pm_fx_defs::handles::validate_stops(&v).ok())
+                            .and_then(|v| gs_fx_defs::handles::validate_stops(&v).ok())
                             .unwrap_or_default()
                     } else {
                         vec![]
@@ -340,14 +340,14 @@ mod tests {
         let layers: Vec<_> = (0..1655)
             .map(|i| serde_json::json!({"id": format!("layer-{i}"), "type": "shape", "fx": []}))
             .collect();
-        let p = pm_kernel::detached_publication(
+        let p = gs_kernel::detached_publication(
             "effect-index",
-            pm_model::json::parse(&serde_json::json!({"layers": layers}).to_string()).unwrap(),
+            gs_model::json::parse(&serde_json::json!({"layers": layers}).to_string()).unwrap(),
         );
         let index = EffectIndex::new(&p);
         assert!(index.layers.is_empty());
         let mut selection = p.clone();
-        selection.selection = pm_kernel::selection::Selection::from_parts(
+        selection.selection = gs_kernel::selection::Selection::from_parts(
             vec!["layer-1654".into()], vec![], None,
         );
         assert_eq!(index.key, effect_layers(&selection).0);
@@ -507,7 +507,7 @@ impl GizmoSurface {
                     return None;
                 }
                 let p = c.points();
-                let (t, _) = pm_fx_defs::handles::project(at, p[0], p[1]);
+                let (t, _) = gs_fx_defs::handles::project(at, p[0], p[1]);
                 let q = [
                     p[0][0] + t * (p[1][0] - p[0][0]),
                     p[0][1] + t * (p[1][1] - p[0][1]),
@@ -573,10 +573,10 @@ impl GizmoSurface {
         }
         if let Some((index, t)) = self.effects_line_hit(at, frame.scale) {
             let c = &mut self.effect_controls[index];
-            if c.stops.len() >= pm_fx_defs::handles::MAX_STOPS {
+            if c.stops.len() >= gs_fx_defs::handles::MAX_STOPS {
                 return true;
             }
-            let j = pm_fx_defs::handles::add_stop(&mut c.stops, t);
+            let j = gs_fx_defs::handles::add_stop(&mut c.stops, t);
             if let Some(command) = c.stop_command(self.host.time(cx)) {
                 self.queue
                     .push_back(Job::Transact("Add gradient stop", vec![command], None));
@@ -608,7 +608,7 @@ impl GizmoSurface {
         let Some(c) = self.effect_controls.get_mut(i) else {
             return false;
         };
-        if pm_fx_defs::handles::delete_stop(&mut c.stops, j) {
+        if gs_fx_defs::handles::delete_stop(&mut c.stops, j) {
             if let Some(command) = c.stop_command(self.host.time(cx)) {
                 self.queue
                     .push_back(Job::Transact("Delete gradient stop", vec![command], None));
@@ -671,7 +671,7 @@ impl GizmoSurface {
             let points = drag.original.points();
             let at = self.to_comp(event.position, frame);
             let screen = |p: [f64; 2]| p.map(|v| v * frame.scale);
-            let (stops, removed) = pm_fx_defs::handles::drag_stop(
+            let (stops, removed) = gs_fx_defs::handles::drag_stop(
                 &drag.original.stops,
                 drag.part - 2,
                 screen(at),
@@ -696,7 +696,7 @@ impl GizmoSurface {
         let bindings = original.declaration.points();
         let mut comp = self.to_comp(event.position, frame);
         if event.modifiers.shift && matches!(original.declaration, Handle::Line { .. }) {
-            comp = pm_fx_defs::handles::constrain(comp, original.points()[1 - drag.part]);
+            comp = gs_fx_defs::handles::constrain(comp, original.points()[1 - drag.part]);
         }
         let Some(mut at) = Mapping(original.world).local(comp) else {
             self.effect_drag = Some(drag);
@@ -704,7 +704,7 @@ impl GizmoSurface {
         };
         if event.modifiers.shift && matches!(original.declaration, Handle::Rect { .. }) {
             if let Some(other) = original.point(bindings[1 - drag.part]) {
-                at = pm_fx_defs::handles::constrain(at, other);
+                at = gs_fx_defs::handles::constrain(at, other);
             }
         }
         let mut updates = vec![];
@@ -1089,10 +1089,10 @@ mod captures {
     #[::core::prelude::v1::test]
     #[ignore = "writes headless viewer-control review captures"]
     fn capture_gradient_handles() {
-        let dir = std::env::var("PM_GRADIENT_CAPTURE").expect("PM_GRADIENT_CAPTURE");
+        let dir = std::env::var("GS_GRADIENT_CAPTURE").expect("GS_GRADIENT_CAPTURE");
         std::fs::create_dir_all(&dir).unwrap();
         for (radial, picker) in [(false, false), (true, false), (true, true)] {
-            let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+            let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
             let ch = |v: serde_json::Value| serde_json::json!({"v":v,"kf":[]});
             let source = serde_json::json!({"id":"capture-project","compId":"capture-comp","w":640,"h":360,"fps":30,"dur":2,"bg":"#000000","assets":{},"comps":{},"layers":[{
             "id":"demo","type":"solid","name":"Gradient Ramp","from":0,"dur":2,"on":true,"p":{"position.x":ch(0.into()),"position.y":ch(0.into()),"scale.x":ch(100.into()),"scale.y":ch(100.into()),"rotation":ch(0.into()),"opacity":ch(100.into())},"d":{"w":640,"h":360,"color":"#FFFFFF"},"fx":[{"id":"ramp","type":"gradient","version":3,"on":true,"open":true,"p":{
@@ -1102,8 +1102,8 @@ mod captures {
             kernel
                 .open(
                     "capture",
-                    pm_kernel::OpenSource::Untitled(
-                        pm_model::json::parse(&source.to_string()).unwrap(),
+                    gs_kernel::OpenSource::Untitled(
+                        gs_model::json::parse(&source.to_string()).unwrap(),
                     ),
                 )
                 .wait()
@@ -1124,7 +1124,7 @@ mod captures {
                 .unwrap()
                 .unwrap();
             let p = kernel.published("capture").unwrap();
-            let mut renderer = pm_render::Renderer::headless().unwrap();
+            let mut renderer = gs_render::Renderer::headless().unwrap();
             renderer
                 .set_main_effects_for_document(&p.snapshot.document)
                 .unwrap();
@@ -1132,12 +1132,12 @@ mod captures {
                 .render(
                     &p.snapshot.document,
                     &p.snapshot.render_comp(),
-                    pm_protocol::common::Ticks::ZERO,
-                    &pm_render::RenderRequest::sized(
-                        pm_protocol::common::Size::new(640, 360),
-                        pm_protocol::color::Precision::Float16,
+                    gs_protocol::common::Ticks::ZERO,
+                    &gs_render::RenderRequest::sized(
+                        gs_protocol::common::Size::new(640, 360),
+                        gs_protocol::color::Precision::Float16,
                     ),
-                    &pm_render::MapResolver::default(),
+                    &gs_render::MapResolver::default(),
                 )
                 .unwrap();
             assert!(rendered.failures.is_empty(), "{:?}", rendered.failures);
@@ -1203,7 +1203,7 @@ mod captures {
                         let mut g = GizmoSurface::new(
                             kernel,
                             "capture".into(),
-                            pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                            gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                             Rc::new(CaptureHost),
                         );
                         // Capture controls resolved from the real selected layer and

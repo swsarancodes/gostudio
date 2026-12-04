@@ -1,8 +1,8 @@
 //! Settings › Transcription and the speech model store, in a process of its
 //! own: the store is installed once per process.
-use pm_builtins::Builtins;
-use pm_kernel::{KernelActor, KernelConfig, OpenSource};
-use pm_runtime_v8::{Evaluation, Ticket};
+use gs_builtins::Builtins;
+use gs_kernel::{KernelActor, KernelConfig, OpenSource};
+use gs_runtime_v8::{Evaluation, Ticket};
 use serde_json::json;
 use std::{
     thread,
@@ -28,32 +28,32 @@ fn finish(ticket: Ticket<Evaluation>) -> Evaluation {
 fn an_open_settings_shows_a_finished_speech_model_without_reopening() {
     use sha2::Digest;
     let actor = KernelActor::spawn(KernelConfig::default());
-    let project = pm_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##).unwrap();
+    let project = gs_model::json::parse(r##"{"id":"synthetic","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[]}"##).unwrap();
     actor
         .handle()
         .open("synthetic", OpenSource::Untitled(project))
         .wait()
         .unwrap()
         .unwrap();
-    let dir = std::env::temp_dir().join(format!("pm-builtins-speech-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("gs-builtins-speech-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let bytes = vec![5u8; 4096];
     std::fs::write(dir.join("source.gguf"), &bytes).unwrap();
-    let mut model = pm_transcribe::store::catalog()[0].clone();
-    model.files = vec![pm_transcribe::store::File {
+    let mut model = gs_transcribe::store::catalog()[0].clone();
+    model.files = vec![gs_transcribe::store::File {
         name: "model.gguf".into(),
         url: format!("file://{}", dir.join("source.gguf").display()),
         size: bytes.len() as u64,
         sha256: format!("{:x}", sha2::Sha256::digest(&bytes)),
     }];
-    let store = pm_transcribe::store::Store::open(
+    let store = gs_transcribe::store::Store::open(
         &dir.join("models"),
         vec![model.clone()],
-        std::sync::Arc::new(pm_builtins::speech::changed),
+        std::sync::Arc::new(gs_builtins::speech::changed),
     )
     .unwrap();
-    pm_builtins::speech::install(store.clone());
+    gs_builtins::speech::install(store.clone());
     let mut panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     finish(panels.mount("settings").unwrap());
     finish(panels.show("settings").unwrap());

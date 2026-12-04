@@ -1,6 +1,6 @@
 //! Linux-only validation/AX exporter for the owned panel's golden tests.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel},
 };
@@ -30,9 +30,9 @@ fn main() {
                 })).collect::<Vec<_>>();
                 println!(
                     "{}",
-                    pm_surface::inspection_json(
+                    gs_surface::inspection_json(
                         json!({"accepted":true,"wireDiagnostics":wire_diagnostics,"diagnostics":panel.diagnostics,
-                    "nodes":surface.nodes(),"focusOrder":pm_surface::kit::focus_order(&surface),"accessibilityNodes":ax.len(),"accessibility":ax})
+                    "nodes":surface.nodes(),"focusOrder":gs_surface::kit::focus_order(&surface),"accessibilityNodes":ax.len(),"accessibility":ax})
                     )
                 );
             }

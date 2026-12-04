@@ -386,7 +386,7 @@ impl TimelineModel {
         self.graph_focus = Some((layer.into(), track));
         Ok(crate::Plan {
             calls: vec![
-                pm_kernel::SelectionCall::Channel(Some(channel.into()))
+                gs_kernel::SelectionCall::Channel(Some(channel.into()))
                     .user()
                     .into(),
             ],
@@ -408,7 +408,7 @@ mod layer_reveal_tests {
 
     #[test]
     fn layer_reveal_opens_only_its_ancestor_groups() {
-        let root = pm_model::Node::parse_bytes(br#"{
+        let root = gs_model::Node::parse_bytes(br#"{
             "id":"project", "dur":10, "layers":[
                 {"id":"outer","type":"group"},
                 {"id":"inner","type":"group","group":"outer"},
@@ -417,10 +417,10 @@ mod layer_reveal_tests {
                 {"id":"hidden","type":"shape","group":"other"}
             ]
         }"#, 0).unwrap();
-        let snapshot = pm_kernel::Snapshot {
+        let snapshot = gs_kernel::Snapshot {
             doc_id: 1,
             revision: 0,
-            document: Arc::new(pm_model::Document::from_root(Some(root), 0)),
+            document: Arc::new(gs_model::Document::from_root(Some(root), 0)),
         };
         let mut model = TimelineModel::default();
         model.index = Arc::new(crate::TimelineIndex::from_snapshot(&snapshot));
@@ -441,15 +441,15 @@ mod layer_reveal_tests {
     /// switching Tracks to Layers; an unknown layer changes nothing.
     #[test]
     fn a_viewer_pick_scrolls_the_timeline_to_the_layer_in_its_mode() {
-        let root = pm_model::Node::parse_bytes(
+        let root = gs_model::Node::parse_bytes(
             br#"{"id":"project","dur":10,"layers":[{"id":"a","type":"solid"},{"id":"b","type":"solid"}]}"#,
             0,
         )
         .unwrap();
-        let snapshot = pm_kernel::Snapshot {
+        let snapshot = gs_kernel::Snapshot {
             doc_id: 1,
             revision: 0,
-            document: Arc::new(pm_model::Document::from_root(Some(root), 0)),
+            document: Arc::new(gs_model::Document::from_root(Some(root), 0)),
         };
         let mut model = TimelineModel::default();
         model.index = Arc::new(crate::TimelineIndex::from_snapshot(&snapshot));
@@ -465,15 +465,15 @@ mod layer_reveal_tests {
 
     #[test]
     fn adding_keyframe_to_collapsed_layer_does_not_reopen_stale_sibling_paths() {
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
-        let seed = pm_model::json::parse(r#"{"id":"project","dur":10,"layers":[]}"#).unwrap();
+        let seed = gs_model::json::parse(r#"{"id":"project","dur":10,"layers":[]}"#).unwrap();
         kernel
-            .open("test", pm_kernel::OpenSource::Untitled(seed))
+            .open("test", gs_kernel::OpenSource::Untitled(seed))
             .wait()
             .unwrap()
             .unwrap();
-        let before = pm_model::Node::parse_bytes(br#"{
+        let before = gs_model::Node::parse_bytes(br#"{
             "id":"project", "dur":10, "layers":[
                 {
                     "id":"fx1",
@@ -490,7 +490,7 @@ mod layer_reveal_tests {
                 }
             ]
         }"#, 0).unwrap();
-        let after = pm_model::Node::parse_bytes(br#"{
+        let after = gs_model::Node::parse_bytes(br#"{
             "id":"project", "dur":10, "layers":[
                 {
                     "id":"fx1",
@@ -508,16 +508,16 @@ mod layer_reveal_tests {
             ]
         }"#, 1).unwrap();
         let mut pub0 = (*kernel.published("test").unwrap()).clone();
-        pub0.snapshot = pm_kernel::Snapshot {
+        pub0.snapshot = gs_kernel::Snapshot {
             doc_id: pub0.snapshot.doc_id,
             revision: 0,
-            document: Arc::new(pm_model::Document::from_root(Some(before), 0)),
+            document: Arc::new(gs_model::Document::from_root(Some(before), 0)),
         };
         let mut pub1 = pub0.clone();
-        pub1.snapshot = pm_kernel::Snapshot {
+        pub1.snapshot = gs_kernel::Snapshot {
             doc_id: pub0.snapshot.doc_id,
             revision: 1,
-            document: Arc::new(pm_model::Document::from_root(Some(after), 1)),
+            document: Arc::new(gs_model::Document::from_root(Some(after), 1)),
         };
         let mut model = TimelineModel::default();
         model.sync(&pub0);

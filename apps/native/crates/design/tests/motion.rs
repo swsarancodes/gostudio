@@ -1,5 +1,5 @@
-use pm_design::motion::{Animated, Clock, Preset, Spring};
-use pm_design::{Accessibility, Scheme, Tokens};
+use gs_design::motion::{Animated, Clock, Preset, Spring};
+use gs_design::{Accessibility, Scheme, Tokens};
 
 fn run(a: &mut Animated<1>, hz: f32, seconds: f32) -> (f32, usize) {
     // Peak value while moving, and frames until rest.

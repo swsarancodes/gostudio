@@ -5,7 +5,7 @@ import { withData } from './db';
 import { seedSession } from './helpers';
 import { type Stack, buyPack, stack, subscribe } from './billing-helpers';
 import { user, verification } from '../src/db/auth-schema';
-import { aeroBlocks, moderationLog } from '../src/db/schema';
+import { goagentBlocks, moderationLog } from '../src/db/schema';
 
 /* Support (Median): Mallo's tools route, and signing people in to the help site (the app's ticket, or the browser). */
 
@@ -35,13 +35,13 @@ const as = (s: Stack, userId = s.user.id): Visitor => ({ externalId: userId, ver
 async function supported(data: Parameters<typeof stack>[0]) {
   const s = await stack(data);
   s.env.MEDIAN_KEY = testKey();
-  s.env.MEDIAN_TOOLS_URL = 'https://cloud.trypowermove.com/v1/median';
+  s.env.MEDIAN_TOOLS_URL = 'https://cloud.gostudio.goml.io/v1/median';
   return s;
 }
 
 const TOOLS = {
   accountStatus: 'low', signOutEverywhere: 'medium', billingHistory: 'low', billingPortalLink: 'medium', startCheckout: 'medium',
-  resumeSubscription: 'medium', cancelSubscription: 'high', refundInvoice: 'high', aeroUsage: 'low', grantCredits: 'high', adjustExtraUsage: 'high', resumeExtraUsage: 'high', unblockAero: 'high',
+  resumeSubscription: 'medium', cancelSubscription: 'high', refundInvoice: 'high', goagentUsage: 'low', grantCredits: 'high', adjustExtraUsage: 'high', resumeExtraUsage: 'high', unblockGoAgent: 'high',
   myExtensions: 'low', latestVersion: 'low',
 };
 
@@ -72,7 +72,7 @@ test('account tools refuse without a verified visitor and read only that visitor
   withData(async (data) => {
     const s = await supported(data);
     try {
-      for (const tool of ['accountStatus', 'billingHistory', 'aeroUsage', 'myExtensions', 'billingPortalLink', 'startCheckout', 'signOutEverywhere', 'cancelSubscription', 'grantCredits', 'adjustExtraUsage', 'resumeExtraUsage', 'unblockAero']) {
+      for (const tool of ['accountStatus', 'billingHistory', 'goagentUsage', 'myExtensions', 'billingPortalLink', 'startCheckout', 'signOutEverywhere', 'cancelSubscription', 'grantCredits', 'adjustExtraUsage', 'resumeExtraUsage', 'unblockGoAgent']) {
         const input = tool === 'grantCredits' ? { credits: 10, reason: 'goodwill' } : tool === 'adjustExtraUsage' ? { credits: 10, reason: 'test' } : tool === 'resumeExtraUsage' ? { payments: 'all' } : tool === 'cancelSubscription' ? { reason: 'other' } : {};
         expect((await call(s, tool, input)).result).toEqual({ known: false });
         // An id the page claimed but nobody signed is no one.
@@ -80,7 +80,7 @@ test('account tools refuse without a verified visitor and read only that visitor
       }
       expect((await call(s, 'refundInvoice', { invoiceId: 'in_x' })).result).toEqual({ known: false });
       const status = (await call(s, 'accountStatus', {}, as(s))).result;
-      expect(status).toMatchObject({ known: true, email: 'jude@example.com', plan: 'Free', status: null, credits: { included: 0, used: 0, remaining: 0 }, signedInDevices: 1, aeroPausedForReview: false });
+      expect(status).toMatchObject({ known: true, email: 'jude@example.com', plan: 'Free', status: null, credits: { included: 0, used: 0, remaining: 0 }, signedInDevices: 1, goagentPausedForReview: false });
       expect((await call(s, 'billingHistory', {}, as(s))).result).toEqual({ known: true, hasBillingAccount: false, invoices: [] });
       expect((await call(s, 'billingPortalLink', {}, as(s))).result).toEqual({ known: true, ok: false, reason: 'no_billing_account' });
       expect((await call(s, 'myExtensions', {}, as(s))).result).toEqual({ known: true, handle: null, extensions: [] });
@@ -92,11 +92,11 @@ test('billing workflow: checkout, history, cancel at period end, resume, and a r
     const s = await supported(data);
     try {
       const checkout = (await call(s, 'startCheckout', {}, as(s))).result;
-      expect(checkout).toMatchObject({ known: true, ok: true, plan: 'aerolite' });
+      expect(checkout).toMatchObject({ known: true, ok: true, plan: 'goagentlite' });
       expect(checkout.url).toStartWith(`${s.stripe.url}/checkout/`);
       await s.stripe.pay(checkout.url.split('/').at(-1));
       expect((await call(s, 'startCheckout', {}, as(s))).result).toEqual({ known: true, ok: false, reason: 'has_plan' });
-      expect((await call(s, 'accountStatus', {}, as(s))).result).toMatchObject({ plan: 'Aerolite', status: 'active', cancelAtPeriodEnd: false, credits: { included: 1000, remaining: 1000 } });
+      expect((await call(s, 'accountStatus', {}, as(s))).result).toMatchObject({ plan: 'goStudio Agent Lite', status: 'active', cancelAtPeriodEnd: false, credits: { included: 1000, remaining: 1000 } });
 
       const history = (await call(s, 'billingHistory', {}, as(s))).result;
       expect(history.invoices).toHaveLength(1);
@@ -112,7 +112,7 @@ test('billing workflow: checkout, history, cancel at period end, resume, and a r
       const cancelId = crypto.randomUUID();
       expect((await call(s, 'cancelSubscription', { reason: 'not_using' }, as(s), { toolCallId: cancelId, approvedBy: 'Jude' })).result).toMatchObject({ ok: true, status: 'updated', cancelAtPeriodEnd: true });
       expect((await call(s, 'cancelSubscription', { reason: 'not_using' }, as(s), { toolCallId: cancelId, approvedBy: 'Jude' })).result).toMatchObject({ ok: true, status: 'unchanged' });
-      expect((await call(s, 'accountStatus', {}, as(s))).result).toMatchObject({ plan: 'Aerolite', status: 'active', cancelAtPeriodEnd: true });
+      expect((await call(s, 'accountStatus', {}, as(s))).result).toMatchObject({ plan: 'goStudio Agent Lite', status: 'active', cancelAtPeriodEnd: true });
       expect((await call(s, 'resumeSubscription', {}, as(s))).result).toMatchObject({ ok: true, status: 'updated', cancelAtPeriodEnd: false });
       expect((await call(s, 'accountStatus', {}, as(s))).result).toMatchObject({ cancelAtPeriodEnd: false });
       expect((await call(s, 'resumeSubscription', {}, as(s))).result).toMatchObject({ ok: true, status: 'unchanged' });
@@ -153,14 +153,14 @@ test('credits: goodwill is extra usage, once per call, bounded, in credits or do
       const status = (await call(s, 'accountStatus', {}, as(s))).result;
       expect(status.credits).toEqual({ included: 1000, used: 0, remaining: 1000 });
       expect(status.extraUsage).toEqual({ remaining: 20_050 + fromDollars, usable: true, paused: false, pausedFor: [], adjustments: [] });
-      const usage = (await call(s, 'aeroUsage', {}, as(s))).result;
-      expect(usage).toMatchObject({ known: true, plan: 'Aerolite', credits: { included: 1000 }, extraUsage: { remaining: 20_050 + fromDollars, usable: true, paused: false }, days: [], requests: [] });
+      const usage = (await call(s, 'goagentUsage', {}, as(s))).result;
+      expect(usage).toMatchObject({ known: true, plan: 'goStudio Agent Lite', credits: { included: 1000 }, extraUsage: { remaining: 20_050 + fromDollars, usable: true, paused: false }, days: [], requests: [] });
 
-      await data.db.insert(aeroBlocks).values({ userId: s.user.id, reason: 'spend over hold' });
-      expect((await call(s, 'accountStatus', {}, as(s))).result.aeroPausedForReview).toBe(true);
-      expect((await call(s, 'unblockAero', {}, as(s), { approvedBy: 'Jude' })).result).toEqual({ known: true, ok: true, status: 'updated' });
-      expect((await call(s, 'unblockAero', {}, as(s), { approvedBy: 'Jude' })).result).toEqual({ known: true, ok: true, status: 'unchanged' });
-      expect((await call(s, 'accountStatus', {}, as(s))).result.aeroPausedForReview).toBe(false);
+      await data.db.insert(goagentBlocks).values({ userId: s.user.id, reason: 'spend over hold' });
+      expect((await call(s, 'accountStatus', {}, as(s))).result.goagentPausedForReview).toBe(true);
+      expect((await call(s, 'unblockGoAgent', {}, as(s), { approvedBy: 'Jude' })).result).toEqual({ known: true, ok: true, status: 'updated' });
+      expect((await call(s, 'unblockGoAgent', {}, as(s), { approvedBy: 'Jude' })).result).toEqual({ known: true, ok: true, status: 'unchanged' });
+      expect((await call(s, 'accountStatus', {}, as(s))).result.goagentPausedForReview).toBe(false);
     } finally { await s.stop(); }
   }));
 
@@ -223,13 +223,13 @@ test('latestVersion reads the newest published Mac release, and says so when Git
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         if (!String(input).startsWith('https://api.github.com/')) return real(input, init);
         return Response.json([
-          { draft: true, prerelease: false, tag_name: 'v9.9.9', published_at: '2026-11-29T00:00:00Z', html_url: 'https://github.com/x/draft', assets: [{ name: 'Powermove-9.9.9-arm64.dmg', browser_download_url: 'https://example.com/draft.dmg' }] },
-          { draft: false, prerelease: false, tag_name: 'v2.0.5', published_at: '2026-11-29T01:09:46Z', html_url: 'https://github.com/iterative-computer/powermove/releases/tag/v2.0.5', assets: [{ name: 'Powermove-2.0.5-arm64.dmg', browser_download_url: 'https://example.com/2.0.5.dmg' }] },
+          { draft: true, prerelease: false, tag_name: 'v9.9.9', published_at: '2026-11-29T00:00:00Z', html_url: 'https://github.com/x/draft', assets: [{ name: 'goStudio-9.9.9-arm64.dmg', browser_download_url: 'https://example.com/draft.dmg' }] },
+          { draft: false, prerelease: false, tag_name: 'v2.0.5', published_at: '2026-11-29T01:09:46Z', html_url: 'https://github.com/goml/gostudio/releases/tag/v2.0.5', assets: [{ name: 'goStudio-2.0.5-arm64.dmg', browser_download_url: 'https://example.com/2.0.5.dmg' }] },
         ]);
       }) as typeof fetch;
-      expect((await call(s, 'latestVersion')).result).toEqual({ available: true, version: '2.0.5', publishedAt: '2026-11-29T01:09:46Z', download: 'https://example.com/2.0.5.dmg', releaseNotes: 'https://github.com/iterative-computer/powermove/releases/tag/v2.0.5' });
+      expect((await call(s, 'latestVersion')).result).toEqual({ available: true, version: '2.0.5', publishedAt: '2026-11-29T01:09:46Z', download: 'https://example.com/2.0.5.dmg', releaseNotes: 'https://github.com/goml/gostudio/releases/tag/v2.0.5' });
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => String(input).startsWith('https://api.github.com/') ? new Response('rate limited', { status: 403 }) : real(input, init)) as typeof fetch;
-      expect((await call(s, 'latestVersion')).result).toEqual({ available: false, releases: 'https://github.com/iterative-computer/powermove/releases' });
+      expect((await call(s, 'latestVersion')).result).toEqual({ available: false, releases: 'https://github.com/goml/gostudio/releases' });
     } finally { globalThis.fetch = real; await s.stop(); }
   }));
 
@@ -248,7 +248,7 @@ async function siteToken(s: Stack, location: string | null, request: string) {
   return body as { sub: string; email: string; name?: string };
 }
 const cookieFrom = (r: Response, name: string) => r.headers.getSetCookie().find(c => c.startsWith(`${name}=`))?.split(';')[0] ?? null;
-const own = { origin: 'https://cloud.trypowermove.com', 'content-type': 'application/json' };
+const own = { origin: 'https://cloud.gostudio.goml.io', 'content-type': 'application/json' };
 
 test('the app’s ticket signs this browser in to the help site once: same origin only, single use, short-lived', async () =>
   withData(async (data) => {
@@ -270,7 +270,7 @@ test('the app’s ticket signs this browser in to the help site once: same origi
       const landing = await s.app.request('/v1/support/open', {}, s.env);
       expect(landing.status).toBe(200);
       expect(landing.headers.get('content-security-policy')).toContain("connect-src 'self'");
-      expect(await landing.text()).toContain('"https://support.trypowermove.com/support"');
+      expect(await landing.text()).toContain('"https://support.gostudio.goml.io/support"');
 
       const { ticket, expiresIn } = await mint();
       expect(expiresIn).toBe(120);
@@ -284,9 +284,9 @@ test('the app’s ticket signs this browser in to the help site once: same origi
       const r = await open(ticket);
       expect(r.status).toBe(200);
       expect(await r.json() as unknown).toEqual({ signedIn: true });
-      const raw = r.headers.getSetCookie().find(c => c.startsWith('__Host-pm-support='))!;
+      const raw = r.headers.getSetCookie().find(c => c.startsWith('__Host-gs-support='))!;
       for (const part of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Max-Age=1800']) expect(raw).toContain(part);
-      const visit = cookieFrom(r, '__Host-pm-support');
+      const visit = cookieFrom(r, '__Host-gs-support');
       // Used once: the same ticket again signs nobody in.
       expect(await (await open(ticket)).json() as unknown).toEqual({ signedIn: false });
       expect(await (await open('not-a-ticket')).json() as unknown).toEqual({ signedIn: false });
@@ -295,11 +295,11 @@ test('the app’s ticket signs this browser in to the help site once: same origi
       const signed = await site('req_one', visit);
       expect(signed.status).toBe(302);
       expect(signed.headers.get('cache-control')).toContain('no-store');
-      expect(signed.headers.getSetCookie().some(c => c.startsWith('__Host-pm-support=;') && c.includes('Max-Age=0'))).toBe(true);
+      expect(signed.headers.getSetCookie().some(c => c.startsWith('__Host-gs-support=;') && c.includes('Max-Age=0'))).toBe(true);
       expect(await siteToken(s, signed.headers.get('location'), 'req_one')).toMatchObject({ sub: s.user.id, email: 'jude@example.com', name: 'Jude' });
 
       // Spent, unknown, or nobody: the browser sign-in page, coming back to this same request.
-      for (const cookie of [visit, '__Host-pm-support=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', null]) {
+      for (const cookie of [visit, '__Host-gs-support=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', null]) {
         const nobody = await site('req_two', cookie);
         expect(nobody.status).toBe(302);
         const to = new URL(nobody.headers.get('location')!);
@@ -321,14 +321,14 @@ test('browser sign-in for the help site: the page only returns to our own route,
   withData(async (data) => {
     const s = await supported(data);
     try {
-      const back = 'https://cloud.trypowermove.com/v1/support/site?median_request=req_email';
-      for (const bad of ['https://evil.example/v1/support/site?median_request=x', 'https://cloud.trypowermove.com/v1/me?median_request=x',
-        'https://cloud.trypowermove.com/v1/support/site?median_request=x&next=https://evil.example', 'javascript:alert(1)', '']) {
+      const back = 'https://cloud.gostudio.goml.io/v1/support/site?median_request=req_email';
+      for (const bad of ['https://evil.example/v1/support/site?median_request=x', 'https://cloud.gostudio.goml.io/v1/me?median_request=x',
+        'https://cloud.gostudio.goml.io/v1/support/site?median_request=x&next=https://evil.example', 'javascript:alert(1)', '']) {
         const r = await s.app.request(`/v1/support/sign-in?return=${encodeURIComponent(bad)}`, {}, s.env);
         expect(r.status).toBe(400);
         expect(await r.text()).not.toContain('evil.example');
         const google = await s.app.request(`/v1/support/google?return=${encodeURIComponent(bad)}`, {}, s.env);
-        expect(google.headers.get('location')).toBe('https://support.trypowermove.com/support');
+        expect(google.headers.get('location')).toBe('https://support.gostudio.goml.io/support');
       }
       const page = await s.app.request(`/v1/support/sign-in?return=${encodeURIComponent(back)}`, {}, s.env);
       expect(page.status).toBe(200);

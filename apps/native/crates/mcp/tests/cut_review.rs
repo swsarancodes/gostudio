@@ -1,7 +1,7 @@
 //! Cut records: every cut carries its kind, reason, words and check; a person
 //! keeps cuts or restores any one as its own Undo step.
-use pm_kernel::{Command as KernelCommand, MediaCommand, Origin};
-use pm_mcp::{Automation, McpSession};
+use gs_kernel::{Command as KernelCommand, MediaCommand, Origin};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -15,7 +15,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-cut-review"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-cut-review"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id = host
             .create_project(&json!({"name":"Synthetic review","duration":20}))
@@ -28,7 +28,7 @@ impl Fixture {
             host: Arc::new(Mutex::new(host)),
             id,
         };
-        fixture.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:pm_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()]);
+        fixture.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:gs_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()]);
         fixture
     }
     fn commands(&self, commands: Vec<KernelCommand>) {
@@ -310,7 +310,7 @@ fn restoring_a_linked_pair_restores_both_halves() {
          "content":{"asset":"a","trim":1}}]})));
     ok(s.call("finish_session", json!({"commit":true})));
     f.commands(vec![
-        pm_kernel::commands::ProLinkCommand::Link {
+        gs_kernel::commands::ProLinkCommand::Link {
             video_id: "clip".into(),
             audio_id: "sound".into(),
             link_id: "pair".into(),
@@ -381,8 +381,8 @@ fn a_join_cut_again_restores_the_later_cut_first() {
     assert_eq!(f.videos(), vec![(0., 10., 1.)]);
 }
 
-/// Through `run_script`: described ranges become records, pm.cuts.list reads
-/// them, pm.cuts.restore puts one back; a filler cut takes its word even with
+/// Through `run_script`: described ranges become records, gs.cuts.list reads
+/// them, gs.cuts.restore puts one back; a filler cut takes its word even with
 /// the transcript passed, while a pause keeps to where nobody speaks.
 #[test]
 fn scripts_describe_list_and_restore_cuts() {
@@ -397,14 +397,14 @@ const words: Word[] = [
   { text: "um", start: 5.05, end: 5.35 },
   { text: "so", start: 5.5, end: 5.8 },
 ];
-const clip = pm.ids.layer("clip");
-const r = await pm.timeline.cut(clip, [
+const clip = gs.ids.layer("clip");
+const r = await gs.timeline.cut(clip, [
   { start: 1.5, end: 3, kind: "pause", reason: "dead air after hello" },
   { start: 5, end: 5.4, kind: "filler", reason: "um before the point", words: "um", check: "unsure" },
 ], { words });
-const listed = await pm.cuts.list();
-const back = await pm.cuts.restore(listed[0].id);
-return { r, listed, back, after: await pm.cuts.list() };
+const listed = await gs.cuts.list();
+const back = await gs.cuts.restore(listed[0].id);
+return { r, listed, back, after: await gs.cuts.list() };
 "#}),
     ));
     assert_eq!(out["ok"], true, "{out}");
@@ -454,10 +454,10 @@ fn gated_ranges_keep_their_notes() {
         "notes":[{"kind":"pause"},{"kind":"filler","words":"um"},{"kind":"retake","check":"unsure"}],
         "words":[["we",7.1,7.3],["went",7.4,7.7]]});
     // The filler was held; the restart's start moved onto quiet.
-    let notes = pm_mcp::cut_review::realign(&a, &json!([[2.0,3.0],[6.95,8.0]])).unwrap();
+    let notes = gs_mcp::cut_review::realign(&a, &json!([[2.0,3.0],[6.95,8.0]])).unwrap();
     assert_eq!(notes[0]["kind"], "pause");
     assert_eq!(notes[1]["kind"], "retake");
     assert_eq!(notes[1]["check"], "unsure");
     assert_eq!(notes[1]["words"], "we went");
-    assert!(pm_mcp::cut_review::realign(&json!({"ranges":[[1,2]]}), &json!([[1,2]])).is_none());
+    assert!(gs_mcp::cut_review::realign(&json!({"ranges":[[1,2]]}), &json!([[1,2]])).is_none());
 }

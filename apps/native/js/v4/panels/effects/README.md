@@ -33,8 +33,8 @@ There is no invented production command, registry query or success backend.
 Synthetic `fixture.edit` commands exist only in tests. The current public host
 query vocabulary is project/selection/time/evaluated, without an effects registry.
 
-Settings use the original `pm.fx.recent` key and a new app-UI key
-`pm.fx.collapsed`, outside the project document/Undo. Native migration/settings
+Settings use the original `gs.fx.recent` key and a new app-UI key
+`gs.fx.collapsed`, outside the project document/Undo. Native migration/settings
 integration must map the legacy recent slot to this host setting. Both legacy
 JSON-string values and arrays are accepted, with unknown IDs preserved. Reads
 never rewrite or delete the source. Hydration cannot overwrite a newer local
@@ -95,7 +95,7 @@ asserts the exact model payload; it does not claim an OS drag session ran.
    preserve clickCount and suppress repeated Add activations. No DOM `dblclick`
    alias is assumed.
 5. **Drag/context/AX:** typed drag-source descriptor carrying MIME
-   `application/x-powermove-fx`, copy operation and `{kind:'effect',id,label}`,
+   `application/x-gostudio-fx`, copy operation and `{kind:'effect',id,label}`,
    native capsule image and source treatment; contextmenu callback/native NSMenu
    with separator; custom row action `Add to selected layer`; medium-priority
    sequenced native announcement sink. `model.drag/context/contextAction` and
@@ -155,9 +155,9 @@ bundle also mounts/filters without process, Buffer, window or document.
 From `apps/native`:
 
 ```sh
-cargo test --locked -p pm-surface -p pm-panel-effects-conformance
-cargo fmt -p pm-panel-effects-conformance -- --check
-cargo clippy --locked -p pm-panel-effects-conformance --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-surface -p gs-panel-effects-conformance
+cargo fmt -p gs-panel-effects-conformance -- --check
+cargo clippy --locked -p gs-panel-effects-conformance --all-targets --no-deps -- -D warnings
 ```
 
 macOS must verify the real AppKit/GPUI layout/control/drag/menu/IME/focus/VoiceOver
@@ -167,7 +167,7 @@ Linux snapshots are semantic conformance evidence, not those rendering gates.
 
 Linux validation after merging both required bases: **65 panel tests**, including
 **17 accepted wire/AccessKit snapshots**; **237 total v4 tests** (panel tests
-included); **95 existing pm-surface Rust tests**. The conformance executable is
+included); **95 existing gs-surface Rust tests**. The conformance executable is
 exercised by the panel tests and adds no Rust unit-test count. No failures or
 skips. Scoped/full TypeScript and Prettier, browser builds, package rustfmt and
 strict all-target Clippy pass. Cold probe compilation was also exercised during
@@ -189,7 +189,7 @@ host envelopes must retain their behaviour (N6; freeze instruction). Until the
 capabilities exist, the documented neutral placeholders and production-integration
 gates remain; no API support is inferred from an accepted metadata bag (N3/N7).
 
-Re-ran the 65 Effects tests/17 snapshots, all 237 v4 tests and all 95 pm-surface
+Re-ran the 65 Effects tests/17 snapshots, all 237 v4 tests and all 95 gs-surface
 Rust tests with locked Cargo resolution. TypeScript, Prettier, browser build,
 rustfmt and strict all-target Clippy pass. Spec coverage, both DESIGN-TODOs and
 the macOS and design gates above are unchanged.

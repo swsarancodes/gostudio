@@ -41,7 +41,7 @@ fn opacity(v: f64) -> Call {
 /// A project with the person's finished step (opacity 100 → 40).
 fn fixture(id: &str, undo_wait_limit: Option<Duration>) -> (Temp, KernelActor, KernelHandle) {
     let root = Temp(std::env::temp_dir().join(format!(
-        "pm-kernel-undo-race-{id}-{}-{:?}",
+        "gs-kernel-undo-race-{id}-{}-{:?}",
         std::process::id(),
         Instant::now()
     )));
@@ -62,7 +62,7 @@ fn fixture(id: &str, undo_wait_limit: Option<Duration>) -> (Temp, KernelActor, K
         .wait()
         .unwrap()
         .unwrap();
-    let project = pm_model::json::parse(&format!(
+    let project = gs_model::json::parse(&format!(
         r##"{{"id":"{id}","name":"Fixture","compId":"C1","compName":"Main","w":200,"h":100,
         "fps":30,"dur":2,"bg":"#000000","assets":{{}},"comps":{{}},
         "layers":[{{"id":"layer0","type":"shape","name":"Layer","from":0,"dur":2,"on":true,

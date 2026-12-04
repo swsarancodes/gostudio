@@ -8,9 +8,9 @@ import { copyData } from "./data.mjs";
 export function createWebKitThemeHost(panelDocument, afterReplace = () => {}) {
   const root = panelDocument.documentElement;
   const foundation = panelDocument.createElement("style");
-  foundation.setAttribute("data-powermove-compat-edition", "1");
+  foundation.setAttribute("data-gostudio-compat-edition", "1");
   const theme = panelDocument.createElement("style");
-  theme.setAttribute("data-powermove-theme", "");
+  theme.setAttribute("data-gostudio-theme", "");
   let attributes = [],
     tokens = [],
     mounted = false;

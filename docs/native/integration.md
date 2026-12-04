@@ -1,7 +1,7 @@
 # Native app integration (P1)
 
-The runnable `pm-native-app` now composes `pm-kernel`, `pm-engine-service` and
-`pm-shell`. This is a Phase 1 editing surface. **Gate P1 is still open.**
+The runnable `gs-native-app` now composes `gs-kernel`, `gs-engine-service` and
+`gs-shell`. This is a Phase 1 editing surface. **Gate P1 is still open.**
 
 ## Run in an isolated library
 
@@ -9,24 +9,24 @@ From the repository root:
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 cd apps/native
-cargo build -p pm-native-app
-"$CARGO_TARGET_DIR/debug/powermove-native" --profile /tmp/pm-native-profile /tmp/project.pmv
+cargo build -p gs-native-app
+"$CARGO_TARGET_DIR/debug/gostudio-native" --profile /tmp/gs-native-profile /tmp/project.gsv
 ```
 
 Only use disposable copies for verification. The default native library is
-`/tmp/powermove-native-integration`; `--profile` or `PM_NATIVE_PROFILE` selects
+`/tmp/gostudio-native-integration`; `--profile` or `GS_NATIVE_PROFILE` selects
 an explicit separate native destination. No Electron profile is discovered,
 migrated or selected implicitly. The shell layout uses that destination too;
 NSUserDefaults frame autosave is disabled when this isolated layout is supplied.
-The app links a development FFmpeg runtime search path from `PM_FFMPEG_DIR`,
+The app links a development FFmpeg runtime search path from `GS_FFMPEG_DIR`,
 plus the future bundle's `../Frameworks` path. No release bundle is produced.
 
 ## End-to-end implementation
 
 - Launch path, File → Open (an asynchronous NSOpenPanel sheet), and GPUI
-  external `.pmv`/JSON file drops reach `KernelHandle::shell(Open)`. Stable
+  external `.gsv`/JSON file drops reach `KernelHandle::shell(Open)`. Stable
   file identities reconnect journals across launches. Failed opens preserve
   the current editor. Switching saves/closes the previous kernel session.
 - The Project slot lists the open composition's layer names. Its Library &
@@ -51,9 +51,9 @@ plus the future bundle's `../Frameworks` path. No release bundle is produced.
   begins/steps/commits one kernel gesture; a click opens an asynchronous AppKit
   text-field sheet for precise entry. Edits use typed, id-addressed kernel
   commands; published snapshots update the viewer. Work surfaces consume
-  pm-design tokens and carry a visible temporary Phase 1 label.
+  gs-design tokens and carry a visible temporary Phase 1 label.
 - Named Undo/Redo menu items use published kernel history. Save/Save As use
-  kernel session calls and the existing PMV writer; successful publications
+  kernel session calls and the existing GSV writer; successful publications
   update native title/represented URL/edited dot. UI facts use StateTransaction,
   preserving other viewer/transport members, outside document undo.
 - Export starts an original-only PNG-sequence job in the same executable's
@@ -69,7 +69,7 @@ entrypoints, layout structure, native menus, keyboard resolver and slot owner.
 
 ## App MCP transport
 
-The application executable accepts the shipped `--powermove-mcp` flag and serves
+The application executable accepts the shipped `--gostudio-mcp` flag and serves
 newline-delimited JSON-RPC on stdio. With an app already using the selected native
 profile, it proxies to that app's authenticated loopback descriptor. With no host,
 it starts a windowless kernel host; an optional launch path opens a disposable
@@ -77,7 +77,7 @@ project copy before the first request. Both use the same actor-backed connection
 No Electron profile or installed app is discovered implicitly.
 
 ```sh
-"$CARGO_TARGET_DIR/debug/powermove-native" --powermove-mcp --profile /tmp/pm-native-mcp /tmp/project-copy.pmv
+"$CARGO_TARGET_DIR/debug/gostudio-native" --gostudio-mcp --profile /tmp/gs-native-mcp /tmp/project-copy.gsv
 ```
 
 Windowed and windowless hosts publish a private, mode-0600 connection descriptor
@@ -93,7 +93,7 @@ activation, rendering, surface automation or the P2 headless-extension gate.
 
 Each connection binds an immutable `Origin::Mcp` actor identity and pins the
 current generation-bound document session. Reads consume published snapshots;
-command planning reuses pm-mcp's frozen planner and state/timeline digests. UI and
+command planning reuses gs-mcp's frozen planner and state/timeline digests. UI and
 MCP selection share kernel publications. MCP writes fold into an active UI gesture
 under ordinary kernel rules. Folded/interleaved runs are never snapshot-restored
 over foreign work or regrouped into a different history entry. Uninterrupted runs
@@ -149,10 +149,10 @@ full native accessibility/menu ordering remain broader integration gates.
 ## Reproducible smoke
 
 ```sh
-bun apps/native/crates/app/tools/prepare-corpus.ts /tmp/pm-native-corpus
+bun apps/native/crates/app/tools/prepare-corpus.ts /tmp/gs-native-corpus
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
-"$CARGO_TARGET_DIR/debug/powermove-native" --gate-p1-smoke /tmp/pm-native-corpus/integration-manifest.json
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
+"$CARGO_TARGET_DIR/debug/gostudio-native" --gate-p1-smoke /tmp/gs-native-corpus/integration-manifest.json
 ```
 
 Preparation reads engine/corpus and emits only into the requested `/tmp`
@@ -161,7 +161,7 @@ effects and unknown extension-layer definitions; built-in native 3D definitions
 are retained. The manifest and generated corpus stay outside Git. The Rust
 harness opens through the kernel actor, renders frame 0 and the midpoint at
 320×180 through engine-service Headless, requires complete finite pixels,
-changes one static opacity, saves a PMV into a temporary directory, reopens,
+changes one static opacity, saves a GSV into a temporary directory, reopens,
 and checks the exact stored value and layer identity. Animated keyframes may
 continue to override the static value, so this check deliberately reads `v`.
 It prints ordinal-only pass/fail lines and final counts and fails on any error.
@@ -175,7 +175,7 @@ Verification on 2026-11-01:
   workspace-dependency lint attempt finds 13 preexisting kernel lint errors;
   kernel files are outside this lane and were not changed.
 - The app session integration test passes (1/1): a three-update opacity gesture
-  creates exactly one named undo step; library save clears dirty; PMV Save As
+  creates exactly one named undo step; library save clears dirty; GSV Save As
   and reopen retain the edited value and undo back to the original value;
   recents are populated.
 - Full corpus smoke: **251 passed, 0 failed, 4 extension-dependent skipped,
@@ -186,16 +186,16 @@ Verification on 2026-11-01:
   renderer test and 12 shell model/key/layout tests).
 - GUI-lock-owned verification opened a real project from the launch path,
   selected a layer, entered opacity 37, saved, undid back to 100, redid to 37,
-  and saved a new PMV through Save As. The edited dot appeared after the edit
+  and saved a new GSV through Save As. The edited dot appeared after the edit
   and cleared on save. A numeric drag was undone with one Undo and the precise
   field confirmed 37 again. File Open displayed the NSOpenPanel and cancelled
   without replacing the current project. Space playback and boundary keys
   were exercised. PNG-sequence Export completed and published **90 PNG frames**
   into temporary storage.
-- On-screen captures (outside Git): `/tmp/pm-shots/integ-edit-save.png` shows
+- On-screen captures (outside Git): `/tmp/gs-shots/integ-edit-save.png` shows
   the selected layer, opacity 37, matching dimmed viewer output and timeline;
-  `/tmp/pm-shots/integ-export.png` shows the same editor after Export completed.
-  `/tmp/pm-shots/integ-final.png` shows the saved PMV reopened, opacity 37,
+  `/tmp/gs-shots/integ-export.png` shows the same editor after Export completed.
+  `/tmp/gs-shots/integ-final.png` shows the saved GSV reopened, opacity 37,
   and a seek to a different animated frame with a matching playhead/readout.
   These verify the real AppKit/GPUI/Metal app, not a mockup or headless surrogate.
 - The recovery sheet was observed after interrupting the isolated test app;
@@ -205,9 +205,9 @@ Verification on 2026-11-01:
 
 Headless verification for this addition:
 
-- `cargo test -p pm-native-app -p pm-mcp`: 14 app unit tests, 2 app integration
+- `cargo test -p gs-native-app -p gs-mcp`: 14 app unit tests, 2 app integration
   tests and 25 existing MCP tests pass. The executable test creates a disposable
-  corpus-project copy, spawns `powermove-native --powermove-mcp`, and runs initialize,
+  corpus-project copy, spawns `gostudio-native --gostudio-mcp`, and runs initialize,
   tools/list, start_session, get_project_state, apply_commands and both commit and
   rollback finishes. It repeats through a second executable attached to the live
   host's authenticated loopback descriptor and checks orderly descriptor cleanup.
@@ -215,7 +215,7 @@ Headless verification for this addition:
   history grouping, no-op baselines, interleaved rollback refusal, disconnect,
   reopened-session fencing, editor permissions, shared selection/timeline/strips,
   library operations, worker saves and the app session-transition fence.
-- Lifecycle tests verify original PMV bytes and library content remain unchanged
+- Lifecycle tests verify original GSV bytes and library content remain unchanged
   after Don’t Save followed by quit compaction; rejected journals are archived;
   active saves refuse close/quit; completion permits them; dirty/open-edit states
   and cancelled AppKit responses cannot silently choose Save or Recover.
@@ -227,7 +227,7 @@ or core source was edited by the app lane. The app lane's only MCP seam changes
 are `transport.rs` (generic connection factory on workers), `views.rs` (shared
 snapshot-data digests) and `lib.rs` (export the existing strips planner). No shell
 files changed. Shared Cargo.lock reconciliation remains with the integration owner;
-the only app dependency addition is pm-mcp.
+the only app dependency addition is gs-mcp.
 
 ## Decisions and picking rules
 
@@ -235,7 +235,7 @@ the only app dependency addition is pm-mcp.
 |---|---|
 | Reuse the kernel lane's session, library and state APIs directly | §3.2 single writer; N5 prune/reuse instead of introducing another store |
 | Small shell hooks; app owns temporary panel/controller code | Assigned lane ownership; §3.1 composition contract; P3 replaces built-ins |
-| Use existing pm-design tokens and solid rows/panels | §3.10, mockup v2 and KISS; glass belongs to control surfaces |
+| Use existing gs-design tokens and solid rows/panels | §3.10, mockup v2 and KISS; glass belongs to control surfaces |
 | Direct Metal presenter and native transport layers | P-DEVICE and §3.3; no CPU viewer readback or per-frame GPUI notification |
 | Asynchronous kernel calls and AppKit sheets; worker file/media/export IO | §3.2 asynchronous hosts; §5 main-thread budget |
 | Isolated explicit native library; never discover a real profile | Explicit task safety rule and §6 beta/library isolation |
@@ -243,7 +243,7 @@ the only app dependency addition is pm-mcp.
 | One app actor for stdio, loopback, windowed and windowless access | N7 agent-native; §3.8 MCP; §3.11 headless; §3.2 single writer |
 | Immutable MCP actor identity; preserve ordinary gesture folding | Kernel slice 3 identity/restore contracts and §3.2.1; D10 stays off |
 | Native cancellable sheets and termination guard | §3.10 native behaviors; Save / Don’t Save / Cancel; main-thread waits stay asynchronous |
-| Keep 54 pending tools explicit and leave extension activation to P2 | N3 correctness over imitation; existing pm-mcp implementation boundary |
+| Keep 54 pending tools explicit and leave extension activation to P2 | N3 correctness over imitation; existing gs-mcp implementation boundary |
 | Report partial evidence instead of declaring Gate P1 | §7 requires the whole corpus workflow and §5 paired measurements |
 
 ## Remaining Gate P1 work and requested APIs
@@ -275,10 +275,10 @@ owned fixture's native MCP connection; the decisions, shortcuts and close button
 below were operated on screen. No installed app/profile was controlled.
 
 App set A, present and untouched: Finder, Aside, Grok Bot, Notion, Mail,
-Claude, T3 Code (Nightly), installed Powermove/helpers, RobloxPlayer,
+Claude, T3 Code (Nightly), installed goStudio/helpers, RobloxPlayer,
 RobloxMenuBar and figma_agent. Every result below retains this app-presence
 caveat; load is the observed one-minute average before → after the case.
-Existing Powermove process count changed from seven to five without this lane
+Existing goStudio process count changed from seven to five without this lane
 closing them. No owned benchmark instance remains. All projects and profiles
 were disposable public/synthetic fixtures under `/tmp`.
 
@@ -288,8 +288,8 @@ were disposable public/synthetic fixtures under `/tmp`.
 | Escape / cancel focus | PASS sheet cancelled; editor remained dirty; native sheet exposed Cancel as focused | A; same lifecycle load range |
 | Command-Q + Command-D | PASS quit sheet, Don’t Save and final process exit | A; discard checkpoint load 16.67; high-load caveat retained |
 | Don’t Save durability | PASS original SHA-256 unchanged after quit; discarded journal/checkpoint archive exists | A; same discard checkpoint |
-| Return / Save | PASS wrote PMV4 and closed editor | A; same lifecycle load range |
-| Saved file reopen | PASS fresh isolated profile opened saved PMV; edited layer present in live app state and screenshot | A; ending load 6.67 |
+| Return / Save | PASS wrote GSV4 and closed editor | A; same lifecycle load range |
+| Saved file reopen | PASS fresh isolated profile opened saved GSV; edited layer present in live app state and screenshot | A; ending load 6.67 |
 | Red traffic-light close | PASS native close-button AXPress opened dirty sheet; Don’t Save closed editor | A; ending load 6.67 |
 | Recover | PASS sheet choice restored “Recovered work” in the window-bound app state | A; same lifecycle load range |
 | Open as Copy | PASS restored recovered layer; original JSON still contains only base layer | A; same lifecycle load range |
@@ -302,7 +302,7 @@ frontmost owned process; direct process-posted modifier events were not used as
 passing shortcut evidence. Fresh AX button titles/close subroles were resolved
 for each action. Saved reopen used a fresh disposable profile.
 
-Window-only captures outside Git: `/tmp/pm-shots/onscreen-lifecycle-close-sheet.png`,
+Window-only captures outside Git: `/tmp/gs-shots/onscreen-lifecycle-close-sheet.png`,
 `onscreen-lifecycle-recovery-sheet.png` and `onscreen-lifecycle-saved-reopen.png`.
 No GUI app owned by the user was quit. The owned native/VoiceOver/Quickstart
 processes are gone, U.S. input is restored, and the external display's original
@@ -313,13 +313,13 @@ remain open. No product code, push, tag, release or workflow dispatch.
 
 ## Save-in-flight close/quit on screen (2026-11-01, 09:53–09:54)
 
-Release `powermove-native` built at `c1dbf3bc9` (09:48), fresh `/tmp` profile and
+Release `gostudio-native` built at `c1dbf3bc9` (09:48), fresh `/tmp` profile and
 project per run, GUI lock `onscreen`, one-minute load 4.5 → 9.6. To make the save
 long enough to hit, the disposable project had 60,001 shape layers (8.9 MB
 JSON); a windowless save of it took 0.914 s. Steps per run:
 
 1. Open the project and wait for the window title (12–13 s).
-2. Over the app's own `--powermove-mcp` connection to the same profile: run
+2. Over the app's own `--gostudio-mcp` connection to the same profile: run
    `start_session`, `add_layer "Flight edit"`, `finish_session commit`, then
    `start_session` again.
 3. Start `save_project` (worker save handoff) and send Command-W or Command-Q
@@ -327,7 +327,7 @@ JSON); a windowless save of it took 0.914 s. Steps per run:
 
 | Check | Result |
 |---|---|
-| Command-W during save (save 1.611 s) | **PASS refusal:** the window stayed open, the process stayed alive, the save completed, and the file is PMV4 containing `flight-layer`. |
+| Command-W during save (save 1.611 s) | **PASS refusal:** the window stayed open, the process stayed alive, the save completed, and the file is GSV4 containing `flight-layer`. |
 | Command-Q during save (save 1.209 s) | **PASS refusal:** the process stayed alive through the save. |
 | Quit after the save | PASS: Command-Q exited 0 with no dirty sheet. The project lock heartbeat was released (`pid: 0`). |
 | Progress/refusal note visible | **FAIL / open.** No “Saving in progress…” (or “A project operation is in progress…”) text appeared in captures 150 ms after the key or 0.8 s after the save. The status bar kept `Opened · Writable`. In the Command-W run, the during-save capture is byte-identical to the pre-save capture, so the window did not repaint at all. Which guard refused is unknown: `CloseState::Saving` and the MCP operation fence both apply while an MCP save runs. |
@@ -338,10 +338,10 @@ over 60k layers on the main thread) and status-bar repaint after
 `lifecycle::request_close` sets `message`. This needs instrumentation (timestamp
 the `refresh` duration, and `cx.notify` → shell paint) before any fix.
 
-Reproduce: the local untracked driver `/tmp/pm-onscreen/lifecycle/saveflight.py
+Reproduce: the local untracked driver `/tmp/gs-onscreen/lifecycle/saveflight.py
 <binary> <layers> close|quit|timeonly` creates everything under
-`/tmp/pm-native-saveflight.*` and writes window captures to
-`/tmp/pm-onscreen/lifecycle/` (outside Git). Run it under one GUI lock. Use
+`/tmp/gs-native-saveflight.*` and writes window captures to
+`/tmp/gs-onscreen/lifecycle/` (outside Git). Run it under one GUI lock. Use
 `layers=0` for the small-project refresh check.
 
 ## Viewer 2 lane: save-in-flight and large-project refresh fixed (2026-11-01)
@@ -368,24 +368,24 @@ was main-thread work proportional to the layer count, not a missing notification
   save reports **Saved** (or that it did not complete). The main thread never
   waits on a save; the existing Command-W/Command-Q refusal is unchanged.
 
-`PM_NATIVE_MAIN_TRACE=1` adds an opt-in main-thread probe (5 ms timer lateness,
-stalls ≥ 50 ms, refresh/panel spans) on stderr as `PM_MAIN` lines. The
-`PM_PERF_GATE` seam gained `close`, `save`, `layer` lookup and save/dirty status.
+`GS_NATIVE_MAIN_TRACE=1` adds an opt-in main-thread probe (5 ms timer lateness,
+stalls ≥ 50 ms, refresh/panel spans) on stderr as `GS_MAIN` lines. The
+`GS_PERF_GATE` seam gained `close`, `save`, `layer` lookup and save/dirty status.
 
-| Check (dev build, 60,001 shape layers, 22 MB PMV4) | Before (09:53 batch) | After (12:16, load 8.7 → 8.0) |
+| Check (dev build, 60,001 shape layers, 22 MB GSV4) | Before (09:53 batch) | After (12:16, load 8.7 → 8.0) |
 |---|---|---|
 | MCP `add_layer` visible in the editor | never within ~4 s; title not updated | controller had it in **1 ms**; row, timeline bar, Properties and “Edited” title on screen |
 | Main-thread stalls ≥ 50 ms, MCP edit phase (8.7 s) | window did not repaint | **0** (refresh spans ≤ 6.4 ms) |
 | Close requested 0.10 s into a 5.68 s MCP save | refused, but no note; capture byte-identical | refused; note “A project operation is in progress…” painted during the save, then **Saved** |
 | Main-thread stalls ≥ 50 ms during the save | — | **0** |
-| Saved file | contains the edit | PMV4, contains `flight-layer`; window still open; dirty cleared |
+| Saved file | contains the edit | GSV4, contains `flight-layer`; window still open; dirty cleared |
 | Small project (2 layers), 11:13 | unknown | edit seen in **5 ms**; 0 stalls in the edit phase; the 0.09 s save finished before the close request, so the window closed normally |
 
 An earlier 11:24 repeat measured 2 stalls of 104/82 ms under load ≈ 20 and is
 kept as contaminated evidence only. **Lock incident:** that run's ad-hoc shell
 wrapper ignored a failed noclobber acquisition, ran while another lane (most
 likely the s2 `check-ptext-120.py` run started ~11:15) held
-`/tmp/pm-shots/gui.lock`, and then deleted that lane's lock. That lane's
+`/tmp/gs-shots/gui.lock`, and then deleted that lane's lock. That lane's
 measurement window around 11:24–11:26 overlaps this app and should be rerun.
 The committed `check-save-flight.py` and `viewer2-soak.py` only remove a lock
 they created. Release-build save time
@@ -393,16 +393,16 @@ they created. Release-build save time
 same file in 5.4–5.7 s.
 
 Reproduce (takes the GUI lock, refuses while locked, screenshots to
-`/tmp/pm-viewer2`, never committed):
+`/tmp/gs-viewer2`, never committed):
 
 ```sh
 python3 apps/native/crates/app/tools/check-save-flight.py \
-  ~/Developer/pm-target/debug/powermove-native 60000 --close
+  ~/Developer/gs-target/debug/gostudio-native 60000 --close
 python3 apps/native/crates/app/tools/check-save-flight.py \
-  ~/Developer/pm-target/debug/powermove-native 0 --close
+  ~/Developer/gs-target/debug/gostudio-native 0 --close
 ```
 
-Window captures: `/tmp/pm-viewer2/final-60000-{1-opened,2-after-mcp-edit,3-during-save,4-after-save}.png`.
+Window captures: `/tmp/gs-viewer2/final-60000-{1-opened,2-after-mcp-edit,3-during-save,4-after-save}.png`.
 Tests: app **20** unit (rows 2, viewer2 3, save note 1 new) + 2 integration
 (+1 ignored 60k timing diagnostic, `tests/large_project.rs`); engine-service
 8 unit + service **14** (2 new) + av 3 + jobs 3. Clippy `--no-deps

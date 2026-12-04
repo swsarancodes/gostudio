@@ -1,15 +1,15 @@
 //! Supplemental native MCP namespace, bound to a real kernel actor/document.
 //! Hosts retain the frozen tools unchanged and forward this handler's one new
 //! tool. No second document writer, implicit profile discovery or JS runtime.
-//! Values stay `pm_model` so authored UTF-16 arguments survive decoding.
-use pm_kernel::{
+//! Values stay `gs_model` so authored UTF-16 arguments survive decoding.
+use gs_kernel::{
     Caller, KernelHandle, Notice, Origin, Reply,
     pro_editing::{OPERATIONS, ProAction, ProReply, ProRequest},
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::io::{BufRead, Write};
 
-pub const TOOL: &str = "powermove_native_pro_edit";
+pub const TOOL: &str = "gostudio_native_pro_edit";
 const PROTOCOL: &str = "2025-06-18";
 /// One connection's read fence. Reads refresh it; mutations use the last observed
 /// revision. Close/reopen never silently rebinds this connection's document.
@@ -37,7 +37,7 @@ fn content(value: Value, is_error: bool) -> Value {
             "content",
             Value::Array(vec![object([
                 ("type", s("text")),
-                ("text", s(pm_model::json::to_canonical_string(&value))),
+                ("text", s(gs_model::json::to_canonical_string(&value))),
             ])]),
         ),
         ("isError", Value::Bool(is_error)),
@@ -87,7 +87,7 @@ impl ProEditSession {
         })
     }
     pub fn tool() -> Value {
-        let mut schema=pm_model::json::parse(r##"{
+        let mut schema=gs_model::json::parse(r##"{
             "type":"object","required":["op"],"additionalProperties":false,
             "properties":{
                 "op":{"type":"string"},
@@ -293,7 +293,7 @@ impl ProEditSession {
                 (
                     "serverInfo",
                     object([
-                        ("name", s("powermove-native-pro-edit")),
+                        ("name", s("gostudio-native-pro-edit")),
                         ("version", s(env!("CARGO_PKG_VERSION"))),
                     ]),
                 ),
@@ -337,7 +337,7 @@ pub fn serve_stdio(
     while let Some(bytes) = crate::transport::line(&mut reader)? {
         let message = std::str::from_utf8(&bytes)
             .ok()
-            .and_then(|s| pm_model::json::parse(s).ok());
+            .and_then(|s| gs_model::json::parse(s).ok());
         let response = match message {
             Some(v) => session.handle(&v),
             None => Some(object([
@@ -353,7 +353,7 @@ pub fn serve_stdio(
             ])),
         };
         if let Some(response) = response {
-            writeln!(writer, "{}", pm_model::json::to_canonical_string(&response))?;
+            writeln!(writer, "{}", gs_model::json::to_canonical_string(&response))?;
             writer.flush()?;
         }
     }

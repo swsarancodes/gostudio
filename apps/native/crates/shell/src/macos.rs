@@ -1,7 +1,7 @@
 //! macOS application host. Portable shell contracts live in lib.rs.
 use crate::{integration, native, session, theme, view};
 use gpui::{prelude::*, *};
-use pm_design::{Scheme, Tokens};
+use gs_design::{Scheme, Tokens};
 use std::{path::PathBuf, rc::Rc};
 pub fn run() -> anyhow::Result<()> {
     let device = metal::Device::system_default()
@@ -31,7 +31,7 @@ pub fn run_integrated(device: metal::Device, factory: integration::Factory) -> a
 /// Opens the editor windows. Whoever holds the gate calls it exactly once.
 pub type Finish = Rc<dyn Fn(&mut App)>;
 pub type Gate = Box<dyn FnOnce(Finish, &mut App)>;
-/// Files and `powermove://` links LaunchServices hands the app (Finder, the
+/// Files and `gostudio://` links LaunchServices hands the app (Finder, the
 /// Dock icon, `open`), as absolute URL strings, in arrival order.
 pub type OpenUrls = Rc<dyn Fn(Vec<String>, &mut App)>;
 /// As `run_integrated`, with no editor window until `gate` calls its `Finish`.
@@ -106,7 +106,7 @@ fn launch(
         native::install_menus();
         native::install_accent();
         // Dev/test appearance override: menus and sheets follow it too.
-        if std::env::var_os("PM_NATIVE_APPEARANCE").is_some() {
+        if std::env::var_os("GS_NATIVE_APPEARANCE").is_some() {
             native::app_appearance(&tokens());
         }
         if smoke {
@@ -176,9 +176,9 @@ pub fn left_button_held() -> bool {
     unsafe { CGEventSourceButtonState(1, 0) && CGEventSourceButtonState(0, 0) }
 }
 pub fn tokens() -> Tokens {
-    let scheme = if std::env::var("PM_NATIVE_APPEARANCE").as_deref() == Ok("light") {
+    let scheme = if std::env::var("GS_NATIVE_APPEARANCE").as_deref() == Ok("light") {
         Scheme::Light
-    } else if std::env::var("PM_NATIVE_APPEARANCE").as_deref() == Ok("dark") {
+    } else if std::env::var("GS_NATIVE_APPEARANCE").as_deref() == Ok("dark") {
         Scheme::Dark
     } else {
         use objc2_app_kit::*;
@@ -259,10 +259,10 @@ fn restore_session(cx: &mut App) {
 }
 /// Every window and tab comes back on relaunch with its project, as v1
 /// restored its open tabs (owner, 2026-11-15), whatever the system's “Close
-/// windows when quitting an application”. `PM_NATIVE_RESTORE=one` brings
+/// windows when quitting an application”. `GS_NATIVE_RESTORE=one` brings
 /// back the front window alone (tests, reviews).
 fn keeps_windows() -> bool {
-    std::env::var("PM_NATIVE_RESTORE").as_deref() != Ok("one")
+    std::env::var("GS_NATIVE_RESTORE").as_deref() != Ok("one")
 }
 /// AppKit calls this when the Dock icon is clicked with no visible windows.
 fn reopen_editor(cx: &mut App) {
@@ -446,7 +446,7 @@ fn open_editor_window(
         eprintln!("Could not open editor: {e}");
     }
 }
-/// Development builds only: `--open a,b` (`PM_NATIVE_REVIEW_OPEN`) runs those
+/// Development builds only: `--open a,b` (`GS_NATIVE_REVIEW_OPEN`) runs those
 /// commands in the first editor window once it has settled, so design review
 /// captures reach Settings, sheets and the palette without the menu bar or focus.
 #[cfg(debug_assertions)]
@@ -557,7 +557,7 @@ pub(crate) fn review_pointer(name: &str, window: &mut Window, cx: &mut App) -> b
 }
 fn review_open(editor: WeakEntity<view::Editor>, handle: AnyWindowHandle, cx: &mut App) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    let Some(names) = std::env::var("PM_NATIVE_REVIEW_OPEN")
+    let Some(names) = std::env::var("GS_NATIVE_REVIEW_OPEN")
         .ok()
         .filter(|_| cfg!(debug_assertions))
     else {

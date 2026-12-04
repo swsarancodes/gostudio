@@ -1,7 +1,7 @@
 //! Add Text Animator presets (`extensions/inspector/text-animators.ts`).
 use crate::{Inspector, InspectorError};
-use pm_kernel::{Caller, Request, TextCommand};
-use pm_model::{Map, Value};
+use gs_kernel::{Caller, Request, TextCommand};
+use gs_model::{Map, Value};
 
 struct Preset {
     id: &'static str,
@@ -331,7 +331,7 @@ fn animator(preset: &Preset, name: &str, size: f64) -> Value {
     }
     for (key, value, scaled) in preset.channels {
         let value = if *scaled {
-            pm_eval::js_sem::math_round(size * value)
+            gs_eval::js_sem::math_round(size * value)
         } else {
             *value
         };
@@ -403,7 +403,7 @@ impl Inspector {
             vec![
                 TextCommand::AddAnimator {
                     layer_id: layer.into(),
-                    animator_id: pm_kernel::new_id("ta"),
+                    animator_id: gs_kernel::new_id("ta"),
                     animator: animator(preset, &name, size),
                 }
                 .into(),

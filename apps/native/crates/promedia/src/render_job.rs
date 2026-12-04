@@ -58,7 +58,7 @@ impl RenderFillWork {
         {
             return Err(invalid("render task admission mismatch"));
         }
-        let mut hash = blake3::Hasher::new_derive_key("powermove render fill v1");
+        let mut hash = blake3::Hasher::new_derive_key("gostudio render fill v1");
         for work in &frames {
             if work.identity() != &identity {
                 return Err(invalid("mixed render graph identities"));

@@ -1,8 +1,8 @@
 {
-  "name": "powermove-monorepo",
+  "name": "gostudio-monorepo",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "description": "Powermove: an AI-native motion editor for macOS, its website, and shared packages.",
+  "description": "goStudio: an AI-native motion editor for macOS, its website, and shared packages.",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -15,7 +15,7 @@
   },
   "trustedDependencies": [
     "@anthropic-ai/claude-code",
-    "@powermove/macos-haptics",
+    "@gostudio/macos-haptics",
     "esbuild"
   ],
   "engines": {

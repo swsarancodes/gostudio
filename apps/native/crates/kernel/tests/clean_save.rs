@@ -5,15 +5,15 @@
 //! fixtures only.
 mod common;
 use common::TempDir;
-use pm_kernel::{journal, persistence::DiskFormat, session::*, *};
-use pm_model::Value;
-use pm_model::ops::Op;
-use pm_model::patch::{Patch, PathPart};
+use gs_kernel::{journal, persistence::DiskFormat, session::*, *};
+use gs_model::Value;
+use gs_model::ops::Op;
+use gs_model::patch::{Patch, PathPart};
 use std::os::unix::fs::MetadataExt;
 use std::{fs, path::Path, time::SystemTime};
 
 fn value() -> Value {
-    pm_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
+    gs_model::json::parse(r##"{"id":"p","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()
 }
 fn config(root: &Path) -> KernelConfig {
     KernelConfig {
@@ -42,7 +42,7 @@ fn opened(reply: ShellReply) -> SessionHandle {
         other => panic!("{other:?}"),
     }
 }
-/// A new project saved as `project.pmv`.
+/// A new project saved as `project.gsv`.
 fn fixture(root: &TempDir) -> (Kernel, SessionHandle) {
     let mut k = kernel(&root.0);
     let s = opened(
@@ -55,7 +55,7 @@ fn fixture(root: &TempDir) -> (Kernel, SessionHandle) {
     );
     k.shell(ShellCall::SaveAs {
         session: s.clone(),
-        path: root.path("project.pmv"),
+        path: root.path("project.gsv"),
         replace: false,
     })
     .unwrap();
@@ -73,7 +73,7 @@ fn rename_call(name: &str) -> Call {
         label: Some("Rename".into()),
         body: vec![
             CompCommand::Set {
-                patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                patch: Box::new(gs_kernel::commands::comps::CompPatch {
                     name: Some(name.into()),
                     ..Default::default()
                 }),
@@ -122,7 +122,7 @@ fn on_disk(path: &Path) -> OnDisk {
 fn a_clean_save_leaves_the_file_untouched() {
     let root = TempDir::new("clean-save");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     assert!(!dirty(&k));
     let before = on_disk(&path);
     for _ in 0..3 {
@@ -161,7 +161,7 @@ fn a_clean_save_leaves_the_file_untouched() {
 fn an_outside_write_then_save_writes() {
     let root = TempDir::new("clean-save-outside");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let before = on_disk(&path);
     let reply = call(
         &mut k,
@@ -198,7 +198,7 @@ fn a_file_changed_on_disk_then_save_writes() {
     // Touched: same bytes, a new modified time.
     let root = TempDir::new("clean-save-touched");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let before = on_disk(&path);
     let file = fs::File::options().write(true).open(&path).unwrap();
     file.set_modified(before.modified - std::time::Duration::from_secs(60))
@@ -221,7 +221,7 @@ fn a_file_changed_on_disk_then_save_writes() {
     assert_eq!(on_disk(&path), after);
 
     // Moved: the session follows it to its new name, and writes it there.
-    let moved = root.path("moved.pmv");
+    let moved = root.path("moved.gsv");
     fs::rename(&path, &moved).unwrap();
     let at_new_name = on_disk(&moved);
     save(&mut k, &s);
@@ -239,7 +239,7 @@ fn a_file_changed_on_disk_then_save_writes() {
     // Replaced by another program: the save is refused as any save over a
     // version the session never read is, and the work goes to a recovery
     // copy in the library; the other program's file stays as it is.
-    let other = root.path("other.pmv");
+    let other = root.path("other.gsv");
     fs::write(&other, b"not this session's file").unwrap();
     fs::rename(&other, &path).unwrap();
     let replaced = on_disk(&path);
@@ -260,7 +260,7 @@ fn a_skipped_save_retires_the_journal() {
     for save_it in [false, true] {
         let root = TempDir::new("clean-save-journal");
         let (mut k, s) = fixture(&root);
-        let path = root.path("project.pmv");
+        let path = root.path("project.gsv");
         let journals = root.path("journals/p");
         rename(&mut k, "Edited");
         save(&mut k, &s);
@@ -306,7 +306,7 @@ fn a_skipped_save_retires_the_journal() {
 #[test]
 fn the_apps_clean_save_writes_nothing_and_retires_the_journal() {
     let root = TempDir::new("clean-save-actor");
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     {
         let (mut k, s) = fixture(&root);
         k.shell(ShellCall::Close(s)).unwrap();
@@ -368,7 +368,7 @@ fn the_apps_clean_save_writes_nothing_and_retires_the_journal() {
 fn a_save_after_finish_edit_writes() {
     let root = TempDir::new("clean-save-sealed");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let before = on_disk(&path);
     let begin = |k: &mut Kernel| {
         call(
@@ -431,7 +431,7 @@ fn name_of(k: &Kernel) -> Option<Value> {
 fn a_save_after_undo_keeps_the_redo_step() {
     let root = TempDir::new("clean-save-redo");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let before = on_disk(&path);
     rename(&mut k, "Redo me");
     call(&mut k, HistoryCall::Undo);
@@ -464,7 +464,7 @@ fn a_save_after_undo_keeps_the_redo_step() {
 fn undo_then_redo_back_to_the_saved_state_skips() {
     let root = TempDir::new("clean-save-redo-back");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     rename(&mut k, "Edited");
     save(&mut k, &s);
     let written = on_disk(&path);
@@ -489,12 +489,12 @@ fn workspace(k: &mut Kernel) -> Value {
 fn a_layout_change_is_written_by_cmd_s() {
     let root = TempDir::new("clean-save-layout");
     let (mut k, s) = fixture(&root);
-    let path = root.path("project.pmv");
+    let path = root.path("project.gsv");
     let before = on_disk(&path);
     let expected = workspace(&mut k);
     let mut next = match &expected {
         Value::Object(map) => map.clone(),
-        _ => pm_model::Map::new(),
+        _ => gs_model::Map::new(),
     };
     next.insert("rearranged", Value::from(true));
     let next = Value::Object(next);
@@ -527,7 +527,7 @@ fn a_layout_change_is_written_by_cmd_s() {
     drop(k);
     // Another profile, which never saw this project: the file's layout.
     let other = TempDir::new("clean-save-layout-fresh");
-    let copy = other.path("project.pmv");
+    let copy = other.path("project.gsv");
     fs::copy(&path, &copy).unwrap();
     let mut k = kernel(&other.0);
     opened(

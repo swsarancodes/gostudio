@@ -1,5 +1,5 @@
 //! Opt-in GUI memory reproduction. A JSON command file is read only when
-//! PM_NATIVE_MEMORY_REVIEW names it in a development build. Commands carry
+//! GS_NATIVE_MEMORY_REVIEW names it in a development build. Commands carry
 //! increasing `id`s and an `action`: open (with `path`), play, stop, close,
 //! collect, pressure, engine-pressure (normal/warn/critical), sample, or quit.
 //! Engine pressure uses the process-local cache governor, never OS pressure.
@@ -7,16 +7,16 @@
 //! .samples.jsonl file, outside the project and the normal user profile.
 use crate::session::Controller;
 use gpui::*;
-use pm_protocol::{clock::TransportCommand, common::PlaybackRate};
+use gs_protocol::{clock::TransportCommand, common::PlaybackRate};
 use serde_json::{Value, json};
 use std::{io::Write, path::PathBuf, time::Duration};
 
 pub fn install(
     entity: &Entity<Controller>,
-    fonts: std::rc::Rc<std::cell::RefCell<pm_text::host::FontService>>,
+    fonts: std::rc::Rc<std::cell::RefCell<gs_text::host::FontService>>,
     cx: &mut App,
 ) {
-    let Some(path) = std::env::var_os("PM_NATIVE_MEMORY_REVIEW").map(PathBuf::from) else {
+    let Some(path) = std::env::var_os("GS_NATIVE_MEMORY_REVIEW").map(PathBuf::from) else {
         return;
     };
     let weak = entity.downgrade();
@@ -52,15 +52,15 @@ pub fn install(
                         }
                     }
                     "close" => v.request_close(crate::lifecycle::Intent::Window, cx),
-                    "collect" => pm_engine_service::memory::pressure_relief(),
+                    "collect" => gs_engine_service::memory::pressure_relief(),
                     "pressure" => {
                         if let Some(runtime) = &v.builtins.runtime {
                             runtime.memory_pressure();
                         }
-                        pm_engine_service::memory::pressure_relief();
+                        gs_engine_service::memory::pressure_relief();
                     }
                     "engine-pressure" => {
-                        use pm_engine_service::memory::{Pressure, simulate_pressure};
+                        use gs_engine_service::memory::{Pressure, simulate_pressure};
                         let level = match command["level"].as_str() {
                             Some("critical") => Pressure::Critical,
                             Some("warn") => Pressure::Warning,
@@ -73,7 +73,7 @@ pub fn install(
                 }
                 json!({
                     "id": id,
-                    "footprint": pm_engine_service::memory::phys_footprint(),
+                    "footprint": gs_engine_service::memory::phys_footprint(),
                     "project": v.session.is_some(),
                     "opening": v.opening,
                     "settling": v.settling.is_some(),
@@ -91,7 +91,7 @@ pub fn install(
                     "offline_assets": v.offline_media().len(),
                     "fonts": fonts.borrow().memory_usage(),
                     "text_mirrors": crate::text_host::mirror_count(),
-                    "leases": pm_engine_service::memory::usage(),
+                    "leases": gs_engine_service::memory::usage(),
                     "caches": v.engine.memory_usage(),
                 })
             });

@@ -1,6 +1,6 @@
 /**
- * Still images for the render parity cases of pm-render's image classes
- * (docs/engine/pm-render.md, "Image classes"): detailed content (smooth
+ * Still images for the render parity cases of gs-render's image classes
+ * (docs/engine/gs-render.md, "Image classes"): detailed content (smooth
  * gradients, saturated hard edges that stress chroma upsampling, fine
  * high-frequency detail) in every container and encoding the native
  * renderer claims to draw, so the comparison against the legacy renderer
@@ -470,7 +470,7 @@ export function encodeJpeg(image: Raster, o: JpegOptions): Uint8Array {
 // TIFF
 
 /** A baseline TIFF: 8-bit RGB, chunky, uncompressed, one strip, no ICC
- *  profile and no orientation tag (the TIFF class pm-render draws). */
+ *  profile and no orientation tag (the TIFF class gs-render draws). */
 export function encodeTiff(image: Raster): Uint8Array {
   if (image.channels !== 3) throw new Error('encodeTiff writes RGB');
   const { width, height, data } = image;
@@ -498,7 +498,7 @@ export function encodeTiff(image: Raster): Uint8Array {
 // System encoders
 
 function viaTool(source: Uint8Array, extension: string, command: (input: string, output: string) => [string, string[]]): Uint8Array {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'pm-corpus-still-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gs-corpus-still-'));
   try {
     const input = path.join(dir, 'source.png'), output = path.join(dir, `out.${extension}`);
     writeFileSync(input, source);

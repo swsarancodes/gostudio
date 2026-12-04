@@ -22,9 +22,9 @@ use objc2_foundation::{
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::cell::{Cell, RefCell};
 
-// Every size and colour here is a token (`pm_design::Settings`, `TextSize`):
+// Every size and colour here is a token (`gs_design::Settings`, `TextSize`):
 // the window, its sidebar rows and tiles, the page header, the veil.
-fn st() -> pm_design::Settings {
+fn st() -> gs_design::Settings {
     crate::scale().settings
 }
 /// The sidebar's width (fixed; the sidebar does not collapse).
@@ -121,7 +121,7 @@ fn dark_veil() -> f64 {
 const GLIDE: (f64, f64) = (900., 57.);
 const FRAME_NAME: &str = "PMSettingsWindow2";
 /// The Settings window's identifier (its title is the section's name).
-const IDENTIFIER: &str = "pm.settings";
+const IDENTIFIER: &str = "gs.settings";
 
 /// Whether `window` is the Settings window.
 pub fn is_settings(window: &NSWindow) -> bool {
@@ -224,7 +224,7 @@ pub enum Event {
 pub fn group_of(id: &str) -> Option<&'static str> {
     match id {
         "providers" | "agents" | "transcription" => Some("Agents & Providers"),
-        "extensions" | "privacy" | "about" => Some("Powermove"),
+        "extensions" | "privacy" | "about" => Some("goStudio"),
         _ => None,
     }
 }
@@ -389,7 +389,7 @@ impl Sidebar {
             spring.setToValue(Some(&NSNumber::new_f32(to)));
         }
         spring.setDuration(spring.settlingDuration());
-        layer.addAnimation_forKey(&spring, Some(&NSString::from_str("pm.settings.hover")));
+        layer.addAnimation_forKey(&spring, Some(&NSString::from_str("gs.settings.hover")));
     }
 }
 
@@ -415,7 +415,7 @@ pub struct State {
     selection: RefCell<Option<Retained<NSView>>>,
     /// The glide in flight: when it began and its curve (for the velocity a
     /// new glide starts with).
-    glide: Cell<Option<(std::time::Instant, pm_design::motion::Analytic)>>,
+    glide: Cell<Option<(std::time::Instant, gs_design::motion::Analytic)>>,
     /// The window's appearance: which tiles the rows show.
     dark: Cell<bool>,
     /// Set while the host changes the selection, so it is not sent back.
@@ -587,7 +587,7 @@ impl Chrome {
                 fade.setToValue(Some(&number(1.)));
             }
             fade.setDuration(0.15);
-            layer.addAnimation_forKey(&fade, Some(&key("pm.settings.fade")));
+            layer.addAnimation_forKey(&fade, Some(&key("gs.settings.fade")));
             return;
         }
         let (stiffness, damping) = GLIDE;
@@ -597,7 +597,7 @@ impl Chrome {
         });
         state.glide.set(Some((
             std::time::Instant::now(),
-            pm_design::motion::Analytic {
+            gs_design::motion::Analytic {
                 from: from_y,
                 velocity,
                 target: to_y,
@@ -626,7 +626,7 @@ impl Chrome {
                 spring.setToValue(Some(&number(to)));
             }
             spring.setDuration(spring.settlingDuration());
-            layer.addAnimation_forKey(&spring, Some(&key(&format!("pm.settings.{path}"))));
+            layer.addAnimation_forKey(&spring, Some(&key(&format!("gs.settings.{path}"))));
         }
     }
 
@@ -1163,7 +1163,7 @@ impl SettingsChrome {
     }
 
     /// What the window is made of, for a check against any build (the test,
-    /// and `PM_NATIVE_SETTINGS_PROBE=<file>` in a release bundle): whether
+    /// and `GS_NATIVE_SETTINGS_PROBE=<file>` in a release bundle): whether
     /// the window is clear, whether the sidebar is inside the system's glass,
     /// whether anything under the sidebar is painted, and the selection's
     /// insets around the selected row's tile.
@@ -1506,7 +1506,7 @@ macro_rules! pierre {
 }
 macro_rules! drawn {
     ($name:literal) => {
-        include_str!(concat!("../icons/powermove/", $name, ".svg"))
+        include_str!(concat!("../icons/gostudio/", $name, ".svg"))
     };
 }
 
@@ -1528,7 +1528,7 @@ fn glyph(id: &str) -> Option<&'static str> {
         "about" => pierre!("InfoFill"),
         "account" => drawn!("account"),
         // The sign-in sheet's tile.
-        "powermove" => drawn!("powermove"),
+        "gostudio" => drawn!("gostudio"),
         // Settings › Agents' apps with no mark of their own.
         "terminal" => drawn!("prompt"),
         "window" => drawn!("window"),
@@ -1586,16 +1586,16 @@ fn squircle(s: f64, inset: f64) -> String {
 /// The colours of one tile family in one appearance.
 /// The tile: a dark (light in Aqua) squircle with a soft top light, an
 /// inner edge and a monochrome glyph pressed into it (`TilePalette`).
-fn look(dark: bool) -> pm_design::TilePalette {
+fn look(dark: bool) -> gs_design::TilePalette {
     let scheme = if dark {
-        pm_design::Scheme::Dark
+        gs_design::Scheme::Dark
     } else {
-        pm_design::Scheme::Light
+        gs_design::Scheme::Light
     };
-    pm_design::Settings::of(scheme).tile
+    gs_design::Settings::of(scheme).tile
 }
 
-/// The real Powermove app icon (the sign-in sheet's tile), on the tile's
+/// The real goStudio app icon (the sign-in sheet's tile), on the tile's
 /// canvas with its drop shadow.
 fn app_icon_svg(dark: bool) -> String {
     let source = if dark {
@@ -1622,7 +1622,7 @@ fn app_icon_svg(dark: bool) -> String {
         nm = -m,
         sd = t.shadow_offset,
         sb = t.shadow_blur,
-        shc = pm_design::css(t.shadow),
+        shc = gs_design::css(t.shadow),
         so = t.shadow_opacity,
         kx = s / iw,
         ky = s / ih,
@@ -1641,7 +1641,7 @@ fn view_box(svg: &str) -> Option<(f64, f64)> {
 }
 
 fn tile_svg(id: &str, dark: bool) -> Option<String> {
-    if id == "powermove" {
+    if id == "gostudio" {
         return Some(app_icon_svg(dark));
     }
     let source = glyph(id)?;
@@ -1651,7 +1651,7 @@ fn tile_svg(id: &str, dark: bool) -> Option<String> {
     let m = MARGIN_UNITS;
     let full = s + 2. * m;
     // The glyph: 14 of the tile's 22 units across its longer side, centred
-    // (Pierre's are 16 units; the Powermove mark has its own box).
+    // (Pierre's are 16 units; the goStudio mark has its own box).
     let (gw, gh) = view_box(source).unwrap_or((16., 16.));
     let k = 14. / gw.max(gh);
     let (ax, ay) = ((s - gw * k) / 2., (s - gh * k) / 2.);
@@ -1671,20 +1671,20 @@ fn tile_svg(id: &str, dark: bool) -> Option<String> {
 <g filter="url(#press)"><g transform="translate({ax} {ay}) scale({k})">{glyph}</g></g>
 </svg>"##,
         nm = -m,
-        b0 = pm_design::css(t.body_top),
-        b1 = pm_design::css(t.body_bottom),
-        ec = pm_design::css(t.edge),
+        b0 = gs_design::css(t.body_top),
+        b1 = gs_design::css(t.body_bottom),
+        ec = gs_design::css(t.edge),
         e0 = t.edge_top,
         e1 = t.edge_bottom,
-        lc = pm_design::css(t.light),
+        lc = gs_design::css(t.light),
         light = t.light_opacity,
-        g0 = pm_design::css(t.glyph_top),
-        g1 = pm_design::css(t.glyph_bottom),
-        shc = pm_design::css(t.shadow),
+        g0 = gs_design::css(t.glyph_top),
+        g1 = gs_design::css(t.glyph_bottom),
+        shc = gs_design::css(t.shadow),
         sd = t.shadow_offset,
         sb = t.shadow_blur,
         so = t.shadow_opacity,
-        pc = pm_design::css(t.press),
+        pc = gs_design::css(t.press),
         po = t.press_opacity,
         outer = squircle(s, 0.),
         inner = squircle(s, 0.25),
@@ -1714,7 +1714,7 @@ pub fn tile_image(id: &str, dark: bool, side: f64) -> Option<Retained<NSImage>> 
 fn avatar_image(signed_in: bool, dark: bool) -> Option<Retained<NSImage>> {
     let size = NSSize::new(avatar_side(), avatar_side());
     if !signed_in {
-        let grey = pm_design::css(look(dark).account_glyph);
+        let grey = gs_design::css(look(dark).account_glyph);
         let svg = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">{}</svg>"#,
             glyph_body(glyph("account")?, &grey)
@@ -1732,18 +1732,18 @@ fn avatar_image(signed_in: bool, dark: bool) -> Option<Retained<NSImage>> {
 <circle cx="16" cy="16" r="15.5" fill="url(#light)"/>
 <circle cx="16" cy="16" r="15.25" fill="none" stroke="{ec}" stroke-opacity="{e0}" stroke-width="0.5"/>
 </svg>"##,
-        b0 = pm_design::css(t.body_top),
-        b1 = pm_design::css(t.body_bottom),
-        lc = pm_design::css(t.light),
+        b0 = gs_design::css(t.body_top),
+        b1 = gs_design::css(t.body_bottom),
+        lc = gs_design::css(t.light),
         light = t.light_opacity,
-        ec = pm_design::css(t.edge),
+        ec = gs_design::css(t.edge),
         e0 = t.edge_top,
     );
     svg_image(&svg, size)
 }
 
 /// A section's tile as PNG bytes at `side` points drawn at `scale` (for a
-/// GPUI view: the sign-in sheet's Powermove tile), its shadow margin around it.
+/// GPUI view: the sign-in sheet's goStudio tile), its shadow margin around it.
 pub fn tile_png(id: &str, dark: bool, side: f64, scale: f64) -> Option<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
     let svg = tile_svg(id, dark)?;
@@ -1858,7 +1858,7 @@ mod tile_tests {
         "about",
         "terminal",
         "window",
-        "powermove",
+        "gostudio",
     ];
 
     #[test]

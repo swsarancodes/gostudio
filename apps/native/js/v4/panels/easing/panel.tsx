@@ -361,7 +361,7 @@ export function EasingPanel({ model, bindings }: EasingProps) {
     >
       <div
         id="easing:header"
-        data-pm-slot="header"
+        data-gs-slot="header"
         style={{
           ...row,
           height: t("metrics.header"),
@@ -483,7 +483,7 @@ export function EasingPanel({ model, bindings }: EasingProps) {
           value={curve}
           metadata={{
             commitOnRelease: true,
-            pmKit: hover ? { preview: hover.curve } : {},
+            gsKit: hover ? { preview: hover.curve } : {},
           }}
           onKeyDown={stop}
           onInput={(e) => {

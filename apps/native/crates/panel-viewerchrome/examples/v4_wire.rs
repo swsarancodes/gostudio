@@ -1,11 +1,11 @@
 //! Headless test-only worker: real model/actor acknowledgements, synthetic project.
 //! Not an application KernelData adapter; no media/renderer is fabricated.
-use pm_kernel::{Caller, KernelActor, KernelConfig, OpenSource};
-use pm_model::{
+use gs_kernel::{Caller, KernelActor, KernelConfig, OpenSource};
+use gs_model::{
     Value,
     json::{parse, to_canonical_string},
 };
-use pm_panel_viewerchrome::{v4::Session, *};
+use gs_panel_viewerchrome::{v4::Session, *};
 use std::io::{self, BufRead, Write};
 fn main() {
     // Blocking kernel waits are forbidden on the macOS process main thread.
@@ -62,7 +62,7 @@ fn run() {
                 }
                 Ok(publish(&mut session))
             });
-        let mut response = pm_model::Map::new();
+        let mut response = gs_model::Map::new();
         match result {
             Ok(model) => {
                 response.insert("accepted", Value::Bool(true));

@@ -9,7 +9,7 @@ interface Env {
   ASSETS: AssetsBinding;
 }
 
-const CACHE_KEY = 'https://trypowermove.com/__internal/latest-release.json';
+const CACHE_KEY = 'https://gostudio.goml.io/__internal/latest-release.json';
 const CACHE_TTL_SECONDS = 60;
 
 async function resolveLatestRelease(ctx: ExecutionContext): Promise<Download | null> {

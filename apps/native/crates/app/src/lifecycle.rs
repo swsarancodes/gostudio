@@ -1,7 +1,7 @@
 //! Native document close policy; the kernel remains the durability owner.
 use crate::session::Controller;
 use gpui::{App, Context, Entity, Window};
-use pm_kernel::{KernelHandle, Published, session::*};
+use gs_kernel::{KernelHandle, Published, session::*};
 use std::sync::atomic::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,8 +49,8 @@ fn open_edit(p: Option<&Published>, opening: bool, asking: bool) -> Option<Strin
 /// person can end: a question on screen, or an open the window is busy with.
 fn held_note(intent: Intent, asking: bool) -> &'static str {
     match (intent, asking) {
-        (Intent::Quit, true) => "Powermove didn’t quit: answer this window’s question, then quit again.",
-        (Intent::Quit, false) => "Powermove didn’t quit: finish what this window is doing, then quit again.",
+        (Intent::Quit, true) => "goStudio didn’t quit: answer this window’s question, then quit again.",
+        (Intent::Quit, false) => "goStudio didn’t quit: finish what this window is doing, then quit again.",
         _ => "Finish the active edit, open or recovery decision before closing.",
     }
 }
@@ -70,11 +70,11 @@ fn blocker_name(file_chooser: bool, recovering: bool, export_open: bool) -> &'st
 }
 /// The status line of an editor whose sheet or question stopped a quit.
 fn held_by(what: &str) -> String {
-    format!("Powermove didn’t quit: {what} is open. Answer or close it, then quit again.")
+    format!("goStudio didn’t quit: {what} is open. Answer or close it, then quit again.")
 }
 /// The status line while a quit already under way waits on its question.
 fn quit_waits_on(what: &str) -> String {
-    format!("Powermove quits once {what} is answered.")
+    format!("goStudio quits once {what} is answered.")
 }
 /// What a Quit waits for at a window that cannot close this moment, when
 /// that is work which ends on its own: a save in flight, a project still
@@ -191,7 +191,7 @@ fn arm(cx: &mut App, name: &'static str, bound: std::time::Duration) {
 }
 fn cancel_quit(cx: &mut App) {
     crate::quit_limit::cancel();
-    pm_shell::session::set_quitting(false);
+    gs_shell::session::set_quitting(false);
     crate::diag::line(serde_json::json!({"quit":"cancelled"}));
     crate::recent_work::quit_cancelled();
     cx.global::<QuitCoordinator>()
@@ -240,11 +240,11 @@ fn cancel_quit(cx: &mut App) {
 }
 /// The exports a quit would stop: every export that has not ended.
 fn running_exports(
-    tasks: &[pm_promedia::tasks::Task],
-) -> Vec<(pm_promedia::tasks::TaskId, String)> {
+    tasks: &[gs_promedia::tasks::Task],
+) -> Vec<(gs_promedia::tasks::TaskId, String)> {
     tasks
         .iter()
-        .filter(|t| t.kind == pm_promedia::tasks::TaskKind::Export && !t.state.terminal())
+        .filter(|t| t.kind == gs_promedia::tasks::TaskKind::Export && !t.state.terminal())
         .map(|t| (t.id, t.title.clone()))
         .collect()
 }
@@ -258,8 +258,8 @@ const EXPORT_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 const LAST_FRAME_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 /// Whether every export in `stopping` has ended (cancelled, failed or done).
 fn exports_ended(
-    tasks: &[pm_promedia::tasks::Task],
-    stopping: &[pm_promedia::tasks::TaskId],
+    tasks: &[gs_promedia::tasks::Task],
+    stopping: &[gs_promedia::tasks::TaskId],
 ) -> bool {
     !running_exports(tasks)
         .iter()
@@ -333,7 +333,7 @@ fn find_blocker(cx: &mut App) -> Option<Blocker> {
             crate::alert::dismiss_notice(&window);
         }
     }
-    let (window, sheet) = pm_shell::quit_blocker_window()?;
+    let (window, sheet) = gs_shell::quit_blocker_window()?;
     let mut top = objc2::Message::retain(&*window);
     while let Some(parent) = top.parentWindow() {
         top = parent;
@@ -366,11 +366,11 @@ fn hold_quit(blocker: Blocker, quitting: bool, cx: &mut App) {
     }
     bring_forward(&blocker.window);
 }
-/// `pm_shell::bring_forward`, except a development lane launched in the
+/// `gs_shell::bring_forward`, except a development lane launched in the
 /// background, which takes no focus.
 fn bring_forward(window: &objc2_app_kit::NSWindow) {
     if !gpui_macos::child_window::would_hold() {
-        pm_shell::bring_forward(window);
+        gs_shell::bring_forward(window);
     }
 }
 pub fn begin_quit(cx: &mut App) {
@@ -454,16 +454,16 @@ fn start_quit(cx: &mut App) {
     // The window session keeps the windows open now and nothing else: the
     // next launch reopens exactly these (PM-392). Windows keep their
     // entries as they close for the quit.
-    if let Some(path) = pm_shell::view::session_path() {
-        pm_shell::session::write(
+    if let Some(path) = gs_shell::view::session_path() {
+        gs_shell::session::write(
             &path,
-            pm_shell::session::Change::Keep(pm_shell::live_window_ids()),
+            gs_shell::session::Change::Keep(gs_shell::live_window_ids()),
         );
-        if let Some(front) = pm_shell::front_window_id() {
-            pm_shell::session::write(&path, pm_shell::session::Change::Front(front));
+        if let Some(front) = gs_shell::front_window_id() {
+            gs_shell::session::write(&path, gs_shell::session::Change::Front(front));
         }
     }
-    pm_shell::session::set_quitting(true);
+    gs_shell::session::set_quitting(true);
     let q = cx.global_mut::<QuitCoordinator>();
     q.quitting = true;
     q.run.start();
@@ -568,7 +568,7 @@ fn next_quit(cx: &mut App) {
     cx.spawn(async move |cx| {
         let flushed = cx
             .background_executor()
-            .spawn(async { pm_shell::session::flush() })
+            .spawn(async { gs_shell::session::flush() })
             .await;
         cx.update(|cx| match flushed {
             Ok(()) => finish_quit(cx),
@@ -617,9 +617,9 @@ fn quit_now_alert(note: &str) -> crate::alert::Alert<bool> {
     let work = note.split_once(": ").map_or(note, |(_, work)| work);
     let work = work.trim_end_matches('…');
     Alert::new(
-        "Powermove is still finishing before it quits.",
+        "goStudio is still finishing before it quits.",
         format!(
-            "Still {work}. If you quit now, no work is lost: the next time you open the project, Powermove offers to recover your unsaved changes."
+            "Still {work}. If you quit now, no work is lost: the next time you open the project, goStudio offers to recover your unsaved changes."
         ),
         vec![
             Button::new("Keep Waiting", false)
@@ -748,7 +748,7 @@ fn cannot_quit_now(reason: &str, cx: &mut App) {
     cancel_quit(cx);
     if let Some(window) = window {
         let _ = Alert::new(
-            "Powermove couldn’t make your unsaved changes safe, so it didn’t quit.",
+            "goStudio couldn’t make your unsaved changes safe, so it didn’t quit.",
             format!(
                 "Quitting now could lose them: {reason}. Reconnect or free up the disk, then quit again. Window ▸ Error Log has the details."
             ),
@@ -765,9 +765,9 @@ fn quit_failed_alert(reason: &str) -> crate::alert::Alert<bool> {
     // The kernel's account chooses the sentence and goes to the Error Log.
     let why = crate::surfaces::documents::WriteFailure::of(reason).sentence();
     Alert::new(
-        "Powermove couldn’t finish saving before quitting.",
+        "goStudio couldn’t finish saving before quitting.",
         format!(
-            "{why} If you quit anyway, no work is lost: the next time you open a project with unsaved changes, Powermove offers to recover them. Window ▸ Error Log has the details."
+            "{why} If you quit anyway, no work is lost: the next time you open a project with unsaved changes, goStudio offers to recover them. Window ▸ Error Log has the details."
         ),
         vec![
             Button::new("Cancel", false).default().key(Key::Escape),
@@ -779,7 +779,7 @@ fn quit_failed_alert(reason: &str) -> crate::alert::Alert<bool> {
 fn session_failed_alert(error: &str) -> crate::alert::Alert<bool> {
     use crate::alert::{Alert, Button, Key};
     Alert::new(
-        "Powermove couldn’t save your window arrangement.",
+        "goStudio couldn’t save your window arrangement.",
         format!("{error}. If you quit anyway, your windows open as they were last saved."),
         vec![
             Button::new("Cancel", false).default().key(Key::Escape),
@@ -891,8 +891,8 @@ fn finish_quit(cx: &mut App) {
                 }
                 // The session's last events (a moment at most; what does not
                 // leave in time goes at the next launch).
-                pm_telemetry::quit(true);
-                // Restart and Bring In: Powermove opens again once this ends.
+                gs_telemetry::quit(true);
+                // Restart and Bring In: goStudio opens again once this ends.
                 crate::recent_work::relaunch_if_requested();
                 // Everything is written and released: what is left is the
                 // app's own teardown, with no window left to ask from.
@@ -941,7 +941,7 @@ pub fn install(entity: &Entity<Controller>, window: &mut Window, cx: &mut App) {
         let (delegate, rx) = crate::platform::quit_guard();
         // The Quit item and Cmd-Q come here from now on.
         let chosen = delegate.clone();
-        pm_shell::set_quit_hook(move || chosen.chosen());
+        gs_shell::set_quit_hook(move || chosen.chosen());
         let host = entity.read(cx).mcp.clone();
         crate::quit_limit::set_kernel(host.kernel.clone());
         let stalls = crate::quit_limit::stalls();
@@ -981,7 +981,7 @@ pub fn install(entity: &Entity<Controller>, window: &mut Window, cx: &mut App) {
             // second or two; the thread that heard the signal bounds it
             // (`quit_limit::signalled`) if a step is still busy (a long open,
             // a large save) or the main thread is held, so a logout never
-            // waits on Powermove. The journals hold the work.
+            // waits on goStudio. The journals hold the work.
             while terminations.recv().await.is_ok() {
                 cx.update(|cx| {
                     cx.global_mut::<QuitCoordinator>().terminating = true;
@@ -1054,7 +1054,7 @@ pub async fn discard_close(kernel: &KernelHandle, session: SessionHandle) -> Res
     expect_closed(kernel.shell(ShellCall::DiscardClose(session)).await)
 }
 fn expect_closed(
-    reply: Option<Result<ShellReply, pm_kernel::KernelFailure>>,
+    reply: Option<Result<ShellReply, gs_kernel::KernelFailure>>,
 ) -> Result<(), String> {
     match reply {
         Some(Ok(ShellReply::Closed {
@@ -1067,7 +1067,7 @@ fn expect_closed(
     }
 }
 /// A person-readable reason for a kernel reply that wasn't the expected one.
-pub(crate) fn reason(reply: Option<Result<ShellReply, pm_kernel::KernelFailure>>) -> String {
+pub(crate) fn reason(reply: Option<Result<ShellReply, gs_kernel::KernelFailure>>) -> String {
     match reply {
         Some(Err(e)) => e.to_string(),
         Some(Ok(ShellReply::Closed {
@@ -1108,7 +1108,7 @@ impl Controller {
     /// A region pick over this editor ends with the project it was for (the
     /// editor closing, its project closing or being replaced).
     pub(crate) fn end_region_pick(&self) {
-        pm_shell::region_pick::cancel_over(&self.host.borrow().window);
+        gs_shell::region_pick::cancel_over(&self.host.borrow().window);
     }
 
     fn dirty(&self) -> bool {
@@ -1185,11 +1185,11 @@ impl Controller {
     /// seen. Not in a development lane launch, which never takes the front.
     fn show_window(&self) {
         if !gpui_macos::child_window::would_hold() {
-            // Hidden (Hide Powermove): it comes forward when the person shows the app.
+            // Hidden (Hide goStudio): it comes forward when the person shows the app.
             let window = objc2::rc::Weak::from(&*self.host.borrow().window);
             gpui_macos::child_window::when_shown(move || {
                 if let Some(window) = window.load() {
-                    pm_shell::show_in_tab_group(&window);
+                    gs_shell::show_in_tab_group(&window);
                     window.makeKeyAndOrderFront(None);
                 }
             });
@@ -1249,9 +1249,9 @@ impl Controller {
                 None => true,
             };
             if finish {
-                let seal = pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::HistoryCall::Seal,
+                let seal = gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::HistoryCall::Seal,
                 );
                 let _ = kernel.call(&project, seal).await;
             }
@@ -1576,7 +1576,7 @@ impl Controller {
         self.home = false;
         self.start_builtins(cx);
         let layer = metal::MetalLayer::new();
-        if pm_engine_service::layers::configure_layer(
+        if gs_engine_service::layers::configure_layer(
             objc2::MainThreadMarker::new().unwrap(),
             &layer,
             &self.engine.metal_device(),
@@ -1643,7 +1643,7 @@ impl Controller {
                 // stall question by hand (PM-425).
                 #[cfg(debug_assertions)]
                 if intent == Intent::Quit
-                    && std::env::var_os("PM_QUIT_TEST_STALL").is_some()
+                    && std::env::var_os("GS_QUIT_TEST_STALL").is_some()
                     && stalled_last
                 {
                     cx.background_executor()
@@ -1724,7 +1724,7 @@ impl Controller {
                             cx.background_executor()
                                 .timer(std::time::Duration::from_millis(delay))
                                 .await;
-                            cx.update(|_| pm_engine_service::memory::pressure_relief());
+                            cx.update(|_| gs_engine_service::memory::pressure_relief());
                         }
                     })
                     .detach();
@@ -1790,7 +1790,7 @@ mod tests {
         }
     }
     use super::*;
-    use pm_kernel::*;
+    use gs_kernel::*;
 
     /// One project per window: an open in a window that shows one closes
     /// it first; a project with unsaved changes is asked about (Save, Don't
@@ -1844,9 +1844,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("session.json");
         std::fs::write(&path, br#"{"version":9,"windows":[]}"#).unwrap();
-        pm_shell::session::write(&path, pm_shell::session::Change::Remove(1));
-        let error = pm_shell::session::flush().unwrap_err();
-        let _ = pm_shell::session::take_error();
+        gs_shell::session::write(&path, gs_shell::session::Change::Remove(1));
+        let error = gs_shell::session::flush().unwrap_err();
+        let _ = gs_shell::session::take_error();
         let alert = session_failed_alert(&error);
         assert_eq!(alert.labels(), ["Cancel", "Quit Anyway"]);
         assert!(alert.buttons[0].default && !alert.buttons[0].action);
@@ -1878,7 +1878,7 @@ mod tests {
         assert_eq!(blocker_name(false, true, true), "the Recover question");
         assert_eq!(blocker_name(false, false, true), "the Export sheet");
         assert_eq!(blocker_name(false, false, false), "a question");
-        assert!(held_by("the Export sheet").starts_with("Powermove didn’t quit: the Export sheet"));
+        assert!(held_by("the Export sheet").starts_with("goStudio didn’t quit: the Export sheet"));
     }
     /// A sheet on screen holds every chosen Quit before anything closes,
     /// the second Quit of a quit asking its own question included (it goes on
@@ -1897,9 +1897,9 @@ mod tests {
     /// generic close note, never nothing.
     #[test]
     fn a_quit_held_by_a_question_says_so() {
-        assert!(held_note(Intent::Quit, true).starts_with("Powermove didn’t quit"));
+        assert!(held_note(Intent::Quit, true).starts_with("goStudio didn’t quit"));
         assert!(held_note(Intent::Quit, true).contains("question"));
-        assert!(held_note(Intent::Quit, false).starts_with("Powermove didn’t quit"));
+        assert!(held_note(Intent::Quit, false).starts_with("goStudio didn’t quit"));
         assert!(!held_note(Intent::Window, true).contains("quit"));
         // A question is not work that ends on its own: the quit stops at it.
         assert_eq!(quit_waits_for(CloseState::Busy, true, true, true), None);
@@ -1938,7 +1938,7 @@ mod tests {
     /// only exports that have not ended count.
     #[test]
     fn a_quit_during_an_export_asks_before_stopping_it() {
-        use pm_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
+        use gs_promedia::tasks::{BackgroundTasks, ProgressUnit, TaskKind, TaskSpec};
         let mut tasks = BackgroundTasks::default();
         let mut add = |kind, title: &str| {
             tasks
@@ -2014,7 +2014,7 @@ mod tests {
         assert!(
             alert
                 .informative
-                .starts_with("Powermove isn’t allowed to write there. If you quit anyway")
+                .starts_with("goStudio isn’t allowed to write there. If you quit anyway")
         );
         assert!(!alert.informative.contains("os error"));
         assert!(alert.informative.contains("offers to recover"));
@@ -2055,7 +2055,7 @@ mod tests {
         });
         let k = actor.handle();
         crate::mcp::attach(&k, dir.path()).unwrap();
-        let ShellReply::Opened {session,..}=answer(&k,ShellCall::Open {id:"test".into(),source:SessionSource::New(pm_model::json::parse(r##"{"id":"test","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()),electron_profile:None}) else{panic!()};
+        let ShellReply::Opened {session,..}=answer(&k,ShellCall::Open {id:"test".into(),source:SessionSource::New(gs_model::json::parse(r##"{"id":"test","name":"Base","compId":"c","w":320,"h":180,"fps":30,"dur":1,"bg":"#000000","layers":[],"assets":{},"comps":{}}"##).unwrap()),electron_profile:None}) else{panic!()};
         answer(&k, ShellCall::Save(session.clone()));
         (dir, actor, session)
     }
@@ -2068,7 +2068,7 @@ mod tests {
     fn a_quit_defers_a_project_no_window_shows_and_releases_the_library() {
         let (dir, actor, session) = fixture();
         let k = actor.handle();
-        let file = dir.path().join("unshown.pmv");
+        let file = dir.path().join("unshown.gsv");
         answer(
             &k,
             ShellCall::SaveAs {
@@ -2086,11 +2086,11 @@ mod tests {
         assert!(k.published("test").is_none(), "the session is released");
         assert_eq!(std::fs::read(&file).unwrap(), saved, "the file is as saved");
         drop(
-            pm_kernel::locks::lock_project(&pm_kernel::locks::user_lock_root(), &file)
+            gs_kernel::locks::lock_project(&gs_kernel::locks::user_lock_root(), &file)
                 .expect("its file lock is released"),
         );
         assert!(
-            !pm_kernel::journal::sessions(&dir.path().join("journals/test")).is_empty(),
+            !gs_kernel::journal::sessions(&dir.path().join("journals/test")).is_empty(),
             "the unsaved edit is kept for recovery"
         );
         actor.shutdown();
@@ -2103,7 +2103,7 @@ mod tests {
     fn an_unattended_quit_leaves_the_file_and_the_next_launch_offers_the_work() {
         let (dir, actor, session) = fixture();
         let k = actor.handle();
-        let file = dir.path().join("unattended.pmv");
+        let file = dir.path().join("unattended.gsv");
         answer(
             &k,
             ShellCall::SaveAs {
@@ -2121,10 +2121,10 @@ mod tests {
         actor.shutdown();
         assert_eq!(std::fs::read(&file).unwrap(), saved, "the file is as saved");
         // The next launch: the work is there to offer.
-        match pm_kernel::journal::recover(&dir.path().join("journals/test"), None, None) {
-            pm_kernel::journal::Recovery::Recovered(r)
-            | pm_kernel::journal::Recovery::Copy { recovered: r, .. } => assert!(
-                pm_model::json::to_canonical_string(&r.document.to_value().unwrap())
+        match gs_kernel::journal::recover(&dir.path().join("journals/test"), None, None) {
+            gs_kernel::journal::Recovery::Recovered(r)
+            | gs_kernel::journal::Recovery::Copy { recovered: r, .. } => assert!(
+                gs_model::json::to_canonical_string(&r.document.to_value().unwrap())
                     .contains("Rejected edit"),
                 "the unsaved edit is what is offered"
             ),
@@ -2149,10 +2149,10 @@ mod tests {
         answer(&k, ShellCall::ReleaseLibrary);
         actor.shutdown();
         assert_eq!(std::fs::read(&slot).unwrap(), saved, "the saved version is as it was");
-        match pm_kernel::journal::recover(&dir.path().join("journals/test"), None, None) {
-            pm_kernel::journal::Recovery::Recovered(r)
-            | pm_kernel::journal::Recovery::Copy { recovered: r, .. } => assert!(
-                pm_model::json::to_canonical_string(&r.document.to_value().unwrap())
+        match gs_kernel::journal::recover(&dir.path().join("journals/test"), None, None) {
+            gs_kernel::journal::Recovery::Recovered(r)
+            | gs_kernel::journal::Recovery::Copy { recovered: r, .. } => assert!(
+                gs_model::json::to_canonical_string(&r.document.to_value().unwrap())
                     .contains("Rejected edit"),
                 "the unsaved edit is what is offered"
             ),
@@ -2164,7 +2164,7 @@ mod tests {
     fn quit_cancels_unanswered_recovery_without_losing_saved_or_unsaved_work() {
         let (dir, actor, session) = fixture();
         let k = actor.handle();
-        let file = dir.path().join("unanswered.pmv");
+        let file = dir.path().join("unanswered.gsv");
         answer(&k, ShellCall::SaveAs {
             session: session.clone(), path: file.clone(), replace: false,
         });
@@ -2223,7 +2223,7 @@ mod tests {
                     label: Some("Rename".into()),
                     body: WriteBody::Commands(vec![
                         CompCommand::Set {
-                            patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                            patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                 name: Some("Rejected edit".into()),
                                 ..Default::default()
                             }),
@@ -2258,7 +2258,7 @@ mod tests {
             ),
         )
         .unwrap();
-        k.arm_fault(pm_kernel::fault_injection::Stage::AfterApply, "test");
+        k.arm_fault(gs_kernel::fault_injection::Stage::AfterApply, "test");
         assert!(
             k.call(
                 "test",
@@ -2268,7 +2268,7 @@ mod tests {
                         label: Some("Opacity".into()),
                         body: WriteBody::Commands(vec![
                             CompCommand::Set {
-                                patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                                patch: Box::new(gs_kernel::commands::comps::CompPatch {
                                     name: Some("Half applied".into()),
                                     ..Default::default()
                                 }),
@@ -2364,7 +2364,7 @@ mod tests {
     fn dont_save_file_keeps_original_bytes_after_quit() {
         let (dir, actor, session) = fixture();
         let k = actor.handle();
-        let path = dir.path().join("project.pmv");
+        let path = dir.path().join("project.gsv");
         answer(
             &k,
             ShellCall::SaveAs {
@@ -2398,7 +2398,7 @@ mod tests {
     fn save_flight_refuses_close_and_quit_then_worker_completion_allows_them() {
         let (dir, actor, session) = fixture();
         let k = actor.handle();
-        let path = dir.path().join("project.pmv");
+        let path = dir.path().join("project.gsv");
         edit(&k);
         let save = k
             .prepare_save(session.clone(), Some(path))
@@ -2571,7 +2571,7 @@ mod tests {
             label: Some("Agent rename".into()),
             body: WriteBody::Commands(vec![
                 CompCommand::Set {
-                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                         name: Some(name.into()),
                         ..Default::default()
                     }),

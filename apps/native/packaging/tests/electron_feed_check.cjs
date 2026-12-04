@@ -26,8 +26,8 @@ const { findFile } = load("./out/providers/Provider");
 const { HttpExecutor, CancellationToken, configureRequestUrl, configureRequestOptions } = load("builder-util-runtime");
 const semver = load("semver");
 
-const owner = "iterative-computer";
-const repo = "powermove";
+const owner = "goml";
+const repo = "gostudio";
 const tag = `v${version}`;
 const base = `/${owner}/${repo}/releases`;
 
@@ -61,7 +61,7 @@ function serve() {
       return send(200, `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom"><entry><id>tag:github.com,2008:Repository/1/${tag}</id>
 <link rel="alternate" type="text/html" href="https://github.com${base}/tag/${tag}"/>
-<title>Powermove ${version}</title><content type="html">notes</content></entry></feed>`, "application/atom+xml");
+<title>goStudio ${version}</title><content type="html">notes</content></entry></feed>`, "application/atom+xml");
     }
     if (url.pathname === `/api/v3/repos/${owner}/${repo}/releases/latest`) {
       return send(200, JSON.stringify({ tag_name: tag }), "application/json");
@@ -107,7 +107,7 @@ async function check(server, current, darwin) {
   if (!available) return { available, info };
   const zip = findFile(macFiles(provider.resolveFiles(info), true), "zip", ["pkg", "dmg"]);
   if (!zip) throw new Error("no ZIP for Apple silicon");
-  const destination = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pm-feed-")), "update.zip");
+  const destination = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gs-feed-")), "update.zip");
   try {
     await executor.download(zip.url, destination, {
       sha512: zip.info.sha512,
@@ -130,7 +130,7 @@ async function check(server, current, darwin) {
     failed ||= !ok;
   };
   try {
-    const zipName = `Powermove-${version}-mac-arm64.zip`;
+    const zipName = `goStudio-${version}-mac-arm64.zip`;
     const size = fs.statSync(path.join(assets, zipName)).size;
     for (const current of ["1.3.2", "1.3.0-beta.2"]) {
       const result = await check(server, current, "25.0.0"); // macOS 26

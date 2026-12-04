@@ -1,7 +1,7 @@
 # Media Browser sample
 
 This teaching extension registers a quiet left-docked panel, loads a replaceable
-image catalogue, imports selected files into Powermove, and starts typed timeline
+image catalogue, imports selected files into goStudio, and starts typed timeline
 drags. Copy the whole folder into an extension directory to try it.
 
 ## Follow the data
@@ -20,5 +20,5 @@ The default catalogue uses `data:` URLs, so it needs no server and avoids
 `connect-src` restrictions. If the app's Content Security Policy blocks a remote
 catalogue, proxy it through an allowed origin or return data URLs from the source.
 
-Only `powermove`, Svelte, and files inside this folder are imported. No renderer
+Only `gostudio`, Svelte, and files inside this folder are imported. No renderer
 internals or legacy registry are involved.

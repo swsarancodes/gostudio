@@ -1,9 +1,9 @@
 //! Inspector shader annotations and authored uniform reconciliation. This is
 //! the pinned inspector's Number-based parser, independent of renderer setup.
 use super::values;
-use pm_model::{JsString, Map, Value};
+use gs_model::{JsString, Map, Value};
 
-pub const TEMPLATE: &str = r#"// Powermove shader layer — GLSL ES 3.0
+pub const TEMPLATE: &str = r#"// goStudio shader layer — GLSL ES 3.0
 // uv is 0..1 across the layer. Declare uniforms with @param to get inspector controls.
 uniform float uSpeed;   // @param 0.35 0 3
 uniform float uScale;   // @param 3.0 0.5 12
@@ -105,7 +105,7 @@ pub fn parameters(code: &JsString) -> Vec<Value> {
             .collect();
         let number = |n: usize| {
             tokens.get(n).map(|s| {
-                pm_model::json::string_to_number(&JsString::from_utf16_units(s).to_string_lossy())
+                gs_model::json::string_to_number(&JsString::from_utf16_units(s).to_string_lossy())
             })
         };
         let mut m = Map::new();
@@ -206,7 +206,7 @@ pub(crate) fn validate_handles(layer: &Value) -> Result<(), crate::error::Comman
         .iter()
         .filter_map(|p| {
             let k = p.get("name")?.as_str()?.to_owned();
-            Some(pm_fx_defs::Parameter {
+            Some(gs_fx_defs::Parameter {
                 label: k.clone(),
                 k,
                 def: serde_json::Value::from(0),
@@ -224,9 +224,9 @@ pub(crate) fn validate_handles(layer: &Value) -> Result<(), crate::error::Comman
             })
         })
         .collect::<Vec<_>>();
-    let raw = serde_json::from_str(&pm_model::json::to_canonical_string(raw))
+    let raw = serde_json::from_str(&gs_model::json::to_canonical_string(raw))
         .map_err(|_| crate::error::CommandError::Invalid("Invalid viewerHandles".into()))?;
-    pm_fx_defs::handles::parse(Some(&raw), &params)
+    gs_fx_defs::handles::parse(Some(&raw), &params)
         .map(|_| ())
         .map_err(crate::error::CommandError::Invalid)
 }

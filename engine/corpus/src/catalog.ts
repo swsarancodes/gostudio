@@ -7,8 +7,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-// The Electron app ships from main, not this branch; point PM_V1_REF at a v1 checkout (default /tmp/pm-ref-v1.2.0).
-const v1Root = process.env.PM_V1_REF ?? '/tmp/pm-ref-v1.2.0';
+// The Electron app ships from main, not this branch; point GS_V1_REF at a v1 checkout (default /tmp/gs-ref-v1.2.0).
+const v1Root = process.env.GS_V1_REF ?? '/tmp/gs-ref-v1.2.0';
 
 export const repoRoot = path.resolve(import.meta.dir, '../../..');
 export const desktopRoot = path.join(v1Root, 'apps/desktop');
@@ -17,14 +17,14 @@ export const rendererSrc = path.join(desktopSrc, 'renderer/src');
 export const fixturesDir = path.join(repoRoot, 'engine/fixtures');
 
 // The inspector's text-animator module imports pure text-animation helpers
-// through the `powermove` alias that Vite maps to the editor helpers. Load a
+// through the `gostudio` alias that Vite maps to the editor helpers. Load a
 // copy whose alias points straight at the text-animation module it re-exports.
 async function aliasedModule(file: string): Promise<any> {
   const source = readFileSync(file, 'utf8');
   const target = path.join(rendererSrc, 'legacy/core/text-animation.ts');
-  const rewritten = source.replace(/from 'powermove'/g, `from ${JSON.stringify(target)}`);
-  if (rewritten === source) throw new Error(`${file} no longer imports from 'powermove'`);
-  const dir = mkdtempSync(path.join(tmpdir(), 'powermove-engine-corpus-'));
+  const rewritten = source.replace(/from 'gostudio'/g, `from ${JSON.stringify(target)}`);
+  if (rewritten === source) throw new Error(`${file} no longer imports from 'gostudio'`);
+  const dir = mkdtempSync(path.join(tmpdir(), 'gostudio-engine-corpus-'));
   try {
     const out = path.join(dir, path.basename(file));
     writeFileSync(out, rewritten);
@@ -85,7 +85,7 @@ export const sanitizeProject: (raw: unknown) => any = validator.sanitizeProject;
  * Shader-layer presets live inside `legacy/gl/shaders.ts`'s installer, which
  * cannot run outside the renderer. Extract the template literals from the
  * source (they contain no interpolation); the capture tool re-checks every
- * extracted preset against `PM.SHADER_PRESETS` in the running app.
+ * extracted preset against `GS.SHADER_PRESETS` in the running app.
  */
 export function shaderPresets(): Record<string, string> {
   const source = readFileSync(path.join(rendererSrc, 'legacy/gl/shaders.ts'), 'utf8');
@@ -101,19 +101,19 @@ export function shaderPresets(): Record<string, string> {
     }
     return { text: source.slice(start + 1, end), end: end + 1 };
   };
-  const templateAt = source.indexOf('PM.SHADER_TEMPLATE = `');
-  if (templateAt < 0) throw new Error('PM.SHADER_TEMPLATE not found in shaders.ts');
+  const templateAt = source.indexOf('GS.SHADER_TEMPLATE = `');
+  if (templateAt < 0) throw new Error('GS.SHADER_TEMPLATE not found in shaders.ts');
   const template = literal(templateAt).text;
-  const presetsAt = source.indexOf('PM.SHADER_PRESETS = {');
-  if (presetsAt < 0) throw new Error('PM.SHADER_PRESETS not found in shaders.ts');
+  const presetsAt = source.indexOf('GS.SHADER_PRESETS = {');
+  if (presetsAt < 0) throw new Error('GS.SHADER_PRESETS not found in shaders.ts');
   const out: Record<string, string> = {};
-  const entry = /\s*'([^']+)':\s*(PM\.SHADER_TEMPLATE|`)/y;
-  let cursor = presetsAt + 'PM.SHADER_PRESETS = {'.length;
+  const entry = /\s*'([^']+)':\s*(GS\.SHADER_TEMPLATE|`)/y;
+  let cursor = presetsAt + 'GS.SHADER_PRESETS = {'.length;
   for (;;) {
     entry.lastIndex = cursor;
     const match = entry.exec(source);
     if (!match) break;
-    if (match[2] === 'PM.SHADER_TEMPLATE') {
+    if (match[2] === 'GS.SHADER_TEMPLATE') {
       out[match[1]!] = template;
       cursor = entry.lastIndex;
     } else {

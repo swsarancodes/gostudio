@@ -466,7 +466,7 @@ fn animate_menu(window: &NSWindow, enter: bool) -> f64 {
                 let _: () = msg_send![animation,setToValue:to];
                 let _: () = msg_send![animation,setDuration:duration];
                 layer.setOpacity(if enter { 1. } else { 0. });
-                let _: () = msg_send![&*layer,addAnimation:animation,forKey:&*NSString::from_str("pm.menu.opacity")];
+                let _: () = msg_send![&*layer,addAnimation:animation,forKey:&*NSString::from_str("gs.menu.opacity")];
                 if enter && !reduce {
                     let allocated: *mut AnyObject = msg_send![class!(CASpringAnimation), alloc];
                     let spring: *mut AnyObject = msg_send![allocated,initWithPerceptualDuration:motion.enter,bounce:motion.bounce];
@@ -492,7 +492,7 @@ fn animate_menu(window: &NSWindow, enter: bool) -> f64 {
                         enter, motion.enter, motion.bounce, settling
                     );
                     let _: () = msg_send![&*spring,setDuration:settling];
-                    let _: () = msg_send![&*layer,addAnimation:&*spring,forKey:&*NSString::from_str("pm.menu.scale")];
+                    let _: () = msg_send![&*layer,addAnimation:&*spring,forKey:&*NSString::from_str("gs.menu.scale")];
                 }
             }
         }
@@ -510,7 +510,7 @@ pub fn install_text_menu() {
     let root = NSMenu::new(mtm);
     for (title, items) in [
         (
-            "Powermove",
+            "goStudio",
             vec![("Services", "services", ""), ("Quit", "terminate:", "q")],
         ),
         (

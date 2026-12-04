@@ -1,20 +1,20 @@
 //! Headless Metal integration. No AppKit window, screenshot or display capture.
 #![cfg(feature = "kernel")]
-use pm_engine_service::{Headless, Scene, studio};
-use pm_protocol::{
+use gs_engine_service::{Headless, Scene, studio};
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{OutputKind, RenderRequest, Renderer};
+use gs_render::{OutputKind, RenderRequest, Renderer};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-fn document(card: bool, opacity: f64) -> Arc<pm_model::Document> {
-    use pm_scene3d::{schema::Role, service::new_layer};
+fn document(card: bool, opacity: f64) -> Arc<gs_model::Document> {
+    use gs_scene3d::{schema::Role, service::new_layer};
     let mut comp = json!({"id":"test","w":64,"h":64,"fps":30,"dur":1,"backgroundFill":{"type":"none"},"layers":[]});
     // Tiny deterministic transport fixtures choose their sample policy explicitly.
-    comp["studioQuality"] = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    comp["studioQuality"] = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &json!({"minSamples":4,"maxSamples":4,"noiseThreshold":0,"caustics":false}),
     )
     .unwrap();
@@ -47,8 +47,8 @@ fn document(card: bool, opacity: f64) -> Arc<pm_model::Document> {
     let mut project = json!({"id":"project","compId":"test","comps":{"test":comp},"assets":{}});
     project["colorDepth"] = json!(16);
     Arc::new(
-        pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document
@@ -63,7 +63,7 @@ fn document(card: bool, opacity: f64) -> Arc<pm_model::Document> {
 fn uploaded_material_images_survive_without_a_second_pixel_cache() {
     use studio::SceneSource;
     let dir = tempfile::tempdir().unwrap();
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &document(false, 100.).to_value().unwrap(),
     ))
     .unwrap();
@@ -72,19 +72,19 @@ fn uploaded_material_images_survive_without_a_second_pixel_cache() {
     template["d"]["data"]["object"]["source"] =
         json!({"primitive":"plane","parameters":{"width":2,"height":2}});
     comp["layers"].as_array_mut().unwrap().truncate(2);
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     for i in 0..22 {
         let id = format!("paint-{i}");
         let path = dir.path().join(format!("{id}.png"));
-        pm_studio3d_engine::gpu::write_png(&path, 1, 1, &[i * 10, 128, 255, 255]).unwrap();
+        gs_studio3d_engine::gpu::write_png(&path, 1, 1, &[i * 10, 128, 255, 255]).unwrap();
         media.insert(&id, path);
         let mut layer = template.clone();
         layer["id"] = json!(format!("object-{i}"));
         layer["d"]["data"]["object"]["material"]["maps"] = json!({"color":id});
         comp["layers"].as_array_mut().unwrap().push(layer);
     }
-    let doc = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let doc = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
@@ -107,7 +107,7 @@ fn uploaded_material_images_survive_without_a_second_pixel_cache() {
     for file in std::fs::read_dir(dir.path()).unwrap() {
         std::fs::remove_file(file.unwrap().path()).unwrap();
     }
-    request.ticks = pm_protocol::common::TICKS_PER_SECOND / 30;
+    request.ticks = gs_protocol::common::TICKS_PER_SECOND / 30;
     let next = service
         .render(&source, request, studio::Tier::QualityLive)
         .unwrap();
@@ -141,10 +141,10 @@ fn request() -> RenderRequest {
 }
 #[test]
 fn viewer_surface_query_returns_layer_point_normal_and_rejects_stale_frames() {
-    use pm_engine_service::{EngineService, Output, SurfaceQueryKind, ViewerConfig};
+    use gs_engine_service::{EngineService, Output, SurfaceQueryKind, ViewerConfig};
     let project = document(false, 100.).to_value().unwrap();
-    let snapshot = pm_kernel::DocumentStore::new_untitled(project).snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("viewer surface query").unwrap()).unwrap();
+    let snapshot = gs_kernel::DocumentStore::new_untitled(project).snapshot();
+    let service = EngineService::start(gs_gpu::Gpu::new("viewer surface query").unwrap()).unwrap();
     let viewer = service
         .viewer(ViewerConfig {
             snapshot,
@@ -158,7 +158,7 @@ fn viewer_surface_query_returns_layer_point_normal_and_rejects_stale_frames() {
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: None,
             audio: false,
         })
@@ -187,7 +187,7 @@ fn viewer_surface_query_returns_layer_point_normal_and_rejects_stale_frames() {
     assert_eq!(hit.layer, "mirror");
     assert!(hit.point[0].abs() < 0.01 && hit.point[1].abs() < 0.01 && hit.point[2] > 0.9);
     assert!(hit.normal[2] > 0.9);
-    viewer.quality(pm_engine_service::Quality::Half).unwrap();
+    viewer.quality(gs_engine_service::Quality::Half).unwrap();
     assert!(
         viewer
             .pick_surface(stamp, Ticks::ZERO, [0.5, 0.5], SurfaceQueryKind::Click)
@@ -205,7 +205,7 @@ fn viewer_surface_query_returns_layer_point_normal_and_rejects_stale_frames() {
     );
 }
 fn isolation_project() -> Value {
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &document(false, 100.).to_value().unwrap(),
     ))
     .unwrap();
@@ -227,15 +227,15 @@ fn a_broken_model_does_not_blank_its_healthy_sibling() {
     broken["d"]["data"]["object"]["source"] = json!({"assetId":"missing-model"});
     layers.push(broken);
     let doc = Arc::new(
-        pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document
         .as_ref()
         .clone(),
     );
-    let gpu = pm_gpu::Gpu::new("isolated Studio failure").unwrap();
+    let gpu = gs_gpu::Gpu::new("isolated Studio failure").unwrap();
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     studio::attach(&mut renderer, doc.clone(), &Default::default());
     let frame = renderer
@@ -244,7 +244,7 @@ fn a_broken_model_does_not_blank_its_healthy_sibling() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert_eq!(frame.failures.len(), 1, "{:?}", frame.failures);
@@ -263,8 +263,8 @@ fn a_broken_model_does_not_blank_its_healthy_sibling() {
         .as_array_mut()
         .unwrap()
         .retain(|l| l["id"] != "broken");
-    let repaired = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let repaired = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
@@ -275,7 +275,7 @@ fn a_broken_model_does_not_blank_its_healthy_sibling() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(
@@ -289,8 +289,8 @@ fn failed_material_images_roll_back_their_atlas_and_keep_healthy_geometry() {
     use studio::SceneSource;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("paint.png");
-    pm_studio3d_engine::gpu::write_png(&path, 1, 1, &[255, 255, 255, 255]).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    gs_studio3d_engine::gpu::write_png(&path, 1, 1, &[255, 255, 255, 255]).unwrap();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("paint".into(), path);
     for maps in [
         json!({"color":"paint","normal":"missing-image"}),
@@ -302,8 +302,8 @@ fn failed_material_images_roll_back_their_atlas_and_keep_healthy_geometry() {
         bad["id"] = json!("bad-image");
         bad["d"]["data"]["object"]["material"]["maps"] = maps;
         layers.insert(0, bad);
-        let doc = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        let doc = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document;
@@ -330,7 +330,7 @@ fn failed_material_images_roll_back_their_atlas_and_keep_healthy_geometry() {
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert_eq!(frame.failures.len(), 1, "{:?}", frame.failures);
@@ -347,7 +347,7 @@ fn failed_material_images_roll_back_their_atlas_and_keep_healthy_geometry() {
 }
 #[test]
 fn failed_world_and_scatter_dependencies_leave_the_rest_of_the_scene_visible() {
-    use pm_scene3d::{schema::Role, service::new_layer};
+    use gs_scene3d::{schema::Role, service::new_layer};
     for scatter in [false, true] {
         let mut project = isolation_project();
         let comp = project["comps"]["test"].clone();
@@ -376,8 +376,8 @@ fn failed_world_and_scatter_dependencies_leave_the_rest_of_the_scene_visible() {
             layers.push(bad);
         }
         layers.push(node);
-        let doc = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        let doc = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document;
@@ -389,7 +389,7 @@ fn failed_world_and_scatter_dependencies_leave_the_rest_of_the_scene_visible() {
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert_eq!(
@@ -411,7 +411,7 @@ fn failed_world_and_scatter_dependencies_leave_the_rest_of_the_scene_visible() {
     }
 }
 
-fn draw(renderer: &mut Renderer, doc: Arc<pm_model::Document>) -> Vec<f32> {
+fn draw(renderer: &mut Renderer, doc: Arc<gs_model::Document>) -> Vec<f32> {
     studio::attach(renderer, doc.clone(), &Default::default());
     let f = renderer
         .render(
@@ -419,7 +419,7 @@ fn draw(renderer: &mut Renderer, doc: Arc<pm_model::Document>) -> Vec<f32> {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(f.failures.is_empty(), "{:?}", f.failures);
@@ -427,10 +427,10 @@ fn draw(renderer: &mut Renderer, doc: Arc<pm_model::Document>) -> Vec<f32> {
 }
 #[test]
 fn viewer_tiers_reach_the_retained_native_backend_without_document_edits() {
-    let gpu = pm_gpu::Gpu::new("studio viewer tiers").unwrap();
+    let gpu = gs_gpu::Gpu::new("studio viewer tiers").unwrap();
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     let doc = document(true, 100.);
-    let original = pm_model::json::to_canonical_string(&doc.to_value().unwrap());
+    let original = gs_model::json::to_canonical_string(&doc.to_value().unwrap());
     let scene = studio::SceneRequest {
         composition: "test".into(),
         revision: doc.revision(),
@@ -463,7 +463,7 @@ fn viewer_tiers_reach_the_retained_native_backend_without_document_edits() {
                 "test",
                 Ticks::ZERO,
                 &request,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(f.failures.is_empty(), "{tier:?}: {:?}", f.failures);
@@ -477,7 +477,7 @@ fn viewer_tiers_reach_the_retained_native_backend_without_document_edits() {
         uploads = Some(c.geometry_uploads);
     }
     assert_eq!(
-        pm_model::json::to_canonical_string(&doc.to_value().unwrap()),
+        gs_model::json::to_canonical_string(&doc.to_value().unwrap()),
         original
     );
     // Export bypasses the viewer's transient tier even on the same renderer.
@@ -486,17 +486,17 @@ fn viewer_tiers_reach_the_retained_native_backend_without_document_edits() {
     let mut frames = Vec::new();
     for tier in [studio::Preview::Fast, studio::Preview::Final] {
         studio::attach_with_preview(&mut renderer, doc.clone(), &Default::default(), &scene, tier).unwrap();
-        let frame = renderer.render(&doc, "test", Ticks::ZERO, &export, &pm_render::MapResolver::default()).unwrap();
+        let frame = renderer.render(&doc, "test", Ticks::ZERO, &export, &gs_render::MapResolver::default()).unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
         frames.push(renderer.read_rgba(&frame).unwrap());
     }
     assert_eq!(frames[0].iter().map(|x|x.to_bits()).collect::<Vec<_>>(), frames[1].iter().map(|x|x.to_bits()).collect::<Vec<_>>(), "export bytes must ignore viewer tier");
-    assert_eq!(pm_model::json::to_canonical_string(&doc.to_value().unwrap()), original);
+    assert_eq!(gs_model::json::to_canonical_string(&doc.to_value().unwrap()), original);
     assert_eq!(studio::Preview::parse("fast").unwrap(),studio::Preview::Fast);
 }
 #[test]
 fn metal_native_document_reflection_final_repeat_and_service_export() {
-    let gpu = pm_gpu::Gpu::new("studio integration").unwrap();
+    let gpu = gs_gpu::Gpu::new("studio integration").unwrap();
     assert_eq!(gpu.info.backend, wgpu::Backend::Metal);
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     let dark = draw(&mut renderer, document(false, 100.));
@@ -506,7 +506,7 @@ fn metal_native_document_reflection_final_repeat_and_service_export() {
     );
     let doc = document(true, 100.);
     let before = renderer.studio_counters();
-    let gpu_before = pm_perf::snapshot();
+    let gpu_before = gs_perf::snapshot();
     let reflected = draw(&mut renderer, doc.clone());
     assert!(
         reflected
@@ -525,7 +525,7 @@ fn metal_native_document_reflection_final_repeat_and_service_export() {
     assert_eq!(counters.geometry_uploads - before.geometry_uploads, 1);
     eprintln!(
         "Studio additional scene work: {:?}",
-        pm_perf::snapshot().since(&gpu_before)
+        gs_perf::snapshot().since(&gpu_before)
     );
     let repeated = draw(&mut renderer, doc.clone());
     assert_eq!(
@@ -568,7 +568,7 @@ fn missing_revision_and_resources_fail_visibly() {
         height: 64,
     };
     assert!(source.scene(&r).is_err());
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &doc.to_value().unwrap(),
     ))
     .unwrap();
@@ -579,8 +579,8 @@ fn missing_revision_and_resources_fail_visibly() {
         .find(|l| l["id"] == "mirror")
         .unwrap();
     object["d"]["data"]["object"]["source"] = json!({"assetId":"unresolved"});
-    let broken = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let broken = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
@@ -599,7 +599,7 @@ fn missing_revision_and_resources_fail_visibly() {
 fn final_shutter_composition_encodes_deterministically_in_the_windowless_child() {
     encoded_repeat(document(true, 100.), Default::default());
 }
-fn encoded_repeat(doc: Arc<pm_model::Document>, media: pm_export::render::MediaPaths) {
+fn encoded_repeat(doc: Arc<gs_model::Document>, media: gs_export::render::MediaPaths) {
     encoded_repeat_with_witness(doc, media, |pixels| {
         assert!(
             pixels
@@ -611,25 +611,25 @@ fn encoded_repeat(doc: Arc<pm_model::Document>, media: pm_export::render::MediaP
     });
 }
 fn encoded_repeat_with_witness(
-    doc: Arc<pm_model::Document>,
-    media: pm_export::render::MediaPaths,
+    doc: Arc<gs_model::Document>,
+    media: gs_export::render::MediaPaths,
     witness: impl Fn(&[u8]),
 ) {
-    use pm_engine_service::jobs::{ExportHandle, ExportRequest};
-    use pm_protocol::{
+    use gs_engine_service::jobs::{ExportHandle, ExportRequest};
+    use gs_protocol::{
         color::OutputColor,
         common::{FrameRate, SessionId, TickRange},
         priority::{AlphaOutput, ExportFormat, ExportSettings, JobSpec, JobState, QualityTier},
     };
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &doc.to_value().unwrap(),
     ))
     .unwrap();
     for layer in project["comps"]["test"]["layers"].as_array_mut().unwrap() {
         layer["mblur"] = json!(true);
     }
-    let snapshot = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let snapshot = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot();
     let settings = ExportSettings {
@@ -639,8 +639,8 @@ fn encoded_repeat_with_witness(
         size: Size::new(64, 64),
         frame_rate: FrameRate::new(30, 1),
         range: TickRange {
-            start: Ticks::new(pm_protocol::common::TICKS_PER_SECOND / 30).unwrap(),
-            end: Ticks::new(pm_protocol::common::TICKS_PER_SECOND / 10).unwrap(),
+            start: Ticks::new(gs_protocol::common::TICKS_PER_SECOND / 30).unwrap(),
+            end: Ticks::new(gs_protocol::common::TICKS_PER_SECOND / 10).unwrap(),
         },
         audio: false,
         audio_index_playhead: None,
@@ -663,7 +663,7 @@ fn encoded_repeat_with_witness(
                 composition: "test".into(),
                 settings: settings.clone(),
             },
-            pm_engine_service::MediaCatalog {
+            gs_engine_service::MediaCatalog {
                 originals: media.paths.clone(),
                 ..Default::default()
             },
@@ -671,7 +671,7 @@ fn encoded_repeat_with_witness(
         )
         .unwrap();
         let result = ExportHandle::start(
-            std::path::Path::new(env!("CARGO_BIN_EXE_pm-engine-service")),
+            std::path::Path::new(env!("CARGO_BIN_EXE_gs-engine-service")),
             request,
         )
         .unwrap()
@@ -689,7 +689,7 @@ fn encoded_repeat_with_witness(
                 .iter()
                 .map(|path| {
                     let bytes = std::fs::read(path).unwrap();
-                    let image = pm_render::scene3d::gltf::asset::decode(&bytes).unwrap();
+                    let image = gs_render::scene3d::gltf::asset::decode(&bytes).unwrap();
                     assert_eq!((image.width, image.height), (64, 64));
                     witness(&image.rgba);
                     image.rgba
@@ -706,12 +706,12 @@ fn encoded_repeat_with_witness(
 /// Real GLB bytes with two nodes sharing one indexed mesh and authored physical
 /// material. This exercises the importer, not explicit-document mesh fallback.
 fn imported_glb() -> Vec<u8> {
-    let pm_model::Value::Object(source) = pm_scene3d::to_model(
+    let gs_model::Value::Object(source) = gs_scene3d::to_model(
         &json!({"primitive":"sphere","parameters":{"radius":1,"segments":48}}),
     ) else {
         unreachable!()
     };
-    let g = pm_render::scene3d::model::source_of(&source)
+    let g = gs_render::scene3d::model::source_of(&source)
         .unwrap()
         .geometry();
     let mut bin = vec![];
@@ -757,9 +757,9 @@ fn imported_glb() -> Vec<u8> {
     out.extend(bin);
     out
 }
-fn imported_document() -> Arc<pm_model::Document> {
+fn imported_document() -> Arc<gs_model::Document> {
     let doc = document(true, 100.);
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &doc.to_value().unwrap(),
     ))
     .unwrap();
@@ -778,7 +778,7 @@ fn imported_document() -> Arc<pm_model::Document> {
     object["d"]["data"]["object"]["material"]["p"]["color"]["v"] = json!("#000000");
     project["assets"]["imported"] =
         json!({"id":"imported","kind":"model","format":"glb","name":"Renamed model"});
-    pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&project.to_string()).unwrap())
+    gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&project.to_string()).unwrap())
         .snapshot()
         .document
 }
@@ -811,10 +811,10 @@ fn sparse_intrinsic_edits_override_source_identity_and_restore_original_material
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("sparse.bin");
     std::fs::write(&path, edited).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     let original = imported_document();
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &original.to_value().unwrap(),
     ))
     .unwrap();
@@ -827,8 +827,8 @@ fn sparse_intrinsic_edits_override_source_identity_and_restore_original_material
     layer["d"]["data"]["object"]["materialProperties"] = json!({"opacity":60,"roughness":0.6,"metallic":0.3,"emissionIntensity":2,"ambientResponse":25});
     layer["d"]["data"]["object"]["sourceMaterialProperties"] =
         json!({"0":{"opacity":10},"1":{"roughness":0.2,"emissionColor":"#00FF00"}});
-    let doc = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let doc = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
@@ -852,7 +852,7 @@ fn sparse_intrinsic_edits_override_source_identity_and_restore_original_material
     assert_eq!(material.base[3], 0.3);
     assert_eq!(&material.emit[..3], &[0., 2., 0.]);
     assert_eq!(material.policy[0], 0.25);
-    let gpu = pm_gpu::Gpu::new("sparse source material").unwrap();
+    let gpu = gs_gpu::Gpu::new("sparse source material").unwrap();
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     studio::attach(&mut renderer, doc.clone(), &media);
     let frame = renderer
@@ -892,7 +892,7 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("asset-0.bin");
     std::fs::write(&path, imported_glb()).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     let doc = imported_document();
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
@@ -909,7 +909,7 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
         input.instances.len(),
         3,
         "two imported parts plus the reflection card: {}",
-        pm_model::json::to_canonical_string(&doc.to_value().unwrap())
+        gs_model::json::to_canonical_string(&doc.to_value().unwrap())
     );
     assert!(
         Arc::ptr_eq(&input.instances[0].mesh, &input.instances[1].mesh),
@@ -921,7 +921,7 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
         1.,
         "source metallic material"
     );
-    let gpu = pm_gpu::Gpu::new("imported studio").unwrap();
+    let gpu = gs_gpu::Gpu::new("imported studio").unwrap();
     assert_eq!(gpu.info.backend, wgpu::Backend::Metal);
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     let mut outputs = vec![];
@@ -933,7 +933,7 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -965,7 +965,7 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
             "test",
             Ticks::ZERO,
             &preview,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty());
@@ -997,12 +997,12 @@ fn metal_imported_multi_object_reflection_preview_final_and_export() {
 #[cfg(feature = "native-cad-tests")]
 #[test]
 fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
-    use pm_scene3d::import::cad::{Format, OpenCascade, Settings, Tessellator};
+    use gs_scene3d::import::cad::{Format, OpenCascade, Settings, Tessellator};
     use studio::SceneSource;
     let dir = tempfile::tempdir().unwrap();
     assert!(
         std::process::Command::new(
-            std::env::var_os("PM_SCENE3D_CAD_FIXTURES").expect("native CAD fixture generator")
+            std::env::var_os("GS_SCENE3D_CAD_FIXTURES").expect("native CAD fixture generator")
         )
         .arg(dir.path())
         .stdout(std::process::Stdio::null())
@@ -1011,7 +1011,7 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
         .success()
     );
     let cad = OpenCascade {
-        helper: std::env::var_os("PM_SCENE3D_CAD_HELPER")
+        helper: std::env::var_os("GS_SCENE3D_CAD_HELPER")
             .expect("native OpenCascade helper")
             .into(),
         scratch_root: dir.path().canonicalize().unwrap(),
@@ -1022,9 +1022,9 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
         .unwrap();
     let path = dir.path().join("cad-cache.bin");
     std::fs::write(&path, glb).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
-    let mut value: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut value: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &imported_document().to_value().unwrap(),
     ))
     .unwrap();
@@ -1038,7 +1038,7 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
         .unwrap();
     camera["d"]["data"]["environment"]["p"]["ambient"]["v"] = json!(0.5);
     let doc =
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&value.to_string()).unwrap())
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&value.to_string()).unwrap())
             .snapshot()
             .document;
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
@@ -1055,7 +1055,7 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
     let materials = input.materials.as_ref().unwrap();
     assert!(materials.len() >= 3, "CAD face colors reach the renderer");
     assert!(materials.iter().any(|m| m.base[2] > m.base[0]));
-    let gpu = pm_gpu::Gpu::new("native CAD Studio").unwrap();
+    let gpu = gs_gpu::Gpu::new("native CAD Studio").unwrap();
     assert_eq!(gpu.info.backend, wgpu::Backend::Metal);
     let mut renderer = Renderer::new(gpu.device, gpu.queue);
     let mut output = vec![];
@@ -1067,7 +1067,7 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1091,7 +1091,7 @@ fn metal_imported_step_keeps_xde_parts_preview_final_and_child_export() {
             "test",
             Ticks::ZERO,
             &preview,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty());
@@ -1140,10 +1140,10 @@ fn metal_imported_splats_keep_gaussian_pixels_layer_order_and_export() {
         bytes.extend([0, 255, 0, 255, 255, 128, 128, 128]);
     }
     std::fs::write(&path, bytes).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     let source = imported_document();
-    let mut value: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut value: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &source.to_value().unwrap(),
     ))
     .unwrap();
@@ -1158,7 +1158,7 @@ fn metal_imported_splats_keep_gaussian_pixels_layer_order_and_export() {
         model["p"][format!("scale.{axis}")]["v"] = json!(100);
     }
     let doc =
-        pm_kernel::DocumentStore::new_untitled(pm_model::json::parse(&value.to_string()).unwrap())
+        gs_kernel::DocumentStore::new_untitled(gs_model::json::parse(&value.to_string()).unwrap())
             .snapshot()
             .document;
     let mut renderer = Renderer::headless().unwrap();
@@ -1173,7 +1173,7 @@ fn metal_imported_splats_keep_gaussian_pixels_layer_order_and_export() {
                 "test",
                 Ticks::ZERO,
                 &request,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1204,7 +1204,7 @@ fn metal_imported_splats_keep_gaussian_pixels_layer_order_and_export() {
             "test",
             Ticks::ZERO,
             &request,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty());
@@ -1241,14 +1241,14 @@ fn metal_imported_splats_keep_gaussian_pixels_layer_order_and_export() {
     });
 }
 
-fn environment_geometry_document(object: Value, props: Value) -> Arc<pm_model::Document> {
+fn environment_geometry_document(object: Value, props: Value) -> Arc<gs_model::Document> {
     let old = document(false, 100.);
-    let mut project = pm_scene3d::from_model(&old.root().unwrap().to_value()).unwrap();
-    let layer = pm_scene3d::service::new_layer(
+    let mut project = gs_scene3d::from_model(&old.root().unwrap().to_value()).unwrap();
+    let layer = gs_scene3d::service::new_layer(
         &project["comps"]["test"],
         "terrain",
         "Environment geometry",
-        pm_scene3d::schema::Role::Object,
+        gs_scene3d::schema::Role::Object,
         json!({"object":object}),
         props,
         true,
@@ -1264,11 +1264,11 @@ fn environment_geometry_document(object: Value, props: Value) -> Arc<pm_model::D
         .as_array_mut()
         .unwrap()
         .push(layer);
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
-fn environment_input(doc: Arc<pm_model::Document>) -> studio::SceneInput {
+fn environment_input(doc: Arc<gs_model::Document>) -> studio::SceneInput {
     use studio::SceneSource;
     let r = studio::SceneRequest {
         composition: "test".into(),
@@ -1315,7 +1315,7 @@ fn terrain_signed_heights_regions_erosion_and_natural_colors_reach_native() {
         input.materials.as_ref().unwrap()[instance.material].policy[3],
         1.
     );
-    let extracted = pm_studio3d_engine::extract::Extractor::default()
+    let extracted = gs_studio3d_engine::extract::Extractor::default()
         .extract(&input)
         .unwrap();
     assert_ne!(
@@ -1341,7 +1341,7 @@ fn terrain_renders_in_native_viewer_and_final_without_a_proxy_plane() {
             "test",
             Ticks::ZERO,
             &live,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1370,7 +1370,7 @@ fn all_six_nature_species_use_shared_seeded_geometry_and_local_materials() {
             input.instances[0].material_palette.as_ref().unwrap().len(),
             2
         );
-        pm_studio3d_engine::extract::Extractor::default()
+        gs_studio3d_engine::extract::Extractor::default()
             .extract(&input)
             .unwrap();
     }
@@ -1378,19 +1378,19 @@ fn all_six_nature_species_use_shared_seeded_geometry_and_local_materials() {
 
 #[test]
 fn saved_quality_and_export_override_drive_samples_without_mutating_the_document() {
-    use pm_studio3d_engine::compositor::Source;
+    use gs_studio3d_engine::compositor::Source;
     use studio::SceneSource;
     let old = document(true, 100.);
-    let mut project = pm_scene3d::from_model(&old.root().unwrap().to_value()).unwrap();
-    let saved = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("production").unwrap(),
+    let mut project = gs_scene3d::from_model(&old.root().unwrap().to_value()).unwrap();
+    let saved = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("production").unwrap(),
         &json!({"minSamples":8,"maxSamples":8,"noiseThreshold":0,"maxBounces":2,
             "denoise":false,"caustics":false,"timeLimitSeconds":0.000001}),
     )
     .unwrap();
     project["comps"]["test"]["studioQuality"] = saved.clone();
     let doc = Arc::new(
-        pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+        gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
             .snapshot()
             .document
             .as_ref()
@@ -1449,7 +1449,7 @@ fn saved_quality_and_export_override_drive_samples_without_mutating_the_document
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1460,22 +1460,22 @@ fn saved_quality_and_export_override_drive_samples_without_mutating_the_document
 #[test]
 fn metal_persisted_fbx_uses_source_materials_and_windowless_export() {
     let original =
-        include_bytes!("../../../../../engine/crates/pm-import-fbx/fixtures/tiny-static.fbx");
+        include_bytes!("../../../../../engine/crates/gs-import-fbx/fixtures/tiny-static.fbx");
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("retained.bin");
     std::fs::write(&path, original).unwrap();
     let old = imported_document();
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     project["assets"]["imported"]["format"] = json!("fbx");
     for layer in project["comps"]["test"]["layers"].as_array_mut().unwrap() {
         if layer["id"] == "camera" {
             layer["d"]["data"]["environment"]["p"]["ambient"]["v"] = json!(1);
         }
     }
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     encoded_repeat_with_witness(doc, media, |pixels| {
         assert!(
@@ -1489,13 +1489,13 @@ fn metal_persisted_fbx_uses_source_materials_and_windowless_export() {
     });
 }
 
-fn environment_document(visible: bool, model: bool) -> Arc<pm_model::Document> {
+fn environment_document(visible: bool, model: bool) -> Arc<gs_model::Document> {
     let old = document(false, 100.);
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     let comp = &project["comps"]["test"];
-    let world = pm_scene3d::service::new_layer(comp,"world","World",pm_scene3d::schema::Role::Object,
+    let world = gs_scene3d::service::new_layer(comp,"world","World",gs_scene3d::schema::Role::Object,
         json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"visible":visible,"sunIntensity":0}}}}),json!({}),true,None,0.).unwrap();
-    let fog = pm_scene3d::service::new_layer(comp,"fog","Fog",pm_scene3d::schema::Role::Object,
+    let fog = gs_scene3d::service::new_layer(comp,"fog","Fog",gs_scene3d::schema::Role::Object,
         json!({"object":{"source":{"primitive":"plane"},"fog":{"p":{"width":2,"height":4,"depth":6,"density":0.01}}}}),
         json!({"rotation.y":90,"scale.x":200}),true,None,0.).unwrap();
     let layers = project["comps"]["test"]["layers"].as_array_mut().unwrap();
@@ -1503,7 +1503,7 @@ fn environment_document(visible: bool, model: bool) -> Arc<pm_model::Document> {
         layers.retain(|l| l["id"] != "mirror");
     }
     layers.extend([world, fog]);
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
@@ -1561,7 +1561,7 @@ fn world_alone_renders_a_sky_and_hiding_the_sky_preserves_fog() {
             "test",
             Ticks::ZERO,
             &live,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1580,7 +1580,7 @@ fn world_alone_renders_a_sky_and_hiding_the_sky_preserves_fog() {
     let fog = draw(&mut renderer, environment_document(false, false));
     assert!(fog.chunks_exact(4).any(|p| p[3] > 0.001 && p[0] > 0.001));
     let mut project =
-        pm_scene3d::from_model(&environment_document(false, false).to_value().unwrap()).unwrap();
+        gs_scene3d::from_model(&environment_document(false, false).to_value().unwrap()).unwrap();
     for layer in project["comps"]["test"]["layers"].as_array_mut().unwrap() {
         if layer["id"] == "fog" {
             layer["on"] = json!(false);
@@ -1596,13 +1596,13 @@ fn world_alone_renders_a_sky_and_hiding_the_sky_preserves_fog() {
 #[test]
 fn world_edits_update_pixels_and_reuse_surface_geometry() {
     let first = environment_document(true, true);
-    let mut project = pm_scene3d::from_model(&first.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&first.to_value().unwrap()).unwrap();
     for layer in project["comps"]["test"]["layers"].as_array_mut().unwrap() {
         if layer["id"] == "world" {
             layer["d"]["data"]["object"]["world"]["p"]["overcast"]["v"] = json!(1);
         }
     }
-    let cloudy = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let cloudy = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
     let mut renderer = Renderer::headless().unwrap();
@@ -1630,7 +1630,7 @@ fn retained_hdr_environment_preserves_energy_and_renders_in_live_and_final() {
     .unwrap();
     assert_eq!(studio::probe_environment(&path).unwrap(), [1, 1]);
     let old = environment_document(true, false);
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     project["assets"]["hdri"] =
         json!({"id":"hdri","kind":"image","name":"studio.hdr","format":"hdr"});
     let layers = project["comps"]["test"]["layers"].as_array_mut().unwrap();
@@ -1642,10 +1642,10 @@ fn retained_hdr_environment_preserves_energy_and_renders_in_live_and_final() {
             l["d"]["data"]["object"]["world"]["p"]["intensity"]["v"] = json!(2);
         }
     }
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("hdri".into(), path);
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
     let input = source
@@ -1676,7 +1676,7 @@ fn retained_hdr_environment_preserves_energy_and_renders_in_live_and_final() {
                 "test",
                 Ticks::ZERO,
                 &request,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1710,10 +1710,10 @@ fn retained_height_assets_cache_decodes_and_invalidate_geometry_on_replacement()
         json!({"source":{"primitive":"plane"},"terrain":{"heightSource":"height","p":{"resolution":2,"amplitude":4}}}),
         json!({}),
     );
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     project["assets"]["height"] =
         json!({"id":"height","kind":"image","name":"height.hdr","format":"hdr"});
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
     let request = studio::SceneRequest {
@@ -1724,7 +1724,7 @@ fn retained_height_assets_cache_decodes_and_invalidate_geometry_on_replacement()
         height: 64,
     };
     let source = |path| {
-        let mut media = pm_export::render::MediaPaths::default();
+        let mut media = gs_export::render::MediaPaths::default();
         media.paths.insert("height".into(), path);
         studio::DocumentSource::new(doc.clone(), media)
     };
@@ -1745,17 +1745,17 @@ fn retained_height_assets_cache_decodes_and_invalidate_geometry_on_replacement()
     assert!((second.instances[0].mesh.positions[0].y - expected * 0.5).abs() < 1e-6);
 }
 
-fn scatter_document(nature: bool, density: f64, camera_z: f64) -> Arc<pm_model::Document> {
+fn scatter_document(nature: bool, density: f64, camera_z: f64) -> Arc<gs_model::Document> {
     let old = environment_geometry_document(
         json!({"source":{"primitive":"plane"},"terrain":{"p":{"width":4,"depth":4,"resolution":2,"amplitude":0}}}),
         json!({"position.y":1}),
     );
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     let comp = &project["comps"]["test"];
-    let source = pm_scene3d::service::new_layer(comp, "prototype", "Prototype", pm_scene3d::schema::Role::Object,
+    let source = gs_scene3d::service::new_layer(comp, "prototype", "Prototype", gs_scene3d::schema::Role::Object,
         json!({"object":{"source":if nature {json!({"nature":"conifer","seed":41})} else {json!({"primitive":"sphere","parameters":{"radius":0.1,"segments":12}})},"material":{"p":{"color":"#FF0000","emissive":"#FF0000"}}}}),
         json!({"position.x":1000}), false, None, 0.).unwrap();
-    let scatter = pm_scene3d::service::new_layer(comp, "scatter", "Scatter", pm_scene3d::schema::Role::Object,
+    let scatter = gs_scene3d::service::new_layer(comp, "scatter", "Scatter", gs_scene3d::schema::Role::Object,
         json!({"object":{"source":{"primitive":"plane"},"scatter":{"model":"prototype","surface":"terrain","p":{"count":100,"density":density,"seed":41,"scaleMin":1,"scaleMax":1,"rotationMin":0,"rotationMax":0}}}}),
         json!({}), true, None, 0.).unwrap();
     let layers = project["comps"]["test"]["layers"].as_array_mut().unwrap();
@@ -1768,7 +1768,7 @@ fn scatter_document(nature: bool, density: f64, camera_z: f64) -> Arc<pm_model::
         }
     }
     layers.extend([source, scatter]);
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
@@ -1795,7 +1795,7 @@ fn scatter_hidden_resources_produce_repeatable_shared_world_instances() {
             .zip(&second.instances)
             .all(|(a, b)| a.world.0 == b.world.0)
     );
-    let mut extractor = pm_studio3d_engine::extract::Extractor::default();
+    let mut extractor = gs_studio3d_engine::extract::Extractor::default();
     let extracted = extractor.extract(&input).unwrap();
     assert_eq!(extractor.builds, 1);
     assert_eq!(
@@ -1826,7 +1826,7 @@ fn scatter_nature_lod_changes_geometry_without_rerolling_placements() {
             .all(|(a, b)| a.world.0 == b.world.0)
     );
     assert!(far.instances[0].mesh.indices.len() < near.instances[0].mesh.indices.len());
-    let mut extractor = pm_studio3d_engine::extract::Extractor::default();
+    let mut extractor = gs_studio3d_engine::extract::Extractor::default();
     extractor.extract(&far).unwrap();
     assert_eq!(extractor.builds, 1, "100 trees share one resident far LOD");
 }
@@ -1849,7 +1849,7 @@ fn empty_scatter_is_transparent_in_final_and_live() {
             "test",
             Ticks::ZERO,
             &live,
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -1862,9 +1862,9 @@ fn empty_scatter_is_transparent_in_final_and_live() {
     );
 }
 
-fn material_option_document(options: Value) -> Arc<pm_model::Document> {
+fn material_option_document(options: Value) -> Arc<gs_model::Document> {
     let old = document(false, 100.);
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     let object = &mut project["comps"]["test"]["layers"]
         .as_array_mut()
         .unwrap()
@@ -1873,7 +1873,7 @@ fn material_option_document(options: Value) -> Arc<pm_model::Document> {
         .unwrap()["d"]["data"]["object"];
     object["material"]["p"]["color"]["v"] = json!("#FF0000");
     object["materialOptions"] = json!({"p":options});
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
@@ -1908,7 +1908,7 @@ fn shadow_only_objects_keep_transport_geometry_and_hide_from_primary_rays() {
     let doc = material_option_document(json!({"castsShadows":"only","acceptsLights":false}));
     let input = environment_input(doc.clone());
     assert!(!input.instances[0].primary_visible);
-    let extracted = pm_studio3d_engine::extract::Extractor::default()
+    let extracted = gs_studio3d_engine::extract::Extractor::default()
         .extract(&input)
         .unwrap();
     let base = extracted.prepared.lights.len() * 4;
@@ -1924,7 +1924,7 @@ fn shadow_only_objects_keep_transport_geometry_and_hide_from_primary_rays() {
 #[test]
 fn reflection_visibility_excludes_an_off_camera_emitter() {
     let old = document(true, 100.);
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     let card = project["comps"]["test"]["layers"]
         .as_array_mut()
         .unwrap()
@@ -1932,7 +1932,7 @@ fn reflection_visibility_excludes_an_off_camera_emitter() {
         .find(|l| l["id"] == "card")
         .unwrap();
     card["d"]["data"]["object"]["materialOptions"] = json!({"p":{"appearsInReflections":false}});
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
     let mut renderer = Renderer::headless().unwrap();
@@ -1952,7 +1952,7 @@ fn reflection_visibility_excludes_an_off_camera_emitter() {
 #[test]
 fn scatter_material_options_bind_per_owner_and_preserve_shared_palettes() {
     let old = scatter_document(true, 1., 5.);
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     let scatter = project["comps"]["test"]["layers"]
         .as_array_mut()
         .unwrap()
@@ -1961,7 +1961,7 @@ fn scatter_material_options_bind_per_owner_and_preserve_shared_palettes() {
         .unwrap();
     scatter["d"]["data"]["object"]["materialOptions"] =
         json!({"p":{"castsShadows":"only","acceptsLights":false,"acceptsShadows":false}});
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
     let input = environment_input(doc);
@@ -1983,12 +1983,12 @@ fn scatter_material_options_bind_per_owner_and_preserve_shared_palettes() {
 }
 
 fn camera_patch(
-    doc: Arc<pm_model::Document>,
+    doc: Arc<gs_model::Document>,
     projection: &str,
     p: Value,
     z: f64,
-) -> Arc<pm_model::Document> {
-    let mut project = pm_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
+) -> Arc<gs_model::Document> {
+    let mut project = gs_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
     let camera = project["comps"]["test"]["layers"]
         .as_array_mut()
         .unwrap()
@@ -2001,7 +2001,7 @@ fn camera_patch(
     for (key, value) in p.as_object().unwrap() {
         c["p"][key] = json!({"v":value,"kf":[],"expr":null});
     }
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
@@ -2110,7 +2110,7 @@ fn imported_secondary_uvs_vertex_alpha_and_snapshot_geometry_identity_survive() 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("attributes.bin");
     std::fs::write(&path, vertex_attribute_glb()).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     let doc = imported_document();
     let scene_request = studio::SceneRequest {
@@ -2123,7 +2123,7 @@ fn imported_secondary_uvs_vertex_alpha_and_snapshot_geometry_identity_survive() 
     let source = || studio::DocumentSource::new(doc.clone(), media.clone());
     let input = source().scene(&scene_request).unwrap();
     let material = input.instances[0].material;
-    let mut extractor = pm_studio3d_engine::extract::Extractor::default();
+    let mut extractor = gs_studio3d_engine::extract::Extractor::default();
     let extracted = extractor.extract(&input).unwrap();
     let triangle = extracted
         .prepared
@@ -2154,7 +2154,7 @@ fn imported_secondary_uvs_vertex_alpha_and_snapshot_geometry_identity_survive() 
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2226,7 +2226,7 @@ fn imported_physical_maps_keep_uv_sampling_optics_and_shared_pixels() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("physical.bin");
     std::fs::write(&path, physical_map_glb()).unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), path);
     let doc = imported_document();
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
@@ -2262,7 +2262,7 @@ fn imported_physical_maps_keep_uv_sampling_optics_and_shared_pixels() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2275,14 +2275,14 @@ fn imported_physical_maps_keep_uv_sampling_optics_and_shared_pixels() {
     );
 }
 
-fn mapped_document(source: Value) -> Arc<pm_model::Document> {
+fn mapped_document(source: Value) -> Arc<gs_model::Document> {
     let old = environment_geometry_document(
         json!({"source":{"primitive":"plane","parameters":{"width":2,"height":2}},"material":{"p":{"color":"#FFFFFF"},"maps":{"color":source,"emissive":"paint","roughness":"paint","metalness":"paint","normal":"paint","ao":"paint"}},"materialOptions":{"p":{"acceptsLights":false}}}),
         json!({}),
     );
-    let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     project["assets"]["paint"] = json!({"id":"paint","kind":"image","format":"png","name":"Paint"});
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document
 }
@@ -2298,7 +2298,7 @@ fn indexed_image_replacements_preserve_imported_sampling_and_physical_maps() {
         include_bytes!("../../../../../engine/fixtures/still-red.png"),
     )
     .unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("imported".into(), model);
     media.paths.insert("paint".into(), image);
     let original = imported_document();
@@ -2312,7 +2312,7 @@ fn indexed_image_replacements_preserve_imported_sampling_and_physical_maps() {
     let source = studio::DocumentSource::new(original.clone(), media.clone());
     let before = source.scene(&request).unwrap();
     let original_material = before.materials.as_ref().unwrap()[before.instances[0].material];
-    let mut project = pm_scene3d::from_model(&original.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&original.to_value().unwrap()).unwrap();
     let layer = project["comps"]["test"]["layers"]
         .as_array_mut()
         .unwrap()
@@ -2323,7 +2323,7 @@ fn indexed_image_replacements_preserve_imported_sampling_and_physical_maps() {
     layer["d"]["data"]["object"]["material"]["maps"] = json!({"color":"missing"});
     layer["d"]["data"]["object"]["sourceMaterials"] = json!({"0":{"color":"paint","emissive":"paint","normal":"paint","roughness":"paint","metalness":"paint","ao":"paint"}});
     project["assets"]["paint"] = json!({"id":"paint","kind":"image","format":"png","name":"Paint"});
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&project))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&project))
         .snapshot()
         .document;
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
@@ -2390,7 +2390,7 @@ fn authored_image_maps_render_from_retained_assets_and_share_one_image_layer() {
         include_bytes!("../../../../../engine/fixtures/still-red.png"),
     )
     .unwrap();
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.paths.insert("paint".into(), path);
     let doc = mapped_document(json!("paint"));
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
@@ -2414,7 +2414,7 @@ fn authored_image_maps_render_from_retained_assets_and_share_one_image_layer() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2456,12 +2456,12 @@ fn authored_image_maps_render_from_retained_assets_and_share_one_image_layer() {
 fn absent_saved_quality_uses_source_production_defaults_without_mutating_legacy_data() {
     use studio::SceneSource;
     let old = document(false, 100.);
-    let mut legacy = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+    let mut legacy = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
     legacy["comps"]["test"]
         .as_object_mut()
         .unwrap()
         .remove("studioQuality");
-    let doc = pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(&legacy))
+    let doc = gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(&legacy))
         .snapshot()
         .document;
     let before = doc.to_value();
@@ -2487,12 +2487,12 @@ fn absent_saved_quality_uses_source_production_defaults_without_mutating_legacy_
     );
     assert_eq!(quality.noise_threshold, 0.12);
     assert!(quality.denoise && quality.caustics);
-    assert_eq!(quality.sampling, pm_studio3d_engine::sampling::SamplingPolicy::PRODUCTION);
+    assert_eq!(quality.sampling, gs_studio3d_engine::sampling::SamplingPolicy::PRODUCTION);
     assert_eq!(doc.to_value(), before);
 }
 
-fn extrusion_test_fonts() -> Box<dyn pm_render::text::TextFonts> {
-    use pm_text::font::*;
+fn extrusion_test_fonts() -> Box<dyn gs_render::text::TextFonts> {
+    use gs_text::font::*;
     struct Face(FaceInfo);
     impl FontResolver for Face {
         fn face(&self, _: FaceId) -> &FaceInfo {
@@ -2521,7 +2521,7 @@ fn extrusion_test_fonts() -> Box<dyn pm_render::text::TextFonts> {
         }
     }
     let data = FontBytes::new(
-        include_bytes!("../../../../../engine/crates/pm-text/tests/fixtures/Geist-Variable.ttf")
+        include_bytes!("../../../../../engine/crates/gs-text/tests/fixtures/Geist-Variable.ttf")
             .to_vec(),
     );
     let facts = FaceFacts::of(data.as_slice(), 0);
@@ -2540,12 +2540,12 @@ fn extrusion_test_fonts() -> Box<dyn pm_render::text::TextFonts> {
         fallback_key: None,
         facts,
     };
-    Box::new(pm_eval::text_measure::CompatMeasure::new(Face(face)))
+    Box::new(gs_eval::text_measure::CompatMeasure::new(Face(face)))
 }
 #[test]
 fn text_extrusion_reaches_native_geometry_four_surfaces_and_the_compositor() {
     use studio::SceneSource;
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &document(false, 100.).to_value().unwrap(),
     ))
     .unwrap();
@@ -2554,17 +2554,17 @@ fn text_extrusion_reaches_native_geometry_four_surfaces_and_the_compositor() {
         .as_array_mut()
         .unwrap()
         .retain(|l| l["id"] != "mirror");
-    let mut data = pm_scene3d::extrusion::parse(
+    let mut data = gs_scene3d::extrusion::parse(
         &json!({"enabled":true,"p":{"depth":10,"bevelDepth":2,"bevelStyle":"convex"}}),
     )
     .unwrap();
-    for (i, surface) in pm_scene3d::extrusion::SURFACES.iter().enumerate() {
+    for (i, surface) in gs_scene3d::extrusion::SURFACES.iter().enumerate() {
         data["surfaces"][surface] = json!({"maps":{},"properties":{"color":"#FF0000","emissionColor":"#FF0000","emissionIntensity":1,"roughness":0.2+i as f64*0.1}});
     }
-    data = pm_scene3d::extrusion::parse(&data).unwrap();
+    data = gs_scene3d::extrusion::parse(&data).unwrap();
     comp["layers"].as_array_mut().unwrap().push(json!({"id":"title","name":"Title","type":"text","on":true,"threeD":true,"from":0,"dur":1,"p":{"position.x":{"v":32,"kf":[]},"position.y":{"v":32,"kf":[]},"opacity":{"v":100,"kf":[]}},"d":{"text":"O","font":"Geist","size":30,"color":"#0000FF","extrusion":data}}));
-    let doc = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let doc = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
@@ -2606,10 +2606,10 @@ fn text_extrusion_reaches_native_geometry_four_surfaces_and_the_compositor() {
     let mut renderer = Renderer::headless().unwrap();
     renderer.set_text_fonts(Some(extrusion_test_fonts()));
     renderer.set_studio_source(
-        Some(Arc::new(pm_studio3d_engine::compositor::Adapter(Arc::new(
+        Some(Arc::new(gs_studio3d_engine::compositor::Adapter(Arc::new(
             source,
         )))),
-        pm_render::scene3d::provider::Settings {
+        gs_render::scene3d::provider::Settings {
             revision: doc.revision(),
             ..Default::default()
         },
@@ -2620,7 +2620,7 @@ fn text_extrusion_reaches_native_geometry_four_surfaces_and_the_compositor() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2639,7 +2639,7 @@ fn text_extrusion_reaches_native_geometry_four_surfaces_and_the_compositor() {
 fn shape_extrusion_and_empty_text_use_the_shared_native_scene() {
     use studio::SceneSource;
     for empty in [false, true] {
-        let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+        let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
             &document(false, 100.).to_value().unwrap(),
         ))
         .unwrap();
@@ -2653,10 +2653,10 @@ fn shape_extrusion_and_empty_text_use_the_shared_native_scene() {
         } else {
             json!({"shape":"rect","w":24,"h":20,"radius":0,"smoothing":0,"stroke":2,"strokeColor":"#00FF00","color":"#0000FF"})
         };
-        content["extrusion"]=pm_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":8,"bevelStyle":"angular","bevelDepth":1},"surfaces":{"front":{"properties":{"emissionColor":"#FF0000","emissionIntensity":1}}}})).unwrap();
+        content["extrusion"]=gs_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":8,"bevelStyle":"angular","bevelDepth":1},"surfaces":{"front":{"properties":{"emissionColor":"#FF0000","emissionIntensity":1}}}})).unwrap();
         comp["layers"].as_array_mut().unwrap().push(json!({"id":"art","name":"Art","type":if empty{"text"}else{"shape"},"on":true,"threeD":true,"from":0,"dur":1,"p":{"position.x":{"v":32,"kf":[]},"position.y":{"v":32,"kf":[]},"opacity":{"v":100,"kf":[]}},"d":content}));
-        let doc = pm_kernel::DocumentStore::new_untitled(
-            pm_model::json::parse(&project.to_string()).unwrap(),
+        let doc = gs_kernel::DocumentStore::new_untitled(
+            gs_model::json::parse(&project.to_string()).unwrap(),
         )
         .snapshot()
         .document;
@@ -2679,10 +2679,10 @@ fn shape_extrusion_and_empty_text_use_the_shared_native_scene() {
         let mut renderer = Renderer::headless().unwrap();
         renderer.set_text_fonts(Some(extrusion_test_fonts()));
         renderer.set_studio_source(
-            Some(Arc::new(pm_studio3d_engine::compositor::Adapter(Arc::new(
+            Some(Arc::new(gs_studio3d_engine::compositor::Adapter(Arc::new(
                 source,
             )))),
-            pm_render::scene3d::provider::Settings {
+            gs_render::scene3d::provider::Settings {
                 revision: doc.revision(),
                 ..Default::default()
             },
@@ -2693,7 +2693,7 @@ fn shape_extrusion_and_empty_text_use_the_shared_native_scene() {
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2714,8 +2714,8 @@ fn shape_extrusion_and_empty_text_use_the_shared_native_scene() {
 
 #[test]
 fn material_capture_uses_hidden_local_sources_and_stable_group_bounds() {
-    use pm_render::MaterialCaptureRequest;
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    use gs_render::MaterialCaptureRequest;
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &document(false, 100.).to_value().unwrap(),
     ))
     .unwrap();
@@ -2747,14 +2747,14 @@ fn material_capture_uses_hidden_local_sources_and_stable_group_bounds() {
             }
         }
     }
-    let doc = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let doc = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
     let before = doc.to_value();
     let mut renderer = Renderer::headless().unwrap();
-    let assets = pm_render::MapResolver::default();
+    let assets = gs_render::MapResolver::default();
     let mut req = MaterialCaptureRequest {
         composition: "test".into(),
         layer: Some("art".into()),
@@ -2778,7 +2778,7 @@ fn material_capture_uses_hidden_local_sources_and_stable_group_bounds() {
     let cached = renderer.capture_material(&doc, &req, &assets).unwrap();
     assert!(Arc::ptr_eq(&a, &cached));
     assert_eq!(renderer.material_capture_stats().cache_hits, 1);
-    req.time = Ticks::new(pm_protocol::common::TICKS_PER_SECOND).unwrap();
+    req.time = Ticks::new(gs_protocol::common::TICKS_PER_SECOND).unwrap();
     req.frame_key = "1".into();
     let b = renderer.capture_material(&doc, &req, &assets).unwrap();
     let center = |p: &[u8]| {
@@ -2842,7 +2842,7 @@ fn captured_project(source: Value) -> Value {
         json!({"source":{"primitive":"plane","parameters":{"width":2,"height":2}},"material":{"p":{"color":"#FFFFFF"},"maps":{"color":source}},"materialOptions":{"p":{"acceptsLights":false}}}),
         json!({}),
     );
-    let mut project = pm_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
     let mut group = source_art("art", "group", None, "#FFFFFF");
     group["on"] = json!(false);
     group["p"]["opacity"]["v"] = json!(0);
@@ -2853,14 +2853,14 @@ fn captured_project(source: Value) -> Value {
         .extend([group, source_art("paint", "solid", Some("art"), "#FF0000")]);
     project
 }
-fn project_document(project: &Value) -> Arc<pm_model::Document> {
-    pm_kernel::DocumentStore::new_untitled(pm_scene3d::to_model(project))
+fn project_document(project: &Value) -> Arc<gs_model::Document> {
+    gs_kernel::DocumentStore::new_untitled(gs_scene3d::to_model(project))
         .snapshot()
         .document
 }
 #[test]
 fn material_capture_binds_hidden_groups_reuses_pixels_and_tracks_only_source_edits() {
-    use pm_studio3d_engine::compositor::Source;
+    use gs_studio3d_engine::compositor::Source;
     use studio::SceneSource;
     let mut project = captured_project(json!({"layerId":"art"}));
     let doc = project_document(&project);
@@ -2902,7 +2902,7 @@ fn material_capture_binds_hidden_groups_reuses_pixels_and_tracks_only_source_edi
     let next = studio::DocumentSource::new(moved.clone(), Default::default());
     let next_req = studio::SceneRequest {
         revision: moved.revision(),
-        ticks: pm_protocol::common::TICKS_PER_SECOND / 2,
+        ticks: gs_protocol::common::TICKS_PER_SECOND / 2,
         ..req.clone()
     };
     next.prepare_materials(&mut renderer, &next_req, studio::Tier::QualityLive)
@@ -2938,7 +2938,7 @@ fn material_capture_binds_hidden_groups_reuses_pixels_and_tracks_only_source_edi
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -2954,7 +2954,7 @@ fn material_capture_binds_hidden_groups_reuses_pixels_and_tracks_only_source_edi
 }
 #[test]
 fn material_capture_rejects_cycles_nested_3d_and_missing_sources_per_receiver() {
-    use pm_studio3d_engine::compositor::Source;
+    use gs_studio3d_engine::compositor::Source;
     use studio::SceneSource;
     let mut renderer = Renderer::headless().unwrap();
     for (source, case, expected) in [
@@ -3002,7 +3002,7 @@ fn material_capture_rejects_cycles_nested_3d_and_missing_sources_per_receiver() 
 }
 #[test]
 fn material_capture_screen_clock_uses_each_receiver_and_static_source_edges() {
-    use pm_studio3d_engine::compositor::Source;
+    use gs_studio3d_engine::compositor::Source;
     use studio::SceneSource;
     let mut project = captured_project(json!({"layerId":"art"}));
     let layers = project["comps"]["test"]["layers"].as_array_mut().unwrap();
@@ -3025,7 +3025,7 @@ fn material_capture_screen_clock_uses_each_receiver_and_static_source_edges() {
     let req = studio::SceneRequest {
         composition: "test".into(),
         revision: doc.revision(),
-        ticks: pm_protocol::common::TICKS_PER_SECOND * 3 / 4,
+        ticks: gs_protocol::common::TICKS_PER_SECOND * 3 / 4,
         width: 64,
         height: 64,
     };
@@ -3047,7 +3047,7 @@ fn material_capture_screen_clock_uses_each_receiver_and_static_source_edges() {
     );
     assert_eq!(renderer.material_capture_stats().captures, 2);
     let next = studio::SceneRequest {
-        ticks: pm_protocol::common::TICKS_PER_SECOND * 7 / 8,
+        ticks: gs_protocol::common::TICKS_PER_SECOND * 7 / 8,
         ..req
     };
     source
@@ -3073,7 +3073,7 @@ fn material_capture_preserves_source_masks_effects_and_child_visibility() {
         layer["fx"]=json!([{"id":"invert","type":"invert","version":2,"on":true,"p":{}}]);
         if root=="art"{let mut hidden=source_art("hidden","solid",Some("art"),"#FFFFFF");hidden["on"]=json!(false);layers.insert(0,hidden);}
         let doc=project_document(&project);let mut renderer=Renderer::headless().unwrap();renderer.set_main_effects_for_document(&doc).unwrap();
-        let frame=renderer.capture_material(&doc,&pm_render::MaterialCaptureRequest{composition:"test".into(),layer:Some(root.into()),time:Ticks::ZERO,width:32,height:32,source_key:root.into(),frame_key:"still".into(),cache_bytes:0,final_output:true},&pm_render::MapResolver::default()).unwrap();
+        let frame=renderer.capture_material(&doc,&gs_render::MaterialCaptureRequest{composition:"test".into(),layer:Some(root.into()),time:Ticks::ZERO,width:32,height:32,source_key:root.into(),frame_key:"still".into(),cache_bytes:0,final_output:true},&gs_render::MapResolver::default()).unwrap();
         let left=&frame.pixels[(16*32+8)*4..][..4];let right=&frame.pixels[(16*32+24)*4..][..4];assert!(left[0]<10 && left[1]>240 && left[2]>240 && left[3]>240,"{root}: {left:?}");assert!(right[3]<10,"{root}: {right:?}");
     }
 }
@@ -3082,7 +3082,7 @@ fn material_capture_preserves_source_masks_effects_and_child_visibility() {
 fn studio_view_cameras_select_named_layers_and_all_six_orthographic_axes() {
     use studio::{Axis, SceneSource, ViewCamera};
     let original = document(false, 100.);
-    let mut project = pm_scene3d::from_model(&original.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&original.to_value().unwrap()).unwrap();
     let layers = project["comps"]["test"]["layers"].as_array_mut().unwrap();
     let mut camera = layers.iter().find(|l| l["id"] == "camera").unwrap().clone();
     camera["id"] = json!("side");
@@ -3099,7 +3099,7 @@ fn studio_view_cameras_select_named_layers_and_all_six_orthographic_axes() {
         width: 64,
         height: 64,
     };
-    let gpu = pm_gpu::Gpu::new("Studio view axes").unwrap();
+    let gpu = gs_gpu::Gpu::new("Studio view axes").unwrap();
     let mut service = studio::StudioService::with_device(gpu.device, gpu.queue, 64, 64).unwrap();
     for (axis, normal) in [
         (Axis::Front, [0., 0., 1.]),
@@ -3154,12 +3154,12 @@ fn studio_view_cameras_select_named_layers_and_all_six_orthographic_axes() {
 }
 #[test]
 fn four_worker_views_keep_their_camera_tier_and_pick_state_independent() {
-    use pm_engine_service::{EngineService, Output, SurfaceQueryKind, ViewerConfig};
+    use gs_engine_service::{EngineService, Output, SurfaceQueryKind, ViewerConfig};
     use studio::{Axis, Preview, ViewCamera, ViewCommand, Views};
     let doc = document(false, 100.);
-    let snapshot = pm_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
+    let snapshot = gs_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
     let before = snapshot.document.to_value();
-    let service = EngineService::start(pm_gpu::Gpu::new("four Studio views").unwrap()).unwrap();
+    let service = EngineService::start(gs_gpu::Gpu::new("four Studio views").unwrap()).unwrap();
     let viewers: Vec<_> = (0..4)
         .map(|_| {
             service
@@ -3175,7 +3175,7 @@ fn four_worker_views_keep_their_camera_tier_and_pick_state_independent() {
                         crop: None,
                     },
                     layer: None,
-                    rate: pm_time::Rate::FPS_30,
+                    rate: gs_time::Rate::FPS_30,
                     end: None,
                     audio: false,
                 })
@@ -3262,7 +3262,7 @@ fn four_worker_views_keep_their_camera_tier_and_pick_state_independent() {
 fn studio_view_override_does_not_change_a_supplying_compositions_camera() {
     use studio::{FreeView, SceneSource, ViewCamera};
     let doc = document(false, 100.);
-    let mut project = pm_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&doc.to_value().unwrap()).unwrap();
     project["comps"]["source"] = project["comps"]["test"].clone();
     project["comps"]["source"]["id"] = json!("source");
     let doc = project_document(&project);
@@ -3301,7 +3301,7 @@ fn studio_backdrop_and_shadow_catcher_reach_every_native_tier() {
         (false, Some("#000000"), Some([0.; 3])),
     ] {
         let original = document(false, 100.);
-        let mut project = pm_scene3d::from_model(&original.to_value().unwrap()).unwrap();
+        let mut project = gs_scene3d::from_model(&original.to_value().unwrap()).unwrap();
         let camera = project["comps"]["test"]["layers"]
             .as_array_mut()
             .unwrap()
@@ -3350,7 +3350,7 @@ fn studio_backdrop_and_shadow_catcher_reach_every_native_tier() {
                     "test",
                     Ticks::ZERO,
                     &request,
-                    &pm_render::MapResolver::default(),
+                    &gs_render::MapResolver::default(),
                 )
                 .unwrap();
             assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -3380,10 +3380,10 @@ fn legacy_ambient_fog_keeps_a_visible_native_volume_and_foreground() {
     let mut valid = true;
     for surface in [false, true] {
         let old = document(false, 100.);
-        let mut project = pm_scene3d::from_model(&old.to_value().unwrap()).unwrap();
+        let mut project = gs_scene3d::from_model(&old.to_value().unwrap()).unwrap();
         let comp = &mut project["comps"]["test"];
-        comp["studioQuality"]=pm_scene3d::quality::resolve(&pm_scene3d::quality::preset("production").unwrap(),&json!({"minSamples":128,"maxSamples":128,"noiseThreshold":0,"denoise":false,"caustics":false})).unwrap();
-        let fog=pm_scene3d::service::new_layer(comp,"fog","Fog",pm_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"fog":{"p":{"width":8,"height":8,"depth":8,"density":1.,"color":"#FFFFFF"}}}}),json!({}),true,None,0.).unwrap();
+        comp["studioQuality"]=gs_scene3d::quality::resolve(&gs_scene3d::quality::preset("production").unwrap(),&json!({"minSamples":128,"maxSamples":128,"noiseThreshold":0,"denoise":false,"caustics":false})).unwrap();
+        let fog=gs_scene3d::service::new_layer(comp,"fog","Fog",gs_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"fog":{"p":{"width":8,"height":8,"depth":8,"density":1.,"color":"#FFFFFF"}}}}),json!({}),true,None,0.).unwrap();
         let layers = comp["layers"].as_array_mut().unwrap();
         for layer in layers.iter_mut() {
             if layer["id"] == "camera" {
@@ -3427,7 +3427,7 @@ fn legacy_ambient_fog_keeps_a_visible_native_volume_and_foreground() {
                     "test",
                     Ticks::ZERO,
                     &r,
-                    &pm_render::MapResolver::default(),
+                    &gs_render::MapResolver::default(),
                 )
                 .unwrap();
             assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -3462,12 +3462,12 @@ fn terrain_live_and_refine_keep_the_same_exposure() {
                 json!({"source":{"primitive":"plane"},"terrain":{"p":{"width":10,"depth":10,"resolution":16,"amplitude":amplitude,"natural":natural}},"material":{"p":{"color":"#CCCCCC","roughness":0.8,"metalness":0}}}),
                 json!({}),
             );
-            let mut project = pm_scene3d::from_model(&base.to_value().unwrap()).unwrap();
+            let mut project = gs_scene3d::from_model(&base.to_value().unwrap()).unwrap();
             let comp = &mut project["comps"]["test"];
             comp["w"] = json!(side);
             comp["h"] = json!(side);
-            comp["studioQuality"] = pm_scene3d::quality::resolve(
-                &pm_scene3d::quality::preset("production").unwrap(),
+            comp["studioQuality"] = gs_scene3d::quality::resolve(
+                &gs_scene3d::quality::preset("production").unwrap(),
                 &json!({"minSamples":128,"maxSamples":128,"noiseThreshold":0,"caustics":false}),
             )
             .unwrap();
@@ -3479,7 +3479,7 @@ fn terrain_live_and_refine_keep_the_same_exposure() {
                 }
             }
             if sky {
-                let world = pm_scene3d::service::new_layer(comp,"world","World",pm_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"sunIntensity":0,"visible":false}}}}),json!({}),true,None,0.).unwrap();
+                let world = gs_scene3d::service::new_layer(comp,"world","World",gs_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"sunIntensity":0,"visible":false}}}}),json!({}),true,None,0.).unwrap();
                 comp["layers"].as_array_mut().unwrap().push(world);
             }
             let doc = project_document(&project);
@@ -3515,7 +3515,7 @@ fn terrain_live_and_refine_keep_the_same_exposure() {
                         "test",
                         Ticks::ZERO,
                         &r,
-                        &pm_render::MapResolver::default(),
+                        &gs_render::MapResolver::default(),
                     )
                     .unwrap();
                 assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -3546,15 +3546,15 @@ fn terrain_live_and_refine_keep_the_same_exposure() {
 
 #[test]
 fn viewer_export_estimates_measure_the_shot_and_publish_four_presets_without_edits() {
-    use pm_engine_service::{EngineService, ExportEstimateState, Output, ViewerConfig};
+    use gs_engine_service::{EngineService, ExportEstimateState, Output, ViewerConfig};
     let doc = document(false, 100.);
     let original = doc.to_value();
-    let snapshot = pm_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("export estimates").unwrap()).unwrap();
+    let snapshot = gs_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
+    let service = EngineService::start(gs_gpu::Gpu::new("export estimates").unwrap()).unwrap();
     let viewer = service.viewer(ViewerConfig {
         snapshot, composition: "test".into(), media: Default::default(),
         output: Output { width: 64, height: 64, display: 1, headroom: 1., crop: None },
-        layer: None, rate: pm_time::Rate::FPS_30, end: None, audio: false,
+        layer: None, rate: gs_time::Rate::FPS_30, end: None, audio: false,
     }).unwrap();
     let stamp = viewer.stamp().unwrap();
     let response = viewer.estimate_studio_export(stamp, Ticks::ZERO, Size::new(1920,1080), 12).unwrap();
@@ -3576,7 +3576,7 @@ fn viewer_export_estimates_measure_the_shot_and_publish_four_presets_without_edi
     for p in &estimate.presets {
         assert!(p.frame_ms.min > 0. && p.frame_ms.max >= p.frame_ms.min, "{p:?}");
         assert!((p.total_ms.max-p.frame_ms.max*12.).abs() <= p.total_ms.max.max(1.)*1e-9);
-        let policy=pm_scene3d::quality::preset(&p.preset).unwrap();
+        let policy=gs_scene3d::quality::preset(&p.preset).unwrap();
         assert_eq!(p.min_samples,policy["minSamples"].as_u64().unwrap() as u32);
         assert_eq!(p.max_samples,policy["maxSamples"].as_u64().unwrap() as u32);
         // Calibration now follows each real preset until convergence or its
@@ -3602,7 +3602,7 @@ fn viewer_export_estimates_measure_the_shot_and_publish_four_presets_without_edi
     assert!(matches!(viewer.status().export_estimate, ExportEstimateState::Ready { .. }));
     assert_eq!(viewer.stamp(), Some(stamp));
     assert_eq!(doc.to_value(), original);
-    viewer.quality(pm_engine_service::Quality::Half).unwrap();
+    viewer.quality(gs_engine_service::Quality::Half).unwrap();
     assert!(matches!(viewer.status().export_estimate, ExportEstimateState::Idle));
     assert!(viewer.estimate_studio_export(stamp,Ticks::ZERO,Size::new(64,64),1).is_err());
     viewer.retire();
@@ -3679,7 +3679,7 @@ fn captured_art_is_upright_on_every_cube_face_in_each_tier() {
                     "test",
                     Ticks::ZERO,
                     &r,
-                    &pm_render::MapResolver::default(),
+                    &gs_render::MapResolver::default(),
                 )
                 .unwrap();
             assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -3715,11 +3715,11 @@ fn captured_art_is_upright_on_every_cube_face_in_each_tier() {
 #[test]
 fn front_view_extrusion_live_has_no_dark_speckle_on_a_flat_face() {
     use studio::{Axis, ViewCamera};
-    let mut project = pm_scene3d::from_model(&document(false, 100.).to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&document(false, 100.).to_value().unwrap()).unwrap();
     let comp = &mut project["comps"]["test"];
-    comp["studioQuality"]=pm_scene3d::quality::resolve(&pm_scene3d::quality::preset("final").unwrap(),&json!({"minSamples":512,"maxSamples":512,"noiseThreshold":0,"denoise":false,"caustics":false})).unwrap();
-    let world=pm_scene3d::service::new_layer(comp,"world","World",pm_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"visible":false,"sunIntensity":2,"elevation":45,"azimuth":0}}}}),json!({}),true,None,0.).unwrap();
-    let extrusion=pm_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":8,"bevelStyle":"convex","bevelDepth":1},"surfaces":{"front":{"properties":{"color":"#FFD080","roughness":0.35,"metallic":0.15}},"bevel":{"properties":{"color":"#FFD080","roughness":0.2,"metallic":0.65}}}})).unwrap();
+    comp["studioQuality"]=gs_scene3d::quality::resolve(&gs_scene3d::quality::preset("final").unwrap(),&json!({"minSamples":512,"maxSamples":512,"noiseThreshold":0,"denoise":false,"caustics":false})).unwrap();
+    let world=gs_scene3d::service::new_layer(comp,"world","World",gs_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"visible":false,"sunIntensity":2,"elevation":45,"azimuth":0}}}}),json!({}),true,None,0.).unwrap();
+    let extrusion=gs_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":8,"bevelStyle":"convex","bevelDepth":1},"surfaces":{"front":{"properties":{"color":"#FFD080","roughness":0.35,"metallic":0.15}},"bevel":{"properties":{"color":"#FFD080","roughness":0.2,"metallic":0.65}}}})).unwrap();
     let layers = comp["layers"].as_array_mut().unwrap();
     layers.retain(|l| l["id"] != "mirror");
     layers.extend([world,json!({"id":"art","name":"Art","type":"shape","on":true,"threeD":true,"from":0,"dur":1,"p":{"position.x":{"v":32,"kf":[]},"position.y":{"v":32,"kf":[]},"opacity":{"v":100,"kf":[]}},"d":{"shape":"rect","w":24,"h":24,"radius":0,"smoothing":0,"stroke":0,"color":"#FFD080","extrusion":extrusion}})]);
@@ -3762,7 +3762,7 @@ fn front_view_extrusion_live_has_no_dark_speckle_on_a_flat_face() {
                 "test",
                 Ticks::ZERO,
                 &r,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -3806,7 +3806,7 @@ fn refine_reports_completed_batches_and_denoising_and_honors_supersession() {
             true
         }),
     ));
-    let gpu = pm_gpu::Gpu::new("Refine progress").unwrap();
+    let gpu = gs_gpu::Gpu::new("Refine progress").unwrap();
     let mut service = studio::StudioService::with_device(gpu.device, gpu.queue, 64, 64).unwrap();
     service
         .render(
@@ -3840,10 +3840,10 @@ fn refine_reports_completed_batches_and_denoising_and_honors_supersession() {
 
 #[test]
 fn viewer_refine_progress_reaches_status_and_is_hidden_after_view_changes() {
-    use pm_engine_service::{EngineService, Output, ViewerConfig};
+    use gs_engine_service::{EngineService, Output, ViewerConfig};
     let doc = document(false, 100.);
-    let snapshot = pm_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
-    let service = EngineService::start(pm_gpu::Gpu::new("viewer Refine status").unwrap()).unwrap();
+    let snapshot = gs_kernel::DocumentStore::new_untitled(doc.to_value().unwrap()).snapshot();
+    let service = EngineService::start(gs_gpu::Gpu::new("viewer Refine status").unwrap()).unwrap();
     let v = service
         .viewer(ViewerConfig {
             snapshot,
@@ -3857,7 +3857,7 @@ fn viewer_refine_progress_reaches_status_and_is_hidden_after_view_changes() {
                 crop: None,
             },
             layer: None,
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             end: None,
             audio: false,
         })
@@ -3884,12 +3884,12 @@ fn viewer_refine_progress_reaches_status_and_is_hidden_after_view_changes() {
 #[test]
 fn orthographic_live_text_keeps_bright_bevel_edges_free_of_dark_outliers() {
     use studio::{Axis, ViewCamera};
-    let mut project = pm_scene3d::from_model(&document(false, 100.).to_value().unwrap()).unwrap();
+    let mut project = gs_scene3d::from_model(&document(false, 100.).to_value().unwrap()).unwrap();
     let comp = &mut project["comps"]["test"];
     comp["w"] = json!(1920);
     comp["h"] = json!(1080);
-    comp["studioQuality"] = pm_scene3d::quality::resolve(
-        &pm_scene3d::quality::preset("final").unwrap(),
+    comp["studioQuality"] = gs_scene3d::quality::resolve(
+        &gs_scene3d::quality::preset("final").unwrap(),
         // The reference is denoised by Open Image Denoise when this build has
         // it; otherwise it stays as traced, not smoothed by the guided filter.
         &json!({"minSamples":512,"maxSamples":512,"noiseThreshold":0,"caustics":false,"denoise":studio::OIDN}),
@@ -3899,9 +3899,9 @@ fn orthographic_live_text_keeps_bright_bevel_edges_free_of_dark_outliers() {
         .as_array_mut()
         .unwrap()
         .retain(|l| l["id"] == "camera");
-    let key=pm_scene3d::service::new_layer(comp,"key","Key",pm_scene3d::schema::Role::Light,json!({"light":{"type":"area","p":{"intensity":8,"width":2,"height":1.2,"targetX":0,"targetY":0,"targetZ":0}}}),json!({"position.x":-3,"position.y":5,"position.z":4}),true,None,0.).unwrap();
-    let world=pm_scene3d::service::new_layer(comp,"world","World",pm_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"intensity":1,"sunIntensity":1,"elevation":6,"azimuth":0,"haze":3,"visible":false}}}}),json!({}),true,None,0.).unwrap();
-    let bevel=pm_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":70,"bevelStyle":"convex","bevelDepth":8},"surfaces":{"front":{"properties":{"color":"#F2B33D","roughness":0.32,"metallic":0}},"bevel":{"properties":{"color":"#FFC142","roughness":0.16,"metallic":0.65}}}})).unwrap();
+    let key=gs_scene3d::service::new_layer(comp,"key","Key",gs_scene3d::schema::Role::Light,json!({"light":{"type":"area","p":{"intensity":8,"width":2,"height":1.2,"targetX":0,"targetY":0,"targetZ":0}}}),json!({"position.x":-3,"position.y":5,"position.z":4}),true,None,0.).unwrap();
+    let world=gs_scene3d::service::new_layer(comp,"world","World",gs_scene3d::schema::Role::Object,json!({"object":{"source":{"primitive":"plane"},"world":{"mode":"sky","p":{"intensity":1,"sunIntensity":1,"elevation":6,"azimuth":0,"haze":3,"visible":false}}}}),json!({}),true,None,0.).unwrap();
+    let bevel=gs_scene3d::extrusion::parse(&json!({"enabled":true,"p":{"depth":70,"bevelStyle":"convex","bevelDepth":8},"surfaces":{"front":{"properties":{"color":"#F2B33D","roughness":0.32,"metallic":0}},"bevel":{"properties":{"color":"#FFC142","roughness":0.16,"metallic":0.65}}}})).unwrap();
     comp["layers"].as_array_mut().unwrap().extend([key,world,json!({"id":"title","name":"Title","type":"text","on":true,"threeD":true,"from":0,"dur":1,"p":{"position.x":{"v":960,"kf":[]},"position.y":{"v":300,"kf":[]},"opacity":{"v":100,"kf":[]}},"d":{"text":"STUDIO","font":"Geist","size":220,"align":"center","weight":600,"color":"#F2B33D","extrusion":bevel}})]);
     let doc = project_document(&project);
     let mut renderer = Renderer::headless().unwrap();
@@ -3926,10 +3926,10 @@ fn orthographic_live_text_keeps_bright_bevel_edges_free_of_dark_outliers() {
                 },
             );
         renderer.set_studio_source(
-            Some(Arc::new(pm_studio3d_engine::compositor::Adapter(Arc::new(
+            Some(Arc::new(gs_studio3d_engine::compositor::Adapter(Arc::new(
                 source,
             )))),
-            pm_render::scene3d::provider::Settings {
+            gs_render::scene3d::provider::Settings {
                 revision: doc.revision(),
                 preview: tier,
                 ..Default::default()
@@ -3945,7 +3945,7 @@ fn orthographic_live_text_keeps_bright_bevel_edges_free_of_dark_outliers() {
                 "test",
                 Ticks::ZERO,
                 &r,
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(f.failures.is_empty(), "{:?}", f.failures);
@@ -3978,7 +3978,7 @@ fn orthographic_live_text_keeps_bright_bevel_edges_free_of_dark_outliers() {
 
 #[test]
 fn native_studio_export_scale_reduces_only_transport_and_preserves_document_and_output() {
-    use pm_studio3d_engine::{compositor,extract};
+    use gs_studio3d_engine::{compositor,extract};
     struct Source { inner:studio::DocumentSource, scale:f32, seen:Arc<std::sync::Mutex<Vec<(u32,u32)>>> }
     impl studio::SceneSource for Source {
         fn scene(&self,r:&studio::SceneRequest)->Result<studio::SceneInput,String> {
@@ -3995,7 +3995,7 @@ fn native_studio_export_scale_reduces_only_transport_and_preserves_document_and_
         let seen=Arc::new(std::sync::Mutex::new(vec![]));
         let source=Source{inner:studio::DocumentSource::new(doc.clone(),Default::default()),scale,seen:seen.clone()};
         renderer.set_studio_source(Some(Arc::new(compositor::Adapter(Arc::new(source)))),compositor::Settings{revision:doc.revision(),..Default::default()});
-        let frame=renderer.render(&doc,"test",Ticks::ZERO,&request(),&pm_render::MapResolver::default()).unwrap();
+        let frame=renderer.render(&doc,"test",Ticks::ZERO,&request(),&gs_render::MapResolver::default()).unwrap();
         assert!(frame.failures.is_empty(),"{:?}",frame.failures);
         let pixels=renderer.read_rgba(&frame).unwrap();assert_eq!(pixels.len(),64*64*4);
         assert!(pixels.iter().any(|v|*v>0.1));
@@ -4009,19 +4009,19 @@ fn native_studio_export_scale_reduces_only_transport_and_preserves_document_and_
 
 #[test]
 fn native_studio_fog_activation_keeps_foreground_visible_in_fast_and_quality() {
-    let mut store=pm_kernel::DocumentStore::new_untitled(document(false,100.).to_value().unwrap());
-    store.execute(pm_kernel::Scene3dCommand::Apply {
-        comp:Some("test".into()),args:pm_scene3d::to_model(&json!({"operation":"set_world","id":"world","world":{"p":{"sunIntensity":0}}})),
+    let mut store=gs_kernel::DocumentStore::new_untitled(document(false,100.).to_value().unwrap());
+    store.execute(gs_kernel::Scene3dCommand::Apply {
+        comp:Some("test".into()),args:gs_scene3d::to_model(&json!({"operation":"set_world","id":"world","world":{"p":{"sunIntensity":0}}})),
         selection:vec![],time:0.,autokey:false,
-    }.into(),pm_kernel::Origin::Interface).unwrap();
-    store.execute(pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new("world","world.fogDensity",0.004,0.)).into(),pm_kernel::Origin::Interface).unwrap();
+    }.into(),gs_kernel::Origin::Interface).unwrap();
+    store.execute(gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new("world","world.fogDensity",0.004,0.)).into(),gs_kernel::Origin::Interface).unwrap();
     let doc=store.snapshot().document;
     let before=doc.to_value();let mut renderer=Renderer::headless().unwrap();
     let req=studio::SceneRequest{composition:"test".into(),revision:doc.revision(),ticks:0,width:64,height:64};
     for tier in [studio::Preview::Live,studio::Preview::Refine] {
         studio::attach_with_preview(&mut renderer,doc.clone(),&Default::default(),&req,tier).unwrap();
         let mut r=request();r.export=false;r.output_kind=OutputKind::Preview;
-        let frame=renderer.render(&doc,"test",Ticks::ZERO,&r,&pm_render::MapResolver::default()).unwrap();
+        let frame=renderer.render(&doc,"test",Ticks::ZERO,&r,&gs_render::MapResolver::default()).unwrap();
         assert!(frame.failures.is_empty(),"{:?}",frame.failures);
         let pixels=renderer.read_rgba(&frame).unwrap();
         let rgb=(20..44).flat_map(|y|(20..44).map(move|x|(y*64+x)*4)).map(|i|pixels[i]+pixels[i+1]+pixels[i+2]).sum::<f32>()/(24.*24.*3.);
@@ -4046,7 +4046,7 @@ fn studio_asset_maps_load_deduplicate_and_draw_in_windowless_frames() {
         ],
     )
     .unwrap();
-    let mut project: Value = serde_json::from_str(&pm_model::json::to_canonical_string(
+    let mut project: Value = serde_json::from_str(&gs_model::json::to_canonical_string(
         &document(false, 100.).to_value().unwrap(),
     ))
     .unwrap();
@@ -4060,12 +4060,12 @@ fn studio_asset_maps_load_deduplicate_and_draw_in_windowless_frames() {
         json!({"primitive":"plane","parameters":{"width":2,"height":2}});
     object["d"]["data"]["object"]["material"] = json!({"p":{"color":"#FFFFFF","roughness":1,"metalness":0,"emissive":"#FFFFFF","emissiveIntensity":1},"maps":{"color":"image","emissive":"image"},"doubleSided":true});
     project["assets"]["image"] = json!({"id":"image","kind":"image","format":"png","w":2,"h":2});
-    let doc = pm_kernel::DocumentStore::new_untitled(
-        pm_model::json::parse(&project.to_string()).unwrap(),
+    let doc = gs_kernel::DocumentStore::new_untitled(
+        gs_model::json::parse(&project.to_string()).unwrap(),
     )
     .snapshot()
     .document;
-    let mut media = pm_export::render::MediaPaths::default();
+    let mut media = gs_export::render::MediaPaths::default();
     media.insert("image", path);
     let source = studio::DocumentSource::new(doc.clone(), media.clone());
     let input = source
@@ -4098,7 +4098,7 @@ fn studio_asset_maps_load_deduplicate_and_draw_in_windowless_frames() {
             "test",
             Ticks::ZERO,
             &request(),
-            &pm_render::MapResolver::default(),
+            &gs_render::MapResolver::default(),
         )
         .unwrap();
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
@@ -4127,18 +4127,18 @@ fn studio_asset_maps_load_deduplicate_and_draw_in_windowless_frames() {
 
 #[test]
 fn imported_electron_scene_keeps_raster_materials_and_native_scene_keeps_tracing() {
-    use pm_render::plan::{Content, Source};
+    use gs_render::plan::{Content, Source};
     let mut renderer = Renderer::headless().unwrap();
     let native = document(true, 100.);
     studio::attach(&mut renderer, native.clone(), &Default::default());
-    let planned = |renderer: &mut Renderer, doc: &pm_model::Document| {
+    let planned = |renderer: &mut Renderer, doc: &gs_model::Document| {
         let (plan, failures) = renderer
             .plan(
                 doc,
                 "test",
                 Ticks::ZERO,
                 &request(),
-                &pm_render::MapResolver::default(),
+                &gs_render::MapResolver::default(),
             )
             .unwrap();
         assert!(failures.is_empty(), "{failures:?}");
@@ -4150,7 +4150,7 @@ fn imported_electron_scene_keeps_raster_materials_and_native_scene_keeps_tracing
                     ..
                 } => Some(matches!(
                     plan.kind,
-                    pm_render::scene3d::Render3d::Studio { .. }
+                    gs_render::scene3d::Render3d::Studio { .. }
                 )),
                 _ => None,
             })
@@ -4161,8 +4161,8 @@ fn imported_electron_scene_keeps_raster_materials_and_native_scene_keeps_tracing
     value
         .as_object_mut()
         .unwrap()
-        .insert("render3d", pm_model::Value::from("electron"));
-    let legacy = Arc::new(pm_model::Document::new(Some(value), native.revision()));
+        .insert("render3d", gs_model::Value::from("electron"));
+    let legacy = Arc::new(gs_model::Document::new(Some(value), native.revision()));
     studio::attach(&mut renderer, legacy.clone(), &Default::default());
     let flags = planned(&mut renderer, &legacy);
     assert!(!flags.is_empty());
@@ -4176,11 +4176,11 @@ fn imported_electron_scene_keeps_raster_materials_and_native_scene_keeps_tracing
 #[test]
 #[ignore = "explicit saved-project GPU diagnostic; hold the shared build lock"]
 fn native_saved_project_transport_probe() {
-    let path=std::env::var_os("PM_STUDIO_PERF_PROJECT").expect("set PM_STUDIO_PERF_PROJECT");
-    let opened=pm_kernel::project_io::open_project(std::path::Path::new(&path),Default::default()).unwrap();
+    let path=std::env::var_os("GS_STUDIO_PERF_PROJECT").expect("set GS_STUDIO_PERF_PROJECT");
+    let opened=gs_kernel::project_io::open_project(std::path::Path::new(&path),Default::default()).unwrap();
     let media_dir=tempfile::tempdir().unwrap();
     let media_root=media_dir.path().canonicalize().unwrap();
-    let mut media=pm_export::render::MediaPaths::default();
+    let mut media=gs_export::render::MediaPaths::default();
     for (index,entry) in opened.file.media.iter().enumerate() {
         let extension=match entry.media_type.to_string().as_str() {
             "model/obj"|"text/plain"=>"obj","model/gltf+json"=>"gltf","model/gltf-binary"=>"glb","model/fbx"=>"fbx",
@@ -4190,7 +4190,7 @@ fn native_saved_project_transport_probe() {
         media.insert(entry.id.to_string(),path);
     }
     let comp=opened.open_comp.clone().expect("open composition");
-    let doc=pm_kernel::DocumentStore::open(opened).snapshot().document;
+    let doc=gs_kernel::DocumentStore::open(opened).snapshot().document;
     let original=doc.to_value();
     let mut renderer=Renderer::headless().unwrap();
     studio::attach_with_quality(&mut renderer,doc.clone(),&media,&comp,json!("production")).unwrap();
@@ -4199,7 +4199,7 @@ fn native_saved_project_transport_probe() {
     for frame in 0..4 {
         let time=Ticks::new(317_520_000+frame*23_520_000).unwrap();
         eprintln!("NATIVE_FIXTURE_FRAME {frame} ticks={}",time.get());
-        let rendered=renderer.render(&doc,&comp,time,&r,&pm_render::MapResolver::default()).unwrap();
+        let rendered=renderer.render(&doc,&comp,time,&r,&gs_render::MapResolver::default()).unwrap();
         assert!(rendered.failures.is_empty(),"{:?}",rendered.failures);
         assert!(!renderer.read_rgba(&rendered).unwrap().is_empty());
     }

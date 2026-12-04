@@ -1,12 +1,12 @@
-//! GPUI host for accepted pm-surface trees. Publications compile on a worker;
+//! GPUI host for accepted gs-surface trees. Publications compile on a worker;
 //! render reads compiled facts only and never waits on JS, the kernel or disk.
 //! Ordinary controls deliver events to JS; native surfaces own their own input.
 use crate::v4_compile::{Kit, NodeView, Prepared, TokenTable};
 use gpui::{prelude::*, *};
-use pm_builtins::{Builtins, Publication};
-use pm_engine_service::audio::GainPreview;
-use pm_shell::text::{TextEvent, TextField, TextKind};
-use pm_surface::{
+use gs_builtins::{Builtins, Publication};
+use gs_engine_service::audio::GainPreview;
+use gs_shell::text::{TextEvent, TextField, TextKind};
+use gs_surface::{
     Id,
     events::{DragData, DragEffect, EventDetail},
     kit::Component,
@@ -31,7 +31,7 @@ pub struct Natives {
     pub sample_color: Rc<RefCell<Option<crate::colour_picker::SampleSource>>>,
     /// The window's latest publication: what host-listed pop-up rows
     /// (`HostRows`) are read from when a menu opens.
-    pub published: Rc<RefCell<Option<Arc<pm_kernel::Published>>>>,
+    pub published: Rc<RefCell<Option<Arc<gs_kernel::Published>>>>,
 }
 impl Natives {
     fn send_gain_preview(&self, message: GainPreview, cx: &App) {
@@ -56,7 +56,7 @@ pub struct Outline {
     pub column: Cell<f32>,
     handle: ScrollHandle,
     rows: Cell<(usize, usize)>,
-    scene: RefCell<Option<Arc<pm_panel_timeline::render::Scene>>>,
+    scene: RefCell<Option<Arc<gs_panel_timeline::render::Scene>>>,
     layout: RefCell<Option<TimelineOutline>>,
     waiting_for_composition: Cell<bool>,
     native_only: Cell<bool>,
@@ -70,7 +70,7 @@ pub struct Outline {
 pub(crate) struct TimelineOutline {
     document: u64,
     composition: Option<String>,
-    mode: pm_panel_timeline::TimelineMode,
+    mode: gs_panel_timeline::TimelineMode,
     total: usize,
     first: usize,
     rows: Vec<SharedString>,
@@ -87,8 +87,8 @@ impl TimelineOutline {
         let composition = root.get("composition")?.as_str().map(str::to_owned);
         let tree = node("timeline:tracks")?;
         let mode = match tree.props.get("label")?.as_str()? {
-            "Layers" => pm_panel_timeline::TimelineMode::Layers,
-            "Tracks" => pm_panel_timeline::TimelineMode::Tracks,
+            "Layers" => gs_panel_timeline::TimelineMode::Layers,
+            "Tracks" => gs_panel_timeline::TimelineMode::Tracks,
             _ => return None,
         };
         let total =
@@ -115,8 +115,8 @@ impl TimelineOutline {
 
     pub(crate) fn covers(
         &self,
-        model: &pm_panel_timeline::TimelineModel,
-        scene: &pm_panel_timeline::render::Scene,
+        model: &gs_panel_timeline::TimelineModel,
+        scene: &gs_panel_timeline::render::Scene,
         visible: std::ops::Range<usize>,
     ) -> bool {
         self.document == model.index.doc_id
@@ -132,7 +132,7 @@ impl TimelineOutline {
             })
     }
 
-    pub(crate) fn is_for(&self, snapshot: &pm_kernel::Snapshot) -> bool {
+    pub(crate) fn is_for(&self, snapshot: &gs_kernel::Snapshot) -> bool {
         self.document == snapshot.doc_id && self.composition == snapshot.open_comp()
     }
 }
@@ -174,7 +174,7 @@ impl Outline {
     }
     fn press_switch(
         &self,
-        switch: pm_panel_timeline::LayerSwitch,
+        switch: gs_panel_timeline::LayerSwitch,
         layer: &str,
         at: Point<Pixels>,
         cx: &mut App,
@@ -186,7 +186,7 @@ impl Outline {
         false
     }
     fn toggle_disclosure(&self, row: &str, cx: &mut App) -> bool {
-        let Ok(pm_panel_timeline::RowId::Layer(layer)) = pm_panel_timeline::v4::parse_row(row)
+        let Ok(gs_panel_timeline::RowId::Layer(layer)) = gs_panel_timeline::v4::parse_row(row)
         else {
             return false;
         };
@@ -214,7 +214,7 @@ impl Outline {
             surface.update(cx, |s, cx| s.release_layer_row(cx));
         }
     }
-    pub fn set_scene(&self, scene: Option<Arc<pm_panel_timeline::render::Scene>>) {
+    pub fn set_scene(&self, scene: Option<Arc<gs_panel_timeline::render::Scene>>) {
         self.waiting_for_composition.set(false);
         *self.scene.borrow_mut() = scene;
     }
@@ -227,8 +227,8 @@ impl Outline {
     }
     pub(crate) fn covers(
         &self,
-        model: &pm_panel_timeline::TimelineModel,
-        scene: &pm_panel_timeline::render::Scene,
+        model: &gs_panel_timeline::TimelineModel,
+        scene: &gs_panel_timeline::render::Scene,
         visible: std::ops::Range<usize>,
     ) -> bool {
         if !self.has_view() {
@@ -413,7 +413,7 @@ struct ScrubDrag {
     semantic: Option<SharedString>,
     start: Point<Pixels>,
     number: crate::v4_compile::NumberFacts,
-    motion: pm_surface::kit::NumericMotion,
+    motion: gs_surface::kit::NumericMotion,
     pub(super) infinite: crate::infinite_drag::InfiniteDrag,
     binding: Option<SharedString>,
     active: bool,
@@ -426,7 +426,7 @@ struct GainScrub {
     gesture: u64,
     binding: SharedString,
     value: f64,
-    request: pm_kernel::Request,
+    request: gs_kernel::Request,
 }
 /// An undo step's name from a control's label: the label without the
 /// accessibility suffix a colour control carries.
@@ -538,9 +538,9 @@ pub struct SurfaceView {
     option_sets: BTreeMap<Id, Value>,
     focus: BTreeMap<Id, FocusHandle>,
     keyboard_focused_user_message: Option<Id>,
-    /// Hover washes (pm-design springs), stepped once per render.
-    motion: pm_shell::motion::Motion<Id>,
-    /// Floating surfaces marked `pmKit.presence` (the Light panel): how far
+    /// Hover washes (gs-design springs), stepped once per render.
+    motion: gs_shell::motion::Motion<Id>,
+    /// Floating surfaces marked `gsKit.presence` (the Light panel): how far
     /// in they are this frame, 0–1. Set before the motion frame steps.
     presence: HashMap<Id, f32>,
     subscriptions: BTreeMap<Id, Vec<Subscription>>,
@@ -567,7 +567,7 @@ pub struct SurfaceView {
     gain_scrub: Option<GainScrub>,
     /// A horizontal wheel scrub: its node, its scrub, whether it writes a
     /// binding, and the number it started from (a cancel shows it again).
-    wheel_scrub: Option<(Id, pm_surface::kit::HorizontalScrub, bool, f64)>,
+    wheel_scrub: Option<(Id, gs_surface::kit::HorizontalScrub, bool, f64)>,
     wheel_tick: u64,
     wheel_lifted: bool,
     scrub_ops: VecDeque<ScrubOp>,
@@ -668,7 +668,7 @@ fn content_height(scroll: &ScrollHandle) -> f32 {
 /// bottom edge, into `ground` (the colour under it), a row tall: a region
 /// that draws no scroller still shows there is more. Drawn over the content
 /// in the viewport's own place, whatever the scroll.
-fn scroll_edges(scroll: ScrollHandle, ground: u32, t: &pm_design::Tokens) -> AnyElement {
+fn scroll_edges(scroll: ScrollHandle, ground: u32, t: &gs_design::Tokens) -> AnyElement {
     let depth = px(t.metrics.form_row);
     canvas(
         |_, _, _| {},
@@ -682,8 +682,8 @@ fn scroll_edges(scroll: ScrollHandle, ground: u32, t: &pm_design::Tokens) -> Any
                 let (from, to) = if top { (1., 0.) } else { (0., 1.) };
                 gpui::linear_gradient(
                     180.,
-                    gpui::linear_color_stop(pm_shell::kit::ink(ground, from), 0.),
-                    gpui::linear_color_stop(pm_shell::kit::ink(ground, to), 1.),
+                    gpui::linear_color_stop(gs_shell::kit::ink(ground, from), 0.),
+                    gpui::linear_color_stop(gs_shell::kit::ink(ground, to), 1.),
                 )
             };
             if offset > px(1.) {
@@ -720,7 +720,7 @@ impl SurfaceView {
     pub fn new(
         runtime: Arc<Builtins>,
         publication: Publication,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
         natives: Natives,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -905,7 +905,7 @@ impl SurfaceView {
             {
                 let changed = ready.changed;
                 let deadline =
-                    changed + std::time::Duration::from_secs_f32(pm_design::dots::RESOLVE_SECONDS);
+                    changed + std::time::Duration::from_secs_f32(gs_design::dots::RESOLVE_SECONDS);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor()
                         .timer(deadline.saturating_duration_since(std::time::Instant::now()))
@@ -951,7 +951,7 @@ impl SurfaceView {
                 } else {
                     None
                 };
-                pm_shell::native_control::BuildSnapshot {
+                gs_shell::native_control::BuildSnapshot {
                     revision,
                     ready,
                     filter,
@@ -989,7 +989,7 @@ impl SurfaceView {
                 } else {
                     None
                 };
-                pm_shell::native_control::BuildSnapshot {
+                gs_shell::native_control::BuildSnapshot {
                     revision,
                     ready,
                     filter,
@@ -1053,7 +1053,7 @@ impl SurfaceView {
     pub(super) fn library_window(&self) -> AnyWindowHandle {
         self.window
     }
-    pub fn tokens(&self) -> &pm_design::Tokens {
+    pub fn tokens(&self) -> &gs_design::Tokens {
         &self.table.tokens
     }
     /// How many publications this view has shown; it grows when the panel's
@@ -1094,7 +1094,7 @@ impl SurfaceView {
             .clone();
         self.compile(publication, table, cx);
     }
-    pub fn retheme(&mut self, tokens: pm_design::Tokens, cx: &mut Context<Self>) {
+    pub fn retheme(&mut self, tokens: gs_design::Tokens, cx: &mut Context<Self>) {
         let table = Arc::new(TokenTable::new(tokens));
         // The newest tree handed over, wherever it is: its compile is
         // superseded by this one (only the newest ticket installs), and a
@@ -1228,7 +1228,7 @@ impl SurfaceView {
         }
         let quote_owner = self.quote_selection.borrow().owner;
         if let Some(owner) = quote_owner {
-            let source = |surface: &pm_surface::Surface| {
+            let source = |surface: &gs_surface::Surface| {
                 surface
                     .node(owner)
                     .and_then(|n| n.props.get("metadata"))
@@ -1351,7 +1351,7 @@ impl SurfaceView {
         self.subscriptions.retain(|id, _| live(id));
         self.fields.retain(|id, _| {
             if !live(id) {
-                pm_mcp::coedit::touch_field(
+                gs_mcp::coedit::touch_field(
                     self.runtime.project_id(),
                     &format!("{}/{}", self.publication.panel, id),
                     false,
@@ -1573,7 +1573,7 @@ impl SurfaceView {
     /// read from the latest publication when its menu opens, on the main
     /// thread, with no call to the panel's script. Built-in and extension
     /// panels get the same.
-    fn host_rows(&mut self, id: Id, node: &pm_surface::Node, cx: &mut Context<Self>) {
+    fn host_rows(&mut self, id: Id, node: &gs_surface::Node, cx: &mut Context<Self>) {
         let Some(control) = self.controls.get(&id) else {
             return;
         };
@@ -1669,7 +1669,7 @@ impl SurfaceView {
         &mut self,
         kind: crate::v4_control::Kind,
         view: &NodeView,
-        node: &pm_surface::Node,
+        node: &gs_surface::Node,
         lease: Option<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1689,7 +1689,7 @@ impl SurfaceView {
         let display = node
             .props
             .get("metadata")
-            .and_then(|m| m.get("pmKit"))
+            .and_then(|m| m.get("gsKit"))
             .and_then(|m| m.get("display"))
             .and_then(Value::as_str)
             .map(str::to_owned);
@@ -1753,7 +1753,7 @@ impl SurfaceView {
         let button_role = node
             .props
             .get("metadata")
-            .and_then(|m| m.get("pmKit"))
+            .and_then(|m| m.get("gsKit"))
             .and_then(|m| m.get("buttonRole"))
             .and_then(Value::as_str);
         let primary = button_role == Some("default")
@@ -1890,7 +1890,7 @@ impl SurfaceView {
     fn mount_field(
         &mut self,
         view: &NodeView,
-        node: &pm_surface::Node,
+        node: &gs_surface::Node,
         lease: Option<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1990,7 +1990,7 @@ impl SurfaceView {
             field.set_bare(kind == TextKind::Composer || view.bare);
             field.set_inline_name(node.props.get("metadata").and_then(|m| m.get("inlineRename")) == Some(&Value::Bool(true)));
             if view.code {
-                field.set_code(pm_design::MONO_FONT);
+                field.set_code(gs_design::MONO_FONT);
             }
             field.set_ink(Self::ink(view));
             field.set_placeholder(&placeholder);
@@ -2066,7 +2066,7 @@ impl SurfaceView {
                     match event {
                         TextEvent::Changed(value) => {
                             if lease.is_some() {
-                                pm_mcp::coedit::touch_field(
+                                gs_mcp::coedit::touch_field(
                                     this.runtime.project_id(),
                                     &format!("{}/{}", this.publication.panel, id),
                                     true,
@@ -2090,7 +2090,7 @@ impl SurfaceView {
                             }
                         }
                         TextEvent::Committed(value) => {
-                            pm_mcp::coedit::touch_field(
+                            gs_mcp::coedit::touch_field(
                                 this.runtime.project_id(),
                                 &format!("{}/{}", this.publication.panel, id),
                                 false,
@@ -2146,7 +2146,7 @@ impl SurfaceView {
                             }
                         }
                         TextEvent::Cancelled => {
-                            pm_mcp::coedit::touch_field(
+                            gs_mcp::coedit::touch_field(
                                 this.runtime.project_id(),
                                 &format!("{}/{}", this.publication.panel, id),
                                 false,
@@ -2196,7 +2196,7 @@ impl SurfaceView {
         if let Some(focus) = self.focus.get(&id) {
             let subscription = cx.on_focus(focus, window, move |v, _, cx| {
                 if v.prepared.node(id).is_some_and(|n| n.binding.is_some()) {
-                    pm_mcp::coedit::touch_field(
+                    gs_mcp::coedit::touch_field(
                         v.runtime.project_id(),
                         &format!("{}/{}", v.publication.panel, id),
                         true,
@@ -2208,7 +2208,7 @@ impl SurfaceView {
             });
             self.subscriptions.entry(id).or_default().push(subscription);
             let subscription = cx.on_blur(focus, window, move |v, _, _| {
-                pm_mcp::coedit::touch_field(
+                gs_mcp::coedit::touch_field(
                     v.runtime.project_id(),
                     &format!("{}/{}", v.publication.panel, id),
                     false,
@@ -2714,8 +2714,8 @@ impl SurfaceView {
             return;
         };
         // What the person types from now on is for this field, even before it
-        // has the keyboard (pm_shell::typing).
-        pm_shell::typing::expect();
+        // has the keyboard (gs_shell::typing).
+        gs_shell::typing::expect();
         if let Some(field) = self.fields.get(&id).cloned() {
             field.update(cx, |f, cx| f.begin_editing(cx));
         } else if let Some(control) = self.controls.get(&id) {
@@ -2739,7 +2739,7 @@ impl SurfaceView {
                 .get(id)
                 .is_some_and(|f| f.read(cx).has_keyboard());
         if ready {
-            pm_shell::typing::field_ready();
+            gs_shell::typing::field_ready();
         }
     }
     /// The text field `semantic` lets go of the keyboard (the editor has it).
@@ -2820,14 +2820,14 @@ impl SurfaceView {
         }
         if let Some((_, picker, _)) = &self.colour {
             if let Some(bounds) = self.colour_bounds.get() {
-                pm_shell::native_control::occlude_native_overlay(bounds, window);
+                gs_shell::native_control::occlude_native_overlay(bounds, window);
             }
             picker.read(cx).keep_native_slots(window, cx);
         }
     }
     fn run(
         &mut self,
-        ticket: pm_runtime_v8::Result<pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>>,
+        ticket: gs_runtime_v8::Result<gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>>,
         cx: &mut Context<Self>,
     ) {
         self.watch_ticket(ticket, true, cx).detach();
@@ -2835,7 +2835,7 @@ impl SurfaceView {
 
     fn watch_ticket(
         &mut self,
-        ticket: pm_runtime_v8::Result<pm_runtime_v8::Ticket<pm_runtime_v8::Evaluation>>,
+        ticket: gs_runtime_v8::Result<gs_runtime_v8::Ticket<gs_runtime_v8::Evaluation>>,
         repaint_on_error: bool,
         cx: &mut Context<Self>,
     ) -> Task<()> {
@@ -2845,7 +2845,7 @@ impl SurfaceView {
                 Err(error) => Err(error),
             };
             if let Err(error) = result
-                && error != pm_runtime_v8::Error::Superseded
+                && error != gs_runtime_v8::Error::Superseded
             {
                 let _ = this.update(cx, |v, cx| {
                     v.error = Some(error.to_string());
@@ -3046,7 +3046,7 @@ impl SurfaceView {
     }
 
     /// Enabled menu buttons in this surface, in the same coordinates as its anchors.
-    pub fn other_menu_triggers(&self, anchor: Id) -> Vec<pm_shell::layout::Rect> {
+    pub fn other_menu_triggers(&self, anchor: Id) -> Vec<gs_shell::layout::Rect> {
         let anchors = self.anchors.borrow();
         self.publication
             .surface
@@ -3058,7 +3058,7 @@ impl SurfaceView {
                     && self.prepared.node(node.id).is_some_and(|n| !n.disabled)
             })
             .filter_map(|node| anchors.get(&node.id))
-            .map(|bounds| pm_shell::layout::Rect {
+            .map(|bounds| gs_shell::layout::Rect {
                 x: f32::from(bounds.origin.x),
                 y: f32::from(bounds.origin.y),
                 w: f32::from(bounds.size.width),
@@ -3208,7 +3208,7 @@ impl SurfaceView {
             let _ = this.update(cx, |v, cx| {
                 v.pending_samples.remove(&id);
                 if let Err(error) = result
-                    && error != pm_runtime_v8::Error::Superseded
+                    && error != gs_runtime_v8::Error::Superseded
                 {
                     v.error = Some(error.to_string());
                     cx.notify();
@@ -3438,7 +3438,7 @@ impl SurfaceView {
         else {
             return false;
         };
-        if let pm_kernel::Call::Transact { label, .. } = &mut request.call {
+        if let gs_kernel::Call::Transact { label, .. } = &mut request.call {
             *label = Some(name.unwrap_or("Change Property").into());
         }
         self.gain_scrub = Some(GainScrub {
@@ -3457,8 +3457,8 @@ impl SurfaceView {
         if value == scrub.value {
             return true;
         }
-        let pm_kernel::Call::Transact {
-            body: pm_kernel::WriteBody::Commands(commands),
+        let gs_kernel::Call::Transact {
+            body: gs_kernel::WriteBody::Commands(commands),
             ..
         } = &mut scrub.request.call
         else {
@@ -3473,13 +3473,13 @@ impl SurfaceView {
             .map(|controller| controller.read(cx).time());
         for command in &mut *commands {
             match command {
-                pm_kernel::Command::Property(pm_kernel::PropertyCommand::Set(set)) => {
-                    set.value = pm_model::Value::Number(value);
+                gs_kernel::Command::Property(gs_kernel::PropertyCommand::Set(set)) => {
+                    set.value = gs_model::Value::Number(value);
                     if let Some(time) = time {
                         set.time = time;
                     }
                 }
-                pm_kernel::Command::Content(pm_kernel::ContentCommand::Set {
+                gs_kernel::Command::Content(gs_kernel::ContentCommand::Set {
                     patch,
                     time: at,
                     ..
@@ -3489,7 +3489,7 @@ impl SurfaceView {
                     } else {
                         "audioGain"
                     };
-                    patch.insert(key, pm_model::Value::Number(value));
+                    patch.insert(key, gs_model::Value::Number(value));
                     if let Some(time) = time {
                         *at = time;
                     }
@@ -3541,7 +3541,7 @@ impl SurfaceView {
             let result = match pending {
                 Some(pending) => match pending.await {
                     Some(Ok(ack)) => match ack.reply {
-                        pm_kernel::Reply::Throw(error) => Err(error.to_string()),
+                        gs_kernel::Reply::Throw(error) => Err(error.to_string()),
                         _ => Ok(ack.revision),
                     },
                     Some(Err(error)) => Err(error.to_string()),
@@ -3580,7 +3580,7 @@ impl SurfaceView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use pm_surface::kit::{HORIZONTAL_SCRUB_REST, HorizontalScrub};
+        use gs_surface::kit::{HORIZONTAL_SCRUB_REST, HorizontalScrub};
         if !window.is_window_active() {
             return;
         }
@@ -3724,7 +3724,7 @@ impl SurfaceView {
             semantic: node.semantic.clone(),
             start: event.position,
             number,
-            motion: pm_surface::kit::NumericMotion::new(
+            motion: gs_surface::kit::NumericMotion::new(
                 f64::from(event.position.x),
                 number.value,
             ),
@@ -3987,10 +3987,10 @@ impl SurfaceView {
                                 .ok_or("Kernel closed")?
                                 .map_err(|e| e.to_string())?;
                             let started = match ack.reply {
-                                pm_kernel::Reply::Gesture(id) => Some(id),
+                                gs_kernel::Reply::Gesture(id) => Some(id),
                                 _ => None,
                             };
-                            Ok::<(Option<pm_kernel::Ack>, Option<u64>), String>((Some(ack), started))
+                            Ok::<(Option<gs_kernel::Ack>, Option<u64>), String>((Some(ack), started))
                         }
                         (ScrubOp::Value(handle, value), Some(gesture)) => {
                             let pending = runtime
@@ -4012,8 +4012,8 @@ impl SurfaceView {
                                 .ok_or("Kernel closed")?
                                 .map_err(|e| e.to_string())?;
                             let new_gesture = match begin_ack.reply {
-                                pm_kernel::Reply::Gesture(id) => id,
-                                pm_kernel::Reply::Throw(error) => {
+                                gs_kernel::Reply::Gesture(id) => id,
+                                gs_kernel::Reply::Throw(error) => {
                                     return Err(error.to_string());
                                 }
                                 _ => return Err("Scrub gesture was refused".to_owned()),
@@ -4045,7 +4045,7 @@ impl SurfaceView {
                 let finished = finishing
                     && result.as_ref().is_ok_and(|(ack, _)| {
                         ack.as_ref()
-                            .is_none_or(|a| !matches!(a.reply, pm_kernel::Reply::Throw(_)))
+                            .is_none_or(|a| !matches!(a.reply, gs_kernel::Reply::Throw(_)))
                     });
                 if finishing {
                     v.scrub_gesture = None;
@@ -4066,8 +4066,8 @@ impl SurfaceView {
                         }
                         if let Some(ack) = ack {
                             match ack.reply {
-                                pm_kernel::Reply::Gesture(id) => v.scrub_gesture = Some(id),
-                                pm_kernel::Reply::Throw(error) => {
+                                gs_kernel::Reply::Gesture(id) => v.scrub_gesture = Some(id),
+                                gs_kernel::Reply::Throw(error) => {
                                     v.error = Some(error.to_string());
                                 }
                                 _ => {}
@@ -4644,12 +4644,12 @@ impl SurfaceView {
         }
         self.element_close(id, element, children, window, cx)
     }
-    /// A split pill's row (`pm_shell::pill`): the hover wash that stands on
+    /// A split pill's row (`gs_shell::pill`): the hover wash that stands on
     /// its lit part, fading in and out on the hover springs and gliding on
     /// the layout spring when the pointer crosses to the other part. Drawn
     /// behind the parts, from where they were laid out this frame.
     fn pill(&self, node: &NodeView) -> AnyElement {
-        use pm_design::motion::Preset;
+        use gs_design::motion::Preset;
         let t = self.table.tokens.clone();
         let lit = self.pill_lit(node);
         let spring = t.spring(if lit.is_some() {
@@ -4659,17 +4659,17 @@ impl SurfaceView {
         });
         let target = if lit.is_some() { 1. } else { 0. };
         let amount =
-            pm_shell::motion::animate(&self.motion.values, node.id, target, spring).clamp(0., 1.);
+            gs_shell::motion::animate(&self.motion.values, node.id, target, spring).clamp(0., 1.);
         // The lit part's text and glyphs brighten to the primary ink and fade
         // back, each part on its own hover spring.
         let mut ink = self.pill_ink.borrow_mut();
         for &part in &node.children {
-            if self.prepared.node(part).and_then(|p| p.pill) != Some(pm_shell::pill::Role::Part) {
+            if self.prepared.node(part).and_then(|p| p.pill) != Some(gs_shell::pill::Role::Part) {
                 continue;
             }
             let on = lit == Some(part);
             let spring = t.spring(if on { Preset::HoverIn } else { Preset::HoverOut });
-            let lit_amount = pm_shell::motion::animate(
+            let lit_amount = gs_shell::motion::animate(
                 &self.motion.values,
                 part | LIT_KEY,
                 if on { 1. } else { 0. },
@@ -4710,7 +4710,7 @@ impl SurfaceView {
                 window.paint_quad(
                     PaintQuad::new(Bounds::new(bounds.origin + place.origin, place.size))
                         .corner_radii(px(t.metrics.inner_radius))
-                        .background(pm_shell::kit::ink(
+                        .background(gs_shell::kit::ink(
                             t.colors.text,
                             t.translucency.hover * amount,
                         )),
@@ -4724,7 +4724,7 @@ impl SurfaceView {
     /// The part a split pill's row stands its pill on this frame: the one
     /// whose menu is open, else the one under the pointer.
     fn pill_lit(&self, group: &NodeView) -> Option<Id> {
-        use pm_shell::pill;
+        use gs_shell::pill;
         let parts: Vec<pill::Part<Id>> = group
             .children
             .iter()
@@ -4745,11 +4745,11 @@ impl SurfaceView {
         pill::lit(&parts, self.motion.hovers.current())
     }
     /// A pill's reveal (the model's chevron): it opens when its own part is
-    /// lit and holds while the pill shows (`pm_shell::pill::revealed`),
+    /// lit and holds while the pill shows (`gs_shell::pill::revealed`),
     /// springing its width and leading margin open and fading in.
     fn reveal(&self, element: Stateful<Div>, node: &NodeView) -> Stateful<Div> {
-        use pm_design::motion::Preset;
-        use pm_shell::pill::Role;
+        use gs_design::motion::Preset;
+        use gs_shell::pill::Role;
         let (mut at, mut holder, mut group) = (node.parent, None, None);
         while let Some(parent) = at.and_then(|p| self.prepared.node(p)) {
             match parent.pill {
@@ -4769,14 +4769,14 @@ impl SurfaceView {
             .borrow()
             .get(&node.id)
             .is_some_and(|v| v.target[0] == 1.);
-        let shown = pm_shell::pill::revealed(lit, holder, was);
+        let shown = gs_shell::pill::revealed(lit, holder, was);
         let t = &self.table.tokens;
         let spring = t.spring(if shown {
             Preset::HoverIn
         } else {
             Preset::HoverOut
         });
-        let amount = pm_shell::motion::animate(
+        let amount = gs_shell::motion::animate(
             &self.motion.values,
             node.id,
             if shown { 1. } else { 0. },
@@ -4788,7 +4788,7 @@ impl SurfaceView {
             }
             _ => 0.,
         };
-        let (width, margin) = pm_shell::pill::reveal(
+        let (width, margin) = gs_shell::pill::reveal(
             points(node.style.size.width),
             points(node.style.margin.left),
             amount,
@@ -4875,7 +4875,7 @@ impl SurfaceView {
         let t = &self.table.tokens;
         let props = &self.publication.surface.node(node.id)?.props;
         if node.component == Some(Component::Switch) {
-            let kit = pm_shell::kit::Kit::new(t, &self.motion, |v| &mut v.motion, window, cx);
+            let kit = gs_shell::kit::Kit::new(t, &self.motion, |v| &mut v.motion, window, cx);
             let on = props.get("value").and_then(Value::as_bool) == Some(true);
             return Some(
                 kit.switch(format!("v4-switch-{}", node.id), on)
@@ -4901,10 +4901,10 @@ impl SurfaceView {
                 .items_center()
                 .gap(px(t.metrics.gap))
                 .w_full()
-                .child(pm_shell::symbol::symbol(
+                .child(gs_shell::symbol::symbol(
                     "magnifyingglass",
                     t.metrics.symbol_inline,
-                    pm_shell::symbol::Weight::Regular,
+                    gs_shell::symbol::Weight::Regular,
                     t.colors.secondary,
                     window,
                 ))
@@ -5030,7 +5030,7 @@ impl SurfaceView {
         if let Some(color) = node.style.text.color
             && let Some(lit) = self.pill_ink.borrow().get(&id).copied().filter(|a| *a > 0.)
         {
-            let ink = pm_design::color::mix(ink_of(color), self.table.tokens.colors.text, lit);
+            let ink = gs_design::color::mix(ink_of(color), self.table.tokens.colors.text, lit);
             element = element.text_color(rgb(ink));
         }
         if node.hover_group
@@ -5045,7 +5045,7 @@ impl SurfaceView {
             let label: SharedString = self.shown_text(id, 2).into();
             let t = &self.table.tokens;
             let mut text = window.text_style();
-            text.font_family = pm_design::TEXT_FONT.into();
+            text.font_family = gs_design::TEXT_FONT.into();
             text.refine(&node.style.text);
             let font_size = text.font_size.to_pixels(window.rem_size());
             let leading = font_size * t.typography.reading_leading;
@@ -5415,15 +5415,15 @@ impl SurfaceView {
             let mut values = self.motion.values.borrow_mut();
             let value = values
                 .entry(id)
-                .or_insert_with(|| pm_design::motion::Animated::unit(if active { 1. } else { 0. }));
+                .or_insert_with(|| gs_design::motion::Animated::unit(if active { 1. } else { 0. }));
             let target = if shown { 1. } else { 0. };
             if value.target[0] != target {
                 value.to(
                     target,
                     self.table.tokens.spring(if shown {
-                        pm_design::motion::Preset::HoverIn
+                        gs_design::motion::Preset::HoverIn
                     } else {
-                        pm_design::motion::Preset::HoverOut
+                        gs_design::motion::Preset::HoverOut
                     }),
                 );
             }
@@ -5434,7 +5434,7 @@ impl SurfaceView {
             element = element.opacity(amount);
         }
         // A floating surface springs in when it appears and out while its
-        // panel keeps it for the exit (`pmKit.closing`): opacity, and a
+        // panel keeps it for the exit (`gsKit.closing`): opacity, and a
         // short rise from `motion.start_scale` worth of its height.
         if let Some(amount) = self.presence.get(&id).copied()
             && amount < 1.
@@ -5609,7 +5609,7 @@ impl SurfaceView {
         }
         element = self.interactive(element, node, cx);
         element = self.decorate(element, node, window, cx);
-        if node.pill == Some(pm_shell::pill::Role::Reveal) {
+        if node.pill == Some(gs_shell::pill::Role::Reveal) {
             element = self.reveal(element, node);
         }
         if let Some(drawing) = self.grade_canvas(id, &node.kit, node.disabled) {
@@ -5646,10 +5646,10 @@ impl SurfaceView {
             };
         }
         let mut children: Vec<AnyElement> = offscreen_control.into_iter().collect();
-        if node.pill == Some(pm_shell::pill::Role::Group) {
+        if node.pill == Some(gs_shell::pill::Role::Group) {
             children.push(self.pill(node));
         }
-        // `data-pm-variant="plate"`: the grading material under a group (the
+        // `data-gs-variant="plate"`: the grading material under a group (the
         // Colour panel's sections stand on what its wheels are made of).
         if crate::v4_compile::variant_of(&self.publication.surface, id) == Some("plate") {
             let tokens = self.table.tokens.clone();
@@ -5657,7 +5657,7 @@ impl SurfaceView {
                 canvas(
                     |_, _, _| (),
                     move |bounds, _, window, _| {
-                        pm_shell::grade::paint_plate(bounds, &tokens, window)
+                        gs_shell::grade::paint_plate(bounds, &tokens, window)
                     },
                 )
                 .absolute()
@@ -5682,7 +5682,7 @@ impl SurfaceView {
         // A cell can keep its id when list switches to grid. Its old hover
         // animation must not paint a wash behind a ring-only grid card.
         // A split pill's part washes through the pill its row draws.
-        let own_wash = !ring_only && node.pill != Some(pm_shell::pill::Role::Part);
+        let own_wash = !ring_only && node.pill != Some(gs_shell::pill::Role::Part);
         let wash = if own_wash {
             self.motion.hovers.amount(id)
         } else {
@@ -5854,7 +5854,7 @@ impl SurfaceView {
     /// and shrinks from its top edge on the layout spring, so nothing inside
     /// is moved by the animation but the actions riding the bottom edge.
     fn sheet_body(&self, element: AnyElement, id: Id) -> AnyElement {
-        use pm_design::motion::{Animated, POINT_PRECISION, Preset, Spring};
+        use gs_design::motion::{Animated, POINT_PRECISION, Preset, Spring};
         let t = &self.table.tokens;
         let spring = t.spring(Preset::Layout);
         // A capped scroll region and the rows that stand over it.
@@ -5908,7 +5908,7 @@ impl SurfaceView {
                         if (height - viewport).abs() > 0.5 {
                             // The most the sheet grows to: its body's cap.
                             let fixed = viewport - f32::from(bounds.size.height);
-                            pm_shell::resize_from_top(window, height, fixed + tallest, cx);
+                            gs_shell::resize_from_top(window, height, fixed + tallest, cx);
                         }
                     },
                     |_, _, _, _| {},
@@ -6009,7 +6009,7 @@ impl SurfaceView {
                         if height > 1.
                             && (window.viewport_size().height - bounds.size.height).abs() > px(0.5)
                         {
-                            pm_shell::resize_from_top(window, height, height, cx);
+                            gs_shell::resize_from_top(window, height, height, cx);
                         }
                     },
                     |_, _, _, _| {},
@@ -6023,7 +6023,7 @@ impl SurfaceView {
             let peers = self.other_menu_triggers(anchor.unwrap_or(id)).into_iter()
                 .map(|r| Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h))))
                 .collect();
-            wrapper = pm_shell::kit::dismiss_menu_on_press(
+            wrapper = gs_shell::kit::dismiss_menu_on_press(
                 wrapper,
                 anchor.and_then(|id| self.anchor_bounds(id)),
                 peers,
@@ -6136,9 +6136,9 @@ impl SurfaceView {
                 }
                 // A click that opens a field (a layer's rename, the typed
                 // time): ⌘A, digits and Return typed from now on are the
-                // field's, even before it has the keyboard (pm_shell::typing).
+                // field's, even before it has the keyboard (gs_shell::typing).
                 if opens_field.is_some_and(|clicks| event.click_count() >= clicks) {
-                    pm_shell::typing::expect();
+                    gs_shell::typing::expect();
                 }
                 // A node that only takes double-clicks (a layer's name) leaves
                 // a single click to what it sits in (its row selects).
@@ -6523,7 +6523,7 @@ impl SurfaceView {
             .surface
             .nodes()
             .get(&id)
-            .is_some_and(|n| n.props.get("data-pm-slot").is_some());
+            .is_some_and(|n| n.props.get("data-gs-slot").is_some());
         if (node.parent == Some(0) || slot_root) && self.prepared.has_keydown {
             element =
                 element.on_key_down(cx.listener(move |v, event: &KeyDownEvent, window, cx| {
@@ -6663,7 +6663,7 @@ impl SurfaceView {
             .find(|(_, h)| h.is_focused(window))
             .map(|(id, _)| *id)
             .unwrap_or(root);
-        if pm_surface::interaction::Interaction::default()
+        if gs_surface::interaction::Interaction::default()
             .plan(&self.publication.surface, id, None, "keydown", Some(key))
             .is_ok_and(|p| p.prevent_default)
         {
@@ -6705,7 +6705,7 @@ impl SurfaceView {
             let text: SharedString = self.shown_text(node.id, 3).into();
             let mut style = window.text_style();
             // The surface's root font is applied after its children are built.
-            style.font_family = pm_design::TEXT_FONT.into();
+            style.font_family = gs_design::TEXT_FONT.into();
             style.font_size = px(t.typography.body).into();
             style.refine(&node.style.text);
             let size = style.font_size.to_pixels(window.rem_size());
@@ -6748,14 +6748,14 @@ impl SurfaceView {
         }
         match &node.kit {
             Kit::Check(on) => {
-                element = element.child(pm_shell::symbol::symbol(
+                element = element.child(gs_shell::symbol::symbol(
                     if *on {
                         "checkmark.square.fill"
                     } else {
                         "square"
                     },
                     t.metrics.symbol_panel,
-                    pm_shell::symbol::Weight::Regular,
+                    gs_shell::symbol::Weight::Regular,
                     t.colors.secondary,
                     window,
                 ));
@@ -6769,7 +6769,7 @@ impl SurfaceView {
                     .size(side)
                     .rounded(px((t.metrics.inner_radius - t.space.xs).max(t.space.hair)))
                     .shadow(vec![BoxShadow {
-                        color: pm_shell::kit::ink(*keyline, 1.).into(),
+                        color: gs_shell::kit::ink(*keyline, 1.).into(),
                         offset: point(px(0.), px(0.)),
                         blur_radius: px(0.),
                         spread_radius: px(t.metrics.border),
@@ -6783,7 +6783,7 @@ impl SurfaceView {
             Kit::Progress(None) => {
                 let tokens = t.clone();
                 element = element.child(if t.accessibility.reduce_motion {
-                    pm_shell::welcome_view::spinner(0., &tokens).into_any_element()
+                    gs_shell::welcome_view::spinner(0., &tokens).into_any_element()
                 } else {
                     div()
                         .flex_none()
@@ -6791,7 +6791,7 @@ impl SurfaceView {
                             "progress",
                             Animation::new(std::time::Duration::from_secs(1)).repeat(),
                             move |this, turn| {
-                                this.child(pm_shell::welcome_view::spinner(turn as f64, &tokens))
+                                this.child(gs_shell::welcome_view::spinner(turn as f64, &tokens))
                             },
                         )
                         .animate_when_visible()
@@ -6857,10 +6857,10 @@ impl SurfaceView {
             }
             Kit::Banner { symbol } => {
                 if let Some((name, size, color)) = symbol {
-                    element = element.child(pm_shell::symbol::symbol(
+                    element = element.child(gs_shell::symbol::symbol(
                         name,
                         *size,
-                        pm_shell::symbol::Weight::Regular,
+                        gs_shell::symbol::Weight::Regular,
                         *color,
                         window,
                     ));
@@ -6884,14 +6884,14 @@ impl SurfaceView {
                         .when(open && !always_show, |d| {
                             d.opacity(0.).group_hover_style(group, |s| s.opacity(1.))
                         })
-                        .child(pm_shell::symbol::symbol(
+                        .child(gs_shell::symbol::symbol(
                             if open {
                                 "chevron.down"
                             } else {
                                 "chevron.right"
                             },
                             t.metrics.symbol_inline,
-                            pm_shell::symbol::Weight::Regular,
+                            gs_shell::symbol::Weight::Regular,
                             t.colors.muted,
                             window,
                         )),
@@ -6905,8 +6905,8 @@ impl SurfaceView {
             let amount = {
                 let mut values = self.motion.values.borrow_mut();
                 let value = values.entry(node.id | REVEAL_KEY).or_insert_with(|| {
-                    let mut value = pm_design::motion::Animated::unit(0.);
-                    value.to(1., t.spring(pm_design::motion::Preset::Enter));
+                    let mut value = gs_design::motion::Animated::unit(0.);
+                    value.to(1., t.spring(gs_design::motion::Preset::Enter));
                     value
                 });
                 if value.moving() {
@@ -6938,15 +6938,15 @@ impl SurfaceView {
                 let own = node.style.text.color.map_or(t.colors.secondary, ink_of);
                 // Inside a split pill's lit part it brightens with the text.
                 let lit = self.pill_ink.borrow().get(&node.id).copied().unwrap_or(0.);
-                pm_design::color::mix(own, t.colors.text, lit)
+                gs_design::color::mix(own, t.colors.text, lit)
             };
             // A chevron whose menu is open turns to point up, on a spring
             // a second press interrupts.
             let degrees = node.turn.or(node.disclose).map_or(0., |up| {
                 // Its own key: the same chevron may also be a pill's reveal.
                 let key = node.id | TURN_KEY;
-                let spring = t.spring(pm_design::motion::Preset::Layout);
-                let amount = pm_shell::motion::animate(
+                let spring = t.spring(gs_design::motion::Preset::Layout);
+                let amount = gs_shell::motion::animate(
                     &self.motion.values,
                     key,
                     if up { 1. } else { 0. },
@@ -6962,15 +6962,15 @@ impl SurfaceView {
                     window.request_animation_frame();
                 }
                 if node.disclose.is_some() {
-                    pm_shell::pill::turn_degrees(amount / 2.)
+                    gs_shell::pill::turn_degrees(amount / 2.)
                 } else {
-                    pm_shell::pill::turn_degrees(amount)
+                    gs_shell::pill::turn_degrees(amount)
                 }
             });
-            let glyph = pm_shell::symbol::symbol_turned(
+            let glyph = gs_shell::symbol::symbol_turned(
                 symbol,
                 node.symbol_size,
-                pm_shell::symbol::Weight::Regular,
+                gs_shell::symbol::Weight::Regular,
                 ink,
                 degrees,
                 window,
@@ -7005,10 +7005,10 @@ impl SurfaceView {
                 element = element
                     .gap(px(t.metrics.gap))
                     .child(div().flex_1().min_w(px(0.)).truncate().child(text.clone()))
-                    .child(pm_shell::symbol::symbol(
+                    .child(gs_shell::symbol::symbol(
                         "chevron.up.chevron.down",
                         t.metrics.symbol_inline,
-                        pm_shell::symbol::Weight::Regular,
+                        gs_shell::symbol::Weight::Regular,
                         if node.disabled { t.colors.muted } else { t.colors.secondary },
                         window,
                     ));
@@ -7181,7 +7181,7 @@ impl SurfaceView {
     fn range_change(
         &mut self,
         id: Id,
-        geometry: pm_builtins::virtualization::Window,
+        geometry: gs_builtins::virtualization::Window,
         cx: &mut Context<Self>,
     ) {
         let Some(scroll) = self.scrolls.get(&id) else {
@@ -7266,7 +7266,7 @@ impl Render for SurfaceView {
             .filter(|(_, hitbox)| hitbox.is_hovered(window))
             .map(|(id, _)| id)
             .collect();
-        if self.focus_requested.is_some() && pm_shell::typing::expecting() {
+        if self.focus_requested.is_some() && gs_shell::typing::expecting() {
             self.typing_ready(cx);
         }
         // A drag let go over nothing that took it ends here.
@@ -7289,7 +7289,7 @@ impl Render for SurfaceView {
             let Some(kit) = surface
                 .node(*id)
                 .and_then(|n| n.props.get("metadata"))
-                .and_then(|m| m.get("pmKit"))
+                .and_then(|m| m.get("gsKit"))
             else {
                 continue;
             };
@@ -7389,7 +7389,7 @@ impl Render for SurfaceView {
             .flex_col()
             .text_color(rgb(t.colors.text))
             .text_size(px(t.typography.body))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(self.element(0, window, cx, self.prepared.header))
             .child(Self::tracking(cx, self.origin.clone()))
             .children(self.colour.as_ref().map(|(id, picker, _)| {
@@ -7428,7 +7428,7 @@ impl Render for SurfaceView {
 }
 pub(crate) struct Tooltip {
     title: SharedString,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     /// The node it describes: its title is read again at each draw, so a
     /// press that changes it (a disclosure's Expand to Collapse, applied when
     /// the panel republishes) never leaves the old words up while hovered.
@@ -7440,7 +7440,7 @@ impl Tooltip {
         view: WeakEntity<SurfaceView>,
         id: Id,
         title: SharedString,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
     ) -> Self {
         Self {
             title,
@@ -7514,7 +7514,7 @@ pub(crate) fn status_announcements(
 /// them, code on a quiet fill, links in the accent's text ink.
 fn rich_text(
     rich: &crate::v4_compile::Rich,
-    t: &pm_design::Tokens,
+    t: &gs_design::Tokens,
     selected: Option<std::ops::Range<usize>>,
 ) -> StyledText {
     use crate::v4_compile::Rich;
@@ -7564,7 +7564,7 @@ fn rich_text(
 /// A segmented control's segments as the native control takes them (a label,
 /// and a symbol where the segment is a glyph), the selected one's index (-1
 /// for none) and the segments' nodes, in order.
-fn segments(surface: &pm_surface::Surface, node: &pm_surface::Node) -> (Vec<Value>, i64, Vec<Id>) {
+fn segments(surface: &gs_surface::Surface, node: &gs_surface::Node) -> (Vec<Value>, i64, Vec<Id>) {
     let (mut options, mut selected, mut ids) = (vec![], -1, vec![]);
     for child in node.children.iter().filter_map(|id| surface.node(*id)) {
         if Component::of(child) != Some(Component::Segment) {
@@ -7585,7 +7585,7 @@ fn segments(surface: &pm_surface::Surface, node: &pm_surface::Node) -> (Vec<Valu
 }
 /// A pop-up's rows, with the checkmarks its kit metadata carries (the
 /// frozen option shape has only `v`, `label` and `disabled`).
-fn native_options(node: &pm_surface::Node) -> Vec<Value> {
+fn native_options(node: &gs_surface::Node) -> Vec<Value> {
     let mut options = node
         .props
         .get("options")
@@ -7595,7 +7595,7 @@ fn native_options(node: &pm_surface::Node) -> Vec<Value> {
     let menu = node
         .props
         .get("metadata")
-        .and_then(|m| m.get("pmKit"))
+        .and_then(|m| m.get("gsKit"))
         .and_then(|m| m.get("menu"))
         .and_then(Value::as_array);
     if let Some(menu) = menu {
@@ -7617,7 +7617,7 @@ fn native_options(node: &pm_surface::Node) -> Vec<Value> {
     options
 }
 /// A native control's rows: a pop-up's options, or a slider's one range.
-fn control_options(kind: crate::v4_control::Kind, node: &pm_surface::Node) -> Vec<Value> {
+fn control_options(kind: crate::v4_control::Kind, node: &gs_surface::Node) -> Vec<Value> {
     if !matches!(kind, crate::v4_control::Kind::Slider) {
         return native_options(node);
     }
@@ -7625,14 +7625,14 @@ fn control_options(kind: crate::v4_control::Kind, node: &pm_surface::Node) -> Ve
     let log = node
         .props
         .get("metadata")
-        .and_then(|m| m.get("pmKit"))
+        .and_then(|m| m.get("gsKit"))
         .and_then(|m| m.get("log"))
         == Some(&Value::Bool(true));
     vec![
         json!({"min":n("min").unwrap_or(0.),"max":n("max").unwrap_or(1.),"step":n("step").unwrap_or(0.),"log":log}),
     ]
 }
-fn control_kind(panel: &str, node: &pm_surface::Node) -> Option<crate::v4_control::Kind> {
+fn control_kind(panel: &str, node: &gs_surface::Node) -> Option<crate::v4_control::Kind> {
     use crate::v4_control::Kind;
     match Component::of(node) {
         Some(Component::PopUpButton)
@@ -7822,7 +7822,7 @@ impl SurfaceView {
         if tabbed || title.is_some() || matches!(panel.as_str(), "viewer" | "timeline") {
             return None;
         }
-        pm_builtins::builtin_panel(panel).map(|panel| panel.title.as_str())
+        gs_builtins::builtin_panel(panel).map(|panel| panel.title.as_str())
     }
 }
 impl Render for HeaderView {
@@ -7848,7 +7848,7 @@ impl Render for HeaderView {
                         .child(
                             div()
                                 .flex_none()
-                                .font_family(pm_design::TEXT_FONT)
+                                .font_family(gs_design::TEXT_FONT)
                                 .text_size(px(t.typography.title))
                                 .font_weight(FontWeight(t.typography.semibold_weight))
                                 .text_color(rgb(t.colors.text))
@@ -7875,7 +7875,7 @@ impl Render for HeaderView {
     }
 }
 
-fn options_len(node: &pm_surface::Node) -> usize {
+fn options_len(node: &gs_surface::Node) -> usize {
     node.props
         .get("options")
         .and_then(Value::as_array)
@@ -7883,10 +7883,10 @@ fn options_len(node: &pm_surface::Node) -> usize {
 }
 
 /// A pop-up's `HostRows` (kit `rows`), from its metadata.
-fn host_rows_source(node: &pm_surface::Node) -> Option<Value> {
+fn host_rows_source(node: &gs_surface::Node) -> Option<Value> {
     node.props
         .get("metadata")
-        .and_then(|m| m.get("pmKit"))
+        .and_then(|m| m.get("gsKit"))
         .and_then(|k| k.get("rows"))
         .filter(|r| r.is_object())
         .cloned()
@@ -7900,7 +7900,7 @@ mod tests {
     #[gpui::test]
     fn queue_busy_range_is_marked_sent_only_after_ack(cx: &mut gpui::TestAppContext) {
         use crate::v4_view_tests::{rig, settle, window};
-        use pm_surface::events::EventDetail;
+        use gs_surface::events::EventDetail;
         use std::time::{Duration, Instant};
 
         let rig = rig("timeline", 2);
@@ -7908,8 +7908,8 @@ mod tests {
         let panel = "synthetic-range";
         let graph = json!({
             "sources": {
-                "powermove:bundle": "export * from './index.tsx';",
-                "index.tsx": "import { jsx } from 'powermove/jsx-runtime';
+                "gostudio:bundle": "export * from './index.tsx';",
+                "index.tsx": "import { jsx } from 'gostudio/jsx-runtime';
                     export function activate({commands}) {
                         commands.register({id:'hold', title:'Hold'}, () =>
                             new Promise(resolve => setTimeout(resolve, 1000)));
@@ -7920,12 +7920,12 @@ mod tests {
                     }"
             },
             "edges": {
-                "powermove:bundle": {"./index.tsx":"index.tsx"},
-                "index.tsx": {"powermove/jsx-runtime":"runtime:powermove/jsx-runtime"}
+                "gostudio:bundle": {"./index.tsx":"index.tsx"},
+                "index.tsx": {"gostudio/jsx-runtime":"runtime:gostudio/jsx-runtime"}
             }
         });
         let mut mount = rig.runtime.mount_extension(panel, &graph, None).unwrap();
-        pm_runtime_v8::wait_until(&mut mount, Instant::now() + Duration::from_secs(20))
+        gs_runtime_v8::wait_until(&mut mount, Instant::now() + Duration::from_secs(20))
             .unwrap()
             .unwrap();
         let first = rig
@@ -7943,7 +7943,7 @@ mod tests {
             .id;
         let (view, mut test_window) = window(cx, &rig, first, Default::default());
         let _hold = rig.runtime.run_command(panel, "hold", &[]).unwrap();
-        for _ in 0..=pm_runtime_v8::Limits::default().queue_capacity {
+        for _ in 0..=gs_runtime_v8::Limits::default().queue_capacity {
             rig.runtime.run_command(panel, "fill", &[]).unwrap();
         }
         assert!(
@@ -8017,7 +8017,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         use crate::v4_view_tests::{PROJECT, project_json, publication, rig_project, settle, window};
-        use pm_surface::kit::Component;
+        use gs_surface::kit::Component;
         use serde_json::Value;
         use std::time::Duration;
         let project=project_json(1).replace("\"w\":100,\"h\":100", "\"w\":100,\"h\":100,\"color\":{\"v\":\"#FF0000\",\"kf\":[{\"t\":0,\"v\":\"#FF0000\"},{\"t\":2,\"v\":\"#0000FF\"}]}");
@@ -8025,9 +8025,9 @@ mod tests {
         rig.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::SelectionCall::Layers {
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::SelectionCall::Layers {
                         ids: vec!["l0".into()],
                         add: false,
                     },
@@ -8088,9 +8088,9 @@ mod tests {
         let published = rig.kernel.published(PROJECT).unwrap();
         assert_eq!(published.history.entries, before + 1);
         let root = published.snapshot.root().unwrap();
-        let location = pm_kernel::model::find_layer(root, "l0").unwrap();
-        let layer = pm_kernel::model::layer_at(root, &location).unwrap().to_value();
-        let json: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&layer)).unwrap();
+        let location = gs_kernel::model::find_layer(root, "l0").unwrap();
+        let layer = gs_kernel::model::layer_at(root, &location).unwrap().to_value();
+        let json: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&layer)).unwrap();
         let keys = json["d"]["color"]["kf"]
             .as_array()
             .expect("animated color");
@@ -8102,9 +8102,9 @@ mod tests {
         rig.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
-                    pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
+                    gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
                 ),
             )
             .wait()
@@ -8129,7 +8129,7 @@ fn button_held() -> bool {
     if cfg!(test) {
         true
     } else {
-        pm_shell::left_button_held()
+        gs_shell::left_button_held()
     }
 }
 
@@ -8204,7 +8204,7 @@ impl SurfaceView {
 impl Drop for SurfaceView {
     fn drop(&mut self) {
         for id in self.fields.keys() {
-            pm_mcp::coedit::touch_field(
+            gs_mcp::coedit::touch_field(
                 self.runtime.project_id(),
                 &format!("{}/{}", self.publication.panel, id),
                 false,

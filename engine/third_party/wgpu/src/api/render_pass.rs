@@ -74,8 +74,8 @@ impl RenderPass<'_> {
     where
         Option<&'a BindGroup>: From<BG>,
     {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::BindGroupBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::BindGroupBinds);
         let bg: Option<&'a BindGroup> = bind_group.into();
         let bg = bg.map(|bg| &bg.inner);
 
@@ -86,8 +86,8 @@ impl RenderPass<'_> {
     ///
     /// Subsequent draw calls will exhibit the behavior defined by `pipeline`.
     pub fn set_pipeline(&mut self, pipeline: &RenderPipeline) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::PipelineBinds);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::PipelineBinds);
         self.inner.set_pipeline(&pipeline.inner);
     }
 
@@ -221,8 +221,8 @@ impl RenderPass<'_> {
     /// This drawing command uses the current render state, as set by preceding `set_*()` methods.
     /// It is not affected by changes to the state that are performed after it is called.
     pub fn draw(&mut self, vertices: Range<u32>, instances: Range<u32>) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.draw(vertices, instances);
     }
 
@@ -252,8 +252,8 @@ impl RenderPass<'_> {
     /// This drawing command uses the current render state, as set by preceding `set_*()` methods.
     /// It is not affected by changes to the state that are performed after it is called.
     pub fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.draw_indexed(indices, base_vertex, instances);
     }
 
@@ -285,8 +285,8 @@ impl RenderPass<'_> {
     ///
     /// [No Color Output mode]: https://www.w3.org/TR/webgpu/#no-color-output
     pub fn draw_mesh_tasks(&mut self, group_count_x: u32, group_count_y: u32, group_count_z: u32) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_mesh_tasks(group_count_x, group_count_y, group_count_z);
     }
@@ -298,8 +298,8 @@ impl RenderPass<'_> {
     ///
     /// Calling this requires the device support [`DownlevelFlags::INDIRECT_EXECUTION`].
     pub fn draw_indirect(&mut self, indirect_buffer: &Buffer, indirect_offset: BufferAddress) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_indirect(&indirect_buffer.inner, indirect_offset);
     }
@@ -316,8 +316,8 @@ impl RenderPass<'_> {
         indirect_buffer: &Buffer,
         indirect_offset: BufferAddress,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_indexed_indirect(&indirect_buffer.inner, indirect_offset);
     }
@@ -337,8 +337,8 @@ impl RenderPass<'_> {
         indirect_buffer: &Buffer,
         indirect_offset: BufferAddress,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .draw_mesh_tasks_indirect(&indirect_buffer.inner, indirect_offset);
     }
@@ -377,8 +377,8 @@ impl RenderPass<'_> {
         indirect_offset: BufferAddress,
         count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .multi_draw_indirect(&indirect_buffer.inner, indirect_offset, count);
     }
@@ -402,8 +402,8 @@ impl RenderPass<'_> {
         indirect_offset: BufferAddress,
         count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .multi_draw_indexed_indirect(&indirect_buffer.inner, indirect_offset, count);
     }
@@ -421,8 +421,8 @@ impl RenderPass<'_> {
         indirect_offset: BufferAddress,
         count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner
             .multi_draw_mesh_tasks_indirect(&indirect_buffer.inner, indirect_offset, count);
     }
@@ -466,8 +466,8 @@ impl RenderPass<'_> {
         count_offset: BufferAddress,
         max_count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.multi_draw_indirect_count(
             &indirect_buffer.inner,
             indirect_offset,
@@ -509,8 +509,8 @@ impl RenderPass<'_> {
         count_offset: BufferAddress,
         max_count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.multi_draw_indexed_indirect_count(
             &indirect_buffer.inner,
             indirect_offset,
@@ -539,8 +539,8 @@ impl RenderPass<'_> {
         count_offset: BufferAddress,
         max_count: u32,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::DrawCalls);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::DrawCalls);
         self.inner.multi_draw_mesh_tasks_indirect_count(
             &indirect_buffer.inner,
             indirect_offset,

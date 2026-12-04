@@ -2,7 +2,7 @@
 //! Symbol of the same meaning, the app draws it instead, in the same place,
 //! size and tint. Pierre's set (Apache-2.0) covers the general chrome, its
 //! filled variant wherever it has one; glyphs it has no counterpart for are
-//! drawn on the same grid in the same grammar (`icons/powermove`). SF Symbols
+//! drawn on the same grid in the same grammar (`icons/gostudio`). SF Symbols
 //! stay where AppKit itself draws the glyph inside a control (pop-up chevrons,
 //! switches, menu marks, the window buttons) and for names not mapped here.
 use resvg::{tiny_skia, usvg};
@@ -21,7 +21,7 @@ pub struct Glyph {
     pub size: f32,
     pub color: Option<u32>,
     /// True when the SVG carries its own full-colour artwork (e.g. the
-    /// Powermove app icon) rather than a single-ink template mask.
+    /// goStudio app icon) rather than a single-ink template mask.
     pub full_color: bool,
 }
 
@@ -32,7 +32,7 @@ macro_rules! pierre {
 }
 macro_rules! drawn {
     ($name:literal) => {
-        include_str!(concat!("../icons/powermove/", $name, ".svg"))
+        include_str!(concat!("../icons/gostudio/", $name, ".svg"))
     };
 }
 
@@ -115,9 +115,9 @@ pub fn glyph(name: &str) -> Option<Glyph> {
             full_color: false,
         }),
         "provider.compatible" => g(pierre!("Sparkle")),
-        // Powermove Aerolite: the app's own icon, drawn in full colour.
-        "provider.powermove" => Some(Glyph {
-            svg: drawn!("powermove"),
+        // goStudio Agent Lite: the app's own icon, drawn in full colour.
+        "provider.gostudio" => Some(Glyph {
+            svg: drawn!("gostudio"),
             turns: 0,
             mirror: false,
             size: 1.,
@@ -397,7 +397,7 @@ mod tests {
         "provider.claude",
         "provider.anthropic",
         "provider.compatible",
-        "provider.powermove",
+        "provider.gostudio",
         "minus",
         "xmark",
         "ellipsis",

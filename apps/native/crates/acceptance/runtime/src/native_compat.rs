@@ -1,6 +1,6 @@
 //! Real compat V8 → native kernel/recorder path. No synthetic host implementation.
-use pm_compat_runner::{CompatRunner, initial};
-use pm_runtime_v8::{Error, Result};
+use gs_compat_runner::{CompatRunner, initial};
+use gs_runtime_v8::{Error, Result};
 use serde_json::json;
 pub const IDS: &[&str] = &[
     "A690",
@@ -29,14 +29,14 @@ pub fn check(id: &str) -> Result<()> {
             }
         }
         "W040.compat-kernel-history" => {
-            assert_eq!(runner.json("(()=>{const before=PM.proj.name;const value=__compat.realm.history.do('Synthetic',()=>{PM.proj.name='Edited';return {exact:1.23456789012345}});const edited=PM.proj.name;const undo=PM.hist.undo();const restored=PM.proj.name===before;const redo=PM.hist.redo();return [value,edited,undo,restored,redo,PM.proj.name]})()")?,json!([{"exact":1.23456789012345},"Edited",true,true,true,"Edited"]));
-            assert_eq!(runner.json("(()=>{let count=0;__compat.realm.history.external('Owned closure',()=>count--,()=>count++);return [PM.hist.undo(),count,PM.hist.redo(),count]})()")?,json!([true,-1,true,0]));
-            assert_eq!(runner.json("(()=>{const e={exact:'throw'};let same=false;try{__compat.realm.history.do('Refused',()=>{PM.proj.name='Must rollback';throw e})}catch(x){same=x===e}return [same,PM.proj.name]})()")?,json!([true,"Edited"]));
-            assert_eq!(runner.json("(()=>{const h=__compat.realm.history;h.begin('Kept writes');PM.proj.name='Kept after cancel';__compat.realm.flush();h.cancel();return [PM.proj.name,PM.hist.busy()]})()")?,json!(["Kept after cancel",false]));
+            assert_eq!(runner.json("(()=>{const before=GS.proj.name;const value=__compat.realm.history.do('Synthetic',()=>{GS.proj.name='Edited';return {exact:1.23456789012345}});const edited=GS.proj.name;const undo=GS.hist.undo();const restored=GS.proj.name===before;const redo=GS.hist.redo();return [value,edited,undo,restored,redo,GS.proj.name]})()")?,json!([{"exact":1.23456789012345},"Edited",true,true,true,"Edited"]));
+            assert_eq!(runner.json("(()=>{let count=0;__compat.realm.history.external('Owned closure',()=>count--,()=>count++);return [GS.hist.undo(),count,GS.hist.redo(),count]})()")?,json!([true,-1,true,0]));
+            assert_eq!(runner.json("(()=>{const e={exact:'throw'};let same=false;try{__compat.realm.history.do('Refused',()=>{GS.proj.name='Must rollback';throw e})}catch(x){same=x===e}return [same,GS.proj.name]})()")?,json!([true,"Edited"]));
+            assert_eq!(runner.json("(()=>{const h=__compat.realm.history;h.begin('Kept writes');GS.proj.name='Kept after cancel';__compat.realm.flush();h.cancel();return [GS.proj.name,GS.hist.busy()]})()")?,json!(["Kept after cancel",false]));
         }
         "W040.compat-kernel-edits" => {
-            assert_eq!(runner.json("(()=>{const edit=__compat.realm.edit;const added=edit.apply({type:'add_layer',id:'native-layer',layerType:'solid'});edit.begin('Live');const dispatched=edit.dispatch({type:'set_layer',target:'native-layer',patch:{name:'During drag'}});const live=PM.proj.layers[0].name;const cancelled=edit.cancel();const restored=PM.proj.layers[0].name!=='During drag';edit.begin('Committed');edit.dispatch({type:'set_layer',target:'native-layer',patch:{name:'Committed'}});const committed=edit.commit();const undo=PM.hist.undo();const undone=PM.proj.layers[0].name!=='Committed';const redo=PM.hist.redo();return [added.ok,dispatched.ok,live,cancelled,restored,committed.ok,undo,undone,redo,PM.proj.layers[0].name]})()")?,json!([true,true,"During drag",true,true,true,true,true,true,"Committed"]));
-            assert_eq!(runner.json("(()=>{const before=JSON.stringify(PM.proj);const result=__compat.realm.edit.apply([{type:'set_layer',target:'native-layer',patch:{name:'Must not apply'}},{type:'set_layer',target:'missing',patch:{name:'Invalid'}}]);return [result.ok,JSON.stringify(PM.proj)===before]})()")?,json!([false,true]));
+            assert_eq!(runner.json("(()=>{const edit=__compat.realm.edit;const added=edit.apply({type:'add_layer',id:'native-layer',layerType:'solid'});edit.begin('Live');const dispatched=edit.dispatch({type:'set_layer',target:'native-layer',patch:{name:'During drag'}});const live=GS.proj.layers[0].name;const cancelled=edit.cancel();const restored=GS.proj.layers[0].name!=='During drag';edit.begin('Committed');edit.dispatch({type:'set_layer',target:'native-layer',patch:{name:'Committed'}});const committed=edit.commit();const undo=GS.hist.undo();const undone=GS.proj.layers[0].name!=='Committed';const redo=GS.hist.redo();return [added.ok,dispatched.ok,live,cancelled,restored,committed.ok,undo,undone,redo,GS.proj.layers[0].name]})()")?,json!([true,true,"During drag",true,true,true,true,true,true,"Committed"]));
+            assert_eq!(runner.json("(()=>{const before=JSON.stringify(GS.proj);const result=__compat.realm.edit.apply([{type:'set_layer',target:'native-layer',patch:{name:'Must not apply'}},{type:'set_layer',target:'missing',patch:{name:'Invalid'}}]);return [result.ok,JSON.stringify(GS.proj)===before]})()")?,json!([false,true]));
         }
         "W040.compat-native-pixels" => {
             assert_eq!(runner.json("(()=>{const a=__compat.realm.createCanvas(2,2),b=__compat.realm.createCanvas(2,2);const c=a.getContext('2d');c.fillStyle='#ff0000';c.fillRect(0,0,2,2);const target=b.getContext('2d');target.drawImage(a,0,0);a.width=4;a.dispose();const pixels=target.getImageData(0,0,2,2).data;b.dispose();return pixels})()")?,json!([255,0,0,255,255,0,0,255,255,0,0,255,255,0,0,255]));

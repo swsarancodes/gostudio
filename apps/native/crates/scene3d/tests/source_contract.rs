@@ -1,6 +1,6 @@
 use serde_json::Value;
 fn canonical(v: &Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(&pm_scene3d::to_model(
+    serde_json::from_str(&gs_model::json::to_canonical_string(&gs_scene3d::to_model(
         v,
     )))
     .unwrap()
@@ -9,7 +9,7 @@ fn canonical(v: &Value) -> Value {
 fn schema_matches_independent_owner_source_cases() {
     let fixture: Value = serde_json::from_str(include_str!("reference/cases.json")).unwrap();
     for (case, c) in fixture["cases"].as_array().unwrap().iter().enumerate() {
-        let actual = pm_scene3d::schema::parse_scene(c["input"].clone());
+        let actual = gs_scene3d::schema::parse_scene(c["input"].clone());
         // Native timeline edits can place keys before a layer's start.
         if case == 20 {
             assert_eq!(
@@ -50,9 +50,9 @@ fn studio_light_tree_document_budget_is_4096() {
     let lights: Vec<_> = (0..4096)
         .map(|i| serde_json::json!({"id":format!("light{i}")}))
         .collect();
-    assert!(pm_scene3d::schema::parse_scene(serde_json::json!({"lights":lights})).is_ok());
+    assert!(gs_scene3d::schema::parse_scene(serde_json::json!({"lights":lights})).is_ok());
     let lights: Vec<_> = (0..4097)
         .map(|i| serde_json::json!({"id":format!("light{i}")}))
         .collect();
-    assert!(pm_scene3d::schema::parse_scene(serde_json::json!({"lights":lights})).is_err());
+    assert!(gs_scene3d::schema::parse_scene(serde_json::json!({"lights":lights})).is_err());
 }

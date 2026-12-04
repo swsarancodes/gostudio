@@ -1,7 +1,7 @@
 import type { Evaluation } from "../../eval/harness";
-import { createContext } from "powermove-v4";
-import { useContext } from "powermove-v4/hooks";
-import { Row, TextField } from "powermove-v4/ui";
+import { createContext } from "gostudio-v4";
+import { useContext } from "gostudio-v4/hooks";
+import { Row, TextField } from "gostudio-v4/ui";
 
 export async function evaluate(e: Evaluation) {
   const Context = createContext("none");

@@ -7,7 +7,7 @@ const source='b81b94c66';
 const file='apps/desktop/src/main/agent-tools/spec.ts';
 const raw=execFileSync('git',['show',`${source}:${file}`],{encoding:'utf8'});
 const code=stripTypeScriptTypes(raw.replace(/^import .*;\n/gm,'').replace(/^export /gm,''),{mode:'strip'});
-const tools=vm.runInNewContext(`${code}\n;POWERMOVE_AGENT_TOOLS`,{COMMAND_JSON_LIMIT:2000000,EXTENSION_ID:/^[a-z][a-z0-9.-]+$/,ORCHESTRATION_TOOL_NAMES:[],ORCHESTRATION_TOOLS:[]});
+const tools=vm.runInNewContext(`${code}\n;GOSTUDIO_AGENT_TOOLS`,{COMMAND_JSON_LIMIT:2000000,EXTENSION_ID:/^[a-z][a-z0-9.-]+$/,ORCHESTRATION_TOOL_NAMES:[],ORCHESTRATION_TOOLS:[]});
 const result={source,tools:tools.filter(t=>['get_3d_scene','edit_3d'].includes(t.name))};
 const target=new URL('../fixtures/scene3d-source-catalog.json',import.meta.url);
 if(process.argv.includes('--write'))fs.writeFileSync(target,JSON.stringify(result,null,2)+'\n');

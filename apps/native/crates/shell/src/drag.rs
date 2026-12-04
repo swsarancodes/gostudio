@@ -2,7 +2,7 @@
 //! need a window (threshold, steady target choice, edge auto-scroll, tab
 //! slides for layout commands). Drag changes take effect in their input frame.
 use crate::layout::{DropPreview, DropTarget};
-use pm_design::{
+use gs_design::{
     Tokens,
     motion::{Animated, Clock, POINT_PRECISION, Spring},
 };
@@ -250,8 +250,8 @@ mod tests {
     fn tabs_slide_along_their_strip_and_reduce_motion_places_them() {
         for reduced in [false, true] {
             let t = Tokens::new(
-                pm_design::Scheme::Dark,
-                pm_design::Accessibility {
+                gs_design::Scheme::Dark,
+                gs_design::Accessibility {
                     reduce_motion: reduced,
                     ..Default::default()
                 },
@@ -301,7 +301,7 @@ mod tests {
     }
     #[test]
     fn the_move_spring_never_overshoots() {
-        let t = Tokens::new(pm_design::Scheme::Dark, Default::default());
+        let t = Tokens::new(gs_design::Scheme::Dark, Default::default());
         let mut a = Animated::new([100.], Spring::SNAP, POINT_PRECISION);
         a.animate_to([0.], move_spring(&t));
         // A 100 pt move: never past its place, and at rest within MOVE.

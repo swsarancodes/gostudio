@@ -35,7 +35,7 @@ export function replay(
   commits: Commit[],
   projection: Projection | null = null,
 ) {
-  const binary = process.env.PM_PROJECT_INSPECT_WIRE ?? binaries().inspect;
+  const binary = process.env.GS_PROJECT_INSPECT_WIRE ?? binaries().inspect;
   if (!binary)
     throw new Error("Build project-inspect-wire; see project README");
   const result = Bun.spawnSync([binary], {
@@ -115,7 +115,7 @@ export async function model(
   project: unknown,
   runtime: Record<string, Availability> = {},
 ) {
-  const binary = process.env.PM_PROJECT_MODEL_HOST ?? binaries().model;
+  const binary = process.env.GS_PROJECT_MODEL_HOST ?? binaries().model;
   if (!binary) throw new Error("Build project-model-host; see project README");
   const child = Bun.spawn([binary], {
     stdin: "pipe",

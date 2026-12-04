@@ -1,6 +1,6 @@
 //! The synchronous query context.
 //!
-//! [`QueryContext`] owns a [`pm_wasm::Engine`] used as a plain Rust library
+//! [`QueryContext`] owns a [`gs_wasm::Engine`] used as a plain Rust library
 //! (docs/gpui/engine-boundary.md, sections 2.3 and 5.2). The
 //! [`DocumentStore`](crate::DocumentStore) feeds it every committed
 //! transaction **before** it notifies subscribers, so a UI handler that runs
@@ -10,7 +10,7 @@
 //! The context never mutates the document by itself; it is a read mirror whose
 //! tree is shared (copy-on-write) with the authoritative document.
 //!
-//! # What exists in `pm-wasm` and is wrapped here
+//! # What exists in `gs-wasm` and is wrapped here
 //!
 //! | Method | Engine query | Notes |
 //! |---|---|---|
@@ -38,15 +38,15 @@
 
 use std::collections::{HashMap, HashSet};
 
-use pm_eval::{
+use gs_eval::{
     bounds::NoHost,
     node,
     space3d::{Mat4, multiply, translation},
 };
-use pm_model::consistency::ConsistencyHash;
-use pm_model::json::{self, to_canonical_string};
-use pm_model::{Document, Map, Node, Op, Value};
-use pm_wasm::Engine;
+use gs_model::consistency::ConsistencyHash;
+use gs_model::json::{self, to_canonical_string};
+use gs_model::{Document, Map, Node, Op, Value};
+use gs_wasm::Engine;
 
 use crate::model::{self, LayerInfo, LayerLoc};
 
@@ -94,7 +94,7 @@ impl std::fmt::Display for QueryError {
 
 impl std::error::Error for QueryError {}
 
-/// Layer bounds (pm-eval `Bounds`) in the layer's **own plane**, before its
+/// Layer bounds (gs-eval `Bounds`) in the layer's **own plane**, before its
 /// transform: map corners with [`QueryContext::world_matrix`] to get
 /// composition pixels (the old viewer did the same with `GL.bounds`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -132,7 +132,7 @@ pub struct PickHit {
 /// Evaluates one viewport frame against a single composition and layer index.
 /// The scope shares transform and expression work between all of its items.
 pub struct ViewportQueries<'a, 'd> {
-    scope: pm_eval::Scope<'a, 'd>,
+    scope: gs_eval::Scope<'a, 'd>,
     document: &'d Document,
     time: f64,
     indices: HashMap<&'d str, usize>,
@@ -151,11 +151,11 @@ impl<'a, 'd> ViewportQueries<'a, 'd> {
             .root()
             .and_then(model::render_comp_id)
             .unwrap_or_default();
-        let comp = pm_eval::Comp::resolve(document, &comp_id)
+        let comp = gs_eval::Comp::resolve(document, &comp_id)
             .map_err(|_| QueryError::CompNotFound(comp_id))?;
-        let mut ev = pm_eval::Evaluator::new()
-            .with_expressions(std::sync::Arc::new(pm_wasm::expr::PmExpressions));
-        let mut scope = pm_eval::Scope::open(&mut ev, &comp);
+        let mut ev = gs_eval::Evaluator::new()
+            .with_expressions(std::sync::Arc::new(gs_wasm::expr::GsExpressions));
+        let mut scope = gs_eval::Scope::open(&mut ev, &comp);
         scope.memoize_transforms();
         let mut indices = HashMap::with_capacity(comp.layers().len());
         for (index, layer) in comp.layers().iter().enumerate() {
@@ -182,7 +182,7 @@ impl<'a, 'd> ViewportQueries<'a, 'd> {
     pub fn active_plane(&mut self, layer: &'d Node) -> bool {
         // Spans give a cheap rejection before walking the group graph. Keep
         // paired cuts and the composition endpoint in the evaluator.
-        !pm_eval::evaluator::outside_layer_span(layer, self.time)
+        !gs_eval::evaluator::outside_layer_span(layer, self.time)
             && self.scope.is_3d_layer(layer).unwrap_or(false)
             && self.scope.active(layer, self.time).unwrap_or(false)
     }
@@ -225,7 +225,7 @@ impl<'a, 'd> ViewportQueries<'a, 'd> {
 
     pub fn channels(&mut self, layer: &'d Node, keys: [&str; 3], default: f64) -> [f64; 3] {
         keys.map(|key| match self.scope.channel(layer, key, self.time) {
-            Ok(pm_eval::JsValue::Number(value)) => value,
+            Ok(gs_eval::JsValue::Number(value)) => value,
             _ => default,
         })
     }
@@ -235,7 +235,7 @@ impl<'a, 'd> ViewportQueries<'a, 'd> {
     pub fn bounds(&mut self, index: usize, layer: &'d Node) -> Option<Bounds> {
         let kind = layer.get("type").and_then(model::str_of);
         if matches!(kind, Some("text" | "captions" | "extension" | "group"))
-            || pm_scene3d::layer_role(layer).is_some()
+            || gs_scene3d::layer_role(layer).is_some()
         {
             let queries = self
                 .host_queries
@@ -310,7 +310,7 @@ impl QueryContext {
     /// (a resync, never a silent divergence).
     pub(crate) fn apply(&mut self, ops: &[Op], base: u64, revision: u64, current: &Document) {
         let ok = self.engine.revision() == base
-            && pm_model::binary::encode(ops)
+            && gs_model::binary::encode(ops)
                 .ok()
                 .is_some_and(|body| self.engine.apply(&body, base, revision).is_ok());
         if ok {
@@ -353,7 +353,7 @@ impl QueryContext {
     pub fn add_fonts(
         &mut self,
         answers: &[u8],
-        faces: impl IntoIterator<Item = (String, u32, pm_text::font::FontBytes)>,
+        faces: impl IntoIterator<Item = (String, u32, gs_text::font::FontBytes)>,
     ) -> Result<(), String> {
         self.engine.add_font_answers(answers)?;
         // The registry serves whole font files: each face is read at its own
@@ -425,7 +425,7 @@ impl QueryContext {
 
     // ── raw ────────────────────────────────────────────────────────────────
 
-    /// One raw `pm-wasm` query (`{"op": ..., "comp": ..., "t": ...}`).
+    /// One raw `gs-wasm` query (`{"op": ..., "comp": ..., "t": ...}`).
     /// Returns the `ok` value with special numbers (`NaN`, `±Infinity`, `-0`)
     /// revived, or the typed reason there was no answer.
     pub fn query(&mut self, request: &Value) -> Result<Value, QueryError> {
@@ -525,7 +525,7 @@ impl QueryContext {
     // ── values ─────────────────────────────────────────────────────────────
 
     /// One channel of the layer's `p` table at composition time `t` seconds
-    /// (`PM.ev`). `comp_id` `None` is the open composition.
+    /// (`GS.ev`). `comp_id` `None` is the open composition.
     pub fn evaluate(
         &mut self,
         comp_id: Option<&str>,
@@ -538,7 +538,7 @@ impl QueryContext {
 
     /// An addressed property (including effect parameters, shader uniforms and
     /// extension parameters) at composition time `t`. Unlike `evaluate`, this
-    /// resolves outside `layer.p` and passes the stored channel to `PM.evP`,
+    /// resolves outside `layer.p` and passes the stored channel to `GS.evP`,
     /// preserving its keyframes, expressions and collection values.
     pub fn evaluate_property(
         &mut self,
@@ -552,7 +552,7 @@ impl QueryContext {
         let layer = model::comp_node(root, (!comp.is_empty()).then_some(comp.as_str()))
             .and_then(|node| model::layers_of(node).nth(index))
             .ok_or_else(|| QueryError::LayerNotFound(layer_id.into()))?;
-        let prop = pm_eval::address::find_prop(layer, &channel.into())
+        let prop = gs_eval::address::find_prop(layer, &channel.into())
             .map_err(|e| QueryError::Error(format!("{e:?}")))?
             .node()
             .map(Node::to_value)
@@ -576,7 +576,7 @@ impl QueryContext {
         number(self.layer_query("worldOpacity", comp_id, layer_id, t, &[])?)
     }
 
-    /// `PM.active`: inside its time range (with the shipped boundary
+    /// `GS.active`: inside its time range (with the shipped boundary
     /// tolerance) and switched on, its group ancestors included.
     pub fn active(
         &mut self,
@@ -675,7 +675,7 @@ impl QueryContext {
         )?)
     }
 
-    /// A text layer's caret geometry at `t` (`PM.textLayout` / raster.ts
+    /// A text layer's caret geometry at `t` (`GS.textLayout` / raster.ts
     /// `textCaretLayout`): lines with UTF-16 caret boundaries in layer
     /// space. May answer *needs fonts*.
     pub fn text_layout(

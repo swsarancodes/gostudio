@@ -1,11 +1,11 @@
-//! Worker render path: exact engine frames -> pm-color LUT -> immutable cache.
+//! Worker render path: exact engine frames -> gs-color LUT -> immutable cache.
 //! Scopes always analyze the explicitly requested RGB stage, including on hits.
 use crate::{
     cache::{RenderCache, RenderKey},
     cache_frame::{EngineFrame, FrameRequest, FrameSource},
     storage::invalid,
 };
-use pm_color::{
+use gs_color::{
     lut::CubeLut,
     scopes::{self, ScopeConfig, Scopes},
 };
@@ -72,7 +72,7 @@ impl RenderWork {
         &self.request.identity
     }
     pub fn key(&self) -> io::Result<RenderKey> {
-        let mut graph = blake3::Hasher::new_derive_key("powermove pro-media render v1");
+        let mut graph = blake3::Hasher::new_derive_key("gostudio pro-media render v1");
         graph.update(&self.request.identity.graph);
         let stage = serde_json::to_vec(&(
             &self.request.identity.encoding,

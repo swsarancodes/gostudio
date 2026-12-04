@@ -6,5 +6,5 @@
   "description": "Provides the composition canvas and its direct-manipulation runtime.",
   "entry": "index.ts",
   "contributes": ["panels"],
-  "author": "powermove"
+  "author": "gostudio"
 }

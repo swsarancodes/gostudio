@@ -3,9 +3,9 @@
 set -eu
 set -o pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-reference=/tmp/pm-ref-v1.2.0
-target="$HOME/Developer/pm-target"
-output="$(mktemp -d /tmp/pm-perf-gate-XXXXXX)"
+reference=/tmp/gs-ref-v1.2.0
+target="$HOME/Developer/gs-target"
+output="$(mktemp -d /tmp/gs-perf-gate-XXXXXX)"
 created=0
 built=0
 cleanup() {
@@ -18,7 +18,7 @@ cleanup() {
 from pathlib import Path
 import shutil, sys
 p = Path(sys.argv[1])
-assert p == Path.home() / 'Developer/pm-target/release' and not p.is_symlink()
+assert p == Path.home() / 'Developer/gs-target/release' and not p.is_symlink()
 if p.exists(): shutil.rmtree(p)
 PY
   fi
@@ -47,7 +47,7 @@ source engine/env.sh
 export CARGO_TARGET_DIR="$target"
 disk_check
 built=1
-cargo +1.96.1 build --manifest-path apps/native/Cargo.toml --release -p pm-native-app
+cargo +1.96.1 build --manifest-path apps/native/Cargo.toml --release -p gs-native-app
 bun tools/perf-gate/prepare.ts "$output/corpus" "$reference"
 print "Raw results (outside Git): $output/results.json"
 python3 tools/perf-gate/driver.py --corpus "$output/corpus" --output "$output/results.json" "$@"

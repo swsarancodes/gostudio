@@ -4,8 +4,8 @@ use super::*;
 use crate::timeline_tests::{Stage, stage, stage_project};
 use crate::v4_view_tests::{PROJECT, settle};
 use gpui::TestAppContext;
-use pm_kernel::{Call, Caller, HistoryCall, KernelHandle, Request, SelectionCall};
-use pm_shell::keyboard::{Effect, Key, Resolver};
+use gs_kernel::{Call, Caller, HistoryCall, KernelHandle, Request, SelectionCall};
+use gs_shell::keyboard::{Effect, Key, Resolver};
 use std::sync::Arc;
 
 fn published(kernel: &KernelHandle) -> Arc<Published> {
@@ -36,12 +36,12 @@ fn undo(s: &mut Stage, cx: &mut TestAppContext) {
 /// The first routed command a chord reaches; earlier bindings decline, as
 /// `blurField` does outside a text field.
 pub(crate) fn dispatch(chord: &str) -> (String, Vec<serde_json::Value>) {
-    dispatch_with_keymap(chord, pm_shell::keymap::current())
+    dispatch_with_keymap(chord, gs_shell::keymap::current())
 }
 
 fn dispatch_with_keymap(
     chord: &str,
-    keymap: Vec<pm_shell::keyboard::Binding>,
+    keymap: Vec<gs_shell::keyboard::Binding>,
 ) -> (String, Vec<serde_json::Value>) {
     let mut resolver = Resolver::with(keymap);
     let mut effects = resolver.submit(Key {
@@ -96,11 +96,11 @@ fn press(s: &mut Stage, cx: &mut TestAppContext, chord: &str) {
     let (command, args) = dispatch(chord);
     run(s, cx, &command, &args);
 }
-fn layers(s: &Stage) -> Vec<pm_kernel::LayerInfo> {
+fn layers(s: &Stage) -> Vec<gs_kernel::LayerInfo> {
     let p = published(&s.rig.kernel);
-    pm_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
+    gs_kernel::model::list_layers(p.snapshot.root().unwrap(), None)
 }
-fn layer(s: &Stage, id: &str) -> pm_kernel::LayerInfo {
+fn layer(s: &Stage, id: &str) -> gs_kernel::LayerInfo {
     layers(s).into_iter().find(|l| l.id == id).unwrap()
 }
 fn selected(s: &Stage) -> Vec<String> {
@@ -149,11 +149,11 @@ fn every_keymap_and_menu_command_has_an_owner(_: &mut TestAppContext) {
                 .any(|s| match_arm(s, name))
             || name.starts_with("tool")
     };
-    let mut names: Vec<String> = pm_shell::keyboard::shipped()
+    let mut names: Vec<String> = gs_shell::keyboard::shipped()
         .into_iter()
         .map(|b| b.command)
         .collect();
-    for (_, items) in pm_shell::menu::menus() {
+    for (_, items) in gs_shell::menu::menus() {
         names.extend(
             items
                 .into_iter()
@@ -162,7 +162,7 @@ fn every_keymap_and_menu_command_has_an_owner(_: &mut TestAppContext) {
         );
     }
     // Palette rows that have no row in these menus.
-    names.extend(pm_shell::menu::extras().into_iter().map(|(_, i)| i.command));
+    names.extend(gs_shell::menu::extras().into_iter().map(|(_, i)| i.command));
     names.retain(|n| !n.is_empty());
     assert!(match_arm(r#""a" | "zoomIn" => {}"#, "zoomIn"));
     assert!(!match_arm(r#"let label = "zoomIn";"#, "zoomIn"));
@@ -277,7 +277,7 @@ fn arrow_keys_nudge_position_and_undo_restores(cx: &mut TestAppContext) {
     *s.recorder.time.borrow_mut() = 0.5;
     let value = |s: &Stage, channel: &str| {
         let p = published(&s.rig.kernel);
-        pm_kernel::QueryMirror::new(&p)
+        gs_kernel::QueryMirror::new(&p)
             .queries()
             .evaluate(None, "l0", channel, 0.5)
             .unwrap()
@@ -301,7 +301,7 @@ fn shy_layers_leave_the_timeline_while_hide_shy_layers_is_on(cx: &mut TestAppCon
             .rows()
             .iter()
             .filter_map(|row| match &row.id {
-                pm_panel_timeline::RowId::Layer(id) => Some(id.clone()),
+                gs_panel_timeline::RowId::Layer(id) => Some(id.clone()),
                 _ => None,
             })
             .collect()
@@ -309,8 +309,8 @@ fn shy_layers_leave_the_timeline_while_hide_shy_layers_is_on(cx: &mut TestAppCon
     let shy = |s: &Stage, id: &str| {
         let p = published(&s.rig.kernel);
         let root = p.snapshot.root().unwrap();
-        let at = pm_kernel::model::find_layer(root, id).unwrap();
-        pm_kernel::model::layer_at(root, &at)
+        let at = gs_kernel::model::find_layer(root, id).unwrap();
+        gs_kernel::model::layer_at(root, &at)
             .unwrap()
             .to_value()
             .get("shy")
@@ -340,7 +340,7 @@ fn shy_layers_leave_the_timeline_while_hide_shy_layers_is_on(cx: &mut TestAppCon
     assert!(!hidden(&s));
     assert_eq!(rows(&s), ["l0", "l1", "l2"]);
     // Both are menu rows, so the palette lists them.
-    let palette = pm_shell::menu::palette_rows();
+    let palette = gs_shell::menu::palette_rows();
     for (menu, label) in [
         ("View", "Hide Shy Layers"),
         ("Composition", "Shy Selected Layers"),
@@ -457,7 +457,7 @@ fn edge_and_selected_event_commands_step_the_playhead(cx: &mut TestAppContext) {
     assert_eq!(walk(&mut s, cx, "prevSelectedEvent", 4), [3., 2., 0.5, 0.5]);
     // Each is a palette row under Playback; Fit and Project Settings are
     // listed too, the latter with the key the shipped palette showed.
-    let rows = pm_shell::menu::palette_rows();
+    let rows = gs_shell::menu::palette_rows();
     for (menu, label) in [
         ("Playback", "Next Edge"),
         ("Playback", "Previous Edge"),
@@ -472,7 +472,7 @@ fn edge_and_selected_event_commands_step_the_playhead(cx: &mut TestAppContext) {
         );
     }
     assert!(
-        pm_shell::keyboard::shipped()
+        gs_shell::keyboard::shipped()
             .iter()
             .any(|b| b.chord == "cmd+shift+," && b.command == "projectSettings")
     );
@@ -488,8 +488,8 @@ fn export_is_off_without_a_project() {
 fn key_times(s: &Stage, id: &str, channel: &str) -> Vec<f64> {
     let p = published(&s.rig.kernel);
     let root = p.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, id).unwrap();
-    let layer = pm_kernel::model::layer_at(root, &at).unwrap().to_value();
+    let at = gs_kernel::model::find_layer(root, id).unwrap();
+    let layer = gs_kernel::model::layer_at(root, &at).unwrap().to_value();
     layer
         .get("p")
         .and_then(|p| p.get(channel))
@@ -538,13 +538,13 @@ fn option_shift_property_keys_add_and_remove_a_keyframe_at_the_playhead(cx: &mut
     // One axis keyed: the chord completes the pair instead of removing.
     *s.recorder.time.borrow_mut() = 6.;
     let mut set = SetProperty::new("l0", "position.x", Value::Number(40.), 6.);
-    set.mode = pm_kernel::commands::properties::KeyMode::Keyframe;
+    set.mode = gs_kernel::commands::properties::KeyMode::Keyframe;
     call(
         &s.rig.kernel,
         Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![pm_kernel::PropertyCommand::Set(set).into()]),
+            body: gs_kernel::WriteBody::Commands(vec![gs_kernel::PropertyCommand::Set(set).into()]),
         },
     );
     delivered(&mut s, cx);
@@ -607,8 +607,8 @@ fn timeline_keys_add_a_marker_zoom_and_fit_and_the_menu_toggles_report_their_sta
     let markers = |s: &Stage| -> Vec<f64> {
         let p = published(&s.rig.kernel);
         let root = p.snapshot.root().unwrap();
-        let open = pm_kernel::model::open_comp_id(root);
-        let composition = pm_kernel::model::comp_node(root, open.as_deref())
+        let open = gs_kernel::model::open_comp_id(root);
+        let composition = gs_kernel::model::comp_node(root, open.as_deref())
             .unwrap()
             .to_value();
         composition
@@ -662,7 +662,7 @@ fn timeline_keys_add_a_marker_zoom_and_fit_and_the_menu_toggles_report_their_sta
     run(&mut s, cx, "timeline.toggleMode", &[]);
     assert_eq!(toggles(&s), (false, true));
     // Every new row is in a menu, the keyed ones with their keys.
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let row = |menu: &str, command: &str| {
         let (_, items) = menus.iter().find(|(title, _)| *title == menu).unwrap();
         items
@@ -691,7 +691,7 @@ fn timeline_keys_add_a_marker_zoom_and_fit_and_the_menu_toggles_report_their_sta
 fn view_menu_snapping_toggles_tracks_snapping(cx: &mut TestAppContext) {
     let mut s = stage(cx, 2);
     run(&mut s, cx, "timeline.toggleMode", &[]);
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let (_, view) = menus.iter().find(|(title, _)| *title == "View").unwrap();
     let snapping = view
         .iter()
@@ -707,12 +707,12 @@ fn view_menu_snapping_toggles_tracks_snapping(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn timeline_tools_menu_and_shortcuts_switch_tools_in_both_modes(cx: &mut TestAppContext) {
-    use pm_panel_timeline::{EditTool, KeyInput, resolve_key};
-    use pm_shell::keymap::{Keymap, effective};
+    use gs_panel_timeline::{EditTool, KeyInput, resolve_key};
+    use gs_shell::keymap::{Keymap, effective};
 
     let mut s = stage_project(cx, crate::v4_view_tests::strips_json());
     let active = |s: &Stage| s.surface.read_with(&s.vcx, |t, _| t.edit_tool());
-    let menu = pm_shell::menu::timeline_tools();
+    let menu = gs_shell::menu::timeline_tools();
     let premiere = effective(&Keymap {
         preset: "premiere-pro".into(),
         bindings: vec![],
@@ -775,7 +775,7 @@ fn timeline_tools_menu_and_shortcuts_switch_tools_in_both_modes(cx: &mut TestApp
 #[gpui::test]
 fn the_tool_shows_at_once_by_key_toolbar_row_and_escape(cx: &mut TestAppContext) {
     use EditTool::{Roll, Selection, Split};
-    use pm_panel_timeline::{EditTool, KeyInput, resolve_key};
+    use gs_panel_timeline::{EditTool, KeyInput, resolve_key};
 
     let mut s = stage_project(cx, crate::v4_view_tests::strips_json());
     s.idle(cx);
@@ -799,7 +799,7 @@ fn the_tool_shows_at_once_by_key_toolbar_row_and_escape(cx: &mut TestAppContext)
     // The segment menu's rows (and Timeline ▸ Tools) run these commands.
     for (command, tool) in [("timeline.tool:roll", Roll), ("timeline.tool:split", Split)] {
         assert!(
-            pm_shell::menu::TIMELINE_TOOLS
+            gs_shell::menu::TIMELINE_TOOLS
                 .iter()
                 .any(|(c, ..)| *c == command)
         );
@@ -828,8 +828,8 @@ fn the_hold_key_toggles_hold_on_the_selected_keyframes(cx: &mut TestAppContext) 
     let holds = |s: &Stage| -> Vec<bool> {
         let p = published(&s.rig.kernel);
         let root = p.snapshot.root().unwrap();
-        let at = pm_kernel::model::find_layer(root, "l0").unwrap();
-        let layer = pm_kernel::model::layer_at(root, &at).unwrap().to_value();
+        let at = gs_kernel::model::find_layer(root, "l0").unwrap();
+        let layer = gs_kernel::model::layer_at(root, &at).unwrap().to_value();
         layer
             .get("p")
             .and_then(|p| p.get("opacity"))
@@ -865,8 +865,8 @@ fn layer_paste_plans_a_copy_at_the_playhead_and_undo_removes_it(cx: &mut TestApp
     let mut s = stage(cx, 1);
     let snapshot = published(&s.rig.kernel);
     let root = snapshot.snapshot.root().unwrap();
-    let at = pm_kernel::model::find_layer(root, "l0").unwrap();
-    let copied = vec![pm_kernel::model::layer_at(root, &at).unwrap().to_value()];
+    let at = gs_kernel::model::find_layer(root, "l0").unwrap();
+    let copied = vec![gs_kernel::model::layer_at(root, &at).unwrap().to_value()];
     let plan = paste_plan(copied, 3., false);
     call(
         &s.rig.kernel,
@@ -894,15 +894,15 @@ fn copied_keys_paste_at_the_playhead_and_undo_removes_them(cx: &mut TestAppConte
     select(&mut s, cx, &["l0"]);
     let key = |time: f64| {
         let mut set = SetProperty::new("l0", "opacity", Value::Number(40.), time);
-        set.mode = pm_kernel::commands::properties::KeyMode::Keyframe;
-        pm_kernel::PropertyCommand::Set(set).into()
+        set.mode = gs_kernel::commands::properties::KeyMode::Keyframe;
+        gs_kernel::PropertyCommand::Set(set).into()
     };
     call(
         &s.rig.kernel,
         Call::Transact {
             label: None,
             expected_revision: None,
-            body: pm_kernel::WriteBody::Commands(vec![key(0.5)]),
+            body: gs_kernel::WriteBody::Commands(vec![key(0.5)]),
         },
     );
     delivered(&mut s, cx);
@@ -975,7 +975,7 @@ fn the_graph_merges_its_curves_into_one_and_fits_the_time_scale_to_their_keys(
     let menu = |s: &Stage| {
         s.surface
             .read_with(&s.vcx, |t, _| t.model())
-            .menu(&pm_panel_timeline::Context::Graph { series: 2 })
+            .menu(&gs_panel_timeline::Context::Graph { series: 2 })
     };
     let item = |s: &Stage, id: &str| menu(s).into_iter().find(|i| i.id == id).unwrap();
     assert!(item(&s, "graph.merge").enabled && item(&s, "graph.merge").checked);
@@ -993,7 +993,7 @@ fn the_graph_merges_its_curves_into_one_and_fits_the_time_scale_to_their_keys(
     assert_eq!(ends(&s), [30., 40.]);
     assert!(!merged(&s));
     // Both are View menu rows, so the palette lists them.
-    let rows = pm_shell::menu::palette_rows();
+    let rows = gs_shell::menu::palette_rows();
     for label in ["Merge Selected Curves", "Fit Selected Curves"] {
         assert!(rows.iter().any(|(m, _, l)| *m == "View" && l == label));
     }
@@ -1038,7 +1038,7 @@ fn delete_groups_menu_backspace_and_delete_share_one_undo(cx: &mut TestAppContex
 fn delete_groups_resolver_routes_globally_but_never_while_typing() {
     for chord in ["delete", "backspace"] {
         assert_eq!(dispatch(chord).0, "delete");
-        let mut resolver = Resolver::with(pm_shell::keymap::current());
+        let mut resolver = Resolver::with(gs_shell::keymap::current());
         let mut effects = resolver.submit(Key {
             token: 91,
             chord: chord.into(),

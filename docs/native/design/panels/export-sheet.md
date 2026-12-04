@@ -19,7 +19,7 @@ types are Video, Images and Project.
 | State | Values |
 |---|---|
 | `ExportKind` | `Video` · `Images` · `Project` (remembered format per kind, v1.2.0 `remembered`) |
-| `ExportFormat` | Video: `ProRes` (`QuickTime · ProRes`), `Mp4` (`MP4 · H.264 or HEVC`), `WebM` (`WebM · VP9`); Images: `PngSequence` (`PNG sequence`), `Still` (`Still frame (PNG)`); Project: `Pmv` (`Project file (.pmv)`) |
+| `ExportFormat` | Video: `ProRes` (`QuickTime · ProRes`), `Mp4` (`MP4 · H.264 or HEVC`), `WebM` (`WebM · VP9`); Images: `PngSequence` (`PNG sequence`), `Still` (`Still frame (PNG)`); Project: `Pmv` (`Project file (.gsv)`) |
 | Sub-format | ProRes `profile`: 422 Proxy, 422 LT, 422, 422 HQ, 4444 (default), 4444 XQ. MP4 `codec`: H.264 (default), HEVC · 10-bit. PNG and still `depth`: 8-bit (default), 16-bit. Settings saved without these fields mean the default. |
 | `FieldSupport` | per format, v1.2.0's `exportFieldSupport` plus the sub-format row first: ProRes {profile, size, fps, range, mblur, audio, alpha; alpha only for 4444 and 4444 XQ}; MP4 {codec, size, fps, range, quality, mblur, audio}; WebM {size, fps, range, quality, mblur, audio}; PNG sequence {depth, size, fps, range, mblur, alpha}; Still {depth, size, mblur, alpha}; Project {} |
 | `scale` | `0.5` · `1` · `2` · `Custom{w, h}` (aspect kept; 16…8192 px) |
@@ -65,15 +65,15 @@ Width `m.sheet_width_wide`, inset `m.sheet_inset`, content on `c.panel`
 |---|---|
 | Title | `t.heading` `c.text`, `Export` |
 | Kind control | `NSSegmentedControl`, regular, `selectOne`, fills the content width, segments `Video` · `Images` · `Project`; `m.inset` below the title |
-| Kind description | `t.reading` `c.secondary`, `m.gap` below the control: Video `MP4, WebM or ProRes for delivery and editing.`; Images `A single frame, or every frame as a PNG sequence.`; Project `An editable .pmv with every layer and its media.` |
+| Kind description | `t.reading` `c.secondary`, `m.gap` below the control: Video `MP4, WebM or ProRes for delivery and editing.`; Images `A single frame, or every frame as a PNG sequence.`; Project `An editable .gsv with every layer and its media.` |
 | Section card | settings group recipe (settings.md §3 *Group*): title `t.title` outside, card `c.field` (light) / `c.floating` (dark), radius `m.control_radius + m.inner_radius`, rows separated by inset hairlines. A section with no visible rows is hidden. |
 | Row | min height `m.row + m.inset`; label `t.body` `c.text`; detail `t.minimum` `c.muted` under it; control trailing in a column `m.sheet_value_column` wide (pop-ups fill it; checkboxes sit at its **trailing** edge, matching Settings switch placement — the sheet is a form, not an inspector). |
 | Custom size row | appears under Resolution when `Custom size…` is chosen: two number fields (`px`) with `×` between and a `link` glyph (aspect kept, not toggleable), 16…8192. |
-| Project kind body | instead of sections: a card with title `Keep Every Layer Editable` `t.title`, text `Save a portable Powermove project with its media, effects, keyframes and composition settings.` `t.reading` `c.secondary`, and three capsule labels (`c.panel_secondary`, `t.minimum`): `Editable layers`, `Original media`, `Animation & effects`. |
+| Project kind body | instead of sections: a card with title `Keep Every Layer Editable` `t.title`, text `Save a portable goStudio project with its media, effects, keyframes and composition settings.` `t.reading` `c.secondary`, and three capsule labels (`c.panel_secondary`, `t.minimum`): `Editable layers`, `Original media`, `Animation & effects`. |
 | Colour note | `t.minimum` `c.muted` at the bottom of Presets: `Color: sRGB. ProRes uses tagged BT.709 primaries and sRGB transfer. Transparent output uses straight alpha.` |
 | Footer | hairline `c.separator` above; height `m.control + 2 × m.inset`; leading summary `t.body` tabular `c.secondary`; trailing buttons `Cancel` then the default (accent) button. |
-| Summary | Video/PNG sequence: `{frames} frames · {seconds} s · {W}×{H}`; Still: `{W}×{H} · frame at {timecode}`; Project: `{name}.pmv`. Second line (when the planner has a note) `t.minimum` `c.muted`. |
-| Default button | label by format (v1.2.0 `exportActionLabel`, Title Case): `Export Video` (ProRes/MP4/WebM), `Export Frames` (PNG sequence), `Export Frame` (still), `Save Project File` (pmv). |
+| Summary | Video/PNG sequence: `{frames} frames · {seconds} s · {W}×{H}`; Still: `{W}×{H} · frame at {timecode}`; Project: `{name}.gsv`. Second line (when the planner has a note) `t.minimum` `c.muted`. |
+| Default button | label by format (v1.2.0 `exportActionLabel`, Title Case): `Export Video` (ProRes/MP4/WebM), `Export Frames` (PNG sequence), `Export Frame` (still), `Save Project File` (gsv). |
 
 Option labels (exact): Resolution `Half · {w}×{h}`, `Full · {w}×{h}`,
 `2× · {w}×{h}`, `Custom size…`; Frame Rate `23.976 fps`, `24 fps`, `25 fps`,
@@ -104,7 +104,7 @@ Rows (label · detail), shown per `FieldSupport`:
 ## 3. Destination and progress
 
 1. Default button → the settings are remembered as this project's export
-   defaults (A264) and an **`NSSavePanel`** (still/video/pmv) or
+   defaults (A264) and an **`NSSavePanel`** (still/video/gsv) or
    **`NSOpenPanel` choose-folder** (PNG sequence) opens **as a sheet on the
    Export sheet** (B440: destination before any work). Suggested name
    `{project name}.{ext}`. Cancel returns to the Export sheet with every
@@ -142,7 +142,7 @@ Rows (label · detail), shown per `FieldSupport`:
    destination; when the reason concerns the destination (not writable,
    disk full, folder missing) it reopens the save/choose-folder panel on the
    progress sheet, pre-filled. A lost job (no acknowledgement, then reported
-   lost) fails with `Powermove lost contact with the export engine. Try again.`
+   lost) fails with `goStudio lost contact with the export engine. Try again.`
    **Cancelled** → sheet closes, no banner.
 
 ## 4. States

@@ -1,5 +1,5 @@
 mod support;
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Effects, Event, RunResult,
     approvals::{Approvals, Authority},
     claude, codex,
@@ -70,7 +70,7 @@ fn a_tool_result_with_frames_frames_and_ends_its_row() {
         "content":[{"type":"text","text":"{\"ok\":true}"},image.clone(),image.clone(),image.clone(),image.clone(),image]}]}})
     .to_string();
     assert!(line.len() > 3_000_000);
-    let mut l = Lines::new(pm_agents::protocol::EVENT_LINE_LIMIT);
+    let mut l = Lines::new(gs_agents::protocol::EVENT_LINE_LIMIT);
     let mut values = vec![];
     for chunk in format!("{line}\n").as_bytes().chunks(64 * 1024) {
         values.extend(l.push(chunk));
@@ -360,7 +360,7 @@ fn cancelled_turn_reports_only_once_even_if_start_times_out() {
 #[test]
 fn codex_exec_approval_profiles_preserve_supervised_and_auto_modes() {
     for mode in [ApprovalMode::Auto, ApprovalMode::Supervised] {
-        let o = pm_agents::codex_exec::Options {
+        let o = gs_agents::codex_exec::Options {
             authority: Authority::new(Access::Project, mode, false).unwrap(),
             extensions: "/workspace/ext".into(),
             schema_path: "/state/schema".into(),
@@ -376,7 +376,7 @@ fn codex_exec_approval_profiles_preserve_supervised_and_auto_modes() {
         };
         let args = o.argv().unwrap();
         assert!(args.contains(&"resume".into()));
-        assert!(args.contains(&"permissions.powermove.network.enabled=true".into()));
+        assert!(args.contains(&"permissions.gostudio.network.enabled=true".into()));
         assert!(!args.iter().any(|s| s.contains("dangerously")));
         assert!(args.contains(&if mode == ApprovalMode::Auto {
             "approvals_reviewer=\"auto_review\"".into()
@@ -415,7 +415,7 @@ fn item_without_turn_identity_cannot_become_the_answer() {
 }
 #[test]
 fn bounded_activity_formatting_keeps_unicode_and_line_structure() {
-    use pm_agents::trace;
+    use gs_agents::trace;
     assert_eq!(
         trace::fragment(&json!("  café\n\tline\u{7}  ")),
         "  café\n\tline  "
@@ -526,7 +526,7 @@ fn provider_turns_that_complete_without_text_are_successful() {
         0,
     );
     let claude = claude(Access::Editor).receive(json!({"type":"result","subtype":"success"}));
-    let mut exec = pm_agents::codex_exec::Client::new(
+    let mut exec = gs_agents::codex_exec::Client::new(
         "a".into(),
         Authority::new(Access::Editor, ApprovalMode::Supervised, false).unwrap(),
         0,
@@ -542,7 +542,7 @@ fn provider_turns_that_complete_without_text_are_successful() {
 
 #[test]
 fn nonzero_exec_exit_stays_a_failure() {
-    let mut exec = pm_agents::codex_exec::Client::new(
+    let mut exec = gs_agents::codex_exec::Client::new(
         "a".into(),
         Authority::new(Access::Editor, ApprovalMode::Supervised, false).unwrap(),
         0,
@@ -607,20 +607,20 @@ fn project_runs_use_the_app_server_with_the_workspace_sandbox() {
     assert_eq!(thread["approvalPolicy"], "on-request");
     assert_eq!(thread["approvalsReviewer"], "auto_review");
     assert!(thread.get("sandbox").is_none(), "{thread}");
-    assert_eq!(thread["permissions"], "powermove");
-    assert_eq!(thread["config"]["default_permissions"], "powermove");
+    assert_eq!(thread["permissions"], "gostudio");
+    assert_eq!(thread["config"]["default_permissions"], "gostudio");
     assert_eq!(
-        thread["config"]["permissions"]["powermove"]["extends"],
+        thread["config"]["permissions"]["gostudio"]["extends"],
         ":workspace"
     );
     assert_eq!(
-        thread["config"]["permissions"]["powermove"]["network"]["enabled"],
+        thread["config"]["permissions"]["gostudio"]["network"]["enabled"],
         true
     );
     let turn = &sent(&all, "turn/start")["params"];
     assert_eq!(turn["approvalPolicy"], "on-request");
     assert!(turn.get("sandboxPolicy").is_none(), "{turn}");
-    assert_eq!(turn["permissions"], "powermove");
+    assert_eq!(turn["permissions"], "gostudio");
     assert!(turn["outputSchema"].is_object());
 }
 #[test]

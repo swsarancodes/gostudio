@@ -172,7 +172,7 @@ pub fn measure<R>(label: &str, f: impl FnOnce() -> R) -> R {
         #[cfg(target_os = "macos")]
         if let Some(cpu_start) = cpu_start {
             if let Some(end) = thread_cpu_time() {
-                eprintln!("PM_GPUI_MAIN_CPU_MS {:.6}", (end - cpu_start) * 1000.);
+                eprintln!("GS_GPUI_MAIN_CPU_MS {:.6}", (end - cpu_start) * 1000.);
             }
         }
         eprintln!("{}: {:?}", label, elapsed);

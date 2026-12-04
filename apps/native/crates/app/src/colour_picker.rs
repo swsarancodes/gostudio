@@ -7,7 +7,7 @@ const VALUE_COPY_STOP: usize = 23;
 const STOP_COUNT: usize = 24;
 thread_local! {static PREFERENCES: std::cell::Cell<(bool, &'static str, u8)> = const { std::cell::Cell::new((false,"Hex",0)) };}
 use gpui::{prelude::*, *};
-use pm_shell::{
+use gs_shell::{
     kit::{Button, Kit, Recipes},
     text::{TextEvent, TextField, TextKind},
 };
@@ -67,8 +67,8 @@ pub struct Picker {
     focus: FocusHandle,
     fields: Vec<Entity<TextField>>,
     subscriptions: Vec<Subscription>,
-    tokens: pm_design::Tokens,
-    motion: pm_shell::motion::Motion<u64>,
+    tokens: gs_design::Tokens,
+    motion: gs_shell::motion::Motion<u64>,
     #[cfg(test)]
     renders: usize,
 }
@@ -76,7 +76,7 @@ impl EventEmitter<Edit> for Picker {}
 impl Picker {
     pub fn new(
         color: Color,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
         window: &mut Window,
         sample_source: Option<SampleSource>,
         cx: &mut Context<Self>,
@@ -117,7 +117,7 @@ impl Picker {
             #[cfg(test)]
             renders: 0,
         };
-        if pm_shell::text::available(window) {
+        if gs_shell::text::available(window) {
             for i in 0..10 {
                 let value = p.channel_text(i);
                 let t = p.tokens.clone();
@@ -1247,11 +1247,11 @@ impl Render for Picker {
             .w(px(t.metrics.color_picker_width))
             .p(px(t.space.md))
             .bg(rgb(t.colors.floating))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .text_color(rgb(t.colors.text))
             .text_size(px(t.typography.body))
             .corner(&t, t.metrics.popover_radius)
-            .elevated(&t, pm_design::Elevation::Menu)
+            .elevated(&t, gs_design::Elevation::Menu)
             .on_key_down(cx.listener(|p, e: &KeyDownEvent, window, cx| {
                 let key = e.keystroke.key.as_str();
                 if matches!(key, "enter" | "space")
@@ -1306,7 +1306,7 @@ impl Render for Picker {
                     p.finish(true, cx);
                 }
             }))
-            .child(pm_shell::native_control::native_occlusion_backdrop())
+            .child(gs_shell::native_control::native_occlusion_backdrop())
             .child(
                 div()
                     .flex()
@@ -1421,7 +1421,7 @@ mod tests {
         let (picker, vcx) = cx.add_window_view(|w, cx| {
             Picker::new(
                 Color::parse("#FF0000").unwrap(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 w,
                 None,
                 cx,
@@ -1480,7 +1480,7 @@ mod tests {
         let (picker, vcx) = cx.add_window_view(|w, cx| {
             Picker::new(
                 Color::parse("#FF6B1A").unwrap(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 w,
                 None,
                 cx,
@@ -1562,7 +1562,7 @@ mod tests {
         let (picker, vcx) = cx.add_window_view(|w, cx| {
             Picker::new(
                 Color::parse("#FF0000").unwrap(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 w,
                 None,
                 cx,
@@ -1580,7 +1580,7 @@ mod tests {
         let (picker, vcx) = cx.add_window_view(|w, cx| {
             Picker::new(
                 Color::parse("#FF0000").unwrap(),
-                pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                 w,
                 None,
                 cx,
@@ -1613,7 +1613,7 @@ mod tests {
     }
     struct CaptureRoot {
         picker: Entity<Picker>,
-        tokens: pm_design::Tokens,
+        tokens: gs_design::Tokens,
     }
     impl Render for CaptureRoot {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1626,11 +1626,11 @@ mod tests {
     }
     #[test]
     fn colour_picker_headless_captures() {
-        let Ok(dir) = std::env::var("PM_COLOR_PICKER_CAPTURE") else {
+        let Ok(dir) = std::env::var("GS_COLOR_PICKER_CAPTURE") else {
             return;
         };
         std::fs::create_dir_all(&dir).unwrap();
-        for scheme in [pm_design::Scheme::Dark, pm_design::Scheme::Light] {
+        for scheme in [gs_design::Scheme::Dark, gs_design::Scheme::Light] {
             for sampling in [false, true] {
                 let mut cx = HeadlessAppContext::with_platform(
                     std::sync::Arc::new(
@@ -1644,7 +1644,7 @@ mod tests {
                         ))
                     },
                 );
-                let tokens = pm_design::Tokens::new(scheme, Default::default());
+                let tokens = gs_design::Tokens::new(scheme, Default::default());
                 let dimensions = size(
                     px(tokens.metrics.color_picker_width + tokens.space.xl * 2.),
                     px(tokens.metrics.color_picker_plane_height
@@ -1673,7 +1673,7 @@ mod tests {
                     .unwrap()
                     .save(format!(
                         "{dir}/picker-{}-{}.png",
-                        if scheme == pm_design::Scheme::Dark {
+                        if scheme == gs_design::Scheme::Dark {
                             "dark"
                         } else {
                             "light"

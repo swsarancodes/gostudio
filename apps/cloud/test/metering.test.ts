@@ -1,4 +1,4 @@
-/* Aero metering against hand-computed provider bills. Each case drives the AI simulator with the provider's own raw
+/* goStudio Agent metering against hand-computed provider bills. Each case drives the AI simulator with the provider's own raw
    usage JSON, through the real AI SDK providers and their usage converters, the route and the ledger. Prices are
    nano-USD per token (USD per million x 1000): Opus 4,000 in / 200 cache read / 5,000 cache write / 8,000 1h write /
    20,000 out; Sonnet 2,000 / 100 / 2,500 / 4,000 / 10,000; Sol 2,000 / 100 / 2,500 / 5,000 (12h) / 10,000, over
@@ -8,19 +8,19 @@ import { and, eq, ne } from 'drizzle-orm';
 import { withData } from './db';
 import { billing, frames, fxReduce, periodOf, stack, subscribe, type Stack } from './billing-helpers';
 import { creditLedger } from '../src/db/schema';
-import { modelById } from '../src/aero/catalogue';
+import { modelById } from '../src/goagent/catalogue';
 import { CREDIT_NANO_USD } from './pricing';
-import { HOLD_TTL_MS, anthropicRaw, inputBound, openaiRaw } from '../src/aero/meter';
-import { imageTokens } from '../src/aero/images';
+import { HOLD_TTL_MS, anthropicRaw, inputBound, openaiRaw } from '../src/goagent/meter';
+import { imageTokens } from '../src/goagent/images';
 import { displayCredits } from '../src/billing/ledger';
 import type { Data } from '../src/db/client';
 import type { Script } from '../scripts/ai-simulator';
 
-const SYSTEM = { role: 'system', content: 'You are Aero, the agent in Powermove.' };
+const SYSTEM = { role: 'system', content: 'You are goStudio Agent, the agent in goStudio.' };
 const TOOLS = [{ type: 'function', function: { name: 'read_file', description: 'Read a file', parameters: { type: 'object', properties: { path: { type: 'string' } } } } }];
 let ids = 0;
 const chat = (s: Stack, body: Record<string, unknown>, id = `req-metering-${++ids}`) =>
-  s.request('/v2/aero/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-Powermove-Request-Id': id });
+  s.request('/v2/goagent/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-goStudio-Request-Id': id });
 const rows = (data: Data) => data.db.select().from(creditLedger).where(ne(creditLedger.kind, 'grant'));
 const rowFor = async (data: Data, s: Stack, id: string) => (await data.db.select().from(creditLedger).where(eq(creditLedger.idempotencyKey, `request:${s.user.id}:${id}`)))[0]!;
 /** Sets the user's period balance to exactly `nano` remaining, with one spend. */

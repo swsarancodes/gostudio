@@ -23,7 +23,7 @@ export const sectionCopy: Record<
   project: { title: "Project", description: "", symbol: "doc.richtext" },
   general: {
     title: "General",
-    description: "How Powermove looks and works on this Mac.",
+    description: "How goStudio looks and works on this Mac.",
     symbol: "gearshape",
   },
   shortcuts: {
@@ -35,13 +35,13 @@ export const sectionCopy: Record<
   media: {
     title: "Media",
     description:
-      "Proxies, optimized media, and where Powermove keeps them on this Mac.",
+      "Proxies, optimized media, and where goStudio keeps them on this Mac.",
     symbol: "film.stack",
   },
   storage: {
     title: "Storage",
     description:
-      "What Powermove and the app you used before keep on this Mac, and what you can remove.",
+      "What goStudio and the app you used before keep on this Mac, and what you can remove.",
     symbol: "internaldrive",
   },
   account: {
@@ -52,18 +52,18 @@ export const sectionCopy: Record<
   providers: {
     title: "Providers",
     description:
-      "Accounts and API keys for Powermove’s built-in Agent. Keys stay in your Keychain.",
+      "Accounts and API keys for goStudio’s built-in Agent. Keys stay in your Keychain.",
     symbol: "key",
   },
   agents: {
     title: "Agents",
     description:
-      "Permissions for Powermove’s Agent, and MCP connections for external agent apps.",
+      "Permissions for goStudio’s Agent, and MCP connections for external agent apps.",
     symbol: "sparkles",
   },
   privacy: {
     title: "Privacy",
-    description: "What Powermove shares to get better.",
+    description: "What goStudio shares to get better.",
     symbol: "hand.raised",
   },
   about: { title: "About", description: "", symbol: "info.circle" },
@@ -129,7 +129,7 @@ const choices = (values: (string | [Json, string])[]): Option[] =>
     typeof v === "string" ? { v, label: v } : { v: v[0], label: v[1] },
   );
 /** Settings › General's rows. `updates`: this app updates itself (a release
- *  with Sparkle; never Powermove Preview or a development build). */
+ *  with Sparkle; never goStudio Preview or a development build). */
 export function generalRows(multiWindow: boolean, updates = false): Row[] {
   return [
     {
@@ -194,7 +194,7 @@ export function generalRows(multiWindow: boolean, updates = false): Row[] {
       control: "action",
       action: "privacy.what-we-collect",
       actionLabel: "Read More",
-      detail: "Every event and property Powermove sends, in one list.",
+      detail: "Every event and property goStudio sends, in one list.",
     },
     {
       id: "open-projects-in",
@@ -401,8 +401,8 @@ export function accountRows(): Row[] {
     {
       ...row(
         "sign-in",
-        "Powermove Account",
-        "Powermove Account",
+        "goStudio Account",
+        "goStudio Account",
         "action",
         "Remember installs and publish to the Store.",
       ),
@@ -413,7 +413,7 @@ export function accountRows(): Row[] {
     {
       ...row(
         "remember",
-        "Powermove Account",
+        "goStudio Account",
         "Remember Installs on This Account",
         "switch",
       ),
@@ -421,8 +421,8 @@ export function accountRows(): Row[] {
     },
     // No status until the subscription service publishes one: a default
     // "Restart needed" would claim a state nobody observed (design review).
-    ...["Aerolite", "ChatGPT", "Claude"].map((name) =>
-      row(name.toLowerCase(), "Subscriptions", name, "status"),
+    ...([["goagentlite", "goStudio Agent Lite"], ["chatgpt", "ChatGPT"], ["claude", "Claude"]] as const).map(
+      ([id, name]) => row(id, "Subscriptions", name, "status"),
     ),
     {
       ...row("provider", "API or Local Model", "Connection Type", "choice"),
@@ -467,7 +467,7 @@ export function accountRows(): Row[] {
         "API or Local Model",
         "Status",
         "action",
-        "Restart Powermove to enable API and local connections.",
+        "Restart goStudio to enable API and local connections.",
       ),
       action: "provider.test",
       actionLabel: "Test and Connect",

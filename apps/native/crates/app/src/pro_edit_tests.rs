@@ -3,7 +3,7 @@
 //! row into a real session, one Undo step, saved and opened again.
 use crate::layer_commands::{command_plan, disabled};
 use crate::parity_tests::{Desk, layer_of};
-use pm_model::Value;
+use gs_model::Value;
 use serde_json::json;
 
 const FRAME: f64 = 1. / 30.;
@@ -95,7 +95,7 @@ fn ripple_trim_keys_take_the_part_before_or_after_the_playhead_and_close_up() {
     let closed = spans(&desk);
     let again = desk.reopened();
     let reopened: Vec<_> =
-        pm_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
             .into_iter()
             .map(|l| (l.id, l.in_time, l.out_time))
             .collect();
@@ -151,7 +151,7 @@ fn slip_and_slide_keys_move_by_frames() {
     // The held keys repeat. A shape has no source to slip: Slip stays
     // enabled so its key is never silent, does nothing, and says why.
     assert!(
-        pm_shell::keyboard::shipped()
+        gs_shell::keyboard::shipped()
             .iter()
             .filter(|b| ["slipLayers", "slideLayer"].contains(&b.command.as_str()))
             .all(|b| b.repeat)
@@ -189,7 +189,7 @@ fn lift_and_extract_work_area_remove_the_range_from_the_selection_or_everything(
     let extracted = spans(&desk);
     let again = desk.reopened();
     let reopened: Vec<_> =
-        pm_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
+        gs_kernel::model::list_layers(again.published.snapshot.root().unwrap(), None)
             .into_iter()
             .map(|l| (l.id, l.in_time, l.out_time))
             .collect();
@@ -261,7 +261,7 @@ fn time_remap_freeze_and_reverse_keys_write_the_source_time_channel() {
 
 #[test]
 fn the_pro_edits_are_in_the_menus_with_their_keys_and_in_the_palette() {
-    let menus = pm_shell::menu::menus();
+    let menus = gs_shell::menu::menus();
     let row = |menu: &str, command: &str, args: serde_json::Value| {
         let (_, items) = menus.iter().find(|(title, _)| *title == menu).unwrap();
         let args = args.as_array().cloned().unwrap();
@@ -292,10 +292,10 @@ fn the_pro_edits_are_in_the_menus_with_their_keys_and_in_the_palette() {
     for tool in ["selection", "ripple", "roll", "slip", "slide"] {
         assert_eq!(row("View", &format!("timeline.tool:{tool}"), json!([])), "");
     }
-    let palette = pm_shell::menu::palette_rows();
+    let palette = gs_shell::menu::palette_rows();
     for command in [
-        pm_shell::menu::palette_command("slipLayers", &[json!(-10)]),
-        pm_shell::menu::palette_command("slideLayer", &[json!(10)]),
+        gs_shell::menu::palette_command("slipLayers", &[json!(-10)]),
+        gs_shell::menu::palette_command("slideLayer", &[json!(10)]),
         "liftWorkArea".into(),
         "timeline.tool:ripple".into(),
     ] {

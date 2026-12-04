@@ -137,7 +137,7 @@ impl Trace {
         }
         Ok(())
     }
-    /// Provider events emitted by pm-agents; no source code is evaluated here.
+    /// Provider events emitted by gs-agents; no source code is evaluated here.
     /// UI-placement metadata filtering belongs to the provider/placement adapter.
     /// Full thought/text/output bytes are retained; the view may request excerpts.
     pub fn receive(&mut self, event: &Value, now: u64) -> Result<()> {
@@ -347,7 +347,7 @@ impl Trace {
     pub(crate) fn settled_answers(&self) -> impl Iterator<Item = String> + '_ {
         self.rows.order.iter().filter(|r| r.value["kind"] == "text").map(|row| {
             self.answer_sources.get(&row.id).map_or_else(
-                || pm_agents::launch::reply_text(row.value["text"].as_str().unwrap_or_default()),
+                || gs_agents::launch::reply_text(row.value["text"].as_str().unwrap_or_default()),
                 |raw| settled_answer(raw),
             )
         })
@@ -378,7 +378,7 @@ impl Trace {
     }
 }
 fn settled_answer(raw: &str) -> String {
-    crate::placement::split(&pm_agents::launch::reply_text(raw), false).text
+    crate::placement::split(&gs_agents::launch::reply_text(raw), false).text
 }
 
 fn event_id(event: &Value) -> Result<&str> {
@@ -574,7 +574,7 @@ impl TranscriptIndex {
 /// may still be pending, and model-required is a recoverable outcome, not a
 /// completed transcript or an unexplained failure: the view offers Settings ›
 /// Transcription on it. Captions need a model too. Keep labels with the view.
-/// Aero reaches them as `look transcribe` and `edit captions`: only its
+/// goStudio Agent reaches them as `look transcribe` and `edit captions`: only its
 /// model-required answer is read there.
 pub fn media_outcome(tool: &str, output: &Value) -> Option<Value> {
     let tool = tool.trim().to_lowercase();
@@ -583,8 +583,8 @@ pub fn media_outcome(tool: &str, output: &Value) -> Option<Value> {
     } else {
         &tool
     };
-    let aero = matches!(short, "look" | "edit");
-    if short != "transcribe_media" && short != "generate_captions" && !aero {
+    let goagent = matches!(short, "look" | "edit");
+    if short != "transcribe_media" && short != "generate_captions" && !goagent {
         return None;
     }
     let text = output.as_str()?;
@@ -602,7 +602,7 @@ pub fn media_outcome(tool: &str, output: &Value) -> Option<Value> {
     if status == "model-required" {
         return Some(json!({"state":"needs-model"}));
     }
-    if aero || status != "transcribing" || short != "transcribe_media" {
+    if goagent || status != "transcribing" || short != "transcribe_media" {
         return None;
     }
     let mut value = json!({"state":"pending"});

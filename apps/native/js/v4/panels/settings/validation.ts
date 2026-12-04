@@ -13,7 +13,7 @@ afterAll(() => {
 function nativeAX() {
   if (executable) return executable;
   // preload setup.ts builds these actual library sources with --locked.
-  const validator = process.env.PM_UI_KIT_WIRE;
+  const validator = process.env.GS_UI_KIT_WIRE;
   if (!validator) throw new Error("Missing locked native validator build");
   const deps = join(dirname(dirname(validator)), "deps");
   const built = Bun.spawnSync([
@@ -51,7 +51,7 @@ function nativeAX() {
     if (!path) throw new Error(`Missing locked ${name} artifact`);
     return path;
   };
-  temporary = mkdtempSync(join(tmpdir(), "pm-settings-ax-"));
+  temporary = mkdtempSync(join(tmpdir(), "gs-settings-ax-"));
   executable = join(temporary, "settings-ax");
   const result = Bun.spawnSync([
     "rustc",
@@ -62,9 +62,9 @@ function nativeAX() {
     "-L",
     `dependency=${deps}`,
     "--extern",
-    `pm_surface=${library("pm_surface")}`,
+    `gs_surface=${library("gs_surface")}`,
     "--extern",
-    `pm_design=${library("pm_design")}`,
+    `gs_design=${library("gs_design")}`,
     "--extern",
     `serde_json=${library("serde_json")}`,
     "-o",

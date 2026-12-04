@@ -1,5 +1,5 @@
-use pm_kernel::commands::pro_transport::*;
-use pm_model::json::parse;
+use gs_kernel::commands::pro_transport::*;
+use gs_model::json::parse;
 fn active(rate: ShuttleRate) -> ShuttleState {
     ShuttleState {
         available: true,
@@ -162,7 +162,7 @@ fn malformed_public_state_never_panics_on_a_clock_update() {
 }
 #[test]
 fn shuttle_facts_publish_through_the_actor_without_document_undo() {
-    use pm_kernel::{
+    use gs_kernel::{
         KernelActor, OpenSource,
         state::{StateOp, StateTransaction, UiState},
     };
@@ -187,12 +187,12 @@ fn shuttle_facts_publish_through_the_actor_without_document_undo() {
     .unwrap();
     let after = h.published("P").unwrap();
     assert_eq!(
-        after.snapshot.document.root().map(pm_model::Node::to_value),
+        after.snapshot.document.root().map(gs_model::Node::to_value),
         before
             .snapshot
             .document
             .root()
-            .map(pm_model::Node::to_value)
+            .map(gs_model::Node::to_value)
     );
     assert_eq!(after.revision(), before.revision());
     assert_eq!(after.dirty, before.dirty);

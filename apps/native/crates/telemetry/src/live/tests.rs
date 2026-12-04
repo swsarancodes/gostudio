@@ -92,7 +92,7 @@ fn consent_offline_panic_and_opt_out_end_to_end() {
     serve(listener, seen.clone(), up.clone());
     TEST_HOST.set(format!("http://127.0.0.1:{port}")).unwrap();
     // SAFETY: read only by `decide`, on this thread.
-    unsafe { std::env::set_var("PM_TELEMETRY_DEV", "1") };
+    unsafe { std::env::set_var("GS_TELEMETRY_DEV", "1") };
     let profile = tempfile::tempdir().unwrap();
     let p = profile.path();
     // A stale file from an earlier build saying "sharing on" means nothing.
@@ -101,7 +101,7 @@ fn consent_offline_panic_and_opt_out_end_to_end() {
         profile: p.to_owned(),
         app_version: "2.0.0-test".into(),
         build: "test".into(),
-        bundle_id: Some("com.powermove.native.dev.test".into()),
+        bundle_id: Some("io.goml.gostudio.native.dev.test".into()),
         headless: false,
         development: true,
         debug_build: true,
@@ -192,7 +192,7 @@ fn consent_offline_panic_and_opt_out_end_to_end() {
     let began = Instant::now();
     let _ = std::thread::Builder::new()
         .name("Jane Secret Thread".into())
-        .spawn(|| panic!("Jane's Secret Launch.pmv failed"))
+        .spawn(|| panic!("Jane's Secret Launch.gsv failed"))
         .unwrap()
         .join();
     assert!(
@@ -269,7 +269,7 @@ fn consent_offline_panic_and_opt_out_end_to_end() {
             .is_some_and(|s| !s.is_empty()),
         "missing location in pending hang: {pending}"
     );
-    assert_eq!(counted_on.lock().unwrap().as_deref(), Some("pm-telemetry"));
+    assert_eq!(counted_on.lock().unwrap().as_deref(), Some("gs-telemetry"));
     send(Msg::HangEnded("5-10s", now_ms(), generation()));
     flush();
     let hang = seen

@@ -598,7 +598,7 @@ pub fn run<E: EngineHook + ?Sized>(engine: &E, r: &MediaRequest) -> Result<ToolO
         }
         if source.proxy {
             result["note"] = json!(
-                "The original file is not on disk; these are Powermove's stored playback proxy's codecs. Timing and content match the original."
+                "The original file is not on disk; these are goStudio's stored playback proxy's codecs. Timing and content match the original."
             );
         }
         clean(&mut result);

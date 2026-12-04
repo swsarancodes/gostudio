@@ -9,13 +9,13 @@ on:
       - 'engine/Cargo.lock'
       - 'engine/Cargo.toml'
       - 'engine/rust-toolchain.toml'
-      - 'engine/crates/pm-eval/**'
-      - 'engine/crates/pm-expr/**'
-      - 'engine/crates/pm-model/**'
-      - 'engine/crates/pm-text/**'
-      - 'engine/crates/pm-time/**'
-      - 'engine/crates/pm-wasm/**'
-      - 'engine/crates/pm-wasm-module/**'
+      - 'engine/crates/gs-eval/**'
+      - 'engine/crates/gs-expr/**'
+      - 'engine/crates/gs-model/**'
+      - 'engine/crates/gs-text/**'
+      - 'engine/crates/gs-time/**'
+      - 'engine/crates/gs-wasm/**'
+      - 'engine/crates/gs-wasm-module/**'
       - '.github/workflows/engine-wasm-identity.yml'
 permissions:
   contents: read
@@ -37,12 +37,12 @@ jobs:
       - name: Toolchain
         working-directory: engine
         run: rustup toolchain install
-      - name: pm-wasm tests
+      - name: gs-wasm tests
         working-directory: engine
-        run: cargo test --release -p pm-wasm
-      - name: pm-eval native and wasm32 digests
-        run: bun engine/crates/pm-eval/examples/support/check-wasm-identity.ts
-      - name: pm-wasm native and wasm32 replies
+        run: cargo test --release -p gs-wasm
+      - name: gs-eval native and wasm32 digests
+        run: bun engine/crates/gs-eval/examples/support/check-wasm-identity.ts
+      - name: gs-wasm native and wasm32 replies
         run: |
-          node engine/crates/pm-wasm/scripts/build.mjs
-          node engine/crates/pm-wasm/scripts/identity.mjs --seeds 20 --layers 60
+          node engine/crates/gs-wasm/scripts/build.mjs
+          node engine/crates/gs-wasm/scripts/identity.mjs --seeds 20 --layers 60

@@ -5,15 +5,15 @@ import { and, eq, ne } from 'drizzle-orm';
 import { withData } from './db';
 import { frames, fxReduce, periodOf, stack, subscribe, type Stack } from './billing-helpers';
 import { creditLedger, subscriptions } from '../src/db/schema';
-import { modelById } from '../src/aero/catalogue';
+import { modelById } from '../src/goagent/catalogue';
 import { CREDIT_NANO_USD, cost } from './pricing';
-import { MAX_DRAIN_MS } from '../src/aero/meter';
+import { MAX_DRAIN_MS } from '../src/goagent/meter';
 import { sweepHolds } from '../src/billing/ledger';
 import type { Data } from '../src/db/client';
-import type { CallStart } from '../src/aero/call';
+import type { CallStart } from '../src/goagent/call';
 
 const chat = (s: Stack, body: Record<string, unknown>, id: string) =>
-  s.request('/v2/aero/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-Powermove-Request-Id': id });
+  s.request('/v2/goagent/chat/completions', { json: { stream: true, stream_options: { include_usage: true }, ...body } }, { ...s.user.headers, 'X-goStudio-Request-Id': id });
 const keyOf = (s: Stack, id: string) => `request:${s.user.id}:${id}`;
 const rowFor = async (data: Data, s: Stack, id: string) => (await data.db.select().from(creditLedger).where(eq(creditLedger.idempotencyKey, keyOf(s, id))))[0];
 const until = async (check: () => Promise<boolean>, ms = 6000) => { for (let i = 0; i < ms / 20 && !await check(); i++) await new Promise(resolve => setTimeout(resolve, 20)); };
@@ -77,9 +77,9 @@ test('4. a concurrent duplicate start gets 409 and leaves the original owning it
     try {
       await subscribe(s);
       // Two starts of one call reach its object at the same moment.
-      const start: CallStart = { request: { model: 'openai/gpt-6-luna', stream: true, max_completion_tokens: 2_000, messages: [{ role: 'user', content: 'Write a lot [slow]' }] }, userId: s.user.id, requestId: 'req-dup-0001', key: keyOf(s, 'req-dup-0001'), cacheKey: 'pm-test' };
+      const start: CallStart = { request: { model: 'openai/gpt-6-luna', stream: true, max_completion_tokens: 2_000, messages: [{ role: 'user', content: 'Write a lot [slow]' }] }, userId: s.user.id, requestId: 'req-dup-0001', key: keyOf(s, 'req-dup-0001'), cacheKey: 'gs-test' };
       const object = s.calls.get(s.calls.idFromName(start.key));
-      const answers = await Promise.all([1, 2].map(() => object.fetch('https://aero-call/start', { method: 'POST', body: JSON.stringify(start) })));
+      const answers = await Promise.all([1, 2].map(() => object.fetch('https://goagent-call/start', { method: 'POST', body: JSON.stringify(start) })));
       expect(answers.map(r => r.status).sort()).toEqual([200, 409]);
       const original = answers.find(r => r.status === 200)!;
       // The loser has finished (its 409 sent, its own task wound down); the alarm comes while the original still

@@ -135,7 +135,7 @@ impl<A: Clone + 'static> Alert<A> {
             let (tx, rx) = async_channel::bounded(1);
             let escape = buttons.iter().find(|b| b.key == Key::Escape);
             let _ = tx.try_send(escape.map(|b| b.action.clone()));
-            eprintln!("powermove: a question in the background answered itself (lane launch)");
+            eprintln!("gostudio: a question in the background answered itself (lane launch)");
             return rx;
         }
         let mtm = MainThreadMarker::new().expect("NSAlert must be presented on main");
@@ -198,7 +198,7 @@ pub fn can_attach_background_sheet(window: &NSWindow) -> bool {
     background_sheet_allowed(
         app_active,
         window.isKeyWindow(),
-        pm_shell::window_shown(window),
+        gs_shell::window_shown(window),
         window.attachedSheet().is_some(),
     )
 }

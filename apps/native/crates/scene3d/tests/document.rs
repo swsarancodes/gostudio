@@ -1,4 +1,4 @@
-use pm_scene3d::{
+use gs_scene3d::{
     migration,
     operations::{self, Action},
     schema::{self, Role},
@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 fn comp() -> Value {
     json!({"id":"C","w":640,"h":360,"fps":30,"dur":10,"layers":[]})
 }
-fn plan(args: Value) -> pm_scene3d::Result<operations::Plan> {
+fn plan(args: Value) -> gs_scene3d::Result<operations::Plan> {
     let mut n = 0;
     operations::plan(&comp(), &args, &[], &mut |p| {
         n += 1;
@@ -224,7 +224,7 @@ fn legacy_container_archive_and_outer_intent_survive() {
 #[test]
 fn legacy_failure_is_visible_and_lossless() {
     let mut c = comp();
-    let old = json!({"id":"old","dur":100,"d":{"definition":"powermove.3d.obj-model","params":{"autoRotate":{"v":true}},"data":{"assetId":"source"}}});
+    let old = json!({"id":"old","dur":100,"d":{"definition":"gostudio.3d.obj-model","params":{"autoRotate":{"v":true}},"data":{"assetId":"source"}}});
     c["layers"] = json!([old.clone()]);
     let r = migration::upgrade_project(&mut c).unwrap();
     assert_eq!(r.issues.len(), 1);
@@ -242,14 +242,14 @@ fn every_material_preset_is_valid() {
 
 #[test]
 fn standalone_upgrade_archives_original_three_d_flag() {
-    let data = pm_scene3d::schema::layer_data(
-        pm_scene3d::schema::Role::Object,
+    let data = gs_scene3d::schema::layer_data(
+        gs_scene3d::schema::Role::Object,
         json!({"object":{"source":{"primitive":"box"}}}),
     )
     .unwrap();
-    let original = json!({"id":"object","type":"extension","threeD":false,"d":{"definition":"powermove.3d.object","data":data}});
+    let original = json!({"id":"object","type":"extension","threeD":false,"d":{"definition":"gostudio.3d.object","data":data}});
     let mut project = json!({"layers":[original.clone()]});
-    pm_scene3d::migration::upgrade_project(&mut project).unwrap();
+    gs_scene3d::migration::upgrade_project(&mut project).unwrap();
     assert_eq!(project["layers"][0]["threeD"], true);
     assert_eq!(project["layers"][0]["native3dArchive"]["source"], original);
 }
@@ -305,11 +305,11 @@ fn scatter_keeps_hidden_prototype_resources_without_making_them_visible() {
 
 #[test]
 fn resolve_scene_applies_camera_rotation_on_top_of_point_of_interest() {
-    use pm_scene3d::service::{Evaluator, WorldEvaluator};
+    use gs_scene3d::service::{Evaluator, WorldEvaluator};
 
     struct IdentityWorld;
     impl Evaluator for IdentityWorld {
-        fn active(&mut self, l: &Value, time: f64) -> pm_scene3d::Result<bool> {
+        fn active(&mut self, l: &Value, time: f64) -> gs_scene3d::Result<bool> {
             service::StaticEvaluator.active(l, time)
         }
         fn value(
@@ -318,21 +318,21 @@ fn resolve_scene_applies_camera_rotation_on_top_of_point_of_interest() {
             path: &str,
             c: &Value,
             time: f64,
-        ) -> pm_scene3d::Result<Value> {
+        ) -> gs_scene3d::Result<Value> {
             service::StaticEvaluator.value(l, path, c, time)
         }
     }
     impl WorldEvaluator for IdentityWorld {
-        fn world(&mut self, l: &Value, _: f64) -> pm_scene3d::Result<[f64; 16]> {
+        fn world(&mut self, l: &Value, _: f64) -> gs_scene3d::Result<[f64; 16]> {
             let x = l["p"]["position.x"]["v"].as_f64().unwrap_or(0.);
             let y = l["p"]["position.y"]["v"].as_f64().unwrap_or(0.);
             let z = l["p"]["position.z"]["v"].as_f64().unwrap_or(0.);
             Ok([1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., x, y, z, 1.])
         }
-        fn parent(&mut self, _: &Value, _: f64) -> pm_scene3d::Result<[f64; 16]> {
+        fn parent(&mut self, _: &Value, _: f64) -> gs_scene3d::Result<[f64; 16]> {
             Ok([1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.])
         }
-        fn opacity(&mut self, _: &Value, _: f64) -> pm_scene3d::Result<f64> {
+        fn opacity(&mut self, _: &Value, _: f64) -> gs_scene3d::Result<f64> {
             Ok(1.)
         }
     }

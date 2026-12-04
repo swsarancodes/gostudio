@@ -1,6 +1,6 @@
 # Desktop app references
 
-Fresh captures of the running Powermove Electron app on 2026-09-20, using its existing e2e launch helper with an isolated disposable profile. These are the visual references for `src/lib/AppPreview.svelte`.
+Fresh captures of the running goStudio Electron app on 2026-09-20, using its existing e2e launch helper with an isolated disposable profile. These are the visual references for `src/lib/AppPreview.svelte`.
 
 - `agent.png`: real Agent panel, connected test account, default starter prompts and composer.
 - `mods.png`: real Mods panel, built-in extensions and empty Added by you group.

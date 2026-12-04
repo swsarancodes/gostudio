@@ -219,7 +219,7 @@ mod tests {
         (url, rx)
     }
     fn scratch(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("pm-cloud-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("gs-cloud-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

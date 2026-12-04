@@ -3,7 +3,7 @@
 //! Ports `addMarker` and `removeMarker` of `legacy/core/editing.ts` and the
 //! ruler marker menu (`extensions/timeline/markers.ts`).
 
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 
 use super::{Cx, values};
 use crate::error::CommandError;

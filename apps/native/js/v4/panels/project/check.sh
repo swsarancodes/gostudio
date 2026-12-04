@@ -2,8 +2,8 @@
 set -eu
 project_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
 cd "$project_dir/../../../.."
-cargo test --locked -p pm-panel-media -p pm-surface
-cargo clippy --locked -p pm-panel-media --all-targets -- -D warnings
+cargo test --locked -p gs-panel-media -p gs-surface
+cargo clippy --locked -p gs-panel-media --all-targets -- -D warnings
 cd "$project_dir/../.."
 cargo test --locked --manifest-path panels/project/native/Cargo.toml
 cargo clippy --locked --manifest-path panels/project/native/Cargo.toml --all-targets -- -D warnings

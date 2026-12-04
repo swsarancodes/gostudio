@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { Admin, ListingDto, MeDto } from '@powermove/registry/wire';
+import { Admin, ListingDto, MeDto } from '@gostudio/registry/wire';
 import { createApp } from '../src/app';
 import { account as authAccount, session as authSession, user as authUser } from '../src/db/auth-schema';
 import { admins, desktopAuth, moderationLog, publishers } from '../src/db/schema';
@@ -33,7 +33,7 @@ test('admin routes: signed out 401, non-admin 403, admin 200; the old token head
       ['PUT', `/v1/admin/publishers/${owner.publisher.id}/verified`, { verified: true }],
       ['POST', '/v1/admin/admins', { email: 'someone@example.com' }],
       ['DELETE', `/v1/admin/admins/${admin.id}`, undefined],
-      ['POST', '/v1/admin/publishers', { handle: 'powermove', userId: someone.id }],
+      ['POST', '/v1/admin/publishers', { handle: 'gostudio', userId: someone.id }],
     ];
     for (const [method, path, body] of writes) {
       const init = (headers: Record<string, string>) => ({ method, headers: { 'Content-Type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -172,7 +172,7 @@ test('web sign-in hands its one-time token only to ADMIN_ORIGIN, then the PKCE e
     expect(done.status).toBe(302);
     expect(done.headers.get('Referrer-Policy')).toBe('no-referrer');
     const target = new URL(done.headers.get('Location')!);
-    expect(target.origin + target.pathname).toBe('https://admin.trypowermove.com/auth/callback');
+    expect(target.origin + target.pathname).toBe('https://admin.gostudio.goml.io/auth/callback');
     expect(target.searchParams.get('state')).toBe(state);
 
     const exchange = await app.request('/v1/auth/web/exchange', {

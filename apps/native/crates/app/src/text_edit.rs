@@ -22,7 +22,7 @@
 use super::{GizmoSurface, inverse_point, transform};
 use gpui::{prelude::*, *};
 use gpui_macos::native_text::TextEvent;
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, Command, ContentCommand, GestureCall, LayerCommand, PropertyCommand, Reply,
     Request, SelectionCall, TextCommand, WriteBody,
     commands::{
@@ -30,7 +30,7 @@ use pm_kernel::{
         properties::SetProperty,
     },
 };
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::{collections::VecDeque, rc::Rc};
 
 /// The native editor a session types into. The host makes it; tests fake it.
@@ -435,22 +435,22 @@ fn outside_text(
         && last_write_revision.is_none_or(|revision| pose_revision > revision)
 }
 /// The layer's stored text (`d.text`).
-fn model_text(p: &pm_kernel::Published, id: &str) -> String {
+fn model_text(p: &gs_kernel::Published, id: &str) -> String {
     p.snapshot
         .root()
         .and_then(|root| {
-            let at = pm_kernel::model::find_layer(root, id)?;
-            let text = pm_kernel::model::layer_at(root, &at)?
+            let at = gs_kernel::model::find_layer(root, id)?;
+            let text = gs_kernel::model::layer_at(root, &at)?
                 .get("d")?
                 .get("text")?;
             text.to_value().as_str().map(str::to_owned)
         })
         .unwrap_or_default()
 }
-pub fn read_text(p: &pm_kernel::Published, id: &str, time: f64) -> Option<TextPose> {
+pub fn read_text(p: &gs_kernel::Published, id: &str, time: f64) -> Option<TextPose> {
     let root = p.snapshot.root()?;
-    let layer = pm_kernel::model::find_layer(root, id)
-        .and_then(|at| pm_kernel::model::layer_at(root, &at))?;
+    let layer = gs_kernel::model::find_layer(root, id)
+        .and_then(|at| gs_kernel::model::layer_at(root, &at))?;
     let name = layer
         .get("name")
         .and_then(|n| n.to_value().as_str().map(str::to_owned))
@@ -612,7 +612,7 @@ impl GizmoSurface {
                 .spawn(async move {
                     let p = kernel.published(&project)?;
                     let root = p.snapshot.root()?;
-                    let info = pm_kernel::model::list_layers(root, None)
+                    let info = gs_kernel::model::list_layers(root, None)
                         .into_iter()
                         .find(|l| l.id == id)?;
                     if info.kind != "text" || info.effectively_locked {
@@ -647,7 +647,7 @@ impl GizmoSurface {
         }
         let time = self.host.time(cx);
         self.host.pause(cx);
-        let id = pm_kernel::new_id("L");
+        let id = gs_kernel::new_id("L");
         self.open_session(
             id.clone(),
             true,
@@ -702,16 +702,16 @@ impl GizmoSurface {
             // as shortcuts, so the first texts under load came out empty
             // (PM-465).
             if input.focused() {
-                pm_shell::typing::field_ready();
+                gs_shell::typing::field_ready();
             } else {
                 let probe = input.clone();
                 cx.spawn(async move |_, cx| {
-                    while pm_shell::typing::expecting() {
+                    while gs_shell::typing::expecting() {
                         cx.background_executor()
                             .timer(std::time::Duration::from_millis(8))
                             .await;
                         if probe.focused() {
-                            pm_shell::typing::field_ready();
+                            gs_shell::typing::field_ready();
                             return;
                         }
                     }
@@ -1232,7 +1232,7 @@ impl GizmoSurface {
 }
 /// The new layer and, for a paragraph, its box (viewer.ts `startText`).
 fn add_text(
-    published: &pm_kernel::Published,
+    published: &gs_kernel::Published,
     id: &str,
     at: [f64; 2],
     width: Option<f64>,
@@ -1240,7 +1240,7 @@ fn add_text(
 ) -> Vec<Command> {
     // New text keeps the alignment of the selected or the newest text layer.
     let align = published.snapshot.root().and_then(|root| {
-        let layers = pm_kernel::model::list_layers(root, None);
+        let layers = gs_kernel::model::list_layers(root, None);
         let texts: Vec<_> = layers.iter().filter(|l| l.kind == "text").collect();
         let source = published
             .selection
@@ -1334,10 +1334,10 @@ impl TextSession {
     }
 }
 async fn call(
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     project: &str,
     call: Call,
-) -> Result<pm_kernel::Ack, String> {
+) -> Result<gs_kernel::Ack, String> {
     let ack = kernel
         .call(project, Request::new(Caller::native(), call))
         .await
@@ -1354,7 +1354,7 @@ enum JobOutcome {
     Done,
 }
 async fn run_job(
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     project: &str,
     gesture: Option<u64>,
     layer: &str,
@@ -1444,7 +1444,7 @@ async fn run_job(
                     step(
                         gesture,
                         vec![
-                            pm_kernel::TransformCommand::CenterAnchorVertical {
+                            gs_kernel::TransformCommand::CenterAnchorVertical {
                                 layer_ids: vec![layer.into()],
                                 time,
                             }
@@ -1493,7 +1493,7 @@ impl GizmoSurface {
         // shortcuts on the canvas (PM-465). Under load the first texts open
         // slowly (the editor and fonts cold): the letters wait long enough
         // for them, or an empty text was left and nothing made.
-        pm_shell::typing::expect_for(std::time::Duration::from_secs(6));
+        gs_shell::typing::expect_for(std::time::Duration::from_secs(6));
         let paragraph = sketch.shape.filter(|b| b.w() >= PARAGRAPH_MIN);
         if let Some(b) = paragraph {
             self.new_text([b.x0, b.y0], Some(b.w()), window, cx);
@@ -1546,7 +1546,7 @@ impl GizmoSurface {
         p.snapshot
             .root()
             .is_some_and(|root| {
-                pm_kernel::model::list_layers(root, None)
+                gs_kernel::model::list_layers(root, None)
                     .iter()
                     .any(|l| &l.id == id && l.kind == "text" && !l.effectively_locked)
             })
@@ -1572,7 +1572,7 @@ pub fn edit_selected_text_after(
 }
 /// The unlocked, active text layer the pointer is over, deepest first.
 fn text_under(
-    kernel: &pm_kernel::KernelHandle,
+    kernel: &gs_kernel::KernelHandle,
     project: &str,
     at: [f64; 2],
     time: f64,
@@ -1584,7 +1584,7 @@ fn text_under(
     })
     .ok()?
     .layer_id?;
-    pm_kernel::model::list_layers(root, None)
+    gs_kernel::model::list_layers(root, None)
         .into_iter()
         .find(|l| l.id == id && l.kind == "text" && !l.effectively_locked)
         .map(|l| l.id)
@@ -1653,7 +1653,7 @@ impl TextInput for NativeInput {
         self.0.on_event(wake);
     }
     fn take_pending(&self) {
-        pm_shell::flush_typing();
+        gs_shell::flush_typing();
     }
 }
 pub fn native_input(initial: &str, window: &Window) -> Option<Rc<dyn TextInput>> {
@@ -1679,18 +1679,18 @@ mod tests {
     use super::{Align, Layout, Line, first_line, paragraph_range, word_range};
     #[test]
     fn g3_text_default_is_per_mode_and_clamped_to_comp_end() {
-        fn duration(p: &pm_kernel::Published, commands: &[pm_kernel::Command]) -> f64 {
-            let pm_kernel::Command::Layer(pm_kernel::LayerCommand::Add(add)) = &commands[0] else { panic!("text add"); };
-            let mut store = pm_kernel::DocumentStore::new_untitled(p.snapshot.root().unwrap().to_value());
-            store.transact("Text", pm_kernel::Origin::Interface, commands).unwrap();
+        fn duration(p: &gs_kernel::Published, commands: &[gs_kernel::Command]) -> f64 {
+            let gs_kernel::Command::Layer(gs_kernel::LayerCommand::Add(add)) = &commands[0] else { panic!("text add"); };
+            let mut store = gs_kernel::DocumentStore::new_untitled(p.snapshot.root().unwrap().to_value());
+            store.transact("Text", gs_kernel::Origin::Interface, commands).unwrap();
             let root = store.root().unwrap();
-            let loc = pm_kernel::model::find_layer(root, &add.id).unwrap();
-            pm_kernel::model::layer_at(root, &loc).unwrap().get("dur").unwrap().to_value().as_f64().unwrap()
+            let loc = gs_kernel::model::find_layer(root, &add.id).unwrap();
+            gs_kernel::model::layer_at(root, &loc).unwrap().get("dur").unwrap().to_value().as_f64().unwrap()
         }
         let rig = crate::v4_view_tests::rig("timeline", 0);
         let mut p = (*rig.kernel.published(crate::v4_view_tests::PROJECT).unwrap()).clone();
         for (mode, time, expected) in [("layers", 2., 8.), ("tracks", 2., 5.), ("tracks", 8., 2.), ("layers", 10. - 1. / 30., 1. / 30.)] {
-            p.ui_state.timeline = pm_model::json::parse(&format!(r#"{{"mode":"{mode}"}}"#)).unwrap();
+            p.ui_state.timeline = gs_model::json::parse(&format!(r#"{{"mode":"{mode}"}}"#)).unwrap();
             let commands = super::add_text(&p, "title", [0., 0.], None, time);
             assert!((duration(&p, &commands) - expected).abs() < 1e-8);
             let plan = crate::layer_commands::command_plan("newText", &[], &p, time).unwrap();
@@ -1704,11 +1704,11 @@ mod tests {
     /// is the lowest free one above the topmost it overlaps: V4, not V2.
     #[test]
     fn pm512_viewer_text_in_tracks_goes_on_the_track_above_the_topmost_it_overlaps() {
-        use pm_kernel::{Call, Caller, Command, KernelActor, KernelConfig, LayerCommand, OpenSource, Request, WriteBody};
+        use gs_kernel::{Call, Caller, Command, KernelActor, KernelConfig, LayerCommand, OpenSource, Request, WriteBody};
         let solid = |id: &str, from: f64, dur: f64, track: u32| {
             format!(r##"{{"id":"{id}","name":"{id}","type":"solid","from":{from},"dur":{dur},"on":true,"track":{track},"d":{{"color":"#ff0000","w":100,"h":100}},"p":{{}}}}"##)
         };
-        let project = pm_model::json::parse(&format!(
+        let project = gs_model::json::parse(&format!(
             r##"{{"id":"P","compId":"C","name":"T","w":200,"h":100,"fps":30,"dur":30,"comps":{{}},"assets":{{}},"layers":[{},{},{},{}]}}"##,
             solid("still", 11., 9., 2),
             solid("v2", 9., 6., 1),
@@ -1725,19 +1725,19 @@ mod tests {
         };
         transact(vec![LayerCommand::Delete { layer_ids: vec!["v2".into()] }.into()]);
         let mut p = (*kernel.published("P").unwrap()).clone();
-        p.ui_state.timeline = pm_model::json::parse(r#"{"mode":"tracks"}"#).unwrap();
+        p.ui_state.timeline = gs_model::json::parse(r#"{"mode":"tracks"}"#).unwrap();
         let commands = super::add_text(&p, "title", [0., 0.], None, 11.);
         let Command::Layer(LayerCommand::Add(add)) = &commands[0] else { panic!("text add") };
         assert_eq!(add.index, Some(0), "directly above the still, the topmost it overlaps");
         assert_eq!(add.track, Some(3), "the lowest free track above V3's still");
         transact(commands);
         let p = kernel.published("P").unwrap();
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&p.snapshot);
         let order: Vec<_> = index.layers.iter().map(|l| l.id.as_str()).collect();
         assert_eq!(order, ["title", "still", "a", "b"], "render order, top first");
         let track = |id: &str| index.layer(id).unwrap().preferred_track;
         assert!(track("title") > track("still") && track("still") > track("a"));
-        let layout = pm_panel_timeline::tracks::layout(&index, &Default::default());
+        let layout = gs_panel_timeline::tracks::layout(&index, &Default::default());
         let lane = |id: &str| layout.item(id).unwrap().lane;
         assert_eq!([lane("title"), lane("still"), lane("a"), lane("b")], [3, 2, 0, 0]);
     }

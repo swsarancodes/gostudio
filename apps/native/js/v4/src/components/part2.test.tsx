@@ -12,7 +12,7 @@ function recorder() {
   return { root, commits };
 }
 function replay(commits: Commit[]) {
-  const result = Bun.spawnSync([process.env.PM_UI_KIT_WIRE!], {
+  const result = Bun.spawnSync([process.env.GS_UI_KIT_WIRE!], {
     stdin: Buffer.from(commits.map((c) => JSON.stringify(c)).join("\n") + "\n"),
   });
   expect(result.exitCode).toBe(0);
@@ -148,7 +148,7 @@ for (const [kind, fixture] of fixtures) {
     }
     const row = rows.at(-1);
     const n = Object.values(row.nodes).find(
-      (n: any) => n.props["data-pm-component"] === kind,
+      (n: any) => n.props["data-gs-component"] === kind,
     ) as any;
     expect(row.components).toContain(n.id);
     expect(commits).toMatchSnapshot();
@@ -199,7 +199,7 @@ test("ColourPopover Esc cancels and closed content is removed", async () => {
   );
   await root.render(render(true));
   const n = [...root.host.nodes.values()].find(
-    (n) => n.props["data-pm-component"] === "colour-popover",
+    (n) => n.props["data-gs-component"] === "colour-popover",
   )!;
   await root.dispatch(
     {
@@ -238,15 +238,15 @@ test("menu additions preserve the frozen primitive schema and typed values", asy
   const row = replay(commits).at(-1);
   expect(row.wireDiagnostics).toEqual([]);
   const n = Object.values(row.nodes).find(
-    (n: any) => n.props["data-pm-component"] === "pop-up-button",
+    (n: any) => n.props["data-gs-component"] === "pop-up-button",
   ) as any;
   expect(n.props.options).toEqual([
     { v: null, label: "Auto" },
     { v: false, label: "Full" },
   ]);
-  expect(n.props.metadata.pmKit.widthSample).toBe("Auto (Quarter)");
-  expect(n.props.metadata.pmKit.menu[1].separator).toBe(true);
-  expect(n.props.metadata.pmKit.menu[2].keyEquivalent).toBe("⌘1");
+  expect(n.props.metadata.gsKit.widthSample).toBe("Auto (Quarter)");
+  expect(n.props.metadata.gsKit.menu[1].separator).toBe(true);
+  expect(n.props.metadata.gsKit.menu[2].keyEquivalent).toBe("⌘1");
   root.dispose();
 });
 test("gizmo authored geometry is exact, finite and never scaled in JSX", async () => {

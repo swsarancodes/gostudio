@@ -1,4 +1,4 @@
-//! Powermove P-DROP-SOURCES, adapted from NativeGPUI patch 0001 (Apache-2.0).
+//! goStudio P-DROP-SOURCES, adapted from NativeGPUI patch 0001 (Apache-2.0).
 use block2::RcBlock;
 use futures::{FutureExt, StreamExt, channel::mpsc, future::Either};
 use gpui::{BackgroundExecutor, ExternalPaths, Task};

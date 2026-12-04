@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "powermove-v4",
+      "name": "gostudio-v4",
       "dependencies": {
         "@prefresh/core": "1.5.9",
         "preact": "11.1.1",

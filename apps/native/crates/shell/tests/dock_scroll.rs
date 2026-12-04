@@ -3,8 +3,8 @@ use gpui::{
     AppContext, Context, HeadlessAppContext, InputEvent, IntoElement, Render, ScrollDelta,
     ScrollHandle, ScrollWheelEvent, Window, div, point, prelude::*, px, size,
 };
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_shell::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_shell::{
     Command,
     layout::{Group, Layout},
     view::Editor,
@@ -64,7 +64,7 @@ fn overflowing_dock_reaches_last_panel_and_captures_three_positions() {
             .unwrap();
         cx.run_until_parked();
         let dir = std::path::PathBuf::from(
-            std::env::var("PM_DOCK_CAPTURE_DIR").unwrap_or_else(|_| "/tmp/pm-dock-scroll".into()),
+            std::env::var("GS_DOCK_CAPTURE_DIR").unwrap_or_else(|_| "/tmp/gs-dock-scroll".into()),
         );
         std::fs::create_dir_all(&dir).unwrap();
         for (name, by) in [("top", 0.), ("middle", 350.), ("bottom", 10000.)] {
@@ -411,7 +411,7 @@ fn normal_height_content_floors_capture_before_and_after() {
             .unwrap();
         cx.run_until_parked();
         let dir = std::path::PathBuf::from(
-            std::env::var("PM_DOCK_CAPTURE_DIR").unwrap_or_else(|_| "/tmp/pm-dock-scroll".into()),
+            std::env::var("GS_DOCK_CAPTURE_DIR").unwrap_or_else(|_| "/tmp/gs-dock-scroll".into()),
         );
         std::fs::create_dir_all(&dir).unwrap();
         let mut records = vec![];
@@ -643,7 +643,7 @@ fn wheel_over_dock_edge_and_panel_gap_scrolls_the_column() {
                 })
                 .unwrap();
             assert_eq!(after, before);
-            if let Ok(dir) = std::env::var("PM_DOCK_CAPTURE_DIR") {
+            if let Ok(dir) = std::env::var("GS_DOCK_CAPTURE_DIR") {
                 std::fs::create_dir_all(&dir).unwrap();
                 cx.capture_screenshot(window.into())
                     .unwrap()
@@ -790,7 +790,7 @@ fn sticky_header_click_switches_tabs_headlessly() {
 
 #[test]
 fn sticky_header_light_and_dark_crops() {
-    let Ok(dir) = std::env::var("PM_DOCK_CAPTURE_DIR") else { return };
+    let Ok(dir) = std::env::var("GS_DOCK_CAPTURE_DIR") else { return };
     std::fs::create_dir_all(&dir).unwrap();
     for (name, scheme) in [("light", Scheme::Light), ("dark", Scheme::Dark)] {
         objc2::rc::autoreleasepool(|_| {
@@ -857,7 +857,7 @@ fn toolbar_stays_ground_above_scrolling_dock() {
                 cx.run_until_parked();
                 let image = cx.capture_screenshot(window.into()).unwrap();
                 let scale = image.width() / 1000;
-                if let Ok(dir) = std::env::var("PM_DOCK_CAPTURE_DIR") {
+                if let Ok(dir) = std::env::var("GS_DOCK_CAPTURE_DIR") {
                     std::fs::create_dir_all(&dir).unwrap();
                     image
                         .save(

@@ -8,12 +8,12 @@ over older “page-owned logic” descriptions in C-MATRIX/S1/S5.
 
 ## Components and ownership
 
-* `apps/native/crates/remote-dom` — `pm-remote-dom`: serde protocol, complete-batch
+* `apps/native/crates/remote-dom` — `gs-remote-dom`: serde protocol, complete-batch
   admission, generation/revision fencing, bounded nonblocking host queues and
   inspectable routing state. No V8, WebKit, GPUI, engine, Node or platform dependency.
 * `apps/native/js/remote-dom/src/shim.ts` — V8-side `RemoteDOM`: a stable document,
   node identities, selectors, templates, forms, event dispatch and asynchronous
-  layout cache. Extension closures stay here with PM and synchronous services.
+  layout cache. Extension closures stay here with GS and synchronous services.
 * `src/applier.ts` — `PageApplier`: applies the protocol to a dedicated real
   document and serializes native DOM events/layout back. It evaluates no extension
   source. Script elements, inline event attributes, executable URLs, embedded
@@ -99,7 +99,7 @@ These limits do not authorize silently dropping panels or user content.
 
 For a dedicated production V8 realm, construct `RemoteDOM` with
 `realmGlobal: globalThis`, then call `installGlobals()`. This preserves
-`window === globalThis` and the runtime's injected timers/network/PM globals.
+`window === globalThis` and the runtime's injected timers/network/GS globals.
 That bootstrap mutates the dedicated realm; retire the realm as a unit. The
 separate-window default and restore callback are for isolated tests/embedding
 without taking over the host's own global object. Supply native frame scheduling
@@ -212,7 +212,7 @@ Run from the checkout, with the task's activation shell:
 
 ```sh
 source /workspace/.tools/activate.sh
-cd /workspace/powermove
+cd /workspace/gostudio
 cd apps/native/js/remote-dom
 bun install --frozen-lockfile
 bun test
@@ -231,7 +231,7 @@ Verified with Rust **1.96.1** and Bun **1.4.4**: **22 Rust tests**, **36 Bun tes
 boundary probes). TypeScript, browser builds, formatting and strict crate Clippy
 pass. Only synthetic DOM/documents and test inputs are used.
 
-The requested shared-workspace `cargo test --locked -p pm-remote-dom` was also
+The requested shared-workspace `cargo test --locked -p gs-remote-dom` was also
 attempted. It stops because the new workspace package needs its Cargo.lock entry.
 The parent lock is outside this lane's ownership, so it is unchanged. The owned
 standalone manifest/lock compiles the **same sources and tests** without resolving
@@ -240,7 +240,7 @@ using that workspace's existing serde/serde_json resolution:
 
 ```toml
 [[package]]
-name = "pm-remote-dom"
+name = "gs-remote-dom"
 version = "0.1.0"
 dependencies = ["serde", "serde_json"]
 ```
@@ -297,7 +297,7 @@ browser-default cancellation—remain cutover blockers.
 
 Linux integration in compat's `tests/panels.test.ts` executes an original compiled
 Svelte 5.56.10 panel using the shared client/subscriber runtime: mount, native
-publication/reactivity, native input→PM/history edit, rebuild, immediate component
+publication/reactivity, native input→GS/history edit, rebuild, immediate component
 registration cleanup and retirement. It also verifies generation mismatch,
 visibility transitions, faulted reads and document editing after page failure.
 This adds four integration tests, including target-before-kernel key ordering and field exclusion; remote-DOM's existing **36 tests** and the
@@ -312,6 +312,6 @@ unmount on component registration disposal, as explicitly promised by the tag's
 host comment, instead of retaining a leaked mount until extension unload. No
 macOS UI, vendor/spike code or existing runtime consumer is changed.
 
-The current merged workspace also passes `cargo test --locked -p pm-remote-dom`
+The current merged workspace also passes `cargo test --locked -p gs-remote-dom`
 (22 tests); the earlier lock-entry limitation above no longer applies to this
 base. Standalone strict Clippy/rustfmt still pass, with no Rust/lock edits.

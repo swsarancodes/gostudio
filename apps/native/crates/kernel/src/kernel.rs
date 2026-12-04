@@ -12,8 +12,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use pm_model::Document;
-use pm_model::json::Value;
+use gs_model::Document;
+use gs_model::json::Value;
 
 use crate::document::DocumentStore;
 use crate::history::History;
@@ -76,7 +76,7 @@ pub struct KernelConfig {
 pub enum OpenSource {
     /// A new project from a project value (stored or canonical form).
     Untitled(Value),
-    /// A `.pmv` read by [`crate::open_project`].
+    /// A `.gsv` read by [`crate::open_project`].
     File(OpenedProject),
     RecoveredFile {
         opened: OpenedProject,
@@ -114,7 +114,7 @@ pub struct OpenInfo {
     /// Why (generic wording).
     pub history_error: Option<String>,
     /// Inert manifest and files for consent/reporting. The kernel never loads code.
-    pub extension_bundle: pm_model::json::Map,
+    pub extension_bundle: gs_model::json::Map,
 }
 
 impl std::fmt::Debug for OpenInfo {
@@ -411,7 +411,7 @@ impl Kernel {
             None => store
                 .current()
                 .root()
-                .map(pm_model::hash::canonical_hash)
+                .map(gs_model::hash::canonical_hash)
                 .unwrap_or_default(),
         };
         if store
@@ -458,7 +458,7 @@ impl Kernel {
             }
             _ => None,
         };
-        let mut extension_bundle = pm_model::json::Map::new();
+        let mut extension_bundle = gs_model::json::Map::new();
         for key in ["extensions/manifest", "extensions/files"] {
             if let Some(value) = project.store().file().envelope.extra.get(key) {
                 extension_bundle.insert(key, value.clone());
@@ -511,7 +511,7 @@ impl Kernel {
     }
 
     /// `ProjectFiles.commit`: a save keeps the version it replaces, whichever
-    /// format that was, so upgrading PMV3 or JSON preserves the original.
+    /// format that was, so upgrading GSV3 or JSON preserves the original.
     pub(crate) fn save_options(&self, project: &str) -> crate::SaveOptions {
         // Project ids are validated path components at open.
         let backups = self.config.backup_root.as_ref().map(|root| {
@@ -1020,7 +1020,7 @@ impl Kernel {
                     // Settings › Privacy turned off: sharing stops before the
                     // write, whatever becomes of it.
                     if key == SHARE_USAGE && !share_usage(value.as_ref()) {
-                        pm_telemetry::set_sharing(false);
+                        gs_telemetry::set_sharing(false);
                     }
                     Some((key.clone(), value.clone()))
                 }
@@ -1131,7 +1131,7 @@ impl Kernel {
 /// The canonical hash the journal uses for a project value (stored or
 /// canonical form): pass it as `current_base` to [`Kernel::recover`].
 pub fn base_hash_of(project: &Value) -> String {
-    pm_model::hash::canonical_hash(&model::to_canonical(project.clone()))
+    gs_model::hash::canonical_hash(&model::to_canonical(project.clone()))
 }
 
 #[allow(dead_code)]
@@ -1151,12 +1151,12 @@ pub(crate) fn share_usage(value: Option<&Value>) -> bool {
 }
 
 fn report_setting(key: &str, value: Option<&Value>) {
-    use pm_telemetry::SettingsChanged;
+    use gs_telemetry::SettingsChanged;
     if key == SHARE_USAGE {
-        pm_telemetry::set_sharing(share_usage(value));
+        gs_telemetry::set_sharing(share_usage(value));
         return;
     }
-    if !pm_telemetry::enabled() {
+    if !gs_telemetry::enabled() {
         return;
     }
     let change = match (key, value.and_then(Value::as_str)) {
@@ -1167,12 +1167,12 @@ fn report_setting(key: &str, value: Option<&Value>) {
         ("openProjectsIn", Some("windows")) => SettingsChanged::ProjectWindows("windows"),
         _ => return,
     };
-    pm_telemetry::capture(pm_telemetry::Event::SettingsChanged(change));
+    gs_telemetry::capture(gs_telemetry::Event::SettingsChanged(change));
 }
 
 #[cfg(test)]
 mod share_usage_tests {
-    use pm_model::json::Value;
+    use gs_model::json::Value;
 
     /// Sol P0 (w99 review): the sharing choice is Settings' own value; only a
     /// key never set reads as Settings' default.
@@ -1181,7 +1181,7 @@ mod share_usage_tests {
         assert!(super::share_usage(None));
         assert!(super::share_usage(Some(&Value::Bool(true))));
         assert!(!super::share_usage(Some(&Value::Bool(false))));
-        assert!(!super::share_usage(Some(&pm_model::json::parse("\"yes\"").unwrap())));
-        assert!(!super::share_usage(Some(&pm_model::json::parse("1").unwrap())));
+        assert!(!super::share_usage(Some(&gs_model::json::parse("\"yes\"").unwrap())));
+        assert!(!super::share_usage(Some(&gs_model::json::parse("1").unwrap())));
     }
 }

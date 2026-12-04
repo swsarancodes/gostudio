@@ -151,7 +151,7 @@ pub struct Runtime {
 }
 fn reinstall(problem: impl std::fmt::Display) -> Error {
     Error::Runtime(format!(
-        "Transcription can’t start: {problem}. Reinstall Powermove."
+        "Transcription can’t start: {problem}. Reinstall goStudio."
     ))
 }
 /// '0.3.1' from '0.3.1.post2' or '0.3.1-beta' (the binding's own rule).
@@ -177,7 +177,7 @@ impl Runtime {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .ok_or_else(|| {
                 Error::Runtime(
-                    "The transcription runtime is incomplete. Reinstall Powermove.".into(),
+                    "The transcription runtime is incomplete. Reinstall goStudio.".into(),
                 )
             })?;
         let hash = contract["header_hash"].as_str().unwrap_or("unknown");
@@ -493,12 +493,12 @@ mod tests {
     }
     #[test]
     fn a_missing_or_drifted_runtime_refuses_with_a_reason() {
-        let dir = std::env::temp_dir().join(format!("pm-transcribe-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs-transcribe-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let err = Runtime::load(&dir).err().unwrap().to_string();
         assert_eq!(
             err,
-            "The transcription runtime is incomplete. Reinstall Powermove."
+            "The transcription runtime is incomplete. Reinstall goStudio."
         );
         std::fs::write(
             dir.join("contract.json"),

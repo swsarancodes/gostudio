@@ -105,7 +105,7 @@ impl ClaudeCli for NativeClaudeCli {
                         String::from_utf8_lossy(&out),
                         String::from_utf8_lossy(&err)
                     );
-                    let last = pm_model::json::js_trim(&message)
+                    let last = gs_model::json::js_trim(&message)
                         .split('\n')
                         .next_back()
                         .unwrap_or("");

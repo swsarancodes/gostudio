@@ -76,7 +76,7 @@ function claudeParser(name,inputs) {
 }
 async function codexFailure(scenario) {
   const frames=[];
-  const emit=(kind,v)=>frames.push({kind,value:JSON.parse(JSON.stringify(v).replace(/\/tmp\/powermove-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent'))});
+  const emit=(kind,v)=>frames.push({kind,value:JSON.parse(JSON.stringify(v).replace(/\/tmp\/gostudio-codex-app-[A-Za-z0-9_-]+/g,'/workspace/agent'))});
   class Fake extends EventEmitter {
     constructor(){super();this.stdin=new PassThrough();this.stdout=new PassThrough();this.stderr=new PassThrough();this.killed=false;
       let pending='';this.stdin.on('data',chunk=>{pending+=chunk;let n;while((n=pending.indexOf('\n'))>=0){const m=JSON.parse(pending.slice(0,n));pending=pending.slice(n+1);emit('out',m);if(!m.method)continue;
@@ -92,7 +92,7 @@ async function codexFailure(scenario) {
   const child=new Fake();
   const {CodexAppServerRunner}=oracle.load('main/codex/app-server-runner');
   const runner=new CodexAppServerRunner({discoverBinary:async()=>'/fake/codex',prepareHome:async()=>'/tmp/synthetic-runtime-home',spawnProcess:()=>child,requestTimeoutMs:5000,turnTimeoutMs:5000});
-  const req={id:'oracle-run',threadId:'pm-thread',mode:'editor',prompt:'Synthetic error probe',schema:{type:'object'},images:[],access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
+  const req={id:'oracle-run',threadId:'gs-thread',mode:'editor',prompt:'Synthetic error probe',schema:{type:'object'},images:[],access:'editor',projectId:'oracle-project',projectName:'Synthetic',projectJSON:null,attachments:[],consentToken:null};
   emit('run',{id:req.id,cwd:'/workspace/agent',prompt:req.prompt,schema:req.schema,model:null,reasoningEffort:null,imagePaths:[],config:{mcp_servers:{}},resumeThread:null});
   const done=runner.run(req,{userData:'/tmp/synthetic',onTrace:v=>emit('trace',v),onProgress:v=>emit('progress',v)}).then(v=>emit('result',v));
   if(scenario==='context-exhausted'||scenario==='turn-failed') {
@@ -142,10 +142,10 @@ async function mcp() {
   // Exported factory discovery must be explicit: no success-shaped fallback.
   const done=startMcpStdio({input,output,instructions:catalog.instructions,listTools:async()=>catalog.tools,callTool:async(name)=>{
     if(name!=='list_projects')throw Error('Unrecorded synthetic tool');
-    const PM={proj:{id:'synthetic-home'},isHomeProject:()=>true,Projects:{list:()=>[]}};
+    const GS={proj:{id:'synthetic-home'},isHomeProject:()=>true,Projects:{list:()=>[]}};
     const call=module.exports.mcpProjectTool;
     if(typeof call!=='function')throw Error('Tagged MCP factory changed');
-    return {isError:false,content:[{type:'text',text:JSON.stringify(await call(PM,'__mcp_list_projects',{}))}]};
+    return {isError:false,content:[{type:'text',text:JSON.stringify(await call(GS,'__mcp_list_projects',{}))}]};
   }});
   for(const r of requests)input.write((typeof r==='string'?r:JSON.stringify(r))+'\n');
   input.end();await done;

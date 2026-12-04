@@ -1,4 +1,4 @@
-//! Reused from pm-geom3d on integration 78294c4c9; retained locally so
+//! Reused from gs-geom3d on integration 78294c4c9; retained locally so
 //! Studio can use its 512 MiB import budget without changing engine-owned code.
 //! three.js r180's `OBJLoader` and `MTLLoader` (what `prepareModelImport`
 //! runs): the object list with per-object non-indexed geometry and material

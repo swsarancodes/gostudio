@@ -42,7 +42,7 @@ test("the Text row can grow and centers its controls with compact insets", async
     await root.render(<InspectorPanel session={f.session} />);
     const textRow = [...root.host.nodes.values()].find(
       (node) =>
-        node.props["data-pm-component"] === "inspector-row" &&
+        node.props["data-gs-component"] === "inspector-row" &&
         node.props.label === "Text",
     );
     expect(textRow?.props.style).toMatchObject({

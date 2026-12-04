@@ -54,7 +54,7 @@ export interface HostPublication extends HostIdentity {
   sequence: number;
   value: Json;
 }
-/** Worker-only async queue. Native adapter must route to pm-kernel, never a JS document mirror. */
+/** Worker-only async queue. Native adapter must route to gs-kernel, never a JS document mirror. */
 export type HostTransport = (request: HostRequest) => Promise<HostAck>;
 export class HostClient {
   private requestId = 0;
@@ -165,7 +165,7 @@ export class HostClient {
   command(command: string, args: Json) {
     return this.request({ type: "command", command, args });
   }
-  /** One undoable pm-kernel transaction; acknowledgement is never optimistic. */
+  /** One undoable gs-kernel transaction; acknowledgement is never optimistic. */
   async edit(label: string, commands: EditCommand[]) {
     const data = json({ type: "edit", label, commands }) as unknown as Extract<
       HostOperation,

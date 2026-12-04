@@ -1,7 +1,7 @@
 /** Capture the shipped compositor at every project depth.
  * Build the desktop and prepare the runner outside the Electron lock:
  *   bun engine/corpus/src/color-depth.ts <external-directory> --prepare
- * Then capture under pm-electron-lock:
+ * Then capture under gs-electron-lock:
  *   bun engine/corpus/src/color-depth.ts <external-directory>
  * All images/documents stay outside Git; the isolated app profile is removed
  * by launchLegacyApp.close() on success and failure.
@@ -12,8 +12,8 @@ import { launchLegacyApp } from './app';
 import { repoRoot } from './catalog';
 import { newProject } from './doc';
 import { encodePng } from './png';
-// The Electron app ships from main, not this branch; point PM_V1_REF at a v1 checkout (default /tmp/pm-ref-v1.2.0).
-const v1Root = process.env.PM_V1_REF ?? '/tmp/pm-ref-v1.2.0';
+// The Electron app ships from main, not this branch; point GS_V1_REF at a v1 checkout (default /tmp/gs-ref-v1.2.0).
+const v1Root = process.env.GS_V1_REF ?? '/tmp/gs-ref-v1.2.0';
 
 
 const out = path.resolve(process.argv[2] ?? '');
@@ -95,19 +95,19 @@ try {
   console.log(`Fallback exact codes: ${fallback.compared}, differences: ${fallback.differing}`);
   for (const { kind, doc } of projects) for (const depth of [8, 16, 32]) {
     const sample = await app.evaluate(async ({ doc, depth, kind }) => {
-      const PM = (window as any).PM;
-      PM.replaceProject({ ...doc, colorDepth: depth }); PM.pause();
-      await PM.projectAssetsReady; await PM.prepareFrame(.5);
-      const gl = PM.GL.gl;
+      const GS = (window as any).GS;
+      GS.replaceProject({ ...doc, colorDepth: depth }); GS.pause();
+      await GS.projectAssetsReady; await GS.prepareFrame(.5);
+      const gl = GS.GL.gl;
       for (let n = 0; n < 32 && gl.getError(); n++);
       let raw: Float32Array | undefined;
       const read = gl.readPixels.bind(gl);
       gl.readPixels = (...args: any[]) => { const result = read(...args); if (args[5] === gl.FLOAT) raw = new Float32Array(args[6]); return result; };
       let bytes: Uint8Array;
-      try { bytes = PM.GL.renderToPixels(.5, 320, 180, { mblur: false, exporting: true }); }
+      try { bytes = GS.GL.renderToPixels(.5, 320, 180, { mblur: false, exporting: true }); }
       finally { gl.readPixels = read; }
       const error = gl.getError();
-      if (error || PM.GL.colorDepth !== depth) throw new Error(`Depth ${depth}, actual ${PM.GL.colorDepth}, GL error ${error}`);
+      if (error || GS.GL.colorDepth !== depth) throw new Error(`Depth ${depth}, actual ${GS.GL.colorDepth}, GL error ${error}`);
       const pixels = new Float32Array(320 * 180 * 4);
       for (let y = 0; y < 180; y++) for (let x = 0; x < 320 * 4; x++) {
         const from = (179 - y) * 320 * 4 + x;
@@ -115,9 +115,9 @@ try {
       }
       let source: { width: number; height: number; pixels: number[]; layer: string } | undefined;
       if (kind === 'text') {
-        const layer = PM.proj.layers.find((l: any) => l.type === 'text');
-        const raster = PM.raster(layer, 1, .5);
-        const uploaded = PM.GL.texes.get('r:' + raster.key);
+        const layer = GS.proj.layers.find((l: any) => l.type === 'text');
+        const raster = GS.raster(layer, 1, .5);
+        const uploaded = GS.GL.texes.get('r:' + raster.key);
         if (!uploaded || !raster.cv) throw new Error('Missing uploaded text source');
         const fb = gl.createFramebuffer(), previous = gl.getParameter(gl.FRAMEBUFFER_BINDING);
         try {
@@ -130,7 +130,7 @@ try {
           source = { width: raster.cv.width, height: raster.cv.height, pixels: Array.from(data), layer: layer.id };
         } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, previous); gl.deleteFramebuffer(fb); }
       }
-      return { doc: JSON.parse(JSON.stringify(PM.proj)), pixels: Array.from(pixels), source, dither: gl.isEnabled(gl.DITHER), supported: PM.GL.supportedColorDepths };
+      return { doc: JSON.parse(JSON.stringify(GS.proj)), pixels: Array.from(pixels), source, dither: gl.isEnabled(gl.DITHER), supported: GS.GL.supportedColorDepths };
     }, { doc, depth, kind });
     const id = `${kind}-${depth}`;
     const pixels = new Float32Array(sample.pixels);

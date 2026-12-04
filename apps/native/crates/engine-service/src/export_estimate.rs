@@ -1,8 +1,8 @@
 //! Explicit, idle-worker Studio calibration. No document edits or UI policy.
 use crate::{Shared, Stamp, Viewer, render, studio};
-use pm_protocol::common::{Size, Ticks};
+use gs_protocol::common::{Size, Ticks};
 #[cfg(feature = "kernel")]
-use pm_studio3d_engine::service::calibration::{DenoiseModel, DenoiseProbe, Measurement, Probe};
+use gs_studio3d_engine::service::calibration::{DenoiseModel, DenoiseProbe, Measurement, Probe};
 use serde::Serialize;
 use std::sync::{
     Arc,
@@ -378,10 +378,10 @@ impl Drop for InitializationFinished {
 #[cfg(feature = "kernel")]
 pub(crate) struct Calibration {
     source: studio::DocumentSource,
-    capture: Option<pm_render::Renderer>,
+    capture: Option<gs_render::Renderer>,
     service: Option<studio::StudioService>,
     initializing: Option<
-        std::sync::mpsc::Receiver<Result<(studio::StudioService, pm_render::Renderer), String>>,
+        std::sync::mpsc::Receiver<Result<(studio::StudioService, gs_render::Renderer), String>>,
     >,
     initialization: Option<(wgpu::Device, wgpu::Queue, std::sync::mpsc::SyncSender<()>)>,
     factory_busy: Arc<std::sync::atomic::AtomicBool>,
@@ -415,12 +415,12 @@ impl Calibration {
         size: Size,
         frames: u64,
         render_scale: f32,
-        definitions: pm_protocol::definitions::DefinitionSetSnapshot,
-        fonts: Option<&pm_render::text::host::RenderFonts>,
+        definitions: gs_protocol::definitions::DefinitionSetSnapshot,
+        fonts: Option<&gs_render::text::host::RenderFonts>,
         wake: std::sync::mpsc::SyncSender<()>,
     ) -> Result<Self, String> {
         validate(size, frames)?;
-        let dimensions = pm_studio3d_engine::compositor::scaled_export_request(
+        let dimensions = gs_studio3d_engine::compositor::scaled_export_request(
             &studio::SceneRequest {
                 composition: scene.comp.clone(),
                 revision: scene.doc.revision(),
@@ -437,16 +437,16 @@ impl Calibration {
             .to_value()
             .ok_or("empty export estimate document")?;
         let canonical: serde_json::Value =
-            serde_json::from_str(&pm_model::json::to_canonical_string(&value))
+            serde_json::from_str(&gs_model::json::to_canonical_string(&value))
                 .map_err(|e| e.to_string())?;
-        let fps = pm_model::ingest::IngestRate::of_composition(&pm_scene3d::to_model(
+        let fps = gs_model::ingest::IngestRate::of_composition(&gs_scene3d::to_model(
             &canonical["comps"][&scene.comp],
         ))
         .map_err(|e| e.to_string())?
         .fps;
         let frame_time = |frame: u64| -> Result<i64, String> {
             let offset =
-                pm_time::ticks_from_seconds(frame as f64 / fps).map_err(|e| e.to_string())?;
+                gs_time::ticks_from_seconds(frame as f64 / fps).map_err(|e| e.to_string())?;
             time.get()
                 .checked_add(offset)
                 .ok_or_else(|| "export estimate range exceeds supported time".into())
@@ -513,7 +513,7 @@ impl Calibration {
                         let _finished = finished;
                         let result =
                             studio::StudioService::with_device(device.clone(), queue.clone(), w, h)
-                                .map(|service| (service, pm_render::Renderer::new(device, queue)));
+                                .map(|service| (service, gs_render::Renderer::new(device, queue)));
                         let _ = ready.send(result);
                     })
                     .map_err(|e| e.to_string())?;
@@ -531,7 +531,7 @@ impl Calibration {
                 }
             }
         }
-        use pm_studio3d_engine::{
+        use gs_studio3d_engine::{
             compositor::Source,
             extract::{FinalQuality, SceneSource},
             service::{Denoise, Tier},
@@ -544,13 +544,13 @@ impl Calibration {
             fn auxiliary_layers(
                 &self,
                 r: &studio::SceneRequest,
-            ) -> Result<Vec<pm_studio3d_engine::extract::AuxiliaryLayer>, String> {
+            ) -> Result<Vec<gs_studio3d_engine::extract::AuxiliaryLayer>, String> {
                 self.0.auxiliary_layers(r)
             }
             fn layer_failures(
                 &self,
                 r: &studio::SceneRequest,
-            ) -> Result<Vec<pm_render::LayerFailure>, String> {
+            ) -> Result<Vec<gs_render::LayerFailure>, String> {
                 self.0.layer_failures(r)
             }
             fn final_quality(
@@ -561,7 +561,7 @@ impl Calibration {
             }
         }
         let name = ["draft", "preview", "production", "final"][self.stage / 3];
-        let q = pm_scene3d::quality::preset(name).map_err(|e| e.to_string())?;
+        let q = gs_scene3d::quality::preset(name).map_err(|e| e.to_string())?;
         let half = name != "final";
         if name != "draft" && self.denoise_models[usize::from(half)].is_none() {
             let probe = self
@@ -582,7 +582,7 @@ impl Calibration {
         let policy = Policy(
             &self.source,
             FinalQuality {
-                sampling: pm_studio3d_engine::sampling::SamplingPolicy {
+                sampling: gs_studio3d_engine::sampling::SamplingPolicy {
                     perceptual_noise: q["perceptualNoise"].as_bool().unwrap_or(false),
                     edge_multiplier: q["edgeSamplesMultiplier"].as_u64().unwrap_or(4) as u32,
                     diffuse_bounces: q["diffuseBounces"].as_u64().unwrap_or(0) as u32,
@@ -892,7 +892,7 @@ mod tests {
     #[test]
     fn viewer_requests_coalesce_and_changed_frames_cancel_without_calibrating() {
         use crate::{EngineService, Output, Quality, ViewerConfig};
-        let service = EngineService::start(pm_gpu::Gpu::new("estimate queue").unwrap()).unwrap();
+        let service = EngineService::start(gs_gpu::Gpu::new("estimate queue").unwrap()).unwrap();
         let (entered, signal) = std::sync::mpsc::channel();
         let (release, barrier) = std::sync::mpsc::channel();
         *service.shared.before_submit.lock().unwrap() = Some(Box::new(move || {
@@ -901,8 +901,8 @@ mod tests {
                 .recv_timeout(std::time::Duration::from_secs(20))
                 .unwrap();
         }));
-        let doc = pm_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
-        let snapshot = pm_kernel::DocumentStore::new_untitled(doc).snapshot();
+        let doc = gs_model::json::parse(include_str!("../tests/fixtures/shapes.json")).unwrap();
+        let snapshot = gs_kernel::DocumentStore::new_untitled(doc).snapshot();
         let comp = snapshot.open_comp().unwrap();
         let viewer = service
             .viewer(ViewerConfig {
@@ -917,7 +917,7 @@ mod tests {
                     crop: None,
                 },
                 layer: None,
-                rate: pm_time::Rate::FPS_30,
+                rate: gs_time::Rate::FPS_30,
                 end: None,
                 audio: false,
             })

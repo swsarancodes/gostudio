@@ -1,4 +1,4 @@
-use pm_design::*;
+use gs_design::*;
 #[test]
 fn snapshot() {
     let all: Vec<_> = [Scheme::Light, Scheme::Dark]
@@ -22,7 +22,7 @@ fn snapshot() {
         .collect();
     let json = serde_json::to_string_pretty(&all).unwrap() + "\n";
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/tokens.snapshot.json");
-    if std::env::var_os("PM_UPDATE_DESIGN_SNAPSHOT").is_some() {
+    if std::env::var_os("GS_UPDATE_DESIGN_SNAPSHOT").is_some() {
         std::fs::write(&p, &json).unwrap();
     }
     assert_eq!(json, std::fs::read_to_string(p).unwrap());
@@ -76,7 +76,7 @@ fn placement_accessibility_and_motion_contract() {
         "Reduce Transparency makes the window solid"
     );
     assert_eq!(solid.translucency.panel, 1.);
-    assert_eq!(t.colors.accent, 0xfa6310);
+    assert_eq!(t.colors.accent, 0xe47600);
 }
 fn contrast(a: u32, b: u32) -> f64 {
     let lum = |c: u32| {
@@ -160,7 +160,7 @@ fn a_strip_keeps_its_layer_hue_and_its_states_differ_by_the_rim() {
         let [r, g, b] = [16, 8, 0].map(|s| (colour >> s) & 255);
         assert!(g > r && g > b, "green stays green: {colour:06x}");
     }
-    let lightness = |c| pm_design::color::to_oklch(c).0;
+    let lightness = |c| gs_design::color::to_oklch(c).0;
     assert!(
         lightness(m.top) < lightness(m.bottom),
         "as the reference: deep at the top, more luminous toward the foot"
@@ -210,7 +210,7 @@ fn a_strip_keeps_its_layer_hue_and_its_states_differ_by_the_rim() {
     assert_eq!(m.shadow.1, 0., "a resting strip has no shadow");
     let gray = dark.strip(dark.colors.labels.gray, StripState::Rest);
     assert!(
-        pm_design::color::to_oklch(gray.bottom).1 < 0.01,
+        gs_design::color::to_oklch(gray.bottom).1 < 0.01,
         "neutral stays neutral"
     );
     for t in [dark, Tokens::new(Scheme::Light, Accessibility::default())] {
@@ -235,7 +235,7 @@ fn a_strip_keeps_its_layer_hue_and_its_states_differ_by_the_rim() {
 /// light canvas's pale tint.
 #[test]
 fn a_dark_strip_glows_at_its_foot_under_the_name() {
-    let oklch = pm_design::color::to_oklch;
+    let oklch = gs_design::color::to_oklch;
     let dark = Tokens::new(Scheme::Dark, Accessibility::default());
     let light = Tokens::new(Scheme::Light, Accessibility::default());
     let l = &dark.colors.labels;
@@ -254,7 +254,7 @@ fn a_dark_strip_glows_at_its_foot_under_the_name() {
         } else {
             assert_eq!(m.glow.1, 0., "{hue:06x}");
         }
-        let lit = pm_design::mix(m.bottom, m.glow.0, m.glow.1);
+        let lit = gs_design::mix(m.bottom, m.glow.0, m.glow.1);
         let (was, is) = (
             contrast(m.foreground, m.bottom),
             contrast(m.foreground, lit),
@@ -272,7 +272,7 @@ fn a_dark_strip_glows_at_its_foot_under_the_name() {
         assert_eq!(light.strip(hue, StripState::Rest).glow.1, 0., "{hue:06x}");
     }
     // The band ends where a name's foot is measured: no name stands on it.
-    assert!(pm_design::GLOW_REACH > 0.15 && pm_design::GLOW_REACH < 0.3);
+    assert!(gs_design::GLOW_REACH > 0.15 && gs_design::GLOW_REACH < 0.3);
     // Green is the brightest of the slabs, never muted.
     let (green, blue) = (
         dark.strip(l.green, StripState::Rest),
@@ -289,7 +289,7 @@ fn a_dark_strip_glows_at_its_foot_under_the_name() {
 /// level line is the hue's light tone, never dark either.
 #[test]
 fn a_waveform_is_light_inside_the_glass() {
-    let lightness = |c| pm_design::color::to_oklch(c).0;
+    let lightness = |c| gs_design::color::to_oklch(c).0;
     let laid = |m: &Strip, (c, a): (u32, f32)| mix(m.bottom, c, a);
     for scheme in [Scheme::Dark, Scheme::Light] {
         let t = Tokens::new(scheme, Accessibility::default());

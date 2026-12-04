@@ -3,11 +3,11 @@
  *
  *   bun engine/corpus/src/capture.ts [--id <capture-id>] [--root <dir>]
  *        [--only <prefix,...>] [--skip-synthetic] [--skip-scenarios] [--skip-real]
- *        [--real <file.pmv>] [--real-step <seconds>] [--no-eval] [--restart-every <n>]
+ *        [--real <file.gsv>] [--real-step <seconds>] [--no-eval] [--restart-every <n>]
  *        [--label <text>] [--text-only]
  *
  * Writes to <root>/<capture-id>/ (default root: ~/Library/Application Support/
- * Powermove Engine Corpus). Never writes inside the repository. See
+ * goStudio Engine Corpus). Never writes inside the repository. See
  * docs/engine/corpus.md for the layout and formats.
  */
 import { execFileSync } from 'node:child_process';
@@ -27,8 +27,8 @@ import { textOnly, textOnlyProjects } from './text-only';
 import { compareSubset, type Issue } from './validate';
 import { verifyCapture } from './verify';
 
-export const DEFAULT_ROOT = path.join(os.homedir(), 'Library/Application Support/Powermove Engine Corpus');
-export const DEFAULT_REAL = path.join(os.homedir(), 'Documents/Powermove ad.pmv');
+export const DEFAULT_ROOT = path.join(os.homedir(), 'Library/Application Support/goStudio Engine Corpus');
+export const DEFAULT_REAL = path.join(os.homedir(), 'Documents/goStudio ad.gsv');
 
 interface Options {
   id?: string; root: string; only: string[]; synthetic: boolean; scenarios: boolean; real: boolean;
@@ -135,14 +135,14 @@ async function captureSamples(session: Session, out: string, dir: string, sample
     try {
       const result = await session.legacy.evaluate(args => (window as any).__corpus.capture(args), { time, width: size[0], height: size[1], alpha, evaluate, blurSamples });
       const name = timeLabel(time);
-      const text = { Software: 'Powermove engine corpus (legacy capture)', Source: `${label} @ ${time}s`, Alpha: 'opaque export path (topDownOpaque, over black)' };
+      const text = { Software: 'goStudio engine corpus (legacy capture)', Source: `${label} @ ${time}s`, Alpha: 'opaque export path (topDownOpaque, over black)' };
       sample.png = writePng(out, `${dir}/frames/${name}.png`, size[0], size[1], decode(result.opaque.base64), text);
       if (result.alpha) {
         sample.alphaPng = writePng(out, `${dir}/frames/${name}.alpha.png`, size[0], size[1], decode(result.alpha.straightBase64), { ...text, Alpha: 'straight alpha, exporter alphaFrame conversion of the transparent render' });
         sample.float = writeFloat(out, `${dir}/frames/${name}.rgba32f`, {
           width: size[0], height: size[1], rowOrder: 'top-down', alpha: 'premultiplied', time, sourcePrecision: 'binary16',
           encoding: 'Legacy compositor working values: display encoding E, Rec.709 primaries, premultiplied, unclamped; the accumulator is an RGBA16F texture, so every value is exactly representable in binary16',
-          source: `PM.GL.renderToPixels(t, w, h, ${JSON.stringify(result.alpha.options)}) via gl.readPixels(RGBA, FLOAT)`,
+          source: `GS.GL.renderToPixels(t, w, h, ${JSON.stringify(result.alpha.options)}) via gl.readPixels(RGBA, FLOAT)`,
         }, decode(result.alpha.floatBase64));
       }
       for (const blur of result.blur ?? []) {
@@ -151,7 +151,7 @@ async function captureSamples(session: Session, out: string, dir: string, sample
           float: writeFloat(out, `${dir}/frames/${name}.mb${blur.samples}.rgba32f`, {
             width: size[0], height: size[1], rowOrder: 'top-down', alpha: 'premultiplied', time, sourcePrecision: 'binary16',
             encoding: 'Legacy compositor working values: display encoding E, Rec.709 primaries, premultiplied, unclamped; the accumulator is an RGBA16F texture, so every value is exactly representable in binary16',
-            source: `PM.GL.renderToPixels(t, w, h, ${JSON.stringify(blur.options)}) via gl.readPixels(RGBA, FLOAT)`,
+            source: `GS.GL.renderToPixels(t, w, h, ${JSON.stringify(blur.options)}) via gl.readPixels(RGBA, FLOAT)`,
           }, decode(blur.floatBase64)),
         });
       }
@@ -200,7 +200,7 @@ async function captureSynthetic(session: Session, out: string, project: CorpusPr
     record.missingDefinitions = missingDefinitions(project.doc, opened.hydrated);
     for (const extension of project.extensions ?? []) {
       for (const [type, definition] of Object.entries(EXTENSION_EFFECTS).filter(([, item]) => item.extension === extension)) {
-        const live: string[] | null = await session.legacy.evaluate((id: string) => (window as any).PM.Kernel.effects.get(id)?.params?.map((param: any) => param.k) ?? null, type);
+        const live: string[] | null = await session.legacy.evaluate((id: string) => (window as any).GS.Kernel.effects.get(id)?.params?.map((param: any) => param.k) ?? null, type);
         const matches = !!live && live.length === definition.params.length && live.every((key, index) => key === definition.params[index]);
         record.extensionChecks.push({ extension, effect: type, registered: !!live, paramsMatch: matches });
         if (!matches) record.hydrateIssues.push({ path: `extension ${extension}`, message: `effect ${type} ${live ? `parameters ${live.join(',')} differ from the corpus list` : 'is not registered'}` });
@@ -223,7 +223,7 @@ async function captureSynthetic(session: Session, out: string, project: CorpusPr
       await session.legacy.evaluate(doc => (window as any).__corpus.open(doc), rewritten);
       record.mediaPending = await session.legacy.evaluate(() => (window as any).__corpus.waitForMedia(30000));
     }
-    const loaded = await session.legacy.evaluate(() => JSON.stringify((window as any).PM.proj));
+    const loaded = await session.legacy.evaluate(() => JSON.stringify((window as any).GS.proj));
     record.loaded = writeFile(out, `${dir}/loaded.json`, loaded + '\n');
     record.settle = await session.legacy.evaluate(t => (window as any).__corpus.settle(t), project.samples[0]!);
     await captureSamples(session, out, dir, project.samples, described.size, described.alpha, evaluate, record, project.id, project.blurSamples);
@@ -238,8 +238,8 @@ async function captureSynthetic(session: Session, out: string, project: CorpusPr
 
 async function captureScenarios(session: Session, out: string): Promise<Record<string, unknown>> {
   await session.legacy.evaluate(() => {
-    const PM = (window as any).PM;
-    window.dispatchEvent(new CustomEvent('pm-open-project', { detail: PM.mkProject({ name: 'Rendering performance scenarios' }) }));
+    const GS = (window as any).GS;
+    window.dispatchEvent(new CustomEvent('gs-open-project', { detail: GS.mkProject({ name: 'Rendering performance scenarios' }) }));
   });
   session.opened++;
   const result = await session.legacy.evaluate(renderingPerformanceScenarios);
@@ -259,7 +259,7 @@ async function captureScenarios(session: Session, out: string): Promise<Record<s
   }
   const summary = {
     source: 'apps/desktop/e2e/rendering-performance.spec.ts, "shared renderer preserves pixels across grouped previews and captures"',
-    rawFormat: 'exact PM.GL.renderToPixels bytes: RGBA8, bottom-up rows, premultiplied (opaque captures have alpha 255); sha256 matches the spec\'s hashes',
+    rawFormat: 'exact GS.GL.renderToPixels bytes: RGBA8, bottom-up rows, premultiplied (opaque captures have alpha 255); sha256 matches the spec\'s hashes',
     count: Object.keys(hashes).length, hashes, images, flatMatches: result.flatMatches, glErrors: result.errors, glError: result.glError,
   };
   writeFile(out, 'scenarios/rendering-performance/hashes.json', JSON.stringify({ hashes }, null, 2) + '\n');
@@ -279,21 +279,21 @@ async function captureReal(session: Session, out: string, file: string, step: nu
     const copy = path.join(session.legacy.userData, path.basename(file));
     copyFileSync(file, copy);
     await session.legacy.evaluateMain(({ dialog }, filePath: string) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] }); }, copy);
-    const before = await session.legacy.evaluate(() => (window as any).PM.proj.id);
-    await session.legacy.evaluate(() => (window as any).PM.openProject());
+    const before = await session.legacy.evaluate(() => (window as any).GS.proj.id);
+    await session.legacy.evaluate(() => (window as any).GS.openProject());
     session.opened++;
-    await session.legacy.waitFor((id: string) => (window as any).PM.proj.id !== id, before, 120_000);
-    await session.legacy.evaluate(async () => { await (window as any).PM.projectAssetsReady; });
+    await session.legacy.waitFor((id: string) => (window as any).GS.proj.id !== id, before, 120_000);
+    await session.legacy.evaluate(async () => { await (window as any).GS.projectAssetsReady; });
     record.mediaPending = await session.legacy.evaluate(() => (window as any).__corpus.waitForMedia(180000));
     if (isolateText) {
-      const snapshot = await session.legacy.evaluate(() => JSON.stringify((window as any).PM.proj));
+      const snapshot = await session.legacy.evaluate(() => JSON.stringify((window as any).GS.proj));
       const isolated = textOnly(JSON.parse(snapshot));
-      await session.legacy.evaluate((doc: any) => { const PM = (window as any).PM; PM.replaceProject(doc); PM.invalidate(); }, isolated);
+      await session.legacy.evaluate((doc: any) => { const GS = (window as any).GS; GS.replaceProject(doc); GS.invalidate(); }, isolated);
     }
-    const info = await session.legacy.evaluate(() => { const PM = (window as any).PM; return { w: PM.proj.w, h: PM.proj.h, dur: PM.proj.dur, fps: PM.proj.fps, name: PM.proj.name, layers: PM.proj.layers.length, comps: Object.keys(PM.proj.comps || {}).length, assets: Object.keys(PM.proj.assets || {}).length }; });
+    const info = await session.legacy.evaluate(() => { const GS = (window as any).GS; return { w: GS.proj.w, h: GS.proj.h, dur: GS.proj.dur, fps: GS.proj.fps, name: GS.proj.name, layers: GS.proj.layers.length, comps: Object.keys(GS.proj.comps || {}).length, assets: Object.keys(GS.proj.assets || {}).length }; });
     record.title = info.name;
     record.covers = [`${info.layers} root layers`, `${info.comps} nested compositions`, `${info.assets} assets`, `${info.w}x${info.h} at ${info.fps} fps, ${info.dur}s`];
-    const loaded = await session.legacy.evaluate(() => JSON.stringify((window as any).PM.proj));
+    const loaded = await session.legacy.evaluate(() => JSON.stringify((window as any).GS.proj));
     record.loaded = writeFile(out, `${dir}/loaded.json`, loaded + '\n');
     const samples: number[] = [];
     const lastFrame = Math.max(0, info.dur - 1 / info.fps);
@@ -383,14 +383,14 @@ export async function capture(options: Options): Promise<string> {
     const files = all.flatMap(record => record.samples.flatMap(sample =>
       [sample.png, sample.alphaPng, sample.float?.data, sample.float?.header, ...(sample.blur ?? []).flatMap(b => [b.float.data, b.float.header]), sample.eval].filter(Boolean) as FileRecord[]));
     const manifest = {
-      format: 'powermove-engine-corpus', version: 1, id, label: options.label,
+      format: 'gostudio-engine-corpus', version: 1, id, label: options.label,
       createdAt: startedAt, finishedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started),
       engine: { commit: head, dirty, branch: git('rev-parse', '--abbrev-ref', 'HEAD'), build },
       app: appVersions, gpu: environment, machine: machine(),
       settings: {
-        opaque: 'PM.GL.renderToPixels(t, w, h, {mblur: true, mbSamples: 16, shutter, opaque: true, topDownOpaque: true}) after PM.prepareFrame(t), PM.quality = 1',
-        transparent: 'PM.GL.renderToPixels(t, w, h, {transparent: true, mblur: true, mbSamples: 20, shutter}); float readback captured, plus the exporter alphaFrame straight-alpha conversion',
-        evaluation: 'every channel from PM.allProps through PM.ev / PM.evP, resolved content, local and world matrices, world opacity, planeMatrix for 3D layers, GL.bounds, text layout, caption bounds, path values, precomp source times (recursive), scene3d.describe()',
+        opaque: 'GS.GL.renderToPixels(t, w, h, {mblur: true, mbSamples: 16, shutter, opaque: true, topDownOpaque: true}) after GS.prepareFrame(t), GS.quality = 1',
+        transparent: 'GS.GL.renderToPixels(t, w, h, {transparent: true, mblur: true, mbSamples: 20, shutter}); float readback captured, plus the exporter alphaFrame straight-alpha conversion',
+        evaluation: 'every channel from GS.allProps through GS.ev / GS.evP, resolved content, local and world matrices, world opacity, planeMatrix for 3D layers, GL.bounds, text layout, caption bounds, path values, precomp source times (recursive), scene3d.describe()',
       },
       shaderPresetCheck,
       generated: { dir: 'generated', projects: corpus.projects.length, media: corpus.media },

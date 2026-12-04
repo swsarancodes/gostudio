@@ -17,7 +17,7 @@ with the kit and `metrics.*`/`colors.*`/`typography.*` tokens only:
   results, and errors as title + words with Try Again and a Details well
   (raw provider JSON is never the message). Prose is Markdown drawn as native
   styled runs (`metadata.runs`). The transcript follows its end while the
-  reader is there (`data-pm-follow`) and offers Scroll to latest otherwise.
+  reader is there (`data-gs-follow`) and offers Scroll to latest otherwise.
 - **Empty and connection states**: "Make your next move" with the three
   suggestions per access mode; signed out → provider choice + Connect;
   a stopped service → the error notice with Try Again.
@@ -41,7 +41,7 @@ with the kit and `metrics.*`/`colors.*`/`typography.*` tokens only:
   `stopped`). Opened content springs in (`metadata.reveal`); chevrons turn a
   quarter (`metadata.disclose`).
 - **Steering and the queue**: mid-turn, Return steers where the harness reads
-  a word live (Aero, Codex app-server, Claude Code: `native.steering ===
+  a word live (goStudio Agent, Codex app-server, Claude Code: `native.steering ===
   "live"`); the line over the composer offers Queue instead. `codex exec`
   can't, so Return queues and a queued row's Send now restarts the turn with
   it. Queued messages (`snapshot.queue`) wait above the composer, in order:
@@ -54,11 +54,11 @@ The older lane notes below describe the 2026-11-01 provisional tree.
 **Partial implementation; blocked for native panel acceptance. All visual output is provisional
 until design review.** Entry: `index.ts`. Source spec:
 `docs/native/design/panels/agent-panel.md` and its shared README/owner decisions.
-This lane changes only this directory, thin `pm-panel-agentpanel` adapter code
+This lane changes only this directory, thin `gs-panel-agentpanel` adapter code
 and the one required native lockfile dependency edge. No existing consumer is
 removed; Effects, the 266 pt layer list and the absence of web export are retained.
 
-The panel uses the UI kit for available controls and pm-design token references.
+The panel uses the UI kit for available controls and gs-design token references.
 Structural `div`/`text` nodes describe containers and neutral placeholders; there
 are no custom push buttons, text editors, glyph renderers or browser controls.
 Unavailable controls are deliberately inactive. Their `metadata.apiGap` identifies
@@ -67,7 +67,7 @@ renderer command. These trees cannot yet provide the complete specified UI.
 
 ## Model and host wiring
 
-`pm_panel_agentpanel::v4` maps actual model names (not the spec's proposed names)
+`gs_panel_agentpanel::v4` maps actual model names (not the spec's proposed names)
 to a bounded `Snapshot` and id-based dispatch. `Window` pairs immutable archived
 rows with their flattened `TranscriptIndex`: even a single 60k-step trace pages
 three rows without serializing the entire trace. Cache it per thread/archive
@@ -181,7 +181,7 @@ redesign the already specified controls.
 | Decision                                                                                                | Selecting rule                                                                               |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Retain model effects/actual acknowledgements and exact Unicode/newlines; refuse stale/ambiguous actions | N3/N7: authored intent and inspectable id-based admission                                    |
-| Keep native coordinator, storage owner and kernel authority; enqueue without native-thread JS waits     | N8 and pm-kernel single-writer architecture                                                  |
+| Keep native coordinator, storage owner and kernel authority; enqueue without native-thread JS waits     | N8 and gs-kernel single-writer architecture                                                  |
 | Use kit/token descriptions; explicit neutral placeholders for missing APIs                              | N1/N3 + design ownership: do not invent controls, measurements, strings or renderer behavior |
 | Cache/window archived steps; avoid draft attachment-body copies                                         | N1/N2: large professional sessions must remain usable; physical latency remains unproved     |
 | Leave every old consumer/archive/extension path intact                                                  | N4/N6 and prune rule; no data migration/deletion or contract cutover is authorized here      |
@@ -189,16 +189,16 @@ redesign the already specified controls.
 
 ## Reproduction and macOS gate
 
-Every shell: `source /workspace/.tools/activate.sh; cd /workspace/powermove`.
+Every shell: `source /workspace/.tools/activate.sh; cd /workspace/gostudio`.
 Runtime/test prerequisites: Rust 1.96.1, Bun 1.4.4 and the frozen package lock.
 The own Rust example is declared in the model manifest; tests reference no spikes,
 private files, GNU utilities, platform temp paths or installed user state.
 
 ```sh
 cd apps/native
-cargo test --locked -p pm-panel-agentpanel -p pm-surface
-cargo clippy --locked -p pm-panel-agentpanel --all-targets --no-deps -- -D warnings
-cargo fmt -p pm-panel-agentpanel --check
+cargo test --locked -p gs-panel-agentpanel -p gs-surface
+cargo clippy --locked -p gs-panel-agentpanel --all-targets --no-deps -- -D warnings
+cargo fmt -p gs-panel-agentpanel --check
 cd js/v4
 bun install --frozen-lockfile
 bun test

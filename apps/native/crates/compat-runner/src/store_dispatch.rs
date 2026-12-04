@@ -1,12 +1,12 @@
 //! Store contributions go to the kernel's real provider stacks. Callback
 //! continuations return to the confined owner after releasing the kernel lock.
 use crate::{StoreAuthority, StoreDispatch};
-use pm_kernel::{
+use gs_kernel::{
     state::{Registration, StateOp, StateTransaction},
     tx::Writer,
 };
-use pm_runtime_v8::{Error, Generation, HostBudget, Result};
-use pm_store_host::adapter::StoreSession;
+use gs_runtime_v8::{Error, Generation, HostBudget, Result};
+use gs_store_host::adapter::StoreSession;
 use serde_json::{Value, json};
 use std::sync::Mutex;
 
@@ -193,7 +193,7 @@ impl StoreDispatch for KernelStoreDispatch {
                             token,
                             owner: self.owner,
                             id,
-                            definition: pm_model::json::parse(&definition.to_string())
+                            definition: gs_model::json::parse(&definition.to_string())
                                 .map_err(|_| Error::Invalid("Store definition"))?,
                         },
                     }],
@@ -228,7 +228,7 @@ impl StoreDispatch for KernelStoreDispatch {
                     .find(|entry| entry.id == id && entry.owner == self.owner)
                     .ok_or(Error::Invalid("Store command owner"))?;
                 let definition: Value =
-                    serde_json::from_str(&pm_model::json::to_canonical_string(&entry.definition))
+                    serde_json::from_str(&gs_model::json::to_canonical_string(&entry.definition))
                         .map_err(|_| Error::Invalid("Store command"))?;
                 Ok(
                     json!({"callback":{"run":definition["run"],"when":definition.get("when"),"args":&params[1..]}}),

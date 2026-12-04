@@ -1,7 +1,7 @@
-//! The Powermove Cloud account (S083–S086): sign in with Google through the
-//! browser (PKCE, the `powermove://auth` return link) or with an emailed
+//! The goStudio Cloud account (S083–S086): sign in with Google through the
+//! browser (PKCE, the `gostudio://auth` return link) or with an emailed
 //! code, choose a publisher handle, Remember Installs, sign out and delete the
-//! account. Protocol state lives in `pm-services` (`agent_auth`); this is the
+//! account. Protocol state lives in `gs-services` (`agent_auth`); this is the
 //! host: the registry over the system HTTP stack (bearer only to the registry
 //! origin, never across a foreign redirect), the session in the macOS
 //! Keychain, AppKit sheets for the steps, and Settings › Account rows through
@@ -11,9 +11,9 @@ use crate::cloud_human::{self, HumanGate};
 use gpui::{App, AsyncApp, Global};
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use pm_agents::inference::{Billing, BillingAnswer};
-use pm_compat_runner::store_install;
-use pm_services::{
+use gs_agents::inference::{Billing, BillingAnswer};
+use gs_compat_runner::store_install;
+use gs_services::{
     ServiceError, ServiceErrorCode,
     surfaces::{
         agent_auth::{
@@ -64,19 +64,19 @@ impl Keychain {
         // profile instead; shipped Developer ID builds keep the Keychain.
         if cfg!(feature = "profile-session") {
             let id =
-                crate::platform::bundle_id().unwrap_or_else(|| "com.powermove.native.dev".into());
+                crate::platform::bundle_id().unwrap_or_else(|| "io.goml.gostudio.native.dev".into());
             return Self::with_items(
-                format!("{id} Powermove Cloud"),
+                format!("{id} goStudio Cloud"),
                 "session".into(),
                 None,
                 Box::new(ProfileItems::new(profile)),
             );
         }
-        let mut keychain = Self::named("Powermove Cloud", "session");
+        let mut keychain = Self::named("goStudio Cloud", "session");
         // Settings › Extensions › Sign-Ins from the Original App. Release builds
         // only: a development build never reads or touches a real account.
-        // Never in Powermove Preview: those items belong to the main app.
-        if !cfg!(debug_assertions) && !pm_first_launch::preview::identity().preview {
+        // Never in goStudio Preview: those items belong to the main app.
+        if !cfg!(debug_assertions) && !gs_first_launch::preview::identity().preview {
             keychain.migrated = Some(profile.to_owned());
         }
         keychain
@@ -84,7 +84,7 @@ impl Keychain {
     /// `<bundle id> <name>` / `account`.
     #[cfg(target_os = "macos")]
     pub fn named(name: &str, account: &str) -> Self {
-        let id = crate::platform::bundle_id().unwrap_or_else(|| "com.powermove.native.dev".into());
+        let id = crate::platform::bundle_id().unwrap_or_else(|| "io.goml.gostudio.native.dev".into());
         Self::with_items(
             format!("{id} {name}"),
             account.into(),
@@ -113,7 +113,7 @@ impl Keychain {
         let Some(profile) = &self.migrated else {
             return Ok(Vec::new());
         };
-        let locators = pm_kernel::profile::registered_secrets(profile, "cloud/session")
+        let locators = gs_kernel::profile::registered_secrets(profile, "cloud/session")
             .map_err(|e| e.to_string())?;
         Ok(locators
             .into_iter()
@@ -286,10 +286,10 @@ pub(crate) mod keychain {
     /// Every Keychain call goes through here first. A development build
     /// launched against the local fakes answers from their fake store, and a
     /// missing or invalid fake-store setting closes the Keychain instead of
-    /// falling through to the real one (`pm_agents::edge::keychain_mode`).
-    fn fake() -> Option<Box<dyn pm_agents::edge::Secrets>> {
-        use pm_agents::edge::{KeychainMode, RefusedKeychain, keychain_mode};
-        let vars = std::env::vars().filter(|(k, _)| k.starts_with("PM_")).collect();
+    /// falling through to the real one (`gs_agents::edge::keychain_mode`).
+    fn fake() -> Option<Box<dyn gs_agents::edge::Secrets>> {
+        use gs_agents::edge::{KeychainMode, RefusedKeychain, keychain_mode};
+        let vars = std::env::vars().filter(|(k, _)| k.starts_with("GS_")).collect();
         match keychain_mode(&vars) {
             KeychainMode::Real => None,
             KeychainMode::Fake(store) => Some(Box::new(store)),
@@ -297,14 +297,14 @@ pub(crate) mod keychain {
         }
     }
     pub fn read(service: &str, account: &str) -> Result<Option<Vec<u8>>, String> {
-        use pm_agents::edge::Secrets as _;
+        use gs_agents::edge::Secrets as _;
         if let Some(fake) = fake() {
             return fake.read(service, account);
         }
         Ok(find(service, account, false)?.map(|(bytes, _)| bytes))
     }
     pub fn delete(service: &str, account: &str) -> Result<(), String> {
-        use pm_agents::edge::Secrets as _;
+        use gs_agents::edge::Secrets as _;
         if let Some(fake) = fake() {
             return fake.delete(service, account);
         }
@@ -318,7 +318,7 @@ pub(crate) mod keychain {
         Ok(())
     }
     pub fn write(service: &str, account: &str, bytes: &[u8]) -> Result<(), String> {
-        use pm_agents::edge::Secrets as _;
+        use gs_agents::edge::Secrets as _;
         if let Some(fake) = fake() {
             return fake.write(service, account, bytes);
         }
@@ -371,7 +371,7 @@ fn stored_token(vault: &dyn Vault, origin: &str) -> Option<Secret> {
 fn unix_seconds(iso: &str) -> Option<u64> {
     let (date, time) = iso.split_once('T')?;
     let mut d = date.split('-').map(|p| p.parse::<u32>().ok());
-    let day = pm_services::surfaces::store::civil_days((d.next()?? as i32, d.next()??, d.next()??));
+    let day = gs_services::surfaces::store::civil_days((d.next()?? as i32, d.next()??, d.next()??));
     let mut t = time.get(..8)?.split(':').map(|p| p.parse::<u64>().ok());
     let seconds = t.next()?? * 3600 + t.next()?? * 60 + t.next()??;
     u64::try_from(day).ok().map(|d| d * 86_400 + seconds)
@@ -401,7 +401,7 @@ pub struct Http {
     /// How often the check's result is asked for, and for how long.
     poll: std::time::Duration,
     patience: std::time::Duration,
-    /// Told when Powermove refuses the stored session (`session_ended`).
+    /// Told when goStudio refuses the stored session (`session_ended`).
     ended: Option<async_channel::Sender<()>>,
 }
 impl Http {
@@ -422,7 +422,7 @@ impl Http {
         self.ended = Some(ended);
         self
     }
-    /// Powermove refused the stored session (401): forgotten, as Sign Out
+    /// goStudio refused the stored session (401): forgotten, as Sign Out
     /// does, and the app is told, so every surface shows signed out. Never a
     /// dead account left on screen.
     pub(crate) fn session_ended(&mut self) {
@@ -460,7 +460,7 @@ impl Http {
         path: &str,
         body: Option<Value>,
         auth: bool,
-    ) -> pm_services::Result<Value> {
+    ) -> gs_services::Result<Value> {
         let kind = body.as_ref().map(|_| "application/json".to_owned());
         let bytes = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
         self.send(method, path, bytes, kind, auth)
@@ -472,7 +472,7 @@ impl Http {
         body: Vec<u8>,
         kind: Option<String>,
         auth: bool,
-    ) -> pm_services::Result<Value> {
+    ) -> gs_services::Result<Value> {
         let bearer = if auth {
             Some(
                 stored_token(self.vault.as_ref(), self.origin).ok_or_else(|| {
@@ -503,7 +503,7 @@ impl Http {
         kind: Option<String>,
         bearer: Option<Secret>,
         deadline: std::time::Duration,
-    ) -> pm_services::Result<Value> {
+    ) -> gs_services::Result<Value> {
         #[cfg(debug_assertions)]
         if review_cloud() {
             return review::answer(method, path, &body);
@@ -568,9 +568,9 @@ impl Http {
         bearer: Option<&Secret>,
         human: Option<&str>,
         deadline: std::time::Duration,
-    ) -> pm_services::Result<pm_runtime_v8::FetchResponse> {
+    ) -> gs_services::Result<gs_runtime_v8::FetchResponse> {
         let mut headers = vec![(
-            "X-Powermove-Client".to_owned(),
+            "X-goStudio-Client".to_owned(),
             format!("desktop/{}", env!("CARGO_PKG_VERSION")),
         )];
         if let Some(kind) = kind {
@@ -580,10 +580,10 @@ impl Http {
             headers.push(("Authorization".into(), format!("Bearer {}", token.expose())));
         }
         if let Some(clearance) = human {
-            headers.push(("X-Powermove-Human".into(), clearance.to_owned()));
+            headers.push(("X-goStudio-Human".into(), clearance.to_owned()));
         }
-        pm_compat_runner::net::send(
-            pm_runtime_v8::FetchRequest {
+        gs_compat_runner::net::send(
+            gs_runtime_v8::FetchRequest {
                 url: format!("{}{}", self.origin.trim_end_matches('/'), path),
                 method: method.into(),
                 headers,
@@ -591,14 +591,14 @@ impl Http {
                 max_response_bytes: 1024 * 1024,
                 deadline: std::time::Instant::now() + deadline,
             },
-            pm_compat_runner::net::Reach::Origin(self.origin),
+            gs_compat_runner::net::Reach::Origin(self.origin),
         )
         .map_err(|_| ServiceError::message(ServiceErrorCode::Offline, "network"))
     }
     /// The browser check: its page opens with the ticket only, and its result
     /// is asked for until it passes, fails, the sheet cancels it or three
     /// minutes go by.
-    fn verify_human(&mut self, ticket: &str) -> pm_services::Result<String> {
+    fn verify_human(&mut self, ticket: &str) -> gs_services::Result<String> {
         let unverified =
             || ServiceError::message(ServiceErrorCode::PermissionDenied, "api:human_unverified");
         let page = url::Url::parse_with_params(
@@ -665,8 +665,8 @@ impl Http {
         &mut self,
         path: &str,
         parts: &[(String, Vec<u8>)],
-    ) -> pm_services::Result<Value> {
-        let boundary = format!("powermove-{:016x}", now_ms());
+    ) -> gs_services::Result<Value> {
+        let boundary = format!("gostudio-{:016x}", now_ms());
         let mut body = Vec::new();
         for (sha, bytes) in parts {
             body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{sha}\"; filename=\"{sha}\"\r\nContent-Type: application/x-git-loose-object\r\n\r\n").as_bytes());
@@ -687,7 +687,7 @@ impl Http {
     }
     /// Forgets the session on this Mac; a Keychain item that stays is an
     /// error (`keychain`), never a quiet sign-in on the next launch.
-    fn forget(&mut self) -> pm_services::Result<()> {
+    fn forget(&mut self) -> gs_services::Result<()> {
         let _ = std::fs::remove_file(self.cache_path());
         self.vault
             .delete()
@@ -696,32 +696,32 @@ impl Http {
     pub fn signed_in(&self) -> bool {
         stored_token(self.vault.as_ref(), self.origin).is_some()
     }
-    /// The session Aero runs on, with the origin it belongs to. A
+    /// The session goStudio Agent runs on, with the origin it belongs to. A
     /// development review account has no inference origin ("review").
-    fn session(&self) -> Option<pm_agents::inference::Session> {
+    fn session(&self) -> Option<gs_agents::inference::Session> {
         let token = stored_token(self.vault.as_ref(), self.origin)?;
         #[cfg(debug_assertions)]
         if review_cloud() {
-            return Some(pm_agents::inference::Session {
+            return Some(gs_agents::inference::Session {
                 origin: "review".into(),
                 token: token.expose().to_owned(),
             });
         }
-        Some(pm_agents::inference::Session {
+        Some(gs_agents::inference::Session {
             origin: self.origin.into(),
             token: token.expose().to_owned(),
         })
     }
     /// `DELETE /v1/me`, then the session is forgotten.
-    pub fn delete_account(&mut self) -> pm_services::Result<()> {
+    pub fn delete_account(&mut self) -> gs_services::Result<()> {
         self.call("DELETE", "/v1/me", None, true)?;
         self.forget()
     }
     /// `GET /v2/billing`: the plan, this period's credits and what can be
     /// bought. A backend without the route says Missing.
-    fn billing(&mut self) -> pm_services::Result<BillingAnswer> {
-        match self.call("GET", pm_agents::inference::BILLING, None, true) {
-            Ok(value) => pm_agents::inference::parse_billing(200, value.to_string().as_bytes())
+    fn billing(&mut self) -> gs_services::Result<BillingAnswer> {
+        match self.call("GET", gs_agents::inference::BILLING, None, true) {
+            Ok(value) => gs_agents::inference::parse_billing(200, value.to_string().as_bytes())
                 .map_err(|e| ServiceError::message(ServiceErrorCode::InvalidData, e)),
             Err(error) if error.code == ServiceErrorCode::NotFound => Ok(BillingAnswer::Missing),
             Err(error) if error.code == ServiceErrorCode::PermissionDenied => {
@@ -733,9 +733,9 @@ impl Http {
     /// `POST /v2/billing/checkout` or `/portal`: the Stripe page to open,
     /// when it is one of Stripe's (or, in a development build, the local
     /// stack's own page).
-    fn billing_page(&mut self, page: &str, plan: Option<&str>) -> pm_services::Result<String> {
+    fn billing_page(&mut self, page: &str, plan: Option<&str>) -> gs_services::Result<String> {
         let body = plan.map(|plan| json!({ "plan": plan }));
-        let path = format!("{}/{page}", pm_agents::inference::BILLING);
+        let path = format!("{}/{page}", gs_agents::inference::BILLING);
         let value = self.call("POST", &path, body.or(Some(json!({}))), true)?;
         value["url"]
             .as_str()
@@ -744,7 +744,7 @@ impl Http {
     }
     /// `POST /v1/support/ticket`: a one-time ticket (two minutes, single use) that signs this account in to the
     /// support page.
-    fn support_ticket(&mut self) -> pm_services::Result<String> {
+    fn support_ticket(&mut self) -> gs_services::Result<String> {
         let value = self.call("POST", "/v1/support/ticket", Some(json!({})), true)?;
         value["ticket"]
             .as_str()
@@ -757,7 +757,7 @@ impl Http {
             .ok_or_else(|| ServiceError::message(ServiceErrorCode::InvalidData, "support_ticket"))
     }
     /// Remember Installs: what the Store installed or removed on this Mac.
-    pub fn record_install(&mut self, repo: &str, release: Option<&str>) -> pm_services::Result<()> {
+    pub fn record_install(&mut self, repo: &str, release: Option<&str>) -> gs_services::Result<()> {
         match release {
             Some(release) => self
                 .call(
@@ -777,18 +777,18 @@ impl CloudHost for Http {
     fn origin(&self) -> &str {
         self.origin
     }
-    fn exchange(&mut self, exchange: Exchange) -> pm_services::Result<SessionPayload> {
+    fn exchange(&mut self, exchange: Exchange) -> gs_services::Result<SessionPayload> {
         let body = json!({"state":exchange.state.expose(),"token":exchange.token.expose(),
             "verifier":exchange.verifier.expose()});
         self.call("POST", "/v1/auth/desktop/exchange", Some(body), false)
             .map(SessionPayload::new)
     }
-    fn verify_email(&mut self, email: &str, code: &Secret) -> pm_services::Result<SessionPayload> {
+    fn verify_email(&mut self, email: &str, code: &Secret) -> gs_services::Result<SessionPayload> {
         let body = json!({"email":email,"otp":code.expose()});
         self.call("POST", "/v1/auth/email/verify", Some(body), false)
             .map(SessionPayload::new)
     }
-    fn send_email(&mut self, email: &str) -> pm_services::Result<()> {
+    fn send_email(&mut self, email: &str) -> gs_services::Result<()> {
         self.call(
             "POST",
             "/v1/auth/email/send",
@@ -797,7 +797,7 @@ impl CloudHost for Http {
         )
         .map(drop)
     }
-    fn save_session(&mut self, session: SessionPayload, _: &str) -> pm_services::Result<()> {
+    fn save_session(&mut self, session: SessionPayload, _: &str) -> gs_services::Result<()> {
         let session = session.expose();
         let (Some(token), Some(expires)) =
             (session["token"].as_str(), session["expiresAt"].as_str())
@@ -813,7 +813,7 @@ impl CloudHost for Http {
             .write(sealed.to_string().as_bytes())
             .map_err(|e| ServiceError::message(ServiceErrorCode::Unavailable, e))
     }
-    fn refresh_account(&mut self) -> pm_services::Result<Option<Account>> {
+    fn refresh_account(&mut self) -> gs_services::Result<Option<Account>> {
         if !self.signed_in() {
             return Ok(None);
         }
@@ -829,7 +829,7 @@ impl CloudHost for Http {
         // Telemetry joins this install to the account's others by its
         // opaque id (never the e-mail).
         if let Some(id) = me["user"]["id"].as_str() {
-            pm_telemetry::identify(id);
+            gs_telemetry::identify(id);
         }
         let account = Account {
             email: me["user"]["email"].as_str().unwrap_or_default().to_owned(),
@@ -847,7 +847,7 @@ impl CloudHost for Http {
         );
         Ok(Some(account))
     }
-    fn claim_handle(&mut self, handle: &str) -> pm_services::Result<()> {
+    fn claim_handle(&mut self, handle: &str) -> gs_services::Result<()> {
         self.call(
             "POST",
             "/v1/me/handle",
@@ -856,7 +856,7 @@ impl CloudHost for Http {
         )
         .map(drop)
     }
-    fn remember_installs(&mut self, remember: bool) -> pm_services::Result<()> {
+    fn remember_installs(&mut self, remember: bool) -> gs_services::Result<()> {
         self.call(
             "PATCH",
             "/v1/me/settings",
@@ -868,7 +868,7 @@ impl CloudHost for Http {
     /// This Mac forgets the session first, so Sign Out never waits on the
     /// network; then the registry is told, best effort, with the token it
     /// held (an env session's too: it is gone for the life of the process).
-    fn sign_out(&mut self) -> pm_services::Result<()> {
+    fn sign_out(&mut self) -> gs_services::Result<()> {
         let token = stored_token(self.vault.as_ref(), self.origin);
         let forgotten = self.forget();
         if let Some(token) = token {
@@ -895,7 +895,7 @@ fn cached(profile: &Path, origin: &str) -> Option<Account> {
 
 // ---- App state ----
 
-/// A sign-in with Google, waiting for its `powermove://auth` return link:
+/// A sign-in with Google, waiting for its `gostudio://auth` return link:
 /// told the account's email, or the error.
 type Google = Box<dyn FnOnce(Result<String, String>, &mut App)>;
 struct Cloud {
@@ -911,7 +911,7 @@ struct Cloud {
     billing: Billed,
     /// The browser check the worker may be waiting on.
     human: std::sync::Arc<HumanGate>,
-    /// Powermove refused the session this launch: the quiet "Your session
+    /// goStudio refused the session this launch: the quiet "Your session
     /// ended" until the person signs in again.
     ended: bool,
 }
@@ -940,7 +940,7 @@ pub fn init(profile: PathBuf, cx: &mut App) {
         origin,
         move || {
             // A local development stack's session, given at launch
-            // (`PM_CLOUD_SESSION`), lives in memory, never the Keychain. The
+            // (`GS_CLOUD_SESSION`), lives in memory, never the Keychain. The
             // worker reads it once: after Sign Out it is gone for good.
             if let Some(sealed) = local_session(origin) {
                 return Http::new(origin, Box::new(Memory(Some(sealed))), worker_profile);
@@ -996,7 +996,7 @@ pub(crate) fn init_with(
     });
     follow_activation(cx);
     // Any account call that finds the session refused (the account, billing,
-    // Aero, the Store) lands here: one place says signed out, everywhere.
+    // goStudio Agent, the Store) lands here: one place says signed out, everywhere.
     cx.spawn(async move |cx| {
         while ended_rx.recv().await.is_ok() {
             cx.update(session_ended);
@@ -1036,7 +1036,7 @@ pub(crate) fn init_with(
         .detach();
     }
 }
-/// Powermove refused the stored session (already forgotten on the worker):
+/// goStudio refused the stored session (already forgotten on the worker):
 /// signed out on every surface, with the quiet notice in Settings ›
 /// Account.
 fn session_ended(cx: &mut App) {
@@ -1066,15 +1066,15 @@ impl Vault for Memory {
         Ok(())
     }
 }
-/// The session `PM_CLOUD_SESSION` gives a build on a local development
+/// The session `GS_CLOUD_SESSION` gives a build on a local development
 /// stack (debug, or the Sandbox's `dev-cloud-origin`), sealed for `origin`:
 /// signed in as that stack's account from the start. Never on the real
 /// cloud, never in a shipped release.
 fn local_session(origin: &str) -> Option<Vec<u8>> {
-    local_session_from(origin, std::env::var("PM_CLOUD_SESSION").ok())
+    local_session_from(origin, std::env::var("GS_CLOUD_SESSION").ok())
 }
 pub(crate) fn local_session_from(origin: &str, token: Option<String>) -> Option<Vec<u8>> {
-    if !store_install::LOCAL_CLOUD || !pm_agents::inference::local_origin(origin) {
+    if !store_install::LOCAL_CLOUD || !gs_agents::inference::local_origin(origin) {
         return None;
     }
     let token =
@@ -1085,7 +1085,7 @@ pub(crate) fn local_session_from(origin: &str, token: Option<String>) -> Option<
             .into_bytes(),
     )
 }
-async fn wait<T>(pending: pm_services::worker::Pending<T>, cx: &mut AsyncApp) -> Option<T> {
+async fn wait<T>(pending: gs_services::worker::Pending<T>, cx: &mut AsyncApp) -> Option<T> {
     loop {
         match pending.try_take() {
             Ok(Some(value)) => return Some(value),
@@ -1097,24 +1097,24 @@ async fn wait<T>(pending: pm_services::worker::Pending<T>, cx: &mut AsyncApp) ->
             .await;
     }
 }
-/// The Powermove account as Aero reads it: the session, asked of the
+/// The goStudio account as goStudio Agent reads it: the session, asked of the
 /// account's own worker each time (never cached), so a sign-out or another
 /// account is seen by the next request. Called on workers, never on main.
 #[derive(Clone)]
-pub struct AeroAccount(ServiceWorker<Http>);
-impl std::fmt::Debug for AeroAccount {
+pub struct GoAgentAccount(ServiceWorker<Http>);
+impl std::fmt::Debug for GoAgentAccount {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("AeroAccount")
+        f.write_str("GoAgentAccount")
     }
 }
-impl pm_agents::inference::PowermoveAccount for AeroAccount {
+impl gs_agents::inference::GoStudioAccount for GoAgentAccount {
     fn ended(&self) {
         let _ = self.0.submit(|host| {
             host.session_ended();
             Ok(())
         });
     }
-    fn session(&self) -> Option<pm_agents::inference::Session> {
+    fn session(&self) -> Option<gs_agents::inference::Session> {
         let pending = self.0.submit(|host| Ok(host.session())).ok()?;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         loop {
@@ -1128,12 +1128,12 @@ impl pm_agents::inference::PowermoveAccount for AeroAccount {
         }
     }
 }
-/// The account Aero runs on, once the account service has started.
-pub fn aero_account(
+/// The account goStudio Agent runs on, once the account service has started.
+pub fn goagent_account(
     cx: &App,
-) -> Option<std::sync::Arc<dyn pm_agents::inference::PowermoveAccount>> {
+) -> Option<std::sync::Arc<dyn gs_agents::inference::GoStudioAccount>> {
     let cloud = cx.try_global::<Cloud>()?;
-    Some(std::sync::Arc::new(AeroAccount(cloud.worker.clone())))
+    Some(std::sync::Arc::new(GoAgentAccount(cloud.worker.clone())))
 }
 /// Settings › Account reads this through the built-in facts.
 pub fn fact(cx: &App) -> Value {
@@ -1147,9 +1147,9 @@ pub fn fact(cx: &App) -> Value {
         "sessionEnded":account.is_none() && cloud.ended,
         "billing":account.map(|_| billing_fact(&cloud.billing))})
 }
-/// Settings › Account's plan card and credits (`pm_builtins` builds the rows).
+/// Settings › Account's plan card and credits (`gs_builtins` builds the rows).
 fn billing_fact(billed: &Billed) -> Value {
-    use pm_agents::inference::{Status, short_day};
+    use gs_agents::inference::{Status, short_day};
     let billing = match &billed.state {
         None => return json!({"state":"loading"}),
         Some(Err(())) => return json!({"state":"error"}),
@@ -1168,13 +1168,13 @@ fn billing_fact(billed: &Billed) -> Value {
         "resets":billing.resets().map(short_day),
         // The period's length in days: the daily chart's slots.
         "periodDays":billing.period.map(|(start, end)| {
-            let days = |d: pm_agents::inference::Day| pm_services::surfaces::store::civil_days(d);
+            let days = |d: gs_agents::inference::Day| gs_services::surfaces::store::civil_days(d);
             (days(end) - days(start)).max(0)
         }),
         "daily":billing.daily.iter().map(|(day, credits)| json!([short_day(*day), credits])).collect::<Vec<_>>(),
         "plans":billing.plans.iter().map(|p| json!({"id":p.id,"name":p.name,"priceCents":p.price_cents,"credits":p.credits})).collect::<Vec<_>>(),
         "upgrade":billing.upgrade().map(|p| json!({"id":p.id,"name":p.name,"credits":p.credits})),
-        // Extra usage: what is left (it never expires), whether Aero can
+        // Extra usage: what is left (it never expires), whether goStudio Agent can
         // spend it now, and the pack Add Extra Usage… buys (only on an active
         // plan, the only one that can buy it).
         "extra":billing.extra.map(|e| json!({"remaining":e.remaining,"usable":e.usable,"paused":e.paused})),
@@ -1237,7 +1237,7 @@ fn run_code(
     let Some(cloud) = cx.try_global::<Cloud>() else {
         return done(Err("unavailable".into()), cx);
     };
-    let ticket = pm_services::surfaces::Flight::default().start();
+    let ticket = gs_services::surfaces::Flight::default().start();
     let Some(task) = CloudTask::new(ticket, cloud.origin, work) else {
         return done(Err("unavailable".into()), cx);
     };
@@ -1294,11 +1294,11 @@ pub(crate) fn code_error(code: &str, verifying: bool) -> String {
     copy::auth_error(error, "", "")
 }
 /// Development builds: the account step against a review backend
-/// (`PM_NATIVE_REVIEW_CLOUD=1`): no network, no Keychain; signed in from the
-/// start with `PM_NATIVE_REVIEW_SIGNED_IN=<email>`.
+/// (`GS_NATIVE_REVIEW_CLOUD=1`): no network, no Keychain; signed in from the
+/// start with `GS_NATIVE_REVIEW_SIGNED_IN=<email>`.
 #[cfg(debug_assertions)]
 fn review_cloud() -> bool {
-    std::env::var_os("PM_NATIVE_REVIEW_CLOUD").is_some()
+    std::env::var_os("GS_NATIVE_REVIEW_CLOUD").is_some()
 }
 /// The review backend: code 123456 signs in, 000000 is wrong, 111111 has
 /// expired; an address at `offline.example` can't be reached; the handle
@@ -1308,11 +1308,11 @@ mod review {
     use super::*;
     use std::sync::Mutex;
     static EMAIL: Mutex<String> = Mutex::new(String::new());
-    /// The review account's billing: free, aerolite, aero, cancelling,
+    /// The review account's billing: free, goagentlite, goagent, cancelling,
     /// past_due, out, or extra (out of plan credits, on extra usage)
-    /// (`PM_NATIVE_REVIEW_BILLING`, or a review link).
+    /// (`GS_NATIVE_REVIEW_BILLING`, or a review link).
     static BILLING: std::sync::LazyLock<Mutex<String>> = std::sync::LazyLock::new(|| {
-        Mutex::new(std::env::var("PM_NATIVE_REVIEW_BILLING").unwrap_or_else(|_| "free".into()))
+        Mutex::new(std::env::var("GS_NATIVE_REVIEW_BILLING").unwrap_or_else(|_| "free".into()))
     });
     /// Extra usage the review account bought (Add Extra Usage… adds a pack).
     static EXTRA: std::sync::LazyLock<Mutex<u64>> = std::sync::LazyLock::new(|| {
@@ -1328,8 +1328,8 @@ mod review {
     }
     /// `GET /v2/billing` for a review state, shaped as the contract says.
     fn billing(state: &str) -> Value {
-        // As the backend: Aerolite is the one plan offered (Aero isn't yet).
-        let plans = json!([{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]);
+        // As the backend: goStudio Agent Lite is the one plan offered (goStudio Agent isn't yet).
+        let plans = json!([{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]);
         let extra = *EXTRA.lock().unwrap();
         if state == "free" {
             return json!({"plan":null,"status":null,"cancelAtPeriodEnd":false,
@@ -1337,15 +1337,15 @@ mod review {
                 "extra":{"remaining":extra,"usable":false,"paused":false},
                 "extraUsagePack":{"credits":1000,"priceCents":500,"maxQuantity":20}});
         }
-        let aero = state == "aero";
-        let (id, name, price, included) = if aero {
-            ("aero", "Aero", 1999, 2500)
+        let goagent = state == "goagent";
+        let (id, name, price, included) = if goagent {
+            ("goagent", "goStudio Agent", 1999, 2500)
         } else {
-            ("aerolite", "Aerolite", 999, 1000)
+            ("goagentlite", "goStudio Agent Lite", 999, 1000)
         };
         let mut spent: Vec<u64> = [40, 12, 0, 66, 18, 0, 0, 24, 9, 5, 0, 14, 0, 0]
             .iter()
-            .map(|c| if aero { c * 3 } else { *c })
+            .map(|c| if goagent { c * 3 } else { *c })
             .collect();
         if state == "out" || state == "extra" {
             let before: u64 = spent[..spent.len() - 1].iter().sum();
@@ -1376,10 +1376,10 @@ mod review {
     static HANDLE: Mutex<String> = Mutex::new(String::new());
     pub(super) use super::Memory;
     impl Memory {
-        /// Signed in from the start as `PM_NATIVE_REVIEW_SIGNED_IN` (an
+        /// Signed in from the start as `GS_NATIVE_REVIEW_SIGNED_IN` (an
         /// email), when the review launch names one; else signed out.
         pub fn seeded(origin: &str) -> Self {
-            let Ok(email) = std::env::var("PM_NATIVE_REVIEW_SIGNED_IN") else {
+            let Ok(email) = std::env::var("GS_NATIVE_REVIEW_SIGNED_IN") else {
                 return Self::default();
             };
             *EMAIL.lock().unwrap() = email;
@@ -1390,7 +1390,7 @@ mod review {
             ))
         }
     }
-    pub fn answer(method: &str, path: &str, body: &[u8]) -> pm_services::Result<Value> {
+    pub fn answer(method: &str, path: &str, body: &[u8]) -> gs_services::Result<Value> {
         let body: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
         let fail = |kind, code: &str| Err(ServiceError::message(kind, code.to_owned()));
         // A beat, as a network would take.
@@ -1419,7 +1419,7 @@ mod review {
             // browser comes back); the Portal changes nothing.
             ("POST", "/v2/billing/checkout") => {
                 let plan = body["plan"].as_str().unwrap_or_default().to_owned();
-                if !matches!(plan.as_str(), "aerolite" | "aero") {
+                if !matches!(plan.as_str(), "goagentlite" | "goagent") {
                     return fail(ServiceErrorCode::InvalidInput, "api:bad_plan");
                 }
                 if *BILLING.lock().unwrap() != "free" {
@@ -1457,7 +1457,7 @@ mod review {
         }
     }
 }
-/// Development review link `powermove://review/billing/<state>`: the review
+/// Development review link `gostudio://review/billing/<state>`: the review
 /// account's billing changes (as its webhooks would) and is read again.
 #[cfg(debug_assertions)]
 pub fn review_billing(state: &str, cx: &mut App) {
@@ -1535,7 +1535,7 @@ pub(crate) fn invalid_handle(handle: &str) -> Option<String> {
     (!valid_handle(handle)).then(|| copy::auth_error(AuthError::InvalidHandle, "", handle))
 }
 /// Continue with Google: the registry's page opens in the browser and the
-/// `powermove://auth` return link finishes the sign-in, telling `done` the
+/// `gostudio://auth` return link finishes the sign-in, telling `done` the
 /// account's email or why not. `Err` here: the browser could not open.
 pub(crate) fn sign_in_with_google(
     cx: &mut App,
@@ -1580,7 +1580,7 @@ fn random(bytes: &mut [u8]) -> bool {
         .and_then(|mut f| f.read_exact(bytes))
         .is_ok()
 }
-/// A `powermove://auth` return link (entrypoints). Only a Google sign-in
+/// A `gostudio://auth` return link (entrypoints). Only a Google sign-in
 /// waiting for it takes it; anything else stays an Error Log line.
 pub fn receive_link(state: &str, token: &str, cx: &mut App) -> bool {
     if !cx.has_global::<Cloud>() {
@@ -1588,7 +1588,7 @@ pub fn receive_link(state: &str, token: &str, cx: &mut App) -> bool {
     }
     let cloud = cx.global_mut::<Cloud>();
     let waiting = cloud.google.is_some();
-    let raw = url::Url::parse_with_params("powermove://auth", [("state", state), ("token", token)])
+    let raw = url::Url::parse_with_params("gostudio://auth", [("state", state), ("token", token)])
         .map(String::from)
         .unwrap_or_default();
     let origin = cloud.origin;
@@ -1617,7 +1617,7 @@ pub fn receive_link(state: &str, token: &str, cx: &mut App) -> bool {
 /// Runs one Settings › Account action on the worker and applies its reply.
 fn submit(work: CloudWork, cx: &mut App) {
     let cloud = cx.global_mut::<Cloud>();
-    let ticket = pm_services::surfaces::Flight::default().start();
+    let ticket = gs_services::surfaces::Flight::default().start();
     let Some(task) = CloudTask::new(ticket, cloud.origin, work) else {
         // An origin this build can't reach for account changes: said, never
         // a button that quietly does nothing.
@@ -1637,7 +1637,7 @@ fn submit(work: CloudWork, cx: &mut App) {
     })
     .detach();
 }
-fn complete(done: pm_services::surfaces::agent_auth::CloudCompletion, cx: &mut App) {
+fn complete(done: gs_services::surfaces::agent_auth::CloudCompletion, cx: &mut App) {
     let cloud = cx.global_mut::<Cloud>();
     cloud.busy = false;
     match &done.result {
@@ -1663,9 +1663,9 @@ fn complete(done: pm_services::surfaces::agent_auth::CloudCompletion, cx: &mut A
 }
 fn explain_settings(code: &str) -> String {
     if code == "network" {
-        "Can’t reach Powermove Cloud. Check your connection and try again.".into()
+        "Can’t reach goStudio Cloud. Check your connection and try again.".into()
     } else if code == "keychain" {
-        "Powermove couldn’t remove your sign-in from the Keychain. Try again.".into()
+        "goStudio couldn’t remove your sign-in from the Keychain. Try again.".into()
     } else {
         "Your account couldn’t be updated. Try again.".into()
     }
@@ -1673,7 +1673,7 @@ fn explain_settings(code: &str) -> String {
 
 // ---- Billing (Settings › Account) ----
 
-/// Reads the account's billing on the worker; Settings › Account and Aero
+/// Reads the account's billing on the worker; Settings › Account and goStudio Agent
 /// follow the answer. Signed out: forgotten.
 pub fn refresh_billing(cx: &mut App) {
     if !cx.has_global::<Cloud>() {
@@ -1727,7 +1727,7 @@ pub fn refresh_billing(cx: &mut App) {
 pub fn subscribe(plan: String, cx: &mut App) {
     open_billing_page("checkout", Some(plan), cx);
 }
-/// Aero's Subscribe (the composer, the empty agent panel, Home's sidebar,
+/// goStudio Agent's Subscribe (the composer, the empty agent panel, Home's sidebar,
 /// onboarding): Checkout for the first plan the backend offers, or
 /// Settings › Account when none has been read yet.
 pub fn subscribe_offered(cx: &mut App) {
@@ -1743,7 +1743,7 @@ pub fn subscribe_offered(cx: &mut App) {
     }
 }
 /// The help center and Mallo's chat: Median's site on our domain.
-pub const SUPPORT_URL: &str = "https://support.trypowermove.com/support";
+pub const SUPPORT_URL: &str = "https://support.gostudio.goml.io/support";
 /// Where the app sends the browser for support. With a one-time ticket it goes through this account's cloud first
 /// (`/v1/support/open`, the ticket in the fragment, so it never reaches a server log), which signs the browser in to
 /// the help site and goes on there; without one, straight to the help site.
@@ -1833,7 +1833,7 @@ fn open_billing_page(page: &'static str, plan: Option<String>, cx: &mut App) {
                 }
                 Some(Ok(_)) => {
                     cloud.billing.error =
-                        Some("Powermove couldn’t open your browser. Try again.".into());
+                        Some("goStudio couldn’t open your browser. Try again.".into());
                 }
                 Some(Err(error)) => {
                     let code = error.to_string();
@@ -1853,11 +1853,11 @@ fn open_billing_page(page: &'static str, plan: Option<String>, cx: &mut App) {
 }
 fn billing_error(code: &str) -> &'static str {
     match code {
-        "network" => "Can’t reach Powermove. Check your connection and try again.",
+        "network" => "Can’t reach goStudio. Check your connection and try again.",
         "api:has_plan" => "You already have a plan. Manage it with Manage Billing.",
         "api:no_billing_account" => "There’s no billing to manage yet. Choose a plan first.",
         "api:rate_limited" => "Too many tries. Wait a moment and try again.",
-        "api:plan_required" => "Extra usage needs an active Aerolite plan.",
+        "api:plan_required" => "Extra usage needs an active goStudio Agent Lite plan.",
         _ => "Billing couldn’t open. Try again.",
     }
 }
@@ -1884,19 +1884,19 @@ fn billing_url(raw: &str) -> Option<String> {
             url.host_str(),
             Some("checkout.stripe.com" | "billing.stripe.com")
         );
-    let local = pm_agents::inference::LOCAL_ORIGINS
+    let local = gs_agents::inference::LOCAL_ORIGINS
         && url.fragment().is_none()
         && url.scheme() == "http"
         && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))
         && url.port().is_some();
     (plain && (stripe || local)).then(|| url.to_string())
 }
-/// `powermove://billing/return?status=success|cancel|portal|extra`:
+/// `gostudio://billing/return?status=success|cancel|portal|extra`:
 /// Checkout paid or cancelled, the Portal closed, or extra usage bought,
 /// when the link is exactly that.
 pub fn billing_return(raw: &str) -> Option<&'static str> {
     let url = url::Url::parse(raw).ok()?;
-    if url.scheme() != "powermove"
+    if url.scheme() != "gostudio"
         || url.host_str() != Some("billing")
         || url.path() != "/return"
         || !url.username().is_empty()
@@ -1997,9 +1997,9 @@ pub fn sign_out(cx: &mut App) {
     cloud.google = None;
     cloud.browser.cancel();
     cloud.busy = true;
-    let ticket = pm_services::surfaces::Flight::default().start();
+    let ticket = gs_services::surfaces::Flight::default().start();
     let Ok(pending) = cloud.worker.submit(move |host| {
-        Ok(pm_services::surfaces::agent_auth::CloudCompletion {
+        Ok(gs_services::surfaces::agent_auth::CloudCompletion {
             ticket,
             result: host.sign_out().map(|()| CloudReply::SignedOut),
         })
@@ -2113,7 +2113,7 @@ mod billing_tests {
             assert_eq!(billing_url(refused), None, "{refused}");
         }
         let local = billing_url("http://127.0.0.1:8787/v2/dev/checkout?s=1");
-        assert_eq!(local.is_some(), pm_agents::inference::LOCAL_ORIGINS);
+        assert_eq!(local.is_some(), gs_agents::inference::LOCAL_ORIGINS);
     }
 
     /// A shipped release never opens a local page from billing.
@@ -2127,16 +2127,16 @@ mod billing_tests {
     #[test]
     fn the_billing_return_link_is_exactly_success_or_cancel() {
         for status in ["success", "cancel", "portal", "extra"] {
-            let link = format!("powermove://billing/return?status={status}");
+            let link = format!("gostudio://billing/return?status={status}");
             assert_eq!(billing_return(&link), Some(status));
         }
         for other in [
-            "powermove://billing/return",
-            "powermove://billing/return?status=paid",
-            "powermove://billing/return?status=success&x=1",
-            "powermove://billing/return?status=success&status=portal",
-            "powermove://billing/elsewhere?status=success",
-            "powermove://auth?state=s&token=t",
+            "gostudio://billing/return",
+            "gostudio://billing/return?status=paid",
+            "gostudio://billing/return?status=success&x=1",
+            "gostudio://billing/return?status=success&status=portal",
+            "gostudio://billing/elsewhere?status=success",
+            "gostudio://auth?state=s&token=t",
             "https://billing/return?status=success",
         ] {
             assert_eq!(billing_return(other), None, "{other}");
@@ -2155,7 +2155,7 @@ mod profile_session_tests {
     fn the_profile_keeps_the_session_owner_only() {
         let profile = tempfile::tempdir().unwrap();
         let mut vault = Keychain::with_items(
-            "com.powermove.native.v2-sandbox Powermove Cloud".into(),
+            "io.goml.gostudio.native.v2-sandbox goStudio Cloud".into(),
             "session".into(),
             None,
             Box::new(ProfileItems::new(profile.path())),
@@ -2185,7 +2185,7 @@ mod profile_session_tests {
         let other = ProfileItems::new(profile.path());
         assert_eq!(
             other
-                .read("com.powermove.native Powermove Cloud", "session")
+                .read("io.goml.gostudio.native goStudio Cloud", "session")
                 .unwrap(),
             None
         );

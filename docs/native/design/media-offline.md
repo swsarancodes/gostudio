@@ -1,6 +1,6 @@
 # Media Offline
 
-Powermove's sign for missing media: one look in the viewer, agent stills,
+goStudio's sign for missing media: one look in the viewer, agent stills,
 the timeline and the Project panel, readable from a thumbnail to full screen.
 Taste reference only: Premiere's red card. Ours is built from our tokens.
 
@@ -55,7 +55,7 @@ with a proxy plays the proxy in Automatic and is not offline there.
 
 Only an agent's `render_frames` runs as a one-frame preview job: it skips the
 export's offline refusal and isolates failing layers, so stills show the card
-(never cached). Extension snapshots (`renderFrameTo`, `PM.Export.snapshot`),
+(never cached). Extension snapshots (`renderFrameTo`, `GS.Export.snapshot`),
 composition sheets and exports (the Export panel, `export_video`) keep
 refusing offline media.
 

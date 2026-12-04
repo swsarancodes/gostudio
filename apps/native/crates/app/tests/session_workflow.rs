@@ -1,10 +1,10 @@
 //! Exercise the app's chosen session/typed-command/gesture contract together.
-use pm_kernel::{commands::properties::SetProperty, persistence::DiskFormat, session::*, *};
+use gs_kernel::{commands::properties::SetProperty, persistence::DiskFormat, session::*, *};
 fn answer(k: &KernelHandle, call: ShellCall) -> ShellReply {
     k.shell(call).wait().unwrap().unwrap()
 }
 #[test]
-fn library_gesture_is_one_undo_step_and_round_trips_through_pmv() {
+fn library_gesture_is_one_undo_step_and_round_trips_through_gsv() {
     let dir = tempfile::tempdir().unwrap();
     let profile = dir.path().join("profile");
     let actor = KernelActor::spawn(KernelConfig {
@@ -20,7 +20,7 @@ fn library_gesture_is_one_undo_step_and_round_trips_through_pmv() {
             electron_profile: None,
         },
     );
-    let doc=pm_model::json::parse(r##"{"id":"test","name":"Integration","compId":"main","w":320,"h":180,"fps":30,"dur":2,"bg":"#000000","assets":{},"layers":[{"id":"layer","type":"shape","name":"Shape","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[],"expr":null}}}],"comps":{}}"##).unwrap();
+    let doc=gs_model::json::parse(r##"{"id":"test","name":"Integration","compId":"main","w":320,"h":180,"fps":30,"dur":2,"bg":"#000000","assets":{},"layers":[{"id":"layer","type":"shape","name":"Shape","from":0,"dur":2,"on":true,"p":{"opacity":{"v":100,"kf":[],"expr":null}}}],"comps":{}}"##).unwrap();
     let ShellReply::Opened { session, .. } = answer(
         &k,
         ShellCall::Open {
@@ -74,7 +74,7 @@ fn library_gesture_is_one_undo_step_and_round_trips_through_pmv() {
     assert!(p.dirty);
     answer(&k, ShellCall::Save(session.clone()));
     assert!(!k.published("test").unwrap().dirty);
-    let path = dir.path().join("project.pmv");
+    let path = dir.path().join("project.gsv");
     answer(
         &k,
         ShellCall::SaveAs {

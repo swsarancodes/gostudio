@@ -19,13 +19,13 @@ from resources import disk_ready
 
 REFERENCES = json.loads(Path(__file__).with_name("references.json").read_text())
 REFERENCE = REFERENCES["current"]
-FAMILIES = ("PM facade", "sync services", "raster override", "recorder canvas", "DOM panel", "lifecycle")
+FAMILIES = ("GS facade", "sync services", "raster override", "recorder canvas", "DOM panel", "lifecycle")
 SOURCES = ("owner", "local-corpus", "store")
 EXPECTED_POPULATION = {"owner": 44, "local-corpus": 10, "store": 4}
 ROOT = Path(__file__).resolve().parents[2]
-WORK = Path("/tmp/pm-extcheck")
-PAUSE_LOCAL = Path("/tmp/pm-shots/PAUSE_LOCAL")
-USER_ACTIVE = Path("/tmp/pm-shots/USER_ACTIVE")
+WORK = Path("/tmp/gs-extcheck")
+PAUSE_LOCAL = Path("/tmp/gs-shots/PAUSE_LOCAL")
+USER_ACTIVE = Path("/tmp/gs-shots/USER_ACTIVE")
 DEFAULT_SCRIPT = {"version": 1, "complete": False, "steps": [
     {"op": "reload"}, {"op": "seek", "time": 0},
     {"op": "screenshot", "label": "active", "family": "DOM panel"},
@@ -106,7 +106,7 @@ def discover(root):
 
 class PublicStore:
     """Same anonymous GET endpoints as the desktop client; curl's normal TLS trust."""
-    origin = "https://cloud.trypowermove.com"
+    origin = "https://cloud.gostudio.goml.io"
 
     def __init__(self):
         self.last = 0
@@ -192,7 +192,7 @@ def family(name):
         return "DOM panel"
     if any(s in name for s in ("lifecycle", "reload", "dispose", "activate", "storage")):
         return "lifecycle"
-    return "PM facade"
+    return "GS facade"
 
 
 def exact(value):
@@ -204,7 +204,7 @@ def validate_trace(text):
     try:
         rows = [json.loads(line) for line in text.splitlines()]
         header, end = rows[0], rows[-1]
-        if (header.get("type"), header.get("format"), header.get("version")) != ("header", "powermove.behavior", 1):
+        if (header.get("type"), header.get("format"), header.get("version")) != ("header", "gostudio.behavior", 1):
             raise ValueError()
         if end.get("type") != "end" or end.get("valid") is not True:
             raise ValueError()
@@ -324,7 +324,7 @@ def capture_unlocked(command, request, output, timeout):
         raise LocalPause()
     env = dict(os.environ)
     env.pop("ELECTRON_RUN_AS_NODE", None)
-    env.pop("POWERMOVE_USER_DATA", None)
+    env.pop("GOSTUDIO_USER_DATA", None)
     # Private errors stay in the disposable directory and never reach stdout/report.
     with (output / "driver.log").open("wb") as log:
         child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=log,
@@ -439,13 +439,13 @@ def fixture_identity():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--owner-root", type=Path, default=Path.home()/"Library/Application Support/Powermove/extensions")
+    parser.add_argument("--owner-root", type=Path, default=Path.home()/"Library/Application Support/goStudio/extensions")
     parser.add_argument("--corpus-root", type=Path, default=ROOT/"engine/fixtures/compat-corpus")
     parser.add_argument("--store", action="store_true")
     parser.add_argument("--reference-root", type=Path, required=True)
     parser.add_argument("--reference-revision", choices=list(REFERENCES.values()), default=REFERENCE)
     parser.add_argument("--native-command", help="JSON argv array; adapter reads one request on stdin")
-    parser.add_argument("--native-runner", type=Path, help="Built pm-compat-runner executable (uses bundled native adapter)")
+    parser.add_argument("--native-runner", type=Path, help="Built gs-compat-runner executable (uses bundled native adapter)")
     parser.add_argument("--scripts", type=Path, help="Private per-case scripts, e.g. owner-0001.json")
     parser.add_argument("--summary", type=Path, default=WORK/"summary.json")
     parser.add_argument("--timeout", type=float, default=90)

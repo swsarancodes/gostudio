@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, Result, effect, store};
+use gs_mcp::{Automation, McpSession, Result, effect, store};
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
@@ -300,7 +300,7 @@ fn result(v: Value) -> Value {
 }
 #[test]
 fn new_tools_obey_session_access_and_do_not_move_edit_baseline() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-wave3"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-wave3"));
     let mut h = Automation::new(root.clone(), root.join("exports")).unwrap();
     let id = h.create_project(&json!({"name":"Synthetic"})).unwrap()["projectId"]
         .as_str()
@@ -326,8 +326,8 @@ fn new_tools_obey_session_access_and_do_not_move_edit_baseline() {
         h.apply_commands(
             &id,
             vec![
-                pm_kernel::CompCommand::Set {
-                    patch: Box::new(pm_kernel::commands::comps::CompPatch {
+                gs_kernel::CompCommand::Set {
+                    patch: Box::new(gs_kernel::commands::comps::CompPatch {
                         name: Some("Foreign".into()),
                         ..Default::default()
                     }),
@@ -335,7 +335,7 @@ fn new_tools_obey_session_access_and_do_not_move_edit_baseline() {
                 .into(),
             ],
             "Foreign",
-            pm_kernel::Origin::Mcp,
+            gs_kernel::Origin::Mcp,
             r,
             2,
         )
@@ -358,7 +358,7 @@ fn new_tools_obey_session_access_and_do_not_move_edit_baseline() {
 }
 #[test]
 fn absent_store_host_remains_explicitly_unavailable() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-absent-store"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-absent-store"));
     let host = Arc::new(Mutex::new(
         Automation::new(root.clone(), root.join("exports")).unwrap(),
     ));
@@ -378,7 +378,7 @@ fn absent_store_host_remains_explicitly_unavailable() {
     ] {
         let e = session.dispatch(name, &args).unwrap_err();
         assert_eq!(e.code, "not_available_in_this_build");
-        assert_eq!(e.backing.as_deref(), Some(pm_mcp::catalog::backing(name)));
+        assert_eq!(e.backing.as_deref(), Some(gs_mcp::catalog::backing(name)));
     }
     result(session.call("finish_session", json!({"commit":true})));
     drop(session);
@@ -387,7 +387,7 @@ fn absent_store_host_remains_explicitly_unavailable() {
 }
 #[test]
 fn validator_and_store_reads_support_app_and_editor_contexts() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-app-store"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-app-store"));
     let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
     let page = json!({"items":[],"nextCursor":null});
     host.store_reads = Some(Arc::new(Mock::new(vec![

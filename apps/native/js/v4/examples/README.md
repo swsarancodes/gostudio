@@ -2,7 +2,7 @@
 
 `tasks/` contains 30 independently authored solutions to the public briefs. Each
 `evaluate` function renders extension JSX and then drives/asserts behavior through
-the test host. Imports use only `powermove-v4`, its exported hooks/UI/Refresh and
+the test host. Imports use only `gostudio-v4`, its exported hooks/UI/Refresh and
 the test driver type. No runtime implementation or old scaffold is imported.
 
 `panels/` ports selected v1.2.0 behavior/data flow for timeline rows, inspector

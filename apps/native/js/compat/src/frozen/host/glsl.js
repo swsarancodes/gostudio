@@ -95,7 +95,7 @@ function assemble(pre, lines, frag) {
   const head = lines.filter(Boolean).join("\n");
   return `${pre}\n${head}\nvoid main(){\n${frag}\n}\n`;
 }
-/** Build the legacy `PM.FX[id]` shape from a kernel effect definition. */
+/** Build the legacy `GS.FX[id]` shape from a kernel effect definition. */
 function legacyToLegacyFx(def, pre) {
   validateEffect(def);
   const params = def.params;

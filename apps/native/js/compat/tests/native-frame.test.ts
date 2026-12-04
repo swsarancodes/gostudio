@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 
 test("native panel frame uses native tokens and leaves control decoration intact", () => {
   const base = readFileSync(
-    new URL("../../../crates/compat-host/src/pm-native.css", import.meta.url),
+    new URL("../../../crates/compat-host/src/gs-native.css", import.meta.url),
     "utf8",
   );
   const golden = readFileSync(
     new URL(
-      "../../../crates/design/tests/pm-native.snapshot.css",
+      "../../../crates/design/tests/gs-native.snapshot.css",
       import.meta.url,
     ),
     "utf8",
@@ -17,22 +17,22 @@ test("native panel frame uses native tokens and leaves control decoration intact
   const frameRules = base.slice(base.indexOf("/* Native panel frame:"));
   // v1 parity: the body's padding is the extension's own.
   expect(frameRules).not.toMatch(/padding\s*:/);
-  expect(base).toContain("background: var(--pm-fill)");
+  expect(base).toContain("background: var(--gs-fill)");
   for (const scheme of ["light", "dark"]) {
     const tokens =
       scheme === "light"
-        ? golden.split(":root[data-pm-scheme=dark]")[0]
-        : golden.split(":root[data-pm-scheme=dark]")[1];
-    expect(tokens).toContain("--pm-inset:");
+        ? golden.split(":root[data-gs-scheme=dark]")[0]
+        : golden.split(":root[data-gs-scheme=dark]")[1];
+    expect(tokens).toContain("--gs-inset:");
     const css = frameRules;
     const authored =
-      "html,body,[data-pm-contribution],[data-pm-panel-body]{background:#424242;border:1px solid black;border-radius:8px;box-shadow:0 0 2px black;margin:9px}button{background:#888888;border:1px solid black}";
+      "html,body,[data-gs-contribution],[data-gs-panel-body]{background:#424242;border:1px solid black;border-radius:8px;box-shadow:0 0 2px black;margin:9px}button{background:#888888;border:1px solid black}";
     const dom = new JSDOM(
-      `<style>${authored}\n${css}</style><section data-pm-contribution><div data-pm-panel-body><button>Apply</button></div></section>`,
+      `<style>${authored}\n${css}</style><section data-gs-contribution><div data-gs-panel-body><button>Apply</button></div></section>`,
     );
     for (const el of [
       ...dom.window.document.querySelectorAll(
-        "html, body, [data-pm-contribution], [data-pm-panel-body]",
+        "html, body, [data-gs-contribution], [data-gs-panel-body]",
       ),
     ]) {
       const style = dom.window.getComputedStyle(el);

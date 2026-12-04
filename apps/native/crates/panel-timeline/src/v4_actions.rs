@@ -2,12 +2,12 @@
 //! built-in worker and headless drivers use the same kernel-backed entrypoint.
 //! Physical coordinates and menu/field presentation stay with the native host.
 use crate::{Draft, DragKind, DragSample, HostEffect, Plan, TimelineClient, v4};
-use pm_kernel::commands::{
+use gs_kernel::commands::{
     keyframes::{EaseSide, EaseSpec, Interpolation, SimplifyScope},
     layers::LayerPatch,
     pro_edit::{Edge, ProEditCommand, TrackTarget},
 };
-use pm_kernel::{Command, KeyframeCommand, LayerCommand, SelectionCall};
+use gs_kernel::{Command, KeyframeCommand, LayerCommand, SelectionCall};
 use serde_json::Value;
 
 type Result<T> = std::result::Result<T, v4::Error>;
@@ -364,7 +364,7 @@ pub(super) async fn dispatch(
                 })
                 .collect();
             let mut plan = edit(commands);
-            if let Some(pm_kernel::Call::Transact { label, .. }) = plan.calls.first_mut() {
+            if let Some(gs_kernel::Call::Transact { label, .. }) = plan.calls.first_mut() {
                 *label = Some(
                     if separated {
                         "Separate Dimensions"
@@ -391,7 +391,7 @@ pub(super) async fn dispatch(
                 .map(|v| {
                     v.as_f64()
                         .filter(|n| n.is_finite())
-                        .map(pm_model::Value::Number)
+                        .map(gs_model::Value::Number)
                         .ok_or_else(|| invalid("value"))
                 })
                 .transpose()?;

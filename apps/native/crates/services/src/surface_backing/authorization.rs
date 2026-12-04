@@ -116,7 +116,7 @@ impl CompletionNotice {
             run_id,
             thread_id,
             window_id,
-            title: "Powermove".into(),
+            title: "goStudio".into(),
             body: "Your agent has finished. Your result is ready.".into(),
             question: false,
         }

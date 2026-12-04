@@ -1,6 +1,6 @@
 //! P4 test-only replay engine, included by integration tests with `#[path]`.
 //! Golden bytes come exclusively from the frozen TypeScript oracle.
-use pm_agents::{Access, ApprovalMode, Effects, Event, approvals::Authority, claude, codex};
+use gs_agents::{Access, ApprovalMode, Effects, Event, approvals::Authority, claude, codex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -247,7 +247,7 @@ fn provider_inner(
     let mut c = codex::Client::default();
     let authority = || Authority::new(Access::Editor, ApprovalMode::Auto, false).unwrap();
     let mut cl = claude::Client::new("oracle-run".into(), authority(), 0);
-    let mut ex = pm_agents::codex_exec::Client::new(
+    let mut ex = gs_agents::codex_exec::Client::new(
         "oracle-run".into(),
         Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
         0,
@@ -255,7 +255,7 @@ fn provider_inner(
     let mut actual = Observations::default();
     let mut expected = Observations::default();
     let mut inspection = Observations::default();
-    let mut queue = pm_agents::delivery::Queue::new(1024);
+    let mut queue = gs_agents::delivery::Queue::new(1024);
     let mut stimulus = 0;
     for f in frames {
         let v = f.value;
@@ -331,7 +331,7 @@ fn provider_inner(
         };
         let mut effects = Observations::default();
         if callbacks {
-            use pm_agents::delivery::{Delivery, Surface};
+            use gs_agents::delivery::{Delivery, Surface};
             let surface = match case.surface.as_str() {
                 "codex" => Surface::Codex,
                 "claude" => Surface::Claude,
@@ -386,14 +386,14 @@ fn provider_inner(
     // their terminal result at the runner boundary, retaining the source error.
     if let Some(t) = fixture.get("terminal") {
         let result = if let Some(error) = t["error"].as_str() {
-            pm_agents::RunResult::failure(error, false)
+            gs_agents::RunResult::failure(error, false)
         } else {
             let text = if !t["output"].is_null() {
                 t["output"].to_string()
             } else {
                 t["text"].as_str().unwrap().into()
             };
-            pm_agents::RunResult::success(text, Access::Editor)
+            gs_agents::RunResult::success(text, Access::Editor)
         };
         expected.events.push(Message {
             after: stimulus,

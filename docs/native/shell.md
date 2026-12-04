@@ -2,9 +2,9 @@
 
 The shell lives in three workspace crates:
 
-- `pm-design`: serializable semantic colors, light/dark and Increase Contrast variants, type/optical-size metadata, spacing, radii, material policy and motion values. Views consume these tokens. System control geometry stays AppKit-owned.
-- `pm-shell`: workspace model/persistence, ordered key resolver, frozen command/menu tables, GPUI editor/Settings shells, AppKit toolbar and below-band viewer slot, and two pooled native search windows.
-- `pm-native-app`: `powermove-native`, the runnable entry point.
+- `gs-design`: serializable semantic colors, light/dark and Increase Contrast variants, type/optical-size metadata, spacing, radii, material policy and motion values. Views consume these tokens. System control geometry stays AppKit-owned.
+- `gs-shell`: workspace model/persistence, ordered key resolver, frozen command/menu tables, GPUI editor/Settings shells, AppKit toolbar and below-band viewer slot, and two pooled native search windows.
+- `gs-native-app`: `gostudio-native`, the runnable entry point.
 
 The binary sets a macOS 14 minimum at link time.
 
@@ -16,16 +16,16 @@ Run from the native workspace so Rust **1.96.1** is selected:
 
 ```sh
 source engine/env.sh
-export CARGO_TARGET_DIR="$HOME/Developer/pm-target"
+export CARGO_TARGET_DIR="$HOME/Developer/gs-target"
 cd apps/native
-cargo build -p pm-native-app
-cargo test -p pm-design -p pm-shell
-cargo clippy -p pm-native-app -p pm-design -p pm-shell --all-targets -- -D warnings
-cargo run -p pm-native-app --bin powermove-native -- --smoke
-cargo run -p pm-native-app --bin powermove-native
+cargo build -p gs-native-app
+cargo test -p gs-design -p gs-shell
+cargo clippy -p gs-native-app -p gs-design -p gs-shell --all-targets -- -D warnings
+cargo run -p gs-native-app --bin gostudio-native -- --smoke
+cargo run -p gs-native-app --bin gostudio-native
 ```
 
-Check disk first; this lane stops below 6 GB. Do not create another target or use `cargo clean`. On a shared desktop acquire the GUI lock before the last command. `PM_NATIVE_APPEARANCE=light|dark` overrides system appearance for inspection. `PM_NATIVE_SHELL_STATE` can point to an isolated layout JSON outside the repository.
+Check disk first; this lane stops below 6 GB. Do not create another target or use `cargo clean`. On a shared desktop acquire the GUI lock before the last command. `GS_NATIVE_APPEARANCE=light|dark` overrides system appearance for inspection. `GS_NATIVE_SHELL_STATE` can point to an isolated layout JSON outside the repository.
 
 ## Implemented
 
@@ -37,7 +37,7 @@ Gradient, Animate, Shader Lab, Edit, Review and Focus retain the frozen tag's do
 
 The layout model validates versions, unique panel/dock IDs, active tabs and finite dimensions. Moves validate a copy before replacing the current layout. Geometry scales fixed regions down in small windows rather than overlapping panels. Side docks remain full-height when the bottom dock exists.
 
-Layouts are saved per project and workspace, with the active workspace remembered. The demo uses `shell-untitled`; `Editor::bind_project` is the integration seam for a real project identity. The default store is under the separate `Powermove Native/Shell` Application Support directory. Writes sync a temporary file and atomically rename it; a malformed or newer-version store is reported and never overwritten. Before saving, the shell reloads the latest store to preserve other windows' project/workspace records. No Electron profile or project data is touched.
+Layouts are saved per project and workspace, with the active workspace remembered. The demo uses `shell-untitled`; `Editor::bind_project` is the integration seam for a real project identity. The default store is under the separate `goStudio Native/Shell` Application Support directory. Writes sync a temporary file and atomically rename it; a malformed or newer-version store is reported and never overwritten. Before saving, the shell reloads the latest store to preserve other windows' project/workspace records. No Electron profile or project data is touched.
 
 ### AppKit chrome and commands
 
@@ -53,7 +53,7 @@ Never-declines is limited to implemented shell commands. Other commands, includi
 
 ### Materials and motion
 
-The work surfaces are solid, with neutral grays, orange `#FF6019`, 12-point body type (11-point minimum), 12-point panel corners and 6-point gaps. GPUI uses `.SystemUIFont`, which the vendored macOS text system resolves with automatic optical sizing; AppKit text uses the system font at the token's size.
+The work surfaces are solid, with neutral grays, orange `#e47600`, 12-point body type (11-point minimum), 12-point panel corners and 6-point gaps. GPUI uses `.SystemUIFont`, which the vendored macOS text system resolves with automatic optical sizing; AppKit text uses the system font at the token's size.
 
 Palette and field menu are separate pre-created NSPanel child windows, with native search fields, filtered inset rows, a selection glider, pointer choice, wrapping arrows, Home/End, Enter, Escape/Tab, outside-click dismissal and responder restoration. Only one is open at a time. Native glass uses its supported `contentView`; pre-26 uses NSVisualEffectView. Reduce Transparency replaces the material with a solid NSBox, and Increase Contrast strengthens GPUI separators and material borders. Accessibility display-option notifications rebuild transient materials and GPUI tokens. System window-appearance notifications update the editor unless an explicit appearance override is active.
 
@@ -89,19 +89,19 @@ the playhead and timecode are CALayers, so no GPUI view repaints.
 
 The pinned-toolchain build, Clippy with warnings denied, and 15 model/token/Metal capture tests pass. The hidden `--smoke` run also passes: AppKit builds all six toolbar items, both pooled child windows, the edited state and the RGBA16F viewer layer with activation prohibited and all windows invisible. This validates initialization, not native appearance or event ordering. Renderer tests paint the same `Editor` GPUI tree at Retina scale in four modes, assert actual interior/border pixels and save:
 
-- `/tmp/pm-shots/shell-headless-light.png`
-- `/tmp/pm-shots/shell-headless-dark.png`
-- `/tmp/pm-shots/shell-headless-reduce-transparency.png`
-- `/tmp/pm-shots/shell-headless-increase-contrast.png`
+- `/tmp/gs-shots/shell-headless-light.png`
+- `/tmp/gs-shots/shell-headless-dark.png`
+- `/tmp/gs-shots/shell-headless-reduce-transparency.png`
+- `/tmp/gs-shots/shell-headless-increase-contrast.png`
 
 The headless toolbar row is a solid textual capture surrogate. These are **renderer captures, not AppKit screenshots**: native tabs/fullscreen/restoration, complete slot input/accessibility and measured animation continuity still need broader GUI coverage. The solid GPUI dark and Reduce Transparency captures should be identical. Capture tests do not claim native material pixels.
 
 An unlocked GUI-lock-owned smoke pass also produced native window screenshots:
 
-- `/tmp/pm-shots/shell-native-dark.png`
-- `/tmp/pm-shots/shell-native-light.png`
-- `/tmp/pm-shots/shell-native-palette.png`
-- `/tmp/pm-shots/shell-native-field-menu.png`
+- `/tmp/gs-shots/shell-native-dark.png`
+- `/tmp/gs-shots/shell-native-light.png`
+- `/tmp/gs-shots/shell-native-palette.png`
+- `/tmp/gs-shots/shell-native-field-menu.png`
 
 The native toolbar layout and orange prominent Export were inspected in light/dark. Command-K opened the pooled palette; search and Return switched Focus/Default workspaces. The field menu opened through View, and Down/Enter chose Scale. Settings opened and closed with Command-comma. Command-Q quit. These sequences were rerun after fixing native replay/hit-test re-entry. The app was closed and the GUI lock released. This is interaction smoke evidence, not a full W1/composition/performance gate.
 
@@ -118,7 +118,7 @@ The shared Cargo.lock already has changes from other lanes. This package commits
 
 ## P-TEXT integration (2026-11-01)
 
-`pm_shell::text::TextField::new(kind, label, initial, tokens, window, cx)` provides
+`gs_shell::text::TextField::new(kind, label, initial, tokens, window, cx)` provides
 primary names, multiline captions/composer text, and dense inspector text/numbers
 using `gpui_macos::native_text::TextKind`. Keep the entity alive for the visible
 field; drop it when its panel is removed. All kinds reserve a fixed GPUI rectangle.
@@ -143,7 +143,7 @@ asserted by the screen-free tests.
 
 The pinned build, 24 Rust tests (including real Metal captures and cache replay),
 and AppKit text/AX probe pass. This run's captures use
-`/tmp/pm-shots/ptext-shell-headless-*.png`. Real Japanese/Pinyin conversion,
+`/tmp/gs-shots/ptext-shell-headless-*.png`. Real Japanese/Pinyin conversion,
 Services, dictation, Writing Tools, emoji, keyboard traversal and the visible dense
 swap remain unverified after the session locked. Exact runnable checks and the
 30-second manual IME check are in S2.
@@ -170,7 +170,7 @@ before every write so other windows' records survive; old stores without `saved`
 puts both in its profile) records each editor window's id, frame, project, workspace,
 native tab-group leader, full-screen state and the key window. At launch the shell
 reopens all windows when the system keeps windows on quit (`NSQuitAlwaysKeepsWindows`),
-otherwise only the key window's arrangement (`PM_NATIVE_RESTORE=all|one` overrides).
+otherwise only the key window's arrangement (`GS_NATIVE_RESTORE=all|one` overrides).
 Frames are kept on screen; tabs rejoin their leader. Closing a window removes it;
 quitting keeps all. AppKit restoration and the single frame-autosave name are off (one
 autosave name cannot serve several windows). New windows cascade from the key window;
@@ -199,9 +199,9 @@ Reset Workspace rows. A key palette panel now routes commands to its editor wind
 only on the toolbar controls, palette/field menu (NSGlassEffectView `contentView`, or
 NSVisualEffectView before macOS 26, solid under Reduce Transparency).
 
-**Evidence.** 44 Rust tests across pm-shell, pm-design and the S2 spike, including 11
+**Evidence.** 44 Rust tests across gs-shell, gs-design and the S2 spike, including 11
 Shell 2 model tests and a headless capture of the drag preview and drop. On-screen
-before/after screenshots (temp profiles) are in `/tmp/pm-shell2/`. Known gap: windows
+before/after screenshots (temp profiles) are in `/tmp/gs-shell2/`. Known gap: windows
 restore as one native tab group (verified: two windows, one hidden as a tab), but the
 native **tab bar did not appear** with this window style (unified-compact toolbar,
 transparent titlebar); switching tabs by Show Next Tab was not tested. Needs a fix in the
@@ -242,11 +242,11 @@ text continues through AppKit's input-method path.
 Inspect the **disposable test app only** (no production profile or project):
 
 ```sh
-mkdir -p /tmp/pm-a11y
-swiftc apps/native/scripts/shell-ax.swift -o /tmp/pm-a11y/shell-ax
-/tmp/pm-a11y/shell-ax <test-pid> --main
-/tmp/pm-a11y/shell-ax <test-pid> --sheet --expect-focus Cancel
-/tmp/pm-a11y/shell-ax <test-pid> --palette --expect-focus Search
+mkdir -p /tmp/gs-a11y
+swiftc apps/native/scripts/shell-ax.swift -o /tmp/gs-a11y/shell-ax
+/tmp/gs-a11y/shell-ax <test-pid> --main
+/tmp/gs-a11y/shell-ax <test-pid> --sheet --expect-focus Cancel
+/tmp/gs-a11y/shell-ax <test-pid> --palette --expect-focus Search
 # Starts/quits its own temporary apps and owns the GUI lock:
 python3 apps/native/scripts/check-shell-startup.py --binary <dev-bundle-binary> --runs 3
 ```
@@ -257,5 +257,5 @@ for assertion failures. `--main` assumes the default workspace with no project;
 `--sheet` and `--palette` inspect those open surfaces. Accessibility permission
 is required; absence returns exit 2 without prompting or changing settings.
 These assertions verify AX exposure, independently of a spoken VoiceOver pass.
-Keep raw dumps/screenshots outside Git under `/tmp/pm-a11y/`. Screen verification
-must hold `/tmp/pm-shots/gui.lock` and first check `/tmp/pm-shots/is_locked.sh`.
+Keep raw dumps/screenshots outside Git under `/tmp/gs-a11y/`. Screen verification
+must hold `/tmp/gs-shots/gui.lock` and first check `/tmp/gs-shots/is_locked.sh`.

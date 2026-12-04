@@ -167,7 +167,7 @@ test("grades stack in the order they apply, named apart, and move", async () => 
     null as unknown as string,
   ]);
   const grades = [...root.host.nodes.values()]
-    .filter((n) => n.props["data-pm-component"] === "disclosure-group")
+    .filter((n) => n.props["data-gs-component"] === "disclosure-group")
     .map((n) => n.props.label);
   expect(grades).toEqual(["Color Wheels", "Apply Color LUT", "Color Wheels 2"]);
   const add = named(root, `${PANEL_ID}:add`).id;
@@ -225,7 +225,7 @@ test("a grade's name folds it, and an off grade stays editable", async () => {
   expect(named(root, `${PANEL_ID}:wheel:w:lift`).props.disabled).toBe(false);
   const button = [...root.host.nodes.values()].find(
     (n) =>
-      n.props["data-pm-component"] === "disclosure-button" &&
+      n.props["data-gs-component"] === "disclosure-button" &&
       n.props.label === "Color Wheels",
   )!;
   await event(root, button.id, "click");
@@ -335,7 +335,7 @@ test("the add row stays after the last grade, and each kind adds its own block",
   const order = [...root.host.nodes.values()]
     .filter(
       (n) =>
-        n.props["data-pm-component"] === "disclosure-group" ||
+        n.props["data-gs-component"] === "disclosure-group" ||
         n.props.id === `${PANEL_ID}:add-row`,
     )
     .map((n) => n.props.id);

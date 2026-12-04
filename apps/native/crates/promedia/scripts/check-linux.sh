@@ -3,16 +3,16 @@
 set -euo pipefail
 repo=$(git rev-parse --show-toplevel)
 mkdir -p "$repo/work"
-validation_root=$(mktemp -d "$repo/work/pm-promedia.XXXXXXXX")
+validation_root=$(mktemp -d "$repo/work/gs-promedia.XXXXXXXX")
 mkdir -p "$validation_root/apps/native/crates" "$validation_root/engine/crates"
 cp -R "$repo/apps/native/crates/promedia" "$validation_root/apps/native/crates/"
-cp -R "$repo/engine/crates/pm-color" "$repo/engine/crates/pm-protocol" "$validation_root/engine/crates/"
+cp -R "$repo/engine/crates/gs-color" "$repo/engine/crates/gs-protocol" "$validation_root/engine/crates/"
 # Reuse the exact engine time sources without importing the platform workspace.
-mkdir -p "$validation_root/engine/crates/pm-time"
-cp -R "$repo/engine/crates/pm-time/src" "$validation_root/engine/crates/pm-time/"
-cat > "$validation_root/engine/crates/pm-time/Cargo.toml" <<'TIME'
+mkdir -p "$validation_root/engine/crates/gs-time"
+cp -R "$repo/engine/crates/gs-time/src" "$validation_root/engine/crates/gs-time/"
+cat > "$validation_root/engine/crates/gs-time/Cargo.toml" <<'TIME'
 [package]
-name = "pm-time"
+name = "gs-time"
 version = "0.1.0"
 edition = "2024"
 TIME
@@ -30,7 +30,7 @@ cd "$validation_root/apps/native"
 # Keep registry dependencies at the seed lock's versions; add the new workspace
 # package and prune unreachable packages only in this disposable workspace.
 cargo update --quiet --workspace
-cargo fmt -p pm-promedia -- --check
-cargo test --locked -p pm-promedia
-cargo clippy --locked -p pm-promedia --all-targets -- -D warnings
+cargo fmt -p gs-promedia -- --check
+cargo test --locked -p gs-promedia
+cargo clippy --locked -p gs-promedia --all-targets -- -D warnings
 printf 'Validation snapshot: %s\n' "$validation_root"

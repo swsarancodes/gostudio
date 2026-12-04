@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { ListingDto, ReleaseDto } from '@powermove/registry/wire';
-import { encodeCommit, encodeLoose, encodeTree, hashObject, sha256Hex } from '@powermove/registry/git';
+import { ListingDto, ReleaseDto } from '@gostudio/registry/wire';
+import { encodeCommit, encodeLoose, encodeTree, hashObject, sha256Hex } from '@gostudio/registry/git';
 import { extensions, moderationLog, objectLeases, refs, releaseObjects, releases, reports, repos } from '../src/db/schema';
 import { createApp } from '../src/app';
 import { presentShas } from '../src/objects/presence';
@@ -322,7 +322,7 @@ test('missing walked object, file cap and publish counter', () =>
 test('401 files is limit_exceeded', () =>
   withData(async (data) => {
     const env = makeEnv(data), a = await publisher(data, env, 'alice');
-    const { hashObject, encodeTree, encodeCommit, encodeLoose } = await import('@powermove/registry/git');
+    const { hashObject, encodeTree, encodeCommit, encodeLoose } = await import('@gostudio/registry/git');
     const blob = txt('x');
     const blobSha = await hashObject('blob', blob);
     const manifest = txt(JSON.stringify({ id: 'many', name: 'Many', version: '1.0.0', apiVersion: 1 }));

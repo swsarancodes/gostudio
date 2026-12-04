@@ -104,7 +104,7 @@ globalThis.__compat = {
     const frames = new Map();
     let lastFrame = 0;
     const askedBy = () =>
-      /pmext:\/\/([^/]+)\//.exec(new Error().stack ?? "")?.[1] ?? null;
+      /gsext:\/\/([^/]+)\//.exec(new Error().stack ?? "")?.[1] ?? null;
     // Whether an extension shows something now. One that owns no panel
     // keeps its frames (its surface may be a viewer overlay, a gizmo, a tool,
     // a popover or a service pacing work), as do extensions of API 1 and 2,
@@ -148,7 +148,7 @@ globalThis.__compat = {
       }
     };
     const start = (id, frame) => {
-      const delay = frame.owner && this.realm?.PM?.playing ? PLAYING_FRAME_MS : 16;
+      const delay = frame.owner && this.realm?.GS?.playing ? PLAYING_FRAME_MS : 16;
       frame.timer = setTimeout(() => {
         frames.delete(id);
         this.realm.task(() => frame.fn(performance.now()));
@@ -171,8 +171,8 @@ globalThis.__compat = {
       for (const [id, frame] of frames)
         if (!frame.timer && shows(frame.owner)) start(id, frame);
     };
-    this.dom = PowermoveCompat.RemoteDOM
-      ? new PowermoveCompat.RemoteDOM({
+    this.dom = GoStudioCompat.RemoteDOM
+      ? new GoStudioCompat.RemoteDOM({
           session: { panel: "compat", generation: 1 },
           realmGlobal: globalThis,
           send: (batch) => call("dom.batch", { batch }),
@@ -260,16 +260,16 @@ globalThis.__compat = {
     // retained in the project's media store, in the Project panel. A picked
     // file stays on disk behind a token; only bytes the realm made are written.
     const imported = (id, file, reply) =>
-      this.realm.PM.proj.assets?.[id] ?? {
+      this.realm.GS.proj.assets?.[id] ?? {
         id,
         name: file.name,
         kind: reply.kind,
         size: file.size,
       };
-    // `PM.MediaStore.get`: the asset's file, held on disk like a picked one.
+    // `GS.MediaStore.get`: the asset's file, held on disk like a picked one.
     this.mediaFile = (asset) => ask({ kind: "mediaFile", asset });
     this.assets = {
-      get: (id) => this.realm.PM.proj.assets?.[id],
+      get: (id) => this.realm.GS.proj.assets?.[id],
       import: async (file, options = {}) => {
         if (!(file instanceof File)) throw Error("assets.import requires a File");
         const token =
@@ -385,10 +385,10 @@ globalThis.__compat = {
         if (ask.revision !== undefined && ask.revision > realm.revision) return { retry: true };
         if (ask.exact && ask.revision < realm.revision) return { moved: true };
         try {
-          const layer = layerIn(realm.PM.proj, need.composition, need.layer);
+          const layer = layerIn(realm.GS.proj, need.composition, need.layer);
           if (!layer) return { native: true };
           realm.rasterContext = { composition: need.composition, layer, crop: need.crop };
-          const result = realm.PM.raster(
+          const result = realm.GS.raster(
             layer,
             need.scale,
             need.seconds,
@@ -435,7 +435,7 @@ globalThis.__compat = {
         call("compat.answers", { batch, answers: answers.map(() => ({ error: failure(error) })) });
       }
     };
-    // PM.Fonts as on main: this Mac's families, and `ensure`, which gives the
+    // GS.Fonts as on main: this Mac's families, and `ensure`, which gives the
     // page the engine's face for a family, so a hidden element an extension
     // measures lays out as the engine draws its text. The project's own text
     // families are ensured at boot and as it changes (`projectFonts`).
@@ -488,15 +488,15 @@ globalThis.__compat = {
       setSystemFamilies: (values) => {
         fonts.system = unique(Array.isArray(values) ? values : []).sort((a, b) => a.localeCompare(b));
         fonts.families = unique([...NATIVE, ...fonts.system, ...WEB_FALLBACKS]);
-        this.realm?.PM.bus.emit("fonts", fonts.families);
+        this.realm?.GS.bus.emit("fonts", fonts.families);
       },
       options: (current) => unique([clean(current), ...fonts.families]),
       ensure: async (family, weight = 400) => {
         const name = clean(family);
         if (!name) return;
         await requestFaces([{ family: name, weight: Number(weight) || 400, italic: false }]);
-        this.realm.PM.rasterClear?.();
-        this.realm.PM.invalidate();
+        this.realm.GS.rasterClear?.();
+        this.realm.GS.invalidate();
       },
     };
     const value = (v) => (v && typeof v === "object" && "v" in v ? v.v : v);
@@ -511,7 +511,7 @@ globalThis.__compat = {
           faces.push({ family, weight, italic: !!value(layer.d?.italic) });
         }
       };
-      const project = this.realm.PM.proj;
+      const project = this.realm.GS.proj;
       scan(project?.layers);
       for (const comp of Object.values(project?.comps ?? {})) scan(comp?.layers);
       return requestFaces(faces);
@@ -524,14 +524,14 @@ globalThis.__compat = {
           pending.get(key)?.resolve();
           pending.delete(key);
         }
-        this.realm.PM.bus.emit("fonts", fonts.families);
-        this.realm.PM.rasterClear?.();
-        this.realm.PM.invalidate();
+        this.realm.GS.bus.emit("fonts", fonts.families);
+        this.realm.GS.rasterClear?.();
+        this.realm.GS.invalidate();
       });
     };
     // `document.fonts` (a FontFaceSet) as extensions use it: `ready` settles
     // once every face asked for so far has loaded or could not be had (the
-    // same bound as PM.Fonts.ensure), and `load` asks for a CSS font's face.
+    // same bound as GS.Fonts.ensure), and `load` asks for a CSS font's face.
     const faceOf = (font) => {
       const parts = String(font ?? "").trim().split(/\s+/);
       // The size always has its unit; a bare number before it is the weight.
@@ -591,7 +591,7 @@ globalThis.__compat = {
       rasterProducing: (on, epoch) => call("compat.producing", { on: !!on, epoch }),
       // A capture this realm waits for asks it for overrides: answered inline.
       answerRasters: (batch, needs, ask) => this.answerRasters(batch, needs, ask),
-      ui: { controls: PowermoveCompat.controls },
+      ui: { controls: GoStudioCompat.controls },
       extensions: {
         list: () => this.loader.records(),
         setEnabled: async (id, enabled) => {
@@ -600,8 +600,8 @@ globalThis.__compat = {
         reload: (id) => this.loader.reload(id),
       },
       assets: this.assets,
-      scene3d: PowermoveCompat.scene3dAPI(
-        new Proxy({}, { get: (_, key) => this.realm.PM[key] }),
+      scene3d: GoStudioCompat.scene3dAPI(
+        new Proxy({}, { get: (_, key) => this.realm.GS[key] }),
         (args, meta) => this.realm.scene3dEdit(args, meta),
         (time) => host.query("scene3d.describe", { time }),
         (selection) => this.realm.kernel.events.emit("scene3d:selection", selection),
@@ -621,7 +621,7 @@ globalThis.__compat = {
           ],
         ),
       ),
-      PM: {
+      GS: {
         Fonts: fonts,
         toast: (text, options = {}) =>
           call("ui.toast", {
@@ -641,9 +641,9 @@ globalThis.__compat = {
           if (!document) throw Error("ui.modal needs the window's page");
           const id = ++modals;
           const el = document.createElement("div");
-          el.setAttribute("data-pm-modal", String(id));
+          el.setAttribute("data-gs-modal", String(id));
           const body = document.createElement("div");
-          body.className = "pm-modal-body";
+          body.className = "gs-modal-body";
           if (typeof options.body === "string") body.textContent = options.body;
           else if (options.body) body.append(options.body);
           const actions = Array.isArray(options.actions) ? options.actions : [];
@@ -669,7 +669,7 @@ globalThis.__compat = {
           };
           actions.forEach((action, index) => {
             const button = document.createElement("button");
-            button.setAttribute("data-pm-modal-action", String(index));
+            button.setAttribute("data-gs-modal-action", String(index));
             button.addEventListener("click", async () => {
               if (pending) return;
               try {
@@ -689,13 +689,13 @@ globalThis.__compat = {
           });
           // Escape, the close button or a click outside: as main's dismissible modal.
           const dismiss = document.createElement("button");
-          dismiss.setAttribute("data-pm-modal-dismiss", "");
+          dismiss.setAttribute("data-gs-modal-dismiss", "");
           dismiss.addEventListener("click", () => {
             if (options.dismissible !== false && !pending) handle.close();
           });
           twins.append(dismiss);
           el.setAttribute(
-            "data-pm-modal-frame",
+            "data-gs-modal-frame",
             JSON.stringify({
               title: String(options.title ?? ""),
               width: Math.max(240, Math.min(1200, Number(options.width) || 420)),
@@ -720,7 +720,7 @@ globalThis.__compat = {
         closeMenus: () => undefined,
         invalidate: (what = "all") => {
           if (what === "all" || what === "render")
-            this.realm.PM.bus.emit("draw");
+            this.realm.GS.bus.emit("draw");
           if (what === "all") dirty.add("ui").add("timeline");
           else if (what !== "render") dirty.add(what);
           scheduleDirty();
@@ -731,17 +731,17 @@ globalThis.__compat = {
           bounds: (layer, time) =>
             host.query("engine.bounds", {
               layer: layer?.id,
-              time: time ?? this.realm.PM.time,
+              time: time ?? this.realm.GS.time,
             }),
           // As main: the topmost layer under a composition point, or null.
           pick: (x, y, time, options) => {
             const id = host.query("engine.pick", {
               x,
               y,
-              time: time ?? this.realm.PM.time,
+              time: time ?? this.realm.GS.time,
               includeLocked: !!options?.includeLocked,
             });
-            return id ? (this.realm.PM.L?.(id) ?? null) : null;
+            return id ? (this.realm.GS.L?.(id) ?? null) : null;
           },
           compileError: () => null,
           // The composition window the viewer drew last (or a presenter asked
@@ -771,7 +771,7 @@ globalThis.__compat = {
           },
         },
         assets: {
-          get: (id) => this.realm.PM.proj.assets?.[id],
+          get: (id) => this.realm.GS.proj.assets?.[id],
           add: (file, options) => this.assets.import(file, options),
         },
         store: {
@@ -791,7 +791,7 @@ globalThis.__compat = {
     // `draw:ui`/`draw:timeline` gets those), and the DOM it changed goes out.
     this.timeMoved = () => {
       const realm = this.realm;
-      if (realm.listens("draw")) realm.PM.bus.emit("draw");
+      if (realm.listens("draw")) realm.GS.bus.emit("draw");
       if (["draw:ui", "draw:timeline"].some((name) => realm.listens(name))) {
         dirty.add("ui").add("timeline");
         scheduleDirty();
@@ -805,31 +805,31 @@ globalThis.__compat = {
         const notices = new Set(dirty);
         dirty.clear();
         for (const name of ["timeline", "ui", "status"])
-          if (notices.has(name)) this.realm.PM.bus.emit("draw:" + name);
+          if (notices.has(name)) this.realm.GS.bus.emit("draw:" + name);
       };
       dirtyFrame = setTimeout(flush, 16);
     };
-    this.realm = new PowermoveCompat.CompatRealm({
+    this.realm = new GoStudioCompat.CompatRealm({
       id: "compat",
       generation: 1,
       initial,
       host,
       recorder,
       dom: this.dom,
-      installLegacy: PowermoveCompat.installLegacyRuntime,
-      runtimeModules: PowermoveCompat.runtimeModules,
+      installLegacy: GoStudioCompat.installLegacyRuntime,
+      runtimeModules: GoStudioCompat.runtimeModules,
       capabilities,
     });
     if (this.dom)
-      this.panels = new PowermoveCompat.CompatPanels(
+      this.panels = new GoStudioCompat.CompatPanels(
         this.realm.kernel.panels,
         this.dom.document,
         this.realm.kernel.inspectorSections,
-        () => [...this.realm.PM.sel.layers],
+        () => [...this.realm.GS.sel.layers],
         globalThis.__compatWindowless === true,
       );
     if (this.panels) {
-      this.realm.PM.bus.on("sel", () => this.panels.selectionChanged());
+      this.realm.GS.bus.on("sel", () => this.panels.selectionChanged());
       this.panels.onShowingChange = () => this.resumeFrames();
     }
     // Transient playback belongs to the native worker, separately from the
@@ -838,13 +838,13 @@ globalThis.__compat = {
       call("transport.command", { method, now: performance.now(), ...extra });
     const updateTransport = (reply, force = false) => {
       if (reply.timeChanged || force)
-        this.realm.PM.bus.emit("time", reply.time);
-      if (reply.playingChanged) this.realm.PM.bus.emit("transport");
+        this.realm.GS.bus.emit("time", reply.time);
+      if (reply.playingChanged) this.realm.GS.bus.emit("transport");
       if (reply.timeChanged || reply.playingChanged || force)
-        this.realm.PM.invalidate();
+        this.realm.GS.invalidate();
     };
     let playback = 0;
-    Object.defineProperties(this.realm.PM, {
+    Object.defineProperties(this.realm.GS, {
       time: {
         enumerable: true,
         get: () => transport("state").time,
@@ -862,88 +862,88 @@ globalThis.__compat = {
         },
       },
     });
-    this.realm.PM.setTime = (time, options = {}) => {
+    this.realm.GS.setTime = (time, options = {}) => {
       if (Number.isFinite(time))
         updateTransport(
           transport("seek", { time, raw: !!options.raw }),
           !!options.force,
         );
     };
-    this.realm.PM.step = (frames) =>
-      this.realm.PM.setTime(
-        this.realm.PM.time + frames / this.realm.PM.proj.fps,
+    this.realm.GS.step = (frames) =>
+      this.realm.GS.setTime(
+        this.realm.GS.time + frames / this.realm.GS.proj.fps,
       );
-    this.realm.PM.play = () => {
-      if (this.realm.PM.playing) return;
+    this.realm.GS.play = () => {
+      if (this.realm.GS.playing) return;
       updateTransport(transport("play"));
       const generation = ++playback;
       const frame = () => {
-        if (generation !== playback || !this.realm.PM.playing) return;
+        if (generation !== playback || !this.realm.GS.playing) return;
         this.realm.task(() => updateTransport(transport("tick")));
-        if (this.realm.PM.playing) schedule(frame);
+        if (this.realm.GS.playing) schedule(frame);
       };
       const schedule = (fn) => setTimeout(fn, 16);
       schedule(frame);
     };
-    this.realm.PM.pause = () => {
+    this.realm.GS.pause = () => {
       ++playback;
       updateTransport(transport("pause"));
     };
-    this.realm.PM.toggle = () =>
-      this.realm.PM.playing ? this.realm.PM.pause() : this.realm.PM.play();
-    // v1's model members that extensions reach raw (`api.host.pm`), as main.
-    // Inside an edit (`PM.Edit.mutate`, an open history entry) the insert is
+    this.realm.GS.toggle = () =>
+      this.realm.GS.playing ? this.realm.GS.pause() : this.realm.GS.play();
+    // v1's model members that extensions reach raw (`api.host.gs`), as main.
+    // Inside an edit (`GS.Edit.mutate`, an open history entry) the insert is
     // part of it; called on its own it is one edit, so Undo takes the layer
     // out again (a bare write to the project is no history step).
-    this.realm.PM.addLayer = (layer, at) => {
-      const PM = this.realm.PM;
+    this.realm.GS.addLayer = (layer, at) => {
+      const GS = this.realm.GS;
       const insert = () => {
-        PM.proj.layers.splice(at == null ? 0 : at, 0, layer);
-        PM.ProjectIndex?.invalidate();
+        GS.proj.layers.splice(at == null ? 0 : at, 0, layer);
+        GS.ProjectIndex?.invalidate();
       };
-      if (PM.hist.busy()) insert();
+      if (GS.hist.busy()) insert();
       else {
-        const done = PM.Edit.mutate("Add Layer", insert);
+        const done = GS.Edit.mutate("Add Layer", insert);
         if (!done.ok) throw new Error(done.message ?? "The layer could not be added");
       }
-      PM.bus.emit("layers");
+      GS.bus.emit("layers");
       return layer;
     };
     // Called here, a member the realm does not have says which one it is
     // (composition editing, file import and save, takes, scripting are the
     // editor's own work in main).
     const missing = (member) => () => {
-      throw new Error(`${member} is not available in this version of Powermove`);
+      throw new Error(`${member} is not available in this version of goStudio`);
     };
     {
       // More of v1's model that an extension can call raw. Pure model work
       // answers as main did; the rest of the roster says which member it is.
-      const PM = this.realm.PM;
+      const GS = this.realm.GS;
       const kernel = this.realm.kernel;
       // One step of the history on its own, part of the edit inside one.
       const edited = (label, change) => {
-        if (PM.hist.busy()) return change();
-        const done = PM.Edit.mutate(label, change);
+        if (GS.hist.busy()) return change();
+        const done = GS.Edit.mutate(label, change);
         if (!done.ok) throw new Error(done.message ?? `${label} could not be done`);
       };
       // Render scope: nested compositions render natively, so always the project.
-      PM.scope = [];
-      PM.compOf = (layer) => {
+      GS.scope = [];
+      GS.compOf = (layer) => {
         if (!layer || layer.type !== "precomp" || !layer.d || !layer.d.comp) return null;
-        const comp = PM.proj.comps && PM.proj.comps[layer.d.comp];
+        const comp = GS.proj.comps && GS.proj.comps[layer.d.comp];
         return comp && Array.isArray(comp.layers) ? comp : null;
       };
-      PM.removeLayers = (ids) => {
-        ids = PM.expandGroups([].concat(ids));
+      GS.removeLayers = (ids) => {
+        ids = GS.expandGroups([].concat(ids));
         edited("Delete Layers", () => {
-          PM.proj.layers = PM.proj.layers.filter((l) => !ids.includes(l.id));
-          PM.proj.layers.forEach((l) => {
+          GS.proj.layers = GS.proj.layers.filter((l) => !ids.includes(l.id));
+          GS.proj.layers.forEach((l) => {
             if (ids.includes(l.parent)) l.parent = null;
           });
-          PM.ProjectIndex?.invalidate();
+          GS.ProjectIndex?.invalidate();
         });
-        PM.sel.layers = PM.sel.layers.filter((id) => !ids.includes(id));
-        PM.bus.emit("layers");
+        GS.sel.layers = GS.sel.layers.filter((id) => !ids.includes(id));
+        GS.bus.emit("layers");
       };
       // The shipped app's legacy tables: every effect and transition by
       // type, each as the complete shader main assembled (`toLegacyFx`). What
@@ -978,27 +978,27 @@ globalThis.__compat = {
           },
         );
       };
-      PM.FX = view(kernel.effects, "effects", PowermoveCompat.legacyEffect);
-      PM.TRANSITIONS = view(kernel.transitions, "transitions", PowermoveCompat.legacyTransition);
-      PM.effectDef = (effect) => PM.FX[typeof effect === "string" ? effect : effect?.type];
-      PM.transitionDef = (type) => PM.TRANSITIONS[type];
+      GS.FX = view(kernel.effects, "effects", GoStudioCompat.legacyEffect);
+      GS.TRANSITIONS = view(kernel.transitions, "transitions", GoStudioCompat.legacyTransition);
+      GS.effectDef = (effect) => GS.FX[typeof effect === "string" ? effect : effect?.type];
+      GS.transitionDef = (type) => GS.TRANSITIONS[type];
       // As the shipped app: null for a type nobody provides.
-      PM.mkEffect = (type) => {
-        const definition = PM.FX[type];
+      GS.mkEffect = (type) => {
+        const definition = GS.FX[type];
         if (!definition) return null;
-        const effect = { id: PM.uid("f"), type, on: true, p: {} };
-        for (const param of definition.params) effect.p[param.k] = PM.P(param.def);
+        const effect = { id: GS.uid("f"), type, on: true, p: {} };
+        for (const param of definition.params) effect.p[param.k] = GS.P(param.def);
         return effect;
       };
-      PM.mkTransition = (type) => {
-        const definition = PM.transitionDef(type);
+      GS.mkTransition = (type) => {
+        const definition = GS.transitionDef(type);
         if (!definition) return null;
         const transition = { type, dur: 0.5, p: {} };
-        for (const param of definition.params) transition.p[param.k] = PM.P(param.def);
+        for (const param of definition.params) transition.p[param.k] = GS.P(param.def);
         return transition;
       };
       // `// @param default min max` annotations as inspector-ready uniforms.
-      PM.parseUniforms = (code) => {
+      GS.parseUniforms = (code) => {
         const out = [];
         const re =
           /uniform\s+(float|vec2|vec3|vec4|int|bool)\s+(\w+)\s*;\s*(?:\/\/\s*@param\s*([^\n]*))?/g;
@@ -1038,21 +1038,21 @@ globalThis.__compat = {
         "pickFiles",
         "saveProject",
       ])
-        PM[member] = missing(`PM.${member}`);
+        GS[member] = missing(`GS.${member}`);
       for (const namespace of ["Comps", "takes", "Script"])
-        PM[namespace] = new Proxy(
+        GS[namespace] = new Proxy(
           {},
           {
             get: (_, member) =>
-              typeof member === "string" ? missing(`PM.${namespace}.${member}`) : undefined,
+              typeof member === "string" ? missing(`GS.${namespace}.${member}`) : undefined,
           },
         );
     }
     // v1's media store, read side: an asset's bytes as a Blob (the file behind
     // it on disk, read when asked), or null when it has none. The native app
     // keeps media itself, so writing to it throws by name.
-    const storeOnly = (member) => missing(`PM.MediaStore.${member}`);
-    this.realm.PM.MediaStore = {
+    const storeOnly = (member) => missing(`GS.MediaStore.${member}`);
+    this.realm.GS.MediaStore = {
       get: async (asset) => {
         const id = typeof asset === "string" ? asset : asset?.id;
         if (!id) return null;
@@ -1122,7 +1122,7 @@ globalThis.__compat = {
     // The composition rectangle the viewer shows, in composition pixels.
     const viewport = () => {
       const [s, f] = [shell.stage, shell.frame];
-      const project = this.realm.PM.proj;
+      const project = this.realm.GS.proj;
       if (!s || !f || !(f[2] > 0) || !project?.w) return null;
       const scale = f[2] / project.w;
       const x0 = Math.max(0, (s[0] - f[0]) / scale);
@@ -1143,21 +1143,21 @@ globalThis.__compat = {
     this.presenting = () => !!(presenter.canvas?.width && presenter.canvas?.height);
     this.present = (frame = presenter.frame) => {
       const canvas = presenter.canvas;
-      const PM = this.realm.PM;
+      const GS = this.realm.GS;
       if (!this.presenting()) return;
       if (frame) presenter.frame = frame;
-      const time = frame?.version === this.realm.revision ? frame.time : PM.time;
+      const time = frame?.version === this.realm.revision ? frame.time : GS.time;
       const crop = presenter.viewport;
       if (!crop) {
-        PM.renderFrameTo(time, canvas.width, canvas.height, {}, canvas);
+        GS.renderFrameTo(time, canvas.width, canvas.height, {}, canvas);
         return;
       }
-      const project = PM.proj;
+      const project = GS.proj;
       const scale = Math.min(
         canvas.width / crop.width,
         8192 / Math.max(project.w, project.h),
       );
-      const whole = PM.renderFrameTo(
+      const whole = GS.renderFrameTo(
         time,
         Math.max(1, Math.round(project.w * scale)),
         Math.max(1, Math.round(project.h * scale)),
@@ -1182,7 +1182,7 @@ globalThis.__compat = {
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, stage.ov.width, stage.ov.height);
       }
-      this.realm.PM.bus.emit("overlay");
+      this.realm.GS.bus.emit("overlay");
     };
     this.shellState = (state) => {
       const tool = state.tool !== undefined && state.tool !== shell.tool;
@@ -1197,12 +1197,12 @@ globalThis.__compat = {
       Object.assign(shell, state);
       if (placed) placeStage();
       this.realm.task(() => {
-        if (tool) this.realm.PM.bus.emit("tool", shell.tool);
+        if (tool) this.realm.GS.bus.emit("tool", shell.tool);
         // As main: scrolling, zooming or revealing redraws the timeline.
-        if (timeline) this.realm.PM.bus.emit("draw:timeline");
+        if (timeline) this.realm.GS.bus.emit("draw:timeline");
         if (!placed) return;
         // As main: a panel size change is a layout; pan and zoom repaint the overlay.
-        if (resized) this.realm.PM.bus.emit("layout");
+        if (resized) this.realm.GS.bus.emit("layout");
         this.overlay();
       });
       this.dom?.flush();
@@ -1227,7 +1227,7 @@ globalThis.__compat = {
         const changed = name !== shell.tool;
         shell.tool = name;
         if (name === "shape" && detail) shell.toolShape = String(detail);
-        if (changed) this.realm.PM.bus.emit("tool", name);
+        if (changed) this.realm.GS.bus.emit("tool", name);
         if (!/^[a-z]+$/.test(name)) return;
         call("ui.request", {
           kind: "command",
@@ -1252,14 +1252,14 @@ globalThis.__compat = {
     });
     // timeline.ts edges(): ends of the composition, layers and keyframes.
     const edges = () => {
-      const PM = this.realm.PM;
+      const GS = this.realm.GS;
       const round = (v) => Math.round(v * 1e4) / 1e4;
-      const project = PM.proj;
+      const project = GS.proj;
       const all = new Set([0, project.dur]);
       for (const layer of project.layers) {
         all.add(round(layer.from));
         all.add(round(layer.from + layer.dur));
-        for (const { prop } of PM.allProps(layer))
+        for (const { prop } of GS.allProps(layer))
           for (const key of prop.kf ?? []) all.add(round(layer.from + key.t));
       }
       return [...all].sort((a, b) => a - b);
@@ -1278,11 +1278,11 @@ globalThis.__compat = {
         return !!lane().keySelectionActive;
       },
       nextEdge: () => {
-        const now = this.realm.PM.time;
-        return edges().find((t) => t > now + 1e-4) ?? this.realm.PM.proj.dur;
+        const now = this.realm.GS.time;
+        return edges().find((t) => t > now + 1e-4) ?? this.realm.GS.proj.dur;
       },
       prevEdge: () => {
-        const now = this.realm.PM.time;
+        const now = this.realm.GS.time;
         return [...edges()].reverse().find((t) => t < now - 1e-4) ?? 0;
       },
       layerAtPoint: (clientX, clientY) => {
@@ -1291,7 +1291,7 @@ globalThis.__compat = {
         if (clientX < x || clientX > x + w || clientY < y + (facts.ruler ?? 0) || clientY > y + h)
           return null;
         const row = (facts.rows ?? []).find(([, top, bottom]) => clientY >= top && clientY < bottom);
-        return row ? (this.realm.PM.L?.(row[0]) ?? null) : null;
+        return row ? (this.realm.GS.L?.(row[0]) ?? null) : null;
       },
       frameView: () => timeline({ frameView: true }),
       reveal: (layer, keys) => {
@@ -1314,25 +1314,25 @@ globalThis.__compat = {
     const effects = (count) => `${count} ${count === 1 ? "effect" : "effects"}`;
     const syncShaderUniforms = (layer) => {
       // As main (inspector/shader.ts:39), with the kernel's parser.
-      const PM = this.realm.PM;
+      const GS = this.realm.GS;
       const content = layer.d ?? (layer.d = {});
       const definitions = host.query("shader.parameters", { code: String(content.code ?? "") });
-      PM.UIState?.setShaderMeta?.(layer, { udefs: definitions });
+      GS.UIState?.setShaderMeta?.(layer, { udefs: definitions });
       const uniforms = content.uniforms ?? (content.uniforms = {});
       for (const definition of definitions)
-        if (!uniforms[definition.name]) uniforms[definition.name] = PM.P(definition.def);
+        if (!uniforms[definition.name]) uniforms[definition.name] = GS.P(definition.def);
       for (const name of Object.keys(uniforms))
         if (!definitions.some((definition) => definition.name === name)) delete uniforms[name];
     };
     this.realm.services.register("inspector", {
-      refresh: () => this.panels?.refresh(PowermoveCompat.SECTIONS_PANEL),
+      refresh: () => this.panels?.refresh(GoStudioCompat.SECTIONS_PANEL),
       body: null,
       syncs: [],
       // As main: select the layer, then its text field in Properties takes
       // the keyboard with the text selected.
       focusText: (layer) => {
         if (!layer?.id) return;
-        this.realm.PM.selectLayers([layer.id]);
+        this.realm.GS.selectLayers([layer.id]);
         call("ui.request", { kind: "focusText", layer: String(layer.id) });
       },
       copySelectedEffects: () => {
@@ -1369,7 +1369,7 @@ globalThis.__compat = {
       },
       // Points per composition pixel on screen.
       get shown() {
-        const project = compat.realm.PM.proj;
+        const project = compat.realm.GS.proj;
         return shell.frame && project?.w ? shell.frame[2] / project.w : shell.zoom;
       },
       // The viewer's layer controls (View ▸ Layer Controls).
@@ -1403,16 +1403,16 @@ globalThis.__compat = {
         this.overlay();
       },
       attach: () => undefined,
-      worldBounds: (layer, time) => this.realm.PM.GL?.bounds?.(layer, time) ?? null,
+      worldBounds: (layer, time) => this.realm.GS.GL?.bounds?.(layer, time) ?? null,
       // As main: the topmost layer under a window point inside the frame.
       layerAtPoint: (clientX, clientY) => {
         const [s, f] = [shell.stage, shell.frame];
-        const project = this.realm.PM.proj;
+        const project = this.realm.GS.proj;
         if (!s || !f || !project?.w) return null;
         if (clientX < s[0] || clientY < s[1] || clientX > s[0] + s[2] || clientY > s[1] + s[3])
           return null;
         const scale = f[2] / project.w;
-        return this.realm.PM.GL.pick((clientX - f[0]) / scale, (clientY - f[1]) / scale, this.realm.PM.time);
+        return this.realm.GS.GL.pick((clientX - f[0]) / scale, (clientY - f[1]) / scale, this.realm.GS.time);
       },
       snapshotSnapCandidates: () => ({ x: [], y: [] }),
       isNavigating: () => false,
@@ -1433,7 +1433,7 @@ globalThis.__compat = {
     __installNativeCanvas(this);
     if (globalThis.__extcheckClock)
       globalThis.__extcheckClock.task = (fn) => this.realm.task(fn);
-    this.loader = PowermoveCompat.createLoader({
+    this.loader = GoStudioCompat.createLoader({
       realm: this.realm,
       link: (graph) => __linkModules(graph),
       report: (id, health) => call("extension.health", { id, health }),
@@ -1448,7 +1448,7 @@ globalThis.__compat = {
       work: globalThis.__work,
       document: this.dom?.document,
     });
-    this.realm.PM.Kernel.loader = this.loader;
+    this.realm.GS.Kernel.loader = this.loader;
     const kernel = this.realm.kernel;
     let publishing = false;
     const changed = () => {
@@ -1473,13 +1473,13 @@ globalThis.__compat = {
     ])
       registry.onChange(changed);
     // Activating a theme changes no registry, but the shell follows it.
-    kernel.events.on("theme:changed", changed, "powermove-host");
-    if (this.dom && PowermoveCompat.controlStores)
-      this.controls = PowermoveCompat.connectControlState(
+    kernel.events.on("theme:changed", changed, "gostudio-host");
+    if (this.dom && GoStudioCompat.controlStores)
+      this.controls = GoStudioCompat.connectControlState(
         this.realm,
-        PowermoveCompat.controlStores,
+        GoStudioCompat.controlStores,
         this.dom.document,
-        PowermoveCompat.controlStyles,
+        GoStudioCompat.controlStyles,
       );
     return true;
   },
@@ -1493,14 +1493,14 @@ globalThis.__compat = {
       : { ok: false, error: { message: health.error } };
   },
   hostAPI() {
-    return (this.api ??= this.realm.extension("powermove-host", 3).api);
+    return (this.api ??= this.realm.extension("gostudio-host", 3).api);
   },
   /** Every entry below is called by the native host as one synchronous task. A
    * promise is never returned to it: long extension work must not hold the owner.
    * Store code runs in its helper; nothing confined ever enters this plan. */
   boot(records) {
     this.realm.task(() => {
-      this.realm.PM.Fonts.setSystemFamilies(runtime.engine("fonts.families", {}));
+      this.realm.GS.Fonts.setSystemFamilies(runtime.engine("fonts.families", {}));
       void this.projectFonts();
     });
     // The loader counts every load it is asked for (this pass, an update, a
@@ -1554,9 +1554,9 @@ globalThis.__compat = {
         if (frame.version !== this.realm.revision) return this.overlay();
         this.present(frame);
       }
-      this.realm.PM.bus.emit("preview:presented", {
+      this.realm.GS.bus.emit("preview:presented", {
         time: frame.time,
-        viewport: this.realm.PM.GL.previewViewport,
+        viewport: this.realm.GS.GL.previewViewport,
         version: frame.version,
         quality: frame.quality,
       });
@@ -1566,8 +1566,8 @@ globalThis.__compat = {
   },
   moved(time, timeChanged, playingChanged) {
     this.realm.task(() => {
-      if (timeChanged) this.realm.PM.bus.emit("time", time);
-      if (playingChanged) this.realm.PM.bus.emit("transport");
+      if (timeChanged) this.realm.GS.bus.emit("time", time);
+      if (playingChanged) this.realm.GS.bus.emit("transport");
       this.timeMoved();
     });
   },
@@ -1653,9 +1653,9 @@ globalThis.__compat = {
         ...(kernel.inspectorSections.list().length
           ? [
               {
-                id: PowermoveCompat.SECTIONS_PANEL,
+                id: GoStudioCompat.SECTIONS_PANEL,
                 title: "Extension Properties",
-                owner: "powermove-host",
+                owner: "gostudio-host",
               },
             ]
           : []),
@@ -1688,13 +1688,13 @@ globalThis.__compat = {
     const entry = kernel.themes.entries().find(({ id }) => id === active);
     if (!entry) return { id: active, dark: {}, light: {}, blockers: [] };
     try {
-      return PowermoveCompat.nativeTheme(entry.item, kernel.theme.scheme);
+      return GoStudioCompat.nativeTheme(entry.item, kernel.theme.scheme);
     } catch (error) {
       return { id: active, error: String(error?.message ?? error) };
     }
   },
   definitions() {
-    return PowermoveCompat.definitionSnapshots(this.realm.kernel, (id, error) =>
+    return GoStudioCompat.definitionSnapshots(this.realm.kernel, (id, error) =>
       this.errors.push({ id, name: error?.name, message: error?.message }),
     );
   },

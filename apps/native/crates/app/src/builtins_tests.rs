@@ -1,11 +1,11 @@
 //! Application host integration tests. These instantiate the production window
 //! runtime with a real kernel actor and inspect accepted UI-kit/AX publications.
-use pm_builtins::Builtins;
-use pm_kernel::{
+use gs_builtins::Builtins;
+use gs_kernel::{
     Call, Caller, Command, KernelActor, KernelConfig, LayerCommand, OpenSource, Request,
     SelectionCall, WriteBody,
 };
-use pm_runtime_v8::{Evaluation, Ticket};
+use gs_runtime_v8::{Evaluation, Ticket};
 use std::{
     thread,
     time::{Duration, Instant},
@@ -24,7 +24,7 @@ fn settle(ticket: Ticket<Evaluation>) {
 fn check(panel: &str, title: &str) {
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project=pm_model::json::parse(r##"{"id":"integration","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
+    let project=gs_model::json::parse(r##"{"id":"integration","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##).unwrap();
     kernel
         .open("integration", OpenSource::Untitled(project))
         .wait()
@@ -46,17 +46,17 @@ fn check(panel: &str, title: &str) {
         .unwrap();
     let mut runtime = Builtins::new(kernel.clone(), "integration", || {}).unwrap();
     settle(runtime.mount(panel).unwrap());
-    if pm_builtins::builtin_panel(panel).is_some_and(|p| p.window) {
+    if gs_builtins::builtin_panel(panel).is_some_and(|p| p.window) {
         settle(runtime.show(panel).unwrap());
     }
     let first = runtime
         .take_publications()
         .pop()
         .expect("accepted initial surface");
-    for scheme in [pm_design::Scheme::Light, pm_design::Scheme::Dark] {
-        let kit = pm_surface::kit::Panel::prepare(
+    for scheme in [gs_design::Scheme::Light, gs_design::Scheme::Dark] {
+        let kit = gs_surface::kit::Panel::prepare(
             first.surface.clone(),
-            &pm_design::Tokens::new(scheme, Default::default()),
+            &gs_design::Tokens::new(scheme, Default::default()),
             &Default::default(),
             None,
             false,
@@ -83,7 +83,7 @@ fn check(panel: &str, title: &str) {
                     label: Some("Rename test layer".into()),
                     body: WriteBody::Commands(vec![Command::Layer(LayerCommand::Set {
                         layer_id: "a".into(),
-                        patch: pm_kernel::commands::layers::LayerPatch {
+                        patch: gs_kernel::commands::layers::LayerPatch {
                             name: Some("Updated Headline".into()),
                             ..Default::default()
                         },
@@ -159,9 +159,9 @@ panel_test!(
 
 #[::core::prelude::v1::test]
 fn timeline_chrome_follows_the_workspace_and_the_theme_surface() {
-    use pm_design::{Accessibility, Scheme, Tokens};
+    use gs_design::{Accessibility, Scheme, Tokens};
     let base = Tokens::new(Scheme::Dark, Accessibility::default());
-    let workspace = pm_model::json::parse(
+    let workspace = gs_model::json::parse(
         r#"{"chrome":{"timeline":{"rowHeight":30,"gutterWidth":900,"rulerHeight":28,"keyframeSize":7.5,"clipRadius":9},"timelineSurfaceOrder":"normal"}}"#,
     )
     .unwrap();
@@ -179,7 +179,7 @@ fn timeline_chrome_follows_the_workspace_and_the_theme_surface() {
     );
     // v1's written default gives way to the native column; another width is kept.
     let gutter = |w: f64| {
-        let ws = pm_model::json::parse(&format!(
+        let ws = gs_model::json::parse(&format!(
             r#"{{"chrome":{{"timeline":{{"gutterWidth":{w}}}}}}}"#
         ))
         .unwrap();
@@ -189,7 +189,7 @@ fn timeline_chrome_follows_the_workspace_and_the_theme_surface() {
     };
     assert_eq!(gutter(224.), base.metrics.layer_column);
     assert_eq!(gutter(300.), 300.);
-    let clips = pm_model::json::parse(r#"{"chrome":{"timeline":{"clipRadius":2.5}}}"#).unwrap();
+    let clips = gs_model::json::parse(r#"{"chrome":{"timeline":{"clipRadius":2.5}}}"#).unwrap();
     let t2 = crate::builtins::timeline_chrome(base.clone(), &clips, &serde_json::Value::Null);
     assert_eq!(t2.metrics.clip_radius, 2.5);
     let surface = serde_json::json!({"track":0x202020,"gutter":0x101010,"accent":0x123456});
@@ -199,7 +199,7 @@ fn timeline_chrome_follows_the_workspace_and_the_theme_surface() {
         (0x202020, 0x101010, 0x123456)
     );
     let reversed =
-        pm_model::json::parse(r#"{"chrome":{"timelineSurfaceOrder":"reversed"}}"#).unwrap();
+        gs_model::json::parse(r#"{"chrome":{"timelineSurfaceOrder":"reversed"}}"#).unwrap();
     let t = crate::builtins::timeline_chrome(base.clone(), &reversed, &surface);
     assert_eq!(
         (t.colors.panel, t.colors.panel_secondary),
@@ -209,7 +209,7 @@ fn timeline_chrome_follows_the_workspace_and_the_theme_surface() {
 
 #[test]
 fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
-    use pm_builtins::{BUILTIN_SLOTS, SLOT_PREFIX};
+    use gs_builtins::{BUILTIN_SLOTS, SLOT_PREFIX};
     use serde_json::json;
     use std::collections::BTreeSet;
 
@@ -247,7 +247,7 @@ fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
 
     let actor = KernelActor::spawn(KernelConfig::default());
     let kernel = actor.handle();
-    let project = pm_model::json::parse(
+    let project = gs_model::json::parse(
         r##"{"id":"integration","name":"Synthetic Film","compId":"c","w":640,"h":360,"fps":30,"dur":10,"bg":"#000000","assets":{},"comps":{},"layers":[{"id":"a","type":"shape","name":"Headline","from":0,"dur":10,"on":true,"p":{"opacity":{"v":100,"kf":[]}},"d":{"w":100,"h":100},"fx":[]}]}"##,
     ).unwrap();
     kernel
@@ -261,7 +261,7 @@ fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
 
     let graph = |badge, density| {
         let source = r#"
-            import { jsx } from 'powermove/jsx-runtime';
+            import { jsx } from 'gostudio/jsx-runtime';
             export function activate({ commands, slots, menus, panelHeader, toolbar, statusBar, timeline, ui }) {
                 function reject(api, id, action) {
                     try { action(); } catch { return; }
@@ -293,10 +293,10 @@ fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
           .replace("MENUS", &json!(menu_locations).to_string())
           .replace("CHROME", &json!({"showTypeBadges": badge, "toolbarDensity": density}).to_string());
         json!({
-            "sources": {"powermove:bundle": "export * from './index.tsx';", "index.tsx": source},
+            "sources": {"gostudio:bundle": "export * from './index.tsx';", "index.tsx": source},
             "edges": {
-                "powermove:bundle": {"./index.tsx": "index.tsx"},
-                "index.tsx": {"powermove/jsx-runtime": "runtime:powermove/jsx-runtime"}
+                "gostudio:bundle": {"./index.tsx": "index.tsx"},
+                "index.tsx": {"gostudio/jsx-runtime": "runtime:gostudio/jsx-runtime"}
             }
         })
     };
@@ -346,7 +346,7 @@ fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
                 "Timeline did not draw badges={badges}, spacing={spacing}. Observed {observed:?}, workspace {}, runtime errors {:?}",
                 kernel
                     .published("integration")
-                    .map_or_else(String::new, |p| pm_model::json::to_canonical_string(
+                    .map_or_else(String::new, |p| gs_model::json::to_canonical_string(
                         &p.workspace
                     )),
                 runtime.take_errors(),
@@ -382,8 +382,8 @@ fn extension_ui_surfaces_mount_collect_menus_and_revert_timeline_chrome() {
         assert!(entries[0].enabled && !entries[0].command.is_empty());
     }
     for id in ["settings", "settings.general", "panel:settings.top"] {
-        assert!(pm_builtins::is_protected_surface(id));
-        assert!(!pm_builtins::is_valid_slot(id));
+        assert!(gs_builtins::is_protected_surface(id));
+        assert!(!gs_builtins::is_valid_slot(id));
         assert!(
             runtime
                 .replace(id, "surface-test", &graph(false, "compact"))

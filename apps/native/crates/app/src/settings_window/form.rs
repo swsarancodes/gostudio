@@ -18,21 +18,21 @@ use objc2_foundation::{
     NSArray, NSData, NSEdgeInsets, NSNotification, NSNotificationCenter, NSObject,
     NSObjectProtocol, NSPoint, NSSize, NSString, NSURL,
 };
-use pm_builtins::Publication;
-use pm_shell::native_control::{ControlSpec, FormControl, Kind};
-use pm_surface::{Id, Node, Surface, events::EventDetail, kit::Component};
+use gs_builtins::Publication;
+use gs_shell::native_control::{ControlSpec, FormControl, Kind};
+use gs_surface::{Id, Node, Surface, events::EventDetail, kit::Component};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
 };
 
-// Every size here is a token (`pm_design::Settings`, `TextSize`, `Space`).
-fn st() -> pm_design::Settings {
-    pm_shell::scale().settings
+// Every size here is a token (`gs_design::Settings`, `TextSize`, `Space`).
+fn st() -> gs_design::Settings {
+    gs_shell::scale().settings
 }
-fn text_size() -> pm_design::TextSize {
-    pm_shell::scale().text_size
+fn text_size() -> gs_design::TextSize {
+    gs_shell::scale().text_size
 }
 /// The page's side inset (the header's tile starts on the same line).
 fn page_inset() -> f64 {
@@ -70,10 +70,10 @@ fn title_air() -> f64 {
 }
 /// A list's rows stand `metrics.list_gap` apart.
 fn list_row_height() -> f64 {
-    row_height() + pm_shell::scale().metrics.list_gap as f64
+    row_height() + gs_shell::scale().metrics.list_gap as f64
 }
 fn font(size: f32, weight: f32) -> Retained<NSFont> {
-    pm_shell::settings_window::font(size, weight)
+    gs_shell::settings_window::font(size, weight)
 }
 /// A trailing button (or a stack holding buttons) yields width before the
 /// row's title: its compression resistance drops below the title's and it
@@ -98,11 +98,11 @@ fn give_way(view: &NSView) {
     }
 }
 /// A `Space` step in points.
-fn space() -> pm_design::Space {
-    pm_shell::scale().space
+fn space() -> gs_design::Space {
+    gs_shell::scale().space
 }
 fn regular() -> f32 {
-    pm_shell::scale().typography.regular_weight
+    gs_shell::scale().typography.regular_weight
 }
 const LIST_ROWS: usize = 40;
 
@@ -187,7 +187,7 @@ impl Form {
         &mut self,
         message: &str,
         retry: bool,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         cx: &mut Context<Controller>,
     ) {
         self.reset();
@@ -243,7 +243,7 @@ impl Form {
     pub(crate) fn publish(
         &mut self,
         publication: Publication,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         cx: &mut Context<Controller>,
     ) {
         if self
@@ -269,7 +269,7 @@ impl Form {
     fn layout(
         &mut self,
         publication: &Publication,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         cx: Option<&mut Context<Controller>>,
     ) -> Option<Id> {
         let surface = &publication.surface;
@@ -332,7 +332,7 @@ impl Form {
 pub(crate) fn capture(inputs: &std::path::Path, output: &std::path::Path) -> anyhow::Result<()> {
     use anyhow::Context as _;
     use objc2_foundation::{NSDictionary, NSRect};
-    use pm_design::{Accessibility, Scheme, Tokens};
+    use gs_design::{Accessibility, Scheme, Tokens};
 
     let mtm = objc2::MainThreadMarker::new().context("Settings capture needs the main thread")?;
     std::fs::create_dir_all(output)?;
@@ -346,7 +346,7 @@ pub(crate) fn capture(inputs: &std::path::Path, output: &std::path::Path) -> any
             .file_stem()
             .context("Settings fixture name")?
             .to_string_lossy();
-        let commits: Vec<pm_surface::Commit> = serde_json::from_slice(&std::fs::read(&file)?)?;
+        let commits: Vec<gs_surface::Commit> = serde_json::from_slice(&std::fs::read(&file)?)?;
         let mut surface = Surface::default();
         for commit in commits {
             surface
@@ -372,7 +372,7 @@ pub(crate) fn capture(inputs: &std::path::Path, output: &std::path::Path) -> any
                 let scroll = NSScrollView::initWithFrame(NSScrollView::alloc(mtm), bounds);
                 scroll.setAppearance(Some(&appearance));
                 scroll.setDrawsBackground(true);
-                scroll.setBackgroundColor(&pm_shell::settings_window::form_background(false));
+                scroll.setBackgroundColor(&gs_shell::settings_window::form_background(false));
                 let mut form = Form::new(&scroll);
                 if name.ends_with("-apps-installed") {
                     form.app_icon = agent_app_icons::capture_app_icon;
@@ -462,7 +462,7 @@ fn capture_row_titles(
     pass: &str,
 ) -> usize {
     let mut unusable = 0;
-    for expected in ["Powermove Store"] {
+    for expected in ["goStudio Store"] {
         let field = form.widgets.iter().find_map(|(id, widget)| match widget {
             Widget::Label(field)
                 if surface
@@ -673,7 +673,7 @@ impl Group {
         box_view.setBorderWidth(0.5);
         box_view.setBorderColor(&NSColor::separatorColor());
         box_view.setCornerRadius(group_radius());
-        box_view.setFillColor(&pm_shell::settings_window::form_background(true));
+        box_view.setFillColor(&gs_shell::settings_window::form_background(true));
         box_view.setTranslatesAutoresizingMaskIntoConstraints(false);
         let rows = Pile::new(mtm, false, 0., 0., 0.);
         let content = box_view.contentView().expect("NSBox has a content view");
@@ -765,10 +765,10 @@ impl Row {
         let (padding, gap, line_height) = if agent_app.is_some() {
             // AppKit's button alignment rect excludes part of its frame.
             // Leave room for that inset so the text clears the button by 12 pt.
-            let space = pm_shell::scale().space;
+            let space = gs_shell::scale().space;
             (space.md as f64, space.xl as f64, agent_app_icons::size())
         } else {
-            let space = pm_shell::scale().space;
+            let space = gs_shell::scale().space;
             (
                 row_padding(),
                 space.md as f64,
@@ -778,7 +778,7 @@ impl Row {
         let body = Pile::new(
             mtm,
             false,
-            pm_shell::scale().space.hair as f64,
+            gs_shell::scale().space.hair as f64,
             row_inset(),
             padding,
         );
@@ -897,7 +897,7 @@ struct VirtualList {
 
 impl VirtualList {
     fn new(mtm: objc2::MainThreadMarker, sender: async_channel::Sender<(usize, usize)>) -> Self {
-        let scroll = pm_shell::settings_window::extension_list_scroll(mtm);
+        let scroll = gs_shell::settings_window::extension_list_scroll(mtm);
         scroll.setDrawsBackground(false);
         scroll.setHasVerticalScroller(true);
         scroll.setAutohidesScrollers(true);
@@ -1273,7 +1273,7 @@ struct Render<'a, 'cx> {
     scroll: &'a NSScrollView,
     generation: u64,
     recorder: Option<Id>,
-    tokens: &'a pm_design::Tokens,
+    tokens: &'a gs_design::Tokens,
     cx: Option<&'a mut Context<'cx, Controller>>,
     app_icon: agent_app_icons::AppIcon,
 }
@@ -1649,7 +1649,7 @@ impl Render<'_, '_> {
         let identifier = semantic(node).unwrap_or(name);
         let meta = metadata(node);
         let (tx, rx) = async_channel::unbounded();
-        let button_role = meta["pmKit"]["buttonRole"].as_str();
+        let button_role = meta["gsKit"]["buttonRole"].as_str();
         let control = FormControl::new(
             &ControlSpec {
                 kind,
@@ -1662,7 +1662,7 @@ impl Render<'_, '_> {
                 destructive: button_role == Some("destructive"),
                 inline: false,
                 quiet: false,
-                pull: node.props.get("data-pm-variant").and_then(Value::as_str) == Some("pulldown"),
+                pull: node.props.get("data-gs-variant").and_then(Value::as_str) == Some("pulldown"),
                 tint: None,
                 symbol: meta["symbol"].as_str(),
                 glass: false,
@@ -1813,7 +1813,7 @@ fn control_value(
     let mut options = Vec::new();
     let kind = match component {
         Some(Component::PopUpButton) => {
-            options = metadata(node)["pmKit"]["menu"]
+            options = metadata(node)["gsKit"]["menu"]
                 .as_array()
                 .or_else(|| node.props.get("options").and_then(Value::as_array))
                 .cloned()
@@ -2273,7 +2273,7 @@ fn help_button(mtm: objc2::MainThreadMarker, help: &str) -> Retained<NSButton> {
 /// until it is laid out, and the popover would open empty).
 fn show_help(anchor: &NSButton, text: &NSString) -> Retained<NSPopover> {
     let width = st().help_width as f64;
-    let pad = pm_shell::scale().space.lg as f64;
+    let pad = gs_shell::scale().space.lg as f64;
     let mtm = anchor.mtm();
     let label = NSTextField::wrappingLabelWithString(text, mtm);
     label.setFont(Some(&font(text_size().sm, regular())));

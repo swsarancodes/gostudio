@@ -491,7 +491,7 @@ globalThis.__installNativeCanvas = function (owner) {
     Object.assign(record, { id: null, staged: null, frame: null, duration: NaN, width: 0,
       height: 0, time: 0, seeking: false, ready: 0, error: null });
   };
-  // The file a source names: a held file (`PM.MediaStore.get`) as it is,
+  // The file a source names: a held file (`GS.MediaStore.get`) as it is,
   // anything else staged as one.
   const videoFile = async (src, record) => {
     const held = runtime.urlFileToken(src);

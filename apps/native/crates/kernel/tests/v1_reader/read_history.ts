@@ -4,13 +4,13 @@
 // the same reader reads from the unpacked history (the writer before the
 // packed form): the old app keeps no unknown members either way.
 //
-//   PM_V1_REF=<checkout of v1.2.0 or v1.3.2> bun read_history.ts PACKED.json PLAIN.json
+//   GS_V1_REF=<checkout of v1.2.0 or v1.3.2> bun read_history.ts PACKED.json PLAIN.json
 //
 // PACKED.json: the `history` member of a saved project (the dictionary form).
 // PLAIN.json:  the same history unpacked (`HistorySnapshot::to_saved`).
 // Prints one line per reader path and exits non-zero on any difference.
-const ref = process.env.PM_V1_REF;
-if (!ref) throw new Error('PM_V1_REF is not set');
+const ref = process.env.GS_V1_REF;
+if (!ref) throw new Error('GS_V1_REF is not set');
 const core = `${ref}/apps/desktop/src/renderer/src/legacy/core`;
 const { unpackHistory } = await import(`${ref}/apps/desktop/src/shared/history-memory.ts`);
 const { install } = await import(`${core}/history.ts`);
@@ -34,7 +34,7 @@ const same = (a: any, b: any) => JSON.stringify(canonical(a)) === JSON.stringify
 // canonicalizer.
 const registry = () => {
   let n = 0;
-  const PM: any = {
+  const GS: any = {
     proj: { id: 'P', compId: compId ?? 'C', revision: 0 },
     bus: { emit() {} },
     uid: (prefix: string) => `${prefix}-${n++}`,
@@ -44,8 +44,8 @@ const registry = () => {
     touch() {},
     takes: { all: () => [] },
   };
-  install(PM);
-  return PM;
+  install(GS);
+  return GS;
 };
 
 let failed = false;
@@ -58,18 +58,18 @@ report('unpackHistory', same(unpackHistory(structuredClone(packed)), plain));
 
 // What the old app reads from the unpacked history.
 const baseline = registry();
-report('PM.hist.import of the unpacked history', baseline.hist.import(structuredClone(plain)) === true, 'accepted', 'REFUSED');
+report('GS.hist.import of the unpacked history', baseline.hist.import(structuredClone(plain)) === true, 'accepted', 'REFUSED');
 const expected = baseline.hist.export({ copy: false });
 
 const direct = registry();
 const imported = direct.hist.import(structuredClone(packed));
-report('PM.hist.import', imported === true, 'accepted', 'REFUSED');
-report('PM.hist.import then export', same(direct.hist.export({ copy: false }), expected));
+report('GS.hist.import', imported === true, 'accepted', 'REFUSED');
+report('GS.hist.import then export', same(direct.hist.export({ copy: false }), expected));
 
 // The open-a-file path: prepareImport, then import with its token.
 const opened = registry();
 const token = await opened.hist.prepareImport(structuredClone(packed), () => true, compId ?? 'C');
-report('PM.hist.prepareImport', token !== undefined, 'accepted', 'REFUSED');
+report('GS.hist.prepareImport', token !== undefined, 'accepted', 'REFUSED');
 opened.hist.import(undefined, token);
 report('prepareImport then import then export', same(opened.hist.export({ copy: false }), expected));
 

@@ -2,7 +2,7 @@
 
 **Gate P2 is OPEN.** This harness inventories sources and defines a paired
 trace/PNG/interaction comparison. Native captures run the production realm:
-`pm-compat-runner` compiles with the native compiler, activates through the
+`gs-compat-runner` compiles with the native compiler, activates through the
 production loader and kernel channel, and embeds its bundle. Unit tests and
 successful activation are never extension matches.
 
@@ -16,8 +16,8 @@ as acceptance: `accepted_matches` stays 0. The compared span starts at the fixed
 provenance in `capture.json`, because it differs between recordings of one host.
 
 ```sh
-python3 tools/extcheck/trace_compare.py --reference-root /tmp/pm-extcheck/reference-main \
-  --native-runner "$CARGO_TARGET_DIR/debug/pm-compat-runner" [--owner-root DIR] [--store] [--only FIXTURE]
+python3 tools/extcheck/trace_compare.py --reference-root /tmp/gs-extcheck/reference-main \
+  --native-runner "$CARGO_TARGET_DIR/debug/gs-compat-runner" [--owner-root DIR] [--store] [--only FIXTURE]
 ```
 
 ## Prepare the frozen reference
@@ -29,38 +29,38 @@ exact byte count and pauses below 5,000,000,000 bytes. The recorder must be enab
 **during the build**.
 
 ```sh
-mkdir -p /tmp/pm-extcheck
-git worktree add --detach /tmp/pm-extcheck/reference-main c7f46a05641b23944d3692c9d80f9677c7e1ef1d
-node tools/extcheck/prepare-reference.mjs /tmp/pm-extcheck/reference-main
-(cd /tmp/pm-extcheck/reference-main && bun install --frozen-lockfile)
-(cd /tmp/pm-extcheck/reference-main && POWERMOVE_TRACE_RECORDER=1 bun run --cwd apps/desktop build)
+mkdir -p /tmp/gs-extcheck
+git worktree add --detach /tmp/gs-extcheck/reference-main c7f46a05641b23944d3692c9d80f9677c7e1ef1d
+node tools/extcheck/prepare-reference.mjs /tmp/gs-extcheck/reference-main
+(cd /tmp/gs-extcheck/reference-main && bun install --frozen-lockfile)
+(cd /tmp/gs-extcheck/reference-main && GOSTUDIO_TRACE_RECORDER=1 bun run --cwd apps/desktop build)
 bun install --frozen-lockfile --cwd apps/native/js/compat
 bash tools/extcheck/build.sh test
-bash tools/extcheck/build.sh test pm-compat-host
-bash tools/extcheck/build.sh test pm-store-host
+bash tools/extcheck/build.sh test gs-compat-host
+bash tools/extcheck/build.sh test gs-store-host
 bash tools/extcheck/build.sh build
 bash tools/extcheck/run.sh \
-  --reference-root /tmp/pm-extcheck/reference-main \
-  --native-runner "$HOME/Developer/pm-target/debug/pm-compat-runner" \
-  --store --summary /tmp/pm-extcheck/summary.json
+  --reference-root /tmp/gs-extcheck/reference-main \
+  --native-runner "$HOME/Developer/gs-target/debug/gs-compat-runner" \
+  --store --summary /tmp/gs-extcheck/summary.json
 ```
 
 `build.sh` sources `engine/env.sh`, uses Rust 1.96.1, the shared target, the
 build lock, the verified S1 archive **and bindings**, and monitors disk during
 builds. Cargo runs at `nice -n 20` with four build jobs and four test threads.
 It uses debug=0 to avoid a second dependency build with line tables.
-Runner tests first build the actual `pm-store-helper` with the same sandbox
+Runner tests first build the actual `gs-store-helper` with the same sandbox
 feature and verified archive; no substitute helper is used.
-Set `PM_S1_ARTIFACT` to another verified copy if needed. No V8 source build.
+Set `GS_S1_ARTIFACT` to another verified copy if needed. No V8 source build.
 
-The native runner is a workspace package, `pm-compat-runner`. Its tests
-execute the production compat bundle inside `pm-runtime-v8`, including actual
+The native runner is a workspace package, `gs-compat-runner`. Its tests
+execute the production compat bundle inside `gs-runtime-v8`, including actual
 remote-DOM event closures and native recorder pixels. Bun is a build/test tool;
 the executable does not load Node, Electron or a JS test double.
 On Linux, the wrapper uses upstream V8 prebuilt bytes and the caller's target
 directory (default `work/target`); macOS still verifies the S1 sandbox archive
 and bindings. WebKit examples now require the `macos-probes` feature; the
-wrapper adds it for `build pm-compat-host remote-dom-smoke`.
+wrapper adds it for `build gs-compat-host remote-dom-smoke`.
 
 The standalone WebKit component probe uses the production page applier and a
 bounded routing worker. It opens and closes its own synthetic window, and must
@@ -68,11 +68,11 @@ run only after the owner's pause ends, with the shared GUI lease:
 
 ```sh
 bun build apps/native/js/remote-dom/src/browser-applier.ts --target browser \
-  --format iife --outfile /tmp/pm-extcheck/page.js
-bash tools/extcheck/build.sh build pm-compat-host remote-dom-smoke
+  --format iife --outfile /tmp/gs-extcheck/page.js
+bash tools/extcheck/build.sh build gs-compat-host remote-dom-smoke
 python3 tools/extcheck/gui_capture.py \
-  "$HOME/Developer/pm-target/debug/examples/remote-dom-smoke" \
-  /tmp/pm-extcheck/page.js
+  "$HOME/Developer/gs-target/debug/examples/remote-dom-smoke" \
+  /tmp/gs-extcheck/page.js
 ```
 
 Its DOM acknowledgement is component evidence only. It does not capture an
@@ -87,7 +87,7 @@ are not deduplicated across populations. Nested manifests are not separate
 installations. Enabled state, projects, variables, credentials, storage, and
 Store provenance are not copied from the owner's profile.
 
-Inputs are copied into mode-0700 run directories under `/tmp/pm-extcheck`.
+Inputs are copied into mode-0700 run directories under `/tmp/gs-extcheck`.
 Source symlinks are refused; `.git` and `node_modules` are excluded. Manifest
 identities and source bytes remain unchanged inside these disposable copies.
 Only ordinal case labels and aggregate fixed reason codes reach stdout or the
@@ -164,10 +164,10 @@ Every role is attempted independently, even when the other role cannot run.
 Timeouts terminate the owned process group. Each capture role acquires the
 shared POSIX GUI lock and rechecks the screen. A busy GUI or locked screen waits
 and retries every 60 seconds, outside the capture execution deadline.
-Build/capture tools honor `/tmp/pm-shots/PAUSE_LOCAL`: they check every five
+Build/capture tools honor `/tmp/gs-shots/PAUSE_LOCAL`: they check every five
 minutes and stop their owned process group if a local pause begins. Interrupted
 capture attempts are retried, rather than classified as extension failures.
-`/tmp/pm-shots/USER_ACTIVE` permits low-priority headless work but blocks either
+`/tmp/gs-shots/USER_ACTIVE` permits low-priority headless work but blocks either
 capture role and the standalone GUI probe. GUI tools wait until it disappears,
 and stop their owned capture if it appears during a run.
 Electron uses a disposable profile, clears `ELECTRON_RUN_AS_NODE`, checks recorder
@@ -180,7 +180,7 @@ host provenance but are not behavioral rows. PNGs are decoded and compared in
 premultiplied RGBA, including dimensions; the default requires exact visible
 pixels. No arbitrary tolerance or browser-specific exception is approved here.
 Changes get only a family/row/step diagnostic; private differing values are not
-exported. The six families are PM facade, sync services, raster override,
+exported. The six families are GS facade, sync services, raster override,
 recorder canvas, DOM panel and lifecycle. Missing/invalid/nondeterministic
 evidence is `cant_run`, not a mismatch or match. Exit 2 means P2 remains open.
 
@@ -189,11 +189,11 @@ evidence is `cant_run`, not a mismatch or match. Exit 2 means P2 remains open.
 ```sh
 python3 -m unittest discover -s tools/extcheck -p 'test_*.py'
 node tools/extcheck/test_bundle.mjs \
-  "$HOME/Developer/pm-target/debug/pm-compat-runner"
+  "$HOME/Developer/gs-target/debug/gs-compat-runner"
 bash tools/extcheck/build.sh test
 bash tools/extcheck/build.sh clippy
 bash tools/extcheck/build.sh fmt
-git worktree remove --force /tmp/pm-extcheck/reference-main
+git worktree remove --force /tmp/gs-extcheck/reference-main
 ```
 
 Pillow is needed for the visual comparator (`python3 -m pip install Pillow` in
@@ -222,16 +222,16 @@ Linux can collect native **component** evidence without acquiring a GUI lease:
 
 ```sh
 bash tools/extcheck/build.sh test
-bash tools/extcheck/build.sh test pm-compat-host
-bash tools/extcheck/build.sh test pm-store-host
+bash tools/extcheck/build.sh test gs-compat-host
+bash tools/extcheck/build.sh test gs-store-host
 bash tools/extcheck/build.sh build
 python3 -m unittest discover -s tools/extcheck -p 'test_*.py'
 node tools/extcheck/test_clock_fixture.mjs
 node --test tools/extcheck/test_clock_preparation.mjs tools/extcheck/test_startup_clock.mjs
-PM_EXTCHECK_RUNNER="$CARGO_TARGET_DIR/debug/pm-compat-runner" node --test tools/extcheck/test_clock_v8.mjs
-python3 tools/extcheck/probe.py --reference-root /tmp/pm-extcheck/reference-main \
-  --native-runner "$CARGO_TARGET_DIR/debug/pm-compat-runner" \
-  --output /tmp/pm-extcheck/native-component-probes.json
+GS_EXTCHECK_RUNNER="$CARGO_TARGET_DIR/debug/gs-compat-runner" node --test tools/extcheck/test_clock_v8.mjs
+python3 tools/extcheck/probe.py --reference-root /tmp/gs-extcheck/reference-main \
+  --native-runner "$CARGO_TARGET_DIR/debug/gs-compat-runner" \
+  --output /tmp/gs-extcheck/native-component-probes.json
 ```
 
 `probe.py` records and inspects three independent native executions per available
@@ -260,14 +260,14 @@ Legacy inputs remain required. To run the old oracle explicitly, prepare a
 separate owned checkout and pass its pin through every driver:
 
 ```sh
-git worktree add --detach /tmp/pm-extcheck/reference-legacy v1.2.0
+git worktree add --detach /tmp/gs-extcheck/reference-legacy v1.2.0
 # Install its frozen dependencies before preparation/build.
-node tools/extcheck/prepare-reference.mjs /tmp/pm-extcheck/reference-legacy 07ed5fa17ee640659cb075f9cad1af2095011d60
-# Rebuild that reference with POWERMOVE_TRACE_RECORDER=1.
-python3 tools/extcheck/probe.py --reference-root /tmp/pm-extcheck/reference-legacy \
+node tools/extcheck/prepare-reference.mjs /tmp/gs-extcheck/reference-legacy 07ed5fa17ee640659cb075f9cad1af2095011d60
+# Rebuild that reference with GOSTUDIO_TRACE_RECORDER=1.
+python3 tools/extcheck/probe.py --reference-root /tmp/gs-extcheck/reference-legacy \
   --reference-revision 07ed5fa17ee640659cb075f9cad1af2095011d60 \
-  --native-runner "$CARGO_TARGET_DIR/debug/pm-compat-runner" \
-  --output /tmp/pm-extcheck/legacy-component-probes.json
+  --native-runner "$CARGO_TARGET_DIR/debug/gs-compat-runner" \
+  --output /tmp/gs-extcheck/legacy-component-probes.json
 node --test tools/extcheck/test_references.mjs
 node tools/extcheck/source-audit.mjs
 ```

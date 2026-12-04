@@ -1,7 +1,7 @@
 // Reverse check: the shipped app at current main opens files V2 saved.
-// Usage: bun reopen.mjs <original.pmv> <untouched.pmv> <edited.pmv> <history.pmv> <layerName> <editedName>
-// history.pmv: V2 after main's saved history replayed (redo, undo x3, redo all, undo).
-// Reads each file with main's own reader (PMV4 index and checksums), then
+// Usage: bun reopen.mjs <original.gsv> <untouched.gsv> <edited.gsv> <history.gsv> <layerName> <editedName>
+// history.gsv: V2 after main's saved history replayed (redo, undo x3, redo all, undo).
+// Reads each file with main's own reader (GSV4 index and checksums), then
 // compares documents with JavaScript deep equality, compares main's open-time
 // hydrate of both, and imports the saved Undo history into main's editor.
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ for (const saved of [untouched, edited, replayed]) {
     if (asset.videoColor === 'electron' && before && !('videoColor' in before)) delete asset.videoColor;
   }
 }
-const {PM, hydrate} = await hydrator();
+const {GS, hydrate} = await hydrator();
 /** Paths at which two JSON values differ (for readable failures). */
 const paths = (a, b, at = '', out = []) => {
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
@@ -45,12 +45,12 @@ assert.deepStrictEqual(hydrate(untouched.document.proj), hydrate(original.docume
 const layer = project => project.layers.find(l => l.name === layerName || l.name === editedName);
 assert.equal(layer(edited.document.proj).name, editedName);
 const project = hydrate(edited.document.proj);
-PM.proj = project;
-assert.ok(PM.hist.import(edited.document.history), 'main refused the V2 history');
-assert.ok(PM.hist.canUndo?.() ?? true);
-PM.hist.undo();
-assert.equal(layer(PM.proj).name, layerName, "main's Undo of the V2 edit");
-const reverted = structuredClone(PM.proj);
+GS.proj = project;
+assert.ok(GS.hist.import(edited.document.history), 'main refused the V2 history');
+assert.ok(GS.hist.canUndo?.() ?? true);
+GS.hist.undo();
+assert.equal(layer(GS.proj).name, layerName, "main's Undo of the V2 edit");
+const reverted = structuredClone(GS.proj);
 assert.deepStrictEqual({...reverted, revision: 0, edits: []}, {...hydrate(original.document.proj), revision: 0, edits: []},
   "main's Undo of the V2 edit leaves other differences");
 
@@ -58,11 +58,11 @@ assert.deepStrictEqual({...reverted, revision: 0, edits: []}, {...hydrate(origin
 // with the same steps, as main opens both. (Main's live keyframes carry
 // normalised default ease fields its saved patches lack; its open-time
 // hydrate restores them, so the comparison is through hydrate.)
-PM.proj = hydrate(original.document.proj);
-assert.ok(PM.hist.import(original.document.history));
-PM.hist.redo(); PM.hist.undo(); PM.hist.undo(); PM.hist.undo();
-for (let i = 0; i < 3; i++) PM.hist.redo();
-PM.hist.undo();
-same({...hydrate(replayed.document.proj), revision: 0, edits: []}, {...hydrate(PM.proj), revision: 0, edits: []},
+GS.proj = hydrate(original.document.proj);
+assert.ok(GS.hist.import(original.document.history));
+GS.hist.redo(); GS.hist.undo(); GS.hist.undo(); GS.hist.undo();
+for (let i = 0; i < 3; i++) GS.hist.redo();
+GS.hist.undo();
+same({...hydrate(replayed.document.proj), revision: 0, edits: []}, {...hydrate(GS.proj), revision: 0, edits: []},
   'V2 replays main history differently from main');
 process.stderr.write('main reads the V2 saves\n');

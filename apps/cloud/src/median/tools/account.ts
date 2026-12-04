@@ -2,19 +2,19 @@ import { and, count, eq, gt } from 'drizzle-orm';
 import { defineConfig } from '@mediansh/agent-tools';
 import type { Data } from '../../db/client';
 import { account as accounts, session } from '../../db/auth-schema';
-import { aeroBlocks, publishers } from '../../db/schema';
+import { goagentBlocks, publishers } from '../../db/schema';
 import { createAuth } from '../../auth';
 import { billingState, extraAdjustments, extraPauses } from '../../billing/ledger';
-import { creditUnit } from '../../aero/pricing';
+import { creditUnit } from '../../goagent/pricing';
 import { UNKNOWN, accountOf } from '../visitor';
 
-/* The Powermove Account: who is signed in, their plan and credits, and their sign-ins. */
+/* The goStudio Account: who is signed in, their plan and credits, and their sign-ins. */
 
 export function accountTools(data: Data, env: CloudflareBindings) {
   return defineConfig({
     tools: {
       accountStatus: {
-        description: 'The signed-in customer’s Powermove Account: email, handle, how they sign in, how many devices are signed in, their plan (Free or Aerolite) and its status (active, past_due, canceled), whether it cancels at period end, the period end date, this period’s plan credits (included, used, remaining), extra usage (left; usable now; paused by a refunded or disputed payment, and which), whether Aero is paused on the account for review. Call it first for any account, plan, credits or billing question.',
+        description: 'The signed-in customer’s goStudio Account: email, handle, how they sign in, how many devices are signed in, their plan (Free or Agent Lite) and its status (active, past_due, canceled), whether it cancels at period end, the period end date, this period’s plan credits (included, used, remaining), extra usage (left; usable now; paused by a refunded or disputed payment, and which), whether the agent is paused for review. Call it first for any account, plan, credits or billing question.',
         risk: 'low',
         input: {},
         async execute(_input, context) {
@@ -23,7 +23,7 @@ export function accountTools(data: Data, env: CloudflareBindings) {
           const [publisher] = await data.db.select({ handle: publishers.handle }).from(publishers).where(eq(publishers.userId, found.id)).limit(1);
           const providers = await data.db.select({ provider: accounts.providerId }).from(accounts).where(eq(accounts.userId, found.id));
           const [devices] = await data.db.select({ n: count() }).from(session).where(and(eq(session.userId, found.id), gt(session.expiresAt, new Date())));
-          const [blocked] = await data.db.select({ at: aeroBlocks.createdAt }).from(aeroBlocks).where(eq(aeroBlocks.userId, found.id)).limit(1);
+          const [blocked] = await data.db.select({ at: goagentBlocks.createdAt }).from(goagentBlocks).where(eq(goagentBlocks.userId, found.id)).limit(1);
           const state = await billingState(data.db, found.id, creditUnit(env));
           return {
             known: true,
@@ -42,13 +42,13 @@ export function accountTools(data: Data, env: CloudflareBindings) {
               pausedFor: (await extraPauses(data.db, found.id)).map(p => ({ payment: p.payment, event: p.event, reason: p.reason, at: p.at.toISOString() })),
               adjustments: (await extraAdjustments(data.db, found.id)).map(a => ({ payment: a.cause, credits: a.credits, at: a.at.toISOString() })),
             },
-            aeroPausedForReview: Boolean(blocked),
+            goagentPausedForReview: Boolean(blocked),
             plansForSale: state.plans,
           };
         },
       },
       signOutEverywhere: {
-        description: 'Sign the customer’s Powermove Account out on every Mac and browser at once (for a lost or shared Mac, or a sign-in they don’t recognise). Every Powermove app signed in to this account has to sign in again. Get their yes first.',
+        description: 'Sign the customer’s goStudio Account out on every Mac and browser at once (for a lost or shared Mac, or a sign-in they don’t recognise). Every goStudio app signed in to this account has to sign in again. Get their yes first.',
         risk: 'medium',
         input: {},
         async execute(_input, context) {

@@ -8,7 +8,7 @@ fn main() {
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let object = out.join("modelio.o");
-    let library = out.join("libpm_scene3d_modelio.a");
+    let library = out.join("libgs_scene3d_modelio.a");
     let target = env::var("TARGET").unwrap();
     let deployment = env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "13.0".into());
     let status = Command::new("xcrun")
@@ -36,7 +36,7 @@ fn main() {
         .expect("start Model I/O bridge archiver");
     assert!(status.success(), "Model I/O bridge archive failed");
     println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib=static=pm_scene3d_modelio");
+    println!("cargo:rustc-link-lib=static=gs_scene3d_modelio");
     for framework in ["ModelIO", "Foundation", "CoreGraphics", "ImageIO"] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }

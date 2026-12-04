@@ -409,7 +409,7 @@ mod captures {
     use super::*;
     #[test]
     fn agent_launcher_dark_and_light_headless() {
-        let Ok(dir) = std::env::var("PM_AGENT_LAUNCHER_CAPTURE") else {
+        let Ok(dir) = std::env::var("GS_AGENT_LAUNCHER_CAPTURE") else {
             return;
         };
         std::fs::create_dir_all(&dir).unwrap();

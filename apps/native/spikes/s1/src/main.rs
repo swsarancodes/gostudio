@@ -108,7 +108,7 @@ fn io_callback(s: &mut v8::PinScope, a: v8::FunctionCallbackArguments, mut rv: v
 }
 fn effects() {
     let root = std::env::temp_dir().join(format!(
-        "pm-s1-effects-{}-{}",
+        "gs-s1-effects-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -732,7 +732,7 @@ fn helper(mode: &str, fd: i32) {
     let denied =
         |e: std::io::Error| matches!(e.raw_os_error(), Some(libc::EPERM) | Some(libc::EACCES));
     let read_denied = std::fs::read("/etc/hosts").err().is_some_and(denied);
-    let write_denied = std::fs::write("/tmp/pm-s1-denied", "x")
+    let write_denied = std::fs::write("/tmp/gs-s1-denied", "x")
         .err()
         .is_some_and(denied);
     let network_denied = std::net::TcpStream::connect("127.0.0.1:9")

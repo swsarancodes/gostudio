@@ -2,7 +2,7 @@
 
 Wave 4 head start, based on `feat/native-engine` at `ff42d751f` and the shipped
 `v1.2.0` (`07ed5fa17ee640659cb075f9cad1af2095011d60`). Package:
-`apps/native/crates/panel-viewerchrome` (`pm-panel-viewerchrome`). **Model only;
+`apps/native/crates/panel-viewerchrome` (`gs-panel-viewerchrome`). **Model only;
 no visual output, no claim of application cutover or complete viewer parity.**
 All future visual output remains provisional until design review.
 
@@ -133,7 +133,7 @@ apart from cloning the selected-ID snapshot and explicit overlay collections.
   grid/ruler behaviour, overlay ordering/presentation. Defaults are empty/hidden.
 - Specify Focus/fullscreen overlay reveal/hide timing and focus transitions. No
   fade timers, colours, metrics, typography, layout or new display copy exist here.
-  Existing design language §10 and pm-design tokens remain authoritative.
+  Existing design language §10 and gs-design tokens remain authoritative.
 
 ## Integration outside this lane
 
@@ -143,11 +143,11 @@ apart from cloning the selected-ID snapshot and explicit overlay collections.
 
    ```toml
    [[package]]
-   name = "pm-panel-viewerchrome"
+   name = "gs-panel-viewerchrome"
    version = "0.1.0"
    dependencies = [
-    "pm-kernel",
-    "pm-model",
+    "gs-kernel",
+    "gs-model",
    ]
    ```
 
@@ -180,9 +180,9 @@ lockfile package entry added there, respecting this lane's path ownership:
 
 ```sh
 cd apps/native
-cargo test --locked -p pm-panel-viewerchrome -p pm-kernel
-cargo fmt -p pm-panel-viewerchrome -- --check
-cargo clippy --locked -p pm-panel-viewerchrome --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-panel-viewerchrome -p gs-kernel
+cargo fmt -p gs-panel-viewerchrome -- --check
+cargo clippy --locked -p gs-panel-viewerchrome --all-targets --no-deps -- -D warnings
 ```
 
 The unmodified integration checkout's `--locked` build requires the lockfile entry

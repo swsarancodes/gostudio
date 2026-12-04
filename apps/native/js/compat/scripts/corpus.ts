@@ -1,6 +1,6 @@
 /** Coverage is separated into declared shape, source replay and native gates. */
 import { contract, sourceFacades } from "../tests/corpus/reference";
-import { probePM } from "../tests/corpus/pm-fixture";
+import { probePM } from "../tests/corpus/gs-fixture";
 import { makePMFacades } from "../src/facades";
 import { CompatRealm } from "../src";
 import { FakeHost } from "../tests/fake-host";
@@ -22,8 +22,8 @@ const at = (object: any, path: string): any =>
   path.split(".").reduce((value, key) => value[key], object);
 const expectedPM = probePM(),
   actualPM = probePM(),
-  expected = await sourceFacades(expectedPM.PM),
-  actual = makePMFacades(actualPM.PM, {} as any);
+  expected = await sourceFacades(expectedPM.GS),
+  actual = makePMFacades(actualPM.GS, {} as any);
 const counts: Record<string, number> = {};
 for (const family of [
   "anim",
@@ -73,7 +73,7 @@ for (const [family, members] of Object.entries(await contract())) {
   const required = members.filter((member) => !member.optional),
     declared = required.filter(({ member }) => member in api[family]).length;
   console.log(
-    `${family} | ${declared}/${required.length} | ${counts[family] ?? "see corpus/golden tests; no PM source replay"}`,
+    `${family} | ${declared}/${required.length} | ${counts[family] ?? "see corpus/golden tests; no GS source replay"}`,
   );
   if (declared !== required.length)
     throw new Error("Missing declared member: " + family);

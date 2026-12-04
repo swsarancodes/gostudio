@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { createRoot, type Commit } from "../src";
-const wire = process.env.PM_SURFACE_WIRE;
-// Build the Linux harness first and set PM_SURFACE_WIRE; no macOS-dependent crate is built.
+const wire = process.env.GS_SURFACE_WIRE;
+// Build the Linux harness first and set GS_SURFACE_WIRE; no macOS-dependent crate is built.
 (wire ? test : test.skip)(
   "real JSX commits validate in Rust and an invalid tail keeps the entire last tree",
   async () => {

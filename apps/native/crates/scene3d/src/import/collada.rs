@@ -5,7 +5,7 @@ use super::{
     xml::{self, child, children, reference},
 };
 use crate::{Error, Result, fail};
-use pm_geom3d::gltf::math::{IDENTITY, Mat4, compose, multiply, scale, translation};
+use gs_geom3d::gltf::math::{IDENTITY, Mat4, compose, multiply, scale, translation};
 use roxmltree::Node;
 use std::collections::HashMap;
 

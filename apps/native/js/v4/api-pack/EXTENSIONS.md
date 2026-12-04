@@ -1,7 +1,7 @@
-# Extending Powermove
+# Extending goStudio
 
 You can add a panel or replace a built-in panel by writing and publishing an
-extension. Powermove loads the extension while it runs.
+extension. goStudio loads the extension while it runs.
 
 For composition work, see [Leave the project ready for hand editing](HANDOFF.md).
 
@@ -33,10 +33,10 @@ This applies to both native generated panels and extension/webview panels.
    is the manifest `id`.
 3. `publish_extensions` with every folder you changed:
    `{"extensions":[{"id":"hello-panel","action":"created","summary":"..."}]}`.
-   `action` is `created`, `updated` or `removed`. Powermove checks your report
+   `action` is `created`, `updated` or `removed`. goStudio checks your report
    against the files, scans for credentials, compiles each extension and runs
    it once in a throwaway runtime. It also compiles the registered effect shaders.
-   If a check fails, Powermove keeps your staged files and reports what to fix.
+   If a check fails, goStudio keeps your staged files and reports what to fix.
 4. On success the extensions are live in every open window within a second.
    The result's `changeSetId` names this change; the user can undo it with
    **Undo Extension Change** in the command palette. The result also has a fresh
@@ -94,21 +94,21 @@ Check `api.version`, `api.capabilities`, or `api.has("fs")` for feature detectio
 The v4 API is strictly additive across app releases. Prefer composable hooks
 (`slots.contribute`, `panelHeader.contribute`, `toolbar.contribute`, `menuBar.contribute`,
 `tools.register`, `menus.contribute`, `commands.register`, `themes.register`) over
-forking built-in panels so extensions never need updating when Powermove updates.
+forking built-in panels so extensions never need updating when goStudio updates.
 Built-in forks (`replaces: [...]`) are also automatically 3-way rebased on app updates
 against `.forked-from/` when upstream changes do not overlap your edits; if a true
 conflict exists, your working fork is preserved untouched.
 
 ### Chrome & UI integration (Layers 1–3)
 
-Settings is reserved for Powermove. Extensions cannot replace the Settings
+Settings is reserved for goStudio. Extensions cannot replace the Settings
 panel, modify its toolbar or header, contribute to its slots, or add items
 to its context menus. Header actions targeting `"*"` apply to eligible panels.
 
 `ui.surfaces()` returns the supported toolbar targets and zones, status bar
 targets and sides, slot names, context menu locations, replaceable panel IDs,
 and excluded surfaces. Registration and modification methods below return a
-disposer. Calling it removes that registration or patch. Powermove also removes
+disposer. Calling it removes that registration or patch. goStudio also removes
 the extension's contributions when its realm closes.
 
 - **Commands**. `commands.register({ id, title, key }, run)` adds a command
@@ -219,12 +219,12 @@ State survives a hot-reload publish through `hot` (`hot.dispose` / `hot.data`), 
 persists across restarts through `storage`.
 
 Imports: relative files inside the extension folder, plus `preact`,
-`preact/hooks`, `powermove/hooks`, `powermove/ui` (controls: `Row`, `Section`,
+`preact/hooks`, `gostudio/hooks`, `gostudio/ui` (controls: `Row`, `Section`,
 `NumField`, `SliderField`, `SelectField`, `ToggleField`, `Segmented`, `Menu`,
 `Glass`, …; these draw inside your panel, so `ToolbarItem` does not reach the
-window toolbar), `powermove/runtime`, `powermove/protocol`,
-`powermove/host-api`, `powermove/components`, `powermove/memo`,
-`powermove/renderer` and `powermove/builtin`. There is no DOM, `window`,
+window toolbar), `gostudio/runtime`, `gostudio/protocol`,
+`gostudio/host-api`, `gostudio/components`, `gostudio/memo`,
+`gostudio/renderer` and `gostudio/builtin`. There is no DOM, `window`,
 `document` or Node; JSX produces native elements.
 
 Elements: `div`, `text`, `img`, `input`, `textarea`, `button`, `scroll`,

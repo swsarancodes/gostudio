@@ -1,4 +1,4 @@
-use pm_first_launch::{Config, extension_transfer::*};
+use gs_first_launch::{Config, extension_transfer::*};
 use std::{fs, path::Path};
 fn fixture() -> (tempfile::TempDir, Config) {
     let t = tempfile::tempdir().unwrap();

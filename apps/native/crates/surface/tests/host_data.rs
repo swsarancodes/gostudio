@@ -1,7 +1,7 @@
-use pm_surface::host_api::{
+use gs_surface::host_api::{
     HostAck, HostOperation, HostRequest, HostRouter, Identity, KernelQueue, Query,
 };
-use pm_surface::host_data::{HostDataService, KernelData, QuerySnapshot};
+use gs_surface::host_data::{HostDataService, KernelData, QuerySnapshot};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,

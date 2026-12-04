@@ -1,4 +1,4 @@
-use pm_mcp::{Automation, McpSession, memory};
+use gs_mcp::{Automation, McpSession, memory};
 use serde_json::{Value, json};
 use std::{
     io::Write,
@@ -29,8 +29,8 @@ fn oracle(input: Value) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 fn normalized(value: Value) -> Value {
-    serde_json::from_str(&pm_model::json::to_canonical_string(
-        &pm_model::json::parse(&value.to_string()).unwrap(),
+    serde_json::from_str(&gs_model::json::to_canonical_string(
+        &gs_model::json::parse(&value.to_string()).unwrap(),
     ))
     .unwrap()
 }
@@ -42,7 +42,7 @@ fn native_memory_index_and_list_match_current_main() {
     let entries = json!([entry("goal","goal",1),entry("rule","constraint",2),entry("open","open",3),entry("decision","decision",4),{"id":"empty","kind":"goal","text":" "},{"id":"bad","kind":"unknown","text":"Invalid"},null,entry("goal","decision",6)]);
     let sanitized =
         oracle(json!({"operation":"sanitize","entries":entries,"now":1000}))["result"].clone();
-    let notes = pm_model::json::parse(&sanitized.to_string()).unwrap();
+    let notes = gs_model::json::parse(&sanitized.to_string()).unwrap();
     assert_eq!(
         memory::index(&sanitized),
         oracle(json!({"operation":"index","entries":sanitized}))["result"]
@@ -55,10 +55,10 @@ fn native_memory_index_and_list_match_current_main() {
         json!({"kind":"decision","limit":1000}),
     ] {
         let expected = oracle(json!({"operation":"list","entries":sanitized,"arguments":args}));
-        let listed = pm_mcp::memory_admission::list(Some(&notes), &args);
+        let listed = gs_mcp::memory_admission::list(Some(&notes), &args);
         assert_eq!(
             normalized(
-                serde_json::from_str(&pm_model::json::to_canonical_string(&listed)).unwrap()
+                serde_json::from_str(&gs_model::json::to_canonical_string(&listed)).unwrap()
             )["memory"],
             expected["result"]
         );
@@ -130,13 +130,13 @@ fn over_capacity_notes_retire_finished_history_before_standing_guidance() {
 }
 #[test]
 fn disabled_memory_refuses_before_operation_and_never_exposes_notes() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("main-memory-disabled"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("main-memory-disabled"));
     std::fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap();
     {
         let mut host = Automation::new(root.join("profile"), root.join("exports")).unwrap();
         let project = json!({"id":"memory-fixture","name":"Synthetic","w":320,"h":180,"layers":[],"memoryEnabled":false,"memory":[entry("private","goal",1)]});
-        let file = root.join("source.pmv");
+        let file = root.join("source.gsv");
         std::fs::write(&file, project.to_string()).unwrap();
         host.open_file("memory-fixture", file).unwrap();
         let shared = Arc::new(Mutex::new(host));
@@ -147,7 +147,7 @@ fn disabled_memory_refuses_before_operation_and_never_exposes_notes() {
         let inputs: Value = serde_json::from_slice(
             &std::fs::read(
                 PathBuf::from(started["workspace"].as_str().unwrap())
-                    .join("inputs/powermove-project.json"),
+                    .join("inputs/gostudio-project.json"),
             )
             .unwrap(),
         )
@@ -185,14 +185,14 @@ fn disabled_memory_refuses_before_operation_and_never_exposes_notes() {
 
 #[test]
 fn composition_restore_keeps_current_memory_and_agent_access_setting() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("memory-restore"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("memory-restore"));
     std::fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap();
     {
         let mut host = Automation::new(root.join("profile"), root.join("exports")).unwrap();
         let notes = json!([entry("retained", "decision", 5)]);
         let project = json!({"id":"memory-restore","name":"Current","w":320,"h":180,"layers":[],"memory":notes,"memoryEnabled":true});
-        let path = root.join("source.pmv");
+        let path = root.join("source.gsv");
         std::fs::write(&path, project.to_string()).unwrap();
         host.open_file("memory-restore", path).unwrap();
         let mut snapshot = host.read_document("memory-restore").unwrap();
@@ -226,7 +226,7 @@ fn disabled_note_redaction_is_recursive_preserves_other_fields_and_never_mutates
 
 #[test]
 fn actual_session_memory_crud_survives_composition_rollback_and_profile_reopen() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("memory-durable-session"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("memory-durable-session"));
     std::fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap();
     let profile = root.join("profile");
@@ -325,7 +325,7 @@ fn actual_session_memory_crud_survives_composition_rollback_and_profile_reopen()
 
 #[test]
 fn disabled_utf16_notes_are_refused_before_json_projection_and_archives_stay_out_of_inputs() {
-    let project=pm_model::json::parse(r#"{"id":"P","memoryEnabled":false,"memory":[{"text":"\udfff"}],"nativeMemoryArchive":[{"text":"\ud800"}],"future":"\ud800","comps":{"child":{"memory":[{"text":"\udfff"}],"nativeMemoryArchive":[{"text":"Retired"}]}}}"#).unwrap();
+    let project=gs_model::json::parse(r#"{"id":"P","memoryEnabled":false,"memory":[{"text":"\udfff"}],"nativeMemoryArchive":[{"text":"\ud800"}],"future":"\ud800","comps":{"child":{"memory":[{"text":"\udfff"}],"nativeMemoryArchive":[{"text":"Retired"}]}}}"#).unwrap();
     let original = project.clone();
     let generated = memory::agent_snapshot_model(&project);
     assert!(generated.get("memory").is_none());
@@ -334,8 +334,8 @@ fn disabled_utf16_notes_are_refused_before_json_projection_and_archives_stay_out
     assert!(child.get("memory").is_none());
     assert!(child.get("nativeMemoryArchive").is_none());
     assert_eq!(generated.get("future"), project.get("future"));
-    let root = pm_model::Node::from_value(project.clone(), 0);
-    let error = match pm_mcp::memory_admission::prepare(&root, &json!({"operation":"list"})) {
+    let root = gs_model::Node::from_value(project.clone(), 0);
+    let error = match gs_mcp::memory_admission::prepare(&root, &json!({"operation":"list"})) {
         Err(error) => error,
         Ok(_) => panic!("Disabled notes must be refused"),
     };
@@ -345,7 +345,7 @@ fn disabled_utf16_notes_are_refused_before_json_projection_and_archives_stay_out
 
 #[test]
 fn memory_wire_preserves_javascript_slice_surrogate_through_update_list_and_reopen() {
-    let root = std::env::temp_dir().join(pm_kernel::new_id("memory-wire"));
+    let root = std::env::temp_dir().join(gs_kernel::new_id("memory-wire"));
     std::fs::create_dir_all(&root).unwrap();
     let profile = root.join("profile");
     let exports = root.join("exports");
@@ -369,14 +369,14 @@ fn memory_wire_preserves_javascript_slice_surrogate_through_update_list_and_reop
         // encoded with JavaScript's full UTF-16 string semantics.
         let wire: Value = serde_json::from_str(&wire.to_string()).unwrap();
         assert_eq!(wire["isError"], false, "{wire}");
-        pm_model::json::parse(wire["content"][0]["text"].as_str().unwrap()).unwrap()
+        gs_model::json::parse(wire["content"][0]["text"].as_str().unwrap()).unwrap()
     };
     let added = decode(session.call(
         "project_memory",
         json!({"operation":"add","kind":"decision","text":format!("{}😀", "a".repeat(599))}),
     ));
     let entry = added.get("entry").unwrap();
-    let expected = pm_model::JsString::from_utf16_units(&[vec![97; 599], vec![0xd83d]].concat());
+    let expected = gs_model::JsString::from_utf16_units(&[vec![97; 599], vec![0xd83d]].concat());
     assert_eq!(entry.get("text").unwrap().as_js_string(), Some(&expected));
     let note = entry.get("id").unwrap().as_str().unwrap();
     let updated = decode(session.call(
@@ -409,7 +409,7 @@ fn memory_wire_preserves_javascript_slice_surrogate_through_update_list_and_reop
     assert_eq!(
         decode(session.call("project_memory", json!({"operation":"remove","id":note})))
             .get("total"),
-        Some(&pm_model::Value::Number(0.0))
+        Some(&gs_model::Value::Number(0.0))
     );
     drop(session);
     std::fs::remove_dir_all(root).unwrap();

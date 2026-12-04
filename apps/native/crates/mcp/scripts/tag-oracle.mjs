@@ -16,13 +16,13 @@ const shared = evaluate(tag('apps/desktop/src/shared/agent-orchestration.ts').sp
 const orch = evaluate(tag(base + 'orchestration-spec.ts'), ['ORCHESTRATION_TOOLS'], shared);
 const manifest = tag('packages/registry/src/manifest.ts');
 const EXTENSION_ID = vm.runInNewContext(manifest.match(/export const EXTENSION_ID = (.*);/)[1]);
-const agent = evaluate(tag(base + 'spec.ts'), ['POWERMOVE_AGENT_TOOLS', 'POWERMOVE_LIVE_INSPECTION_TOOL_NAMES', 'POWERMOVE_APP_AGENT_TOOLS'], { ...shared, ...orch, EXTENSION_ID, COMMAND_JSON_LIMIT: Number(tag('apps/desktop/src/shared/edit-limits.ts').match(/= ([\d_]+)/)[1].replaceAll('_','')) });
+const agent = evaluate(tag(base + 'spec.ts'), ['GOSTUDIO_AGENT_TOOLS', 'GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES', 'GOSTUDIO_APP_AGENT_TOOLS'], { ...shared, ...orch, EXTENSION_ID, COMMAND_JSON_LIMIT: Number(tag('apps/desktop/src/shared/edit-limits.ts').match(/= ([\d_]+)/)[1].replaceAll('_','')) });
 const external = evaluate(tag(base + 'external-spec.ts'), ['EXTERNAL_MCP_TOOLS', 'EXTERNAL_MCP_INSTRUCTIONS']);
 const harness=tag('apps/desktop/src/renderer/src/legacy/assistant/harness.ts');
 const fields=evaluate(harness.slice(harness.indexOf('const FIELDS:'),harness.indexOf('const clone =')),['FIELDS']).FIELDS;
 const easing=tag('apps/desktop/src/renderer/src/legacy/core/easing.ts');
 const presets=evaluate(easing.slice(easing.indexOf('const PRESETS:'),easing.indexOf('const Ease:')),['PRESETS']).PRESETS;
-export const catalog = JSON.parse(JSON.stringify({ easePresets:presets, commandFields:fields, tools: [...external.EXTERNAL_MCP_TOOLS, ...agent.POWERMOVE_AGENT_TOOLS], inspection: agent.POWERMOVE_LIVE_INSPECTION_TOOL_NAMES, app: agent.POWERMOVE_APP_AGENT_TOOLS.map(t=>t.name), instructions: external.EXTERNAL_MCP_INSTRUCTIONS }));
+export const catalog = JSON.parse(JSON.stringify({ easePresets:presets, commandFields:fields, tools: [...external.EXTERNAL_MCP_TOOLS, ...agent.GOSTUDIO_AGENT_TOOLS], inspection: agent.GOSTUDIO_LIVE_INSPECTION_TOOL_NAMES, app: agent.GOSTUDIO_APP_AGENT_TOOLS.map(t=>t.name), instructions: external.EXTERNAL_MCP_INSTRUCTIONS }));
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const target = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/catalog-v1.2.0.json');
   if (process.argv.includes('--write')) fs.writeFileSync(target, JSON.stringify(catalog, null, 2) + '\n');

@@ -15,7 +15,7 @@ function load(file){
  const req=name=>{
   if(name.startsWith('node:'))return require(name);
   if(name==='electron')throw Error('A pure contract unexpectedly needs Electron');
-  if(file==='main/claude/adapter'&&name==='../agent-tools/spec')return {POWERMOVE_LIVE_INSPECTION_MCP_TOOL_NAMES:[],POWERMOVE_MCP_TOOL_NAMES:[]};
+  if(file==='main/claude/adapter'&&name==='../agent-tools/spec')return {GOSTUDIO_LIVE_INSPECTION_MCP_TOOL_NAMES:[],GOSTUDIO_MCP_TOOL_NAMES:[]};
   if(file==='main/claude/adapter'&&name==='../codex/instructions')return {AGENT_SHELL_NETWORK_INSTRUCTIONS:'synthetic unobserved instruction dependency'};
 
   if(name.startsWith('.'))return load(path.posix.normalize(path.posix.join(path.posix.dirname(file),name)));
@@ -87,19 +87,19 @@ const media=load('shared/agent-media');
 for(const value of ['/tmp/frame.PNG','file:///tmp/caf%C3%A9.png','~/clips/test.mov','/tmp/../escape.png','https://example.test/a.png','/tmp/audio.flac?literal','relative.png'])capture(out.media,value,()=>({extension:media.agentMediaExtension(value),kind:media.agentMediaKind(value),local:media.localMediaPath(value),url:media.agentFileUrl(value)}));
 const visual=load('shared/visual-reply');
 for(const value of [{title:' Authored ',html:'<script>document.body.textContent="hello"</script>'},{title:'',html:'x'},{title:'Reply',html:'x',height:159},{title:'Reply',html:'x',height:900},{title:'Reply',html:'x',unknown:true}])capture(out.visual,{kind:'input',value},()=>visual.visualReplyInput(value));
-for(const data of [{channel:'powermove-visual',token:'fixture',type:'ready'},{channel:'powermove-visual',token:'fixture',type:'size',height:160.2},{channel:'powermove-visual',token:'fixture',type:'size',height:99999},{channel:'powermove-visual',token:'fixture',type:'error',message:'frame error'},{channel:'powermove-visual',token:'wrong',type:'ready'},{channel:'powermove-visual',token:'fixture',type:'ready',extra:true}])capture(out.visual,{kind:'event',data},()=>{const frame={};return visual.visualReplyEvent({origin:'null',source:frame,data},frame,'fixture');});
+for(const data of [{channel:'gostudio-visual',token:'fixture',type:'ready'},{channel:'gostudio-visual',token:'fixture',type:'size',height:160.2},{channel:'gostudio-visual',token:'fixture',type:'size',height:99999},{channel:'gostudio-visual',token:'fixture',type:'error',message:'frame error'},{channel:'gostudio-visual',token:'wrong',type:'ready'},{channel:'gostudio-visual',token:'fixture',type:'ready',extra:true}])capture(out.visual,{kind:'event',data},()=>{const frame={};return visual.visualReplyEvent({origin:'null',source:frame,data},frame,'fixture');});
 
 (async()=>{
 const clients=load('main/agent-clients');out.clients=clients.__catalog;
 const paths={'claude-code':'.claude.json',codex:'.codex/config.toml','claude-desktop':'Library/Application Support/Claude/claude_desktop_config.json','gemini-cli':'.gemini/settings.json',cursor:'.cursor/mcp.json',vscode:'Library/Application Support/Code/User/mcp.json',windsurf:'.codeium/windsurf/mcp_config.json','lm-studio':'.lmstudio/mcp.json',opencode:'.config/opencode/opencode.json'};
 for(const [id,relative] of Object.entries(paths))for(const action of ['connect','disconnect']){
  const home=fs.mkdtempSync(path.join(root,'work/client-oracle-'));const file=path.join(home,relative);fs.mkdirSync(path.dirname(file),{recursive:true});const calls=[];
- const env={homeDir:home,userDataDir:path.join(home,'userData'),executablePath:'/Applications/Powermove.app/Contents/MacOS/Powermove',runClaude:async args=>{calls.push(args);return {code:0,output:''};}};
+ const env={homeDir:home,userDataDir:path.join(home,'userData'),executablePath:'/Applications/goStudio.app/Contents/MacOS/goStudio',runClaude:async args=>{calls.push(args);return {code:0,output:''};}};
  let before=id==='codex'?'model = "fixture"\n\n[mcp_servers.other]\ncommand = "other"\n':JSON.stringify({opaque:{keep:true}});
  fs.writeFileSync(file,before);
  if(action==='disconnect'){
   await clients.connectAgentClient(id,env);
-  if(id==='claude-code')fs.writeFileSync(file,JSON.stringify({mcpServers:{powermove:{type:'stdio',command:env.executablePath,args:['--powermove-mcp'],env:{}}}}));
+  if(id==='claude-code')fs.writeFileSync(file,JSON.stringify({mcpServers:{gostudio:{type:'stdio',command:env.executablePath,args:['--gostudio-mcp'],env:{}}}}));
   before=fs.readFileSync(file,'utf8');calls.length=0;
  }
  if(action==='connect')await clients.connectAgentClient(id,env);else await clients.disconnectAgentClient(id,env);

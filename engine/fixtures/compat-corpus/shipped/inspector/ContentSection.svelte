@@ -6,7 +6,7 @@
   import TypeSettings from './TypeSettings.svelte';
   import TextAlignment from './TextAlignment.svelte';
   import { precompCarriesAudio } from './audio';
-  import { axisContentKey, type FontStyle } from 'powermove';
+  import { axisContentKey, type FontStyle } from 'gostudio';
 
   const { api, doc, transport, mixed, edit: inspectorEdit } = inspectorContext();
   const { ColorField, FontField, NumField, Section, SelectField, ToggleField } = api.ui.controls;
@@ -36,7 +36,7 @@
   let editingText = false;
   let hasVariableWeight = $state(false);
   let fontStyles = $state<FontStyle[]>([]);
-  const IMPORT_SOURCE = '__powermove_import_source__';
+  const IMPORT_SOURCE = '__gostudio_import_source__';
 
   const get = (key: string, fallback?: unknown) => () => content[key] == null ? fallback : content[key];
   const edit = (key: string, label: string): EditBinding =>
@@ -393,7 +393,7 @@
   .corner-grid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
     margin: 4px calc(-1 * var(--pad)); padding: 0 16px;
-    transform-origin: top center; animation: pm-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
+    transform-origin: top center; animation: gs-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
   }
   .corner-readout {
     flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; padding-left: 26px;
@@ -414,7 +414,7 @@
     position: fixed; z-index: 470; width: 240px; overflow: auto;
     border-radius: var(--r-md, 8px); background: var(--bg-float, var(--bg-panel)); box-shadow: var(--shadow-float);
     outline: none;
-    transform-origin: top right; animation: pm-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
+    transform-origin: top right; animation: gs-menu-in .18s cubic-bezier(.23, 1, .32, 1) both;
   }
   @media (prefers-reduced-motion: reduce) { .corner-grid, .corner-pop { animation: none; } }
   .corner-pop-head {

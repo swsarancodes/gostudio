@@ -1,7 +1,7 @@
 //! ID-driven reducer and nonblocking host/service seams.
 use super::{form::*, model::*};
 use crate::alert::Alert;
-use pm_services::ServiceErrorCode;
+use gs_services::ServiceErrorCode;
 use std::collections::VecDeque;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,7 +25,7 @@ pub enum Outcome {
     Loaded { snapshot: Snapshot, rows: Vec<Row> },
     Changed,
     Duplicated(String),
-    Opened(pm_kernel::session::ShellReply),
+    Opened(gs_kernel::session::ShellReply),
     Focus(String),
 }
 #[derive(Clone, Debug)]
@@ -70,7 +70,7 @@ pub enum HostEffect {
     Reveal(std::path::PathBuf),
     FocusProject(String),
     OpenEditor {
-        reply: pm_kernel::session::ShellReply,
+        reply: gs_kernel::session::ShellReply,
         /// For the alerts that open may need.
         name: String,
         file: Option<std::path::PathBuf>,

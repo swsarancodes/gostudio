@@ -1,7 +1,7 @@
 //! The application catalog with nothing registered by the test: panels read
 //! what `Kernel::new` seeds, and effects reach a rendered frame.
 use super::*;
-use pm_kernel::{Call, WriteBody};
+use gs_kernel::{Call, WriteBody};
 
 fn setup(fx: Value) -> KernelActor {
     let actor = KernelActor::spawn(KernelConfig::default());
@@ -29,13 +29,13 @@ fn setup(fx: Value) -> KernelActor {
     select_layer(&actor.handle(), "a");
     actor
 }
-fn pixel(kernel: &pm_kernel::KernelHandle, renderer: &mut pm_render::Renderer) -> [f32; 4] {
+fn pixel(kernel: &gs_kernel::KernelHandle, renderer: &mut gs_render::Renderer) -> [f32; 4] {
     pixel_with_extensions(kernel, renderer, &[])
 }
 fn pixel_with_extensions(
-    kernel: &pm_kernel::KernelHandle,
-    renderer: &mut pm_render::Renderer,
-    definitions: &[pm_protocol::definitions::DefinitionSnapshot],
+    kernel: &gs_kernel::KernelHandle,
+    renderer: &mut gs_render::Renderer,
+    definitions: &[gs_protocol::definitions::DefinitionSnapshot],
 ) -> [f32; 4] {
     let p = kernel.published("synthetic").unwrap();
     let _turn = install_main_effects(renderer, &p.snapshot.document);
@@ -47,20 +47,20 @@ fn pixel_with_extensions(
                 .is_empty()
         );
     }
-    let mut request = pm_render::RenderRequest::sized(
-        pm_protocol::common::Size::new(8, 8),
-        pm_protocol::color::Precision::Float16,
+    let mut request = gs_render::RenderRequest::sized(
+        gs_protocol::common::Size::new(8, 8),
+        gs_protocol::color::Precision::Float16,
     );
     request.export = true;
-    request.output_kind = pm_render::OutputKind::Final;
-    let frame = pm_export::render::render_frame(
+    request.output_kind = gs_render::OutputKind::Final;
+    let frame = gs_export::render::render_frame(
         renderer,
         &p.snapshot.document,
         "root",
-        pm_protocol::common::Ticks::new(0).unwrap(),
+        gs_protocol::common::Ticks::new(0).unwrap(),
         &request,
         &Default::default(),
-        &pm_export::render::Unrestricted,
+        &gs_export::render::Unrestricted,
         1,
         &std::sync::atomic::AtomicBool::new(false),
     )
@@ -68,10 +68,10 @@ fn pixel_with_extensions(
     assert!(frame.failures.is_empty(), "{:?}", frame.failures);
     frame.rgba[(4 * 8 + 4) * 4..][..4].try_into().unwrap()
 }
-fn effects(kernel: &pm_kernel::KernelHandle) -> Vec<Value> {
+fn effects(kernel: &gs_kernel::KernelHandle) -> Vec<Value> {
     let p = kernel.published("synthetic").unwrap();
     let root = p.snapshot.root().unwrap();
-    let layer = pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, "a").unwrap())
+    let layer = gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, "a").unwrap())
         .unwrap()
         .to_value();
     data::wire(&layer)["fx"]
@@ -85,10 +85,10 @@ fn texts(surface: &Surface) -> Vec<String> {
 
 #[test]
 fn transition_properties_note_tracks_effective_handles_and_undo() {
-    use pm_kernel::commands::timing::{TimeEdge, TimingCommand};
+    use gs_kernel::commands::timing::{TimeEdge, TimingCommand};
     let actor = setup(json!([]));
     let kernel = actor.handle();
-    let project = pm_model::canonical::realize_project(
+    let project = gs_model::canonical::realize_project(
         kernel
             .published("synthetic")
             .unwrap()
@@ -114,12 +114,12 @@ fn transition_properties_note_tracks_effective_handles_and_undo() {
         .unwrap()
         .unwrap();
     select_layer(&kernel, "b");
-    let run = |commands: Vec<pm_kernel::Command>| {
+    let run = |commands: Vec<gs_kernel::Command>| {
         let ack = kernel
             .call(
                 "synthetic",
-                pm_kernel::Request::new(
-                    pm_kernel::Caller::native(),
+                gs_kernel::Request::new(
+                    gs_kernel::Caller::native(),
                     Call::Transact {
                         label: Some("Edit Clip".into()),
                         expected_revision: None,
@@ -131,23 +131,23 @@ fn transition_properties_note_tracks_effective_handles_and_undo() {
             .unwrap()
             .unwrap();
         assert!(
-            !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+            !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
             "{:?}",
             ack.reply
         );
     };
     run(vec![
-        pm_kernel::EffectCommand::SetPairedTransition {
+        gs_kernel::EffectCommand::SetPairedTransition {
             left: "a".into(),
             right: "b".into(),
             offset: None,
-            transition: pm_kernel::commands::transition_edges::builtin_spec("crossfade")
+            transition: gs_kernel::commands::transition_edges::builtin_spec("crossfade")
                 .map(Box::new),
         }
         .into(),
     ]);
     let check = |shortened: bool, zero: bool| {
-        let mut inspector = pm_panel_inspector::Inspector::new(
+        let mut inspector = gs_panel_inspector::Inspector::new(
             kernel.published("synthetic").unwrap(),
             Default::default(),
         );
@@ -193,7 +193,7 @@ fn transition_properties_note_tracks_effective_handles_and_undo() {
     kernel
         .call(
             "synthetic",
-            pm_kernel::Request::new(pm_kernel::Caller::native(), pm_kernel::HistoryCall::Undo),
+            gs_kernel::Request::new(gs_kernel::Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -206,7 +206,7 @@ fn transition_properties_note_tracks_effective_handles_and_undo() {
             time: 1.8,
         }
         .into(),
-        pm_kernel::PropertyCommand::Set(pm_kernel::commands::properties::SetProperty::new(
+        gs_kernel::PropertyCommand::Set(gs_kernel::commands::properties::SetProperty::new(
             "b", "c.trim", 0., 1.8,
         ))
         .into(),
@@ -222,7 +222,7 @@ fn effects_panel_lists_seeded_builtins_in_registration_order() {
     let seeded = state.registries.get("effects").unwrap();
     assert_eq!(
         seeded.len(),
-        pm_fx_defs::catalog::main_effects().effects.len()
+        gs_fx_defs::catalog::main_effects().effects.len()
     );
     assert_eq!(seeded[0].id, "blur");
     let mut panels = Builtins::new(kernel, "synthetic", || {}).unwrap();
@@ -274,11 +274,11 @@ fn transitions_panel_add_button_preserves_the_v1_edge_model() {
     let transition = || {
         let p = kernel.published("synthetic").unwrap();
         let root = p.snapshot.root().unwrap();
-        pm_kernel::model::layer_at(root, &pm_kernel::model::find_layer(root, "a").unwrap())
+        gs_kernel::model::layer_at(root, &gs_kernel::model::find_layer(root, "a").unwrap())
             .unwrap()
             .get("transitionIn")
-            .map(pm_model::Node::to_value)
-            .filter(|v| !matches!(v, pm_model::Value::Null))
+            .map(gs_model::Node::to_value)
+            .filter(|v| !matches!(v, gs_model::Value::Null))
     };
     let deadline = Instant::now() + Duration::from_secs(20);
     while transition().is_none() {
@@ -294,10 +294,10 @@ fn transitions_panel_add_button_preserves_the_v1_edge_model() {
     }
     let edge = transition().unwrap();
     assert_eq!(
-        edge.get("type").and_then(pm_model::Value::as_str),
+        edge.get("type").and_then(gs_model::Value::as_str),
         Some("crossfade")
     );
-    assert_eq!(edge.get("dur").and_then(pm_model::Value::as_f64), Some(0.5));
+    assert_eq!(edge.get("dur").and_then(gs_model::Value::as_f64), Some(0.5));
     assert!(edge.get("paired").is_none());
     assert!(
         effects(&kernel).is_empty(),
@@ -306,13 +306,13 @@ fn transitions_panel_add_button_preserves_the_v1_edge_model() {
     let ack = kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
         .unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -324,7 +324,7 @@ fn transitions_panel_add_button_preserves_the_v1_edge_model() {
 fn add_effect_uses_the_seeded_definition_and_renders_with_undo() {
     let actor = setup(json!([]));
     let kernel = actor.handle();
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let plain = pixel(&kernel, &mut renderer);
     assert_eq!(plain, [1., 0., 0., 1.]);
     let mut panels = Builtins::new(kernel.clone(), "synthetic", || {}).unwrap();
@@ -374,7 +374,7 @@ fn add_effect_uses_the_seeded_definition_and_renders_with_undo() {
     }
     let added = &effects(&kernel)[0];
     assert_eq!(added["type"], "invert");
-    let current = pm_fx_defs::catalog::main_catalog()
+    let current = gs_fx_defs::catalog::main_catalog()
         .current("invert")
         .unwrap();
     assert_eq!(added["version"], current.metadata["version"]);
@@ -384,12 +384,12 @@ fn add_effect_uses_the_seeded_definition_and_renders_with_undo() {
     let ack = kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     assert_eq!(pixel(&kernel, &mut renderer), plain);
     assert!(panels.take_errors().is_empty());
 }
@@ -410,7 +410,7 @@ fn saved_effect_resolves_in_effect_controls_and_renders() {
         !shown.iter().any(|t| t.contains("Missing")),
         "saved effect must resolve: {shown:?}"
     );
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     assert_ne!(pixel(&kernel, &mut renderer), [1., 0., 0., 1.]);
     assert!(panels.take_errors().is_empty());
 }
@@ -477,11 +477,11 @@ fn a_malformed_registered_definition_fails_every_sync() {
     let actor = setup(json!([]));
     let kernel = actor.handle();
     kernel
-        .state_transaction(pm_kernel::state::StateTransaction {
+        .state_transaction(gs_kernel::state::StateTransaction {
             expected_revision: None,
-            ops: vec![pm_kernel::state::StateOp::Register {
+            ops: vec![gs_kernel::state::StateOp::Register {
                 registry: "effects".into(),
-                entry: pm_kernel::state::Registration {
+                entry: gs_kernel::state::Registration {
                     project: None,
                     token: "synthetic-malformed".into(),
                     owner: Caller::native().writer,
@@ -496,7 +496,7 @@ fn a_malformed_registered_definition_fails_every_sync() {
         .unwrap();
     let mut backend = data::Backend::new(
         kernel.clone(),
-        pm_surface::host_api::Identity {
+        gs_surface::host_api::Identity {
             realm: "synthetic-registry".into(),
             generation: 1,
             project: "synthetic".into(),
@@ -513,7 +513,7 @@ fn a_malformed_registered_definition_fails_every_sync() {
 fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
     let actor = setup(json!([]));
     let kernel = actor.handle();
-    let spec = pm_kernel::commands::transition_edges::builtin_spec("wipe").unwrap();
+    let spec = gs_kernel::commands::transition_edges::builtin_spec("wipe").unwrap();
     let ack = kernel
         .call(
             "synthetic",
@@ -523,16 +523,16 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
                     label: Some("Add Transition".into()),
                     expected_revision: None,
                     body: WriteBody::Commands(vec![
-                        pm_kernel::EffectCommand::SetTransition {
+                        gs_kernel::EffectCommand::SetTransition {
                             layer_id: "a".into(),
-                            edge: pm_kernel::commands::effects::Edge::In,
+                            edge: gs_kernel::commands::effects::Edge::In,
                             transition: Some(Box::new(spec)),
                         }
                         .into(),
-                        pm_kernel::PropertyCommand::Set(
-                            pm_kernel::commands::properties::SetProperty {
-                                mode: pm_kernel::commands::properties::KeyMode::Keyframe,
-                                ..pm_kernel::commands::properties::SetProperty::new(
+                        gs_kernel::PropertyCommand::Set(
+                            gs_kernel::commands::properties::SetProperty {
+                                mode: gs_kernel::commands::properties::KeyMode::Keyframe,
+                                ..gs_kernel::commands::properties::SetProperty::new(
                                     "a",
                                     "transitionIn.p.angle",
                                     0.,
@@ -548,8 +548,8 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
         .wait()
         .unwrap()
         .unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
-    let mut inspector = pm_panel_inspector::Inspector::new(
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
+    let mut inspector = gs_panel_inspector::Inspector::new(
         kernel.published("synthetic").unwrap(),
         Default::default(),
     );
@@ -572,22 +572,22 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
             &mut inspector,
             Caller::native(),
             handle,
-            pm_model::Value::Number(0.75),
+            gs_model::Value::Number(0.75),
             0.,
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let publication = kernel.published("synthetic").unwrap();
     let root = publication.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-    let layer = pm_kernel::model::layer_at(root, &loc).unwrap().to_value();
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+    let layer = gs_kernel::model::layer_at(root, &loc).unwrap().to_value();
     assert_eq!(
         layer
             .get("transitionIn")
             .unwrap()
             .get("dur")
-            .and_then(pm_model::Value::as_f64),
+            .and_then(gs_model::Value::as_f64),
         Some(0.75)
     );
     assert_eq!(
@@ -611,16 +611,16 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
             &mut inspector,
             Caller::native(),
             handle,
-            pm_model::Value::Number(37.),
+            gs_model::Value::Number(37.),
             0.25,
         )
         .unwrap();
     let ack = kernel.call("synthetic", request).wait().unwrap().unwrap();
-    assert!(!matches!(ack.reply, pm_kernel::Reply::Throw(_)));
+    assert!(!matches!(ack.reply, gs_kernel::Reply::Throw(_)));
     let publication = kernel.published("synthetic").unwrap();
     let root = publication.snapshot.root().unwrap();
-    let loc = pm_kernel::model::find_layer(root, "a").unwrap();
-    let layer = data::wire(&pm_kernel::model::layer_at(root, &loc).unwrap().to_value());
+    let loc = gs_kernel::model::find_layer(root, "a").unwrap();
+    let layer = data::wire(&gs_kernel::model::layer_at(root, &loc).unwrap().to_value());
     let keys = layer["transitionIn"]["p"]["angle"]["kf"]
         .as_array()
         .unwrap();
@@ -639,10 +639,10 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
                     label: Some("Change Transition".into()),
                     expected_revision: None,
                     body: WriteBody::Commands(vec![
-                        pm_kernel::EffectCommand::SetTransition {
+                        gs_kernel::EffectCommand::SetTransition {
                             layer_id: "a".into(),
-                            edge: pm_kernel::commands::effects::Edge::In,
-                            transition: pm_kernel::commands::transition_edges::builtin_spec(
+                            edge: gs_kernel::commands::effects::Edge::In,
+                            transition: gs_kernel::commands::transition_edges::builtin_spec(
                                 "crossfade",
                             )
                             .map(Box::new),
@@ -656,7 +656,7 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
         .unwrap()
         .unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -667,7 +667,7 @@ fn transition_properties_duration_uses_a_real_selection_fenced_lease() {
                 &mut inspector,
                 Caller::native(),
                 handle,
-                pm_model::Value::Number(90.),
+                gs_model::Value::Number(90.),
                 0.25
             )
             .is_err(),
@@ -681,17 +681,17 @@ fn v4_effect_registration_enters_the_kernel_and_disposal_removes_it() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = json!({
         "sources": {
-            "powermove:bundle": "export * from './index.tsx';",
+            "gostudio:bundle": "export * from './index.tsx';",
             "index.tsx": "export async function mount(env) { env.effects.register({id:'v4-probe.fx',label:'Probe',group:'Test',params:[{k:'amount',label:'Amount',min:0,max:1,def:0.5}],frag:'o=src(v_uv)*u_amount;',passes:2,keepOrig:true}); const root=env.root(); await root.render(null); return {root,dispose:()=>root.dispose()}; }"
         },
-        "edges": { "powermove:bundle": {"./index.tsx":"index.tsx"}, "index.tsx": {} }
+        "edges": { "gostudio:bundle": {"./index.tsx":"index.tsx"}, "index.tsx": {} }
     });
     finish(panels.mount_extension("v4-probe", &graph, None).unwrap());
     let state = actor.handle().state();
     let provider = state.provider("effects", "v4-probe.fx").unwrap();
     let definition = data::wire(&provider.definition);
     assert_eq!(definition["params"][0]["def"], 0.5);
-    let snapshot: pm_protocol::definitions::DefinitionSnapshot =
+    let snapshot: gs_protocol::definitions::DefinitionSnapshot =
         serde_json::from_value(definition["nativeSnapshot"].clone()).unwrap();
     assert_eq!(snapshot.flags.passes, 2);
     assert!(snapshot.flags.keep_orig);
@@ -703,7 +703,7 @@ fn v4_effect_registration_enters_the_kernel_and_disposal_removes_it() {
             .source
             .contains("uniform float u_amount;")
     );
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     let effected = pixel_with_extensions(&actor.handle(), &mut renderer, &[snapshot]);
     assert!(effected[0] < 0.6 && effected[3] < 0.6, "{effected:?}");
     panels.unmount_extension("v4-probe");
@@ -734,7 +734,7 @@ fn unavailable_extension_keeps_channels_and_draws_the_layer() {
         shown.iter().any(|text| text == "Not installed"),
         "{shown:?}"
     );
-    let mut renderer = pm_render::Renderer::headless().unwrap();
+    let mut renderer = gs_render::Renderer::headless().unwrap();
     renderer.set_bypass_missing_effects(true);
     assert_eq!(pixel(&kernel, &mut renderer), [1., 0., 0., 1.]);
     assert_eq!(effects(&kernel), saved.as_array().unwrap().clone());
@@ -749,9 +749,9 @@ fn v4_provider_order_survives_unrelated_registration_and_override_disposal() {
     let panels = Builtins::new(actor.handle(), "synthetic", || {}).unwrap();
     let graph = |label: &str| {
         json!({"sources":{
-        "powermove:bundle":"export * from './index.tsx';",
+        "gostudio:bundle":"export * from './index.tsx';",
         "index.tsx":format!("export async function mount(env){{globalThis.__effects=env.effects;env.effects.register({{id:'shared.fx',label:'{label}',group:'Test',params:[],frag:'o=src(v_uv);'}});const root=env.root();await root.render(null);return {{root,dispose:()=>root.dispose()}};}}")
-    },"edges":{"powermove:bundle":{"./index.tsx":"index.tsx"},"index.tsx":{}}})
+    },"edges":{"gostudio:bundle":{"./index.tsx":"index.tsx"},"index.tsx":{}}})
     };
     finish(
         panels

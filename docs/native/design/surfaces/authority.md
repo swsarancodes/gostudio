@@ -10,15 +10,15 @@ user action or agent request behind them.
 ## S010 Agent computer access and standing Full Access
 
 Ports `M/codex/consent.ts` (copy verbatim, button order per HIG). Model:
-`pm-agents::approvals`, `pm-panel-agentpanel` access commands.
+`gs-agents::approvals`, `gs-panel-agentpanel` access commands.
 
 **Standing Full Access** (choosing `Full access` in the Access picker) —
 alert, **critical**, sheet on the editor window (the popover closes first):
 
 | Part | Copy |
 |---|---|
-| Message | `Give Powermove agents full access to your Mac?` |
-| Informative | `Agents will run commands and change files anywhere on this Mac without asking, until you choose another access level or quit Powermove.` |
+| Message | `Give goStudio agents full access to your Mac?` |
+| Informative | `Agents will run commands and change files anywhere on this Mac without asking, until you choose another access level or quit goStudio.` |
 | Buttons | `Cancel` (default, Esc) · `Allow Full Access` |
 
 **Per-project computer access** (an agent run needs access outside the

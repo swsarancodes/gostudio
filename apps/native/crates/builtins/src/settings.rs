@@ -4,8 +4,8 @@ use crate::{
     data::{Backend, wire},
     models::NativeCommand,
 };
-use pm_agents::{Provider, account::State};
-use pm_kernel::{
+use gs_agents::{Provider, account::State};
+use gs_kernel::{
     Call, Request, WriteBody,
     commands::comps::{CompCommand, CompPatch, EXPORT_RATE_CHOSEN},
 };
@@ -103,12 +103,12 @@ impl Backend {
         {
             remember["binding"] = fields["account.remember"].clone();
         }
-        let powermove = self
+        let gostudio = self
             .native
             .agent_link
             .environment()
-            .is_some_and(|env| env.aero.is_some());
-        if powermove {
+            .is_some_and(|env| env.goagent.is_some());
+        if gostudio {
             // Settings › Providers replaces the agent account rows.
             rows.extend(self.providers_rows());
             rows.push(notification_row());
@@ -120,7 +120,7 @@ impl Backend {
         rows
     }
     /// Settings › Providers: three providers, each for its harness (the
-    /// Powermove Account for Aero, OpenAI for Codex, Anthropic for Claude
+    /// goStudio Account for goStudio Agent, OpenAI for Codex, Anthropic for Claude
     /// Code), each row the method, signed in or out with its name (keys
     /// masked), and the action.
     fn providers_rows(&self) -> Vec<Value> {
@@ -136,19 +136,19 @@ impl Backend {
         };
         // A runtime's first download: its bar beside Cancel, the line under
         // the title; a failed one says why beside Try Again.
-        let downloading = |mut row: Value, status: &pm_agents::account::Status| {
+        let downloading = |mut row: Value, status: &gs_agents::account::Status| {
             if let Some(download) = status.download {
                 row["progress"] = download.fraction().map_or(Value::Null, |f| json!(f));
             }
             row
         };
-        let failed = |status: &pm_agents::account::Status| {
+        let failed = |status: &gs_agents::account::Status| {
             matches!(
                 status.download,
-                Some(pm_agents::account::Download::Failed(_))
+                Some(gs_agents::account::Download::Failed(_))
             )
         };
-        let mut rows = self.powermove_provider_rows(&row, &action);
+        let mut rows = self.gostudio_provider_rows(&row, &action);
         let accounts = self.native.agent_link.accounts();
         // OpenAI: Sign in with ChatGPT (Codex's sign-in) or an API key, in
         // Codex's own Keychain item.
@@ -183,7 +183,7 @@ impl Backend {
                     );
                     // Codex never hands out the key: the sign-in it was
                     // added under stands for it (a new key moves it on).
-                    r["target"] = json!(format!("api-key {}", pm_agents::codex_auth::generation()));
+                    r["target"] = json!(format!("api-key {}", gs_agents::codex_auth::generation()));
                     rows.push(with_detail(r));
                 } else {
                     let name = [status.email.clone(), status.plan.clone()]
@@ -341,58 +341,58 @@ impl Backend {
         }
         rows
     }
-    /// The Powermove Account, which Aero runs on (the same account as
-    /// Settings › Account): signed in or out, and where Aero stands on it.
-    fn powermove_provider_rows(
+    /// The goStudio Account, which goStudio Agent runs on (the same account as
+    /// Settings › Account): signed in or out, and where goStudio Agent stands on it.
+    fn gostudio_provider_rows(
         &self,
         row: &dyn Fn(&str, &str, &str) -> Value,
         action: &dyn Fn(Value, &str, &str, String) -> Value,
     ) -> Vec<Value> {
-        use pm_agents::inference::Standing;
-        const GROUP: &str = "Powermove Account (Aero)";
+        use gs_agents::inference::Standing;
+        const GROUP: &str = "goStudio Account (goStudio Agent)";
         let cloud = &self.native.facts["cloud"];
         if !cloud.is_object() {
             return vec![];
         }
-        let standing = self.native.agent_link.accounts().map(|a| a.aero());
-        let aero = match &standing {
+        let standing = self.native.agent_link.accounts().map(|a| a.goagent());
+        let goagent = match &standing {
             Some(Standing::Ready { billing, .. }) => {
                 let plan = billing.plan.as_ref().map_or("", |p| p.name.as_str());
-                format!("Aero runs on {plan}: {}.", billing.credits_left())
+                format!("goStudio Agent runs on {plan}: {}.", billing.credits_left())
             }
-            Some(Standing::Free(_)) => pm_agents::inference::NEEDS_PLAN.into(),
+            Some(Standing::Free(_)) => gs_agents::inference::NEEDS_PLAN.into(),
             Some(Standing::Unreachable(why)) => why.clone(),
-            _ => "Aero runs on Powermove inference.".into(),
+            _ => "goStudio Agent runs on goStudio inference.".into(),
         };
-        // Signed in here, but Powermove refused the session (it ended or
+        // Signed in here, but goStudio refused the session (it ended or
         // was revoked): the way back is Sign In, never only Sign Out.
         let rejected = cloud["signedIn"] == true && matches!(standing, Some(Standing::SignedOut));
         let mut r = if rejected {
             let identity = cloud["identity"].as_str().unwrap_or_default();
             let mut r = action(
-                row("powermove", GROUP, "Powermove Account"),
+                row("gostudio", GROUP, "goStudio Account"),
                 "account.sign-in",
                 "Sign In…",
-                format!("Your session as {identity} ended. Sign in again to use Aero."),
+                format!("Your session as {identity} ended. Sign in again to use goStudio Agent."),
             );
             r["target"] = json!(identity);
             r
         } else if cloud["signedIn"] == true {
             let identity = cloud["identity"].as_str().unwrap_or_default();
             let mut r = action(
-                row("powermove", GROUP, "Powermove Account"),
+                row("gostudio", GROUP, "goStudio Account"),
                 "account.sign-out",
                 "Sign Out",
-                format!("Signed in as {identity}. {aero}"),
+                format!("Signed in as {identity}. {goagent}"),
             );
             r["target"] = json!(identity);
             r
         } else {
             action(
-                row("powermove", GROUP, "Powermove Account"),
+                row("gostudio", GROUP, "goStudio Account"),
                 "account.sign-in",
                 "Sign In…",
-                "Signed out. Aero runs on Powermove inference.".into(),
+                "Signed out. goStudio Agent runs on goStudio inference.".into(),
             )
         };
         r["disabled"] = json!(cloud["busy"] == true);
@@ -400,10 +400,10 @@ impl Backend {
         // On Free: the plans are on Settings › Account.
         if cloud["signedIn"] == true && matches!(standing, Some(Standing::Free(_))) {
             rows.push(action(
-                row("aero-plan", GROUP, "Aerolite"),
+                row("goagent-plan", GROUP, "goStudio Agent Lite"),
                 "settings.show-account",
                 "Choose a Plan…",
-                "Aerolite, on your Powermove account.".into(),
+                "goStudio Agent Lite, on your goStudio account.".into(),
             ));
         }
         rows
@@ -421,11 +421,11 @@ impl Backend {
         vec![row]
     }
     fn subscription_rows(&self) -> Vec<Value> {
-        let aerolite = aerolite_subscription_row(&self.native.facts["cloud"]);
+        let goagentlite = goagentlite_subscription_row(&self.native.facts["cloud"]);
         let Some(accounts) = self.native.agent_link.accounts() else {
-            return vec![aerolite, notification_row()];
+            return vec![goagentlite, notification_row()];
         };
-        std::iter::once(aerolite)
+        std::iter::once(goagentlite)
             .chain(
                 [(Provider::Chatgpt, "ChatGPT"), (Provider::Claude, "Claude")]
                     .into_iter()
@@ -494,7 +494,7 @@ impl Backend {
                 let group = match r["id"].as_str() {
                     Some("media.importToTimeline" | "media.stillDuration") => "Import",
                     Some("media.renderLimit") => "Storage",
-                    Some("media.cacheLimit") => "Powermove",
+                    Some("media.cacheLimit") => "goStudio",
                     _ => "Proxies",
                 };
                 json!({"id":r["id"],"section":or("section", if r["id"] == "media.cacheLimit" { "storage" } else { "media" }),"group":or("group",group),
@@ -545,7 +545,7 @@ impl Backend {
             return Ok(media);
         };
         let root = p.snapshot.root().ok_or("Project closed")?;
-        let comp = pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+        let comp = gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
             .ok_or("Composition closed")?;
         let fields = self.fields(&json!([
             "project.size",
@@ -656,7 +656,7 @@ impl Backend {
             );
         }
         rows.push(json!({"id":"project.colorDepth","section":"project","group":"Composition",
-            // As the renderer reads it (and Powermove 1's normalizeColorDepth):
+            // As the renderer reads it (and goStudio 1's normalizeColorDepth):
             // 8 and 32 as written, anything else, absent included, 16.
             "label":"Color Depth","control":"choice","value":match root.get("colorDepth")
                 .and_then(|n| n.to_value().as_f64()) {
@@ -667,11 +667,11 @@ impl Backend {
             "detail":"Precision per color channel. Applies to every composition in this project.",
             "binding":fields["project.colorDepth"],"disabled":false}));
         let color = root.get("color");
-        let output = pm_kernel::model::project_output(root);
+        let output = gs_kernel::model::project_output(root);
         let hdr = output.hdr();
         rows.push(json!({"id":"project.output","section":"project","group":"Color",
             "label":"Output","control":"choice","value":output.id(),
-            "options":pm_protocol::color::ProjectOutput::ALL.iter()
+            "options":gs_protocol::color::ProjectOutput::ALL.iter()
                 .map(|o| json!({"v":o.id(),"label":o.label()})).collect::<Vec<_>>(),
             "detail":"What this project delivers. HDR keeps PQ and HLG light in the project; SDR tone maps HDR footage to SDR white as it comes in.",
             "binding":fields["project.output"],"disabled":false}));
@@ -689,21 +689,21 @@ impl Backend {
         let memory = self.fields(&json!(["memory.enabled"]))?;
         rows.push(json!({"id":"memory.enabled","section":"project","group":"Project Memory",
             "label":"Use Project Memory","control":"switch", "disabled":false,
-            "value":root.get("memoryEnabled").map(pm_model::Node::to_value) != Some(pm_model::Value::Bool(false)),
+            "value":root.get("memoryEnabled").map(gs_model::Node::to_value) != Some(gs_model::Value::Bool(false)),
             "detail":"Agents read these notes before they edit, and add to them as they work. Turning it off keeps the notes but hides them from agents.",
             "binding":memory["memory.enabled"]}));
         rows.extend(media);
         Ok(rows)
     }
     /// The project's export defaults (main's `readExportDefaults`).
-    pub(crate) fn export_defaults(&self, root: &pm_model::Node, fps: f64) -> Value {
+    pub(crate) fn export_defaults(&self, root: &gs_model::Node, fps: f64) -> Value {
         // As main: the project's own, normalized (a project without any reads
         // the defaults); the last export's options never stand in.
         let stored = root
             .get("exportDefaults")
             .map(|n| wire(&n.to_value()))
             .unwrap_or(Value::Null);
-        let mut defaults = pm_promedia::export_panel::normalize_defaults(&stored, fps);
+        let mut defaults = gs_promedia::export_panel::normalize_defaults(&stored, fps);
         // The frame rate is the composition's unless the person chose one:
         // a stored rate nobody chose is the one the project was created at
         // (v1 never moved it with the composition's).
@@ -711,21 +711,21 @@ impl Backend {
             defaults[EXPORT_RATE_CHOSEN] = json!(true);
         } else {
             defaults["fps"] =
-                pm_promedia::export_panel::normalize_defaults(&Value::Null, fps)["fps"].clone();
+                gs_promedia::export_panel::normalize_defaults(&Value::Null, fps)["fps"].clone();
         }
         defaults
     }
     fn export_default_rows(
         &mut self,
-        root: &pm_model::Node,
-        comp: &pm_model::Node,
+        root: &gs_model::Node,
+        comp: &gs_model::Node,
     ) -> Result<Vec<Value>, String> {
         let fps = comp
             .get("fps")
             .and_then(|n| n.to_value().as_f64())
             .unwrap_or(30.);
         let d = self.export_defaults(root, fps);
-        use pm_promedia::export_panel::Format;
+        use gs_promedia::export_panel::Format;
         let format = d["format"].as_str().unwrap_or("mp4");
         let exported = serde_json::from_value::<Format>(json!(format)).ok();
         // A v1 format this app can't export (rec, web) reads its size and range.
@@ -1082,8 +1082,8 @@ impl Backend {
                     return Ok(NativeCommand::Kernel(
                         Request::new(
                             self.caller,
-                            pm_kernel::MemoryCall::SetEnabled {
-                                expected: root.get("memoryEnabled").map(pm_model::Node::to_value),
+                            gs_kernel::MemoryCall::SetEnabled {
+                                expected: root.get("memoryEnabled").map(gs_model::Node::to_value),
                                 enabled,
                             },
                         )
@@ -1128,7 +1128,7 @@ impl Backend {
                         patch.output = Some(
                             value
                                 .as_str()
-                                .and_then(pm_protocol::color::ProjectOutput::parse)
+                                .and_then(gs_protocol::color::ProjectOutput::parse)
                                 .ok_or("Output must be sdr, pq or hlg")?,
                         );
                     }
@@ -1143,7 +1143,7 @@ impl Backend {
                         let p = self.published().ok_or("No open project")?;
                         let root = p.snapshot.root().ok_or("Project closed")?;
                         let fps =
-                            pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+                            gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
                                 .and_then(|c| c.get("fps"))
                                 .and_then(|n| n.to_value().as_f64())
                                 .unwrap_or(30.);
@@ -1151,7 +1151,7 @@ impl Backend {
                         defaults[*field] = value.clone();
                         // Only values a row offers, or a boolean for a switch.
                         let mut checked =
-                            pm_promedia::export_panel::normalize_defaults(&defaults, fps);
+                            gs_promedia::export_panel::normalize_defaults(&defaults, fps);
                         if checked[*field] != *value {
                             return Err("Invalid export setting".into());
                         }
@@ -1161,7 +1161,7 @@ impl Backend {
                             checked[EXPORT_RATE_CHOSEN] = json!(true);
                         }
                         patch.export_defaults = Some(
-                            pm_model::json::parse(&checked.to_string())
+                            gs_model::json::parse(&checked.to_string())
                                 .map_err(|e| format!("{e:?}"))?,
                         );
                     }
@@ -1219,7 +1219,7 @@ impl Backend {
                 ));
                 Ok(NativeCommand::Value(self.settings_snapshot()?))
             }
-            // The Powermove account's sheets, Keychain, registry and billing
+            // The goStudio account's sheets, Keychain, registry and billing
             // calls are the app's.
             Some("row")
                 if matches!(
@@ -1360,7 +1360,7 @@ impl Backend {
             Some("extension.enabled") => {
                 let id = action["id"].as_str().ok_or("Extension id")?;
                 let enabled = action["enabled"] == true;
-                pm_kernel::state::switch_extension(&self.kernel.state(), id, enabled)
+                gs_kernel::state::switch_extension(&self.kernel.state(), id, enabled)
                     .map(NativeCommand::State)
                     .ok_or_else(|| "Unknown extension".into())
             }
@@ -1382,7 +1382,7 @@ impl Backend {
             // Mods (S105): Show in Finder and Delete… are the app's (Finder,
             // a confirmation, then the archive), for what the row allows.
             Some(kind @ ("extension.finder" | "extension.archive")) => {
-                use pm_services::surface_backing::projects::{self, ModAction};
+                use gs_services::surface_backing::projects::{self, ModAction};
                 let id = action["id"].as_str().ok_or("Extension id")?;
                 let (action, command) = if kind == "extension.finder" {
                     (ModAction::Reveal, "extensionReveal")
@@ -1407,13 +1407,13 @@ struct PushMod<'a> {
     platform: &'a mut Vec<(String, Value)>,
     command: &'static str,
 }
-impl pm_services::surface_backing::projects::ModsHost for PushMod<'_> {
+impl gs_services::surface_backing::projects::ModsHost for PushMod<'_> {
     fn act(
         &mut self,
         _: u64,
         id: &str,
-        _: pm_services::surface_backing::projects::ModAction,
-    ) -> pm_services::Result<()> {
+        _: gs_services::surface_backing::projects::ModAction,
+    ) -> gs_services::Result<()> {
         self.platform.push((
             "command".into(),
             json!({"name": format!("{}.{id}", self.command)}),
@@ -1421,7 +1421,7 @@ impl pm_services::surface_backing::projects::ModsHost for PushMod<'_> {
         Ok(())
     }
 }
-/// Settings › Account › Powermove Account, from the app's `cloud` fact
+/// Settings › Account › goStudio Account, from the app's `cloud` fact
 /// Row actions that sign out, disconnect or delete: from an older Settings
 /// publication they land only on the target that publication showed.
 #[cfg(test)]
@@ -1441,16 +1441,16 @@ fn destructive(action: &str) -> bool {
             | "providers.anthropic.remove"
     ) || action.starts_with("storage.delete.")
 }
-/// Settings › Agents › Subscriptions: Powermove’s own Aerolite subscription,
+/// Settings › Agents › Subscriptions: goStudio’s own goStudio Agent Lite subscription,
 /// alongside ChatGPT and Claude.
-pub(crate) fn aerolite_subscription_row(cloud: &Value) -> Value {
+pub(crate) fn goagentlite_subscription_row(cloud: &Value) -> Value {
     let signed_in = cloud["signedIn"] == true;
     let billing = &cloud["billing"];
     let mut row = json!({
-        "id": "account.aerolite",
+        "id": "account.goagentlite",
         "section": "agents",
         "group": "Subscriptions",
-        "label": "Aerolite",
+        "label": "goStudio Agent Lite",
         "control": "action",
         "disabled": cloud["busy"] == true,
     });
@@ -1461,7 +1461,7 @@ pub(crate) fn aerolite_subscription_row(cloud: &Value) -> Value {
             row["detail"] = json!("Your session ended. Sign in again.");
             row["reading"] = json!(true);
         } else {
-            row["detail"] = json!("Powermove’s built-in agent, with inference included.");
+            row["detail"] = json!("goStudio’s built-in agent, with inference included.");
         }
         return row;
     }
@@ -1471,7 +1471,7 @@ pub(crate) fn aerolite_subscription_row(cloud: &Value) -> Value {
     }
     row["action"] = json!("settings.show-account");
     if billing["state"] == "ready" && billing["subscribed"] == true {
-        let plan = billing["plan"]["name"].as_str().unwrap_or("Aerolite");
+        let plan = billing["plan"]["name"].as_str().unwrap_or("goStudio Agent Lite");
         let remaining = billing["credits"]["remaining"].as_u64();
         let included = billing["credits"]["included"].as_u64();
         row["actionLabel"] = json!("Manage…");
@@ -1479,13 +1479,13 @@ pub(crate) fn aerolite_subscription_row(cloud: &Value) -> Value {
             _ if billing["status"] == "past_due" => format!("{plan} · Payment failed"),
             (Some(rem), Some(inc)) if inc > 0 => format!(
                 "{plan} · {} of {} credits left",
-                pm_agents::inference::grouped(rem),
-                pm_agents::inference::grouped(inc),
+                gs_agents::inference::grouped(rem),
+                gs_agents::inference::grouped(inc),
             ),
             _ => format!("{plan} · Active"),
         });
     } else if billing["state"] == "ready" && billing["subscribed"] == false {
-        row["actionLabel"] = json!("Get Aerolite");
+        row["actionLabel"] = json!("Get goStudio Agent Lite");
         row["detail"] = json!("Your editing agent, with inference included.");
     } else {
         row["actionLabel"] = json!("Manage…");
@@ -1503,14 +1503,14 @@ pub(crate) fn cloud_rows(cloud: &Value) -> Vec<Value> {
     }
     let busy = cloud["busy"] == true;
     let row = |id: &str, label: &str, control: &str| {
-        json!({"id":format!("account.{id}"),"section":"account","group":"Powermove Account",
+        json!({"id":format!("account.{id}"),"section":"account","group":"goStudio Account",
             "label":label,"control":control,"disabled":busy})
     };
     if cloud["signedIn"] != true {
-        let mut sign_in = row("sign-in", "Powermove Account", "action");
+        let mut sign_in = row("sign-in", "goStudio Account", "action");
         sign_in["action"] = json!("account.sign-in");
         sign_in["actionLabel"] = json!("Sign In…");
-        // Powermove refused the session this launch: one quiet notice, in
+        // goStudio refused the session this launch: one quiet notice, in
         // view under the row's title.
         if cloud["sessionEnded"] == true {
             sign_in["detail"] = json!("Your session ended. Sign in again.");
@@ -1591,7 +1591,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
     if !subscribed {
         if billing["waiting"] == "checkout" {
             let mut free = row("plan", PLAN, "Free", "status");
-            free["value"] = json!(pm_agents::inference::NEEDS_PLAN);
+            free["value"] = json!(gs_agents::inference::NEEDS_PLAN);
             rows.push(free);
             rows.push(action(
                 row(
@@ -1630,7 +1630,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
             options.extend(plans.iter().map(|p| {
                 let name = p["name"].as_str().unwrap_or_default();
                 let note = match p["id"].as_str() {
-                    Some("aerolite") => "Your editing agent, with inference included.",
+                    Some("goagentlite") => "Your editing agent, with inference included.",
                     _ => "",
                 };
                 let lines = [
@@ -1640,8 +1640,8 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
                     note.to_owned(),
                     format!("Get {name}"),
                     format!(
-                        "{} credits a month\tInference for Aero, run by Powermove",
-                        pm_agents::inference::grouped(credits(p))
+                        "{} credits a month\tInference for goStudio Agent, run by goStudio",
+                        gs_agents::inference::grouped(credits(p))
                     ),
                 ];
                 json!({"v": p["id"], "label": lines.join("\n")})
@@ -1658,7 +1658,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
         if extra > 0 {
             let mut kept = row("extra", EXTRA, &credits_left(extra), "status");
             kept["detail"] =
-                json!("Extra usage never expires. Aero uses it while you have an Aerolite plan.");
+                json!("Extra usage never expires. goStudio Agent uses it while you have an goStudio Agent Lite plan.");
             kept["reading"] = json!(true);
             rows.push(kept);
         }
@@ -1680,7 +1680,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
         ),
     });
     if billing["status"] == "past_due" {
-        card["error"] = json!("Update your payment method to keep Aerolite running.");
+        card["error"] = json!("Update your payment method to keep goStudio Agent Lite running.");
     }
     if let Some(error) = billing["error"].as_str() {
         card["error"] = json!(error);
@@ -1693,14 +1693,14 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
         CREDITS,
         &format!(
             "{} of {} left",
-            pm_agents::inference::grouped(count("remaining")),
-            pm_agents::inference::grouped(count("included"))
+            gs_agents::inference::grouped(count("remaining")),
+            gs_agents::inference::grouped(count("included"))
         ),
         "status",
     );
     left["value"] = json!(format!("Resets {resets}"));
     left["meter"] = json!({"used": count("used"), "included": count("included")});
-    // Extra usage Aero can spend now carries on after this month's credits.
+    // Extra usage goStudio Agent can spend now carries on after this month's credits.
     let extra = &billing["extra"];
     let extra_left = extra["remaining"].as_u64().unwrap_or(0);
     let extra_usable = extra["usable"] == true && extra_left > 0;
@@ -1712,7 +1712,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
     let mut daily = row("daily", CREDITS, "Daily Use", "status");
     daily["value"] = json!(format!(
         "{} used",
-        pm_agents::inference::grouped(count("used"))
+        gs_agents::inference::grouped(count("used"))
     ));
     daily["days"] = billing["daily"].clone();
     daily["slots"] = billing["periodDays"].clone();
@@ -1721,7 +1721,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
         let label = format!(
             "{} · {} credits a month",
             upgrade["name"].as_str().unwrap_or_default(),
-            pm_agents::inference::grouped(upgrade["credits"].as_u64().unwrap_or(0))
+            gs_agents::inference::grouped(upgrade["credits"].as_u64().unwrap_or(0))
         );
         rows.push(action(
             row("upgrade", CREDITS, &label, "action"),
@@ -1737,11 +1737,11 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
         let price = pack["priceCents"].as_u64().zip(pack["credits"].as_u64());
         balance["detail"] = json!(match price {
             Some((cents, credits)) => format!(
-                "Never expires. Aero uses it after this month’s credits. {} for {} credits.",
+                "Never expires. goStudio Agent uses it after this month’s credits. {} for {} credits.",
                 dollars(cents),
-                pm_agents::inference::grouped(credits)
+                gs_agents::inference::grouped(credits)
             ),
-            None => "Never expires. Aero uses it after this month’s credits.".to_owned(),
+            None => "Never expires. goStudio Agent uses it after this month’s credits.".to_owned(),
         });
         balance["reading"] = json!(true);
         if extra["paused"] == true {
@@ -1749,9 +1749,9 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
                 json!("Extra usage is paused while we look at a payment. Contact support.");
         } else if extra_left > 0 && extra["usable"] != true {
             balance["error"] = json!(if billing["status"] == "past_due" {
-                "Aero can use extra usage again once your payment goes through."
+                "goStudio Agent can use extra usage again once your payment goes through."
             } else {
-                "Aero can use extra usage again once your plan is paid."
+                "goStudio Agent can use extra usage again once your plan is paid."
             });
         } else if count("remaining") == 0 && extra_usable {
             balance["value"] = json!("In use");
@@ -1781,7 +1781,7 @@ pub(crate) fn billing_rows(billing: &Value, busy: bool) -> Vec<Value> {
 /// `1,250 credits left`.
 fn credits_left(credits: u64) -> String {
     let noun = if credits == 1 { "credit" } else { "credits" };
-    format!("{} {noun} left", pm_agents::inference::grouped(credits))
+    format!("{} {noun} left", gs_agents::inference::grouped(credits))
 }
 /// Settings › Agents › API or Local Model, from the app's `provider` fact:
 /// what is connected (never the key), then Set Up… / Change… and Disconnect.
@@ -1856,7 +1856,7 @@ pub(crate) fn provider_rows(provider: &Value) -> Vec<Value> {
     rows
 }
 /// Settings › Agents › Other Agent Apps (main's AgentClientsSettings): one
-/// row per agent app on this Mac with Add Powermove / Remove, then Copy Setup
+/// row per agent app on this Mac with Add goStudio / Remove, then Copy Setup
 /// for any other app.
 pub(crate) fn agent_client_rows(agents: &Value) -> Vec<Value> {
     let Some(clients) = agents["clients"].as_array() else {
@@ -1874,7 +1874,7 @@ pub(crate) fn agent_client_rows(agents: &Value) -> Vec<Value> {
                 Some("unreadable") => {
                     "Its settings can’t be edited automatically. Use Copy Setup below.".into()
                 }
-                _ if custom => "Powermove is set up in this app.".into(),
+                _ if custom => "goStudio is set up in this app.".into(),
                 _ => client["detail"].as_str().unwrap_or_default().into(),
             });
         let label = match id {
@@ -1899,7 +1899,7 @@ pub(crate) fn agent_client_rows(agents: &Value) -> Vec<Value> {
                 row["actionLabel"] = json!(if working {
                     "Adding…"
                 } else {
-                    "Add Powermove"
+                    "Add goStudio"
                 });
             }
             (Some("connected"), true) => {
@@ -1976,7 +1976,7 @@ fn protected_folders_row(folders: &Value) -> Option<Value> {
     }
     if let Some(names) = &refused {
         detail.push(format!(
-            "macOS refused {names}: allow Powermove in System Settings › Privacy & Security › Files and Folders, then check again."
+            "macOS refused {names}: allow goStudio in System Settings › Privacy & Security › Files and Folders, then check again."
         ));
     }
     // macOS won't ask about a folder it refused again, but access granted in
@@ -1995,8 +1995,8 @@ fn protected_folders_row(folders: &Value) -> Option<Value> {
 /// macOS's answer about agent notifications (S114), as the app last read it.
 static NOTIFICATIONS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 /// The app records the notification center's answer whenever it changes.
-pub fn set_notification_status(status: pm_services::surface_backing::authorization::Authorization) {
-    use pm_services::surface_backing::authorization::Authorization::*;
+pub fn set_notification_status(status: gs_services::surface_backing::authorization::Authorization) {
+    use gs_services::surface_backing::authorization::Authorization::*;
     let code = match status {
         NotDetermined => 0,
         Authorized | Provisional => 1,
@@ -2007,7 +2007,7 @@ pub fn set_notification_status(status: pm_services::surface_backing::authorizati
 }
 /// Settings › General › Notifications: the outcome, and the way to change it.
 fn notification_row() -> Value {
-    use pm_services::surface_backing::{authorization::Authorization, copy::notification_detail};
+    use gs_services::surface_backing::{authorization::Authorization, copy::notification_detail};
     let code = NOTIFICATIONS.load(std::sync::atomic::Ordering::Acquire);
     let status = match code {
         1 => Authorization::Authorized,
@@ -2063,56 +2063,56 @@ mod protected_folders_tests {
 }
 #[cfg(test)]
 mod cloud_tests {
-    use super::{aerolite_subscription_row, cloud_rows};
+    use super::{goagentlite_subscription_row, cloud_rows};
     use serde_json::json;
 
     #[test]
-    fn aerolite_subscription_row_follows_account_and_plan_state() {
-        let out = aerolite_subscription_row(&json!({"signedIn": false}));
-        assert_eq!(out["id"], "account.aerolite");
+    fn goagentlite_subscription_row_follows_account_and_plan_state() {
+        let out = goagentlite_subscription_row(&json!({"signedIn": false}));
+        assert_eq!(out["id"], "account.goagentlite");
         assert_eq!(out["group"], "Subscriptions");
-        assert_eq!(out["label"], "Aerolite");
+        assert_eq!(out["label"], "goStudio Agent Lite");
         assert_eq!(out["action"], "account.sign-in");
         assert_eq!(out["actionLabel"], "Sign In…");
 
-        let ended = aerolite_subscription_row(&json!({"signedIn": false, "sessionEnded": true}));
+        let ended = goagentlite_subscription_row(&json!({"signedIn": false, "sessionEnded": true}));
         assert_eq!(ended["detail"], "Your session ended. Sign in again.");
 
-        let free = aerolite_subscription_row(&json!({
+        let free = goagentlite_subscription_row(&json!({
             "signedIn": true,
             "identity": "@maker",
             "billing": { "state": "ready", "subscribed": false }
         }));
         assert_eq!(free["action"], "settings.show-account");
-        assert_eq!(free["actionLabel"], "Get Aerolite");
+        assert_eq!(free["actionLabel"], "Get goStudio Agent Lite");
 
-        let active = aerolite_subscription_row(&json!({
+        let active = goagentlite_subscription_row(&json!({
             "signedIn": true,
             "identity": "@maker",
             "billing": {
                 "state": "ready",
                 "subscribed": true,
-                "plan": { "id": "aerolite", "name": "Aerolite" },
+                "plan": { "id": "goagentlite", "name": "goStudio Agent Lite" },
                 "credits": { "included": 1000, "remaining": 812 }
             }
         }));
         assert_eq!(active["action"], "settings.show-account");
         assert_eq!(active["actionLabel"], "Manage…");
-        assert_eq!(active["detail"], "Aerolite · 812 of 1,000 credits left");
+        assert_eq!(active["detail"], "goStudio Agent Lite · 812 of 1,000 credits left");
         let mut due = json!({"signedIn": true, "billing": {"state": "ready", "subscribed": true,
-            "status": "past_due", "plan": {"name": "Aerolite"}, "credits": {"included": 0, "remaining": 0}}});
+            "status": "past_due", "plan": {"name": "goStudio Agent Lite"}, "credits": {"included": 0, "remaining": 0}}});
         assert_eq!(
-            aerolite_subscription_row(&due)["detail"],
-            "Aerolite · Payment failed"
+            goagentlite_subscription_row(&due)["detail"],
+            "goStudio Agent Lite · Payment failed"
         );
         due["billing"]["status"] = json!("active");
         assert_eq!(
-            aerolite_subscription_row(&due)["detail"],
-            "Aerolite · Active"
+            goagentlite_subscription_row(&due)["detail"],
+            "goStudio Agent Lite · Active"
         );
     }
     #[test]
-    fn powermove_account_rows_follow_the_session() {
+    fn gostudio_account_rows_follow_the_session() {
         assert!(cloud_rows(&serde_json::Value::Null).is_empty());
         let ended = cloud_rows(&json!({"revision":2,"signedIn":false,"sessionEnded":true}));
         assert_eq!(ended[0]["detail"], "Your session ended. Sign in again.");
@@ -2135,13 +2135,13 @@ mod cloud_tests {
     }
     fn ready(extra: serde_json::Value) -> serde_json::Value {
         let mut billing = json!({"state":"ready","subscribed":true,
-            "plan":{"id":"aerolite","name":"Aerolite","priceCents":999},
+            "plan":{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999},
             "status":"active","cancelAtPeriodEnd":false,
             "credits":{"included":1000,"used":188,"remaining":812},"resets":"Dec 25",
             "periodDays":30,"daily":[["Nov 25",40],["Nov 26",0]],
-            "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000},
-                     {"id":"aero","name":"Aero","priceCents":1999,"credits":2500}],
-            "upgrade":{"id":"aero","name":"Aero","credits":2500},"waiting":null,"error":null});
+            "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000},
+                     {"id":"goagent","name":"goStudio Agent","priceCents":1999,"credits":2500}],
+            "upgrade":{"id":"goagent","name":"goStudio Agent","credits":2500},"waiting":null,"error":null});
         for (k, v) in extra.as_object().unwrap() {
             billing[k] = v.clone();
         }
@@ -2162,7 +2162,7 @@ mod cloud_tests {
         assert!(billing_rows(&json!({"state":"missing"}), false).is_empty());
         let error = billing_rows(&json!({"state":"error"}), false);
         assert_eq!(error[0]["action"], "account.billing-refresh");
-        // Free: says Aero needs a plan, then the plans and Continue…; no chart.
+        // Free: says goStudio Agent needs a plan, then the plans and Continue…; no chart.
         let free = billing_rows(
             &ready(
                 json!({"subscribed":false,"plan":null,"status":null,"resets":null,
@@ -2171,7 +2171,7 @@ mod cloud_tests {
             false,
         );
         // Free: the website's cards, Free and each plan the backend offers
-        // (the fixture offers Aerolite and Aero; both come through), each
+        // (the fixture offers goStudio Agent Lite and goStudio Agent; both come through), each
         // with its own action.
         assert_eq!(ids(&free), ["account.choose"]);
         assert_eq!(free[0]["control"], "plans");
@@ -2186,14 +2186,14 @@ mod cloud_tests {
         );
         assert_eq!(
             options[1]["label"],
-            "Aerolite\n$9.99\nper month\nYour editing agent, with inference included.\n\
-             Get Aerolite\n1,000 credits a month\tInference for Aero, run by Powermove"
+            "goStudio Agent Lite\n$9.99\nper month\nYour editing agent, with inference included.\n\
+             Get goStudio Agent Lite\n1,000 credits a month\tInference for goStudio Agent, run by goStudio"
         );
         assert_eq!(options.len(), 3);
-        // Only the plans the backend lists: Aerolite alone, no Aero anywhere.
+        // Only the plans the backend lists: goStudio Agent Lite alone, no goStudio Agent anywhere.
         let only = billing_rows(
             &ready(json!({"subscribed":false,"plan":null,"upgrade":null,
-                "plans":[{"id":"aerolite","name":"Aerolite","priceCents":999,"credits":1000}]})),
+                "plans":[{"id":"goagentlite","name":"goStudio Agent Lite","priceCents":999,"credits":1000}]})),
             false,
         );
         let labels: Vec<&str> = only[0]["options"]
@@ -2204,7 +2204,7 @@ mod cloud_tests {
             .collect();
         assert_eq!(labels.len(), 2);
         assert!(
-            labels.iter().all(|l| !l.contains("Get Aero\n")),
+            labels.iter().all(|l| !l.contains("Get goStudio Agent\n")),
             "{labels:?}"
         );
         // Waiting for Checkout: a quiet line with Cancel instead.
@@ -2212,16 +2212,16 @@ mod cloud_tests {
             &ready(json!({"subscribed":false,"plan":null,"waiting":"checkout"})),
             false,
         );
-        assert_eq!(waiting[0]["value"], "Subscribe to Aerolite.");
+        assert_eq!(waiting[0]["value"], "Subscribe to goStudio Agent Lite.");
         assert_eq!(waiting[1]["label"], "Waiting for checkout in your browser…");
         assert_eq!(waiting[1]["action"], "account.checkout-cancel");
-        // Aerolite mid-period: the plan, Manage Billing…, the meter and the days.
+        // goStudio Agent Lite mid-period: the plan, Manage Billing…, the meter and the days.
         let lite = billing_rows(&ready(json!({})), false);
         assert_eq!(
             ids(&lite),
             ["account.plan", "account.credits", "account.daily"]
         );
-        assert_eq!(lite[0]["label"], "Aerolite");
+        assert_eq!(lite[0]["label"], "goStudio Agent Lite");
         assert_eq!(lite[0]["value"], "$9.99 a month");
         assert_eq!(lite[0]["action"], "account.portal");
         assert_eq!(lite[1]["label"], "812 of 1,000 left");
@@ -2235,7 +2235,7 @@ mod cloud_tests {
         let due = billing_rows(&ready(json!({"status":"past_due"})), false);
         assert_eq!(due[0]["value"], "Payment failed");
         assert!(due[0]["error"].as_str().unwrap().contains("payment method"));
-        // Out of credits on Aerolite: until when, and the bigger plan.
+        // Out of credits on goStudio Agent Lite: until when, and the bigger plan.
         let out = billing_rows(
             &ready(json!({"credits":{"included":1000,"used":1000,"remaining":0}})),
             false,
@@ -2243,7 +2243,7 @@ mod cloud_tests {
         assert_eq!(out[1]["error"], "You’re out of credits until Dec 25.");
         assert_eq!(out[3]["id"], "account.upgrade");
         assert_eq!(out[3]["action"], "account.portal");
-        // On Aero, out of credits has no bigger plan.
+        // On goStudio Agent, out of credits has no bigger plan.
         let top = billing_rows(
             &ready(json!({"upgrade":null,"credits":{"included":2500,"used":2500,"remaining":0}})),
             false,
@@ -2269,7 +2269,7 @@ mod cloud_tests {
     fn extra_usage_shows_its_balance_and_add_extra_usage() {
         use super::billing_rows;
         let pack = json!({"credits":1000,"priceCents":500,"maxQuantity":20});
-        // On Aerolite: its own group under the month's credits, with the button.
+        // On goStudio Agent Lite: its own group under the month's credits, with the button.
         let lite = billing_rows(
             &ready(
                 json!({"extra":{"remaining":1250,"usable":true,"paused":false},"extraPack":pack}),
@@ -2285,7 +2285,7 @@ mod cloud_tests {
         assert_eq!(extra["actionLabel"], "Add Extra Usage…");
         assert_eq!(
             extra["detail"],
-            "Never expires. Aero uses it after this month’s credits. $5 for 1,000 credits."
+            "Never expires. goStudio Agent uses it after this month’s credits. $5 for 1,000 credits."
         );
         assert_eq!(extra["reading"], true);
         // None yet: still offered.
@@ -2329,7 +2329,7 @@ mod cloud_tests {
         assert!(due[3].get("action").is_none());
         assert_eq!(
             due[3]["error"],
-            "Aero can use extra usage again once your payment goes through."
+            "goStudio Agent can use extra usage again once your payment goes through."
         );
         // A refunded or disputed payment paused it: support resolves it, and
         // nothing can be bought meanwhile (the app offers no pack).
@@ -2353,7 +2353,7 @@ mod cloud_tests {
         );
         assert_eq!(
             unpaid[3]["error"],
-            "Aero can use extra usage again once your plan is paid."
+            "goStudio Agent can use extra usage again once your plan is paid."
         );
         // Checkout open in the browser: a quiet line with Cancel.
         let waiting = billing_rows(
@@ -2382,7 +2382,7 @@ mod cloud_tests {
         assert_eq!(free[1]["control"], "status");
         assert_eq!(
             free[1]["detail"],
-            "Extra usage never expires. Aero uses it while you have an Aerolite plan."
+            "Extra usage never expires. goStudio Agent uses it while you have an goStudio Agent Lite plan."
         );
     }
 }
@@ -2417,7 +2417,7 @@ mod agent_client_tests {
             "notes":{"claude-desktop":"Quit and reopen Claude to use it."}}));
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0]["group"], "MCP Server (External Agent Apps)");
-        assert_eq!(rows[0]["actionLabel"], "Add Powermove");
+        assert_eq!(rows[0]["actionLabel"], "Add goStudio");
         assert_eq!(rows[1]["label"], "Claude Desktop");
         assert_eq!(rows[1]["action"], "agents.remove");
         assert_eq!(rows[1]["detail"], "Quit and reopen Claude to use it.");

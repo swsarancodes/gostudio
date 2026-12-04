@@ -1,8 +1,8 @@
 //! edit_video cut: several ranges of one clip removed in one write, the
 //! gaps closed, one Undo.
-use pm_kernel::{Command as KernelCommand, MediaCommand, Origin};
-use pm_mcp::services::{FrozenProject, Speech};
-use pm_mcp::{Automation, McpSession, Result};
+use gs_kernel::{Command as KernelCommand, MediaCommand, Origin};
+use gs_mcp::services::{FrozenProject, Speech};
+use gs_mcp::{Automation, McpSession, Result};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -16,7 +16,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-cut"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-cut"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id = host
             .create_project(&json!({"name":"Synthetic cut","duration":20}))
@@ -29,7 +29,7 @@ impl Fixture {
             host: Arc::new(Mutex::new(host)),
             id,
         };
-        fixture.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:pm_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()]);
+        fixture.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:gs_model::json::parse(r#"{"id":"a","name":"Synthetic talk","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/talk.mp4"}"#).unwrap()}.into()]);
         fixture
     }
     fn commands(&self, commands: Vec<KernelCommand>) {
@@ -326,7 +326,7 @@ fn a_cut_cuts_the_linked_audio_and_keeps_pairs() {
          "content":{"asset":"a","trim":1}}]})));
     ok(s.call("finish_session", json!({"commit":true})));
     f.commands(vec![
-        pm_kernel::commands::ProLinkCommand::Link {
+        gs_kernel::commands::ProLinkCommand::Link {
             video_id: "clip".into(),
             audio_id: "sound".into(),
             link_id: "pair".into(),
@@ -416,10 +416,10 @@ fn a_cut_keeps_crossfades_paired() {
             let project = host.read_document(&f.id).unwrap();
             let raw = json!({"type":"set_transition","layer":"clip","edge":"out","pairedWith":"next",
                 "transition":{"type":"crossfade","dur":0.5}});
-            let cleaned = pm_mcp::commands::clean_commands(&[raw]).unwrap();
-            let state = pm_kernel::state::StateSnapshot::seeded();
+            let cleaned = gs_mcp::commands::clean_commands(&[raw]).unwrap();
+            let state = gs_kernel::state::StateSnapshot::seeded();
             let batch =
-                pm_mcp::commands::plan_with_definitions(&project, &[], &cleaned, 0., Some(&state))
+                gs_mcp::commands::plan_with_definitions(&project, &[], &cleaned, 0., Some(&state))
                     .unwrap();
             let revision = host.revision(&f.id).unwrap();
             host.apply_commands(&f.id, batch.commands, "Crossfade", Origin::Mcp, revision, 7)

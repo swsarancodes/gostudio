@@ -1,6 +1,6 @@
 //! Synthetic six-op replay; this is not macOS presentation evidence.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel, focus_order},
 };

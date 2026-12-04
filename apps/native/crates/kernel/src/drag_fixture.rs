@@ -1,5 +1,5 @@
 // Shared fixture for the large-composition viewer drag regression tests.
-use pm_kernel::{
+use gs_kernel::{
     Call, Caller, GestureCall, KernelActor, KernelConfig, KernelHandle, OpenSource,
     PropertyCommand, Published, Reply, Request, SelectionCall, WriteBody,
     commands::properties::SetProperty,
@@ -28,7 +28,7 @@ pub fn open(journal_root: std::path::PathBuf) -> (KernelActor, KernelHandle) {
             "from":from,"dur":6
         }));
         layers.push(json!({
-            "id":id,"name":format!("Powermove UI {}", group+1),"type":"group",
+            "id":id,"name":format!("goStudio UI {}", group+1),"type":"group",
             "threeD":true,"from":from,"dur":6
         }));
         for i in 0..count {
@@ -82,7 +82,7 @@ pub fn open(journal_root: std::path::PathBuf) -> (KernelActor, KernelHandle) {
     kernel
         .open(
             PROJECT,
-            OpenSource::Untitled(pm_model::json::parse(&project.to_string()).unwrap()),
+            OpenSource::Untitled(gs_model::json::parse(&project.to_string()).unwrap()),
         )
         .wait()
         .unwrap()

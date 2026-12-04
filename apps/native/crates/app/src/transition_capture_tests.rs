@@ -9,7 +9,7 @@ use gpui::{
     AppContext, Bounds, HeadlessAppContext, WindowBounds, WindowOptions, point, prelude::*, px,
     size,
 };
-use pm_kernel::{Call, Caller, Request, SelectionCall, WriteBody};
+use gs_kernel::{Call, Caller, Request, SelectionCall, WriteBody};
 use std::{
     rc::Rc,
     sync::Arc,
@@ -17,13 +17,13 @@ use std::{
 };
 
 #[test]
-#[ignore = "Opt-in headless visual review; requires PM_G2_CAPTURE_DIR"]
+#[ignore = "Opt-in headless visual review; requires GS_G2_CAPTURE_DIR"]
 fn g2_transition_crops() {
     let output = std::path::PathBuf::from(
-        std::env::var_os("PM_G2_CAPTURE_DIR").expect("capture output directory"),
+        std::env::var_os("GS_G2_CAPTURE_DIR").expect("capture output directory"),
     );
     std::fs::create_dir_all(&output).unwrap();
-    let wedge_review = std::env::var_os("PM_G2_WEDGE_REVIEW").is_some();
+    let wedge_review = std::env::var_os("GS_G2_WEDGE_REVIEW").is_some();
     let text = Arc::new(gpui_parley::ParleyTextSystem::new(
         gpui_parley::SystemFonts::Load,
     ));
@@ -34,8 +34,8 @@ fn g2_transition_crops() {
     });
     app.run_until_parked();
     for (scheme, name) in [
-        (pm_design::Scheme::Light, "light"),
-        (pm_design::Scheme::Dark, "dark"),
+        (gs_design::Scheme::Light, "light"),
+        (gs_design::Scheme::Dark, "dark"),
     ] {
         let mut project: serde_json::Value =
             serde_json::from_str(&crate::v4_view_tests::project_json(2)).unwrap();
@@ -54,7 +54,7 @@ fn g2_transition_crops() {
         }
         let rig = rig_project("timeline", &project.to_string());
         let first = publication(&rig);
-        let tokens = pm_design::Tokens::new(scheme, Default::default());
+        let tokens = gs_design::Tokens::new(scheme, Default::default());
         let natives = Natives::default();
         let outline = natives.outline.clone();
         let recorder = Rc::new(crate::timeline_tests::Recorder::default());
@@ -109,11 +109,11 @@ fn g2_transition_crops() {
             (handle, surface)
         });
         if wedge_review {
-            use pm_kernel::commands::effects::{Edge, EffectCommand};
+            use gs_kernel::commands::effects::{Edge, EffectCommand};
             capture_transact(&rig, vec![EffectCommand::SetTransition {
                 layer_id: "l0".into(),
                 edge: Edge::In,
-                transition: pm_kernel::commands::transition_edges::builtin_spec("crossfade").map(Box::new),
+                transition: gs_kernel::commands::transition_edges::builtin_spec("crossfade").map(Box::new),
             }.into()]);
             for (state, selected) in [("resting", false), ("selected", true)] {
                 if selected {
@@ -144,7 +144,7 @@ fn g2_transition_crops() {
                                 window.refresh();
                                 window.draw(cx).clear(cx);
                                 let timeline = surface.read(cx);
-                                assert_eq!(timeline.model().mode, pm_panel_timeline::TimelineMode::Layers);
+                                assert_eq!(timeline.model().mode, gs_panel_timeline::TimelineMode::Layers);
                                 let Some(frame) = timeline.frame() else { return false; };
                                 let clip_row = |id| frame.ops.iter().find(|op| op.id == id).map(|op| op.bounds.y);
                                 let (Some(first), Some(second)) = (clip_row("clip:l0"), clip_row("clip:l1")) else { return false; };
@@ -176,11 +176,11 @@ fn g2_transition_crops() {
         ] {
             if phase == "unselected" {
                 let published = rig.kernel.published(PROJECT).unwrap();
-                let commands = pm_kernel::commands::transition_edges::plan(
+                let commands = gs_kernel::commands::transition_edges::plan(
                     published.snapshot.root().unwrap(),
                     "l0",
-                    pm_kernel::commands::effects::Edge::Out,
-                    pm_kernel::commands::transition_edges::builtin_spec("crossfade"),
+                    gs_kernel::commands::effects::Edge::Out,
+                    gs_kernel::commands::transition_edges::builtin_spec("crossfade"),
                     true,
                 )
                 .unwrap();
@@ -201,7 +201,7 @@ fn g2_transition_crops() {
                     .unwrap()
                     .unwrap();
                 assert!(
-                    !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+                    !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
                     "{:?}",
                     ack.reply
                 );
@@ -222,7 +222,7 @@ fn g2_transition_crops() {
                     .unwrap();
             }
             if matches!(phase, "shortened" | "zero") {
-                use pm_kernel::commands::timing::{TimeEdge, TimingCommand};
+                use gs_kernel::commands::timing::{TimeEdge, TimingCommand};
                 let mut commands = vec![
                     TimingCommand::Roll {
                         layer_id: "l0".into(),
@@ -233,8 +233,8 @@ fn g2_transition_crops() {
                 ];
                 if phase == "zero" {
                     commands.push(
-                        pm_kernel::PropertyCommand::Set(
-                            pm_kernel::commands::properties::SetProperty::new(
+                        gs_kernel::PropertyCommand::Set(
+                            gs_kernel::commands::properties::SetProperty::new(
                                 "l1", "c.trim", 0., 2.3,
                             ),
                         )
@@ -248,13 +248,13 @@ fn g2_transition_crops() {
                         .kernel
                         .call(
                             PROJECT,
-                            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+                            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
                         )
                         .wait()
                         .unwrap()
                         .unwrap();
                     assert!(
-                        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+                        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
                         "{:?}",
                         ack.reply
                     );
@@ -498,12 +498,12 @@ fn g2_transition_crops() {
                     .get("transitions")
                     .into_iter()
                     .flatten()
-                    .map(|entry| pm_kernel::state::StateOp::Dispose {
+                    .map(|entry| gs_kernel::state::StateOp::Dispose {
                         token: entry.token.clone(),
                     })
                     .collect();
                 fx.kernel
-                    .state_transaction(pm_kernel::state::StateTransaction {
+                    .state_transaction(gs_kernel::state::StateTransaction {
                         expected_revision: None,
                         ops,
                     })
@@ -563,7 +563,7 @@ fn g2_transition_crops() {
                         first.surface.revision(),
                         category,
                         "click",
-                        pm_surface::events::EventDetail::default(),
+                        gs_surface::events::EventDetail::default(),
                     )
                     .unwrap();
                 let deadline = Instant::now() + Duration::from_secs(20);
@@ -589,7 +589,7 @@ fn g2_transition_crops() {
                     assert!(first.surface.nodes().values().any(|node| node.text == name));
                 }
             }
-            let tokens = pm_design::Tokens::new(scheme, Default::default());
+            let tokens = gs_design::Tokens::new(scheme, Default::default());
             let window = app.update(|cx| {
                 cx.open_window(
                     WindowOptions::new()
@@ -647,7 +647,7 @@ fn g2_transition_crops() {
             let source = if phase == "before" {
                 project.to_string()
             } else {
-                pm_model::json::to_canonical_string(
+                gs_model::json::to_canonical_string(
                     &rig.kernel
                         .published(PROJECT)
                         .unwrap()
@@ -674,7 +674,7 @@ fn g2_transition_crops() {
                 .unwrap()
                 .unwrap();
             if matches!(phase, "shortened" | "zero") {
-                use pm_kernel::commands::timing::{TimeEdge, TimingCommand};
+                use gs_kernel::commands::timing::{TimeEdge, TimingCommand};
                 let mut commands = vec![
                     TimingCommand::Roll {
                         layer_id: "l0".into(),
@@ -685,8 +685,8 @@ fn g2_transition_crops() {
                 ];
                 if phase == "zero" {
                     commands.push(
-                        pm_kernel::PropertyCommand::Set(
-                            pm_kernel::commands::properties::SetProperty::new(
+                        gs_kernel::PropertyCommand::Set(
+                            gs_kernel::commands::properties::SetProperty::new(
                                 "l1", "c.trim", 0., 2.3,
                             ),
                         )
@@ -711,7 +711,7 @@ fn g2_transition_crops() {
                 }
             }
             let first = publication(&properties);
-            let tokens = pm_design::Tokens::new(scheme, Default::default());
+            let tokens = gs_design::Tokens::new(scheme, Default::default());
             let window = app.update(|cx| {
                 cx.open_window(
                     WindowOptions::new()
@@ -749,7 +749,7 @@ fn g2_transition_crops() {
                         window.draw(cx).clear(cx);
                         let image = window.render_to_image().unwrap();
                         let ground = image.get_pixel(0, image.height() - 1).0;
-                        let panel = pm_design::Tokens::new(scheme, Default::default())
+                        let panel = gs_design::Tokens::new(scheme, Default::default())
                             .colors
                             .panel;
                         for (actual, expected) in ground[..3].iter().zip([
@@ -778,7 +778,7 @@ fn g2_transition_crops() {
 /// so neither cut-line nor clip-ring colours may survive through its rect.
 /// A zero-duration marker has no label: check its central patch instead.
 fn assert_capsule_pixels(
-    frame: &pm_panel_timeline::render::Frame,
+    frame: &gs_panel_timeline::render::Frame,
     width: u32,
     pixel: impl Fn(u32, u32) -> [u8; 4],
 ) {
@@ -835,7 +835,7 @@ fn assert_capsule_pixels(
     }
 }
 
-fn capture_transact(rig: &crate::v4_view_tests::Rig, commands: Vec<pm_kernel::Command>) {
+fn capture_transact(rig: &crate::v4_view_tests::Rig, commands: Vec<gs_kernel::Command>) {
     let ack = rig
         .kernel
         .call(
@@ -853,7 +853,7 @@ fn capture_transact(rig: &crate::v4_view_tests::Rig, commands: Vec<pm_kernel::Co
         .unwrap()
         .unwrap();
     assert!(
-        !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+        !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
         "{:?}",
         ack.reply
     );
@@ -863,7 +863,7 @@ fn capture_transact(rig: &crate::v4_view_tests::Rig, commands: Vec<pm_kernel::Co
 /// clearly labelled; it is not a capture of an older application binary.
 struct PanelCapture {
     view: gpui::Entity<SurfaceView>,
-    tokens: pm_design::Tokens,
+    tokens: gs_design::Tokens,
     title: &'static str,
 }
 impl gpui::Render for PanelCapture {

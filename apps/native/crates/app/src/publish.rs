@@ -10,7 +10,7 @@
 //! objects it lacks, send them as loose objects, then put the release.
 //! Worker threads only.
 use crate::cloud::Http;
-use pm_services::surfaces::{
+use gs_services::surfaces::{
     publish_tree::{self, Input, Kind},
     publishing::{Draft, Finding, Plan, SandboxState},
 };
@@ -66,7 +66,7 @@ fn size_text(bytes: usize) -> String {
     }
 }
 
-const UNREADABLE: &str = "Powermove couldn’t read this extension’s folder.";
+const UNREADABLE: &str = "goStudio couldn’t read this extension’s folder.";
 fn name(text: &str) -> std::io::Result<CString> {
     CString::new(text).map_err(|_| std::io::ErrorKind::InvalidInput.into())
 }
@@ -297,19 +297,19 @@ fn change_provenance(profile: &Path, change: impl FnOnce(&mut Value)) -> std::io
 }
 
 pub(crate) fn trust_store_extension(profile: &Path, id: &str) -> Result<(), String> {
-    if !pm_compat_runner::manifest::extension_id(id) {
+    if !gs_compat_runner::manifest::extension_id(id) {
         return Err("That extension isn’t on this Mac.".into());
     }
     let folder = open_folder(profile, id)?;
     open_at(
         &folder,
-        &name(pm_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
+        &name(gs_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
         libc::O_RDONLY | libc::O_NONBLOCK,
     )
     .map_err(|_| "That Store extension isn’t on this Mac.")?;
     change_provenance(profile, |record| record[id]["trusted"] = json!(true))
-        .map_err(|_| "Powermove couldn’t save your choice.".to_owned())?;
-    pm_compat_runner::host::reload_all(id);
+        .map_err(|_| "goStudio couldn’t save your choice.".to_owned())?;
+    gs_compat_runner::host::reload_all(id);
     Ok(())
 }
 
@@ -323,7 +323,7 @@ fn bump(version: &str) -> String {
 }
 
 /// The extension built and activated in this app (its last host record).
-pub fn healthy(kernel: &dyn pm_compat_runner::StoreAuthority, id: &str) -> bool {
+pub fn healthy(kernel: &dyn gs_compat_runner::StoreAuthority, id: &str) -> bool {
     kernel
         .state()
         .extensions
@@ -331,7 +331,7 @@ pub fn healthy(kernel: &dyn pm_compat_runner::StoreAuthority, id: &str) -> bool 
         .and_then(|e| e.source.get("hostRecord"))
         .and_then(|r| r.get("health"))
         .and_then(|h| h.get("state"))
-        == Some(&pm_model::Value::from("ok"))
+        == Some(&gs_model::Value::from("ok"))
 }
 /// Reads the folder, the account and the Store's page for this extension.
 /// `healthy`: the extension built and activated in this app.
@@ -343,7 +343,7 @@ pub fn prepare(
     id: &str,
     healthy: bool,
 ) -> Result<Prepared, String> {
-    if !pm_compat_runner::manifest::extension_id(id) {
+    if !gs_compat_runner::manifest::extension_id(id) {
         return Err("That extension isn’t on this Mac.".into());
     }
     let root = open_folder(profile, id)?;
@@ -351,7 +351,7 @@ pub fn prepare(
     // The Store's install marker is a dot file, so it isn't among the inputs.
     if open_at(
         &root,
-        &name(pm_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
+        &name(gs_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
         libc::O_RDONLY,
     )
     .is_ok()
@@ -378,7 +378,7 @@ pub fn prepare(
     let record = &provenance(profile)[id]["published"];
     let detail = match http.call("GET", &format!("/v1/store/x/{handle}/{id}"), None, false) {
         Ok(detail) => Some(detail),
-        Err(e) if e.code == pm_services::ServiceErrorCode::NotFound => None,
+        Err(e) if e.code == gs_services::ServiceErrorCode::NotFound => None,
         Err(_) => return Err("Can’t reach the Store. Check your connection and try again.".into()),
     };
     let existing = detail.as_ref().map(|d| {
@@ -472,7 +472,7 @@ pub(crate) fn import_folder(profile: &Path, selected: &Path) -> Result<String, S
     .map_err(|_| UNREADABLE)?;
     if open_at(
         &root,
-        &name(pm_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
+        &name(gs_compat_runner::store_host::STORE_MARKER).map_err(|_| UNREADABLE)?,
         libc::O_RDONLY,
     )
     .is_ok()
@@ -481,7 +481,7 @@ pub(crate) fn import_folder(profile: &Path, selected: &Path) -> Result<String, S
     }
     let inputs = read_folder(&root)?;
     let manifest = manifest_of(&inputs).ok_or("This folder needs a valid manifest.json.")?;
-    let manifest = pm_compat_runner::manifest::parse(&manifest)?;
+    let manifest = gs_compat_runner::manifest::parse(&manifest)?;
     let id = manifest["id"]
         .as_str()
         .ok_or("The extension needs an id in manifest.json.")?;
@@ -511,7 +511,7 @@ pub(crate) fn import_folder(profile: &Path, selected: &Path) -> Result<String, S
         }
         .to_owned()
     })?;
-    pm_compat_runner::host::rescan_all();
+    gs_compat_runner::host::rescan_all();
     Ok(manifest["name"].as_str().unwrap_or(id).to_owned())
 }
 
@@ -535,7 +535,7 @@ pub(crate) fn category(manifest: &Value) -> &'static str {
     })
     .unwrap_or("commands")
 }
-/// Waivers carry the reason the code gives (`// powermove-secret-ok: …`).
+/// Waivers carry the reason the code gives (`// gostudio-secret-ok: …`).
 pub fn draft_reasons(prepared: &Prepared, draft: &mut Draft) {
     let manifest = manifest_of(&prepared.inputs).unwrap_or_default();
     draft
@@ -797,7 +797,7 @@ pub fn explain(code: &str) -> String {
         }
         "api:rate_limited" => "Too many requests. Wait a moment and try again.".into(),
         "api:client_too_old" => {
-            "This version of Powermove is too old for the Store. Update Powermove and try again."
+            "This version of goStudio is too old for the Store. Update goStudio and try again."
                 .into()
         }
         "network" => "Can’t reach the Store. Check your connection and try again.".into(),
@@ -853,8 +853,8 @@ pub fn prepare_icon_png(bytes: &[u8]) -> Result<String, String> {
         png.clear();
         candidate
             .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
-            .map_err(|_| "Powermove couldn’t encode that icon as PNG.".to_owned())?;
-        if pm_services::surfaces::publishing::check_icon(&png).is_ok() {
+            .map_err(|_| "goStudio couldn’t encode that icon as PNG.".to_owned())?;
+        if gs_services::surfaces::publishing::check_icon(&png).is_ok() {
             return Ok(base64::engine::general_purpose::STANDARD.encode(&png));
         }
     }
@@ -923,7 +923,7 @@ mod tests {
         let decoded = base64::engine::general_purpose::STANDARD
             .decode(encoded)
             .unwrap();
-        assert!(pm_services::surfaces::publishing::check_icon(&decoded).is_ok());
+        assert!(gs_services::surfaces::publishing::check_icon(&decoded).is_ok());
         let img = image::load_from_memory(&decoded).unwrap();
         assert_eq!((img.width(), img.height()), (256, 256));
     }
@@ -1003,7 +1003,7 @@ pub(crate) struct SavedDraft {
 }
 
 fn draft_path(profile: &Path, id: &str) -> Option<std::path::PathBuf> {
-    pm_compat_runner::manifest::extension_id(id)
+    gs_compat_runner::manifest::extension_id(id)
         .then(|| profile.join("store-drafts").join(format!("{id}.json")))
 }
 

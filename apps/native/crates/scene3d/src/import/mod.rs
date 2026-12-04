@@ -21,7 +21,7 @@ mod usd_mtlx;
 mod xml;
 use crate::{Error, Result, fail};
 pub use obj::ImportFile;
-use pm_geom3d::{gltf, model_import::glb::GlbWriter};
+use gs_geom3d::{gltf, model_import::glb::GlbWriter};
 use serde_json::json;
 type ResolveCompanion<'a> = dyn FnMut(&str) -> Result<Option<Vec<u8>>> + Send + 'a;
 
@@ -36,7 +36,7 @@ pub struct Prepared {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Model {
     Gltf(Box<gltf::Model>),
-    Obj(pm_geom3d::obj::ObjMesh),
+    Obj(gs_geom3d::obj::ObjMesh),
     Splats(splats::Data),
 }
 fn ext(name: &str) -> String {
@@ -90,7 +90,7 @@ pub fn load_with_cad(
         })
         .map_err(|e| Error(e.to_string())),
         "obj" => {
-            pm_geom3d::obj::parse_obj(std::str::from_utf8(bytes).map_err(|e| Error(e.to_string()))?)
+            gs_geom3d::obj::parse_obj(std::str::from_utf8(bytes).map_err(|e| Error(e.to_string()))?)
                 .map(Model::Obj)
                 .map_err(Error)
         }
@@ -239,7 +239,7 @@ fn convert_fbx(bytes: &[u8], resolve: &mut ResolveCompanion<'_>) -> Result<Vec<u
             .name("native-fbx-import".into())
             .stack_size(8 * 1024 * 1024)
             .spawn_scoped(scope, || {
-                pm_import_fbx::convert_with_textures(bytes, |name, embedded, color| {
+                gs_import_fbx::convert_with_textures(bytes, |name, embedded, color| {
                     let image = if embedded.is_empty() {
                         // Some exporters store a platform-specific reference.
                         // Only relative paths from the bundle may reach the resolver.

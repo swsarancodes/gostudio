@@ -124,7 +124,7 @@ export type Row =
   | RampRow
   | PointRow
   | MoreRow;
-/** Read-only worker projection of pm-panel-inspector, never an editable JS document. */
+/** Read-only worker projection of gs-panel-inspector, never an editable JS document. */
 export interface Projection {
   version: 1;
   target: Target;

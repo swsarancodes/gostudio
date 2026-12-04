@@ -2,14 +2,14 @@
 //! paste, and stack order.
 //!
 //! Ports `setLayer`, `addLayer`, `deleteLayers`, `reorderLayer` and the
-//! `delete_layers` lock policy of `legacy/core/editing.ts`, `PM.mkLayer`,
-//! `PM.cloneLayer` and `PM.removeLayers` of `legacy/core/model.ts`, and the
+//! `delete_layers` lock policy of `legacy/core/editing.ts`, `GS.mkLayer`,
+//! `GS.cloneLayer` and `GS.removeLayers` of `legacy/core/model.ts`, and the
 //! stacking shortcuts of `ui/shortcuts.ts`.
 
 use std::collections::HashSet;
 
-use pm_model::patch::PathPart;
-use pm_model::{Map, Op, Value};
+use gs_model::patch::PathPart;
+use gs_model::{Map, Op, Value};
 
 use super::properties::{self, SetProperty};
 use super::values::{self, property};
@@ -20,7 +20,7 @@ use crate::error::CommandError;
 mod svg_import;
 pub use svg_import::{SvgBlock, SvgLayer};
 
-/// Blend modes (`PM.BLENDS`).
+/// Blend modes (`GS.BLENDS`).
 pub const BLEND_MODES: [&str; 9] = [
     "normal",
     "add",
@@ -51,7 +51,7 @@ pub const LAYER_TYPES: [&str; 13] = [
 ];
 
 /// A reparent request: the new parent (or none) and the time whose pose is
-/// kept (`preserveParentPose(PM, layer, parent, PM.time)`).
+/// kept (`preserveParentPose(GS, layer, parent, GS.time)`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentChange {
     pub parent: Option<String>,
@@ -111,11 +111,11 @@ pub struct LayerPatch {
     /// effects all support source processing.
     pub effect_space: Option<EffectSpace>,
     /// The playhead: where an animated blend mode or motion blur switch is
-    /// keyed (`PM.time` in the old command).
+    /// keyed (`GS.time` in the old command).
     pub time: f64,
 }
 
-/// `add_layer`: a new layer from `PM.mkLayer(type)` defaults.
+/// `add_layer`: a new layer from `GS.mkLayer(type)` defaults.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AddLayer {
     /// The new layer's id (make one with [`super::new_id`]`("L")`); refused
@@ -192,7 +192,7 @@ pub enum LayerCommand {
     /// children's world pose at `time` (the playhead) before unparenting.
     DeleteAt { layer_ids: Vec<String>, time: f64 },
     /// Cmd+D (`duplicate`: `pasteLayers` of the selection in place): copies
-    /// (`PM.cloneLayer`: numbered names, fresh key ids) inserted above the
+    /// (`GS.cloneLayer`: numbered names, fresh key ids) inserted above the
     /// topmost one, links between copies remapped. Any locked layer refuses.
     /// `new_ids` pairs with `layer_ids` (same length). Label "Duplicate".
     Duplicate {
@@ -200,7 +200,7 @@ pub enum LayerCommand {
         new_ids: Vec<String>,
     },
     /// Cmd+V layers (`pasteLayers`): clipboard records cloned
-    /// (`PM.cloneLayer`), ids from `new_ids` (same length); parents, groups,
+    /// (`GS.cloneLayer`), ids from `new_ids` (same length); parents, groups,
     /// mattes and effect layer inputs follow the copies or stay when they
     /// name a layer of the target composition. Inserted at `index` (the
     /// topmost selected row; default the top). With `time` (the playhead)
@@ -216,7 +216,7 @@ pub enum LayerCommand {
         time: Option<f64>,
         foreign: bool,
     },
-    /// Figma paste (`PM.proj.layers.unshift(...plan.layers)`): layers built
+    /// Figma paste (`GS.proj.layers.unshift(...plan.layers)`): layers built
     /// like [`LayerCommand::Add`] at the top of the open composition, in
     /// this stack order, with their group membership and lock; names and
     /// group-local transforms stay exactly as given. Label `label`.
@@ -247,7 +247,7 @@ pub enum LayerCommand {
     /// forward", "Send backward", "Bring to front", "Send to back".
     Restack { layer_ids: Vec<String>, to: Restack },
     /// `transform_layers`: a generated tool's higher-order edit, compiled to
-    /// primitive commands (`PM.Capabilities.compile`) over the open
+    /// primitive commands (`GS.Capabilities.compile`) over the open
     /// composition. `selection` is the selected layer ids in pick order.
     TransformLayers {
         transform: Value,
@@ -407,7 +407,7 @@ fn obj(pairs: &[(&str, Value)]) -> Value {
     Value::Object(m)
 }
 
-/// `PM.mkLayer(type, opts, comp)` for the types the core can build without
+/// `GS.mkLayer(type, opts, comp)` for the types the core can build without
 /// a registry (extension and shader layers need their owning definitions).
 pub(crate) fn make_layer(
     layer_type: &str,
@@ -497,7 +497,7 @@ pub(crate) fn make_layer(
             ("points", n(5.0)),
         ]),
         "text" => obj(&[
-            ("text", values::s("Powermove")),
+            ("text", values::s("goStudio")),
             ("boxWidth", property(n(0.0))),
             ("boxHeight", property(n(0.0))),
             ("font", values::s("SF Pro Display")),
@@ -640,7 +640,7 @@ fn is_locked_in(layers: &[Value], layer: &Value) -> bool {
             .any(|g| values::flag(g, "lock"))
 }
 
-/// `PM.expandGroups(ids)`: the layers and every member of the groups among
+/// `GS.expandGroups(ids)`: the layers and every member of the groups among
 /// them, in stack order.
 pub(crate) fn expand_groups(layers: &[Value], ids: &HashSet<&str>) -> Vec<String> {
     layers
@@ -655,7 +655,7 @@ pub(crate) fn expand_groups(layers: &[Value], ids: &HashSet<&str>) -> Vec<String
         .collect()
 }
 
-/// `PM.normalizeGroupStack()`: every group directly above its members.
+/// `GS.normalizeGroupStack()`: every group directly above its members.
 pub(crate) fn normalize_group_stack(layers: Vec<Value>) -> Vec<Value> {
     let mut children: std::collections::HashMap<Option<String>, Vec<usize>> =
         std::collections::HashMap::with_capacity(layers.len() / 4 + 1);
@@ -742,7 +742,7 @@ pub(crate) fn layer_field(
     path
 }
 
-/// `PM.wouldCycle(L, parentId)`.
+/// `GS.wouldCycle(L, parentId)`.
 pub(crate) fn would_cycle(layers: &[Value], layer: &Value, parent_id: &str) -> bool {
     let id = values::text(layer, "id").unwrap_or_default();
     if parent_id == id {
@@ -834,7 +834,7 @@ fn set_switch(
 /// group locks are resolved once, rather than scanning the layer stack for
 /// every member. Mixed edits retain the sequential command planner.
 pub(crate) fn plan_starts(
-    root: &pm_model::Node,
+    root: &gs_model::Node,
     commands: &[super::Command],
 ) -> Option<Result<Vec<Op>, CommandError>> {
     use crate::model;
@@ -936,7 +936,7 @@ pub(crate) fn plan_starts(
             }
             let mut path = loc.path();
             path.push("from".into());
-            ops.push(Op::Leaf(pm_model::Patch::set(path, Value::Number(from))));
+            ops.push(Op::Leaf(gs_model::Patch::set(path, Value::Number(from))));
         }
         Ok(ops)
     })())
@@ -945,7 +945,7 @@ pub(crate) fn plan_starts(
 /// Scalar strip movement retains the normal lock and finite-number rules,
 /// while leaving all channel/key payloads in the immutable document.
 pub(super) fn plan_start(
-    root: &pm_model::Node,
+    root: &gs_model::Node,
     id: &str,
     from: f64,
 ) -> Result<Vec<Op>, CommandError> {
@@ -963,7 +963,7 @@ pub(super) fn plan_start(
     }
     let mut path = loc.path();
     path.push("from".into());
-    Ok(vec![Op::Leaf(pm_model::Patch::set(
+    Ok(vec![Op::Leaf(gs_model::Patch::set(
         path,
         Value::Number(from),
     ))])
@@ -1156,7 +1156,7 @@ fn set_layer(cx: &mut Cx<'_>, layer_id: &str, p: &LayerPatch) -> Result<(), Comm
                                 g,
                                 0.0,
                                 &mut *measure,
-                                &mut pm_eval::bounds::NoHost,
+                                &mut gs_eval::bounds::NoHost,
                             )?;
                             Ok(b.and_then(|b| b.z).map(|(z0, z1)| (z0 + z1) / 2.0))
                         })
@@ -1301,7 +1301,7 @@ fn set_parent(cx: &mut Cx<'_>, layer_id: &str, change: &ParentChange) -> Result<
     let time = values::finite(change.time, "time")?;
     let index = loc.index;
     cx.kernel(comp.as_deref(), |edit| {
-        pm_edit::pose::reparent(edit, index, parent_index, time)
+        gs_edit::pose::reparent(edit, index, parent_index, time)
     })?;
     let mut path = loc.path();
     path.push("parent".into());
@@ -1335,7 +1335,7 @@ fn is_studio_3d_layer(layer: &Value) -> bool {
         .get("d")
         .and_then(|d| d.get("definition"))
         .and_then(Value::as_str)
-        .is_some_and(|def| def.starts_with("powermove.3d."))
+        .is_some_and(|def| def.starts_with("gostudio.3d."))
 }
 
 fn set_channel_number(transform: &mut Map, key: &str, value: f64) {
@@ -1427,7 +1427,7 @@ fn add_layer(cx: &mut Cx<'_>, c: &AddLayer) -> Result<(), CommandError> {
                 edit.read(|s| {
                     let l = &s.layers()[idx];
                     Ok(s
-                        .bounds(l, c.time, &mut *measure, &mut pm_eval::bounds::NoHost)?
+                        .bounds(l, c.time, &mut *measure, &mut gs_eval::bounds::NoHost)?
                         .map(|b| (b.y0 + b.y1) / 2.0))
                 })
             })?;
@@ -1486,7 +1486,7 @@ fn insert_block(cx: &mut Cx<'_>, block: &[BlockLayer]) -> Result<(), CommandErro
     write_layers(cx, comp.as_deref(), normalize_group_stack(layers))
 }
 
-/// `PM.mkLayer` with an add command's options, not yet in a composition.
+/// `GS.mkLayer` with an add command's options, not yet in a composition.
 fn build_layer(cx: &mut Cx<'_>, c: &AddLayer) -> Result<Value, CommandError> {
     if !LAYER_TYPES.contains(&c.layer_type.as_str()) {
         return Err(CommandError::Invalid(format!(
@@ -1725,7 +1725,7 @@ fn delete_layers(cx: &mut Cx<'_>, layer_ids: &[String], time: f64) -> Result<(),
                         });
                 if has_pose {
                     cx.kernel(comp.as_deref(), |edit| {
-                        pm_edit::pose::reparent(edit, index, None, time)
+                        gs_edit::pose::reparent(edit, index, None, time)
                     })?;
                 }
                 let mut at = path.clone();
@@ -1745,7 +1745,7 @@ fn delete_layers(cx: &mut Cx<'_>, layer_ids: &[String], time: f64) -> Result<(),
     Ok(())
 }
 
-/// `PM.cloneLayer(L)`: a deep copy with fresh key ids and a numbered name.
+/// `GS.cloneLayer(L)`: a deep copy with fresh key ids and a numbered name.
 pub(crate) fn clone_layer(layer: &Value, id: &str, siblings: &[Value]) -> Value {
     let name = values::text(layer, "name").unwrap_or_default();
     let base = strip_number(name, false);
@@ -1793,7 +1793,7 @@ fn strip_number(name: &str, _all: bool) -> &str {
     }
 }
 
-/// Every key of every channel gets a fresh id (`renew` in `PM.cloneLayer`).
+/// Every key of every channel gets a fresh id (`renew` in `GS.cloneLayer`).
 pub(crate) fn renew_keys(layer: &mut Value) {
     for (_, path) in channels::keyed(layer) {
         if let Some(prop) = channels::get_mut(layer, &path)
@@ -1876,7 +1876,7 @@ fn duplicate(
     paste(cx, comp.as_deref(), &selected, &ids, index, None, false)
 }
 
-/// `pasteLayers(PM, clipboard, { atPlayhead })`.
+/// `pasteLayers(GS, clipboard, { atPlayhead })`.
 fn paste(
     cx: &mut Cx<'_>,
     comp: Option<&str>,
@@ -2076,7 +2076,7 @@ fn reorder(cx: &mut Cx<'_>, layer_id: &str, index: usize, time: f64) -> Result<(
 }
 
 /// Sets `group` on layers (by index) keeping their world poses
-/// (`PM.moveToGroup` without its checks), through `groups::move_to_group`.
+/// (`GS.moveToGroup` without its checks), through `groups::move_to_group`.
 pub(crate) fn move_into_group(
     cx: &mut Cx<'_>,
     comp: Option<&str>,
@@ -2087,11 +2087,11 @@ pub(crate) fn move_into_group(
 ) -> Result<(), CommandError> {
     let roots = roots.to_vec();
     cx.kernel(comp, |edit| {
-        pm_edit::groups::move_to_group(edit, &roots, target, time)
+        gs_edit::groups::move_to_group(edit, &roots, target, time)
     })
 }
 
-/// `orderLayers(PM, mode)`.
+/// `orderLayers(GS, mode)`.
 fn restack(cx: &mut Cx<'_>, layer_ids: &[String], to: Restack) -> Result<(), CommandError> {
     let Some(first) = layer_ids.first() else {
         return Ok(());

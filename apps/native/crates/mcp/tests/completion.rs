@@ -1,5 +1,5 @@
 //! Synthetic fixtures only: no provider, window or user's profile.
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 fn fixture() -> (tempfile::TempDir, Arc<Mutex<Automation>>, String) {
@@ -102,8 +102,8 @@ fn stale_plan_applies_nothing() {
 }
 
 struct Frames(std::sync::atomic::AtomicUsize);
-impl pm_mcp::EngineHook for Frames {
-    fn capture(&self, request: &pm_mcp::CaptureRequest) -> pm_mcp::Result<serde_json::Value> {
+impl gs_mcp::EngineHook for Frames {
+    fn capture(&self, request: &gs_mcp::CaptureRequest) -> gs_mcp::Result<serde_json::Value> {
         self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         assert!(request.times.len() <= 5);
         assert_eq!(request.width, 480);
@@ -205,7 +205,7 @@ fn keeping_a_result_retains_editor_history_and_drops_its_private_receipt() {
     session.finish(true).unwrap();
     let mut h = host.lock().unwrap();
     h.completion_action("keep", &id, "run", &json!({})).unwrap();
-    h.undo(&id, pm_kernel::Origin::Mcp, 101).unwrap();
+    h.undo(&id, gs_kernel::Origin::Mcp, 101).unwrap();
     assert!(
         h.read_document(&id).unwrap()["layers"]
             .as_array()
@@ -216,7 +216,7 @@ fn keeping_a_result_retains_editor_history_and_drops_its_private_receipt() {
 }
 
 struct Extensions(std::path::PathBuf);
-impl pm_mcp::extensions::ExtensionHost for Extensions {
+impl gs_mcp::extensions::ExtensionHost for Extensions {
     fn roots(&self) -> Vec<std::path::PathBuf> {
         vec![self.0.join("live")]
     }
@@ -238,13 +238,13 @@ impl pm_mcp::extensions::ExtensionHost for Extensions {
     }
 }
 struct Health(bool);
-impl pm_mcp::SurfaceHook for Health {
+impl gs_mcp::SurfaceHook for Health {
     fn call(
         &self,
         tool: &str,
         _: Option<&str>,
         _: &serde_json::Value,
-    ) -> pm_mcp::Result<serde_json::Value> {
+    ) -> gs_mcp::Result<serde_json::Value> {
         if tool == "open_panel" {
             return Ok(json!({"opened":"contributed-panel"}));
         }
@@ -403,7 +403,7 @@ fn starting_the_next_task_releases_only_that_threads_old_receipt() {
         h.completion_action("verify", &id, "other", &json!({}))
             .is_ok()
     );
-    h.undo(&id, pm_kernel::Origin::Mcp, 101).unwrap();
+    h.undo(&id, gs_kernel::Origin::Mcp, 101).unwrap();
     assert!(
         h.read_document(&id).unwrap()["layers"]
             .as_array()
@@ -413,18 +413,18 @@ fn starting_the_next_task_releases_only_that_threads_old_receipt() {
 }
 
 struct AppHealth;
-impl pm_mcp::SurfaceHook for AppHealth {
+impl gs_mcp::SurfaceHook for AppHealth {
     fn call(
         &self,
         tool: &str,
         project: Option<&str>,
         args: &serde_json::Value,
-    ) -> pm_mcp::Result<serde_json::Value> {
+    ) -> gs_mcp::Result<serde_json::Value> {
         assert!(
             project.is_none(),
             "App extensions have no composition target"
         );
-        <Health as pm_mcp::SurfaceHook>::call(&Health(true), tool, project, args)
+        <Health as gs_mcp::SurfaceHook>::call(&Health(true), tool, project, args)
     }
 }
 #[test]
@@ -466,16 +466,16 @@ struct RenewalFailure {
     inner: Extensions,
     failed: Arc<std::sync::atomic::AtomicBool>,
 }
-impl pm_mcp::extensions::ExtensionHost for RenewalFailure {
+impl gs_mcp::extensions::ExtensionHost for RenewalFailure {
     fn roots(&self) -> Vec<std::path::PathBuf> {
         if self.failed.load(std::sync::atomic::Ordering::Relaxed) {
             vec![]
         } else {
-            <Extensions as pm_mcp::extensions::ExtensionHost>::roots(&self.inner)
+            <Extensions as gs_mcp::extensions::ExtensionHost>::roots(&self.inner)
         }
     }
     fn history(&self) -> std::path::PathBuf {
-        <Extensions as pm_mcp::extensions::ExtensionHost>::history(&self.inner)
+        <Extensions as gs_mcp::extensions::ExtensionHost>::history(&self.inner)
     }
     fn builtins(&self) -> Option<std::path::PathBuf> {
         None
@@ -538,10 +538,10 @@ struct MediaReadiness {
     ready: std::sync::atomic::AtomicBool,
     checked: Mutex<Vec<String>>,
 }
-impl pm_mcp::media::MediaRegistry for MediaReadiness {
-    fn state(&self, _: &str, asset: &str) -> pm_mcp::media::MediaState {
+impl gs_mcp::media::MediaRegistry for MediaReadiness {
+    fn state(&self, _: &str, asset: &str) -> gs_mcp::media::MediaState {
         self.checked.lock().unwrap().push(asset.into());
-        pm_mcp::media::MediaState {
+        gs_mcp::media::MediaState {
             available: self.ready.load(std::sync::atomic::Ordering::Relaxed),
             loading: !self.ready.load(std::sync::atomic::Ordering::Relaxed),
             ..Default::default()
@@ -553,9 +553,9 @@ fn verification_rechecks_new_media_until_ready_without_rechecking_unchanged_asse
     let (_root, host, id) = fixture();
     let mut h = host.lock().unwrap();
     let add_asset = |id: &str| {
-        pm_kernel::MediaCommand::AddAsset {
+        gs_kernel::MediaCommand::AddAsset {
             asset_id: id.into(),
-            asset: pm_model::json::parse(
+            asset: gs_model::json::parse(
                 &json!({"id":id,"name":id,"kind":"video","dur":1,"persisted":true}).to_string(),
             )
             .unwrap(),
@@ -567,7 +567,7 @@ fn verification_rechecks_new_media_until_ready_without_rechecking_unchanged_asse
         &id,
         vec![add_asset("old")],
         "Existing media",
-        pm_kernel::Origin::Mcp,
+        gs_kernel::Origin::Mcp,
         revision,
         101,
     )
@@ -581,7 +581,7 @@ fn verification_rechecks_new_media_until_ready_without_rechecking_unchanged_asse
         &id,
         vec![add_asset("new")],
         "Imported media",
-        pm_kernel::Origin::Agent,
+        gs_kernel::Origin::Agent,
         revision,
         102,
     )

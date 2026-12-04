@@ -1,5 +1,5 @@
 [package]
-name = "pm-scene3d"
+name = "gs-scene3d"
 description = "Host-independent Studio document schema, edits, navigation and import admission"
 version.workspace = true
 edition.workspace = true
@@ -11,9 +11,9 @@ base64 = "0.22"
 sha2 = "0.10"
 roxmltree = "0.21"
 zip = { version = "4", default-features = false, features = ["deflate"] }
-pm-model = { path = "../../../../engine/crates/pm-model" }
-pm-geom3d = { path = "../../../../engine/crates/pm-geom3d" }
-pm-import-fbx = { path = "../../../../engine/crates/pm-import-fbx" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
+gs-geom3d = { path = "../../../../engine/crates/gs-geom3d" }
+gs-import-fbx = { path = "../../../../engine/crates/gs-import-fbx" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

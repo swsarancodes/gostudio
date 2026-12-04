@@ -1,5 +1,5 @@
 //! Optional real V8 backing. The parent acceptance runner owns the wall timeout.
-use pm_runtime_v8::*;
+use gs_runtime_v8::*;
 mod native_compat;
 mod portable;
 mod source_mcp;
@@ -159,7 +159,7 @@ fn check(id: &str, bundle: Option<&str>) -> Result<()> {
             let bundle = bundle.ok_or(Error::Invalid("compat bundle required"))?;
             eval(&realm, bundle)?;
             assert_eq!(
-                eval(&realm, format!("globalThis.__acceptanceResult = null; Promise.resolve(PowermoveAcceptance.run({})).then(v => {{ __acceptanceResult = v }}, e => {{ __acceptanceResult = String(e) }}); true", json!(id)))?.value,
+                eval(&realm, format!("globalThis.__acceptanceResult = null; Promise.resolve(GoStudioAcceptance.run({})).then(v => {{ __acceptanceResult = v }}, e => {{ __acceptanceResult = String(e) }}); true", json!(id)))?.value,
                 "true"
             );
             let deadline = Instant::now() + Duration::from_secs(10);
@@ -174,13 +174,13 @@ fn check(id: &str, bundle: Option<&str>) -> Result<()> {
                 thread::sleep(Duration::from_millis(1));
             }
             if id == "W040.compat-remote-dom" {
-                let evidence = eval(&realm, "JSON.stringify(PowermoveAcceptance.evidence())")?;
+                let evidence = eval(&realm, "JSON.stringify(GoStudioAcceptance.evidence())")?;
                 let evidence: Value = serde_json::from_str(&evidence.value)
                     .map_err(|e| Error::Host(e.to_string()))?;
                 portable::admit_remote_evidence(evidence, |event| {
                     let reply = eval(
                         &realm,
-                        format!("JSON.stringify(PowermoveAcceptance.receive({event}))"),
+                        format!("JSON.stringify(GoStudioAcceptance.receive({event}))"),
                     )
                     .map_err(|e| e.to_string())?;
                     serde_json::from_str(&reply.value).map_err(|e| e.to_string())
@@ -242,7 +242,7 @@ mod tests {
         );
         let bundle = String::from_utf8(built.stdout).unwrap();
         drop(gate);
-        for &(id, _, _, requires_bundle) in pm_acceptance::runtime::CASES {
+        for &(id, _, _, requires_bundle) in gs_acceptance::runtime::CASES {
             if requires_bundle {
                 check(id, Some(&bundle)).unwrap_or_else(|error| panic!("{id}: {error}"));
             }

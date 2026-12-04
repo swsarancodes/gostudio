@@ -1,5 +1,5 @@
-use pm_model::Value;
-use pm_panel_viewerchrome::{input::*, *};
+use gs_model::Value;
+use gs_panel_viewerchrome::{input::*, *};
 fn event(key: &str, modifiers: Modifiers) -> KeyEvent<'_> {
     KeyEvent {
         key,

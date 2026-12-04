@@ -182,7 +182,7 @@
     </span>
   {:else if key === 'terminal'}
     <span class="lc-terminal">
-      <span class="lc-cmd lc-fade"><span class="lc-prompt-sign">$</span> pm build quiet-timeline</span>
+      <span class="lc-cmd lc-fade"><span class="lc-prompt-sign">$</span> gs build quiet-timeline</span>
       <span class="lc-cmd lc-fade" style:animation-delay="50ms"><span class="lc-prompt-sign">·</span> 3 files, 41 ms</span>
       {@render rising('Hot reloaded in place', 'lc-out', 100)}
     </span>

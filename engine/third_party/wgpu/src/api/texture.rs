@@ -105,8 +105,8 @@ impl Texture {
     /// Texture views are needed to use a texture as a binding in a [`BindGroup`]
     /// or as an attachment in a [`RenderPass`].
     pub fn create_view(&self, desc: &TextureViewDescriptor<'_>) -> TextureView {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::TextureViews);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::TextureViews);
         let view = self.inner.create_view(desc);
 
         TextureView {

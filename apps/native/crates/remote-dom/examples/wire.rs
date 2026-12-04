@@ -1,5 +1,5 @@
 //! Test-only JSON boundary probe. No window, runtime, or user profile.
-use pm_remote_dom::{protocol::*, *};
+use gs_remote_dom::{protocol::*, *};
 use serde::Deserialize;
 use std::io::{self, Read};
 #[derive(Deserialize)]

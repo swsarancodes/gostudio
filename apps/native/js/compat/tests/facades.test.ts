@@ -3,7 +3,7 @@ import { makePMFacades } from "../src/facades";
 import { CompatRealm } from "../src";
 import { FakeHost } from "./fake-host";
 import { sourceFacades, contract } from "./corpus/reference";
-import { probePM } from "./corpus/pm-fixture";
+import { probePM } from "./corpus/gs-fixture";
 import type { Data } from "../src/types";
 const paths = (value: Data, prefix = ""): string[] =>
   Object.entries(Object.getOwnPropertyDescriptors(value)).flatMap(
@@ -20,11 +20,11 @@ const paths = (value: Data, prefix = ""): string[] =>
 const get = (object: Data, path: string): any =>
   path.split(".").reduce((v, key) => v[key], object);
 
-test("PM facade source replay: every callable in ten PM-backed families preserves trace, arguments and results", async () => {
+test("GS facade source replay: every callable in ten PM-backed families preserves trace, arguments and results", async () => {
   const left = probePM(),
     right = probePM();
-  const expected = await sourceFacades(left.PM),
-    actual = makePMFacades(right.PM, {} as any);
+  const expected = await sourceFacades(left.GS),
+    actual = makePMFacades(right.GS, {} as any);
   let compared = 0;
   const args = { id: "a", from: 0, d: {}, layers: ["a"], keys: [], chan: null };
   for (const family of [
@@ -50,7 +50,7 @@ test("PM facade source replay: every callable in ten PM-backed families preserve
       expect(right.trace.slice(before), family + "." + path).toEqual(
         left.trace.slice(before),
       );
-      expect(right.PM.sel).toEqual(left.PM.sel);
+      expect(right.GS.sel).toEqual(left.GS.sel);
       compared++;
     }
   }

@@ -1,6 +1,6 @@
 # RFC 06: The playback clock
 
-Status: draft, version 0. Module: `pm_protocol::clock`. Gates Phase 2;
+Status: draft, version 0. Module: `gs_protocol::clock`. Gates Phase 2;
 freezes when Phase 2 starts. Owner: Audio (the Audio lane joins in Phase 0
 for this contract, section 27).
 

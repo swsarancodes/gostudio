@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use zeroize::Zeroizing;
 
-pub const LEGACY_SERVICE: &str = "Powermove Safe Storage";
+pub const LEGACY_SERVICE: &str = "goStudio Safe Storage";
 // Electron's OSCrypt appends " Key" to the product name.
-pub const LEGACY_ACCOUNT: &str = "Powermove Key";
+pub const LEGACY_ACCOUNT: &str = "goStudio Key";
 
 #[derive(Debug, Clone, Copy)]
 pub struct KeychainError(pub i32);
@@ -40,7 +40,7 @@ impl std::fmt::Display for KeychainError {
 }
 impl std::error::Error for KeychainError {}
 
-pub const PROMPT: &str = "Powermove can keep your extension secrets and sign-ins. Continue to allow one macOS Keychain request for Powermove Safe Storage. Your original app stays unchanged.";
+pub const PROMPT: &str = "goStudio can keep your extension secrets and sign-ins. Continue to allow one macOS Keychain request for goStudio Safe Storage. Your original app stays unchanged.";
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum SecretStep {
@@ -174,7 +174,7 @@ impl MacKeychain {
     /// Host calls only after consent, on the main thread with the window key.
     pub fn read_on_main_thread() -> Result<Zeroizing<Vec<u8>>> {
         let status = unsafe { mac::SecKeychainSetUserInteractionAllowed(true) };
-        eprintln!("PM_KEYCHAIN operation=allow-ui OSStatus={status}");
+        eprintln!("GS_KEYCHAIN operation=allow-ui OSStatus={status}");
         if status != 0 {
             return Err(KeychainError(status).into());
         }
@@ -234,7 +234,7 @@ mod mac {
                 ptr::null_mut(),
             )
         };
-        eprintln!("PM_KEYCHAIN operation=find OSStatus={status}");
+        eprintln!("GS_KEYCHAIN operation=find OSStatus={status}");
         if status == -25300 {
             return Ok(None);
         }
@@ -283,7 +283,7 @@ mod mac {
                     ptr::null_mut(),
                 )
             };
-            eprintln!("PM_KEYCHAIN operation=publish OSStatus={status}");
+            eprintln!("GS_KEYCHAIN operation=publish OSStatus={status}");
             if status != 0 {
                 return Err(KeychainError(status).into());
             }
@@ -356,7 +356,7 @@ pub(crate) fn capture_retry(source: &Path, native: &Path) -> Result<std::path::P
         );
     }
     ensure!(
-        !pm_kernel::locks::older_electron_running(source),
+        !gs_kernel::locks::older_electron_running(source),
         "original app started during secret capture"
     );
     disk::atomic(&attempt.join("encrypted-inputs.json"), &copied)?;

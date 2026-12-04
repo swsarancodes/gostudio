@@ -36,7 +36,7 @@ pub struct TilePalette {
 }
 
 /// The visual pickers' art (Appearance, Open Projects In): a rounded tile on
-/// a wallpaper in Powermove's dusk, a crisp mini window inside it.
+/// a wallpaper in goStudio's dusk, a crisp mini window inside it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PickerPalette {
     /// The wallpaper's sky, top to bottom, and the two soft folds over it.
@@ -243,7 +243,7 @@ impl Settings {
                     account_glyph: 0x6a6a70,
                 }
             },
-            // Powermove's dusk: a deep indigo sky warming to the accent at
+            // goStudio's dusk: a deep indigo sky warming to the accent at
             // the horizon, a darker fold across it and a warm glow low down.
             picker: if dark {
                 PickerPalette {

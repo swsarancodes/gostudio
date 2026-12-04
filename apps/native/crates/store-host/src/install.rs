@@ -268,7 +268,7 @@ pub fn rollback<K: StoreKernel, A: ArtifactStore>(
 }
 
 /// Linux/reference adapter, deliberately explicit about being in-memory. Real
-/// permission/install durability belongs to pm-kernel, not a second store writer.
+/// permission/install durability belongs to gs-kernel, not a second store writer.
 #[derive(Debug, Default)]
 pub struct MemoryKernel {
     states: BTreeMap<ExtensionId, ExtensionState>,

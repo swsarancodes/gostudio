@@ -76,7 +76,7 @@ All text fields and text views are AppKit (`NSTextField`/`NSTextView`, P-TEXT)
 or `NSTextInputClient` (canvas text), so the **system** supplies the context
 menu (Cut, Copy, Paste, Spelling and Grammar, Substitutions, Transformations,
 Speech, Services, AutoFill), Writing Tools, dictation, emoji and IME
-candidates. Powermove adds nothing to it and removes nothing except:
+candidates. goStudio adds nothing to it and removes nothing except:
 
 | Field kind | Change |
 |---|---|

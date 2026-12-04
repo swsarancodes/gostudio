@@ -307,4 +307,4 @@ export function Glass(props: SurfaceProps & { surface: string }) {
 }
 // DESIGN-TODO(opus): control renderers, picker surfaces, menus, and all composition
 // layout/motion need approved v4 specs. Host must resolve semantic tokens through
-// pm-design; these neutral trees deliberately contain no new visual defaults.
+// gs-design; these neutral trees deliberately contain no new visual defaults.

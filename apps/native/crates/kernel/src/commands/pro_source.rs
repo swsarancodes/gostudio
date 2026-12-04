@@ -4,7 +4,7 @@ use super::pro_links;
 use super::pro_support::{Clip, EPS, invalid, number, set_content};
 use super::{Cx, layers, values};
 use crate::CommandError;
-use pm_model::{Map, Value};
+use gs_model::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

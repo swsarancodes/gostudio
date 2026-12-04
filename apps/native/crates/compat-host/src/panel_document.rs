@@ -1,6 +1,6 @@
 //! The current admitted DOM, ready to seed a new renderer without restarting
 //! the extension realm or retaining an ever-growing history of its batches.
-use pm_remote_dom::protocol::{Batch, NodeId, Op, Session};
+use gs_remote_dom::protocol::{Batch, NodeId, Op, Session};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -38,7 +38,7 @@ impl PanelDocument {
                 Op::Attribute { id, name, namespace: None, value: Some(style) }
                     if name == "style" && fallback_style(style) => {
                         !self.nodes.get(id).is_some_and(|node| {
-                            node.attributes.contains_key(&(None, "data-pm-contribution".into()))
+                            node.attributes.contains_key(&(None, "data-gs-contribution".into()))
                                 && matches!(node.attributes.get(&(None, "style".into())),
                                     Some(Op::Attribute { value: Some(prior), .. }) if fallback_style(prior))
                         })
@@ -186,7 +186,7 @@ fn fallback_style(style: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_remote_dom::protocol::{BODY, NodeKind, VERSION};
+    use gs_remote_dom::protocol::{BODY, NodeKind, VERSION};
 
     #[test]
     fn native_geometry_updates_do_not_invalidate_the_painted_panel() {
@@ -207,7 +207,7 @@ mod tests {
             seq: 1,
             caused_by: None,
             ops: vec![
-                attribute("data-pm-contribution", "pexels"),
+                attribute("data-gs-contribution", "pexels"),
                 attribute("style", "display:none"),
             ],
         };

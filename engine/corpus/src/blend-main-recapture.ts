@@ -2,7 +2,7 @@
  * BLEND-1: attribute old corpus references to the pre-2b1fa379a blend
  * equation, then recapture only proven comparison kinds from today's app.
  *
- * Prove (starts Electron; run under pm-electron-lock):
+ * Prove (starts Electron; run under gs-electron-lock):
  *   bun engine/corpus/src/blend-main-recapture.ts --prove /external/plan.json
  * Publish (metadata only, after reviewing the proof; no app launch):
  *   bun engine/corpus/src/blend-main-recapture.ts --publish /external/plan.proof.json
@@ -27,8 +27,8 @@ const OLD_RES = 'vec3 res = mix(dc, bc, s.a);';
 const OLD_OUT = 'o = vec4(res * a, a);';
 const CURRENT_RES = 'vec3 res = (1. - s.a) * d.rgb + (1. - d.a) * s.rgb + s.a * d.a * bc;';
 const CURRENT_OUT = 'o = vec4(res, a);';
-const PLAN_SCHEMA = 'powermove-colordepth-blend1-comparison-plan/v1';
-const PROOF_SCHEMA = 'powermove-blend-main-recapture-proof/v1';
+const PLAN_SCHEMA = 'gostudio-colordepth-blend1-comparison-plan/v1';
+const PROOF_SCHEMA = 'gostudio-blend-main-recapture-proof/v1';
 
 type Kind = 'opaque' | 'float';
 type PlanItem = {
@@ -158,21 +158,21 @@ function source(item: PlanItem) {
 
 /** Runs in the renderer. Change only the two FRAG_COMPOSITE expressions. */
 function equation(mode: 'old' | 'current') {
-  const PM = (window as any).PM;
+  const GS = (window as any).GS;
   const oldRes = 'vec3 res = mix(dc, bc, s.a);';
   const oldOut = 'o = vec4(res * a, a);';
   const newRes = 'vec3 res = (1. - s.a) * d.rgb + (1. - d.a) * s.rgb + s.a * d.a * bc;';
   const newOut = 'o = vec4(res, a);';
-  if (PM.store?.get?.('useNewEngine', false) !== false || PM.GL?.colorDepth !== 16) throw new Error('BLEND-1 requires Use New Engine OFF and legacy GL depth 16');
+  if (GS.store?.get?.('useNewEngine', false) !== false || GS.GL?.colorDepth !== 16) throw new Error('BLEND-1 requires Use New Engine OFF and legacy GL depth 16');
   const from: [string, string] = mode === 'old' ? [newRes, newOut] : [oldRes, oldOut];
   const to: [string, string] = mode === 'old' ? [oldRes, oldOut] : [newRes, newOut];
-  const shader: string = PM.FRAG_COMPOSITE;
-  if (mode === 'current' && shader.includes(newRes) && shader.includes(newOut) && !shader.includes(oldRes) && !shader.includes(oldOut)) return { useNewEngine: false, colorDepth: PM.GL.colorDepth, mode };
+  const shader: string = GS.FRAG_COMPOSITE;
+  if (mode === 'current' && shader.includes(newRes) && shader.includes(newOut) && !shader.includes(oldRes) && !shader.includes(oldOut)) return { useNewEngine: false, colorDepth: GS.GL.colorDepth, mode };
   if (from.some(s => shader.split(s).length !== 2) || to.some(s => shader.includes(s))) throw new Error(`Unexpected FRAG_COMPOSITE while switching to ${mode}`);
-  PM.FRAG_COMPOSITE = shader.replace(from[0], to[0]).replace(from[1], to[1]);
-  PM.GL.dropProgram('comp');
-  PM.GL.dropProgram('adjustment');
-  return { useNewEngine: false, colorDepth: PM.GL.colorDepth, mode };
+  GS.FRAG_COMPOSITE = shader.replace(from[0], to[0]).replace(from[1], to[1]);
+  GS.GL.dropProgram('comp');
+  GS.GL.dropProgram('adjustment');
+  return { useNewEngine: false, colorDepth: GS.GL.colorDepth, mode };
 }
 
 async function capture(app: Awaited<ReturnType<typeof launchLegacyApp>>, item: PlanItem): Promise<Buffer> {
@@ -216,7 +216,7 @@ async function prove(planFile: string) {
           if (!found?.id || found.error || found.kind !== medium.kind) throw new Error(`Media import differs: ${medium.name}`);
           ids[medium.id] = found.id;
         }
-        const importedAssets: Record<string, unknown> = await app.evaluate(() => JSON.parse(JSON.stringify((window as any).PM.proj.assets)));
+        const importedAssets: Record<string, unknown> = await app.evaluate(() => JSON.parse(JSON.stringify((window as any).GS.proj.assets)));
         const visit = (value: any): any => {
           if (typeof value === 'string') return ids[value] ?? value;
           if (Array.isArray(value)) return value.map(visit);
@@ -235,8 +235,8 @@ async function prove(planFile: string) {
         if (pendingMedia.length) throw new Error(`Pending media: ${pendingMedia.join('; ')}`);
       }
       const setting = await app.evaluate(() => {
-        const PM = (window as any).PM;
-        return { useNewEngine: PM.store?.get?.('useNewEngine', false), colorDepth: PM.GL?.colorDepth, projectDepth: PM.proj?.colorDepth };
+        const GS = (window as any).GS;
+        return { useNewEngine: GS.store?.get?.('useNewEngine', false), colorDepth: GS.GL?.colorDepth, projectDepth: GS.proj?.colorDepth };
       });
       if (setting.useNewEngine !== false || setting.colorDepth !== 16 || (setting.projectDepth !== undefined && setting.projectDepth !== 16)) throw new Error(`Wrong legacy settings: ${JSON.stringify(setting)}`);
       for (const index of indexes) {
@@ -270,12 +270,12 @@ async function prove(planFile: string) {
     } finally {
       try {
         await app.evaluate(() => {
-          const PM = (window as any).PM;
+          const GS = (window as any).GS;
           const oldRes = 'vec3 res = mix(dc, bc, s.a);', oldOut = 'o = vec4(res * a, a);';
           const newRes = 'vec3 res = (1. - s.a) * d.rgb + (1. - d.a) * s.rgb + s.a * d.a * bc;', newOut = 'o = vec4(res, a);';
-          if (PM.FRAG_COMPOSITE.includes(oldRes) && PM.FRAG_COMPOSITE.includes(oldOut)) {
-            PM.FRAG_COMPOSITE = PM.FRAG_COMPOSITE.replace(oldRes, newRes).replace(oldOut, newOut);
-            PM.GL.dropProgram('comp'); PM.GL.dropProgram('adjustment');
+          if (GS.FRAG_COMPOSITE.includes(oldRes) && GS.FRAG_COMPOSITE.includes(oldOut)) {
+            GS.FRAG_COMPOSITE = GS.FRAG_COMPOSITE.replace(oldRes, newRes).replace(oldOut, newOut);
+            GS.GL.dropProgram('comp'); GS.GL.dropProgram('adjustment');
           }
         });
       } finally { await app.close(); }
@@ -302,14 +302,14 @@ async function prove(planFile: string) {
       let current: Proven['current'];
       if (item.item.kind === 'opaque') {
         current = writePng(root, rel + '.png', item.item.width, item.item.height, item.current, {
-          Software: 'Powermove legacy renderer', Source: `${ID}: main source-over equation`, Decision: REASON,
+          Software: 'goStudio legacy renderer', Source: `${ID}: main source-over equation`, Decision: REASON,
         });
         created.push(inRoot(root, current.file));
       } else {
         current = writeFloat(root, rel + '.rgba32f', {
           width: item.item.width, height: item.item.height, rowOrder: 'top-down', alpha: 'premultiplied', time: item.item.time,
           sourcePrecision: 'binary16', encoding: 'Legacy compositor working values: display encoding E, Rec.709 primaries, premultiplied, unclamped',
-          source: `PM.GL.renderToPixels(t, w, h, {transparent:true,mblur:true,mbSamples:20}) with ${REASON}`,
+          source: `GS.GL.renderToPixels(t, w, h, {transparent:true,mblur:true,mbSamples:20}) with ${REASON}`,
         }, item.current);
         created.push(inRoot(root, current.data.file), inRoot(root, current.header.file));
       }

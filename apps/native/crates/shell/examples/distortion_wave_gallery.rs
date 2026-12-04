@@ -2,7 +2,7 @@
 #[cfg(all(target_os = "macos", debug_assertions))]
 mod gallery {
     use gpui::{prelude::*, *};
-    use pm_shell::wave::*;
+    use gs_shell::wave::*;
     use std::rc::Rc;
     struct Gallery {
         waves: Vec<Entity<WaveState>>,

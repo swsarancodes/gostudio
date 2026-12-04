@@ -1,5 +1,5 @@
 mod support;
-use pm_agents::{
+use gs_agents::{
     Access, ApprovalMode, Event, RunResult,
     approvals::Authority,
     claude, codex,
@@ -245,7 +245,7 @@ fn checked_delivery_distinguishes_mailbox_admission_from_held_question_acceptanc
 
 #[test]
 fn typed_process_drain_preserves_lifecycle_separately_from_provider_callbacks() {
-    use pm_agents::delivery::Delivery;
+    use gs_agents::delivery::Delivery;
     let temp = Temp::new();
     let handle = transport::spawn(
         spec(&temp, "codex-happy"),
@@ -291,7 +291,7 @@ fn codex_exec_receives_eof_before_starting_work() {
             env: BTreeMap::new(),
         },
         Machine::CodexExec {
-            client: pm_agents::codex_exec::Client::new(
+            client: gs_agents::codex_exec::Client::new(
                 "r".into(),
                 Authority::new(Access::Project, ApprovalMode::Auto, false).unwrap(),
                 0,

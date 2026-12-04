@@ -3,8 +3,8 @@
 
 use std::fmt;
 
-use pm_model::container::ContainerError;
-use pm_model::patch::PatchError;
+use gs_model::container::ContainerError;
+use gs_model::patch::PatchError;
 
 /// Why a command was refused. Commands are validated against the scratch
 /// document of their transaction, before anything is published.
@@ -149,7 +149,7 @@ pub enum ProjectIoError {
         path: String,
         source: std::io::Error,
     },
-    /// The file parsed but is not a Powermove project.
+    /// The file parsed but is not a goStudio project.
     NotAProject,
     /// The file changed on disk since it was opened or last saved by us. The
     /// open document is untouched; use Save As to keep both versions.
@@ -220,9 +220,9 @@ impl fmt::Display for ProjectIoError {
         match self {
             ProjectIoError::Container(e) => e.fmt(f),
             ProjectIoError::Io { path, source } => write!(f, "{path}: {source}"),
-            ProjectIoError::NotAProject => f.write_str("This is not a Powermove project."),
+            ProjectIoError::NotAProject => f.write_str("This is not a goStudio project."),
             ProjectIoError::ChangedOnDisk => f.write_str(
-                "The project file was moved, deleted, or changed outside Powermove. Your edits \
+                "The project file was moved, deleted, or changed outside goStudio. Your edits \
                  are still open. Use Save As with a different name to keep both versions.",
             ),
             ProjectIoError::DestinationExists(p) => {

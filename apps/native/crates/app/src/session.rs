@@ -1,16 +1,16 @@
 use crate::{panels, platform};
 use gpui::{prelude::*, *};
-use pm_engine_service::{EngineService, MediaCatalog, Viewer, ViewerConfig};
-use pm_kernel::{
+use gs_engine_service::{EngineService, MediaCatalog, Viewer, ViewerConfig};
+use gs_kernel::{
     session::*,
     state::{StateOp, StateTransaction},
     *,
 };
-use pm_protocol::{
+use gs_protocol::{
     clock::{TransportCommand, TransportState},
     common::{PlaybackRate, TICKS_PER_SECOND, Ticks},
 };
-use pm_shell::{Command as ShellCommand, Host};
+use gs_shell::{Command as ShellCommand, Host};
 use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
@@ -62,11 +62,11 @@ impl StudioEligibility {
         let rev = p
             .snapshot
             .root()
-            .and_then(|root| pm_kernel::model::comp_node(root, comp.as_deref()))
-            .map_or(0, pm_model::Node::rev);
+            .and_then(|root| gs_kernel::model::comp_node(root, comp.as_deref()))
+            .map_or(0, gs_model::Node::rev);
         let key = (p.snapshot.doc_id, comp, rev);
         if self.composition.as_ref() != Some(&key) {
-            self.supported = pm_panel_studio3d::viewport::supports_navigation(p);
+            self.supported = gs_panel_studio3d::viewport::supports_navigation(p);
             self.composition = Some(key);
         }
         self.supported
@@ -76,7 +76,7 @@ impl StudioEligibility {
 #[cfg(test)]
 mod layer_commands_latency_tests {
     use super::StudioEligibility;
-    use pm_kernel::{KernelActor, KernelConfig, OpenSource};
+    use gs_kernel::{KernelActor, KernelConfig, OpenSource};
     use std::sync::Arc;
 
     #[test]
@@ -95,7 +95,7 @@ mod layer_commands_latency_tests {
             "id": "project", "compId": "c", "w": 64, "h": 64, "fps": 30, "dur": 5,
             "layers": stack,
         });
-        let value = pm_model::json::parse(&source.to_string()).unwrap();
+        let value = gs_model::json::parse(&source.to_string()).unwrap();
         kernel
             .open("test", OpenSource::Untitled(value))
             .wait()
@@ -110,10 +110,10 @@ mod layer_commands_latency_tests {
 
         let mut p = (*p).clone();
         let mut updated = (*p.snapshot.document).clone();
-        let mut path = pm_kernel::model::comp_path(p.snapshot.open_comp().as_deref());
+        let mut path = gs_kernel::model::comp_path(p.snapshot.open_comp().as_deref());
         path.extend(["layers".into(), 638usize.into(), "threeD".into()]);
         let change = updated
-            .apply(&[pm_model::Patch::set(path, true.into())])
+            .apply(&[gs_model::Patch::set(path, true.into())])
             .unwrap();
         p.snapshot.revision = change.revision;
         p.snapshot.document = Arc::new(updated);
@@ -122,12 +122,12 @@ mod layer_commands_latency_tests {
         let cold = start.elapsed();
         assert_eq!(
             eligibility.supported(&p),
-            pm_panel_studio3d::viewport::supports_navigation(&p)
+            gs_panel_studio3d::viewport::supports_navigation(&p)
         );
         let p = |id: &str| {
             let mut p = p.clone();
             p.selection =
-                pm_kernel::selection::Selection::from_parts(vec![id.into()], vec![], None);
+                gs_kernel::selection::Selection::from_parts(vec![id.into()], vec![], None);
             p
         };
         let text = p("l637");
@@ -177,8 +177,8 @@ pub(crate) async fn recovery_answer<A>(
 #[derive(Clone)]
 struct CompositionView {
     time: f64,
-    timeline: pm_model::Value,
-    viewer: pm_model::Value,
+    timeline: gs_model::Value,
+    viewer: gs_model::Value,
 }
 
 thread_local! {
@@ -190,8 +190,8 @@ thread_local! {
 pub struct Controller {
     pub builtins: crate::builtins::Host,
     pub extensions: crate::extensions::Extensions,
-    pub(crate) project_extension_scope: Option<(u64, pm_compat_runner::host::ProjectScope)>,
-    pub font_broker: Option<pm_text::host::FontBroker>,
+    pub(crate) project_extension_scope: Option<(u64, gs_compat_runner::host::ProjectScope)>,
+    pub font_broker: Option<gs_text::host::FontBroker>,
     /// Per-composition navigation view, scoped to the live document identity.
     composition_views: std::collections::BTreeMap<(u64, String), CompositionView>,
     pub kernel: KernelHandle,
@@ -206,7 +206,7 @@ pub struct Controller {
     pub electron: Option<PathBuf>,
     /// Guarded folders whose originals the migration couldn't open
     /// (Settings › Media › Media in Protected Folders), read off the main thread.
-    pub(crate) waiting_folders: Vec<pm_first_launch::WaitingFolder>,
+    pub(crate) waiting_folders: Vec<gs_first_launch::WaitingFolder>,
     pub session: Option<SessionHandle>,
     pub published: Option<Arc<Published>>,
     pub viewer: Option<Viewer>,
@@ -263,7 +263,7 @@ pub struct Controller {
     pub(crate) last_frame_watch: crate::poster::StillWatch,
     /// The opening project's saved workspace, laid out from the moment the
     /// open is chosen until the project lands with it (PM-384).
-    pub(crate) opening_workspace: Option<pm_model::Value>,
+    pub(crate) opening_workspace: Option<gs_model::Value>,
     /// This window was in front at the last quit and is opening its
     /// project before the other restored windows (`release_front`).
     front_restore: bool,
@@ -271,7 +271,7 @@ pub struct Controller {
     pub(crate) revealed: std::collections::HashMap<String, std::time::Instant>,
     /// The project whose panels haven't published since it landed.
     pub settling: Option<String>,
-    /// `PM_NATIVE_MAIN_TRACE` milestones of the current open.
+    /// `GS_NATIVE_MAIN_TRACE` milestones of the current open.
     pub(crate) open_timer: crate::diag::OpenTimer,
     /// The open `project_opened` reports once its first publication arrives.
     pub(crate) telemetry_open: Option<crate::telemetry::Opening>,
@@ -287,13 +287,13 @@ pub struct Controller {
     pub saving_note: bool,
     pub output_mode: crate::viewer2::OutputMode,
     /// View › Viewer Media for this editor's viewers.
-    pub media_mode: pm_engine_service::MediaMode,
+    pub media_mode: gs_engine_service::MediaMode,
     /// Preview Resolution (viewer bar) for this editor's viewers.
-    pub quality: pm_engine_service::Quality,
+    pub quality: gs_engine_service::Quality,
     /// Currently focused group layer id (isolated in viewer and timeline like a composition).
     pub focus_group: Option<String>,
     /// What the open project delivers (Settings › Project › Output).
-    pub project_output: pm_protocol::color::ProjectOutput,
+    pub project_output: gs_protocol::color::ProjectOutput,
     pub scopes: crate::colour::Scopes,
     pub perf: crate::perf_panel::State,
     pub mixer: crate::mixer_panel::State,
@@ -317,9 +317,9 @@ pub struct Controller {
     /// Generated panels' Off/On toggles: the system's segmented control per
     /// `panel#index`, kept while the control is shown.
     pub(crate) generated_switches:
-        std::collections::HashMap<String, Entity<pm_shell::native_control::NativeControl>>,
+        std::collections::HashMap<String, Entity<gs_shell::native_control::NativeControl>>,
     /// This window's shell view (its live layout).
-    pub(crate) shell: Option<gpui::WeakEntity<pm_shell::view::Editor>>,
+    pub(crate) shell: Option<gpui::WeakEntity<gs_shell::view::Editor>>,
     /// Cloud media offered and downloading in this window.
     pub cloud: crate::cloud_media::State,
     pub captions: crate::captions_panel::State,
@@ -332,7 +332,7 @@ pub struct Controller {
     pub safe_areas: bool,
     pub guides: bool,
     /// What the viewer shows of the picture (display only).
-    pub channels: pm_engine_service::Channels,
+    pub channels: gs_engine_service::Channels,
     /// The imported-model part a viewer double-click focused, `(layer,
     /// material slot, request number)`; Properties reveals that slot.
     pub part_focus: Option<(String, u64, u64)>,
@@ -357,9 +357,9 @@ pub struct Controller {
     pub(crate) render_wait: u64,
     /// This window's extension resources as they change: every viewer of the
     /// window (the editor's, the popout's) is attached and follows them.
-    pub resource_feed: pm_engine_service::resources::ResourceFeed,
+    pub resource_feed: gs_engine_service::resources::ResourceFeed,
     /// The editor viewer's last configured output (size, display, headroom).
-    pub main_output: Rc<std::cell::Cell<Option<pm_engine_service::Output>>>,
+    pub main_output: Rc<std::cell::Cell<Option<gs_engine_service::Output>>>,
     pub selected: Option<String>,
     pub message: String,
     /// The revision [`RAW_ERROR_NOTE`] was shown at ([`Self::settle_message`]).
@@ -394,7 +394,7 @@ pub struct Controller {
     /// The agent's glow around the viewer's picture.
     pub(crate) agent_glow: crate::agent_glow::Glow,
     pub errors: crate::error_log::Shared,
-    pub rate: pm_time::Rate,
+    pub rate: gs_time::Rate,
     pub dimensions: [f64; 2],
     /// Composition background (`bg`); `None` when transparent.
     pub background: Option<u32>,
@@ -455,7 +455,7 @@ pub struct Controller {
     pub close_after_save: Option<crate::lifecycle::Intent>,
     /// Queued batches and the cancel flag of the running one.
     pub(crate) imports: std::collections::VecDeque<(
-        pm_builtins::media_import::ImportRequest,
+        gs_builtins::media_import::ImportRequest,
         Option<crate::media_import::ExtensionImport>,
     )>,
     pub(crate) importing: Option<Arc<std::sync::atomic::AtomicBool>>,
@@ -468,7 +468,7 @@ pub struct Controller {
     /// First run's Bring My Workspace waits for the project being created.
     pub(crate) workspace_after_open: bool,
     pub(crate) keymap_revision: Option<u64>,
-    pub(crate) keymap_seen: Option<pm_model::Value>,
+    pub(crate) keymap_seen: Option<gs_model::Value>,
     pub(crate) shortcuts_page: serde_json::Value,
     /// Arrow-key nudges less than [`NUDGE_IDLE`] apart are one undo step
     /// (keymap.ts): the history mark taken before the first, and the timer
@@ -538,8 +538,8 @@ fn restore_step(now: RestoreNow) -> RestoreStep {
 /// Why a project opened as a copy, in user language (never the enum name):
 /// said when it opens. The window's subtitle keeps saying it
 /// ([`copy_subtitle`]).
-pub fn copy_notice(decision: &pm_kernel::locks::OpenDecision) -> Option<&'static str> {
-    use pm_kernel::locks::{CopyReason::*, OpenDecision};
+pub fn copy_notice(decision: &gs_kernel::locks::OpenDecision) -> Option<&'static str> {
+    use gs_kernel::locks::{CopyReason::*, OpenDecision};
     let OpenDecision::AsCopy(reason) = decision else {
         return None;
     };
@@ -551,13 +551,13 @@ pub fn copy_notice(decision: &pm_kernel::locks::OpenDecision) -> Option<&'static
             "This is a copy: the file is read-only, so changes are kept in your projects. Use Save As to write a file."
         }
         OlderElectron => {
-            "This is a copy: the original Powermove app is running, so changes are kept in your projects. Use Save As to write a file."
+            "This is a copy: the original goStudio app is running, so changes are kept in your projects. Use Save As to write a file."
         }
         Locked => {
             "This is a copy: the file is open somewhere else, so changes are kept in your projects. Use Save As to write a file."
         }
         UncertainLock => {
-            "This is a copy: Powermove couldn’t confirm the file isn’t open elsewhere, so changes are kept in your projects. Use Save As to write a file."
+            "This is a copy: goStudio couldn’t confirm the file isn’t open elsewhere, so changes are kept in your projects. Use Save As to write a file."
         }
     })
 }
@@ -565,18 +565,18 @@ pub fn copy_notice(decision: &pm_kernel::locks::OpenDecision) -> Option<&'static
 /// The window subtitle of a project: its save state, and for a copy that
 /// stands in for a file (the entry's `copyOf`), which file and why, for as
 /// long as the window shows it.
-pub fn copy_subtitle(session: Option<&pm_model::Value>, state: &'static str) -> String {
+pub fn copy_subtitle(session: Option<&gs_model::Value>, state: &'static str) -> String {
     let copy = session.and_then(|meta| meta.get("copyOf"));
     let Some(file) = copy
         .and_then(|c| c.get("path"))
-        .and_then(pm_model::Value::as_str)
+        .and_then(gs_model::Value::as_str)
         .and_then(|path| std::path::Path::new(path).file_name())
     else {
         return state.to_owned();
     };
     let why = match copy
         .and_then(|c| c.get("reason"))
-        .and_then(pm_model::Value::as_str)
+        .and_then(gs_model::Value::as_str)
     {
         Some("ReadOnly") => "the file is read-only",
         Some("OlderElectron") => "the original app is running",
@@ -610,7 +610,7 @@ fn stranded_copies_alert(file: &str, copies: &[String]) -> crate::alert::Alert<b
     Alert::new(
         message,
         format!(
-            "Powermove opened this file as a copy before and kept your changes there instead of in the file: {which}. The file now opens and saves in place. The copy stays in your projects either way."
+            "goStudio opened this file as a copy before and kept your changes there instead of in the file: {which}. The file now opens and saves in place. The copy stays in your projects either way."
         ),
         vec![
             Button::new("Open the Copy", true).default(),
@@ -656,8 +656,8 @@ fn earlier_copy_alert(file: &str, copies: &[String]) -> crate::alert::Alert<bool
 }
 
 pub struct Bridge(pub Entity<Controller>);
-impl pm_shell::integration::Integration for Bridge {
-    fn observe(&self, cx: &mut gpui::Context<pm_shell::view::Editor>) {
+impl gs_shell::integration::Integration for Bridge {
+    fn observe(&self, cx: &mut gpui::Context<gs_shell::view::Editor>) {
         cx.observe(&self.0, |_, _, cx| cx.notify()).detach();
         let shell = cx.weak_entity();
         self.0.update(cx, |v, _| v.shell = Some(shell));
@@ -668,11 +668,11 @@ impl pm_shell::integration::Integration for Bridge {
     fn checked(&self, cx: &App) -> std::collections::BTreeSet<String> {
         self.0.read(cx).checked_commands(cx)
     }
-    fn palette_effects(&self, cx: &App) -> pm_shell::integration::Names {
+    fn palette_effects(&self, cx: &App) -> gs_shell::integration::Names {
         let c = self.0.read(cx);
         c.frame_facts.palette_effects(&c.kernel.state())
     }
-    fn palette_layers(&self, cx: &App) -> pm_shell::integration::Names {
+    fn palette_layers(&self, cx: &App) -> gs_shell::integration::Names {
         let c = self.0.read(cx);
         c.frame_facts.palette_layers(c.published.as_ref())
     }
@@ -698,7 +698,7 @@ impl pm_shell::integration::Integration for Bridge {
     fn panel(
         &self,
         id: &str,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         w: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
@@ -711,7 +711,7 @@ impl pm_shell::integration::Integration for Bridge {
             }
             if let Some(ghost) = panels::opening(v, id, bounds) {
                 if v.ghosted.insert(id.to_owned()) && v.ghosted.len() == 1 {
-                    // The first ghost frame of this open (PM_NATIVE_MAIN_TRACE).
+                    // The first ghost frame of this open (GS_NATIVE_MAIN_TRACE).
                     v.open_timer
                         .mark("ghost", serde_json::json!({ "panel": id }));
                 }
@@ -814,14 +814,14 @@ impl pm_shell::integration::Integration for Bridge {
             .detach();
         }
     }
-    fn workspaces(&self, cx: &App) -> Option<std::rc::Rc<pm_shell::workspace::Store>> {
+    fn workspaces(&self, cx: &App) -> Option<std::rc::Rc<gs_shell::workspace::Store>> {
         Some(self.0.read(cx).workspace_store())
     }
     fn note(&self, text: &str, cx: &mut App) {
         let text = text.to_owned();
         self.0.update(cx, |v, cx| v.note(text, cx));
     }
-    fn write_workspace(&self, write: pm_shell::workspace::Write, cx: &mut App) {
+    fn write_workspace(&self, write: gs_shell::workspace::Write, cx: &mut App) {
         self.0.read(cx).write_workspace(write);
     }
     fn contributed_panels(&self, cx: &App) -> Vec<(String, String)> {
@@ -836,7 +836,7 @@ impl pm_shell::integration::Integration for Bridge {
         // recovered window's own callbacks and panel runtime are loading.
         for entry in v.kernel.state().registries.get("panels").into_iter().flatten().rev() {
             if !panels.iter().any(|(id, _)| id == &entry.id) {
-                if let Some(title) = entry.definition.get("title").and_then(pm_model::Value::as_str) {
+                if let Some(title) = entry.definition.get("title").and_then(gs_model::Value::as_str) {
                     panels.push((entry.id.clone(), title.to_owned()));
                 }
             }
@@ -965,17 +965,17 @@ impl pm_shell::integration::Integration for Bridge {
     fn panel_menu(
         &self,
         id: &str,
-        entries: Vec<pm_shell::MenuEntry>,
+        entries: Vec<gs_shell::MenuEntry>,
         at: (f32, f32),
         cx: &mut App,
-    ) -> Option<Vec<pm_shell::MenuEntry>> {
+    ) -> Option<Vec<gs_shell::MenuEntry>> {
         self.0
             .update(cx, |v, cx| v.extension_panel_menu(id, entries, at, cx))
     }
     fn header(
         &self,
         id: &str,
-        bounds: pm_shell::layout::Rect,
+        bounds: gs_shell::layout::Rect,
         tabbed: bool,
         w: &mut Window,
         cx: &mut App,
@@ -991,7 +991,7 @@ impl pm_shell::integration::Integration for Bridge {
         &self,
         id: &str,
         cx: &App,
-    ) -> Vec<pm_shell::integration::PanelHeaderButton> {
+    ) -> Vec<gs_shell::integration::PanelHeaderButton> {
         self.0.read(cx).extension_panel_header_actions(id)
     }
     fn has_extension_context_menus(&self, cx: &App) -> bool {
@@ -1003,7 +1003,7 @@ impl pm_shell::integration::Integration for Bridge {
     fn extension_slot(
         &self,
         id: &str,
-        tokens: &pm_design::Tokens,
+        tokens: &gs_design::Tokens,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
@@ -1014,8 +1014,8 @@ impl pm_shell::integration::Integration for Bridge {
         &self,
         cx: &App,
     ) -> (
-        Vec<pm_shell::view::ExtensionStatusBarItem>,
-        Vec<pm_shell::view::ExtensionStatusBarMod>,
+        Vec<gs_shell::view::ExtensionStatusBarItem>,
+        Vec<gs_shell::view::ExtensionStatusBarMod>,
     ) {
         let extensions = &self.0.read(cx).extensions;
         (
@@ -1023,7 +1023,7 @@ impl pm_shell::integration::Integration for Bridge {
             extensions.v4_status_mods.clone(),
         )
     }
-    fn panel_header_mods(&self, cx: &App) -> Vec<pm_shell::view::PanelHeaderMod> {
+    fn panel_header_mods(&self, cx: &App) -> Vec<gs_shell::view::PanelHeaderMod> {
         self.0.read(cx).extensions.v4_header_mods.clone()
     }
     fn project_id(&self, cx: &App) -> Option<String> {
@@ -1169,7 +1169,7 @@ fn save_name(project: &str) -> String {
         .map(|c| if matches!(c, '/' | ':') { '-' } else { c })
         .collect();
     let name = name.trim_start_matches('.');
-    format!("{}.pmv", if name.is_empty() { "Untitled" } else { name })
+    format!("{}.gsv", if name.is_empty() { "Untitled" } else { name })
 }
 /// The note after a save to a place chosen in the save panel: the file and
 /// the folder it is in, as Finder names them.
@@ -1196,15 +1196,15 @@ mod first_save_tests {
     }
     #[test]
     fn a_first_save_proposes_the_projects_own_name() {
-        assert_eq!(super::save_name("Paper"), "Paper.pmv");
-        assert_eq!(super::save_name("Cut 2/3: final"), "Cut 2-3- final.pmv");
-        assert_eq!(super::save_name("  "), "Untitled.pmv");
-        assert_eq!(super::save_name(".hidden"), "hidden.pmv");
+        assert_eq!(super::save_name("Paper"), "Paper.gsv");
+        assert_eq!(super::save_name("Cut 2/3: final"), "Cut 2-3- final.gsv");
+        assert_eq!(super::save_name("  "), "Untitled.gsv");
+        assert_eq!(super::save_name(".hidden"), "hidden.gsv");
     }
     #[test]
     fn a_save_to_a_chosen_place_says_where() {
-        let note = super::saved_where(std::path::Path::new("/Users/someone/Movies/Paper.pmv"));
-        assert_eq!(note, "Saved “Paper.pmv” in Movies. File ▸ Show in Finder shows it.");
+        let note = super::saved_where(std::path::Path::new("/Users/someone/Movies/Paper.gsv"));
+        assert_eq!(note, "Saved “Paper.gsv” in Movies. File ▸ Show in Finder shows it.");
     }
 }
 /// A background project has a question: the editor in front says so once.
@@ -1294,7 +1294,7 @@ mod raw_error_tests {
         }
         for plain in [
             "Saved · 868 layers · 26878 keyframes",
-            "Powermove didn’t quit: the Export sheet is open. Answer or close it, then quit again.",
+            "goStudio didn’t quit: the Export sheet is open. Answer or close it, then quit again.",
             "Viewer: the effect (Deep Glow) is missing",
             "No project",
             "Couldn’t write the caption file.",
@@ -1394,16 +1394,16 @@ impl Controller {
                         }
                         let commands: Vec<_> = unique
                             .iter()
-                            .map(|id| pm_kernel::Command::SetLayerLocked {
+                            .map(|id| gs_kernel::Command::SetLayerLocked {
                                 layer_id: id.clone(),
                                 locked: false,
                             })
                             .collect();
-                        let request = pm_kernel::Request::new(
-                            pm_kernel::Caller::native(),
-                            pm_kernel::Call::Transact {
+                        let request = gs_kernel::Request::new(
+                            gs_kernel::Caller::native(),
+                            gs_kernel::Call::Transact {
                                 label: Some(tx_label.into()),
-                                body: pm_kernel::WriteBody::Commands(commands),
+                                body: gs_kernel::WriteBody::Commands(commands),
                                 expected_revision: Some(publication.revision()),
                             },
                         )
@@ -1432,7 +1432,7 @@ impl Controller {
         let Some(published) = self.published.clone() else {
             return;
         };
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
         let owner = index.locking_layer(layer_id);
         let owner_id = owner
             .map(|l| l.id.clone())
@@ -1462,7 +1462,7 @@ impl Controller {
             self.note(message, cx);
             return;
         };
-        let index = pm_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
+        let index = gs_panel_timeline::TimelineIndex::from_snapshot(&published.snapshot);
         let mut owners = Vec::new();
         for id in index.expanded_ids(published.selection.layers()) {
             if let Some(owner) = index.locking_layer(&id)
@@ -1614,7 +1614,7 @@ impl Controller {
                                 KernelEvent::Durability { project, message } => {
                                     let shown = v.session.as_ref().map(|s| s.project.as_str());
                                     if unprotects(&project, shown) {
-                                        v.notice(pm_kernel::Notice::NotDurable { message }, cx);
+                                        v.notice(gs_kernel::Notice::NotDurable { message }, cx);
                                     }
                                 }
                                 KernelEvent::Fault { message, .. } => {
@@ -1632,7 +1632,7 @@ impl Controller {
                                 // Settings › General › Appearance chosen (here or in
                                 // another window): the whole app takes it.
                                 KernelEvent::StateChanged { change, .. } => {
-                                    if !matches!(change, pm_kernel::state::StateChange::Ui { .. }) {
+                                    if !matches!(change, gs_kernel::state::StateChange::Ui { .. }) {
                                         force_panels = true;
                                         crate::appearance::follow(&v.kernel.state());
                                         crate::updates::follow(&v.kernel.state(), cx);
@@ -1651,7 +1651,7 @@ impl Controller {
         })
         .detach();
         let layer = host.borrow().viewer_layer();
-        pm_engine_service::layers::configure_layer(
+        gs_engine_service::layers::configure_layer(
             objc2::MainThreadMarker::new().unwrap(),
             &layer,
             &engine.metal_device(),
@@ -1664,7 +1664,7 @@ impl Controller {
         // first state (still loading), not an empty settled one.
         let extensions = crate::extensions::Extensions::default();
         let resource_feed =
-            pm_engine_service::resources::ResourceFeed::new(extensions.resources.clone());
+            gs_engine_service::resources::ResourceFeed::new(extensions.resources.clone());
         Self {
             builtins,
             extensions,
@@ -1717,7 +1717,7 @@ impl Controller {
             media_mode: Default::default(),
             quality: Default::default(),
             focus_group: None,
-            project_output: pm_protocol::color::ProjectOutput::Sdr,
+            project_output: gs_protocol::color::ProjectOutput::Sdr,
             scopes: Default::default(),
             perf: Default::default(),
             mixer: Default::default(),
@@ -1776,7 +1776,7 @@ impl Controller {
             playback_wake: None,
             agent_glow: Default::default(),
             errors: crate::error_log::shared(cx),
-            rate: pm_time::Rate::FPS_30,
+            rate: gs_time::Rate::FPS_30,
             dimensions: [1920., 1080.],
             background: None,
             keyframes: 0,
@@ -1872,7 +1872,7 @@ impl Controller {
             crate::entry::Pending::Session(session) => {
                 // Gone before this window took it: nothing to show.
                 if self.kernel.published(&session.project).is_some() {
-                    self.adopt(session, pm_kernel::locks::OpenDecision::Writable, false, cx);
+                    self.adopt(session, gs_kernel::locks::OpenDecision::Writable, false, cx);
                     self.mcp.activate_window(self.window_key);
                 }
             }
@@ -1942,7 +1942,7 @@ impl Controller {
     /// open ended without one: the other restored windows open theirs.
     pub(crate) fn release_front(&mut self) {
         if std::mem::take(&mut self.front_restore) {
-            pm_shell::set_front_restoring(None);
+            gs_shell::set_front_restoring(None);
         }
     }
     /// An open that ended without a project: the ghost goes, Home is back.
@@ -1981,7 +1981,7 @@ impl Controller {
             }
             // Tabs mode: the project shown stays as it is and the other
             // opens as a new tab of this window.
-            crate::lifecycle::OpenPlan::AfterClose if pm_shell::tabs_mode() => {
+            crate::lifecycle::OpenPlan::AfterClose if gs_shell::tabs_mode() => {
                 let leader = self.shell_window_id(cx);
                 crate::entry::open_in_new_tab(next, leader, cx);
                 return;
@@ -2023,14 +2023,14 @@ impl Controller {
                 .state()
                 .settings
                 .get("restoreWindows")
-                .and_then(pm_model::Value::as_bool)
+                .and_then(gs_model::Value::as_bool)
                 != Some(false);
         // Its picture stands in from the window's first frame, while the
         // library is read (PM-384).
         let front = self.host.borrow().restored_front;
         // A tab behind the front one shows its own layout and the quiet
         // loading state until its own open, never a picture (PM-384).
-        let picture = front || pm_shell::front_restoring().is_none();
+        let picture = front || gs_shell::front_restoring().is_none();
         if keep {
             self.stage_open_with(&project, picture);
             // The project's name, as the window showed it last: the tab,
@@ -2047,11 +2047,11 @@ impl Controller {
         let profile = self.profile.clone();
         let found = cx.background_executor().spawn(async move {
             let unsaved =
-                !pm_kernel::journal::sessions(&profile.join("journals").join(&project)).is_empty();
+                !gs_kernel::journal::sessions(&profile.join("journals").join(&project)).is_empty();
             if !(unsaved || keep) {
                 return None;
             }
-            let row = pm_kernel::library::LibraryStore::open(&profile)
+            let row = gs_kernel::library::LibraryStore::open(&profile)
                 .projects()
                 .ok()?
                 .into_iter()
@@ -2071,7 +2071,7 @@ impl Controller {
                     && v.session.is_none()
                     && !v.opening
                 {
-                    v.stage_open_with(id, front || pm_shell::front_restoring().is_none());
+                    v.stage_open_with(id, front || gs_shell::front_restoring().is_none());
                     v.begin_ghost(name, None, cx);
                 } else if found.is_none() && v.opening_name.is_some() && !v.opening {
                     // Named from the session, but the library has no such
@@ -2101,11 +2101,11 @@ impl Controller {
                     // Selected by the person: shown once the restored tabs
                     // have joined their groups (until then every window is).
                     let shown = |v: &Self| {
-                        !pm_shell::restore_arranging()
-                            && pm_shell::window_shown(&v.host.borrow().window)
+                        !gs_shell::restore_arranging()
+                            && gs_shell::window_shown(&v.host.borrow().window)
                     };
                     for _ in 0..FRONT_WAIT_LOOKS {
-                        if pm_shell::front_restoring().is_none()
+                        if gs_shell::front_restoring().is_none()
                             || matches!(this.update(cx, |v, _| shown(v)), Ok(true))
                         {
                             break;
@@ -2124,7 +2124,7 @@ impl Controller {
                                 shown: shown(v),
                                 quitting: crate::lifecycle::quitting(cx),
                                 busy: v.mcp.operation_in_progress(),
-                                quiet: pm_engine_service::jobs::app_quiet_for(RESTORE_QUIET),
+                                quiet: gs_engine_service::jobs::app_quiet_for(RESTORE_QUIET),
                                 waited: deferred.elapsed(),
                                 spaced: restore_spaced(false),
                             });
@@ -2258,7 +2258,7 @@ impl Controller {
             };
             self.view.written();
             self.view_write = None;
-            if let Ok(chrome) = pm_panel_viewerchrome::Chrome::read(&next.ui_state) {
+            if let Ok(chrome) = gs_panel_viewerchrome::Chrome::read(&next.ui_state) {
                 self.view.adopt(&chrome.navigation);
             }
             p = Arc::new(next);
@@ -2338,7 +2338,7 @@ impl Controller {
         self.saving_note = saving;
         self.selected = p.selection.primary().map(str::to_owned);
         let mut viewer_changed = false;
-        if let Ok(chrome) = pm_panel_viewerchrome::Chrome::read(&p.ui_state) {
+        if let Ok(chrome) = gs_panel_viewerchrome::Chrome::read(&p.ui_state) {
             self.view.adopt(&chrome.navigation);
             // Preview Resolution in the viewer bar: the engine renders at it.
             let quality = crate::viewer2::engine_quality(chrome.quality);
@@ -2348,8 +2348,8 @@ impl Controller {
             }
         }
         let focus_group = if document_changed || previous.as_ref().is_some_and(|old| {
-            pm_panel_timeline::focused_group_from_ui(&old.ui_state)
-                != pm_panel_timeline::focused_group_from_ui(&p.ui_state)
+            gs_panel_timeline::focused_group_from_ui(&old.ui_state)
+                != gs_panel_timeline::focused_group_from_ui(&p.ui_state)
         }) {
             crate::gizmo::focused_group(&p)
         } else {
@@ -2374,7 +2374,7 @@ impl Controller {
             .and_then(crate::node_string)
             .unwrap_or("Untitled");
         // Named as its Home card names it: a project still "Untitled" saved
-        // as "RC Edit.pmv" reads "RC Edit" in its tab, the window title and
+        // as "RC Edit.gsv" reads "RC Edit" in its tab, the window title and
         // the menus from the moment the save lands.
         let title = crate::library_surface::model::shown_name(title, self.path.as_deref());
         self.host.borrow().set_document_metadata(
@@ -2384,7 +2384,7 @@ impl Controller {
                 if self.unprotected && !saving {
                     "Not protected: save now"
                 } else {
-                    pm_shell::document_subtitle(p.dirty, saving)
+                    gs_shell::document_subtitle(p.dirty, saving)
                 },
             ),
             p.dirty,
@@ -2536,7 +2536,7 @@ impl Controller {
                 .is_some_and(|g| g.read(cx).text_open().is_some())
     }
     pub fn call(&mut self, call: Call, cx: &mut Context<Self>) {
-        let input = pm_engine_service::trace::enabled().then(Self::event_time);
+        let input = gs_engine_service::trace::enabled().then(Self::event_time);
         self.call_at(call, input, cx);
     }
     /// `input`: the edit's input time for the viewer trace, if traced.
@@ -2680,7 +2680,7 @@ impl Controller {
                 return false;
             };
             let text = copied.layers.iter()
-                .filter_map(|layer| layer.get("name").and_then(pm_model::Value::as_str))
+                .filter_map(|layer| layer.get("name").and_then(gs_model::Value::as_str))
                 .collect::<Vec<_>>()
                 .join("\n");
             (Clipboard::Layers(Arc::new(copied)), text, Some(ids))
@@ -2688,7 +2688,7 @@ impl Controller {
             if cut && self.disabled.contains("cutLayers") {
                 return false;
             }
-            (Clipboard::Keys(keys), "Powermove keyframes".to_owned(), None)
+            (Clipboard::Keys(keys), "goStudio keyframes".to_owned(), None)
         };
         layer_commands::set_clipboard(clipboard);
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
@@ -2697,7 +2697,7 @@ impl Controller {
                 let time = self.time();
                 self.run_layer_plan(layer_commands::Plan {
                     label: "Cut".into(),
-                    commands: vec![pm_kernel::LayerCommand::DeleteAt { layer_ids, time }.into()],
+                    commands: vec![gs_kernel::LayerCommand::DeleteAt { layer_ids, time }.into()],
                     select: Some(Vec::new()),
                     count_keys: None,
                 }, cx);
@@ -2776,7 +2776,7 @@ impl Controller {
             return;
         };
         let still = self.pro_media.preferences().still();
-        match pm_builtins::media_import::place_items(published, assets, comps, self.time(), None, still) {
+        match gs_builtins::media_import::place_items(published, assets, comps, self.time(), None, still) {
             Ok((layers, commands)) if !commands.is_empty() => self.run_layer_plan(
                 crate::layer_commands::Plan {
                     label: "Add to Timeline".into(),
@@ -2797,7 +2797,7 @@ impl Controller {
     /// with layer references. It applies approval in one Undo step.
     pub(crate) fn confirm_delete_media(
         &mut self,
-        owner: pm_panel_media::Stamp,
+        owner: gs_panel_media::Stamp,
         token: u64,
         assets: &[String],
         references: usize,
@@ -2846,7 +2846,7 @@ impl Controller {
             return;
         };
         let (comp_id, layers, commands) =
-            match pm_builtins::media_import::comp_from_asset(published, asset) {
+            match gs_builtins::media_import::comp_from_asset(published, asset) {
                 Ok(plan) => plan,
                 Err(why) => {
                     self.message = why;
@@ -2912,7 +2912,7 @@ impl Controller {
         &mut self,
         plan: crate::layer_commands::Plan,
         revision: Option<u64>,
-        svg: Option<pm_builtins::svg_import::ImportedSvg>,
+        svg: Option<gs_builtins::svg_import::ImportedSvg>,
         cx: &mut Context<Self>,
     ) {
         let Some(call) = crate::layer_commands::transaction(&plan, revision) else {
@@ -2982,14 +2982,14 @@ impl Controller {
             return if t > 0. {
                 t
             } else {
-                pm_engine_service::trace::now()
+                gs_engine_service::trace::now()
             };
         }
         objc2::MainThreadMarker::new()
             .and_then(|main| objc2_app_kit::NSApplication::sharedApplication(main).currentEvent())
             .map(|e| e.timestamp())
             .filter(|t| t.is_finite() && *t > 0.)
-            .unwrap_or_else(pm_engine_service::trace::now)
+            .unwrap_or_else(gs_engine_service::trace::now)
     }
     pub fn seek(&mut self, seconds: f64) {
         self.seek_at(seconds, Self::event_time());
@@ -3033,14 +3033,14 @@ impl Controller {
     /// Resolves once the kernel has taken the write.
     pub(crate) fn write_ui(
         &self,
-    ) -> Option<pm_kernel::Pending<Result<pm_kernel::state::StateAck, pm_kernel::KernelFailure>>>
+    ) -> Option<gs_kernel::Pending<Result<gs_kernel::state::StateAck, gs_kernel::KernelFailure>>>
     {
         self.write_ui_at(self.time())
     }
     fn write_ui_at(
         &self,
         time: f64,
-    ) -> Option<pm_kernel::Pending<Result<pm_kernel::state::StateAck, pm_kernel::KernelFailure>>>
+    ) -> Option<gs_kernel::Pending<Result<gs_kernel::state::StateAck, gs_kernel::KernelFailure>>>
     {
         let (Some(s), Some(p)) = (&self.session, &self.published) else {
             return None;
@@ -3048,15 +3048,15 @@ impl Controller {
         let mut ui = p.ui_state.clone();
         // A project saved without viewer or transport state still records them.
         for value in [&mut ui.transport, &mut ui.viewer] {
-            if !matches!(value, pm_model::Value::Object(_)) {
-                *value = pm_model::Value::Object(Default::default());
+            if !matches!(value, gs_model::Value::Object(_)) {
+                *value = gs_model::Value::Object(Default::default());
             }
         }
-        if let pm_model::Value::Object(m) = &mut ui.transport {
-            m.insert("time", pm_model::Value::from(time));
+        if let gs_model::Value::Object(m) = &mut ui.transport {
+            m.insert("time", gs_model::Value::from(time));
             m.insert(
                 "playing",
-                pm_model::Value::from(
+                gs_model::Value::from(
                     self.viewer
                         .as_ref()
                         .and_then(|v| v.status().clock)
@@ -3064,12 +3064,12 @@ impl Controller {
                 ),
             );
         }
-        if let pm_model::Value::Object(m) = &mut ui.viewer {
-            m.insert("zoom", pm_model::Value::from(self.view.zoom.unwrap_or(1.)));
-            m.insert("fit", pm_model::Value::from(self.view.zoom.is_none()));
+        if let gs_model::Value::Object(m) = &mut ui.viewer {
+            m.insert("zoom", gs_model::Value::from(self.view.zoom.unwrap_or(1.)));
+            m.insert("fit", gs_model::Value::from(self.view.zoom.is_none()));
             m.insert(
                 "pan",
-                pm_model::Value::Array(vec![self.view.pan[0].into(), self.view.pan[1].into()]),
+                gs_model::Value::Array(vec![self.view.pan[0].into(), self.view.pan[1].into()]),
             );
         }
         Some(self.kernel.state_transaction(StateTransaction {
@@ -3127,7 +3127,7 @@ impl Controller {
         let open_id = match &source {
             SessionSource::Library { project, .. } => project.clone(),
             SessionSource::File(p) => stable_id(p),
-            SessionSource::New(_) => pm_kernel::new_id("app"),
+            SessionSource::New(_) => gs_kernel::new_id("app"),
         };
         let name = name.unwrap_or_else(|| match &source {
             SessionSource::File(path) => path
@@ -3212,7 +3212,7 @@ impl Controller {
         self.ghost_picture = poster
             .as_deref()
             .and_then(crate::poster::decode)
-            .and_then(|(w, h, rgba)| pm_shell::symbol::picture(w, h, rgba));
+            .and_then(|(w, h, rgba)| gs_shell::symbol::picture(w, h, rgba));
         crate::diag::line(serde_json::json!({"poster": "staged", "project": project,
             "picture": picture, "file": poster.as_ref().map(|p| p.display().to_string()),
             "decoded": self.ghost_picture.is_some()}));
@@ -3222,7 +3222,7 @@ impl Controller {
         // the layout another window saved last (a few kilobytes: read here
         // so the first frame already has them).
         self.opening_workspace =
-            pm_kernel::library::LibraryStore::open(&self.profile).saved_workspace(project);
+            gs_kernel::library::LibraryStore::open(&self.profile).saved_workspace(project);
     }
     /// A project the Library's worker already opened.
     pub fn adopt_reply(
@@ -3427,8 +3427,8 @@ impl Controller {
                         discarded_recovery = matches!(
                             call,
                             ShellCall::DecideRecovery {
-                                decision: pm_kernel::session::RecoveryDecision::Discard
-                                    | pm_kernel::session::RecoveryDecision::OpenSavedVersion,
+                                decision: gs_kernel::session::RecoveryDecision::Discard
+                                    | gs_kernel::session::RecoveryDecision::OpenSavedVersion,
                                 ..
                             }
                         );
@@ -3550,7 +3550,7 @@ impl Controller {
                             v.reset_extensions();
                             v.mcp.set_project_extensions(
                                 *document,
-                                pm_mcp::app_host::ProjectExtensions {
+                                gs_mcp::app_host::ProjectExtensions {
                                     root: scope.root.as_ref().map(|root| root.path().to_owned()),
                                     excluded: scope.excluded.clone(),
                                     report: serde_json::Value::Null,
@@ -3559,7 +3559,7 @@ impl Controller {
                         }
                         v.project_extension_scope = extension_scope;
                         // Media resolves on a worker after the project shows.
-                        let in_place = decision == pm_kernel::locks::OpenDecision::Writable;
+                        let in_place = decision == gs_kernel::locks::OpenDecision::Writable;
                         v.adopt(session, decision, info.history_rejected, cx);
                         if let (Some(received), Some(path)) = (&received, &path) {
                             received.keep(std::slice::from_ref(path));
@@ -3574,7 +3574,7 @@ impl Controller {
                         }
                         // No lock reaches another computer through a sync
                         // client: say what does guard the file.
-                        if in_place && v.path.as_deref().is_some_and(pm_kernel::locks::is_synced) {
+                        if in_place && v.path.as_deref().is_some_and(gs_kernel::locks::is_synced) {
                             v.message = SYNCED_FOLDER.into();
                         }
                     }
@@ -3585,9 +3585,9 @@ impl Controller {
                         v.telemetry_open = None;
                         v.message = String::new();
                         if std::mem::take(&mut v.restoring) {
-                            if pm_shell::live_window_ids().len() > 1 {
+                            if gs_shell::live_window_ids().len() > 1 {
                                 let window = v.host.borrow().window.clone();
-                                cx.defer(move |_| pm_shell::request_close(&window));
+                                cx.defer(move |_| gs_shell::request_close(&window));
                             }
                         } else {
                             v.focus_project(&project, cx);
@@ -3635,8 +3635,8 @@ impl Controller {
             let Some(Ok(ShellReply::Copies(rows))) = asked.await else {
                 return;
             };
-            let field = |row: &pm_model::Value, key: &str| {
-                row.get(key).and_then(pm_model::Value::as_str).map(str::to_owned)
+            let field = |row: &gs_model::Value, key: &str| {
+                row.get(key).and_then(gs_model::Value::as_str).map(str::to_owned)
             };
             let names: Vec<String> = rows.iter().filter_map(|r| field(r, "name")).collect();
             let Some(newest) = rows.first().and_then(|r| field(r, "id")) else {
@@ -3704,7 +3704,7 @@ impl Controller {
         paths: Vec<PathBuf>,
         restored: bool,
         other: bool,
-    ) -> pm_kernel::Pending<Result<ShellReply, KernelFailure>> {
+    ) -> gs_kernel::Pending<Result<ShellReply, KernelFailure>> {
         self.kernel.shell(ShellCall::KeptSeen {
             session,
             paths,
@@ -3730,7 +3730,7 @@ impl Controller {
             let rows: Vec<(String, Option<PathBuf>)> = rows
                 .iter()
                 .filter_map(|row| {
-                    let text = |key: &str| row.get(key).and_then(pm_model::Value::as_str);
+                    let text = |key: &str| row.get(key).and_then(gs_model::Value::as_str);
                     Some((text("why")?.to_owned(), text("path").map(PathBuf::from)))
                 })
                 .collect();
@@ -3789,7 +3789,7 @@ impl Controller {
         })
         .detach();
     }
-    /// `PM_NATIVE_MAIN_TRACE`: when the viewer first presents the opened project.
+    /// `GS_NATIVE_MAIN_TRACE`: when the viewer first presents the opened project.
     fn report_first_frame(&mut self, cx: &mut Context<Self>) {
         if !self.open_timer.active() {
             return;
@@ -3845,7 +3845,7 @@ impl Controller {
     /// more edits or saves for it. Reopen closes it (nothing is written) and
     /// opens it again, where the recovery prompt brings back every change
     /// made before the error.
-    fn offer_reopen(&mut self, p: &pm_kernel::Published, cx: &mut Context<Self>) {
+    fn offer_reopen(&mut self, p: &gs_kernel::Published, cx: &mut Context<Self>) {
         use crate::surfaces::documents::{Action, stopped};
         let name = p
             .snapshot
@@ -3938,30 +3938,30 @@ impl Controller {
                 Some(Ok(ShellReply::Leftovers(rows))) => rows,
                 _ => Vec::new(),
             };
-            let text = |row: &pm_model::Value, key: &str| {
+            let text = |row: &gs_model::Value, key: &str| {
                 row.get(key)
-                    .and_then(pm_model::Value::as_str)
+                    .and_then(gs_model::Value::as_str)
                     .map(str::to_owned)
             };
             // Only a file read and found to be a whole version is offered
             // as one, and never one of a save that is going on right now.
             // Of those: the newest save's, and of one save the version it
             // was writing before the one it replaced.
-            let at = |row: &pm_model::Value| {
+            let at = |row: &gs_model::Value| {
                 row.get("at")
-                    .and_then(pm_model::Value::as_f64)
+                    .and_then(gs_model::Value::as_f64)
                     .unwrap_or(0.0)
             };
             let offered = rows
                 .iter()
                 .filter(|r| {
-                    r.get("proven") == Some(&pm_model::Value::Bool(true))
+                    r.get("proven") == Some(&gs_model::Value::Bool(true))
                         && text(r, "why").as_deref() != Some("active")
                 })
                 .max_by(|a, b| {
                     at(a).total_cmp(&at(b)).then_with(|| {
                         let saving =
-                            |r: &pm_model::Value| text(r, "role").as_deref() == Some("saving");
+                            |r: &gs_model::Value| text(r, "role").as_deref() == Some("saving");
                         saving(a).cmp(&saving(b))
                     })
                 });
@@ -4005,13 +4005,13 @@ impl Controller {
                 text(row, "computer").filter(|_| text(row, "why").as_deref() == Some("elsewhere"));
             let at = row
                 .get("at")
-                .and_then(pm_model::Value::as_f64)
+                .and_then(gs_model::Value::as_f64)
                 .map_or_else(String::new, |ms| {
-                    pm_kernel::project_io::local_time((ms / 1000.0) as u64)
+                    gs_kernel::project_io::local_time((ms / 1000.0) as u64)
                 });
             let bytes = row
                 .get("size")
-                .and_then(pm_model::Value::as_f64)
+                .and_then(gs_model::Value::as_f64)
                 .unwrap_or(0.0) as u64;
             let Ok(answer) = this.update(cx, |v, cx| {
                 let alert = crate::surfaces::documents::version_offer(
@@ -4065,9 +4065,9 @@ impl Controller {
             .borrow_mut()
             .push("Project", &format!("“{name}” was not reopened: {error}"));
         self.message = String::new();
-        if pm_shell::live_window_ids().len() > 1 {
+        if gs_shell::live_window_ids().len() > 1 {
             let window = self.host.borrow().window.clone();
-            cx.defer(move |_| pm_shell::request_close(&window));
+            cx.defer(move |_| gs_shell::request_close(&window));
         }
         cx.notify();
     }
@@ -4139,7 +4139,7 @@ impl Controller {
     fn adopt(
         &mut self,
         session: SessionHandle,
-        decision: pm_kernel::locks::OpenDecision,
+        decision: gs_kernel::locks::OpenDecision,
         history_rejected: bool,
         cx: &mut Context<Self>,
     ) {
@@ -4219,13 +4219,13 @@ impl Controller {
             && !host.restored_front
             && self.session.is_none()
             && !self.opening
-            && !(!pm_shell::restore_arranging() && pm_shell::window_shown(&host.window))
+            && !(!gs_shell::restore_arranging() && gs_shell::window_shown(&host.window))
     }
     /// Tells the viewer whether its window can be seen: a tab behind
     /// another (or a minimized window) draws nothing until it is shown.
     pub(crate) fn follow_shown(&mut self, cx: &mut Context<Self>) {
         self.present_busy_prompt(cx);
-        let shown = pm_shell::window_shown(&self.host.borrow().window);
+        let shown = gs_shell::window_shown(&self.host.borrow().window);
         // Its extensions' panels count as not showing while it cannot be
         // seen: they get no animation frames.
         if let Some(host) = &self.extensions.host {
@@ -4274,7 +4274,7 @@ impl Controller {
         let Some(root) = p.snapshot.document.root() else {
             return retire(old);
         };
-        let composition = pm_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
+        let composition = gs_kernel::model::comp_node(root, Some(&comp)).unwrap_or(root);
         let number = |key: &str, default| {
             composition
                 .get(key)
@@ -4283,7 +4283,7 @@ impl Controller {
         };
         self.dimensions = composition_size(number("w", 1920.), number("h", 1080.));
         self.rate = composition_rate(composition);
-        pm_telemetry::note_playback_target(self.rate.to_f64() as f32);
+        gs_telemetry::note_playback_target(self.rate.to_f64() as f32);
         let media = self.media.clone();
         self.background = composition
             .get("bg")
@@ -4293,7 +4293,7 @@ impl Controller {
             snapshot: p.snapshot.clone(),
             composition: comp,
             media,
-            output: pm_engine_service::Output {
+            output: gs_engine_service::Output {
                 width: 640,
                 height: 360,
                 display: 0,
@@ -4367,7 +4367,7 @@ impl Controller {
             // opens in a window of its own (one project per window), never
             // in place of the one the person is working on.
             self.mcp.bind_window(self.window_key, self.session.clone());
-            if pm_shell::tabs_mode() {
+            if gs_shell::tabs_mode() {
                 let leader = self.shell_window_id(cx);
                 crate::entry::open_in_new_tab(crate::entry::Pending::Session(session), leader, cx);
             } else {
@@ -4375,7 +4375,7 @@ impl Controller {
             }
             return;
         }
-        self.adopt(session, pm_kernel::locks::OpenDecision::Writable, false, cx);
+        self.adopt(session, gs_kernel::locks::OpenDecision::Writable, false, cx);
         cx.notify();
     }
     pub fn load_recent(&mut self, cx: &mut Context<Self>) {
@@ -4588,7 +4588,7 @@ impl Controller {
         cx.spawn(async move |this, cx| {
             let arrived = match asked.await {
                 Some(Ok(ShellReply::Kept(rows))) => rows.iter().any(|row| {
-                    let text = |key: &str| row.get(key).and_then(pm_model::Value::as_str);
+                    let text = |key: &str| row.get(key).and_then(gs_model::Value::as_str);
                     text("why") == Some("arrived")
                         && text("path").map(PathBuf::from) == Some(kept.clone())
                 }),
@@ -4653,7 +4653,7 @@ impl Controller {
             .push("Save", &format!("“{name}” couldn’t be saved: {detail}"));
         let path = self.path.clone().filter(|p| p.exists());
         // The save's own file, kept next to a version that took the name.
-        let (alert, path) = match pm_kernel::project_io::kept_beside(detail) {
+        let (alert, path) = match gs_kernel::project_io::kept_beside(detail) {
             Some(kept) => {
                 let file = self.path.as_deref().map(file_name).unwrap_or_default();
                 self.message = format!("“{name}” was saved next to its file.");
@@ -4661,7 +4661,7 @@ impl Controller {
             }
             None => (save_failed(&name, failure, path.is_some()), path),
         };
-        let kept = pm_kernel::project_io::kept_beside(detail);
+        let kept = gs_kernel::project_io::kept_beside(detail);
         let answer = alert.background_sheet(&self.host.borrow().window, cx);
         let session = self.session.clone();
         cx.spawn(async move |this, cx| {
@@ -4709,8 +4709,8 @@ impl Controller {
     /// words. A change that could not be written to the recovery data is the
     /// one moment unsaved work isn't protected: a sheet, an Error Log row,
     /// and the subtitle until a save succeeds.
-    fn notice(&mut self, notice: pm_kernel::Notice, cx: &mut Context<Self>) {
-        use pm_kernel::Notice::*;
+    fn notice(&mut self, notice: gs_kernel::Notice, cx: &mut Context<Self>) {
+        use gs_kernel::Notice::*;
         match notice {
             NotDurable { message } => {
                 use crate::surfaces::documents::{Action, WriteFailure, not_protected};
@@ -4722,7 +4722,7 @@ impl Controller {
                     ),
                 );
                 self.message =
-                    format!("Powermove couldn’t protect your latest change to “{name}”. Save now.");
+                    format!("goStudio couldn’t protect your latest change to “{name}”. Save now.");
                 if std::mem::replace(&mut self.unprotected, true) {
                     // Already said, and still showing in the subtitle.
                     return;
@@ -4869,11 +4869,11 @@ impl Controller {
     ) -> bool {
         crate::telemetry::note_editor(
             if self.pages.shown.as_deref() == Some("store") {
-                pm_telemetry::Surface::Store
+                gs_telemetry::Surface::Store
             } else if self.home_shown() {
-                pm_telemetry::Surface::Home
+                gs_telemetry::Surface::Home
             } else {
-                pm_telemetry::Surface::Editor
+                gs_telemetry::Surface::Editor
             },
             &self.kernel,
             self.session.as_ref().map(|s| s.project.as_str()),
@@ -5097,7 +5097,7 @@ impl Controller {
         if cmd.name == "toolShape" {
             // The segment menu names a variant; Q again on the Shape tool
             // cycles them; a toolbar click keeps the current one.
-            let variants = pm_shell::SHAPES.map(|(v, _, _)| v);
+            let variants = gs_shell::SHAPES.map(|(v, _, _)| v);
             let at = variants
                 .iter()
                 .position(|v| *v == self.shape_variant)
@@ -5208,7 +5208,7 @@ impl Controller {
                     if self.published.as_ref().is_some_and(|published| {
                         let [id] = published.selection.layers() else { return false };
                         published.snapshot.root().is_some_and(|root| {
-                            pm_kernel::model::list_layers(root, None).iter().any(|layer|
+                            gs_kernel::model::list_layers(root, None).iter().any(|layer|
                                 layer.id == *id && layer.kind == "shape" && !layer.effectively_locked)
                         })
                     }) {
@@ -5274,7 +5274,7 @@ impl Controller {
                 };
                 let key = cmd.args.first().and_then(|a| a.as_str()).unwrap_or("");
                 let value = cmd.args.get(1).cloned().unwrap_or_default();
-                match pm_panel_studio3d::properties::command(
+                match gs_panel_studio3d::properties::command(
                     &p,
                     self.time(),
                     &format!("light.adjust.{key}"),
@@ -5538,7 +5538,7 @@ impl Controller {
             "closeTab" => match close_tab_target(
                 self.pages.shown.is_some(),
                 self.session.is_some(),
-                pm_shell::tabs_mode(),
+                gs_shell::tabs_mode(),
                 crate::entry::editors(cx).len(),
             ) {
                 CloseTab::Page => {
@@ -5692,7 +5692,7 @@ impl Controller {
                 let sheet = crate::dialogs::appkit::precompose_sheet(
                     &self.host.borrow().window,
                     &draft,
-                    &pm_shell::tokens(),
+                    &gs_shell::tokens(),
                     objc2::MainThreadMarker::new().expect("menu commands run on the main thread"),
                 );
                 cx.spawn(async move |this, cx| {
@@ -5719,13 +5719,13 @@ impl Controller {
                 let Some(published) = self.published.as_ref() else {
                     return false;
                 };
-                let Some(chart) = pm_kernel::navigation::Flowchart::read(&published.snapshot)
+                let Some(chart) = gs_kernel::navigation::Flowchart::read(&published.snapshot)
                 else {
                     return false;
                 };
-                use pm_shell::FlowchartRow;
+                use gs_shell::FlowchartRow;
                 let mut rows = vec![FlowchartRow::Heading("Used In".into())];
-                let mut group = |items: Vec<pm_kernel::navigation::Composition>, empty: &str| {
+                let mut group = |items: Vec<gs_kernel::navigation::Composition>, empty: &str| {
                     if items.is_empty() {
                         rows.push(FlowchartRow::Empty(empty.into()));
                     }
@@ -5814,7 +5814,7 @@ impl Controller {
                     return false;
                 };
                 let row =
-                    pm_panel_timeline::v4::row_id(&pm_panel_timeline::RowId::Layer(id.clone()));
+                    gs_panel_timeline::v4::row_id(&gs_panel_timeline::RowId::Layer(id.clone()));
                 let Ok(ticket) =
                     runtime.timeline_action(serde_json::json!({"type":"rename","id":row}))
                 else {
@@ -5969,7 +5969,7 @@ impl Controller {
                     });
                 }
             }
-            // Settings › Account (the billing return link, Aero's Subscribe).
+            // Settings › Account (the billing return link, goStudio Agent's Subscribe).
             "accountSettings" => {
                 self.builtins.settings_page = Some("account".into());
                 self.show_builtin("settings", window, cx);
@@ -5992,7 +5992,7 @@ impl Controller {
             "zoomOut" => self.step_zoom(0.8, None, window, cx),
             "shuttleBackward" | "shuttleStop" | "shuttleForward" | "shuttleRelease" => {
                 use crate::shuttle::Press;
-                use pm_engine_service::transport::ShuttleKey;
+                use gs_engine_service::transport::ShuttleKey;
                 let Some(key) = crate::shuttle::key(&cmd.name, &cmd.args) else {
                     return false;
                 };
@@ -6144,7 +6144,7 @@ impl Controller {
                         if self.running() {
                             TransportCommand::Pause
                         } else {
-                            pm_telemetry::note_playback_target(self.rate.to_f64() as f32);
+                            gs_telemetry::note_playback_target(self.rate.to_f64() as f32);
                             TransportCommand::Play {
                                 rate: PlaybackRate::NORMAL,
                             }
@@ -6188,7 +6188,7 @@ impl Controller {
 }
 /// Where an open project comes from, to open it again.
 pub(crate) fn reopen_source(
-    p: &pm_kernel::Published,
+    p: &gs_kernel::Published,
     profile: &std::path::Path,
 ) -> Option<SessionSource> {
     Some(match &p.session.as_ref()?.destination {
@@ -6202,17 +6202,17 @@ pub(crate) fn reopen_source(
 /// Why the open failed, in the words the open alert has for it.
 fn open_failure(error: &KernelFailure) -> crate::surfaces::documents::OpenFailure {
     use crate::surfaces::documents::OpenFailure;
-    use pm_services::ServiceErrorCode::*;
+    use gs_services::ServiceErrorCode::*;
     OpenFailure::Service(match error {
         KernelFailure::NoProject(_) => NotFound,
         // Unsaved work can't be protected without its journal: say so.
         KernelFailure::Journal(_) => return OpenFailure::Journal,
         // An open never faults a project; a stopped one only refuses edits.
         KernelFailure::Faulted(_) => Unavailable,
-        KernelFailure::Storage(text) if text.contains(pm_kernel::error::STILL_COPYING) => {
+        KernelFailure::Storage(text) if text.contains(gs_kernel::error::STILL_COPYING) => {
             return OpenFailure::StillCopying;
         }
-        KernelFailure::Storage(text) if text.contains(pm_kernel::error::CHOICE_REPLACED) => {
+        KernelFailure::Storage(text) if text.contains(gs_kernel::error::CHOICE_REPLACED) => {
             return OpenFailure::ChoiceReplaced;
         }
         KernelFailure::AlreadyOpen(_) | KernelFailure::Storage(_) => {
@@ -6241,10 +6241,10 @@ pub const SAVING: &str = "Saving…";
 /// now (Project Settings, the Properties field and agents change it under a
 /// bound viewer), at least a millisecond.
 /// The frame rate of the composition shown, as it is now.
-pub fn published_rate(p: &Published) -> pm_time::Rate {
-    p.snapshot.root().map_or(pm_time::Rate::FPS_30, |root| {
+pub fn published_rate(p: &Published) -> gs_time::Rate {
+    p.snapshot.root().map_or(gs_time::Rate::FPS_30, |root| {
         composition_rate(
-            pm_kernel::model::comp_node(root, Some(&p.snapshot.render_comp())).unwrap_or(root),
+            gs_kernel::model::comp_node(root, Some(&p.snapshot.render_comp())).unwrap_or(root),
         )
     })
 }
@@ -6252,7 +6252,7 @@ pub fn composition_duration(p: &Published) -> f64 {
     p.snapshot
         .root()
         .and_then(|root| {
-            pm_kernel::model::comp_node(root, Some(&p.snapshot.render_comp()))
+            gs_kernel::model::comp_node(root, Some(&p.snapshot.render_comp()))
                 .unwrap_or(root)
                 .get("dur")
         })
@@ -6266,13 +6266,13 @@ impl Controller {
         self.published.as_deref().map_or(1., composition_duration)
     }
 }
-fn composition_rate(composition: &pm_model::Node) -> pm_time::Rate {
+fn composition_rate(composition: &gs_model::Node) -> gs_time::Rate {
     let rational = composition.get("fpsRational").map(|n| n.to_value());
-    pm_model::ingest::IngestRate::from_document(
-        pm_model::ingest::fps_rational_of(rational.as_ref()),
+    gs_model::ingest::IngestRate::from_document(
+        gs_model::ingest::fps_rational_of(rational.as_ref()),
         composition.get("fps").and_then(crate::node_number),
     )
-    .map_or(pm_time::Rate::FPS_30, |r| r.rate)
+    .map_or(gs_time::Rate::FPS_30, |r| r.rate)
 }
 
 /// Status note for a save in flight, including saves started by MCP or the
@@ -6340,7 +6340,7 @@ pub(crate) fn sync_render_storage(
 ) {
     let (pro_media, disk) = (pro_media.clone(), engine.render_cache());
     std::thread::Builder::new()
-        .name("pm-render-storage".into())
+        .name("gs-render-storage".into())
         .spawn(move || {
             disk.set_content_named(Some(pro_media.objects().to_owned()));
             let _ = disk.set_storage(pro_media.render_frames());
@@ -6351,7 +6351,7 @@ pub(crate) fn sync_render_storage(
 /// nearest tick, never truncate: a frame start written in seconds is often a
 /// hair under its tick (frame 247 at 30 fps is 5,809,439,999.99… ticks), and
 /// truncating lands on the frame before.
-pub(crate) fn frame_start_at(rate: pm_time::Rate, seconds: f64) -> Option<i64> {
+pub(crate) fn frame_start_at(rate: gs_time::Rate, seconds: f64) -> Option<i64> {
     let tick = (seconds * TICKS_PER_SECOND as f64).round() as i64;
     rate.frame_start(rate.frame_of(tick)).ok()
 }
@@ -6382,14 +6382,14 @@ mod save_note_tests {
     #[::core::prelude::v1::test]
     fn a_refused_or_failed_read_is_never_called_damaged() {
         use crate::surfaces::documents::OpenFailure;
-        use pm_services::ServiceErrorCode;
+        use gs_services::ServiceErrorCode;
         let failure = |text: &str| open_failure(&KernelFailure::Storage(text.into()));
         assert_eq!(
-            failure("Cannot read /Users/x/Downloads/p.pmv: Operation not permitted (os error 1)"),
+            failure("Cannot read /Users/x/Downloads/p.gsv: Operation not permitted (os error 1)"),
             OpenFailure::AccessRefused
         );
         assert_eq!(
-            failure("Cannot read /Volumes/x/p.pmv: Input/output error (os error 5)"),
+            failure("Cannot read /Volumes/x/p.gsv: Input/output error (os error 5)"),
             OpenFailure::Service(ServiceErrorCode::Unavailable)
         );
         assert_eq!(
@@ -6402,12 +6402,12 @@ mod save_note_tests {
             OpenFailure::Service(ServiceErrorCode::InvalidData)
         );
         let alert = crate::surfaces::documents::open_error("p", OpenFailure::AccessRefused, true);
-        assert_eq!(alert.message, "Powermove isn’t allowed to open “p”.");
+        assert_eq!(alert.message, "goStudio isn’t allowed to open “p”.");
     }
     // `gpui::*` above exports a `test` macro; name the built-in explicitly.
     #[::core::prelude::v1::test]
     fn a_typed_timecode_lands_on_its_frame() {
-        use pm_time::Rate;
+        use gs_time::Rate;
         for rate in [Rate::FPS_30, Rate::FPS_29_97, Rate::FPS_24, Rate::FPS_59_94] {
             let fps = rate.num() as f64 / rate.den() as f64;
             for frame in 0..2000 {
@@ -6419,7 +6419,7 @@ mod save_note_tests {
                 );
                 let nominal = fps.round();
                 let n = (frame / 30) as f64 * nominal + (frame % 30) as f64;
-                let seconds = pm_panel_timeline::v4::parse_timecode(&typed, fps).unwrap();
+                let seconds = gs_panel_timeline::v4::parse_timecode(&typed, fps).unwrap();
                 assert_eq!(
                     frame_start_at(rate, seconds),
                     rate.frame_start(n as i64).ok(),
@@ -6430,44 +6430,44 @@ mod save_note_tests {
     }
     #[::core::prelude::v1::test]
     fn a_copy_says_what_it_is_for_as_long_as_its_window_shows_it() {
-        let meta = pm_model::json::parse(
-            r#"{"copyOf":{"path":"/Volumes/Share/job/cut.pmv","reason":"ReadOnly"}}"#,
+        let meta = gs_model::json::parse(
+            r#"{"copyOf":{"path":"/Volumes/Share/job/cut.gsv","reason":"ReadOnly"}}"#,
         )
         .unwrap();
         assert_eq!(
             copy_subtitle(Some(&meta), ""),
-            "Copy of cut.pmv (the file is read-only)"
+            "Copy of cut.gsv (the file is read-only)"
         );
         assert_eq!(
             copy_subtitle(Some(&meta), "Edited"),
-            "Copy of cut.pmv (the file is read-only) — Edited"
+            "Copy of cut.gsv (the file is read-only) — Edited"
         );
-        let plain = pm_model::json::parse("{}").unwrap();
+        let plain = gs_model::json::parse("{}").unwrap();
         assert_eq!(copy_subtitle(Some(&plain), "Edited"), "Edited");
         assert_eq!(copy_subtitle(None, ""), "");
     }
     #[::core::prelude::v1::test]
     fn a_file_with_stranded_copies_offers_the_copy_and_keeps_the_file() {
-        let alert = stranded_copies_alert("cut.pmv", &["cut — Native".to_owned()]);
+        let alert = stranded_copies_alert("cut.gsv", &["cut — Native".to_owned()]);
         assert_eq!(
             alert.labels(),
             ["Open the Copy", "Keep Working in This File"]
         );
         assert!(alert.buttons[0].default && alert.buttons[0].action);
         assert!(!alert.buttons[1].action);
-        assert!(alert.message.contains("a copy of “cut.pmv”"));
+        assert!(alert.message.contains("a copy of “cut.gsv”"));
         assert!(alert.informative.contains("“cut — Native”"));
-        let two = stranded_copies_alert("cut.pmv", &["a".to_owned(), "b".to_owned()]);
+        let two = stranded_copies_alert("cut.gsv", &["a".to_owned(), "b".to_owned()]);
         assert!(two.message.contains("copies of") && two.informative.contains("“a” and 1 more"));
     }
     #[::core::prelude::v1::test]
     fn a_different_file_under_a_copied_name_is_told_about_the_earlier_copy() {
-        let alert = earlier_copy_alert("cut.pmv", &["cut — Native".to_owned()]);
+        let alert = earlier_copy_alert("cut.gsv", &["cut — Native".to_owned()]);
         assert_eq!(alert.labels(), ["Keep This One", "Open the Earlier Copy"]);
         // The file just opened stays unless the person asks for the other.
         assert!(alert.buttons[0].default && !alert.buttons[0].action);
         assert!(alert.buttons[1].action);
-        assert!(alert.message.contains("“cut.pmv” isn’t the file"));
+        assert!(alert.message.contains("“cut.gsv” isn’t the file"));
         assert!(alert.informative.contains("“cut — Native”"));
         assert!(alert.informative.contains("stays in your projects"));
     }
@@ -6495,22 +6495,22 @@ mod save_note_tests {
     #[::core::prelude::v1::test]
     fn ntsc_projects_get_the_exact_rate_the_viewer_needs() {
         let rate = |json: &str| {
-            let doc = pm_model::Document::new(Some(pm_model::json::parse(json).unwrap()), 1);
+            let doc = gs_model::Document::new(Some(gs_model::json::parse(json).unwrap()), 1);
             composition_rate(doc.root().unwrap())
         };
         assert_eq!(
             rate(r#"{"fps":29.97}"#),
-            pm_time::Rate::new(30000, 1001).unwrap()
+            gs_time::Rate::new(30000, 1001).unwrap()
         );
         assert_eq!(
             rate(r#"{"fps":23.976}"#),
-            pm_time::Rate::new(24000, 1001).unwrap()
+            gs_time::Rate::new(24000, 1001).unwrap()
         );
         assert_eq!(
             rate(r#"{"fps":30,"fpsRational":[60000,1001]}"#),
-            pm_time::Rate::new(60000, 1001).unwrap()
+            gs_time::Rate::new(60000, 1001).unwrap()
         );
-        assert_eq!(rate(r#"{"fps":25}"#), pm_time::Rate::new(25, 1).unwrap());
+        assert_eq!(rate(r#"{"fps":25}"#), gs_time::Rate::new(25, 1).unwrap());
         assert!(rate(r#"{"fps":29.97}"#).exact_frame_ticks().is_some());
     }
     #[::core::prelude::v1::test]
@@ -6563,13 +6563,13 @@ mod open_failure_tests {
             (
                 KernelFailure::Storage(format!(
                     "{}, so it was not opened.",
-                    pm_kernel::error::CHOICE_REPLACED
+                    gs_kernel::error::CHOICE_REPLACED
                 )),
                 "wasn’t opened",
             ),
             // The start of a copy still arriving is not called damaged.
             (
-                KernelFailure::Storage(pm_kernel::error::STILL_COPYING.into()),
+                KernelFailure::Storage(gs_kernel::error::STILL_COPYING.into()),
                 "still being copied",
             ),
         ] {
@@ -6604,7 +6604,7 @@ pub(crate) fn set_menu_editor(editor: gpui::EntityId) {
     MENU_EDITOR.with(|m| m.set(Some(editor)));
 }
 /// Undo and Redo named by `history` (each disabled when there is none).
-pub(crate) fn history_menu(history: &pm_kernel::actor::HistorySummary) {
+pub(crate) fn history_menu(history: &gs_kernel::actor::HistorySummary) {
     platform::history_labels(
         history.undo_label.as_deref().filter(|_| history.can_undo),
         history.redo_label.as_deref().filter(|_| history.can_redo),
@@ -6766,7 +6766,7 @@ mod delete_media_question_tests {
 /// shows, the person's or an agent's over MCP: from then on closing it never
 /// moves it to the Trash. A save in progress, or a clean state with history
 /// behind it, is one.
-pub(crate) fn shows_a_save(p: &pm_kernel::Published) -> bool {
+pub(crate) fn shows_a_save(p: &gs_kernel::Published) -> bool {
     p.saving || (!p.dirty && p.history.entries > 0)
 }
 

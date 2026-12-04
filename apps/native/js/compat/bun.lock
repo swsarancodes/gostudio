@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@powermove/compat-realm",
+      "name": "@gostudio/compat-realm",
       "devDependencies": {
         "@types/bun": "1.3.14",
         "@types/jsdom": "21.1.7",

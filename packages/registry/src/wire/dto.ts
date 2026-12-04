@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Category, Handle, IsoDate, Links, Moderation, Permission, Sha1, Sha256, Slug, Uuid, VarDecl, Version, Visibility } from './common';
 
-/* `verified`: Powermove vouches for who this publisher is (the blue check),
+/* `verified`: goStudio vouches for who this publisher is (the blue check),
    set only by an admin. Defaults false so a registry that predates it reads
    as unverified. */
 export const PublisherDto = z.object({ id: Uuid, handle: Handle, tombstoned: z.boolean(), verified: z.boolean().default(false) });

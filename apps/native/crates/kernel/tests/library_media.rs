@@ -2,8 +2,8 @@
 //! survives into exports and files, and Undo-only references travel.
 //! All projects and bytes here are synthetic.
 mod common;
-use pm_kernel::{persistence::DiskFormat, session::*, *};
-use pm_model::json::parse;
+use gs_kernel::{persistence::DiskFormat, session::*, *};
+use gs_model::json::parse;
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
@@ -85,7 +85,7 @@ fn a_proxy_only_payload_stays_a_proxy_and_never_enters_a_file() {
             let media = k.project("P").unwrap().store().media();
             assert!(media.is_proxy_only("a"), "the first launch's verdict holds");
             assert!(media.get("b").is_some() && !media.is_proxy_only("b"));
-            let file = dir.path("copy.pmv");
+            let file = dir.path("copy.gsv");
             k.shell(ShellCall::SaveAs {
                 session,
                 path: file.clone(),
@@ -152,7 +152,7 @@ fn media_only_undo_can_restore_travels_with_save_as() {
         store.media().get("b").is_some(),
         "Undo can still bring b back"
     );
-    let file = dir.path("portable.pmv");
+    let file = dir.path("portable.gsv");
     k.shell(ShellCall::SaveAs {
         session,
         path: file.clone(),

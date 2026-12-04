@@ -1,6 +1,6 @@
 /** The native compiler's module graph as the link request V8 takes: module
  * ids become URLs under `base`, and `runtime:` targets become ES modules over
- * the realm's `__powermove_runtime` table. Trusted realms and the Store helper
+ * the realm's `__gostudio_runtime` table. Trusted realms and the Store helper
  * link through this one function. */
 import type { Data } from "./types";
 
@@ -25,7 +25,7 @@ function runtimeSource(table: Data, specifier: string): string {
     (k) => k !== "default" && IDENTIFIER.test(k),
   );
   return [
-    `const m = globalThis.__powermove_runtime[${JSON.stringify(specifier)}];`,
+    `const m = globalThis.__gostudio_runtime[${JSON.stringify(specifier)}];`,
     "export default m;",
     ...keys
       .filter((k) => !RESERVED.has(k))
@@ -41,7 +41,7 @@ function runtimeSource(table: Data, specifier: string): string {
 
 export function linkRequest(graph: Data, base: string, table: Data): string {
   const url = (id: string) =>
-    id.startsWith("runtime:") ? `pmruntime://${id.slice(8)}` : base + id;
+    id.startsWith("runtime:") ? `gsruntime://${id.slice(8)}` : base + id;
   const sources: Data = {},
     edges: Data = {};
   for (const [id, source] of Object.entries(graph.sources))
@@ -57,5 +57,5 @@ export function linkRequest(graph: Data, base: string, table: Data): string {
         );
     }
   }
-  return JSON.stringify({ sources, edges, entry: url("powermove:bundle") });
+  return JSON.stringify({ sources, edges, entry: url("gostudio:bundle") });
 }

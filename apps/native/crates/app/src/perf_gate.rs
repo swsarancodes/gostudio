@@ -1,17 +1,17 @@
 //! Opt-in, disposable-profile measurement seam. No listener or polling in normal runs.
 use crate::session::Controller;
 use gpui::{App, Entity};
-use pm_protocol::{clock::TransportCommand, common::PlaybackRate};
+use gs_protocol::{clock::TransportCommand, common::PlaybackRate};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
 fn reply(value: Value) {
     let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "PM_PERF {}", value);
+    let _ = writeln!(out, "GS_PERF {}", value);
     let _ = out.flush();
 }
 
-fn output_json(o: pm_engine_service::Output) -> Value {
+fn output_json(o: gs_engine_service::Output) -> Value {
     json!({"width":o.width,"height":o.height,"display":o.display,"headroom":o.headroom})
 }
 
@@ -23,12 +23,12 @@ fn temporary(path: &std::path::Path) -> bool {
 }
 
 pub fn install(entity: &Entity<Controller>, cx: &mut App) {
-    if std::env::var("PM_PERF_GATE").as_deref() != Ok("1") {
+    if std::env::var("GS_PERF_GATE").as_deref() != Ok("1") {
         return;
     }
     let profile = entity.read(cx).profile.canonicalize().ok();
     let explicit = std::env::args_os().any(|arg| arg == "--profile")
-        || std::env::var_os("PM_NATIVE_PROFILE").is_some();
+        || std::env::var_os("GS_NATIVE_PROFILE").is_some();
     if !explicit || !profile.as_deref().is_some_and(temporary) {
         reply(json!({"error":"perf gate requires an explicit temporary profile"}));
         cx.quit();
@@ -50,7 +50,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
         while let Ok(line) = rx.recv().await {
             let request = serde_json::from_str::<Value>(&line);
             if weak.update(cx, |v, cx| {
-                let now = pm_engine_service::trace::now();
+                let now = gs_engine_service::trace::now();
                 let result = (|| -> anyhow::Result<Value> {
                     let r = request?;
                     let op = r["op"].as_str().unwrap_or("");
@@ -58,10 +58,10 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                     match op {
                         "status" => {},
                         "coedit_metrics" => {},
-                        "coedit_begin" => v.host.borrow_mut().set_agent_status(pm_shell::AgentStatus {
+                        "coedit_begin" => v.host.borrow_mut().set_agent_status(gs_shell::AgentStatus {
                             working:true,progress:Some("Synthetic agent perf gate".into()),..Default::default()
                         }),
-                        "coedit_end" => v.host.borrow_mut().set_agent_status(pm_shell::AgentStatus::default()),
+                        "coedit_end" => v.host.borrow_mut().set_agent_status(gs_shell::AgentStatus::default()),
                         "coedit_load" => {
                             let project=v.session.as_ref().ok_or_else(||anyhow::anyhow!("open a temporary 1080p project first"))?.project.clone();
                             let layers:Vec<_>=v.layers().iter().filter(|l|!l.effectively_locked).take(6).map(|l|l.id.clone()).collect();
@@ -73,15 +73,15 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                                     let layer=layers[index%layers.len()].clone();
                                     if let Some(publication)=kernel.published(&project) {
                                         let time=index as f64/20.;
-                                        let mut property=pm_kernel::commands::properties::SetProperty::new(layer.clone(),"opacity",30.+((index/layers.len())%2)as f64,time);
-                                        property.mode=pm_kernel::commands::properties::KeyMode::Keyframe;
-                                        let request=pm_kernel::Request::new(pm_kernel::Caller::realm(90_001,1,pm_kernel::Origin::Agent),pm_kernel::Call::Transact {
+                                        let mut property=gs_kernel::commands::properties::SetProperty::new(layer.clone(),"opacity",30.+((index/layers.len())%2)as f64,time);
+                                        property.mode=gs_kernel::commands::properties::KeyMode::Keyframe;
+                                        let request=gs_kernel::Request::new(gs_kernel::Caller::realm(90_001,1,gs_kernel::Origin::Agent),gs_kernel::Call::Transact {
                                             label:Some("Synthetic coedit perf".into()),expected_revision:Some(publication.revision()),
-                                            body:vec![pm_kernel::Command::Property(pm_kernel::PropertyCommand::Set(property))].into(),
+                                            body:vec![gs_kernel::Command::Property(gs_kernel::PropertyCommand::Set(property))].into(),
                                         }).with_document(publication.snapshot.doc_id).outside_revision(publication.revision());
                                         let _=kernel.call(&project,request).wait();
-                                        host.publish_presence(pm_mcp::presence::Presence {
-                                            project:project.clone(),run:"synthetic-perf".into(),step:index as u64,kind:pm_mcp::presence::Kind::Key,
+                                        host.publish_presence(gs_mcp::presence::Presence {
+                                            project:project.clone(),run:"synthetic-perf".into(),step:index as u64,kind:gs_mcp::presence::Kind::Key,
                                             layer:Some(layer),property:Some("opacity".into()),times:vec![time],
                                         });
                                     }
@@ -106,9 +106,9 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                         "seek" => v.seek_at(r["seconds"].as_f64().ok_or_else(|| anyhow::anyhow!("missing seconds"))?, now),
                         "edit" => {
                             let layer = v.layers().iter().find(|l| !l.effectively_locked && l.kind != "audio").ok_or_else(|| anyhow::anyhow!("no editable layer"))?;
-                            v.call_at(pm_kernel::Call::Transact {
+                            v.call_at(gs_kernel::Call::Transact {
                                 label: None, expected_revision: None,
-                                body: pm_kernel::WriteBody::Commands(vec![pm_kernel::Command::SetStaticOpacity {
+                                body: gs_kernel::WriteBody::Commands(vec![gs_kernel::Command::SetStaticOpacity {
                                 layer_id: layer.id.clone(),
                                 value: r["value"].as_f64().ok_or_else(|| anyhow::anyhow!("missing value"))?,
                             }]),
@@ -118,9 +118,9 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                             let viewer = v.viewer.as_ref().ok_or_else(|| anyhow::anyhow!("no viewer"))?;
                             if op == "play" {
                                 viewer.command(TransportCommand::SetLoop {
-                                    range: Some(pm_protocol::common::TickRange {
-                                        start: pm_protocol::common::Ticks::ZERO,
-                                        end: pm_protocol::common::Ticks::new((v.duration() * pm_protocol::common::TICKS_PER_SECOND as f64) as i64)?,
+                                    range: Some(gs_protocol::common::TickRange {
+                                        start: gs_protocol::common::Ticks::ZERO,
+                                        end: gs_protocol::common::Ticks::new((v.duration() * gs_protocol::common::TICKS_PER_SECOND as f64) as i64)?,
                                     }),
                                 })?;
                             }
@@ -233,7 +233,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                             "cache_hit":f.cache_hit,"gpu_ok":f.gpu_ok,
                             "display_host_s":f.display_host_seconds,"completion_host_s":f.completion_host_seconds})),
                         "error":status.as_ref().and_then(|s| s.error.as_ref()),
-                        "playing":status.as_ref().and_then(|s| s.clock).map(|c| c.state != pm_protocol::clock::TransportState::Stopped),
+                        "playing":status.as_ref().and_then(|s| s.clock).map(|c| c.state != gs_protocol::clock::TransportState::Stopped),
                         "skipped_targets":status.as_ref().map(|s| s.skipped_targets),
                         "no_drawable":status.as_ref().map(|s| s.no_drawable),
                         "held_frames":status.as_ref().map(|s| s.held_frames),
@@ -248,8 +248,8 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                         let (tabs, tab_bar) = h.tab_info();
                         let hex = |c: Option<u32>| c.map(|c| format!("#{c:06X}"));
                         json!({"title":title,"subtitle":subtitle,"tabs":tabs,"tab_bar":tab_bar,
-                            "accent_light":hex(pm_shell::system_accent(pm_design::Scheme::Light)),
-                            "accent_dark":hex(pm_shell::system_accent(pm_design::Scheme::Dark))})
+                            "accent_light":hex(gs_shell::system_accent(gs_design::Scheme::Light)),
+                            "accent_dark":hex(gs_shell::system_accent(gs_design::Scheme::Dark))})
                     };
                     let more = json!({
                         "coedit":coedit,
@@ -269,7 +269,7 @@ pub fn install(entity: &Entity<Controller>, cx: &mut App) {
                                 "output":p.output.get().map(output_json),
                                 "frames":status.as_ref().and_then(|s| s.frame.as_ref()).map(|f| json!({"ticks":f.time.get(),"gpu_ok":f.gpu_ok,"display_host_s":f.display_host_seconds,"revision":f.stamp.revision,"generation":f.stamp.generation})),
                                 "error":status.as_ref().and_then(|s| s.error.clone()),
-                                "playing":status.as_ref().and_then(|s| s.clock).map(|c| c.state != pm_protocol::clock::TransportState::Stopped),
+                                "playing":status.as_ref().and_then(|s| s.clock).map(|c| c.state != gs_protocol::clock::TransportState::Stopped),
                                 "stale_rejections":status.as_ref().map(|s| s.stale_rejections),
                                 "no_drawable":status.as_ref().map(|s| s.no_drawable),
                             })

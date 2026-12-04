@@ -80,7 +80,7 @@ pub fn scan(roots: &[PathBuf]) -> Vec<Discovered> {
 }
 
 pub(crate) fn project_origin(directory: &Path) -> Option<String> {
-    let path = directory.join(".powermove-project-origin.json");
+    let path = directory.join(".gostudio-project-origin.json");
     let metadata = fs::symlink_metadata(&path).ok()?;
     if !metadata.is_file() || metadata.len() > 16 * 1024 {
         return None;

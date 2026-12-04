@@ -1,15 +1,15 @@
 //! Mac-only default-path pixel qualification. Deliberately fails while the
 //! production rotation guard is present; never install an interpretation override.
 use anyhow::{Result, ensure};
-use pm_protocol::{
+use gs_protocol::{
     color::Precision,
     common::{Size, Ticks},
 };
-use pm_render::{MapResolver, RenderRequest, Renderer};
+use gs_render::{MapResolver, RenderRequest, Renderer};
 use serde_json::{Value, json};
 use std::path::Path;
 
-fn document(path: &str, w: u32, h: u32) -> (pm_model::Document, MapResolver) {
+fn document(path: &str, w: u32, h: u32) -> (gs_model::Document, MapResolver) {
     let ch = |v| json!({"v":v,"kf":[],"expr":null});
     let v = json!({"id":"synthetic","compId":"C1","w":w,"h":h,"fps":30,"dur":1,"colorDepth":32,"bg":"#000000","comps":{},
         "assets":{"clip":{"id":"clip","kind":"video","w":w,"h":h,"fps":30,"dur":1,"persisted":true}},
@@ -18,7 +18,7 @@ fn document(path: &str, w: u32, h: u32) -> (pm_model::Document, MapResolver) {
     let mut res = MapResolver::default();
     res.paths.insert("clip".into(), path.into());
     (
-        pm_model::Document::new(Some(pm_model::json::parse(&v.to_string()).unwrap()), 1),
+        gs_model::Document::new(Some(gs_model::json::parse(&v.to_string()).unwrap()), 1),
         res,
     )
 }

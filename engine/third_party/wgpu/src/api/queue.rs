@@ -174,8 +174,8 @@ impl Queue {
     ///   be able to use [`StagingBelt`](crate::util::StagingBelt),
     ///   or buffers you explicitly create, map, and unmap yourself.
     pub fn write_buffer(&self, buffer: &Buffer, offset: BufferAddress, data: &[u8]) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Uploads); crate::pm_counters::add(crate::pm_counters::Counter::UploadBytes, data.len() as u64);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Uploads); crate::gs_counters::add(crate::gs_counters::Counter::UploadBytes, data.len() as u64);
         self.inner.write_buffer(&buffer.inner, offset, data);
     }
 
@@ -219,8 +219,8 @@ impl Queue {
         offset: BufferAddress,
         size: BufferSize,
     ) -> Option<QueueWriteBufferView> {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Uploads); crate::pm_counters::add(crate::pm_counters::Counter::UploadBytes, size.get());
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Uploads); crate::gs_counters::add(crate::gs_counters::Counter::UploadBytes, size.get());
         profiling::scope!("Queue::write_buffer_with");
         self.inner
             .validate_write_buffer(&buffer.inner, offset, size)?;
@@ -261,8 +261,8 @@ impl Queue {
         data_layout: TexelCopyBufferLayout,
         size: Extent3d,
     ) {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Uploads); crate::pm_counters::add(crate::pm_counters::Counter::UploadBytes, data.len() as u64);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Uploads); crate::gs_counters::add(crate::gs_counters::Counter::UploadBytes, data.len() as u64);
         self.inner.write_texture(texture, data, data_layout, size);
     }
 
@@ -283,8 +283,8 @@ impl Queue {
         &self,
         command_buffers: I,
     ) -> SubmissionIndex {
-        // Powermove: pm-perf counters.
-        crate::pm_counters::bump(crate::pm_counters::Counter::Submits);
+        // goStudio: gs-perf counters.
+        crate::gs_counters::bump(crate::gs_counters::Counter::Submits);
         // As submit drains the iterator (even on error), collect deferred actions
         // from each CommandBuffer along the way.
         let mut actions = DeferredCommandBufferActions::default();

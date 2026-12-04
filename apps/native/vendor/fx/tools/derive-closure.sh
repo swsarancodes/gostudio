@@ -1,21 +1,21 @@
 #!/bin/sh
-# Powermove: derives the vendored closure of upstream fx's src/ from the build
-# graph, and refreshes src/ to exactly that closure (POWERMOVE.md, "Closure").
+# goStudio: derives the vendored closure of upstream fx's src/ from the build
+# graph, and refreshes src/ to exactly that closure (GOSTUDIO.md, "Closure").
 #
 #   tools/derive-closure.sh <upstream fx clone> <commit>
 #
 # 1. Exports upstream's src/ at <commit> into a temporary folder.
 # 2. Lays this tree over it: build.zig, build.zig.zon, include/, test-support/
-#    and every file under src/ that carries a Powermove notice (ours).
+#    and every file under src/ that carries a goStudio notice (ours).
 # 3. Builds the `capi` and `fake-server` steps there with the pinned Zig and
 #    a fresh local cache.
 # 4. Reads the compile's cache manifest, which names every source file the
 #    compiler read (Zig parses every file an @import names, used or not), and
 #    writes those under src/ to tools/closure.txt.
-# 5. Copies each listed upstream file into src/ (Powermove files are kept as
+# 5. Copies each listed upstream file into src/ (goStudio files are kept as
 #    they are) and deletes from src/ every file the closure does not list.
 #
-# The tree is then built again by cargo (crate pm-aero-core) from src/ alone,
+# The tree is then built again by cargo (crate gs-goagent-core) from src/ alone,
 # which proves the closure is complete.
 set -eu
 [ $# -eq 2 ] || { echo "usage: $0 <upstream fx clone> <commit>" >&2; exit 2; }
@@ -23,7 +23,7 @@ upstream=$1
 commit=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 version=$(awk '/^\[zig\]/{z=1;next} /^\[/{z=0} z && $1=="version"{gsub(/"/,"",$3); print $3; exit}' "$here/toolchain.toml")
-zig_home=${PM_ZIG_HOME:-$HOME/.cache/powermove/zig}
+zig_home=${GS_ZIG_HOME:-$HOME/.cache/gostudio/zig}
 zig="$zig_home/zig-aarch64-macos-$version/zig"
 [ -x "$zig" ] || { echo "derive-closure: pinned Zig $version not found at $zig (run install-zig.sh)" >&2; exit 1; }
 
@@ -32,7 +32,7 @@ trap 'rm -rf "$work"' EXIT
 git -C "$upstream" archive "$commit" src | tar -x -C "$work"
 cp "$here/build.zig" "$here/build.zig.zon" "$work/"
 cp -R "$here/include" "$here/test-support" "$work/"
-ours=$(cd "$here" && grep -rl "Powermove notice" src || true)
+ours=$(cd "$here" && grep -rl "goStudio notice" src || true)
 for file in $ours; do
   mkdir -p "$work/$(dirname "$file")"
   cp "$here/$file" "$work/$file"
@@ -84,4 +84,4 @@ done
   grep -qx "$file" "$here/tools/closure.txt" || rm "$here/$file"
 done
 find "$here/src" -type d -empty -delete
-echo "closure: $(grep -vc '^#' "$here/tools/closure.txt") upstream files, $(echo $ours | wc -w | tr -d ' ') with a Powermove notice"
+echo "closure: $(grep -vc '^#' "$here/tools/closure.txt") upstream files, $(echo $ours | wc -w | tr -d ' ') with a goStudio notice"

@@ -103,7 +103,7 @@ impl Inspector {
         let kind = node_text(layer, "type");
         let d = layer.get("d");
         let mut content = |field: &str, kind: FieldType| {
-            let animatable = pm_eval::address::can_animate_content(layer, field.as_bytes());
+            let animatable = gs_eval::address::can_animate_content(layer, field.as_bytes());
             out.push(FieldDescriptor {
                 binding: Binding::Content {
                     layer: id.into(),
@@ -153,7 +153,7 @@ impl Inspector {
                         content("independentCorners", FieldType::Boolean);
                         content("smoothing", number(1.0, Some(0.0), Some(100.0)));
                         if d.and_then(|d| d.get("independentCorners"))
-                            .is_some_and(|v| matches!(v.kind(), pm_model::NodeKind::Bool(true)))
+                            .is_some_and(|v| matches!(v.kind(), gs_model::NodeKind::Bool(true)))
                         {
                             for key in ["radiusTL", "radiusTR", "radiusBL", "radiusBR"] {
                                 content(key, number(1.0, Some(0.0), None));
@@ -178,7 +178,7 @@ impl Inspector {
                     content("trim", number(0.05, None, None));
                     content("speed", number(0.05, Some(0.05), None));
                     if d.and_then(|d| d.get("embeddedAudio"))
-                        .is_some_and(|v| matches!(v.kind(), pm_model::NodeKind::Bool(true)))
+                        .is_some_and(|v| matches!(v.kind(), gs_model::NodeKind::Bool(true)))
                     {
                         content("audioMuted", FieldType::Boolean);
                         content("audioGain", number(0.05, Some(0.0), Some(4.0)));
@@ -249,7 +249,7 @@ impl Inspector {
                 ("trimEnd", number(1.0, Some(0.0), Some(100.0))),
                 ("trimOffset", number(1.0, None, None)),
             ] {
-                if !pm_eval::node::is_property(path.get("p").and_then(|p| p.get(param))) {
+                if !gs_eval::node::is_property(path.get("p").and_then(|p| p.get(param))) {
                     continue;
                 }
                 out.push(FieldDescriptor {
@@ -260,8 +260,8 @@ impl Inspector {
             }
         }
         if kind != "audio" {
-            if let Some(pm_model::NodeKind::Object(properties)) =
-                layer.get("p").map(pm_model::Node::kind)
+            if let Some(gs_model::NodeKind::Object(properties)) =
+                layer.get("p").map(gs_model::Node::kind)
             {
                 for (key, _) in properties.iter() {
                     out.push(FieldDescriptor {

@@ -1,7 +1,7 @@
-use pm_kernel::{Command as KernelCommand, MediaCommand, Origin};
-use pm_mcp::media::{MediaRegistry, MediaState};
-use pm_mcp::services::{ExportChild, FrozenProject, Image, MediaRequest, VideoExportRequest};
-use pm_mcp::{Automation, CaptureRequest, EngineHook, Error, McpSession, Result};
+use gs_kernel::{Command as KernelCommand, MediaCommand, Origin};
+use gs_mcp::media::{MediaRegistry, MediaState};
+use gs_mcp::services::{ExportChild, FrozenProject, Image, MediaRequest, VideoExportRequest};
+use gs_mcp::{Automation, CaptureRequest, EngineHook, Error, McpSession, Result};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, HashSet},
@@ -20,7 +20,7 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(pm_kernel::new_id("mcp-wave2"));
+        let root = std::env::temp_dir().join(gs_kernel::new_id("mcp-wave2"));
         let mut host = Automation::new(root.clone(), root.join("exports")).unwrap();
         let id = host
             .create_project(&json!({"name":"Synthetic wave 2","duration":20}))
@@ -49,7 +49,7 @@ impl Fixture {
             .unwrap();
     }
     fn media(&self) {
-        self.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:pm_model::json::parse(r#"{"id":"a","name":"Synthetic footage","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/footage.mp4","unknown":{"keep":true}}"#).unwrap()}.into()]);
+        self.commands(vec![MediaCommand::AddAsset{asset_id:"a".into(),asset:gs_model::json::parse(r#"{"id":"a","name":"Synthetic footage","kind":"video","dur":30,"w":640,"h":360,"persisted":true,"sourcePath":"/synthetic/footage.mp4","unknown":{"keep":true}}"#).unwrap()}.into()]);
     }
     fn seed_video(&self, s: &mut McpSession) {
         ok(s.call("apply_commands",json!({"commands":[{"type":"add_layer","id":"clip","layerType":"video","name":"Clip","from":2,"duration":6,"content":{"asset":"a","trim":{"v":1,"kf":[],"expr":null},"speed":{"v":1,"kf":[],"expr":null},"embeddedAudio":true}},{"type":"replace_keyframes","target":"clip","path":"opacity","keyframes":[{"time":0,"value":0},{"time":5,"value":100}]}]})));
@@ -463,10 +463,10 @@ impl EngineHook for HeadlessDouble {
             json!({"times":r.times,"images":r.times.iter().map(|_|format!("data:image/png;base64,{PNG}")).collect::<Vec<_>>()}),
         )
     }
-    fn resolve_media(&self, r: &MediaRequest) -> Result<pm_mcp::media_tools::MediaSource> {
+    fn resolve_media(&self, r: &MediaRequest) -> Result<gs_mcp::media_tools::MediaSource> {
         self.calls.lock().unwrap().push(r.clone());
         assert_eq!(r.asset.as_ref().unwrap()["id"], "a");
-        Ok(pm_mcp::media_tools::MediaSource {
+        Ok(gs_mcp::media_tools::MediaSource {
             asset: json!({"id":"a","name":"Synthetic footage","kind":"video"}),
             duration: Some(30.),
             proxy: false,
@@ -476,9 +476,9 @@ impl EngineHook for HeadlessDouble {
     fn probe(
         &self,
         _: &MediaRequest,
-        _: &pm_mcp::media_tools::MediaSource,
-    ) -> Result<pm_mcp::media_tools::Probe> {
-        Ok(pm_mcp::media_tools::Probe {
+        _: &gs_mcp::media_tools::MediaSource,
+    ) -> Result<gs_mcp::media_tools::Probe> {
+        Ok(gs_mcp::media_tools::Probe {
             format: Some("mov/mp4".into()),
             duration: Some(30.),
             start: 0.,
@@ -490,30 +490,30 @@ impl EngineHook for HeadlessDouble {
             other_streams: 0,
         })
     }
-    fn sample(&self, r: &pm_mcp::media_tools::FrameRequest) -> Result<Vec<Image>> {
+    fn sample(&self, r: &gs_mcp::media_tools::FrameRequest) -> Result<Vec<Image>> {
         assert!(r.width > 0 && r.height > 0);
         assert!(r.frames.len() <= 8);
         Ok(r.frames.iter().map(|_| image("image/jpeg")).collect())
     }
-    fn scan(&self, r: &pm_mcp::media_tools::ScanRequest) -> Result<pm_mcp::media_tools::Scan> {
-        Ok(pm_mcp::media_tools::Scan {
-            picks: vec![pm_mcp::media_tools::ScanPick {
+    fn scan(&self, r: &gs_mcp::media_tools::ScanRequest) -> Result<gs_mcp::media_tools::Scan> {
+        Ok(gs_mcp::media_tools::Scan {
+            picks: vec![gs_mcp::media_tools::ScanPick {
                 time: r.start,
                 since: None,
             }],
             distinct_states: 1,
         })
     }
-    fn sheet(&self, r: &pm_mcp::media_tools::SheetRequest) -> Result<Image> {
+    fn sheet(&self, r: &gs_mcp::media_tools::SheetRequest) -> Result<Image> {
         assert!(r.plan.columns * r.plan.rows >= r.cells.len());
         assert!(r.cells.len() <= 48);
         Ok(image("image/jpeg"))
     }
     fn waveform(
         &self,
-        r: &pm_mcp::media_tools::WaveformRequest,
-    ) -> Result<pm_mcp::media_tools::Waveform> {
-        Ok(pm_mcp::media_tools::Waveform {
+        r: &gs_mcp::media_tools::WaveformRequest,
+    ) -> Result<gs_mcp::media_tools::Waveform> {
+        Ok(gs_mcp::media_tools::Waveform {
             loudness: json!({"clipping":false}),
             silences: if r.start + 2. < r.end {
                 vec![[r.start + 2., (r.start + 3.5).min(r.end)]]
@@ -675,7 +675,7 @@ struct ChildDouble {
     fail: bool,
 }
 impl ExportChild for ChildDouble {
-    fn video(&self, r: &VideoExportRequest) -> Result<pm_mcp::services::VideoDelivered> {
+    fn video(&self, r: &VideoExportRequest) -> Result<gs_mcp::services::VideoDelivered> {
         self.requests.lock().unwrap().push(r.clone());
         if self.fail {
             return Err(Error::unavailable(
@@ -774,7 +774,7 @@ fn scene_digest_matches_owner_selected_3d_source_fixtures() {
         let mut expected = fixture["result"].clone();
         expected["revision"] = before["revision"].clone();
         if !fixture["project"]["layers"].as_array().unwrap().iter().any(|layer| {
-            layer["d"]["definition"] == "powermove.3d.camera"
+            layer["d"]["definition"] == "gostudio.3d.camera"
         }) {
             // Only the fallback camera moved to the center. Authored shots retain their position.
             expected["scene"]["camera"]["p"]["x"]["v"] = json!(0);
@@ -934,7 +934,7 @@ fn source_timing_and_check_media_limits_use_kernel_evaluation() {
     f.seed_video(&mut s);
     ok(s.call("apply_commands",json!({"commands":[{"type":"set_content","target":"clip","patch":{"embeddedAudio":false}},{"type":"replace_keyframes","target":"clip","path":"c.speed","keyframes":[{"time":0,"value":1},{"time":6,"value":2}]}]})));
     let p = f.read();
-    let timing = pm_mcp::inspection::Evaluation::new(&p)
+    let timing = gs_mcp::inspection::Evaluation::new(&p)
         .timing(0, Some(30.))
         .unwrap();
     assert!(!timing.constant);
@@ -1021,10 +1021,10 @@ impl EngineHook for PartialSheet {
     }
     fn composition_sheet(
         &self,
-        r: &pm_mcp::media_tools::SheetRequest,
-    ) -> Result<pm_mcp::media_tools::SheetOutput> {
+        r: &gs_mcp::media_tools::SheetRequest,
+    ) -> Result<gs_mcp::media_tools::SheetOutput> {
         assert!(r.cells.len() > 2);
-        Ok(pm_mcp::media_tools::SheetOutput {
+        Ok(gs_mcp::media_tools::SheetOutput {
             image: image("image/jpeg"),
             completed: 2,
         })
@@ -1043,7 +1043,7 @@ fn incomplete_composition_sheets_and_invalid_image_blocks_are_truthful() {
     assert_eq!(f.read(), before);
     for data in ["", "a", "a===", "AA=A", "AAA!", "AA A"] {
         assert!(
-            pm_mcp::services::ToolOutput {
+            gs_mcp::services::ToolOutput {
                 value: json!({}),
                 images: vec![Image {
                     data: data.into(),

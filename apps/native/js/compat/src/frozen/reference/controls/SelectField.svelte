@@ -6,7 +6,7 @@
   import { rowLabelId } from './context';
   import './controls.css';
   import { fancySelect } from './select/enhance';
-  import type { PowermoveAPI } from '../kernel/api';
+  import type { GoStudioAPI } from '../kernel/api';
 
   export type SelectOption = string | { v: unknown; label: string };
 
@@ -19,7 +19,7 @@
     onChange,
     mixed
   }: {
-    api: PowermoveAPI;
+    api: GoStudioAPI;
     get: () => unknown;
     edit: EditBinding;
     options: SelectOption[];

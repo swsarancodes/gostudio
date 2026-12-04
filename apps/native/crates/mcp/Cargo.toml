@@ -1,22 +1,22 @@
 [package]
-name = "pm-mcp"
-description = "Headless automation and the frozen Powermove MCP contract"
+name = "gs-mcp"
+description = "Headless automation and the frozen goStudio MCP contract"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [dependencies]
-pm-agents = { path = "../agents" }
+gs-agents = { path = "../agents" }
 tempfile = "3"
-pm-glsl = { path = "../../../../engine/crates/pm-glsl" }
-pm-fx-defs = { path = "../../../../engine/crates/pm-fx-defs" }
-pm-scene3d = { path = "../scene3d" }
-pm-panel-studio3d = { path = "../panel-studio3d" }
-pm-kernel = { path = "../kernel" }
-pm-runtime-v8 = { path = "../runtime-v8", features = ["macos-sandbox"] }
-pm-ext-history = { path = "../ext-history" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
+gs-glsl = { path = "../../../../engine/crates/gs-glsl" }
+gs-fx-defs = { path = "../../../../engine/crates/gs-fx-defs" }
+gs-scene3d = { path = "../scene3d" }
+gs-panel-studio3d = { path = "../panel-studio3d" }
+gs-kernel = { path = "../kernel" }
+gs-runtime-v8 = { path = "../runtime-v8", features = ["macos-sandbox"] }
+gs-ext-history = { path = "../ext-history" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 regex = "1"
@@ -27,11 +27,11 @@ sha2 = "0.10"
 base64 = "0.22"
 
 [dev-dependencies]
-pm-glsl = { path = "../../../../engine/crates/pm-glsl", features = ["test-admission"] }
+gs-glsl = { path = "../../../../engine/crates/gs-glsl", features = ["test-admission"] }
 
 [features]
-# Synthetic large projects for the scale bench (pm_kernel::synthetic).
-synthetic = ["pm-kernel/synthetic"]
+# Synthetic large projects for the scale bench (gs_kernel::synthetic).
+synthetic = ["gs-kernel/synthetic"]
 
 [[bench]]
 name = "apply_scale"
@@ -39,5 +39,5 @@ harness = false
 required-features = ["synthetic"]
 
 [[bin]]
-name = "powermove-mcp"
+name = "gostudio-mcp"
 path = "src/main.rs"

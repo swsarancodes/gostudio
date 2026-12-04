@@ -4,7 +4,7 @@
 use super::SurfaceView;
 use crate::v4_compile::NodeView;
 use gpui::{Context, Pixels, Point, Styled, canvas, prelude::*};
-use pm_surface::{Id, events::EventDetail, kit::Component};
+use gs_surface::{Id, events::EventDetail, kit::Component};
 use serde_json::{Value, json};
 
 /// One observed control. `id` stays in the app; agents see only refs.

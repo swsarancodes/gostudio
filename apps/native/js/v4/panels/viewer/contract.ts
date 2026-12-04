@@ -1,6 +1,6 @@
 import { json, type Json } from "../../src/protocol";
 
-/** Exact data projection produced by pm_panel_viewerchrome::v4::Session. */
+/** Exact data projection produced by gs_panel_viewerchrome::v4::Session. */
 export interface ViewerModel {
   ticket: string;
   project: string;

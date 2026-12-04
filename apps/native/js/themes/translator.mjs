@@ -528,7 +528,7 @@ const foundationCache = new Map();
 function foundationValues(scheme, root, environment) {
   if (!foundationCache.has(scheme)) {
     const plan = translateTheme(
-      { id: "pm-foundation", name: "Foundation", scheme },
+      { id: "gs-foundation", name: "Foundation", scheme },
       { preference: scheme, systemScheme: scheme },
     );
     plan.rootAttributes = { "data-theme": scheme };

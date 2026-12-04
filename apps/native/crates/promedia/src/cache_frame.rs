@@ -1,5 +1,5 @@
 //! Portable engine readback boundary shared by render-cache and scope workers.
-//! The renderer adapter must decode engine E and unpremultiply in pm-color at
+//! The renderer adapter must decode engine E and unpremultiply in gs-color at
 //! the explicit requested stage. It must not label E/premultiplied bytes as RGB.
 use std::io;
 #[derive(Clone, Debug, PartialEq, Eq)]

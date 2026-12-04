@@ -10,7 +10,7 @@
 // stage: its bytes, its asset, and its layer in the open composition.
 //
 //   V1_SRC=<exported apps/desktop/src of v1.2.0 or v1.3.2> \
-//     bun read_file.ts FILE.pmv MEDIA_ID LAYER_ID
+//     bun read_file.ts FILE.gsv MEDIA_ID LAYER_ID
 //
 // Prints `release: <tag>` for the release whose modules it loaded (each
 // module's git blob id is checked against the tag's). Exits 1, saying
@@ -105,7 +105,7 @@ const open = async (blob: Blob, what: string, bytes?: Uint8Array) => {
   report(`${what}: open restores it into the media store`, same(await bytesOf(store.blobs.get(mediaId!)), saved));
   let n = 0;
   const listeners = new Map<string, Array<(...args: any[]) => void>>();
-  const PM: any = {
+  const GS: any = {
     proj: null,
     time: 0,
     clamp: (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v)),
@@ -124,18 +124,18 @@ const open = async (blob: Blob, what: string, bytes?: Uint8Array) => {
     touch() {},
     takes: { all: () => [] },
     replaceProject(next: any) {
-      PM.proj = next;
+      GS.proj = next;
     },
   };
-  compositions.install(PM);
-  history.install(PM);
+  compositions.install(GS);
+  history.install(GS);
   const proj = structuredClone(document.proj);
-  PM.Comps.normalize(proj);
-  PM.proj = proj;
-  const token = await PM.hist.prepareImport(document.history, () => true, PM.proj.compId);
+  GS.Comps.normalize(proj);
+  GS.proj = proj;
+  const token = await GS.hist.prepareImport(document.history, () => true, GS.proj.compId);
   report(`${what}: the history imports`, token !== undefined);
-  PM.hist.import(undefined, token);
-  return { PM, document, store, saved };
+  GS.hist.import(undefined, token);
+  return { GS, document, store, saved };
 };
 
 try {
@@ -144,21 +144,21 @@ try {
 
   // 2. Undo the last step (Remove Media) through the app's own path: the
   //    picture's asset and its layer are back in the open composition.
-  report('undo runs', first.PM.hist.undo() === true);
-  report(`undo shows ${layerId} with ${mediaId} again`, pictureShown(first.PM.proj));
+  report('undo runs', first.GS.hist.undo() === true);
+  report(`undo shows ${layerId} with ${mediaId} again`, pictureShown(first.GS.proj));
 
   // 3. Save As through the old packer.
   const snapshot = {
     v: first.document.v,
-    proj: first.PM.proj,
-    history: first.PM.hist.export({ copy: false }),
+    proj: first.GS.proj,
+    history: first.GS.hist.export({ copy: false }),
     ws: first.document.ws ?? null,
   };
   const written = await projectFile.packProjectFileBlob(snapshot, first.store);
 
   // 4. Open what it wrote on another machine: the picture is shown with its bytes.
   const second = await open(written, 'reopen', first.saved);
-  report(`reopen shows ${layerId} with ${mediaId}`, pictureShown(second.PM.proj));
+  report(`reopen shows ${layerId} with ${mediaId}`, pictureShown(second.GS.proj));
 } catch (error) {
   report(`the old app ran to the end (${error})`, false);
 }

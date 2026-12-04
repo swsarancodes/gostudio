@@ -1,4 +1,4 @@
-use pm_panel_viewerchrome::*;
+use gs_panel_viewerchrome::*;
 #[test]
 fn marquee_requires_full_enclosure_filters_inactive_and_unpickable_and_shift_toggles() {
     let p = |x, y| Point { x, y };
@@ -64,7 +64,7 @@ fn empty_click_shift_click_cancel_and_bad_candidate_preserve_before_selection() 
 }
 #[test]
 fn navigation_matches_actual_tag_function_outputs() {
-    use pm_model::{Value, json::parse};
+    use gs_model::{Value, json::parse};
     let fixture = parse(include_str!("fixtures/navigation-v1.2.0.json")).unwrap();
     let n = |v: &Value, k: &str| v.get(k).unwrap().as_f64().unwrap();
     for case in fixture.get("cases").unwrap().as_array().unwrap() {

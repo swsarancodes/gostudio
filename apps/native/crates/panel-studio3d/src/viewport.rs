@@ -7,7 +7,7 @@
 //! reaches the viewer. Imported models use their retained import bounds before
 //! geometry loads, with a unit envelope only for older unmeasured imports.
 use crate::{Result, invalid};
-use pm_eval::{
+use gs_eval::{
     evaluator::outside_layer_span,
     node,
     parenting::transform_aim,
@@ -16,8 +16,8 @@ use pm_eval::{
         uses_default_25d_camera,
     },
 };
-use pm_kernel::{Published, queries::ViewportQueries};
-use pm_scene3d::{
+use gs_kernel::{Published, queries::ViewportQueries};
+use gs_scene3d::{
     from_model,
     geometry::{AssetGeometry, NoAssets, RetainedAssets},
     navigation::{Bounds, Lens, Pose, Vec3, add, cross, dot, length, mul, normalize, sub},
@@ -192,7 +192,7 @@ impl Scene {
         Eye {
             pose: free.unwrap_or(self.shot),
             lens: free.map_or(self.lens, |p| {
-                pm_scene3d::navigation::view_lens(p, self.editor_lens)
+                gs_scene3d::navigation::view_lens(p, self.editor_lens)
             }),
             width: self.width,
             height: self.height,
@@ -305,7 +305,7 @@ fn slab(ray: &Ray, b: Bounds) -> Option<(f64, Vec3)> {
 }
 /// Where the matrix puts the local origin (convention-free).
 fn translation(m: &[f64; 16]) -> Vec3 {
-    pm_scene3d::geometry::transform(
+    gs_scene3d::geometry::transform(
         Bounds {
             min: [0.; 3],
             max: [0.; 3],
@@ -317,20 +317,20 @@ fn translation(m: &[f64; 16]) -> Vec3 {
 /// Whether the open composition supports 3D navigation at any playhead time.
 pub fn supports_navigation(p: &Published) -> bool {
     p.snapshot.root().is_some_and(|root| {
-        pm_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
+        gs_kernel::model::comp_node(root, p.snapshot.open_comp().as_deref())
             .is_some_and(has_roles)
     })
 }
 
 /// Whether the composition supports 3D navigation, read from its layer nodes.
-fn has_roles(comp: &pm_model::Node) -> bool {
-    pm_kernel::model::layers_of(comp)
-        .any(|layer| flag(layer.get("threeD")) || pm_scene3d::layer_role(layer).is_some())
+fn has_roles(comp: &gs_model::Node) -> bool {
+    gs_kernel::model::layers_of(comp)
+        .any(|layer| flag(layer.get("threeD")) || gs_scene3d::layer_role(layer).is_some())
 }
-fn flag(node: Option<&pm_model::Node>) -> bool {
+fn flag(node: Option<&gs_model::Node>) -> bool {
     matches!(
-        node.map(pm_model::Node::kind),
-        Some(pm_model::NodeKind::Bool(true))
+        node.map(gs_model::Node::kind),
+        Some(gs_model::NodeKind::Bool(true))
     )
 }
 
@@ -340,15 +340,15 @@ fn flag(node: Option<&pm_model::Node>) -> bool {
 /// misses the model, the layer isn't an imported model, or its format has no
 /// material slots.
 pub fn pick_part(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     time: f64,
     layer: &str,
     ray: &Ray,
     assets: &dyn AssetGeometry,
-) -> Result<Option<pm_scene3d::geometry::PartHit>> {
+) -> Result<Option<gs_scene3d::geometry::PartHit>> {
     let comp_id = snapshot.open_comp();
     let root = snapshot.root().ok_or_else(|| invalid("No project"))?;
-    let comp = pm_kernel::model::comp_node(root, comp_id.as_deref())
+    let comp = gs_kernel::model::comp_node(root, comp_id.as_deref())
         .ok_or_else(|| invalid("No composition"))?;
     let Some((_, node)) = crate::view::layer_by_id(comp, layer) else {
         return Ok(None);
@@ -356,7 +356,7 @@ pub fn pick_part(
     let Some(asset) = model_asset(node) else {
         return Ok(None);
     };
-    let r = pm_kernel::commands::scene3d::resolve_scene(snapshot, comp_id.as_deref(), time)
+    let r = gs_kernel::commands::scene3d::resolve_scene(snapshot, comp_id.as_deref(), time)
         .map_err(|e| invalid(e.to_string()))?;
     let Some(world) = r.model_worlds.get(layer) else {
         return Ok(None);
@@ -364,7 +364,7 @@ pub fn pick_part(
     pick_asset_part(root, node, asset, *world, time, ray, assets)
 }
 
-fn model_asset(layer: &pm_model::Node) -> Option<&str> {
+fn model_asset(layer: &gs_model::Node) -> Option<&str> {
     crate::view::node_str(
         layer
             .get("d")?
@@ -376,16 +376,16 @@ fn model_asset(layer: &pm_model::Node) -> Option<&str> {
 }
 
 fn pick_asset_part(
-    root: &pm_model::Node,
-    layer: &pm_model::Node,
+    root: &gs_model::Node,
+    layer: &gs_model::Node,
     asset: &str,
     world: [f64; 16],
     time: f64,
     ray: &Ray,
     assets: &dyn AssetGeometry,
-) -> Result<Option<pm_scene3d::geometry::PartHit>> {
+) -> Result<Option<gs_scene3d::geometry::PartHit>> {
     let record = root.get("assets").and_then(|assets| assets.get(asset));
-    let record = from_model(&record.map_or(pm_model::Value::Null, pm_model::Node::to_value))?;
+    let record = from_model(&record.map_or(gs_model::Value::Null, gs_model::Node::to_value))?;
     assets
         .part_at(
             asset,
@@ -400,16 +400,16 @@ fn pick_asset_part(
 /// The composition camera's eye (the shot), as `scene` sees it.
 /// Evaluate the same model sample for Properties selection and viewport picking.
 pub fn model_part(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     time: f64,
     layer: &str,
     key: Option<&str>,
     ray: Option<&Ray>,
     assets: &dyn AssetGeometry,
-) -> Result<Option<pm_scene3d::geometry::PartPlacement>> {
+) -> Result<Option<gs_scene3d::geometry::PartPlacement>> {
     let comp = snapshot.open_comp();
     let root = snapshot.root().ok_or_else(|| invalid("No project"))?;
-    let r = pm_kernel::commands::scene3d::resolve_scene(snapshot, comp.as_deref(), time)
+    let r = gs_kernel::commands::scene3d::resolve_scene(snapshot, comp.as_deref(), time)
         .map_err(|e| invalid(e.to_string()))?;
     let Some(world) = r.model_worlds.get(layer) else {
         return Ok(None);
@@ -439,7 +439,7 @@ pub fn model_part(
     result.map_err(Into::into)
 }
 
-fn eye_of(r: &pm_scene3d::service::ResolvedScene, width: f64, height: f64) -> Eye {
+fn eye_of(r: &gs_scene3d::service::ResolvedScene, width: f64, height: f64) -> Eye {
     let cam = &r.scene["camera"];
     let n = |k: &str, d: f64| cam["p"][k]["v"].as_f64().unwrap_or(d);
     let mut pose = Pose {
@@ -488,16 +488,16 @@ fn eye_of(r: &pm_scene3d::service::ResolvedScene, width: f64, height: f64) -> Ey
 /// The imported-model part under composition pixel `at` through the shot
 /// camera, nearest first across every model layer: `(layer, hit)`.
 pub fn pick_part_at(
-    snapshot: &pm_kernel::Snapshot,
+    snapshot: &gs_kernel::Snapshot,
     time: f64,
     at: [f64; 2],
     assets: &dyn AssetGeometry,
-) -> Result<Option<(String, pm_scene3d::geometry::PartHit)>> {
+) -> Result<Option<(String, gs_scene3d::geometry::PartHit)>> {
     let comp_id = snapshot.open_comp();
     let root = snapshot.root().ok_or_else(|| invalid("No project"))?;
-    let comp = pm_kernel::model::comp_node(root, comp_id.as_deref())
+    let comp = gs_kernel::model::comp_node(root, comp_id.as_deref())
         .ok_or_else(|| invalid("No composition"))?;
-    let r = pm_kernel::commands::scene3d::resolve_scene(snapshot, comp_id.as_deref(), time)
+    let r = gs_kernel::commands::scene3d::resolve_scene(snapshot, comp_id.as_deref(), time)
         .map_err(|e| invalid(e.to_string()))?;
     let ray = eye_of(
         &r,
@@ -505,8 +505,8 @@ pub fn pick_part_at(
         node::number(comp.get("h")).unwrap_or(1080.),
     )
     .ray(at);
-    let mut best: Option<(String, pm_scene3d::geometry::PartHit)> = None;
-    for layer in pm_kernel::model::layers_of(comp) {
+    let mut best: Option<(String, gs_scene3d::geometry::PartHit)> = None;
+    for layer in gs_kernel::model::layers_of(comp) {
         if layer.get("on").and_then(crate::view::node_bool) == Some(false) {
             continue;
         }
@@ -536,7 +536,7 @@ pub fn scene(p: &Published, time: f64) -> Result<Scene> {
 pub fn scene_with_bounds(
     p: &Published,
     time: f64,
-    mut bounds_of: impl FnMut(&str) -> Option<pm_kernel::Bounds>,
+    mut bounds_of: impl FnMut(&str) -> Option<gs_kernel::Bounds>,
 ) -> Result<Scene> {
     build_scene(p, time, Some(&mut bounds_of))
 }
@@ -544,18 +544,18 @@ pub fn scene_with_bounds(
 fn build_scene(
     p: &Published,
     time: f64,
-    bounds_of: Option<&mut dyn FnMut(&str) -> Option<pm_kernel::Bounds>>,
+    bounds_of: Option<&mut dyn FnMut(&str) -> Option<gs_kernel::Bounds>>,
 ) -> Result<Scene> {
     let comp_id = p.snapshot.open_comp();
     let root = p.snapshot.root().ok_or_else(|| invalid("No project"))?;
-    let comp = pm_kernel::model::comp_node(root, comp_id.as_deref())
+    let comp = gs_kernel::model::comp_node(root, comp_id.as_deref())
         .ok_or_else(|| invalid("No composition"))?;
     // Asked for every revision of every project: a composition with no 3D
     // layer answers from its nodes, before anything is converted.
     if !has_roles(comp) {
         return Err(invalid("No 3D layers"));
     }
-    let r = pm_kernel::commands::scene3d::resolve_scene(&p.snapshot, comp_id.as_deref(), time)
+    let r = gs_kernel::commands::scene3d::resolve_scene(&p.snapshot, comp_id.as_deref(), time)
         .map_err(|e| invalid(e.to_string()))?;
     let Eye {
         pose: mut shot,
@@ -570,7 +570,7 @@ fn build_scene(
     let n = |key: &str, default| r.scene["camera"]["p"][key]["v"].as_f64().unwrap_or(default);
     let default_camera = default_camera_25d(width, height);
     let legacy_framing =
-        r.camera_id.is_none() && uses_default_25d_camera(pm_kernel::model::layers_of(comp));
+        r.camera_id.is_none() && uses_default_25d_camera(gs_kernel::model::layers_of(comp));
     let editor_lens = Lens::Perspective {
         fov: if legacy_framing {
             default_camera.fov
@@ -616,11 +616,11 @@ fn build_scene(
 fn scene_items(
     p: &Published,
     time: f64,
-    comp: &pm_model::Node,
-    r: &pm_scene3d::service::ResolvedScene,
+    comp: &gs_model::Node,
+    r: &gs_scene3d::service::ResolvedScene,
     bridge: [f64; 16],
     q: &mut ViewportQueries<'_, '_>,
-    mut bounds_of: Option<&mut dyn FnMut(&str) -> Option<pm_kernel::Bounds>>,
+    mut bounds_of: Option<&mut dyn FnMut(&str) -> Option<gs_kernel::Bounds>>,
 ) -> Result<Vec<Item>> {
     let root = p.snapshot.root().ok_or_else(|| invalid("No project"))?;
     let height = node::number(comp.get("h")).unwrap_or(1080.);
@@ -629,15 +629,15 @@ fn scene_items(
     ];
     let mut records = serde_json::Value::Null;
     let mut items = vec![];
-    for (index, layer) in pm_kernel::model::layers_of(comp).enumerate() {
+    for (index, layer) in gs_kernel::model::layers_of(comp).enumerate() {
         if layer.get("on").and_then(crate::view::node_bool) == Some(false) {
             continue;
         }
-        let kind = node::string(layer.get("type")).and_then(pm_model::JsString::as_str);
-        let id = node::string(layer.get("id")).and_then(pm_model::JsString::as_str);
+        let kind = node::string(layer.get("type")).and_then(gs_model::JsString::as_str);
+        let id = node::string(layer.get("id")).and_then(gs_model::JsString::as_str);
         let name = || {
             node::string(layer.get("name"))
-                .map(pm_model::JsString::to_string_lossy)
+                .map(gs_model::JsString::to_string_lossy)
                 .unwrap_or_default()
         };
         let own_lock = flag(layer.get("lock"));
@@ -681,7 +681,7 @@ fn scene_items(
                     max: [0.25; 3],
                 };
                 let transformed =
-                    pm_scene3d::geometry::transform(local, *world).unwrap_or(Bounds {
+                    gs_scene3d::geometry::transform(local, *world).unwrap_or(Bounds {
                         min: [pivot[0] - 0.25, pivot[1] - 0.25, pivot[2] - 0.25],
                         max: [pivot[0] + 0.25, pivot[1] + 0.25, pivot[2] + 0.25],
                     });
@@ -698,7 +698,7 @@ fn scene_items(
                                 local.max[i]
                             }
                         });
-                        pm_scene3d::geometry::transform(Bounds { min: c, max: c }, *world)
+                        gs_scene3d::geometry::transform(Bounds { min: c, max: c }, *world)
                             .ok()
                             .map(|b| b.min)
                     })
@@ -734,7 +734,7 @@ fn scene_items(
                 let world = multiply(&bridge, &pixel_world);
                 let parent = multiply(
                     &position_world,
-                    &pm_eval::space3d::translation(0., 0., -position[2]),
+                    &gs_eval::space3d::translation(0., 0., -position[2]),
                 );
                 let parent_world = multiply(&bridge, &parent);
                 let pivot = transform_aim(&parent_world, &position);
@@ -746,7 +746,7 @@ fn scene_items(
                     max: [x1, y1, 0.],
                 };
                 let transformed =
-                    pm_scene3d::geometry::transform(local, world).unwrap_or(Bounds {
+                    gs_scene3d::geometry::transform(local, world).unwrap_or(Bounds {
                         min: [pivot[0] - pad, pivot[1] - pad, pivot[2] - pad],
                         max: [pivot[0] + pad, pivot[1] + pad, pivot[2] + pad],
                     });
@@ -788,7 +788,7 @@ fn scene_items(
             }
             continue;
         }
-        let Some(role) = pm_scene3d::layer_role(layer) else {
+        let Some(role) = gs_scene3d::layer_role(layer) else {
             let Some(id) = id else { continue };
             let extrusion = matches!(kind, Some("text" | "shape"))
                 && three_d
@@ -829,14 +829,14 @@ fn scene_items(
             let world = multiply(&bridge, &pixel_world);
             let parent = multiply(
                 &position_world,
-                &pm_eval::space3d::translation(0., 0., -position[2]),
+                &gs_eval::space3d::translation(0., 0., -position[2]),
             );
             let parent_world = multiply(&bridge, &parent);
             let local = Bounds {
                 min: [local.x0, local.y0, 0.],
                 max: [local.x1, local.y1, 0.],
             };
-            let Ok(bounds) = pm_scene3d::geometry::transform(local, world) else {
+            let Ok(bounds) = gs_scene3d::geometry::transform(local, world) else {
                 continue;
             };
             let corners = std::array::from_fn(|n| {
@@ -899,7 +899,7 @@ fn scene_items(
                     continue;
                 };
                 let data =
-                    from_model(&data_node.map_or(pm_model::Value::Null, pm_model::Node::to_value))?;
+                    from_model(&data_node.map_or(gs_model::Value::Null, gs_model::Node::to_value))?;
                 if crate::fields::environment(&data).is_some() {
                     continue;
                 }
@@ -915,7 +915,7 @@ fn scene_items(
                 } else {
                     &NoAssets
                 };
-                let local = pm_scene3d::geometry::local_bounds(
+                let local = gs_scene3d::geometry::local_bounds(
                     source,
                     assets,
                     &records,
@@ -925,7 +925,7 @@ fn scene_items(
                     min: [-0.5; 3],
                     max: [0.5; 3],
                 });
-                let Ok(bounds) = pm_scene3d::geometry::transform(local, *world) else {
+                let Ok(bounds) = gs_scene3d::geometry::transform(local, *world) else {
                     continue;
                 };
                 let box_corners = (0..8)
@@ -937,7 +937,7 @@ fn scene_items(
                                 local.max[i]
                             }
                         });
-                        pm_scene3d::geometry::transform(Bounds { min: c, max: c }, *world)
+                        gs_scene3d::geometry::transform(Bounds { min: c, max: c }, *world)
                             .ok()
                             .map(|b| b.min)
                     })
@@ -979,7 +979,7 @@ fn scene_items(
                 };
                 let pivot = translation(world);
                 let data =
-                    from_model(&data_node.map_or(pm_model::Value::Null, pm_model::Node::to_value))?;
+                    from_model(&data_node.map_or(gs_model::Value::Null, gs_model::Node::to_value))?;
                 let s = 0.18;
                 items.push(Item {
                     position: q.channels(
@@ -1041,7 +1041,7 @@ fn light_values(
     time: f64,
     keys: [&str; 3],
 ) -> Vec3 {
-    let mut mirror = pm_kernel::QueryMirror::new(p);
+    let mut mirror = gs_kernel::QueryMirror::new(p);
     let open = p.snapshot.open_comp();
     std::array::from_fn(|i| {
         let q = serde_json::json!({"op":"evP","comp":open,"open":open,"layer":index,"t":time,
@@ -1063,12 +1063,12 @@ pub fn framed(scene: &Scene, from: Pose, selection: &[String]) -> Option<Pose> {
         .any(|i| selection.contains(&i.id))
         .then_some(selection);
     let b = scene.bounds(only).or_else(|| scene.bounds(None))?;
-    Some(pm_scene3d::navigation::frame(from, b, scene.lens))
+    Some(gs_scene3d::navigation::frame(from, b, scene.lens))
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_scene3d::schema;
+    use gs_scene3d::schema;
     #[allow(dead_code)]
     mod drag_fixture {
         include!("../../kernel/src/drag_fixture.rs");
@@ -1101,7 +1101,7 @@ mod tests {
                 Role::Object, json!({"object":{"source":{"primitive":"box"}}})
             ).unwrap()}
         }));
-        let p = pm_kernel::detached_publication(
+        let p = gs_kernel::detached_publication(
             "heavy-viewport",
             to_model(&json!({
                 "id":"heavy", "w":1920, "h":1080, "fps":30, "dur":5, "layers":layers
@@ -1147,10 +1147,10 @@ mod tests {
         });
         measure("uses_default_25d_camera", 2., &mut || {
             let comp = p.snapshot.root().unwrap();
-            assert!(!uses_default_25d_camera(pm_kernel::model::layers_of(comp)));
+            assert!(!uses_default_25d_camera(gs_kernel::model::layers_of(comp)));
         });
         measure("resolve_scene", 8., &mut || {
-            let scene = pm_kernel::commands::scene3d::resolve_scene(&p.snapshot, None, 0.).unwrap();
+            let scene = gs_kernel::commands::scene3d::resolve_scene(&p.snapshot, None, 0.).unwrap();
             assert!(scene.model_worlds.contains_key("studio"));
         });
         measure("pick_part_at", 8., &mut || {
@@ -1164,7 +1164,7 @@ mod tests {
 
     #[test]
     fn large_composition_viewport() {
-        let journals = std::env::temp_dir().join(format!("pm-viewport-{}", std::process::id()));
+        let journals = std::env::temp_dir().join(format!("gs-viewport-{}", std::process::id()));
         let (actor, kernel) = drag_fixture::open(journals.clone());
         let published = kernel.published(drag_fixture::PROJECT).unwrap();
         let mut project = from_model(&published.snapshot.root().unwrap().to_value()).unwrap();
@@ -1186,9 +1186,9 @@ mod tests {
             "d":{"definition":schema::CAMERA,"data":schema::layer_data(Role::Camera, serde_json::json!({"camera":{}})).unwrap()}
         });
         let with_camera =
-            pm_kernel::detached_publication(drag_fixture::PROJECT, to_model(&project));
-        fn viewport_bounds(_: &str) -> Option<pm_kernel::Bounds> {
-            Some(pm_kernel::Bounds {
+            gs_kernel::detached_publication(drag_fixture::PROJECT, to_model(&project));
+        fn viewport_bounds(_: &str) -> Option<gs_kernel::Bounds> {
+            Some(gs_kernel::Bounds {
                 x0: -20.,
                 y0: -15.,
                 x1: 80.,
@@ -1204,7 +1204,7 @@ mod tests {
             ("dense", &*published, 1.9, 316, false),
             ("dense with camera", &with_camera, 1.9, 316, true),
         ] {
-            let cases: [Option<fn(&str) -> Option<pm_kernel::Bounds>>; 2] =
+            let cases: [Option<fn(&str) -> Option<gs_kernel::Bounds>>; 2] =
                 [Some(viewport_bounds), None];
             for bounds_of in cases {
                 let start = std::time::Instant::now();
@@ -1270,7 +1270,7 @@ mod tests {
         }
         // The native viewer reuses a mirror for its callback. Exercise that
         // callback as well as one that can measure all text in the fixture.
-        let mut mirror = pm_kernel::QueryMirror::new(&with_camera);
+        let mut mirror = gs_kernel::QueryMirror::new(&with_camera);
         let start = std::time::Instant::now();
         for _ in 0..10 {
             let viewport = scene_with_bounds(&with_camera, 1.9, |id| {
@@ -1290,9 +1290,9 @@ mod tests {
     fn legacy_fixture_items(
         p: &Published,
         time: f64,
-        bounds_of: Option<fn(&str) -> Option<pm_kernel::Bounds>>,
+        bounds_of: Option<fn(&str) -> Option<gs_kernel::Bounds>>,
     ) -> Vec<Item> {
-        let mut mirror = pm_kernel::QueryMirror::new(p);
+        let mut mirror = gs_kernel::QueryMirror::new(p);
         let q = mirror.queries();
         let bridge = pixel_to_scene(1920., 1080.);
         let mut items = Vec::new();
@@ -1323,7 +1323,7 @@ mod tests {
             let position = channels(["position.x", "position.y", "position.z"], 0.);
             let parent = multiply(
                 &positioning,
-                &pm_eval::space3d::translation(0., 0., -position[2]),
+                &gs_eval::space3d::translation(0., 0., -position[2]),
             );
             let parent_world = multiply(&bridge, &parent);
             let local = Bounds {
@@ -1351,7 +1351,7 @@ mod tests {
                 locked: layer.effectively_locked,
                 world,
                 parent_world,
-                bounds: pm_scene3d::geometry::transform(local, world).unwrap(),
+                bounds: gs_scene3d::geometry::transform(local, world).unwrap(),
                 box_corners: Some(corners),
                 pivot: transform_aim(&parent_world, &position),
                 target: None,
@@ -1371,9 +1371,9 @@ mod tests {
     fn a_composition_without_3d_layers_answers_from_its_nodes() {
         let has = |layers: serde_json::Value| {
             let parsed =
-                pm_model::json::parse(&serde_json::json!({"id":"c","layers":layers}).to_string())
+                gs_model::json::parse(&serde_json::json!({"id":"c","layers":layers}).to_string())
                     .unwrap();
-            has_roles(pm_model::Document::new(Some(parsed), 1).root().unwrap())
+            has_roles(gs_model::Document::new(Some(parsed), 1).root().unwrap())
         };
         assert!(!has(serde_json::json!([])));
         assert!(!has(serde_json::json!([
@@ -1402,12 +1402,12 @@ mod tests {
                 {"id":"control","type":"null","threeD":true,"on":true,"from":0,"dur":2,"p":{}}
             ]
         });
-        let actor = pm_kernel::KernelActor::spawn(pm_kernel::KernelConfig::default());
+        let actor = gs_kernel::KernelActor::spawn(gs_kernel::KernelConfig::default());
         let kernel = actor.handle();
         kernel
             .open(
                 "p",
-                pm_kernel::OpenSource::Untitled(pm_scene3d::to_model(&p)),
+                gs_kernel::OpenSource::Untitled(gs_scene3d::to_model(&p)),
             )
             .wait()
             .unwrap()
@@ -1419,7 +1419,7 @@ mod tests {
         assert!(!active.has_camera);
         let child = active.items.iter().find(|item| item.id == "child").unwrap();
         assert!(child.is_plane && child.locked);
-        let mut mirror = pm_kernel::QueryMirror::new(&published);
+        let mut mirror = gs_kernel::QueryMirror::new(&published);
         let legacy_world = mirror
             .queries()
             .world_3d(None, "child", 0.5, false)
@@ -1440,9 +1440,9 @@ mod tests {
     fn flat_3d_layers_enable_navigation_with_the_legacy_eye() {
         let value = serde_json::json!({"w":800,"h":500,"layers":[{"id":"flat","type":"solid","threeD":true}]});
         let root =
-            pm_model::Node::from_value(pm_model::json::parse(&value.to_string()).unwrap(), 1);
+            gs_model::Node::from_value(gs_model::json::parse(&value.to_string()).unwrap(), 1);
         assert!(has_roles(&root));
-        assert!(uses_default_25d_camera(pm_kernel::model::layers_of(&root)));
+        assert!(uses_default_25d_camera(gs_kernel::model::layers_of(&root)));
         let camera = default_camera_25d(800., 500.);
         let eye = Eye {
             pose: Pose {

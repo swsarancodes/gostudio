@@ -1,6 +1,6 @@
 //! Disposable synthetic profiles and read-only corpus inputs. Source bytes are
 //! copied before opening: locks, saves and recovery never touch the corpus.
-use pm_mcp::{Automation, McpSession};
+use gs_mcp::{Automation, McpSession};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -11,7 +11,7 @@ pub struct Scratch(pub PathBuf);
 impl Scratch {
     pub fn new() -> std::io::Result<Self> {
         let path = std::fs::canonicalize(std::env::temp_dir())?
-            .join(pm_kernel::new_id("pm-acceptance-synthetic"));
+            .join(gs_kernel::new_id("gs-acceptance-synthetic"));
         std::fs::create_dir(&path)?;
         Ok(Self(path))
     }
@@ -21,7 +21,7 @@ impl Scratch {
                 "corpus input must be an ordinary file",
             ));
         }
-        let destination = self.0.join(format!("corpus-{ordinal:04}.pmv"));
+        let destination = self.0.join(format!("corpus-{ordinal:04}.gsv"));
         // create_new prevents an accidental overwrite even inside our scratch.
         let mut input = std::fs::File::open(source)?;
         let mut out = std::fs::OpenOptions::new()
@@ -96,20 +96,20 @@ impl Fixture {
     pub fn verify_saved(&mut self) -> Result<(), String> {
         let before = without_revision(self.document()?);
         let result = self.call("save_project", json!({}))?;
-        let opened = pm_kernel::project_io::open_project(
+        let opened = gs_kernel::project_io::open_project(
             Path::new(result["path"].as_str().ok_or("missing save path")?),
             Default::default(),
         )
         .map_err(|e| e.to_string())?;
-        let store = pm_kernel::DocumentStore::open(opened);
-        let realized = pm_model::canonical::realize_project(
+        let store = gs_kernel::DocumentStore::open(opened);
+        let realized = gs_model::canonical::realize_project(
             store
                 .snapshot()
                 .document
                 .to_value()
                 .ok_or("missing saved document")?,
         );
-        let saved: Value = serde_json::from_str(&pm_model::json::to_canonical_string(&realized))
+        let saved: Value = serde_json::from_str(&gs_model::json::to_canonical_string(&realized))
             .map_err(|e| e.to_string())?;
         assert_eq!(without_revision(saved), before);
         Ok(())
@@ -135,7 +135,7 @@ pub fn tool_error(session: &mut McpSession, name: &str, args: Value) -> Result<V
         .ok_or_else(|| format!("{name} unexpectedly succeeded"))?;
     // Internal diagnostics retain typed codes. The actual MCP transport exposes
     // precisely Error.message; it must never serialize those codes into text.
-    let response = pm_mcp::failure(error.clone());
+    let response = gs_mcp::failure(error.clone());
     if response
         != serde_json::json!({"content":[{"type":"text","text":error.message}],"isError":true})
     {
@@ -168,16 +168,16 @@ pub const CORPUS: &[(&str, &[u8])] = &[
     (
         "json",
         include_bytes!(
-            "../../../../../engine/crates/pm-model/tests/fixtures/containers/json-plain.pmv"
+            "../../../../../engine/crates/gs-model/tests/fixtures/containers/json-plain.gsv"
         ),
     ),
     (
-        "pmv3",
-        include_bytes!("../../../../../engine/crates/pm-model/tests/fixtures/containers/pmv3.pmv"),
+        "gsv3",
+        include_bytes!("../../../../../engine/crates/gs-model/tests/fixtures/containers/gsv3.gsv"),
     ),
     (
-        "pmv4",
-        include_bytes!("../../../../../engine/crates/pm-model/tests/fixtures/containers/pmv4.pmv"),
+        "gsv4",
+        include_bytes!("../../../../../engine/crates/gs-model/tests/fixtures/containers/gsv4.gsv"),
     ),
 ];
 pub fn corpus_fixture(name: &str) -> Result<(), String> {
@@ -186,7 +186,7 @@ pub fn corpus_fixture(name: &str) -> Result<(), String> {
         .find(|(id, _)| *id == name)
         .ok_or("unknown public corpus fixture")?;
     let source = Scratch::new().map_err(|e| e.to_string())?;
-    let path = source.0.join("public-synthetic.pmv");
+    let path = source.0.join("public-synthetic.gsv");
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
     crate::scenarios::corpus_copy(&path, 0)?;
     assert_eq!(std::fs::read(path).map_err(|e| e.to_string())?, *bytes);

@@ -1,7 +1,7 @@
-//! Opt-in main-thread diagnostics (`PM_NATIVE_MAIN_TRACE=1`, or a file path
+//! Opt-in main-thread diagnostics (`GS_NATIVE_MAIN_TRACE=1`, or a file path
 //! for an app LaunchServices started, whose stderr goes nowhere). Off by
 //! default: no timer, probe or output in normal runs. Lines go to stderr (or
-//! that file) as `PM_MAIN {json}` so stdout stays reserved for MCP and the
+//! that file) as `GS_MAIN {json}` so stdout stays reserved for MCP and the
 //! perf gate.
 use std::{
     sync::OnceLock,
@@ -10,7 +10,7 @@ use std::{
 
 pub fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("PM_NATIVE_MAIN_TRACE").is_ok_and(|v| v == "1" || v.starts_with('/')))
+    *ON.get_or_init(|| std::env::var("GS_NATIVE_MAIN_TRACE").is_ok_and(|v| v == "1" || v.starts_with('/')))
 }
 
 /// The process clock the lines carry (`t`, ms since the first diagnostic
@@ -43,10 +43,10 @@ pub fn line(value: serde_json::Value) {
         let writer = WRITER.get_or_init(|| {
             let (queue, rx) = Queue::new(QUEUE_LINES);
             std::thread::Builder::new()
-                .name("pm-diag".into())
+                .name("gs-diag".into())
                 .spawn(move || {
                     use std::io::Write;
-                    let file = std::env::var("PM_NATIVE_MAIN_TRACE")
+                    let file = std::env::var("GS_NATIVE_MAIN_TRACE")
                         .ok()
                         .filter(|v| v.starts_with('/'))
                         .and_then(|path| {
@@ -63,7 +63,7 @@ pub fn line(value: serde_json::Value) {
                 .ok()
                 .map(|_| queue)
         });
-        let line = format!("PM_MAIN {value}");
+        let line = format!("GS_MAIN {value}");
         match writer {
             Some(queue) => queue.push(line),
             None => eprintln!("{line}"),
@@ -93,7 +93,7 @@ impl Queue {
         if missing > 0
             && self
                 .tx
-                .try_send(format!(r#"PM_MAIN {{"dropped":{missing}}}"#))
+                .try_send(format!(r#"GS_MAIN {{"dropped":{missing}}}"#))
                 .is_err()
         {
             self.dropped.fetch_add(missing + 1, Relaxed);
@@ -213,7 +213,7 @@ pub static EDITORS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUs
 
 pub fn install_probe(cx: &mut gpui::App) {
     // High frequency latency sampling is opt-in, even when trace logging is on.
-    if !enabled() || std::env::var_os("PM_NATIVE_RESPONSIVENESS_PROBE").is_none() {
+    if !enabled() || std::env::var_os("GS_NATIVE_RESPONSIVENESS_PROBE").is_none() {
         return;
     }
     let timer = cx.background_executor().clone();
@@ -234,7 +234,7 @@ pub fn install_probe(cx: &mut gpui::App) {
             if reported.elapsed() >= Duration::from_secs(1) {
                 line(serde_json::json!({"probe_worst_ms":worst,
                     "editors":EDITORS.load(std::sync::atomic::Ordering::Relaxed),
-                    "queue_beat_ms":pm_telemetry::main_thread::since_queue_beat_ms()}));
+                    "queue_beat_ms":gs_telemetry::main_thread::since_queue_beat_ms()}));
                 worst = 0.;
                 reported = Instant::now();
             }
@@ -243,13 +243,13 @@ pub fn install_probe(cx: &mut gpui::App) {
     .detach();
 }
 
-/// Where the main thread is during a stall (`PM_MAIN {"stall_stacks":..}`):
+/// Where the main thread is during a stall (`GS_MAIN {"stall_stacks":..}`):
 /// a watchdog thread that, while the main thread's heartbeat
-/// (`pm_telemetry::main_thread`, shared with the hang watchdog) is over 50 ms
+/// (`gs_telemetry::main_thread`, shared with the hang watchdog) is over 50 ms
 /// late, samples the main thread every 20 ms, then reports the return
 /// addresses with the image's load address for `atos -l`. Tracing runs only.
 mod stall_sampler {
-    use pm_telemetry::main_thread as main;
+    use gs_telemetry::main_thread as main;
     use std::time::Duration;
 
     pub fn beat() {
@@ -259,7 +259,7 @@ mod stall_sampler {
     pub fn start() {
         main::install();
         let _ = std::thread::Builder::new()
-            .name("pm-stall-sampler".into())
+            .name("gs-stall-sampler".into())
             .spawn(watch);
     }
 
@@ -300,7 +300,7 @@ mod tests {
         assert_eq!(drained, ["line 0", "line 1"]);
         queue.push("line 5".into());
         let drained: Vec<String> = rx.try_iter().collect();
-        assert_eq!(drained, [r#"PM_MAIN {"dropped":3}"#, "line 5"]);
+        assert_eq!(drained, [r#"GS_MAIN {"dropped":3}"#, "line 5"]);
         queue.push("line 6".into());
         assert_eq!(rx.try_iter().collect::<Vec<_>>(), ["line 6"]);
     }

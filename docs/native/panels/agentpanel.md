@@ -1,6 +1,6 @@
 # Agent panel model (Wave 4 head start)
 
-Package: `pm-panel-agentpanel`, at `apps/native/crates/panel-agentpanel`.
+Package: `gs-panel-agentpanel`, at `apps/native/crates/panel-agentpanel`.
 Scope: **MODEL ONLY**, pure Rust, Linux-testable. No GPUI, WebKit, V8,
 Node, Chromium, renderer, colours, metrics, layout, typography or new display copy.
 Node is used only by the optional frozen-source oracle generator.
@@ -58,7 +58,7 @@ explicit errors. A switch of the visible thread does not change effect ownership
 or private answer drafts. Row ids/ranges, `send_message`, `launch_background`,
 question ids and kernel layer ids provide headless/agent/MCP entry points.
 
-The `pm-agents::persistence::Threads` archive remains the lossless storage
+The `gs-agents::persistence::Threads` archive remains the lossless storage
 representation. `Panel::load`/`save` use its `Store` trait **on a worker**, supplied
 by the kernel storage owner; this crate opens no profile or second library writer.
 Attachments are hydrated for editing, detached before archive writes, and written
@@ -136,7 +136,7 @@ text hit-testing are external host responsibilities.
 
 | Decision | Rule and reason |
 |---|---|
-| Reuse `pm-agents` storage/provider types and the kernel actor, not a panel-owned document/profile writer. | N3/N4/N6: one authority, preserve exact archive and compatibility shapes. |
+| Reuse `gs-agents` storage/provider types and the kernel actor, not a panel-owned document/profile writer. | N3/N4/N6: one authority, preserve exact archive and compatibility shapes. |
 | Keep the v1.2.0 command/shortcut semantics, including loose Agent modifiers, blocking-question submit, rich token moves and native paste. | N2/N3: authored actions and local focus semantics survive the rewrite. |
 | Model effects never fabricate success, files, cancellations, approvals or project edits. | N3/N7: inspectable pending work, exact target ids, explicit acknowledgements. |
 | Main-thread commands return futures/effects; synchronous Store operations and snapshot-index construction are worker work. | N1/N8: no disk/provider/JS wait in input handling. |
@@ -162,18 +162,18 @@ text hit-testing are external host responsibilities.
 
    ```toml
    [[package]]
-   name = "pm-panel-agentpanel"
+   name = "gs-panel-agentpanel"
    version = "0.1.0"
    dependencies = [
-    "pm-agents",
-    "pm-kernel",
-    "pm-model",
+    "gs-agents",
+    "gs-kernel",
+    "gs-model",
     "serde_json",
    ]
    ```
 
    The integration lane must add/regenerate this entry before the original
-   checkout can run `cargo test --locked -p pm-panel-agentpanel`.
+   checkout can run `cargo test --locked -p gs-panel-agentpanel`.
 2. **Kernel storage adapter and lifecycle fencing.** Supply `Store` on the existing
    storage owner's worker; do not open another `LibraryWriter`. Supply a real
    `DocumentLease` that prevents close/reopen/rebind until its value is dropped
@@ -182,7 +182,7 @@ text hit-testing are external host responsibilities.
    alternatively its owner may add an atomic document-id admission guard. The
    Linux lease double proves adapter behavior, not a production shell lease.
 3. **Provider worker/controller.** Route Send/Steer/Answer/Stop/task Stop to existing
-   `pm-agents`, feed contiguous run-scoped events back, and deliver explicit
+   `gs-agents`, feed contiguous run-scoped events back, and deliver explicit
    failures. Inject the live provider/model/effort-capability catalog and defaults,
    persist global provider preferences through the kernel settings API, perform
    generated-title requests, and supply connection statuses. No credentials or
@@ -205,7 +205,7 @@ text hit-testing are external host responsibilities.
 Specify/review the v4 control/disclosure/focus map, placement target ids and
 loading representation, file/visual preview/error representation, and reconcile
 shipped popover actions with `design/language.md` §12's native docked surface.
-Use existing pm-design tokens when a visual layer is built. There is deliberately
+Use existing gs-design tokens when a visual layer is built. There is deliberately
 no fallback layout, invented message copy or styling in this crate. All future
 visual output remains provisional until design review.
 
@@ -219,15 +219,15 @@ the package stanza above; no dependency versions changed.
 Commands in that copied `apps/native` workspace:
 
 ```sh
-cargo test --locked -p pm-panel-agentpanel
-cargo clippy --locked -p pm-panel-agentpanel --all-targets --no-deps -- -D warnings
-cargo test --locked -p pm-kernel -p pm-agents
+cargo test --locked -p gs-panel-agentpanel
+cargo clippy --locked -p gs-panel-agentpanel --all-targets --no-deps -- -D warnings
+cargo test --locked -p gs-kernel -p gs-agents
 ```
 
 The final run passes **100 panel tests** (16 composer, 15 input/view, 9 interaction,
 7 real-kernel, 50 model and 3 placement), strict clippy with **zero warnings**,
 and package-scoped `cargo fmt --check`. Existing dependency regression results:
-**95 pm-agents + 273 pm-kernel = 368 passed**, with **one pre-existing ignored
+**95 gs-agents + 273 gs-kernel = 368 passed**, with **one pre-existing ignored
 kernel test**. Both requested staged Gitleaks scans and the repository hook pass.
 The original checkout was also tested with `--locked`: it stops before compiling
 because the unowned shared lock lacks the stanza above, as expected.

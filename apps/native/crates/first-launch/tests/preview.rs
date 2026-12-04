@@ -1,6 +1,6 @@
-//! Powermove Preview's copy from the main app and its write guard, on a
+//! goStudio Preview's copy from the main app and its write guard, on a
 //! fixture main profile, project folder and media folder.
-use pm_first_launch::preview::{self, Guard};
+use gs_first_launch::preview::{self, Guard};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -21,7 +21,7 @@ fn fixture() -> Fixture {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let support = root.join("Library/Application Support");
-    let main = support.join(pm_first_launch::BETA_BUNDLE_ID);
+    let main = support.join(gs_first_launch::BETA_BUNDLE_ID);
     let preview = support.join(preview::PREVIEW.profile_folder);
     let owner = root.join("Projects");
     let media = root.join("Footage");
@@ -32,10 +32,10 @@ fn fixture() -> Fixture {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
     };
-    write(owner.join("Cut.pmv"), b"{\"project\":\"cut\"}");
+    write(owner.join("Cut.gsv"), b"{\"project\":\"cut\"}");
     write(media.join("clip.mov"), b"not really a movie");
     let meta =
-        json!({"file": {"path": owner.join("Cut.pmv"), "dev": "1", "ino": "2", "savedHash": "h"}});
+        json!({"file": {"path": owner.join("Cut.gsv"), "dev": "1", "ino": "2", "savedHash": "h"}});
     write(
         main.join("store/projectMeta.cut.json"),
         meta.to_string().as_bytes(),
@@ -116,10 +116,10 @@ fn the_copy_brings_the_library_and_never_sign_ins_or_the_session_in_flight() {
     assert!(p.join("ext-history/ext.json").is_file());
     // The project file is a clone in Preview's own folder, and the library
     // entry names it, with the clone's file identity.
-    let clone = p.join("Projects/Cut.pmv");
+    let clone = p.join("Projects/Cut.gsv");
     assert_eq!(
         fs::read(&clone).unwrap(),
-        fs::read(f.owner.join("Cut.pmv")).unwrap()
+        fs::read(f.owner.join("Cut.gsv")).unwrap()
     );
     let meta = read(p.join("store/projectMeta.cut.json"));
     assert_eq!(meta["file"]["path"], json!(clone));
@@ -128,7 +128,7 @@ fn the_copy_brings_the_library_and_never_sign_ins_or_the_session_in_flight() {
     assert_eq!(meta["file"]["dev"], json!(stat.dev().to_string()));
     assert_eq!(meta["file"]["savedHash"], "h");
     assert_eq!(record.projects.len(), 1);
-    assert_eq!(record.projects[0].original, f.owner.join("Cut.pmv"));
+    assert_eq!(record.projects[0].original, f.owner.join("Cut.gsv"));
     // Media keeps its place; the main profile's own media is Preview's copy.
     let project = read(p.join("store/project.lib.json"));
     assert_eq!(project["media"][0], json!(f.media.join("clip.mov")));
@@ -157,7 +157,7 @@ fn the_copy_brings_the_library_and_never_sign_ins_or_the_session_in_flight() {
     fs::create_dir_all(p.join("cloud")).unwrap();
     fs::write(p.join("cloud/secrets"), b"preview session").unwrap();
     fs::write(p.join("store/preview-only.json"), b"{}").unwrap();
-    fs::write(p.join("Projects/Cut.pmv"), b"edited in preview").unwrap();
+    fs::write(p.join("Projects/Cut.gsv"), b"edited in preview").unwrap();
     preview::request(p).unwrap();
     assert!(preview::needs_copy(p));
     preview::copy_from_main(&f.main, p).unwrap();
@@ -168,7 +168,7 @@ fn the_copy_brings_the_library_and_never_sign_ins_or_the_session_in_flight() {
     );
     assert!(!p.join("store/preview-only.json").exists());
     assert_eq!(
-        fs::read(p.join("Projects/Cut.pmv")).unwrap(),
+        fs::read(p.join("Projects/Cut.gsv")).unwrap(),
         b"{\"project\":\"cut\"}"
     );
     // The main app, its project and its media: byte for byte, time for time.
@@ -178,7 +178,7 @@ fn the_copy_brings_the_library_and_never_sign_ins_or_the_session_in_flight() {
 /// Runs in a child process: applies the guard, then tries each write.
 #[test]
 fn guard_child() {
-    let Ok(spec) = std::env::var("PM_PREVIEW_GUARD_SPEC") else {
+    let Ok(spec) = std::env::var("GS_PREVIEW_GUARD_SPEC") else {
         return;
     };
     let spec: Value = serde_json::from_str(&spec).unwrap();
@@ -222,7 +222,7 @@ fn guarded_writes(guard: bool, f: &Fixture, writes: &[PathBuf]) -> Vec<bool> {
         json!({"guard": guard, "profiles": [f.main], "preview": [f.preview], "writes": writes});
     let out = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "guard_child", "--nocapture", "--test-threads=1"])
-        .env("PM_PREVIEW_GUARD_SPEC", spec.to_string())
+        .env("GS_PREVIEW_GUARD_SPEC", spec.to_string())
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -242,14 +242,14 @@ fn the_guard_refuses_every_write_to_the_main_app_and_allows_preview_its_own() {
         f.main.join("store/projectMeta.cut.json"),
         f.main.join("store/new.json"),
         f.main.join("extensions/ext/manifest.json"),
-        f.owner.join("Cut.pmv"),
+        f.owner.join("Cut.gsv"),
         f.owner
-            .join(".Cut.pmv.0b7c2c2e-2f0e-4c39-9d5b-1d8d4c3b2a10.tmp"),
-        f.owner.join("Cut.pmvlock"),
+            .join(".Cut.gsv.0b7c2c2e-2f0e-4c39-9d5b-1d8d4c3b2a10.tmp"),
+        f.owner.join("Cut.gsvlock"),
     ];
     let own_writes = vec![
         f.preview.join("store/new.json"),
-        f.preview.join("Projects/Cut.pmv"),
+        f.preview.join("Projects/Cut.gsv"),
         f.preview.join("Media Storage/proxy.mov"),
     ];
     let before = [&f.main, &f.owner].map(|p| snapshot(p));
@@ -259,7 +259,7 @@ fn the_guard_refuses_every_write_to_the_main_app_and_allows_preview_its_own() {
     let spec = json!({"guard": true, "profiles": [f.main], "preview": [f.preview], "writes": all});
     let out = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "guard_child", "--nocapture", "--test-threads=1"])
-        .env("PM_PREVIEW_GUARD_SPEC", spec.to_string())
+        .env("GS_PREVIEW_GUARD_SPEC", spec.to_string())
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);
@@ -281,7 +281,7 @@ fn the_guard_refuses_every_write_to_the_main_app_and_allows_preview_its_own() {
 /// what every Bash call in Preview got inside its guard).
 #[test]
 fn nested_sandbox_probe() {
-    if std::env::var_os("PM_NESTED_SANDBOX_PROBE").is_none() {
+    if std::env::var_os("GS_NESTED_SANDBOX_PROBE").is_none() {
         return;
     }
     let status = Command::new("/usr/bin/sandbox-exec")
@@ -294,7 +294,7 @@ fn nested_sandbox_probe() {
 /// test binary) as Preview would start an agent CLI.
 #[test]
 fn agent_guard_child() {
-    let Ok(spec) = std::env::var("PM_AGENT_GUARD_SPEC") else {
+    let Ok(spec) = std::env::var("GS_AGENT_GUARD_SPEC") else {
         return;
     };
     let spec: Value = serde_json::from_str(&spec).unwrap();
@@ -320,7 +320,7 @@ fn agent_guard_child() {
                     "--nocapture",
                     "--test-threads=1",
                 ])
-                .env("PM_NESTED_SANDBOX_PROBE", "1")
+                .env("GS_NESTED_SANDBOX_PROBE", "1")
                 .output()
                 .unwrap();
             let stdout = String::from_utf8_lossy(&out.stdout);
@@ -343,7 +343,7 @@ fn agent_clis_start_outside_the_guard_so_their_own_sandboxed_shells_run() {
     let f = fixture();
     let exe = std::env::current_exe().unwrap();
     let runtimes = f.preview.join("runtimes");
-    let resources = f.owner.join("Powermove Preview.app/Contents/Resources");
+    let resources = f.owner.join("goStudio Preview.app/Contents/Resources");
     let probes = [
         runtimes.join(".versions/claude-2.1.280-1/bin/claude"),
         runtimes.join(".versions/codex-0.200.0-1/bin/codex"),
@@ -365,7 +365,7 @@ fn agent_clis_start_outside_the_guard_so_their_own_sandboxed_shells_run() {
             "--nocapture",
             "--test-threads=1",
         ])
-        .env("PM_AGENT_GUARD_SPEC", spec.to_string())
+        .env("GS_AGENT_GUARD_SPEC", spec.to_string())
         .output()
         .unwrap();
     let stdout = String::from_utf8_lossy(&out.stdout);

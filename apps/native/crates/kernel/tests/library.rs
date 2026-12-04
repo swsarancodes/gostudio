@@ -3,9 +3,9 @@
 
 mod common;
 
-use pm_kernel::library::{LibraryStore, StoreKey, legacy_apply_patches, parse_key};
-use pm_kernel::{Caller, History, HistoryCall, Kernel, KernelConfig, OpenSource, Reply, Request};
-use pm_model::json::{Value, parse, to_canonical_string};
+use gs_kernel::library::{LibraryStore, StoreKey, legacy_apply_patches, parse_key};
+use gs_kernel::{Caller, History, HistoryCall, Kernel, KernelConfig, OpenSource, Reply, Request};
+use gs_model::json::{Value, parse, to_canonical_string};
 
 fn store() -> LibraryStore {
     LibraryStore::open(&common::crate_dir().join("tests/fixtures/library-store"))
@@ -37,7 +37,7 @@ fn keys_follow_the_registry() {
         })
     );
     assert_eq!(parse_key("project.bad id"), None);
-    assert_eq!(parse_key("pm.projects"), None, "no pm.* file namespace");
+    assert_eq!(parse_key("gs.projects"), None, "no gs.* file namespace");
     assert_eq!(parse_key(&format!("project.{}", "x".repeat(121))), None);
 }
 
@@ -84,7 +84,7 @@ fn load_applies_the_journal_like_get_async_and_overlays_session() {
     assert!(session.get("view").is_none() && session.get("history").is_none());
     assert_eq!(
         p.history.unwrap().get("format").and_then(Value::as_str),
-        Some("powermove-history-dictionary")
+        Some("gostudio-history-dictionary")
     );
     assert!(p.workspace.is_some());
 }
@@ -190,10 +190,10 @@ fn v1_3_gzip_disk_envelopes_are_decoded() {
     assert_eq!(layers(&doc), ["Before"]);
     // A truncated or oversized envelope is refused, never half-read.
     let bad =
-        parse(r#"{"__powermoveDiskValue":1,"encoding":"gzip","bytes":999,"data":"H4sIAAAAAAAA"}"#)
+        parse(r#"{"__gostudioDiskValue":1,"encoding":"gzip","bytes":999,"data":"H4sIAAAAAAAA"}"#)
             .unwrap();
-    assert!(pm_kernel::library::decode_disk_value(bad.clone(), 1 << 20).is_err());
-    assert!(pm_kernel::library::decode_disk_value(bad, 10).is_err());
+    assert!(gs_kernel::library::decode_disk_value(bad.clone(), 1 << 20).is_err());
+    assert!(gs_kernel::library::decode_disk_value(bad, 10).is_err());
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn recovery_sequences_keep_rewound_edits_in_plain_and_stringified_slots() {
 /// one in its session record (newer meta first, then the older state).
 #[test]
 fn a_projects_saved_workspace_is_read_as_its_open_takes_it() {
-    let root = std::env::temp_dir().join(format!("pm-saved-workspace-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("gs-saved-workspace-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("store")).unwrap();
     let write = |key: &str, text: &str| std::fs::write(root.join(format!("store/{key}.json")), text).unwrap();

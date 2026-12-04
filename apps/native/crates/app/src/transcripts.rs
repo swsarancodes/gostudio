@@ -1,6 +1,6 @@
 //! Transcripts kept with the media they came from, and made ahead of time:
 //! clips with speech are transcribed in the background when they are
-//! imported, so an agent's `transcribe_media` / `pm.media.understand()` and
+//! imported, so an agent's `transcribe_media` / `gs.media.understand()` and
 //! Generate Captions answer from the cache at once.
 //!
 //! - **Key.** A transcript is named by its media's content, never its path:
@@ -27,7 +27,7 @@
 //!   in are skipped. Nothing runs while Settings › Transcription › Transcribe
 //!   Speech on Import is off or no model is installed.
 use crate::transcription::{self, Failure, Gate, Request, Transcript};
-use pm_transcribe::vad::Verdict;
+use gs_transcribe::vad::Verdict;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     io::{Read, Seek, SeekFrom},
@@ -225,7 +225,7 @@ fn hear(path: &Path) -> Result<Option<Verdict>, String> {
             .collect(),
         _ => vec![],
     };
-    Ok(transcription::listen(path, &spans)?.map(|samples| pm_transcribe::vad::classify(&samples)))
+    Ok(transcription::listen(path, &spans)?.map(|samples| gs_transcribe::vad::classify(&samples)))
 }
 
 /// Running on battery power now.
@@ -298,7 +298,7 @@ fn stamp(path: &Path) -> std::io::Result<Stamp> {
 /// The sampled content hash of a linked file (see the module notes).
 fn fingerprint(path: &Path, stamp: &Stamp) -> std::io::Result<String> {
     let mut file = std::fs::File::open(path)?;
-    let mut hash = blake3::Hasher::new_derive_key("powermove transcript content v1");
+    let mut hash = blake3::Hasher::new_derive_key("gostudio transcript content v1");
     hash.update(&stamp.len.to_le_bytes());
     hash.update(&(stamp.modified_ns.div_euclid(1_000_000_000) as i64).to_le_bytes());
     let mut read_at = |at: u64, len: u64, hash: &mut blake3::Hasher| -> std::io::Result<()> {
@@ -389,7 +389,7 @@ impl Transcripts {
         });
         let queue = Arc::downgrade(&service);
         std::thread::Builder::new()
-            .name("pm-transcripts".into())
+            .name("gs-transcripts".into())
             .spawn(move || {
                 set_thread_qos();
                 while let Some(service) = queue.upgrade() {

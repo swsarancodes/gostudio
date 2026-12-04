@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-PANIC): the status
+// goStudio notice: modified from upstream fx (patch P-PANIC): the status
 // ticker starts in its runtime's panic context (core/shared/panic_context.zig).
 //! Carries out `src/core/recovery/` plans for one model request.
 //!

@@ -9,7 +9,7 @@ use crate::{
     Binding, EditSession, FieldState, Inspector, InspectorError, PropertyAction, ServiceIntent,
     Value,
 };
-use pm_kernel::{Caller, Request};
+use gs_kernel::{Caller, Request};
 
 #[derive(Clone, Debug)]
 struct Entry {

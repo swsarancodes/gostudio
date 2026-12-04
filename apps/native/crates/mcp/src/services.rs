@@ -61,7 +61,7 @@ impl ToolOutput {
     }
     pub fn content(self) -> Result<Value> {
         let mut content = vec![
-            json!({"type":"text","text":pm_model::json::to_canonical_string(&crate::model(&self.value))}),
+            json!({"type":"text","text":gs_model::json::to_canonical_string(&crate::model(&self.value))}),
         ];
         for image in self.images {
             let bytes = image.data.as_bytes();
@@ -178,7 +178,7 @@ pub struct VideoExportRequest {
     pub snapshot: FrozenProject,
     /// Pin the native publication before the worker starts, including media and
     /// the targeted composition. A later edit cannot invalidate this export.
-    pub publication: Option<Arc<pm_kernel::Published>>,
+    pub publication: Option<Arc<gs_kernel::Published>>,
     pub cancel: Arc<AtomicBool>,
     pub options: VideoOptions,
     /// Explicit isolated destination. Host must use atomic no-clobber publish,
@@ -304,7 +304,7 @@ pub struct NativeExportChild;
 impl ExportChild for NativeExportChild {
     fn video(&self, _: &VideoExportRequest) -> Result<VideoDelivered> {
         Err(Error::unavailable(
-            "pm-engine-service export child, original media resolver, fonts and extension definitions",
+            "gs-engine-service export child, original media resolver, fonts and extension definitions",
         ))
     }
 }
@@ -419,7 +419,7 @@ impl Automation {
             times: times.clone(),
             width,
         };
-        let engine=self.engine.as_ref().ok_or_else(||Error::unavailable("pm-engine-service Headless frame renderer, encoded PNG/JPEG, fonts and original media resolver"))?;
+        let engine=self.engine.as_ref().ok_or_else(||Error::unavailable("gs-engine-service Headless frame renderer, encoded PNG/JPEG, fonts and original media resolver"))?;
         let result = engine.capture_snapshot(&request, &snapshot)?;
         // Capture is document-bound even if a host completes work late.
         let moved = self.moved_on(&snapshot)?;
@@ -563,7 +563,7 @@ impl Automation {
         };
         let engine = self.engine.as_ref().ok_or_else(|| {
             Error::unavailable(format!(
-                "pm-engine-service {} worker, original media resolver and encoded results",
+                "gs-engine-service {} worker, original media resolver and encoded results",
                 operation.tool()
             ))
         })?;
@@ -621,7 +621,7 @@ pub fn captions(layer: &Value, format: &str) -> Result<String> {
         let finite = |v: Option<&Value>| -> Option<f64> {
             let v = v?;
             if v.as_str()
-                .is_some_and(|s| pm_model::json::js_trim(s).is_empty())
+                .is_some_and(|s| gs_model::json::js_trim(s).is_empty())
             {
                 return None;
             }
@@ -635,7 +635,7 @@ pub fn captions(layer: &Value, format: &str) -> Result<String> {
                     }
                 }
                 Value::Number(n) => n.as_f64()?,
-                _ => pm_model::json::string_to_number(
+                _ => gs_model::json::string_to_number(
                     &crate::model(v).to_js_string().to_string_lossy(),
                 ),
             };
@@ -662,7 +662,7 @@ pub fn captions(layer: &Value, format: &str) -> Result<String> {
             .replace('\r', "\n");
         let text = raw
             .lines()
-            .map(|s| pm_model::json::js_trim(&spaces.replace_all(s, " ")).to_owned())
+            .map(|s| gs_model::json::js_trim(&spaces.replace_all(s, " ")).to_owned())
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join("\n");

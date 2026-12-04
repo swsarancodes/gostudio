@@ -1,4 +1,4 @@
-//! PM-718: a person's Undo or Redo racing an agent's edit. An MCP or Aero
+//! PM-718: a person's Undo or Redo racing an agent's edit. An MCP or goStudio Agent
 //! edit is a mutation lease (`MutateBegin`, writes, `MutateFinish`) that
 //! spans several actor calls; the person's command can arrive before it
 //! begins, while it applies, after its last write but before the step is
@@ -7,11 +7,11 @@
 //! newest finished step; an edit still applying is never cut, folded into
 //! or undone in part.
 
-use pm_kernel::tx::{
+use gs_kernel::tx::{
     Ack, Call, Caller, EditCall, GestureCall, Handled, HistoryCall, Project, Reply, Request,
 };
-use pm_kernel::{Command, DocumentStore, Origin, WriteBody};
-use pm_model::json::{Value, parse};
+use gs_kernel::{Command, DocumentStore, Origin, WriteBody};
+use gs_model::json::{Value, parse};
 
 const PROJECT: &str = r##"{
   "id": "P", "name": "Fixture", "compId": "C1", "compName": "Main",
@@ -40,7 +40,7 @@ fn agent() -> Caller {
     Caller::realm(AGENT, 1, Origin::Mcp)
 }
 
-/// An extension realm: its `PM.Edit.mutate` is a lease too, and it can
+/// An extension realm: its `GS.Edit.mutate` is a lease too, and it can
 /// begin one inside an edit already open.
 fn page() -> Caller {
     Caller::realm(PAGE, 1, Origin::Extension)
@@ -124,7 +124,7 @@ fn persons_step(p: &mut Project) {
     assert!(matches!(ack.reply, Reply::Applied { .. }));
 }
 
-/// The agent's lease, opened as Aero opens it: guarded by the revision it
+/// The agent's lease, opened as goStudio Agent opens it: guarded by the revision it
 /// planned against.
 fn agent_begins(p: &mut Project, planned: u64) -> Result<u64, Ack> {
     let ack = p

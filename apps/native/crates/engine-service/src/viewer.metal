@@ -9,7 +9,7 @@ vertex float4 vs(uint i [[vertex_id]]) {
 float dec(float v) { float m=abs(v); return copysign(m<=0.04045 ? m/12.92 : pow((m+0.055)/1.055,2.4),v); }
 float pq(float n) { float y=pow(max(n,0.0)/10000.0,2610.0/16384.0); return pow((3424.0/4096.0+2413.0/128.0*y)/(1.0+2392.0/128.0*y),2523.0/32.0); }
 float unpq(float e) { float p=pow(max(e,0.0),32.0/2523.0); return 10000.0*pow(max(p-3424.0/4096.0,0.0)/(2413.0/128.0-2392.0/128.0*p),16384.0/2610.0); }
-// BT.2390 as the engine's output tone (pm_color::tonemap pm_eetf), in nits:
+// BT.2390 as the engine's output tone (gs_color::tonemap gs_eetf), in nits:
 // light past the source peak is held at it, so a target at or above the
 // source is still a hold, never a pass-through.
 float eetf(float n,float source,float target) {
@@ -29,7 +29,7 @@ float3 mastering(float3 p,float4 u) {
     c*=y>0?pow(y,1.0/gamma-1.0):0;
     return float3(hlg(c.r),hlg(c.g),hlg(c.b));
 }
-// The SDR delivery rule (pm_color::delivery, SDR_MIN/SDR_MAX defined when the
+// The SDR delivery rule (gs_color::delivery, SDR_MIN/SDR_MAX defined when the
 // library is built) on one premultiplied engine sample (mode 3): each channel
 // clipped, so a reduction or a bilinear tap averages what the SDR file holds,
 // never light above white. Other modes keep the signal.

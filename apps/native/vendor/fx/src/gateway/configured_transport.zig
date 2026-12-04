@@ -1,4 +1,4 @@
-// Powermove notice: modified from upstream fx (patch P-HOST-MESSAGES): the
+// goStudio notice: modified from upstream fx (patch P-HOST-MESSAGES): the
 // Anthropic API version is one public constant, shared with the host transport.
 //! Sends requests to a custom model connection
 //! (`src/core/config/configured_provider.zig`) for every protocol it can
@@ -31,7 +31,7 @@ pub const max_models_bytes = 4 * 1024 * 1024;
 /// Reads a successful streamed reply. `progress` is told about each event.
 pub const ConsumeFn = *const fn (alloc: Allocator, reader: *std.Io.Reader, request: streams.ModelRequest, progress: ?sse.Progress) anyerror!streams.Result;
 
-/// Powermove (P-HOST-MESSAGES): the one Anthropic API version, shared with
+/// goStudio (P-HOST-MESSAGES): the one Anthropic API version, shared with
 /// the host transport (`host_chat_completions.zig`).
 pub const anthropic_version = "2023-06-01";
 

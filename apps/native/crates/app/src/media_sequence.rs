@@ -1,9 +1,9 @@
 //! File ▸ Import Image Sequence… and numbered stills picked or dropped as
 //! media: today's `chooseSequence` sheet, then an import that reads the
-//! frames into one clip on the import worker (`pm_builtins::media_import`).
+//! frames into one clip on the import worker (`gs_builtins::media_import`).
 use crate::{platform, session::Controller, sheets::OpenSheet};
 use gpui::Context;
-use pm_builtins::media_import::{ImportRequest, SequenceImport, order_sequence};
+use gs_builtins::media_import::{ImportRequest, SequenceImport, order_sequence};
 use std::{path::PathBuf, rc::Rc};
 
 /// The picker's filter: `IMAGE_SEQUENCE_ACCEPT`, and the film scan and
@@ -82,7 +82,7 @@ impl Choice {
         let gaps = ordered
             .as_ref()
             .ok()
-            .and_then(|_| pm_media::image::sequence::ImageSequence::from_paths(&selected).ok())
+            .and_then(|_| gs_media::image::sequence::ImageSequence::from_paths(&selected).ok())
             .map(|s| s.gaps)
             .unwrap_or_default();
         Self {
@@ -333,7 +333,7 @@ impl Controller {
             .and_then(|p| {
                 let root = p.snapshot.root()?;
                 let open = p.snapshot.open_comp();
-                let comp = pm_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
+                let comp = gs_kernel::model::comp_node(root, open.as_deref()).unwrap_or(root);
                 comp.get("fps")
                     .or_else(|| root.get("fps"))
                     .and_then(|n| n.to_value().as_f64())
@@ -348,7 +348,7 @@ fn sheet(
     choice: &Choice,
     fps: &str,
     window: &objc2_app_kit::NSWindow,
-    tokens: &pm_design::Tokens,
+    tokens: &gs_design::Tokens,
 ) -> (OpenSheet, objc2::rc::Retained<objc2_app_kit::NSTextField>) {
     use crate::dialogs::sheet_layout::native::{Sheet, colour};
     use objc2_app_kit::{NSAccessibility, NSFont, NSTextField};

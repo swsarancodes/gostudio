@@ -15,7 +15,7 @@ use crate::{
     text::TextField,
 };
 use gpui::{prelude::*, *};
-use pm_design::{
+use gs_design::{
     Elevation, Text, Tokens,
     motion::{Animated, Preset},
 };
@@ -268,7 +268,7 @@ impl Kit {
             .children(trail.map(|s| self.symbol(s, m.symbol_inline - 2., Weight::Medium, c.muted)));
         let d = match kind {
             Button::Primary => {
-                let (accent, edge) = (c.accent, pm_design::mix(c.accent, 0x000000, 0.28));
+                let (accent, edge) = (c.accent, gs_design::mix(c.accent, 0x000000, 0.28));
                 d.bg(rgb(accent))
                     .shadow(vec![
                         BoxShadow {
@@ -293,13 +293,13 @@ impl Kit {
                             inset: false,
                         },
                     ])
-                    .active_style(move |s| s.bg(rgb(pm_design::mix(accent, 0x000000, 0.12))))
+                    .active_style(move |s| s.bg(rgb(gs_design::mix(accent, 0x000000, 0.12))))
             }
             Button::Neutral | Button::Destructive => {
                 let (raised, text) = (c.raised, c.text);
                 d.bg(rgb(raised))
                     .elevated(t, Elevation::Raised)
-                    .active_style(move |s| s.bg(rgb(pm_design::mix(raised, text, pressed))))
+                    .active_style(move |s| s.bg(rgb(gs_design::mix(raised, text, pressed))))
             }
             Button::Quiet => {
                 let text = c.text;
@@ -450,8 +450,8 @@ impl Kit {
                 .w(px(w))
                 .h(px(h))
                 .rounded_full()
-                .bg(rgb(pm_design::mix(
-                    pm_design::mix(c.panel, c.text, 0.18),
+                .bg(rgb(gs_design::mix(
+                    gs_design::mix(c.panel, c.text, 0.18),
                     c.text,
                     at.clamp(0., 1.),
                 )))
@@ -565,7 +565,7 @@ impl Kit {
                     .ml(px(-knob * value))
                     .size(px(knob))
                     .rounded_full()
-                    .bg(rgb(if t.scheme == pm_design::Scheme::Dark {
+                    .bg(rgb(if t.scheme == gs_design::Scheme::Dark {
                         c.text
                     } else {
                         c.raised
@@ -745,7 +745,7 @@ impl Kit {
             .bg(rgb(t.colors.window))
             .text_color(rgb(t.colors.text))
             .text_role(t, Text::Body)
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .children(sidebar)
             .child(
                 div()
@@ -1003,7 +1003,7 @@ impl Render for Tip {
                 .elevated(t, Elevation::Menu)
                 .text_role(t, Text::Caption)
                 .text_color(rgb(t.colors.text))
-                .font_family(pm_design::TEXT_FONT)
+                .font_family(gs_design::TEXT_FONT)
                 .child(self.text.clone()),
         )
     }
@@ -1030,7 +1030,7 @@ impl Kit {
             &self.values,
             key,
             target,
-            preset.map_or(pm_design::motion::Spring::SNAP, |p| self.t.spring(p)),
+            preset.map_or(gs_design::motion::Spring::SNAP, |p| self.t.spring(p)),
         )
     }
     /// Keeps frames coming while any [`Kit::animate`] value still moves. A view

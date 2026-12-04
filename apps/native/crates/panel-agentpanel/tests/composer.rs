@@ -1,6 +1,6 @@
 //! Source-derived cases: v1.2.0 inline-prompt.ts:46–73,196–368;
 //! attachments.ts:18–55; Composer.svelte:145–179. Synthetic inputs only.
-use pm_panel_agentpanel::{
+use gs_panel_agentpanel::{
     Error,
     composer::{Attachment, Draft, Part},
 };

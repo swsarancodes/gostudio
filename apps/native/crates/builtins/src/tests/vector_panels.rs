@@ -1,9 +1,9 @@
 use super::*;
-use pm_kernel::{
+use gs_kernel::{
     Call, Command, WriteBody,
     commands::vector::{PathEdit, VectorCommand},
 };
-use pm_panel_inspector::Inspector;
+use gs_panel_inspector::Inspector;
 
 fn setup() -> KernelActor {
     let actor = KernelActor::spawn(KernelConfig::default());
@@ -127,7 +127,7 @@ fn vector_panels_point_position_keys_whole_path_and_multi_edit_is_atomic() {
     kernel
         .call(
             "synthetic",
-            Request::new(Caller::native(), pm_kernel::HistoryCall::Undo),
+            Request::new(Caller::native(), gs_kernel::HistoryCall::Undo),
         )
         .wait()
         .unwrap()
@@ -201,7 +201,7 @@ fn vector_panels_point_position_keys_whole_path_and_multi_edit_is_atomic() {
 
 #[test]
 fn vector_panels_show_selected_morph_controls_before_paint() {
-    use pm_model::schema::{Codec, PathGeometry};
+    use gs_model::schema::{Codec, PathGeometry};
 
     let actor = setup();
     let kernel = actor.handle();
@@ -251,7 +251,7 @@ fn vector_panels_show_selected_morph_controls_before_paint() {
             "synthetic",
             Request::new(
                 Caller::native(),
-                pm_kernel::SelectionCall::LayerKeys(vec![("a".into(), key.into())]),
+                gs_kernel::SelectionCall::LayerKeys(vec![("a".into(), key.into())]),
             ),
         )
         .wait()
@@ -345,7 +345,7 @@ fn vector_panels_repeater_fade_has_two_independent_scrubs_and_linked_svg_has_no_
 
 #[test]
 fn vector_panels_controls_build_typed_commands_and_ghosts_stay_view_only() {
-    use pm_kernel::commands::vector::{StaggerOrder, VectorStylePatch};
+    use gs_kernel::commands::vector::{StaggerOrder, VectorStylePatch};
     let actor = setup();
     let kernel = actor.handle();
     let mut inspector = Inspector::new(kernel.published("synthetic").unwrap(), Default::default());
@@ -453,7 +453,7 @@ fn vector_panels_controls_build_typed_commands_and_ghosts_stay_view_only() {
     let add = action(&mut properties, &mut inspector, "menu", json!("add:wiggle")).unwrap();
     assert!(
         matches!(vector(add), VectorCommand::AddAnimator { animator, .. }
-        if animator.kind == Some(pm_model::schema::ShapeAnimatorKind::Wiggle))
+        if animator.kind == Some(gs_model::schema::ShapeAnimatorKind::Wiggle))
     );
     let remove = action(
         &mut properties,

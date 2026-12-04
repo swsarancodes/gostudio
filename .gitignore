@@ -35,7 +35,7 @@ DEPLOYMENT-*.md
 apps/desktop/dist-local-*/
 apps/desktop/test-results/
 
-# Powermove's FFmpeg build staged for packaging (engine/third_party/ffmpeg/package.sh)
+# goStudio's FFmpeg build staged for packaging (engine/third_party/ffmpeg/package.sh)
 apps/desktop/vendor/ffmpeg/
 
 # serve host build (npm package payload)
@@ -47,15 +47,18 @@ node_modules
 # native engine addon (bun run build:engine)
 apps/desktop/native/
 
-# pm-wasm build output (node engine/crates/pm-wasm/scripts/build.mjs)
+# gs-wasm build output (node engine/crates/gs-wasm/scripts/build.mjs)
 apps/desktop/src/renderer/public/engine/
 
 # Locally assembled Node CLI native runtimes (copied into dist for packaging)
 packages/cli/prebuilds/
 __pycache__/
 *.pyc
-engine/target/pm-wasm/
+engine/target/gs-wasm/
 
 # Local test runners and measurements
 test-results/
 MCPSPEED/
+
+# Local knowledge graph (graphify)
+graphify-out/

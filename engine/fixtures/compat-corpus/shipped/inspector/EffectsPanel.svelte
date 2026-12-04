@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { PanelProps, PowermoveAPI } from 'powermove';
+  import type { PanelProps, GoStudioAPI } from 'gostudio';
   import { provideInspectorContext } from './context';
   import EffectsSection from './EffectsSection.svelte';
   import InspectorSurface from './InspectorSurface.svelte';
@@ -10,7 +10,7 @@
   /* The applied-effects stack for the selected layer, split out of Properties
      so it can be docked on its own. Edits share the inspector's multi-edit
      context, exactly as they did when the stack lived inside Properties. */
-  let { panelId, api }: PanelProps & { api: PowermoveAPI } = $props();
+  let { panelId, api }: PanelProps & { api: GoStudioAPI } = $props();
   const { doc, sel } = provideInspectorContext(untrack(() => api));
   const meta = untrack(() => api.model.TYPE_META) as Record<string, { label?: string; effects?: boolean }>;
 

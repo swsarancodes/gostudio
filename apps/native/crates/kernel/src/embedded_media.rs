@@ -12,17 +12,17 @@
 //! the id: two (a replace, then a delete) leave which one the bytes are
 //! ambiguous, so they stay offline.
 //!
-//! PMV3 items carry no checksum. Their guarantee is compatibility-level: the
+//! GSV3 items carry no checksum. Their guarantee is compatibility-level: the
 //! v1 sampled fingerprint (64 KiB at start, middle and end behind the size)
 //! plus size equality (the fingerprint's size and any recorded `size` equal
 //! the item's length). A change outside the samples of an item above 192 KiB
-//! can pass; PMV4 items are proven whole by SHA-256.
+//! can pass; GSV4 items are proven whole by SHA-256.
 use crate::{
     History,
     library::LibraryProject,
     project_io::{self, MediaEntry, MediaSource, OpenOptions, ProjectFile},
 };
-use pm_model::{Node, NodeKind, Value};
+use gs_model::{Node, NodeKind, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -46,7 +46,7 @@ fn identity(id: &str, asset: &Value) -> Option<Identity> {
     Some(Identity {
         key: text("storageKey").unwrap_or_else(|| id.to_owned()),
         fingerprint: text("fingerprint"),
-        size: asset.get("size").map(pm_model::json::to_canonical_string),
+        size: asset.get("size").map(gs_model::json::to_canonical_string),
         kind: text("kind"),
         proxy: asset
             .get("playbackProxy")
@@ -54,7 +54,7 @@ fn identity(id: &str, asset: &Value) -> Option<Identity> {
             .map(|_| {
                 asset
                     .get("playbackProxyVersion")
-                    .map(pm_model::json::to_canonical_string)
+                    .map(gs_model::json::to_canonical_string)
                     .unwrap_or_default()
             }),
     })
@@ -100,7 +100,7 @@ pub(crate) fn for_copy(
     lib: &LibraryProject,
     store: Option<&Path>,
 ) -> Option<ProjectFile> {
-    // Every PMV4 media checksum is verified in the open's single hashing pass.
+    // Every GSV4 media checksum is verified in the open's single hashing pass.
     let opened = project_io::open_project(path, OpenOptions { verify_media: true }).ok()?;
     let file_root = opened.document.root();
     let mut file_history = None;
@@ -216,7 +216,7 @@ fn proven(entry: &MediaEntry, asset: &Identity) -> bool {
 }
 
 /// The original app's `v2` media fingerprint of an embedded item: 64 KiB
-/// start/middle/end samples behind `powermove-media-v2\n<size>\n`.
+/// start/middle/end samples behind `gostudio-media-v2\n<size>\n`.
 fn sampled_fingerprint(entry: &MediaEntry) -> Option<String> {
     let MediaSource::Embedded {
         file,
@@ -240,7 +240,7 @@ fn sampled_fingerprint(entry: &MediaEntry) -> Option<String> {
         return None;
     }
     let mut hash = Sha256::new();
-    hash.update(format!("powermove-media-v2\n{size}\n").as_bytes());
+    hash.update(format!("gostudio-media-v2\n{size}\n").as_bytes());
     let mut buffer = vec![0; sample as usize];
     for at in BTreeSet::from([0, (size - sample) / 2, size - sample]) {
         input.seek(SeekFrom::Start(offset + at)).ok()?;

@@ -6,7 +6,7 @@ extcheck-p2.md; the realm internals in
 
 ## Path
 
-`pm_compat_runner::host::ExtensionHost` is created per project window by
+`gs_compat_runner::host::ExtensionHost` is created per project window by
 `Controller::start_extensions`. One owner thread does everything that can wait:
 
 1. **Discover**: immediate children of `extensions-shared` (the shipped app's
@@ -36,11 +36,11 @@ only a composition switch or a whole-root write sends a document. The first
 document is serialized before the realm starts and parsed with `JSON.parse`
 (a pro project can be hundreds of megabytes).
 
-`PM.proj` is a view over the realm's mirror that records which records were
+`GS.proj` is a view over the realm's mirror that records which records were
 written; a boundary diffs and settles only those subtrees. Records an extension
 builds and inserts are compared slot by slot, since it may keep writing through
 its own reference. Replacing the whole project falls back to whole-tree diffs. `transport.rs`
-keeps `PM.time` a lock and a copy; the app's clock owner pushes time and receives
+keeps `GS.time` a lock and a copy; the app's clock owner pushes time and receives
 seek, play and pause.
 
 ## DOM panels
@@ -97,7 +97,7 @@ item's closure. `ui.confirm`, `ui.menu`, `ui.openExternal`, `panels.open` and
 `panel:context` contributions take this path. A tab menu waits 150 ms for
 contributions, then opens without them.
 
-`assets.import` and `PM.assets.add` go through Import Media (probe, retain, Project
+`assets.import` and `GS.assets.add` go through Import Media (probe, retain, Project
 panel, no layer) and answer with the new asset; bytes the realm made are written to a
 private temporary file first. `assets.pick` is the open panel; a picked file stays on
 disk behind an opaque token (`compat-runner/src/files.rs`) and reads its bytes only when
@@ -136,7 +136,7 @@ goes through a journal in `<profile>/agent-change-history/<project>` that a cras
 rolls back at the next start; `rescan_all` reloads every window at once. The
 palette's **Undo Extension Change** restores the newest change set.
 
-Every extension (owner + id) also has a local git history (`pm-ext-history`,
+Every extension (owner + id) also has a local git history (`gs-ext-history`,
 gix, objects and refs only) in `<profile>/extension-history/<owner>~<id>`, with
 the extension folder as its work tree. It records only: it reads extension
 folders and writes only inside `extension-history/` (under its per-profile
@@ -150,7 +150,7 @@ automatic updates record their own author after they finish. Undo still uses
 Built-in panels mount through `panels/<id>/mount.tsx` and the `BuiltinEnv`
 contract (`src/builtin.ts`). The build writes each built-in's source as an
 extension tree (`scripts/builtin-sources.ts`, shared imports become
-`powermove/*`), which the app writes once to `<profile>/builtin-extensions/`.
+`gostudio/*`), which the app writes once to `<profile>/builtin-extensions/`.
 `fork_builtin_extension` copies one with a `.forked-from` base;
 `stage_fork_rebase` merges a newer built-in line by line. A v4 extension whose
 `replaces` names a built-in runs in that panel's realm (`Builtins::replace`) with
@@ -158,17 +158,17 @@ the built-in's routes; removing it restores the built-in. A reloaded v4
 extension gets the previous version's `api.hot.data`. A panel published while a
 window is open is shown in it.
 
-`pm-mcp/src/extensions` holds the transaction, scanner and three-way merge;
+`gs-mcp/src/extensions` holds the transaction, scanner and three-way merge;
 `app/src/extension_authoring_tests.rs` drives the agent flow headless.
 
 ## Known limits
 
-- `PM.proj` hands out views: a project record read back is a view (its identity is
+- `GS.proj` hands out views: a project record read back is a view (its identity is
   stable), not the stored object. `structuredClone` accepts views; other natives that
   refuse proxies would not.
 
-- Raster overrides (a `raster` service wrapper or a replaced `PM.raster`) draw in the
-  viewer and in exports through the engine's compat rasters (`pm_render::compat`):
+- Raster overrides (a `raster` service wrapper or a replaced `GS.raster`) draw in the
+  viewer and in exports through the engine's compat rasters (`gs_render::compat`):
   `engine-service/src/compat.rs` holds the viewer's answers. A paused frame waits for
   its own answers and redraws when they land; a playing frame draws a late layer from
   its nearest answered frame (or not at all when it has none), and a scrubbed frame
@@ -187,7 +187,7 @@ window is open is shown in it.
   unreadable override fails that frame (the viewer holds it and does not ask again
   until an edit or new wrappers; an export fails with the extension's message).
   Answers are per document (kernel `doc_id`) and per wrapper generation (any
-  registration, removal or `PM.raster` change forgets them). A delivery (an export,
+  registration, removal or `GS.raster` change forgets them). A delivery (an export,
   a render cache fill; `ExportRequest::look` is false) gets a realm of its own
   (`compat-runner/src/host/export.rs`), started as the job starts: the window's
   trusted extensions as compiled then, with their storage as it was then, activate in
@@ -199,7 +199,7 @@ window is open is shown in it.
   a layout read it does not answer within 10 s, or with no page at all, fails the
   export rather than draw at a guessed place. An extension that runs in the window
   but does not start there fails the export by name, as does one that stops
-  responding. `renderFrameTo`/`PM.Export.snapshot` there render the frozen project
+  responding. `renderFrameTo`/`GS.Export.snapshot` there render the frozen project
   and ask that realm inline for their overrides. **Delivery policy:** a delivery only
   reads the outside world. `fetch` other than GET/HEAD is refused, storage writes stay
   in the realm, and anything that needs the window's UI (sheets, menus, imports,
@@ -214,7 +214,7 @@ window is open is shown in it.
   texture per raster for every band. Release, 2 s
   test export with four overrides: 16 s against 4.5 s without extensions (76 s before
   the upload fixes); about 6 s of that is realm answers (480 asks, ~12 ms each).
-- `render.renderFrameTo` and `PM.Export.snapshot` render one frame through the engine as
+- `render.renderFrameTo` and `GS.Export.snapshot` render one frame through the engine as
   main draws it (opaque over black, motion blur unless `{mblur:false}`, a target canvas
   filled and returned; snapshot at most `maxWidth` wide, no blur, JPEG 0.74). Each new
   frame is still a one-frame export in the engine process (`mcp_services::frame_renderer`);
@@ -270,12 +270,12 @@ window is open is shown in it.
   `dismissible: false`; `onClose` once on any close). The sheet's document is attached
   to the panel's remote-DOM applier, so its input reaches the realm as the panel's
   own. Its body is a fixed 280 pt tall and scrolls.
-- `PM.Fonts` (`api.media.fonts`) is main's: `system` is this Mac's CoreText families,
+- `GS.Fonts` (`api.media.fonts`) is main's: `system` is this Mac's CoreText families,
   `ensure(family, weight)` resolves once that face has settled in the page (loaded,
   or not available; at most 15 s). Each realm asks the window for the faces its
   project's text layers use (and `ensure` adds one); the app resolves each as a text
   layer does (the family, else `system-ui`, else the standard font) and serves the
-  engine's own face bytes to every page under the family's name (`pmcompat://…/font`),
+  engine's own face bytes to every page under the family's name (`gscompat://…/font`),
   loaded as `FontFace`s before later DOM batches apply; then the realm hears `fonts`,
   so measurements re-run.
 - `titlebar:right` has no host. `layer:context`, `timeline:context` and `viewer:context`

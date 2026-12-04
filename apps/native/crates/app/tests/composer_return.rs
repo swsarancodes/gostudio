@@ -224,7 +224,7 @@ fn main() {
     let kinds: [(&str, fn(&NativeTextSlot)); 4] = [
         ("agent panel", |slot| {
             slot.set_paste_handler(std::rc::Rc::new(|| false));
-            slot.set_placeholder("Message Powermove agent");
+            slot.set_placeholder("Message goStudio agent");
         }),
         ("steer", |slot| slot.set_placeholder("Tell the agent…")),
         ("caption", |_| {}),

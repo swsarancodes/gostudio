@@ -14,7 +14,7 @@ The tooling lives in `engine/corpus/`; captured data never enters the repository
   12 pixel-hash scenarios of `e2e/rendering-performance.spec.ts` and a large real project.
 - **Verify** (`src/verify.ts`): checks a capture against its manifest.
 
-Captures are written to `~/Library/Application Support/Powermove Engine Corpus/<capture-id>/`.
+Captures are written to `~/Library/Application Support/goStudio Engine Corpus/<capture-id>/`.
 The capture refuses to write inside the repository.
 
 ## Commands
@@ -42,7 +42,7 @@ Capture options:
 | `--label <text>` | Recorded in the manifest and used in the default id (default `v0`; corpus v1 uses `--label v1`) |
 | `--only <prefix,...>` | Only synthetic projects whose id starts with a prefix |
 | `--skip-synthetic`, `--skip-scenarios`, `--skip-real` | Leave out a part |
-| `--real <file.pmv>` | Real project (default `~/Documents/Powermove ad.pmv`) |
+| `--real <file.gsv>` | Real project (default `~/Documents/goStudio ad.gsv`) |
 | `--real-step <s>` | Sample spacing for the real project (default 2 s, plus the last frame) |
 | `--no-eval` | Skip evaluation dumps |
 | `--restart-every <n>` | Relaunch the app every n projects (default 30) |
@@ -51,8 +51,8 @@ Capture options:
 ## How the capture drives the app
 
 The app is launched the way the e2e helper does (`apps/desktop/e2e/helpers/app.ts`):
-Playwright's Electron driver, `POWERMOVE_BACKGROUND_TEST=1` (hidden window that never
-takes focus), an isolated temporary profile (`POWERMOVE_USER_DATA`), DevTools off, and
+Playwright's Electron driver, `GOSTUDIO_BACKGROUND_TEST=1` (hidden window that never
+takes focus), an isolated temporary profile (`GOSTUDIO_USER_DATA`), DevTools off, and
 native dialogs substituted. Only one app instance runs at a time.
 
 **Electron bridge.** Bun cannot host `_electron.launch` (it attaches to Electron's
@@ -62,8 +62,8 @@ CDP, which the renderer's CSP does not restrict. Closing skips the editor's clos
 decision (the profile is disposable) and kills Electron if it has not exited after 20 s.
 
 **Opening a project.** The generator writes documents with media named `media:<file>`.
-The capture opens the document with the app's `pm-open-project` event, imports each
-referenced file through `PM.assets.add` (fixture media from `engine/fixtures`,
+The capture opens the document with the app's `gs-open-project` event, imports each
+referenced file through `GS.assets.add` (fixture media from `engine/fixtures`,
 generated media from the capture's `generated/media`), rewrites the references to the
 asset ids the app assigned, reopens the rewritten document, and waits for media to load
 and for three consecutive identical renders (`settle`). `loaded.json` is the project as
@@ -72,25 +72,25 @@ loaded one are recorded per project (`hydrateIssues`; keyframe id reassignments,
 the loader does to effect parameters on every open, are counted apart as
 `keyIdRewrites`).
 
-**Rendering a sample** (`src/page.ts`, `capture`), with `PM.Export.busy` held as the
-exporter holds it and `PM.quality = 1`:
+**Rendering a sample** (`src/page.ts`, `capture`), with `GS.Export.busy` held as the
+exporter holds it and `GS.quality = 1`:
 
-1. `PM.prepareFrame(t)` (video frames). A throw is recorded as
+1. `GS.prepareFrame(t)` (video frames). A throw is recorded as
    `prepareError` and the sample is still rendered, as the compositor draws it.
 2. Pending GL errors are drained (recorded as warnings) so the errors recorded for the
    sample belong to its own renders.
-3. Opaque: `PM.GL.renderToPixels(t, w, h, {mblur: true, mbSamples: 16, shutter, opaque:
+3. Opaque: `GS.GL.renderToPixels(t, w, h, {mblur: true, mbSamples: 16, shutter, opaque:
    true, topDownOpaque: true})`, the export path's opaque capture.
 4. Transparent projects (`alpha`): `renderToPixels(t, w, h, {transparent: true, mblur:
    true, mbSamples: 20, shutter})`. The float readback inside it (`gl.readPixels` with
    `FLOAT`) is captured, and the 8-bit result is converted to straight alpha exactly as
    the exporter's `alphaFrame` does.
-5. Evaluation (below), with `PM.time = t`.
+5. Evaluation (below), with `GS.time = t`.
 
-**Legacy helpers.** Some functions the compositor uses are not on `PM`. The capture
+**Legacy helpers.** Some functions the compositor uses are not on `GS`. The capture
 bundles them from the same commit's source and loads them beside the app
 (`src/inject.ts`): `text-animation.ts` (`textAnimationState`, `animatedGlyphs`),
-`retiming.ts` (`sourceTime`). They take `PM` as an argument and share no
+`retiming.ts` (`sourceTime`). They take `GS` as an argument and share no
 module state with the app. The bundle uses a temporary directory removed in `finally`.
 
 ## Layout
@@ -132,7 +132,7 @@ than reproducing the legacy stale-upload bug. Produce corrected references
 with today's built app under the Electron lock:
 
 ```sh
-~/Library/Caches/powermove-engine/bin/pm-electron-lock \
+~/Library/Caches/gostudio-engine/bin/gs-electron-lock \
   bun engine/corpus/src/compclose1.ts "<motion capture directory>"
 ```
 
@@ -192,7 +192,7 @@ pixel, top-down rows, no padding. The JSON header beside each:
 
 | Field | Value |
 |---|---|
-| `format`, `version` | `powermove-corpus-rgba32f`, 1 |
+| `format`, `version` | `gostudio-corpus-rgba32f`, 1 |
 | `width`, `height`, `channels` | Pixel size; 4 |
 | `sampleType`, `endianness`, `rowOrder` | `f32`, `little`, `top-down` |
 | `alpha` | `premultiplied` |
@@ -204,16 +204,16 @@ pixel, top-down rows, no padding. The JSON header beside each:
 
 `src/output.ts` `readFloat` reads one back and checks the hash.
 
-**Evaluation dumps** (`format: powermove-corpus-eval`, version 1) hold, per composition
+**Evaluation dumps** (`format: gostudio-corpus-eval`, version 1) hold, per composition
 and recursively for every active precomp at its source time:
 
-- per layer: every channel from `PM.allProps` evaluated through `PM.ev`/`PM.evP`
+- per layer: every channel from `GS.allProps` evaluated through `GS.ev`/`GS.evP`
   (transform, content, effect, transition, mask, animator, range style, path, and
   shader-uniform channels), expression errors, active state, evaluated layer fields
   (blend, motion blur, visibility, matte mode, matte source, parent, group, 3D, solo),
   resolved content, local and world matrices, world opacity, the 3D plane matrix,
   `GL.bounds`, source time for video, precomp, and audio layers;
-- text: `PM.textLayout`, text raster geometry, and for animated or range-styled text the
+- text: `GS.textLayout`, text raster geometry, and for animated or range-styled text the
   animator weights, range styles, and every posed glyph (matrix relative to the glyph's
   baseline origin, opacity, blur, color, tracking, resolved style);
 - captions: caption bounds; shapes with paths: each path's values and group matrix;
@@ -223,7 +223,7 @@ and recursively for every active precomp at its source time:
 Non-finite numbers are written as strings (`"NaN"`, `"Infinity"`); `-0` is written as 0.
 
 **Historical Blender snapshots.** Earlier manifests can contain
-`powermove-corpus-blender` records and content-addressed assets. Verification
+`gostudio-corpus-blender` records and content-addressed assets. Verification
 continues to check those captures. Current captures use the app's 3D viewport
 and frame preparation; main no longer exposes the Blender snapshot recorder,
 so new manifests do not claim Blender snapshot coverage.
@@ -234,11 +234,11 @@ statement for statement up to its timing loop. `<label>.rgba8` is the exact
 spec's hash; `hashes.json` has the spec's evidence shape; the PNG is a top-down,
 straight-alpha view of it.
 
-**Manifest** (`format: powermove-engine-corpus`, version 1): capture id and label, start
+**Manifest** (`format: gostudio-engine-corpus`, version 1): capture id and label, start
 and finish times, engine commit, branch, dirty flag, and a content hash of
 `apps/desktop/out`, app and Electron versions, GPU, machine, the render settings above,
 whether the shader presets the generator extracted from `legacy/gl/shaders.ts` match
-`PM.SHADER_PRESETS`, the generated corpus, totals, every project record with every
+`GS.SHADER_PRESETS`, the generated corpus, totals, every project record with every
 sample's files (path, size, SHA-256), and the scenarios.
 
 ## Synthetic projects
@@ -278,7 +278,7 @@ extension hooks never touch other projects' frames.
 
 ## Real project
 
-`~/Documents/Powermove ad.pmv` (decision 13) is copied into the temporary profile and
+`~/Documents/goStudio ad.gsv` (decision 13) is copied into the temporary profile and
 opened through the app's Open command, so the original is never written; its hash is
 checked before and after. It is sampled every 2 s and at its last frame. Its captured
 data stays under the capture directory like everything else.
@@ -340,7 +340,7 @@ Captured 2026-10-12 after the amendment 14 fixes:
 | Blender snapshots, export and exportAlpha | none | 74 |
 | Projects with Blender problems | `3d/gltf-materials` | none |
 | Projects with GL errors | the four colour shader presets and `layers/shader-binding-quirks` | `layers/shader-binding-quirks` (the `int`, `vec2`, `vec4` binding above) |
-| Shader presets match `PM.SHADER_PRESETS` | yes | yes |
+| Shader presets match `GS.SHADER_PRESETS` | yes | yes |
 | Real project | 45 of 45 samples | 45 of 45 samples |
 
 Effect projects still reassign effect keyframe ids on open (17 projects, recorded
@@ -348,7 +348,7 @@ in `loaded.json`). The real project's original was not written (its hash is chec
 before and after).
 
 `perf/` under the same root holds the copies of a large real project used for
-`PM_PERF_PROJECT`, `PM_PERF_FILE`, and `PM_PLAYBACK_PROJECT` (see the e2e ledger);
+`GS_PERF_PROJECT`, `GS_PERF_FILE`, and `GS_PLAYBACK_PROJECT` (see the e2e ledger);
 it is not a capture.
 
 ## Not covered yet
@@ -374,18 +374,18 @@ Capture and check one category at a time when storage is limited:
 
 ```sh
 unset ELECTRON_RUN_AS_NODE
-flock /tmp/pm-build.lock flock /tmp/pm-electron.lock nice -n 20 \
+flock /tmp/gs-build.lock flock /tmp/gs-electron.lock nice -n 20 \
   bun engine/corpus/src/capture.ts --label v1 --id v1-local-layers \
-  --only layers/ --skip-real --skip-scenarios --root /private/tmp/pm-engine-corpus
-PM_ENGINE_CORPUS=/private/tmp/pm-engine-corpus/v1-local-layers \
-PM_RENDER_ONLY=layers/ PM_TEXT_ONLY=layers/ \
-  flock /tmp/pm-build.lock nice -n 20 cargo test --locked \
-  --manifest-path engine/Cargo.toml -p pm-render --test corpus --test text_corpus
+  --only layers/ --skip-real --skip-scenarios --root /private/tmp/gs-engine-corpus
+GS_ENGINE_CORPUS=/private/tmp/gs-engine-corpus/v1-local-layers \
+GS_RENDER_ONLY=layers/ GS_TEXT_ONLY=layers/ \
+  flock /tmp/gs-build.lock nice -n 20 cargo test --locked \
+  --manifest-path engine/Cargo.toml -p gs-render --test corpus --test text_corpus
 ```
 
 The capture tool creates and removes its own temporary Electron profile. Save
 the results before deleting that category's capture, then repeat with the next
 category prefix and a unique id. A category-filtered pass does not qualify the
 whole frozen corpus. The auxiliary mask, Canvas and SVG gates use
-`PM_ENGINE_CORPUS_ROOT` to find their named captures under a nondefault root;
+`GS_ENGINE_CORPUS_ROOT` to find their named captures under a nondefault root;
 without it they continue to search the normal Application Support folder.

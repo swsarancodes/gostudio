@@ -131,7 +131,7 @@ impl Scope {
             if !terminal(record) {
                 record["task"]["status"] = json!("interrupted");
                 record["task"]["summary"] = json!(
-                    "Powermove closed before this task finished. Delegate a new task to resume the work."
+                    "goStudio closed before this task finished. Delegate a new task to resume the work."
                 );
                 record["task"]["workState"] = json!("result_available");
                 record["task"]["hasPendingChildRuns"] = json!(false);

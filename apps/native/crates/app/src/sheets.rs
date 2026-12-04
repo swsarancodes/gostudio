@@ -255,7 +255,7 @@ const EXPRESSION_LINES: usize = 7;
 /// `Surface` forms: labelled controls in spec order and its footer buttons.
 /// A multi-value number field makes one well per value: `{id}.0`, `{id}.1`.
 /// Returns the sheet and its fields' description lines.
-pub fn from_surface(surface: &Surface, tokens: &pm_design::Tokens) -> SheetParts {
+pub fn from_surface(surface: &Surface, tokens: &gs_design::Tokens) -> SheetParts {
     let mtm = MainThreadMarker::new().unwrap();
     let mut descriptions = BTreeMap::new();
     // An expression editor is the wide sheet: its field holds a line of source.

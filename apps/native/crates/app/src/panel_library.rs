@@ -8,10 +8,10 @@
 //! kernel's workspace store; it keeps no state of its own.
 use crate::session::Controller;
 use gpui::{prelude::*, *};
-use pm_design::Text;
-use pm_shell::kit::{self, Kit, Recipes};
-use pm_shell::symbol::Weight;
-use pm_shell::workspace;
+use gs_design::Text;
+use gs_shell::kit::{self, Kit, Recipes};
+use gs_shell::symbol::Weight;
+use gs_shell::workspace;
 
 const TITLE: &str = "Panel Library";
 
@@ -81,7 +81,7 @@ pub struct WorkspaceCard {
 /// layout (what's open, the workspace showing), else the stored record's.
 fn cards(
     v: &Controller,
-    shown: Option<&pm_shell::layout::Layout>,
+    shown: Option<&gs_shell::layout::Layout>,
 ) -> (Vec<PanelCard>, Vec<WorkspaceCard>) {
     let store = v.workspace_store();
     let record = store
@@ -107,7 +107,7 @@ fn cards(
     let stored = workspace::layout(&record);
     let shown = shown.unwrap_or(&stored);
     let panels = panel_cards(
-        &pm_shell::layout::Panels::new(contributed),
+        &gs_shell::layout::Panels::new(contributed),
         &shown.open_panels(),
         from_store,
     );
@@ -129,7 +129,7 @@ fn cards(
     (panels, workspaces)
 }
 fn panel_cards(
-    panels: &pm_shell::layout::Panels,
+    panels: &gs_shell::layout::Panels,
     open: &[&str],
     from_store: impl Fn(&str) -> bool,
 ) -> Vec<PanelCard> {
@@ -139,7 +139,7 @@ fn panel_cards(
         .map(|id| PanelCard {
             id: id.to_owned(),
             title: panels.title(id).to_owned(),
-            origin: if pm_shell::layout::PANELS.contains(&id) {
+            origin: if gs_shell::layout::PANELS.contains(&id) {
                 Origin::BuiltIn
             } else if from_store(id) {
                 Origin::Store
@@ -199,19 +199,19 @@ pub(super) fn panel_size(id: &str) -> (f32, f32) {
 pub struct PanelLibrary {
     editor: Option<WeakEntity<Controller>>,
     /// The editor's shell view: its live layout.
-    shell: Option<WeakEntity<pm_shell::view::Editor>>,
+    shell: Option<WeakEntity<gs_shell::view::Editor>>,
     page: Page,
     query: String,
     /// The sidebar's system search field (no AppKit window: none).
-    search: Option<Entity<pm_shell::native_control::NativeControl>>,
-    tokens: pm_design::Tokens,
-    motion: pm_shell::motion::Motion<u64>,
+    search: Option<Entity<gs_shell::native_control::NativeControl>>,
+    tokens: gs_design::Tokens,
+    motion: gs_shell::motion::Motion<u64>,
     focus: std::collections::HashMap<String, FocusHandle>,
     focused: Option<String>,
     scroll: ScrollHandle,
     /// Each card's system push button, by card and title (a button's title
     /// is fixed when it is made: Add becoming Show makes a new one).
-    buttons: std::collections::HashMap<String, Entity<pm_shell::native_control::NativeControl>>,
+    buttons: std::collections::HashMap<String, Entity<gs_shell::native_control::NativeControl>>,
     previews: std::collections::HashMap<String, std::sync::Arc<Image>>,
     /// Each cover's bytes as last shown: a capture that brings the same
     /// picture keeps the shown image (no re-upload, no flicker).
@@ -285,7 +285,7 @@ impl PanelLibrary {
                     .borrow()
                     .capture_panel_png(
                         &card.id,
-                        pm_compat_host::Rect::new(
+                        gs_compat_host::Rect::new(
                             body.x as f64,
                             body.y as f64,
                             body.w as f64,
@@ -417,13 +417,13 @@ impl PanelLibrary {
             });
         }));
     }
-    fn motion(&mut self) -> &mut pm_shell::motion::Motion<u64> {
+    fn motion(&mut self) -> &mut gs_shell::motion::Motion<u64> {
         &mut self.motion
     }
     fn set_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.motion.values.borrow_mut().insert(
             kit::key("library-page-fade"),
-            pm_design::motion::Animated::unit(0.),
+            gs_design::motion::Animated::unit(0.),
         );
         self.scroll.set_offset(point(px(0.), px(0.)));
         self.page = page;
@@ -498,8 +498,8 @@ impl PanelLibrary {
         disabled: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Entity<pm_shell::native_control::NativeControl>> {
-        use pm_shell::native_control::{ControlSpec, Kind, NativeControl};
+    ) -> Option<Entity<gs_shell::native_control::NativeControl>> {
+        use gs_shell::native_control::{ControlSpec, Kind, NativeControl};
         crate::platform::ns_window(window)?;
         let key = format!("{command}|{title}");
         if !self.buttons.contains_key(&key) {
@@ -585,7 +585,7 @@ impl PanelLibrary {
     ) -> Stateful<Div> {
         let t = &kit.t;
         let c = &t.colors;
-        let st = pm_shell::scale().settings;
+        let st = gs_shell::scale().settings;
         let inset = t.space.sm;
         let corner = st.group_radius;
         let inner = t.radius.nested(corner, inset);
@@ -599,9 +599,9 @@ impl PanelLibrary {
             .flex_col()
             .gap(px(inset))
             .rounded(px(corner))
-            .bg(kit::ink(c.text, pm_design::Ink::new().well))
+            .bg(kit::ink(c.text, gs_design::Ink::new().well))
             .border_1()
-            .border_color(kit::ink(c.text, pm_design::Ink::new().edge * 0.5))
+            .border_color(kit::ink(c.text, gs_design::Ink::new().edge * 0.5))
             .opacity(if dimmed { 0.62 } else { 1. })
             .child(
                 div()
@@ -610,7 +610,7 @@ impl PanelLibrary {
                     .h(px((cover_w * COVER_ASPECT).round()))
                     .rounded(px(inner))
                     .overflow_hidden()
-                    .bg(kit::ink(c.text, pm_design::Ink::new().well))
+                    .bg(kit::ink(c.text, gs_design::Ink::new().well))
                     .child(cover)
                     .children(delete.map(|d| {
                         div()
@@ -664,7 +664,7 @@ impl PanelLibrary {
                     kit.animate(
                         kit::key(&format!("preview-{id}")),
                         1.,
-                        Some(pm_design::motion::Preset::Show),
+                        Some(gs_design::motion::Preset::Show),
                     )
                 };
                 img(ImageSource::Image(image.clone()))
@@ -714,14 +714,14 @@ impl PanelLibrary {
                     let record = entry.source.get("hostRecord").unwrap_or(&entry.source);
                     let name = record
                         .get("name")
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .unwrap_or(id)
                         .to_owned();
                     let icon = entry
                         .source
                         .get("manifest")
                         .and_then(|m| m.get("icon"))
-                        .and_then(pm_model::Value::as_str)
+                        .and_then(gs_model::Value::as_str)
                         .map(str::to_owned);
                     (name, icon)
                 });
@@ -738,7 +738,7 @@ impl PanelLibrary {
                 .as_ref()
                 .map_or_else(|| "From the Store".to_owned(), |(name, _)| name.clone()),
         };
-        let symbol = pm_shell::symbol::panel_symbol_with_manifest(
+        let symbol = gs_shell::symbol::panel_symbol_with_manifest(
             &card.id,
             metadata.as_ref().and_then(|(_, icon)| icon.as_deref()),
         )
@@ -760,7 +760,7 @@ impl PanelLibrary {
             )
             .opacity(hover)
             .rounded(px(t.radius.nested(
-                t.radius.nested(pm_shell::scale().settings.group_radius, t.space.sm),
+                t.radius.nested(gs_shell::scale().settings.group_radius, t.space.sm),
                 t.space.xs,
             )))
             .bg(rgb(c.floating))
@@ -828,9 +828,9 @@ impl PanelLibrary {
             .or_else(|| workspace::preset(&card.id).as_ref().map(workspace::layout));
         // The workspace's docks drawn as its map: each panel a tile with its
         // symbol, one inset apart, corners nested in the cover's.
-        let names = pm_shell::layout::Panels::new(Vec::new());
+        let names = gs_shell::layout::Panels::new(Vec::new());
         let inset = t.space.xs;
-        let cover_corner = t.radius.nested(pm_shell::scale().settings.group_radius, t.space.sm);
+        let cover_corner = t.radius.nested(gs_shell::scale().settings.group_radius, t.space.sm);
         let mut map = div().size_full().flex().gap(px(inset)).p(px(inset));
         if let Some(layout) = layout {
             for dock in &layout.docks {
@@ -855,7 +855,7 @@ impl PanelLibrary {
                             .rounded(px(t.radius.nested(cover_corner, inset)))
                             .bg(kit::ink(c.text, t.translucency.hover))
                             .child(kit.symbol(
-                                pm_shell::symbol::panel_symbol(id),
+                                gs_shell::symbol::panel_symbol(id),
                                 t.metrics.symbol_panel,
                                 Weight::Regular,
                                 c.secondary,
@@ -948,7 +948,7 @@ impl Render for PanelLibrary {
         let t = self.tokens.clone();
         let kit = Kit::new(&t, &self.motion, Self::motion, window, cx);
         let (c, m, ty) = (&t.colors, &t.metrics, &t.typography);
-        let st = pm_shell::scale().settings;
+        let st = gs_shell::scale().settings;
         let (ground, ground_alpha) = t.ground();
         let saves = self.saves_current(cx);
         let (panels, workspaces) = self
@@ -994,7 +994,7 @@ impl Render for PanelLibrary {
             .pt(px(m.toolbar))
             .px(px(st.sidebar_inset))
             .pb(px(st.sidebar_inset))
-            .bg(pm_shell::view::tint(ground, ground_alpha))
+            .bg(gs_shell::view::tint(ground, ground_alpha))
             .children(self.search.clone().map(|field| div().mb(px(t.space.md)).child(field)));
         for page in Page::ALL {
             let heading = match page {
@@ -1094,7 +1094,7 @@ impl Render for PanelLibrary {
         let fade = if t.accessibility.reduce_motion {
             1.
         } else {
-            kit.animate(kit::key("library-page-fade"), 1., Some(pm_design::motion::Preset::Show))
+            kit.animate(kit::key("library-page-fade"), 1., Some(gs_design::motion::Preset::Show))
         };
         let body = if empty {
             let (symbol, heading, detail) = if !self.query.trim().is_empty() {
@@ -1204,7 +1204,7 @@ impl Render for PanelLibrary {
             .flex()
             .text_color(rgb(c.text))
             .text_size(px(ty.body))
-            .font_family(pm_design::TEXT_FONT)
+            .font_family(gs_design::TEXT_FONT)
             .child(sidebar)
             .child(content)
             .child(
@@ -1308,7 +1308,7 @@ fn open_library(editor: Entity<Controller>, cx: &mut App) {
         return;
     }
     let shell = editor.read(cx).shell.as_ref().and_then(WeakEntity::upgrade);
-    let t = pm_shell::tokens();
+    let t = gs_shell::tokens();
     let (m, tokens) = (t.metrics, t.clone());
     let st = t.settings;
     let background = if t.translucent() {
@@ -1332,7 +1332,7 @@ fn open_library(editor: Entity<Controller>, cx: &mut App) {
             )))),
         |window, cx| {
             if tokens.translucent() {
-                pm_shell::window_backdrop(window, &tokens);
+                gs_shell::window_backdrop(window, &tokens);
             }
             cx.new(|cx| {
                 // Follows the editor: panels, workspaces, what's open
@@ -1353,7 +1353,7 @@ fn open_library(editor: Entity<Controller>, cx: &mut App) {
                 }
                 // The system search field, as Settings' sidebar has.
                 let search = cx.new(|cx| {
-                    pm_shell::native_control::NativeControl::header_search(
+                    gs_shell::native_control::NativeControl::header_search(
                         "Search",
                         "panel-library-search",
                         "",
@@ -1415,7 +1415,7 @@ mod tests {
     fn covers_draw_from_a_dispatch_worker_sized_thread() {
         let rig = crate::v4_view_tests::rig("timeline", 8);
         let kernel = rig.kernel.clone();
-        let cards = panel_cards(&pm_shell::layout::Panels::new(Vec::new()), &[], |_| false);
+        let cards = panel_cards(&gs_shell::layout::Panels::new(Vec::new()), &[], |_| false);
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("covers");
         let images = std::thread::Builder::new()
@@ -1426,7 +1426,7 @@ mod tests {
                     Some(crate::v4_view_tests::PROJECT.into()),
                     cards,
                     Default::default(),
-                    pm_design::Tokens::new(pm_design::Scheme::Dark, Default::default()),
+                    gs_design::Tokens::new(gs_design::Scheme::Dark, Default::default()),
                     cache,
                     Default::default(),
                 )
@@ -1455,7 +1455,7 @@ mod tests {
 
     #[test]
     fn panels_sort_into_shelves_by_where_they_came_from_and_search_by_title() {
-        let panels = pm_shell::layout::Panels::new(vec![
+        let panels = gs_shell::layout::Panels::new(vec![
             ("custom-1".into(), "Knobs".into()),
             ("com.example.glow.panel".into(), "Glow".into()),
         ]);
@@ -1506,7 +1506,7 @@ mod tests {
 mod shelf_geometry_tests {
     #[test]
     fn deleting_a_generated_panel_preserves_other_sections_and_workspace_metadata() {
-        let mut record = pm_shell::workspace::preset("design").unwrap();
+        let mut record = gs_shell::workspace::preset("design").unwrap();
         record["custom"] =
             serde_json::json!([{"id":"custom-a","title":"A"},{"id":"custom-b","title":"B"}]);
         record["reviewMetadata"] = serde_json::json!({"keep":true});
@@ -1521,7 +1521,7 @@ mod shelf_geometry_tests {
         );
         assert_eq!(after["reviewMetadata"], record["reviewMetadata"]);
         assert!(
-            !pm_shell::workspace::layout(&after)
+            !gs_shell::workspace::layout(&after)
                 .open_panels()
                 .contains(&"custom-a")
         );
@@ -1544,20 +1544,20 @@ mod capture_tests {
     use super::PanelLibrary;
     use gpui::{AppContext, HeadlessAppContext, ScrollHandle, px, size};
     #[test]
-    #[ignore = "writes review PNGs; set PM_LIBRARY_CAPTURE"]
+    #[ignore = "writes review PNGs; set GS_LIBRARY_CAPTURE"]
     fn capture_panel_library() {
-        let dir = std::env::var("PM_LIBRARY_CAPTURE").expect("PM_LIBRARY_CAPTURE");
+        let dir = std::env::var("GS_LIBRARY_CAPTURE").expect("GS_LIBRARY_CAPTURE");
         std::fs::create_dir_all(&dir).unwrap();
         for (name, scheme, contrast) in [
-            ("light", pm_design::Scheme::Light, false),
-            ("dark", pm_design::Scheme::Dark, false),
-            ("contrast", pm_design::Scheme::Dark, true),
+            ("light", gs_design::Scheme::Light, false),
+            ("dark", gs_design::Scheme::Dark, false),
+            ("contrast", gs_design::Scheme::Dark, true),
         ] {
-            if std::env::var_os("PM_LIBRARY_CAPTURE_REVIEW").is_some() && name == "contrast" {
+            if std::env::var_os("GS_LIBRARY_CAPTURE_REVIEW").is_some() && name == "contrast" {
                 continue;
             }
             for (w, h) in [(900., 600.), (1400., 860.)] {
-                if std::env::var_os("PM_LIBRARY_CAPTURE_REVIEW").is_some() && w != 900. {
+                if std::env::var_os("GS_LIBRARY_CAPTURE_REVIEW").is_some() && w != 900. {
                     continue;
                 }
                 objc2::rc::autoreleasepool(|_| {
@@ -1573,9 +1573,9 @@ mod capture_tests {
                             ))
                         },
                     );
-                    let tokens = pm_design::Tokens::new(
+                    let tokens = gs_design::Tokens::new(
                         scheme,
-                        pm_design::Accessibility {
+                        gs_design::Accessibility {
                             increase_contrast: contrast,
                             reduce_transparency: true,
                             reduce_motion: true,
@@ -1583,22 +1583,22 @@ mod capture_tests {
                         },
                     );
                     let cards = super::panel_cards(
-                        &pm_shell::layout::Panels::new(vec![
+                        &gs_shell::layout::Panels::new(vec![
                             ("custom-notes".into(), "My Notes".into()),
                             ("store-color".into(), "Color Tools".into()),
                         ]),
                         &["viewer", "timeline"],
                         |id| id == "store-color",
                     );
-                    let workspaces = pm_shell::workspace::BUILTIN
+                    let workspaces = gs_shell::workspace::BUILTIN
                         .iter()
-                        .filter_map(|id| pm_shell::workspace::preset(id))
+                        .filter_map(|id| gs_shell::workspace::preset(id))
                         .map(|r| super::WorkspaceCard {
-                            id: pm_shell::workspace::record_id(&r).unwrap().to_owned(),
-                            name: pm_shell::workspace::record_name(&r).to_owned(),
+                            id: gs_shell::workspace::record_id(&r).unwrap().to_owned(),
+                            name: gs_shell::workspace::record_name(&r).to_owned(),
                             builtin: true,
-                            panels: pm_shell::workspace::layout(&r).open_panels().len(),
-                            active: pm_shell::workspace::record_id(&r) == Some("design"),
+                            panels: gs_shell::workspace::layout(&r).open_panels().len(),
+                            active: gs_shell::workspace::record_id(&r) == Some("design"),
                         })
                         .collect();
                     let window = cx
@@ -1607,7 +1607,7 @@ mod capture_tests {
                                 editor: None,
                                 shell: None,
                                 page: super::Page::Panels(None),
-                                query: std::env::var("PM_LIBRARY_CAPTURE_QUERY")
+                                query: std::env::var("GS_LIBRARY_CAPTURE_QUERY")
                                     .unwrap_or_default(),
                                 search: None,
                                 tokens,
@@ -1641,7 +1641,7 @@ mod capture_tests {
                     if w == 900. && name == "dark" {
                         let rig = crate::v4_view_tests::rig("timeline", 8);
                         let cards = super::panel_cards(
-                            &pm_shell::layout::Panels::new(Vec::new()),
+                            &gs_shell::layout::Panels::new(Vec::new()),
                             &[],
                             |_| false,
                         );
@@ -1650,7 +1650,7 @@ mod capture_tests {
                             Some(crate::v4_view_tests::PROJECT.into()),
                             cards,
                             Default::default(),
-                            pm_design::Tokens::new(scheme, Default::default()),
+                            gs_design::Tokens::new(scheme, Default::default()),
                             std::path::PathBuf::from(&dir).join("fixture-cache"),
                             Default::default(),
                         );
@@ -1759,9 +1759,9 @@ mod scrolling_tests {
             page: Page::Panels(None),
             query: String::new(),
             search: None,
-            tokens: pm_design::Tokens::new(
-                pm_design::Scheme::Dark,
-                pm_design::Accessibility {
+            tokens: gs_design::Tokens::new(
+                gs_design::Scheme::Dark,
+                gs_design::Accessibility {
                     reduce_motion: true,
                     ..Default::default()
                 },

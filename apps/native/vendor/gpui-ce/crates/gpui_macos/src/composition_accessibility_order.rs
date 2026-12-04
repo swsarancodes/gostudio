@@ -1,4 +1,4 @@
-//! Powermove P-A11Y: pure reading-order planner (also runnable with rustc --test).
+//! goStudio P-A11Y: pure reading-order planner (also runnable with rustc --test).
 #[derive(Clone)]
 pub(crate) enum Entry {
     Gpui(String),

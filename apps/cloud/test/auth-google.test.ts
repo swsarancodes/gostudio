@@ -46,8 +46,8 @@ test('Google emulator completes desktop OAuth, handoff, and one-use exchange', a
           { email: 'mara@example.com', name: 'Mara', email_verified: true },
         ],
         oauth_clients: [{
-          client_id: 'powermove-local', client_secret: 'powermove-local-secret',
-          name: 'Powermove Local',
+          client_id: 'gostudio-local', client_secret: 'gostudio-local-secret',
+          name: 'goStudio Local',
           redirect_uris: [`${origin}/v1/auth/oauth2/callback/google`],
         }],
       } },
@@ -55,8 +55,8 @@ test('Google emulator completes desktop OAuth, handoff, and one-use exchange', a
     await waitForDiscovery(`${emulator.url}/.well-known/openid-configuration`);
     const env = makeEnv(data);
     env.APP_ORIGIN = origin as typeof env.APP_ORIGIN;
-    env.GOOGLE_CLIENT_ID = 'powermove-local';
-    env.GOOGLE_CLIENT_SECRET = 'powermove-local-secret';
+    env.GOOGLE_CLIENT_ID = 'gostudio-local';
+    env.GOOGLE_CLIENT_SECRET = 'gostudio-local-secret';
     env.GOOGLE_DISCOVERY_URL = `${emulator.url}/.well-known/openid-configuration`;
     const app = createApp({ data: () => data });
     const verifier = b64(crypto.getRandomValues(new Uint8Array(32)));
@@ -91,7 +91,7 @@ test('Google emulator completes desktop OAuth, handoff, and one-use exchange', a
     expect(sessionCookie).toBeTruthy();
     const done = await app.request(`/v1/auth/desktop/done?state=${state}`, { headers: { Cookie: sessionCookie! } }, env);
     expect(done.status).toBe(200);
-    const link = (await done.text()).match(/powermove:\/\/auth\?state=[^"<]+/)?.[0].replaceAll('&amp;', '&');
+    const link = (await done.text()).match(/gostudio:\/\/auth\?state=[^"<]+/)?.[0].replaceAll('&amp;', '&');
     expect(link).toBeTruthy();
     const token = new URL(link!).searchParams.get('token');
     const exchange = () => app.request('/v1/auth/desktop/exchange', {
@@ -119,15 +119,15 @@ test('Google in the browser signs a visitor in to the help site, back at the sam
       service: 'google', port,
       seed: { google: {
         users: [{ email: 'jude@example.com', name: 'Jude', email_verified: true }],
-        oauth_clients: [{ client_id: 'powermove-local', client_secret: 'powermove-local-secret', name: 'Powermove Local', redirect_uris: [`${origin}/v1/auth/oauth2/callback/google`] }],
+        oauth_clients: [{ client_id: 'gostudio-local', client_secret: 'gostudio-local-secret', name: 'goStudio Local', redirect_uris: [`${origin}/v1/auth/oauth2/callback/google`] }],
       } },
     });
     try {
       await waitForDiscovery(`${google.url}/.well-known/openid-configuration`);
       const env = makeEnv(data);
       env.APP_ORIGIN = origin as typeof env.APP_ORIGIN;
-      env.GOOGLE_CLIENT_ID = 'powermove-local';
-      env.GOOGLE_CLIENT_SECRET = 'powermove-local-secret';
+      env.GOOGLE_CLIENT_ID = 'gostudio-local';
+      env.GOOGLE_CLIENT_SECRET = 'gostudio-local-secret';
       env.GOOGLE_DISCOVERY_URL = `${google.url}/.well-known/openid-configuration`;
       env.MEDIAN_KEY = ['median', 'key', 'a'.repeat(32), 'b'.repeat(64)].join('_');
       const app = createApp({ data: () => data });

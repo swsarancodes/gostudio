@@ -35,7 +35,7 @@ file_bytes() {
   fi
 }
 
-# The exact-seek subset under seek/ (pm-media's random_access suite runs it
+# The exact-seek subset under seek/ (gs-media's random_access suite runs it
 # by default): the structures that break frame-exact random access, small
 # enough to live in the repository. Every frame is unique (testsrc2 animates
 # a counter and moving shapes), so a seek that lands one frame off can never

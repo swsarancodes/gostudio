@@ -10,7 +10,7 @@ export class Recorder {
   private failed = false;
   private tokens = new Map<string, string>();
   constructor(readonly state: () => unknown, private readonly metadata: Row) {
-    this.rows.push({ type: 'header', format: 'powermove.behavior', version: 1, ...metadata });
+    this.rows.push({ type: 'header', format: 'gostudio.behavior', version: 1, ...metadata });
   }
   token(value: string, category = 'id') {
     if (!this.tokens.has(value)) this.tokens.set(value, `${category}:${this.tokens.size + 1}`);

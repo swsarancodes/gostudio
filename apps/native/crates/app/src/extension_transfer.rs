@@ -2,16 +2,16 @@
 //! the Welcome frame for `surfaces::extensions`, the workers, and the window
 //! Settings › Storage opens. Startup drives the same model from `first_run`.
 //!
-//! Only `pm_first_launch::extension_transfer` writes, and it writes only the
+//! Only `gs_first_launch::extension_transfer` writes, and it writes only the
 //! library's extension folders and their receipts: never projects, settings or
 //! sign-ins. Its `run` hashes, copies, then checks each extension in a
 //! throwaway runtime (`extension_authoring::check`), never in an open project.
-use pm_first_launch::{
+use gs_first_launch::{
     Config,
     extension_transfer::{self as transfer, Progress, Scan, TransferResult},
     surfaces::extensions::{Model, PREVIEW, Place, Tone},
 };
-use pm_shell::welcome::{Button, Frame, Names, Progress as Bar, Row, Severity, Stat, StepRow};
+use gs_shell::welcome::{Button, Frame, Names, Progress as Bar, Row, Severity, Stat, StepRow};
 use std::{cell::RefCell, collections::BTreeMap, path::PathBuf, rc::Rc};
 
 /// The Welcome frame for the step, as the gate and Settings show it: the
@@ -185,9 +185,9 @@ pub fn open_from_settings(
     cx: &mut gpui::App,
 ) {
     thread_local! {
-        static OPEN: RefCell<Option<gpui::WindowHandle<pm_shell::welcome_view::WelcomeView>>> =
+        static OPEN: RefCell<Option<gpui::WindowHandle<gs_shell::welcome_view::WelcomeView>>> =
             const { RefCell::new(None) };
-        static OPEN_ACTION: RefCell<Option<pm_shell::welcome_view::OnAction>> =
+        static OPEN_ACTION: RefCell<Option<gs_shell::welcome_view::OnAction>> =
             const { RefCell::new(None) };
     }
     // One at a time: a second press brings the open one forward.
@@ -234,7 +234,7 @@ pub fn open_from_settings(
                     return true;
                 };
                 if first {
-                    let on_action: pm_shell::welcome_view::OnAction = Rc::new({
+                    let on_action: gs_shell::welcome_view::OnAction = Rc::new({
                         let (model, tx, config) = (model.clone(), tx.clone(), config.clone());
                         move |id, cx| match id {
                             "bring_in" | "try_again" => {
@@ -242,7 +242,7 @@ pub fn open_from_settings(
                                     let mut slot = model.borrow_mut();
                                     let Some(m) = slot.as_mut() else { return };
                                     if m.gate
-                                        == pm_first_launch::surfaces::extensions::Gate::Running
+                                        == gs_first_launch::surfaces::extensions::Gate::Running
                                     {
                                         return;
                                     }
@@ -263,8 +263,8 @@ pub fn open_from_settings(
                         }
                     });
                     OPEN_ACTION.with(|a| *a.borrow_mut() = Some(on_action.clone()));
-                    match pm_shell::welcome_view::open_welcome_window(
-                        pm_shell::tokens(),
+                    match gs_shell::welcome_view::open_welcome_window(
+                        gs_shell::tokens(),
                         current,
                         on_action,
                         "Bring In Extensions",
@@ -308,11 +308,11 @@ pub fn open_from_settings(
 }
 
 /// Development builds only: `--review-welcome wait:4,bring_in`
-/// (`PM_NATIVE_REVIEW_WELCOME`) presses this step's buttons by id, with
+/// (`GS_NATIVE_REVIEW_WELCOME`) presses this step's buttons by id, with
 /// `wait:<seconds>` between, so review captures need no input on the screen.
 pub fn review(act: Rc<dyn Fn(&str, &mut gpui::App)>, cx: &mut gpui::App) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    let Some(steps) = std::env::var("PM_NATIVE_REVIEW_WELCOME")
+    let Some(steps) = std::env::var("GS_NATIVE_REVIEW_WELCOME")
         .ok()
         .filter(|_| cfg!(debug_assertions))
     else {

@@ -45,7 +45,7 @@ impl Choice {
             Some(v) => {
                 let agent: Agent = serde_json::from_value(v.clone())?;
                 let bytes = agent.model.as_bytes();
-                if !["aero", "chatgpt", "claude", "compatible"].contains(&agent.provider.as_str())
+                if !["goagent", "chatgpt", "claude", "compatible"].contains(&agent.provider.as_str())
                     || bytes.is_empty()
                     || bytes.len() > 120
                     || !bytes[0].is_ascii_alphanumeric()
@@ -71,7 +71,7 @@ pub enum Step {
     Animation,
     Welcome,
     Timeline,
-    /// The Powermove account: sign in or create one (or not now), before
+    /// The goStudio account: sign in or create one (or not now), before
     /// the agent step's sign-ins.
     Account,
     Agent,

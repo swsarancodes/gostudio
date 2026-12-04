@@ -80,7 +80,7 @@ impl Tessellator for OpenCascade {
         static SERIAL: AtomicU64 = AtomicU64::new(0);
         let scratch = loop {
             let n = SERIAL.fetch_add(1, Ordering::Relaxed);
-            let p = root.join(format!("pm-scene3d-cad-{}-{n}", std::process::id()));
+            let p = root.join(format!("gs-scene3d-cad-{}-{n}", std::process::id()));
             match std::fs::create_dir(&p) {
                 Ok(()) => break Scratch(p),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -122,13 +122,13 @@ pub(super) fn convert(
     bytes: &[u8],
     converter: Option<&dyn Tessellator>,
 ) -> Result<Vec<u8>> {
-    let helper = std::env::var_os("PM_SCENE3D_CAD_HELPER")
+    let helper = std::env::var_os("GS_SCENE3D_CAD_HELPER")
         .map(PathBuf::from)
         .or_else(|| {
             let helper = std::env::current_exe()
                 .ok()?
                 .parent()?
-                .join("pm-scene3d-cad");
+                .join("gs-scene3d-cad");
             helper.is_file().then_some(helper)
         });
     let installed = helper.map(|helper| OpenCascade {

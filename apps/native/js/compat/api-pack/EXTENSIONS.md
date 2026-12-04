@@ -1,6 +1,6 @@
-# Writing Powermove extensions
+# Writing goStudio extensions
 
-Powermove is a kernel plus extensions. The built-in editor (timeline, effects,
+goStudio is a kernel plus extensions. The built-in editor (timeline, effects,
 theme, keymap, panels) is itself a set of extensions. You extend or replace any
 of them by writing a new extension — never by editing the app bundle.
 
@@ -55,7 +55,7 @@ Validation leaves the effect unregistered. After loading, check `get_workspace_s
 
 If no project is open, call `create_project` before starting a project session.
 Render with `render_frames`. When matching a look, score the first render against
-the reference and use the score to guide revisions. If Powermove's renderer is
+the reference and use the score to guide revisions. If goStudio's renderer is
 out of reach, tell the user instead of building a stand-in renderer.
 
 ## Built-in effect reference
@@ -74,8 +74,8 @@ The Effects browser panel can be forked with `fxbrowser`.
 
 | Location | Scope |
 |---|---|
-| `~/Library/Application Support/Powermove/extensions/<id>/` | user (all projects) |
-| `<project>/.powermove/extensions/<id>/` | project |
+| `~/Library/Application Support/goStudio/extensions/<id>/` | user (all projects) |
+| `<project>/.gostudio/extensions/<id>/` | project |
 | app bundle `resources/builtin-extensions/<id>/` | built-in, **read-only** — fork with `api.extensions.fork(id)` or `fork_builtin_extension` |
 
 The folder name must equal the manifest `id`. The app watches the user directory:
@@ -98,9 +98,9 @@ saving a file rebuilds and hot-reloads the extension.
 
 `~/…/extensions/hello/index.ts`
 ```ts
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.commands.register({
     id: 'hello.greet',
     label: 'Say hello',
@@ -130,9 +130,9 @@ reloaded, or removed. Return a `Disposable` or use `api.onDispose` for anything 
 | `vars` | no | `apiVersion: 2`; up to 32 declarations `{ key, label, secret?, hint? }`. Keys use uppercase letters, digits and underscores, starting with a letter. Read values through `api.vars`; never put credentials in source. |
 | `permissions` | no | `apiVersion: 3`; see [Permissions and the sandbox](#permissions-and-the-sandbox) |
 | `links` | no | `apiVersion: 3`; up to 5 https origins, written exactly as `"https://example.com"`, that `ui.openExternal` opens without asking, when the extension also declares `network` and the person just acted. The Store lists them. See [Opening links and importing from a URL](#opening-links-and-importing-from-a-url). |
-| `author` | no | `powermove` \| `user` \| `agent` |
+| `author` | no | `gostudio` \| `user` \| `agent` |
 
-Imports allowed: `powermove` (types only), the client-side Svelte modules listed in
+Imports allowed: `gostudio` (types only), the client-side Svelte modules listed in
 [Writing UI with Svelte 5](#writing-ui-with-svelte-5), relative files inside the
 extension folder. No npm packages, no `..` escapes.
 
@@ -165,7 +165,7 @@ sandbox.
   that panel has focus and within 5 seconds of a click or key press in it (a
   modifier key alone does not count, and neither does focus coming back to the
   window, as after Command-Tab, a press on the app around the panel, or input
-  from Powermove's agent). The runtime never copies. No permission lets an
+  from goStudio's agent). The runtime never copies. No permission lets an
   extension read the clipboard. `document.execCommand('copy')` in a panel is
   no way around it: Chromium lets it write only right after a click or key
   press in that panel, the same kind of gate.
@@ -173,7 +173,7 @@ sandbox.
   also needs `network`.
 - `project:write` allows project mutation through `apply`, `undo`, `redo`, `select`, time and transport controls. `commands.run` can call an extension's own commands and, with this permission, the named legacy editing commands. It cannot call another extension's commands or File, app, export, settings, or mods commands.
 - `full-access` allows trusted-only APIs. Store installs that request it stay off
-  until the person installing them accepts Powermove's full-access dialog. They
+  until the person installing them accepts goStudio's full-access dialog. They
   can later revoke trust from the Library.
 
 Forms submit to their own `submit` handlers, and the sandbox then cancels the
@@ -188,7 +188,7 @@ Store extensions supply simple event names; the kernel publishes them as `ext:<e
 resolves `true`, or `false` when they decline. The URL must be https, at most 2
 KB, and carry no user name or password. One call may be pending and at most one
 runs every 2 s; others reject with `code: 'resource_limit'`. Nothing opens
-while Powermove's window is in the background.
+while goStudio's window is in the background.
 
 - An origin listed in the manifest's `links` opens without asking only when the
   extension also declares `network` and the call answers something the person
@@ -196,11 +196,11 @@ while Powermove's window is in the background.
   seconds of a click or key press in it, or from a command, status item,
   palette, menu or toast item the person started, within 5 seconds of starting
   it (not from the extension's own `commands.run`, a keybinding pressed in its
-  own panel, a timer, an event, or input from Powermove's agent). At most 3
+  own panel, a timer, an event, or input from goStudio's agent). At most 3
   links a minute open this way. Origins match exactly: listing
   `https://example.com` covers neither `https://www.example.com` nor another port.
 - Every other call, and every call when the extension lacks `network`, opens
-  only after the person confirms a Powermove sheet that names the extension by
+  only after the person confirms a goStudio sheet that names the extension by
   its id (not its display name) and shows the whole URL. Without `network`, a
   link is the one way data could leave, so it always asks.
 - After the person declines, calls that would ask reject with
@@ -213,7 +213,7 @@ while Powermove's window is in the background.
 
 `await api.assets.importUrl(url)` downloads an image, video or audio file and
 imports it like `api.assets.import`, resolving to the new asset id. It needs
-`assets` and `network`, and one download runs at a time. Powermove fetches it
+`assets` and `network`, and one download runs at a time. goStudio fetches it
 itself, so CORS does not apply, but:
 
 - the URL is https on the default port, at most 2 KB, without credentials; no
@@ -230,7 +230,7 @@ itself, so CORS does not apply, but:
   that would pass it rejects with `code: 'resource_limit'` before it is
   imported.
 
-The desktop app provides `importUrl`; `powermove serve` does not.
+The desktop app provides `importUrl`; `gostudio serve` does not.
 
 The runtime sandbox is the security boundary. The **Sandbox compatibility check** is a compatibility lint: it runs a short, detectable sample of extension behavior to find problems before publishing. A pass is not a security review or trust signal.
 
@@ -242,12 +242,12 @@ their own, which serves only the sandbox document and that extension's files. An
 infinite loop or out-of-memory crash stops only that extension.
 
 The kernel pings every sandboxed runtime every 2 s. A runtime that leaves a
-ping unanswered for 8 s is unresponsive: Powermove ends its process, turns the
+ping unanswered for 8 s is unresponsive: goStudio ends its process, turns the
 extension off with a runtime error, and shows a notice. A crashed process is
 handled the same way. The extension stays off until it is turned on again, so
 split long synchronous work into chunks that return to the event loop.
 
-`powermove serve` loads every sandbox document from a single origin, so process
+`gostudio serve` loads every sandbox document from a single origin, so process
 isolation there is whatever the browser provides, and there is no watchdog: one
 spinning extension would stall its siblings too, and none could be ended. It derives Store trust from the
 desktop provenance file and applies the same sandbox document and CSP. A Store
@@ -352,7 +352,7 @@ is closed. Do not wire `events.on` into `$state` for these values.
 
 ```svelte
 <script lang="ts">
-  import type { PanelProps } from 'powermove';
+  import type { PanelProps } from 'gostudio';
 
   let { api }: PanelProps = $props();
   const selected = $derived(api!.project.selection().layers.length);
@@ -366,7 +366,7 @@ is closed. Do not wire `events.on` into `$state` for these values.
 ```svelte
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import type { PanelProps } from 'powermove';
+  import type { PanelProps } from 'gostudio';
 
   let { api }: PanelProps = $props();
   // Derive the fields you show, not the project object (see below).
@@ -404,7 +404,7 @@ is how the editor's own time display works. For anything heavier, read less ofte
 
 ```svelte
 <script lang="ts">
-  import type { PanelProps } from 'powermove';
+  import type { PanelProps } from 'gostudio';
 
   let { api }: PanelProps = $props();
   // Whole seconds: the $derived re-runs each frame, the text changes once a second.
@@ -497,7 +497,7 @@ in-realm API after the person installing the extension accepts the trust dialog.
   Params are keyframable automatically and appear in the Effects browser + inspector.
 - **transitions** — `register({ id, label, params, frag })`. Inputs `u_from` (frame so far), `u_to` (incoming layer), `u_prog` 0→1. Output `o`. Applied on a layer via its `transition` property (inspector or `set_layer` command with `{ transition: { type, dur, p } }`).
 - **layers** — `register({ id, label, version, params, defaults?, renderer })` adds a programmable renderer with structured project instances. Fragment renderers use `{ kind:'fragment', fragment }`; mesh renderers use `{ kind:'mesh', assetField:'assetId' }` and resolve a durable OBJ model id from layer data. Projects store only the definition id, version, JSON data, and keyframe channels—not renderer code or expanded vertex arrays. Missing definitions/assets keep their data and show a placeholder.
-- **assets** — `pick({ accept, multiple? })`, `import(file, { layerDefinition? })`, `importUrl(url)` (see [Opening links and importing from a URL](#opening-links-and-importing-from-a-url)), `get(id)`, and `readText(id)`. Imported files live in Powermove's durable media store and are embedded when the `.pmv` is saved. Use an asset id in structured layer data instead of storing binary or large text in the project JSON.
+- **assets** — `pick({ accept, multiple? })`, `import(file, { layerDefinition? })`, `importUrl(url)` (see [Opening links and importing from a URL](#opening-links-and-importing-from-a-url)), `get(id)`, and `readText(id)`. Imported files live in goStudio's durable media store and are embedded when the `.gsv` is saved. Use an asset id in structured layer data instead of storing binary or large text in the project JSON.
 - **theme** — `register({ id, name, scheme, tokens, darkTokens?, css?, rootAttributes? })`, `activate(id)`, `active()`, `scheme()` (both reactive in components). Tokens are CSS custom properties (see "Theme tokens"). `css` may restyle anything.
 - **palette** — `registerProvider(query => entries[])`. The provider may return a Promise; its entries appear when it settles, if the palette still shows that query.
 - **menus** — `contribute(location, ctx => items[])`, `collect(location, ctx?)` (in a Store sandbox, only your own contributions); locations: `panel:context`, `layer:context`, `timeline:context`, `viewer:context`. The function runs on every open with that open's `ctx`; it may return a Promise, which the menu waits for at most 100 ms. `gather(location, ctx)` resolves every contribution for one open, for `ui.menu`; `collect` returns only the ones that answer synchronously and never asks a Store extension's. Titlebar extension shortcuts are retired; registered panels appear in the panel Library automatically.
@@ -556,7 +556,7 @@ part of its documented contract). New code must not use them.
 | `media.assets.get().url` | `await api.media.assets.source(id)` | Resolves once a browser-playable rendition exists, instead of reading a field that may not be set yet. |
 | `media.assets.get().audioBlob` | `await api.media.assets.audio(id)` | Resolves to the asset's audio as a Blob once it is available. |
 | `media.assets.get().object3d` | `api.scene3d.describe(layerId)` | Describes the model's objects, materials and lights as data instead of a live three.js object. |
-| `host.pm` | `the typed namespaces (api.project, api.anim, api.model, api.transport, …)` | The legacy registry has no stable shape; every capability built-ins use is on a typed namespace. |
+| `host.gs` | `the typed namespaces (api.project, api.anim, api.model, api.transport, …)` | The legacy registry has no stable shape; every capability built-ins use is on a typed namespace. |
 | `host.state` | `api.project.latest(), api.project.selection(), api.project.time() and api.project.playing() (reactive in Svelte)` | The typed reads are reactive inside Svelte components and stable across versions. |
 
 - `media.assets.get()` means `api.media.assets.get(id)`: the live fields on its
@@ -568,7 +568,7 @@ part of its documented contract). New code must not use them.
   engine renders in its own process, and the call waits for it. With the
   engine on, `render.snapshot` returns `''` only when the frame really could
   not be drawn, and throws today's error for an unprepared Blender frame.
-- `api.host.pm`, `api.host.state` and the standalone `PM` identifier also fail
+- `api.host.gs`, `api.host.state` and the standalone `GS` identifier also fail
   the built-in extension boundary lint.
 
 ### The compatibility WebGL context
@@ -638,7 +638,7 @@ on to the captured service, which returns `sourceWindow` for text and `uv`
 for shapes), a shape the viewport misses is not asked for, and a viewport
 inside a plain rectangle's fill draws the fill without calling the service,
 as before. Exports and snapshots pass no crop. A wrapper assigned to
-`PM.raster` through `api.host.pm` (the pattern before the services
+`GS.raster` through `api.host.gs` (the pattern before the services
 registry) runs outside the registered ones, as before. Give changed
 surfaces a `key` that changes whenever the pixels do: an unchanged key is not
 sent to the engine again. A wrapper that throws fails the frame, as it did:
@@ -650,10 +650,10 @@ editor window for these layers frame by frame, and the window draws the layer
 as the export's snapshot holds it (a queued job draws the project as it was
 queued). With no editor window that has the override, the export fails with
 that reason rather than drawing the layer without the override. The hidden
-host (`powermove mcp` without the app) and `pm-cli` have no window, so such an
+host (`gostudio mcp` without the app) and `gs-cli` have no window, so such an
 export fails there by name.
 
-**When Powermove finds one.** Reading, writing or compiling extension source
+**When goStudio finds one.** Reading, writing or compiling extension source
 in an agent run, validating and publishing staged extensions (every agent
 provider, and `publish_extensions` over MCP), and preparing a Store publish
 return a structured warning per use: `{ extension, file, line, column, member,
@@ -682,7 +682,7 @@ restores only settings still owned by that mod and remembers them across app
 restarts. Turning off overlapping mods in either order must not resurrect an
 already disabled mod. Cleanup also covers saved workspaces that are not active.
 
-Do not write appearance settings directly through `api.host.pm`, global DOM
+Do not write appearance settings directly through `api.host.gs`, global DOM
 styles, local storage or saved workspace files. Keep panel membership/order and
 workspace creation separate from theme application: these are permanent layout
 edits requiring an explicit user request. Avoid custom theme side effects; if
@@ -709,10 +709,10 @@ Register defaults during activation so enabled user mods restore them in each
 editor window and after restart. Store configurable choices in `api.storage`.
 
 ```ts
-import type { PowermoveAPI } from 'powermove';
+import type { GoStudioAPI } from 'gostudio';
 import AnchorPresets from './AnchorPresets.svelte';
 
-export default function activate(api: PowermoveAPI) {
+export default function activate(api: GoStudioAPI) {
   api.media.registerImportDefaults({ anchor: { x: 0.5, y: 0.5 } });
   api.inspector.registerSection({
     id: 'anchor-presets', title: 'Anchor presets', after: 'transform',
@@ -832,7 +832,7 @@ api.project.apply({
   content: { definition: 'example.orb', parameters: { radius: 0.72 } }
 }, { label: 'Add 3D Orb' });
 ```
-The definition is capability code. Every created layer remains ordinary structured `.pmv` data; its parameters appear in the Inspector and can be animated through `set_property` paths such as `x.radius`.
+The definition is capability code. Every created layer remains ordinary structured `.gsv` data; its parameters appear in the Inspector and can be animated through `set_property` paths such as `x.radius`.
 
 **Import an OBJ into a mesh layer**
 ```ts
@@ -845,20 +845,20 @@ if (file) {
   }, { label: `Import ${file.name}` });
 }
 ```
-The bundled **3D Layers** extension provides this as **Import OBJ Model…**. Powermove triangulates polygon faces, supports positive/negative OBJ indices and supplied or generated normals, normalizes the mesh for a predictable camera, and keeps the original OBJ as the durable asset.
+The bundled **3D Layers** extension provides this as **Import OBJ Model…**. goStudio triangulates polygon faces, supports positive/negative OBJ indices and supplied or generated normals, normalizes the mesh for a predictable camera, and keeps the original OBJ as the durable asset.
 
 **Change the look** — a theme extension with `tokens` only (accent, backgrounds, radius) or with `css` for a full reskin. Windows 98 is `css` plus `rootAttributes`.
 
 **Replace a built-in** — call `await api.extensions.fork('timeline')`, then edit the created user extension. Turning your fork off brings the built-in back.
 
-**Updating a fork** — when Powermove ships a newer version of the built-in, call `api.extensions.rebase(id)` (or use the update notice). Powermove compares the old pristine base, your fork, and the newly shipped source locally. It applies untouched upstream changes and merges non-overlapping edits while preserving your custom identity and edits. The result is compiled and validated before installation, and the update offers Undo. Conflicts or validation failures keep the current version and offer **Update with agent**. The agent receives a working copy with straightforward changes already merged and resolves the remaining conflicts. A completed update records the new `forkedFrom` version; a loading or sandbox-check failure restores the previous copy when possible.
+**Updating a fork** — when goStudio ships a newer version of the built-in, call `api.extensions.rebase(id)` (or use the update notice). goStudio compares the old pristine base, your fork, and the newly shipped source locally. It applies untouched upstream changes and merges non-overlapping edits while preserving your custom identity and edits. The result is compiled and validated before installation, and the update offers Undo. Conflicts or validation failures keep the current version and offer **Update with agent**. The agent receives a working copy with straightforward changes already merged and resolves the remaining conflicts. A completed update records the new `forkedFrom` version; a loading or sandbox-check failure restores the previous copy when possible.
 
 **Override just a piece** — don't fork; register the same panel/command/effect `id`. The latest registration wins; disabling yours restores the original.
 
 ## Native panel design
 
 Unless the user's prompt explicitly asks for a different style, every new or
-modified panel must look like a built-in Powermove panel: same layout, controls,
+modified panel must look like a built-in goStudio panel: same layout, controls,
 spacing, type and states. A generated panel that looks hand-made is a defect,
 just like a build error. An explicit user style request overrides this default
 only for the surface it names.
@@ -915,59 +915,59 @@ tokens, not invent a new one.
 
 **Match the native look.**
 
-Prefer v4 (`powermove/ui`) for new panels when the job needs no DOM or web features; it is native by construction.
+Prefer v4 (`gostudio/ui`) for new panels when the job needs no DOM or web features; it is native by construction.
 
-Web panels get `pm-native.css` automatically. Build from the `pm-*` classes; write your own CSS only for layout (flex/grid/gaps). Never set font-family, font-size, colours, borders or radii outside tokens. Selected = `--pm-fill-strong` (segments) or `--pm-selected-fill` (rows/cards); `--pm-accent` only for the primary action and focus. No `border-color: var(--accent)` for state. The focus ring itself follows the native neutral `--pm-focus` recipe.
+Web panels get `gs-native.css` automatically. Build from the `pm-*` classes; write your own CSS only for layout (flex/grid/gaps). Never set font-family, font-size, colours, borders or radii outside tokens. Selected = `--gs-fill-strong` (segments) or `--gs-selected-fill` (rows/cards); `--gs-accent` only for the primary action and focus. No `border-color: var(--accent)` for state. The focus ring itself follows the native neutral `--gs-focus` recipe.
 
-The kit styles bare controls too. All defaults are in `@layer pm-base`, so your unlayered CSS wins. Page and contribution roots are transparent: the native dock material supplies the ground, matching neighbouring native panels. Keep those roots transparent; use `--pm-ground` and the other surface tokens for inner cards, fields and raised surfaces. Do not add backdrop blur. The host updates both schemes from the active theme and accessibility settings and selects the app's appearance without relying on the system media query. Reduced Motion makes `--pm-dur` zero.
+The kit styles bare controls too. All defaults are in `@layer gs-base`, so your unlayered CSS wins. Page and contribution roots are transparent: the native dock material supplies the ground, matching neighbouring native panels. Keep those roots transparent; use `--gs-ground` and the other surface tokens for inner cards, fields and raised surfaces. Do not add backdrop blur. The host updates both schemes from the active theme and accessibility settings and selects the app's appearance without relying on the system media query. Reduced Motion makes `--gs-dur` zero.
 
 | Class | Native counterpart | Look |
 |---|---|---|
-| `.pm-button` (+ `.pm-button--primary`, `--quiet`) | `powermove/ui` button / toolbar button | `--pm-ctl-h`, tonal `--pm-fill`, no border, hover `--pm-hover`; primary = `--pm-accent` fill + `--pm-accent-text`; quiet = transparent |
-| `.pm-icon-button` | panel-header icon buttons (Project list/grid/search/+) | square `--pm-ctl-h`, transparent, `--pm-text-2` |
-| `.pm-segmented` > `button` / `[role=radio]` | `Segmented` (the 2D/3D control, Project list/grid) | track `--pm-fill`, radius control; segments equal width, transparent; **selected (`aria-pressed=true` / `aria-checked=true` / `.is-selected`) = `--pm-fill-strong` fill, `--pm-text`, no outline, never accent** |
-| `.pm-field`, `input[type=search].pm-search` | `TextField`; Project search | `--pm-ctl-h`, `--pm-fill`, no border, radius control, placeholder `--pm-text-3`; search gets a leading magnifier (CSS mask) |
-| `.pm-select` | `SelectField` | field look + chevron |
-| `.pm-section` / `.pm-section-header` | `Section` | header: `--pm-fs-caption`, medium, `--pm-text-2`, height `--pm-row-h`; no rule lines |
-| `.pm-row` (+ `.pm-row-label`, `.pm-row-value`) | `Row` (Properties) | label column `--pm-text-2`, value column aligned, `--pm-row-h` |
-| `.pm-list` > `.pm-list-item` | Project list rows | `--pm-row-h`, hover `--pm-hover`, selected `--pm-selected-fill`/`--pm-selected-text` |
-| `.pm-grid` > `.pm-card` (`.pm-card-media`, `.pm-card-title`, `.pm-card-meta`, `.pm-badge`) | Project grid card | `grid-template-columns:repeat(auto-fill,minmax(var(--pm-thumb-min),1fr))`, gap `--pm-gap`; media radius card, `--pm-ground-2`; title body/medium one line ellipsis; meta caption `--pm-text-2`; badge = media-badge capsule; selected = `--pm-selected-fill` ring 2px **of the selection colour, not accent-orange outline on the button** |
-| `.pm-empty` | native empty state | centred, `--pm-text-2`, title `--pm-fs-title`, one optional `.pm-button` |
-| `.pm-toolbar` | panel header strip below the title | flex row, `--pm-header-h`, gap `--pm-gap`, padding `--pm-inset` |
-| `.pm-caption`, `.pm-muted` | `Text::Caption` | caption size, `--pm-text-2` |
+| `.gs-button` (+ `.gs-button--primary`, `--quiet`) | `gostudio/ui` button / toolbar button | `--gs-ctl-h`, tonal `--gs-fill`, no border, hover `--gs-hover`; primary = `--gs-accent` fill + `--gs-accent-text`; quiet = transparent |
+| `.gs-icon-button` | panel-header icon buttons (Project list/grid/search/+) | square `--gs-ctl-h`, transparent, `--gs-text-2` |
+| `.gs-segmented` > `button` / `[role=radio]` | `Segmented` (the 2D/3D control, Project list/grid) | track `--gs-fill`, radius control; segments equal width, transparent; **selected (`aria-pressed=true` / `aria-checked=true` / `.is-selected`) = `--gs-fill-strong` fill, `--gs-text`, no outline, never accent** |
+| `.gs-field`, `input[type=search].gs-search` | `TextField`; Project search | `--gs-ctl-h`, `--gs-fill`, no border, radius control, placeholder `--gs-text-3`; search gets a leading magnifier (CSS mask) |
+| `.gs-select` | `SelectField` | field look + chevron |
+| `.gs-section` / `.gs-section-header` | `Section` | header: `--gs-fs-caption`, medium, `--gs-text-2`, height `--gs-row-h`; no rule lines |
+| `.gs-row` (+ `.gs-row-label`, `.gs-row-value`) | `Row` (Properties) | label column `--gs-text-2`, value column aligned, `--gs-row-h` |
+| `.gs-list` > `.gs-list-item` | Project list rows | `--gs-row-h`, hover `--gs-hover`, selected `--gs-selected-fill`/`--gs-selected-text` |
+| `.gs-grid` > `.gs-card` (`.gs-card-media`, `.gs-card-title`, `.gs-card-meta`, `.gs-badge`) | Project grid card | `grid-template-columns:repeat(auto-fill,minmax(var(--gs-thumb-min),1fr))`, gap `--gs-gap`; media radius card, `--gs-ground-2`; title body/medium one line ellipsis; meta caption `--gs-text-2`; badge = media-badge capsule; selected = `--gs-selected-fill` ring 2px **of the selection colour, not accent-orange outline on the button** |
+| `.gs-empty` | native empty state | centred, `--gs-text-2`, title `--gs-fs-title`, one optional `.gs-button` |
+| `.gs-toolbar` | panel header strip below the title | flex row, `--gs-header-h`, gap `--gs-gap`, padding `--gs-inset` |
+| `.gs-caption`, `.gs-muted` | `Text::Caption` | caption size, `--gs-text-2` |
 
 
 See `samples/kit-panel.svelte` for toolbar, search, segments, cards, and an empty state. The media-browser sample uses the same kit.
 
-Set `<html data-pm-style="tokens-only">` to retain variables without defaults, or `data-pm-style="none"` to remove both. The manifest accepts `"nativeStyle": "full"` (default), `"tokens-only"`, or `"none"`; it applies to that extension's contribution roots, including sandboxed panels. This avoids changing other extensions in a shared document. Document attributes can change at runtime.
+Set `<html data-gs-style="tokens-only">` to retain variables without defaults, or `data-gs-style="none"` to remove both. The manifest accepts `"nativeStyle": "full"` (default), `"tokens-only"`, or `"none"`; it applies to that extension's contribution roots, including sandboxed panels. This avoids changing other extensions in a shared document. Document attributes can change at runtime.
 
 ## Theme tokens
 
-Use `--pm-*`. The v1–3 names below remain legacy aliases. Colours come from the active resolved `pm-design` theme; lengths are px. There is no need to inject a theme stylesheet.
+Use `--pm-*`. The v1–3 names below remain legacy aliases. Colours come from the active resolved `gs-design` theme; lengths are px. There is no need to inject a theme stylesheet.
 
-| `--pm-*` | v1–3 alias | pm-design source |
+| `--pm-*` | v1–3 alias | gs-design source |
 |---|---|---|
-| `--pm-ground` | `--bg-panel` | `colors.panel` |
-| `--pm-ground-2` | `--bg-panel-2`, `--bg-sunken` | `colors.panel_secondary` |
-| `--pm-window` | `--bg-window` | `colors.window` |
-| `--pm-fill` | `--bg-field` | `colors.fill` (tracks, search fields, wells) |
-| `--pm-fill-strong` | — | `colors.fill_strong` (selected segment / tab / toggle) |
-| `--pm-hover` | — | `colors.hover` |
-| `--pm-hairline` | `--line` | `colors.hairline` |
-| `--pm-separator` | — | `colors.separator` |
-| `--pm-text` / `--pm-text-2` / `--pm-text-3` | `--tx` / `--tx-2` / — | `colors.text` / `secondary` / `muted` |
-| `--pm-accent` / `--pm-accent-text` / `--pm-accent-wash` | `--accent` | `colors.accent` / `accent_text` / `accent_wash` |
-| `--pm-selected-fill` / `--pm-selected-text` | — | `colors.selected_fill` / `selected_text` (selected row) |
-| `--pm-focus` | — | `colors.focus` + `recipe::focus_ring()` width/offset |
-| `--pm-danger` `--pm-warning` `--pm-success` | — | same-named colours |
-| `--pm-media-badge` | — | `media_badge` @ `metrics.media_badge_opacity` |
-| `--pm-font` / `--pm-font-mono` | `--f-ui` / `--f-mono` | `-apple-system, system-ui` / `ui-monospace, "SF Mono"` |
-| `--pm-fs-caption` `-body` `-title` `-heading` | `--fs-md` = body | `type.minimum`(11) `body`(12) `title`(13) `heading`(15); weights `regular/medium/semibold_weight` |
-| `--pm-space-xs…xl`, `--pm-gap`, `--pm-inset` | — | `space.*`, `metrics.gap`, `metrics.inset` |
-| `--pm-r-control` `--pm-r-card` `--pm-r-capsule` | `--r-base` = control | `metrics.control_radius`, `radii.md`, `metrics.capsule_radius` |
-| `--pm-row-h` / `--pm-ctl-h` / `--pm-header-h` | `--row-h` / `--ctl-h` | `metrics.row` / `control` / `header` |
-| `--pm-thumb-min` | — | `metrics.thumbnail_min` (120) |
-| `--pm-dur` / `--pm-ease` | `--dur-2` / `--ease` | `motion` (respect Reduce Motion → 0ms) |
+| `--gs-ground` | `--bg-panel` | `colors.panel` |
+| `--gs-ground-2` | `--bg-panel-2`, `--bg-sunken` | `colors.panel_secondary` |
+| `--gs-window` | `--bg-window` | `colors.window` |
+| `--gs-fill` | `--bg-field` | `colors.fill` (tracks, search fields, wells) |
+| `--gs-fill-strong` | — | `colors.fill_strong` (selected segment / tab / toggle) |
+| `--gs-hover` | — | `colors.hover` |
+| `--gs-hairline` | `--line` | `colors.hairline` |
+| `--gs-separator` | — | `colors.separator` |
+| `--gs-text` / `--gs-text-2` / `--gs-text-3` | `--tx` / `--tx-2` / — | `colors.text` / `secondary` / `muted` |
+| `--gs-accent` / `--gs-accent-text` / `--gs-accent-wash` | `--accent` | `colors.accent` / `accent_text` / `accent_wash` |
+| `--gs-selected-fill` / `--gs-selected-text` | — | `colors.selected_fill` / `selected_text` (selected row) |
+| `--gs-focus` | — | `colors.focus` + `recipe::focus_ring()` width/offset |
+| `--gs-danger` `--gs-warning` `--gs-success` | — | same-named colours |
+| `--gs-media-badge` | — | `media_badge` @ `metrics.media_badge_opacity` |
+| `--gs-font` / `--gs-font-mono` | `--f-ui` / `--f-mono` | `-apple-system, system-ui` / `ui-monospace, "SF Mono"` |
+| `--gs-fs-caption` `-body` `-title` `-heading` | `--fs-md` = body | `type.minimum`(11) `body`(12) `title`(13) `heading`(15); weights `regular/medium/semibold_weight` |
+| `--gs-space-xs…xl`, `--gs-gap`, `--gs-inset` | — | `space.*`, `metrics.gap`, `metrics.inset` |
+| `--gs-r-control` `--gs-r-card` `--gs-r-capsule` | `--r-base` = control | `metrics.control_radius`, `radii.md`, `metrics.capsule_radius` |
+| `--gs-row-h` / `--gs-ctl-h` / `--gs-header-h` | `--row-h` / `--ctl-h` | `metrics.row` / `control` / `header` |
+| `--gs-thumb-min` | — | `metrics.thumbnail_min` (120) |
+| `--gs-dur` / `--gs-ease` | `--dur-2` / `--ease` | `motion` (respect Reduce Motion → 0ms) |
 
 ## Variables
 
@@ -988,7 +988,7 @@ reads it at runtime. It never carries the value in its source.
   for credentials (provider key prefixes, JWTs, private keys, long high-entropy
   strings). A finding blocks the change and nothing is published. A long random
   string that is not a secret can be waived on its line with
-  `// powermove-secret-ok: <reason>`; known key formats cannot be waived.
+  `// gostudio-secret-ok: <reason>`; known key formats cannot be waived.
 - **Values live outside the folder**, in the app profile at `env/<envKey>.env`
   (mode 600, secrets sealed with the macOS keychain through `safeStorage`). The user
   enters them in Settings › Extensions (Set up, or Variables… on the extension's
@@ -996,8 +996,8 @@ reads it at runtime. It never carries the value in its source.
 - **Shared realm.** Local and full-access extensions run in the editor's renderer,
   which holds every extension's values, so any of them can read a value delivered to
   another. A sandboxed Store extension receives only its own. Treat values as
-  belonging to the Powermove profile.
-- `powermove serve` hosts do not support variables yet.
+  belonging to the goStudio profile.
+- `gostudio serve` hosts do not support variables yet.
 
 ## Rules the kernel enforces
 
@@ -1010,7 +1010,7 @@ reads it at runtime. It never carries the value in its source.
 
 ## For the agent
 
-When asked to change Powermove itself: create or edit an extension under the user
+When asked to change goStudio itself: create or edit an extension under the user
 extensions directory (your working directory). Prefer the smallest shape —
 contribute → override by id → `fork_builtin_extension`. Return the ids you created or
 changed in `extensions` so the app reloads them. If the app reports a build or
@@ -1028,7 +1028,7 @@ Agent-authored extensions are staged until the agent returns them. After loading
 
 ### App update notices
 
-Powermove records extension health by app version. After an app update, a previously
+goStudio records extension health by app version. After an app update, a previously
 working custom extension that reports a build, manifest, activation, runtime, or
 compatibility problem gets a persistent notice with **Review extensions**. Existing
 fork update notices cover customizations based on older built-in versions. Notices
@@ -1042,7 +1042,7 @@ Release authors can declare that a built-in now includes custom functionality:
 - `features: ["specific-stable-feature-id"]` declares precise capabilities on either
   kind of extension. Use the same identifiers only for equivalent functionality.
   All features declared by a custom extension must be covered by shipped built-ins
-  before Powermove offers the inclusion notice; partial overlap is insufficient.
+  before goStudio offers the inclusion notice; partial overlap is insufficient.
 
 Do not use broad categories such as `panels`, extension names, or `forkedFrom` as
 proof of equivalence. A fork may retain custom behavior that the app does not have.
@@ -1122,14 +1122,14 @@ api.effects.register({
   viewerHandles: [{ kind: 'line', start: { x: 'startX', y: 'startY' },
     end: { x: 'endX', y: 'endY' }, stops: 'stops' }],
   frag: `vec2 d=vec2(u_endX-u_startX,u_endY-u_startY);
-    float t=dot(pm_layerPoint(v_px)-vec2(u_startX,u_startY),d)/max(dot(d,d),1e-8);
-    vec4 c=pm_stops(clamp(t,0.,1.)); float a=c.a*texture(u_tex,v_st).a;
+    float t=dot(gs_layerPoint(v_px)-vec2(u_startX,u_startY),d)/max(dot(d,d),1e-8);
+    vec4 c=gs_stops(clamp(t,0.,1.)); float a=c.a*texture(u_tex,v_st).a;
     o=vec4(c.rgb*a,a);`,
 });
 ```
 
-For each collection `k`, the shader wrapper provides `vec4 pm_<k>(float t)`.
-For effects with viewer handles, `pm_layerPoint(v_px)` converts the output pixel
+For each collection `k`, the shader wrapper provides `vec4 gs_<k>(float t)`.
+For effects with viewer handles, `gs_layerPoint(v_px)` converts the output pixel
 to layer-local pixels, keeping shader coordinates aligned with the handles under
 layer transforms and composition zoom. Raw shaders supply `u_layerUV` and
 `u_layerRes` declarations and this coordinate mapping themselves.

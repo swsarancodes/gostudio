@@ -1,6 +1,6 @@
 //! Placement is part of the same import transaction, using worker-measured bounds.
 use super::*;
-use pm_scene3d::{
+use gs_scene3d::{
     geometry,
     navigation::{self as nav, Bounds, Vec3},
 };
@@ -10,10 +10,10 @@ fn snapshot(cx: &Cx<'_>) -> crate::Snapshot {
     crate::Snapshot {
         doc_id: 0,
         revision: 0,
-        document: std::sync::Arc::new(pm_model::Document::from_root(Some(cx.root().clone()), 0)),
+        document: std::sync::Arc::new(gs_model::Document::from_root(Some(cx.root().clone()), 0)),
     }
 }
-pub(super) use pm_scene3d::geometry::RetainedAssets as AssetBounds;
+pub(super) use gs_scene3d::geometry::RetainedAssets as AssetBounds;
 fn interval(b: Bounds, axis: Vec3) -> (f64, f64) {
     let c = nav::dot(b.center(), axis);
     let r = (0..3)
@@ -27,7 +27,7 @@ fn union(a: Bounds, b: Bounds) -> Bounds {
         max: std::array::from_fn(|i| a.max[i].max(b.max[i])),
     }
 }
-fn world_camera(r: &pm_scene3d::service::ResolvedScene) -> Option<(String, nav::Pose, nav::Lens)> {
+fn world_camera(r: &gs_scene3d::service::ResolvedScene) -> Option<(String, nav::Pose, nav::Lens)> {
     let id = r.camera_id.clone()?;
     let camera = &r.scene["camera"];
     let p = &camera["p"];
@@ -66,7 +66,7 @@ pub(super) fn place(
     cx: &mut Cx<'_>,
     comp: Option<&str>,
     id: &str,
-    receipt: &pm_scene3d::import::archive::Receipt,
+    receipt: &gs_scene3d::import::archive::Receipt,
     time: f64,
     frame: bool,
 ) -> Result<(), CommandError> {
@@ -78,14 +78,14 @@ pub(super) fn place(
         .ok_or_else(|| invalid("No import composition"))?;
     let node = crate::model::comp_node(root, Some(&comp_id))
         .ok_or_else(|| invalid("No import composition"))?;
-    let json = pm_scene3d::from_model(&node.to_value()).map_err(invalid)?;
+    let json = gs_scene3d::from_model(&node.to_value()).map_err(invalid)?;
     let layers = json["layers"]
         .as_array()
         .ok_or_else(|| invalid("No import layers"))?;
-    let records = pm_scene3d::from_model(
+    let records = gs_scene3d::from_model(
         &root
             .get("assets")
-            .map(pm_model::Node::to_value)
+            .map(gs_model::Node::to_value)
             .unwrap_or(Value::Null),
     )
     .map_err(invalid)?;
@@ -118,7 +118,7 @@ pub(super) fn place(
             continue;
         }
         let request = |op: &str| {
-            pm_scene3d::to_model(
+            gs_scene3d::to_model(
                 &json!({"op":op,"comp":comp_id,"open":comp_id,"layer":index,"t":time}),
             )
         };
@@ -137,7 +137,7 @@ pub(super) fn place(
         let Some(world) = queries
             .query(&request("world3D"))
             .ok()
-            .and_then(|v| pm_scene3d::from_model(&v).ok())
+            .and_then(|v| gs_scene3d::from_model(&v).ok())
             .and_then(|v| geometry::matrix(&v).ok())
         else {
             continue;
@@ -164,7 +164,7 @@ pub(super) fn place(
     super::apply(
         cx,
         comp,
-        &pm_scene3d::to_model(
+        &gs_scene3d::to_model(
             &json!({"operation":"update_object","target":id,"patch":{"p":{"x":position[0],"y":position[1],"z":position[2]}}}),
         ),
         &[],
@@ -217,16 +217,16 @@ pub(super) fn place(
         .iter()
         .position(|l| l["id"] == camera_id)
         .ok_or_else(|| invalid("Import camera disappeared"))?;
-    let request = pm_scene3d::to_model(
+    let request = gs_scene3d::to_model(
         &json!({"op":"parent3D","comp":comp_id,"open":comp_id,"layer":index,"t":time}),
     );
     let parent = geometry::matrix(
-        &pm_scene3d::from_model(&queries.query(&request).map_err(invalid)?).map_err(invalid)?,
+        &gs_scene3d::from_model(&queries.query(&request).map_err(invalid)?).map_err(invalid)?,
     )
     .map_err(invalid)?;
     let inverse = geometry::inverse(parent).map_err(invalid)?;
-    let eye = pm_scene3d::render::gltf::math::apply(&inverse, next.position);
-    let target = pm_scene3d::render::gltf::math::apply(&inverse, next.target);
+    let eye = gs_scene3d::render::gltf::math::apply(&inverse, next.position);
+    let target = gs_scene3d::render::gltf::math::apply(&inverse, next.target);
     let mut params = json!({"x":eye[0],"y":eye[1],"z":eye[2],"targetX":target[0],"targetY":target[1],"targetZ":target[2],"zoom":next.zoom});
     if let nav::Lens::Perspective { far, .. } = lens {
         params["far"] = json!(
@@ -236,7 +236,7 @@ pub(super) fn place(
     super::apply(
         cx,
         comp,
-        &pm_scene3d::to_model(
+        &gs_scene3d::to_model(
             &json!({"operation":"set_camera","target":camera_id,"patch":{"p":params}}),
         ),
         &[],

@@ -1180,7 +1180,7 @@ impl TextLayout {
     }
 }
 
-/// Powermove P-TRUNCATE-CACHE: a truncation is shaped once per text, runs,
+/// goStudio P-TRUNCATE-CACHE: a truncation is shaped once per text, runs,
 /// size, widths and affix. Laying a panel out measures each truncated label
 /// several times a frame, and every scroll step laid it out again.
 pub(crate) struct TruncationEntry {

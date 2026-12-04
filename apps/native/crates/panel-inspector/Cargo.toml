@@ -1,5 +1,5 @@
 [package]
-name = "pm-panel-inspector"
+name = "gs-panel-inspector"
 description = "Headless Inspector and Effect Controls model over the kernel actor"
 version.workspace = true
 edition.workspace = true
@@ -7,14 +7,14 @@ license.workspace = true
 publish = false
 
 [dependencies]
-pm-fx-defs = { path = "../../../../engine/crates/pm-fx-defs" }
-pm-kernel = { path = "../kernel" }
-pm-model = { path = "../../../../engine/crates/pm-model" }
-pm-eval = { path = "../../../../engine/crates/pm-eval" }
-pm-surface = { path = "../surface" }
-# Definitions' layout hints (`ui`) are JSON as pm-fx-defs keeps them.
+gs-fx-defs = { path = "../../../../engine/crates/gs-fx-defs" }
+gs-kernel = { path = "../kernel" }
+gs-model = { path = "../../../../engine/crates/gs-model" }
+gs-eval = { path = "../../../../engine/crates/gs-eval" }
+gs-surface = { path = "../surface" }
+# Definitions' layout hints (`ui`) are JSON as gs-fx-defs keeps them.
 serde_json = "1"
 
 [dev-dependencies]
-pm-design = { path = "../design" }
+gs-design = { path = "../design" }
 accesskit = "=0.24.1"

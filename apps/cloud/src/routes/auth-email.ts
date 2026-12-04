@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { ApiError, Auth } from '@powermove/registry/wire';
+import { ApiError, Auth } from '@gostudio/registry/wire';
 import type { Env } from '../env';
 import { createAuth } from '../auth';
 import { rateAuth } from './session';

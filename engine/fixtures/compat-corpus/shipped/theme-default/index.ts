@@ -1,9 +1,9 @@
-import type { PowermoveAPI, ThemeDefinition } from 'powermove';
+import type { GoStudioAPI, ThemeDefinition } from 'gostudio';
 
 export const THEMES: ThemeDefinition[] = [
   {
     id: 'default',
-    name: 'Powermove',
+    name: 'goStudio',
     scheme: 'auto',
     tokens: {}
   },
@@ -34,6 +34,6 @@ export const THEMES: ThemeDefinition[] = [
   }
 ];
 
-export default function activate(api: PowermoveAPI): void {
+export default function activate(api: GoStudioAPI): void {
   for (const theme of THEMES) api.theme.register(theme);
 }

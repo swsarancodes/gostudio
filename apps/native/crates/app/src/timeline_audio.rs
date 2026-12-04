@@ -1,6 +1,6 @@
 //! Audio-only decorations and gestures; the output callback remains the meter source.
 use super::*;
-use pm_services::surface_backing::mixer::Meter;
+use gs_services::surface_backing::mixer::Meter;
 use std::time::{Duration, Instant};
 
 #[derive(Default)]
@@ -60,8 +60,8 @@ pub(super) struct AudioState {
     running: bool,
 }
 struct AudioValues {
-    snapshot: pm_kernel::Snapshot,
-    query: pm_kernel::QueryContext,
+    snapshot: gs_kernel::Snapshot,
+    query: gs_kernel::QueryContext,
     layers: BTreeMap<String, AudioLayerValues>,
 }
 #[derive(Default)]
@@ -135,45 +135,45 @@ fn dragged_gain(initial: f64, dy: f64, fine: bool) -> f64 {
     10f64.powf(db.clamp(-60., 12.) / 20.).min(4.)
 }
 /// Content channels use evP; evaluate() addresses only transform properties.
-fn content_value(q: &mut pm_kernel::QueryContext, id: &str, path: &str, time: f64) -> Option<f64> {
+fn content_value(q: &mut gs_kernel::QueryContext, id: &str, path: &str, time: f64) -> Option<f64> {
     let root = q.document().root()?;
-    let at = pm_kernel::model::find_layer(root, id)?;
-    let layer = pm_kernel::model::layer_at(root, &at)?;
+    let at = gs_kernel::model::find_layer(root, id)?;
+    let layer = gs_kernel::model::layer_at(root, &at)?;
     let raw = layer.get("d")?.get(path.strip_prefix("c.")?)?.to_value();
     if raw.as_f64().is_some() {
         return raw.as_f64();
     }
-    let open = pm_kernel::model::open_comp_id(root);
-    let mut request = pm_model::Map::new();
-    request.insert("op", pm_model::Value::from("evP"));
+    let open = gs_kernel::model::open_comp_id(root);
+    let mut request = gs_model::Map::new();
+    request.insert("op", gs_model::Value::from("evP"));
     request.insert(
         "comp",
         at.comp_id
             .or(open.clone())
-            .map_or(pm_model::Value::Null, pm_model::Value::from),
+            .map_or(gs_model::Value::Null, gs_model::Value::from),
     );
     request.insert(
         "open",
-        open.map_or(pm_model::Value::Null, pm_model::Value::from),
+        open.map_or(gs_model::Value::Null, gs_model::Value::from),
     );
-    request.insert("layer", pm_model::Value::Number(at.index as f64));
-    request.insert("t", pm_model::Value::Number(time));
-    request.insert("key", pm_model::Value::from(path));
+    request.insert("layer", gs_model::Value::Number(at.index as f64));
+    request.insert("t", gs_model::Value::Number(time));
+    request.insert("key", gs_model::Value::from(path));
     request.insert("prop", raw);
-    q.query(&pm_model::Value::Object(request)).ok()?.as_f64()
+    q.query(&gs_model::Value::Object(request)).ok()?.as_f64()
 }
-fn level_command(layer: &str, path: &str, time: f64, value: f64, key: bool) -> pm_kernel::Command {
-    let mut set = pm_kernel::commands::properties::SetProperty::new(
+fn level_command(layer: &str, path: &str, time: f64, value: f64, key: bool) -> gs_kernel::Command {
+    let mut set = gs_kernel::commands::properties::SetProperty::new(
         layer,
         path,
-        pm_model::Value::Number(value),
+        gs_model::Value::Number(value),
         time,
     );
     set.preserve_hand_edits = false;
     if key {
-        set.mode = pm_kernel::commands::properties::KeyMode::Keyframe;
+        set.mode = gs_kernel::commands::properties::KeyMode::Keyframe;
     }
-    pm_kernel::PropertyCommand::Set(set).into()
+    gs_kernel::PropertyCommand::Set(set).into()
 }
 fn edit(layer: &str, path: &str, time: f64, value: f64, key: bool, revision: u64) -> Plan {
     Plan::edit(vec![level_command(layer, path, time, value, key)], revision)
@@ -312,7 +312,7 @@ impl TimelineSurface {
                         .set(self.audio.query_builds.get() + 1);
                     *cache = Some(AudioValues {
                         snapshot: snapshot.clone(),
-                        query: pm_kernel::QueryContext::new(&snapshot.document),
+                        query: gs_kernel::QueryContext::new(&snapshot.document),
                         layers: BTreeMap::new(),
                     });
                 }
@@ -324,7 +324,7 @@ impl TimelineSurface {
                     "c.audioGain"
                 };
                 let value =
-                    |q: &mut pm_kernel::QueryContext, path: &str, at: f64, fallback: f64| {
+                    |q: &mut gs_kernel::QueryContext, path: &str, at: f64, fallback: f64| {
                         content_value(q, id, path, at)
                             .filter(|v| v.is_finite())
                             .unwrap_or(fallback)
@@ -709,7 +709,7 @@ impl TimelineSurface {
         // `timeline:graph-options` (•••) when the Graph Editor is open, and
         // `timeline:hide-shy` when shy layers exist or Hide Shy is active.
         let graph_open =
-            self.model.graph_display != pm_panel_timeline::GraphDisplay::DopeSheet;
+            self.model.graph_display != gs_panel_timeline::GraphDisplay::DopeSheet;
         let shy_shown = self.model.hide_shy
             || self.model.index.layers.iter().any(|layer| layer.shy);
         let trailing_count = 1 + usize::from(graph_open) + usize::from(shy_shown);
@@ -1009,12 +1009,12 @@ mod kernel_tests {
         for call in edit("audio", path, time, v, key, revision).calls {
             let ack = r
                 .kernel
-                .call(PROJECT, pm_kernel::Request::new(Caller::native(), call))
+                .call(PROJECT, gs_kernel::Request::new(Caller::native(), call))
                 .wait()
                 .unwrap()
                 .unwrap();
             assert!(
-                !matches!(ack.reply, pm_kernel::Reply::Throw(_)),
+                !matches!(ack.reply, gs_kernel::Reply::Throw(_)),
                 "{:?}",
                 ack.reply
             );
@@ -1024,9 +1024,9 @@ mod kernel_tests {
         r.kernel
             .call(
                 PROJECT,
-                pm_kernel::Request::new(
+                gs_kernel::Request::new(
                     Caller::native(),
-                    pm_kernel::Call::History(pm_kernel::HistoryCall::Undo),
+                    gs_kernel::Call::History(gs_kernel::HistoryCall::Undo),
                 ),
             )
             .wait()
@@ -1047,9 +1047,9 @@ mod kernel_tests {
         apply(&r, "c.gain", 2., 0.5, true);
         let p = r.kernel.published(PROJECT).unwrap();
         let root = p.snapshot.root().unwrap();
-        let at = pm_kernel::model::find_layer(root, "audio").unwrap();
-        let text = pm_model::json::to_canonical_string(
-            &pm_kernel::model::layer_at(root, &at).unwrap().to_value(),
+        let at = gs_kernel::model::find_layer(root, "audio").unwrap();
+        let text = gs_model::json::to_canonical_string(
+            &gs_kernel::model::layer_at(root, &at).unwrap().to_value(),
         );
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
         let keys = v["d"]["gain"]["kf"].as_array().unwrap();
@@ -1078,13 +1078,13 @@ mod captures {
     /// Uses HeadlessAppContext's TestPlatform, with focus(false), show(false).
     /// A real Playback on a simulated device supplies output-mix meter taps.
     #[::core::prelude::v1::test]
-    #[ignore = "writes headless audio playback review crops; set PM_AUDIO_CAPTURE and PM_AUDIO_CAPTURE_SOURCE"]
+    #[ignore = "writes headless audio playback review crops; set GS_AUDIO_CAPTURE and GS_AUDIO_CAPTURE_SOURCE"]
     fn capture_timeline_audio_light_dark() {
-        let dir = std::env::var("PM_AUDIO_CAPTURE").unwrap();
-        let source = PathBuf::from(std::env::var("PM_AUDIO_CAPTURE_SOURCE").unwrap());
+        let dir = std::env::var("GS_AUDIO_CAPTURE").unwrap();
+        let source = PathBuf::from(std::env::var("GS_AUDIO_CAPTURE_SOURCE").unwrap());
         std::fs::create_dir_all(&dir).unwrap();
         let project = r##"{"id":"integration","name":"Audio review","compId":"c","w":640,"h":360,"fps":30,"dur":8,"bg":"#000000","assets":{"music":{"kind":"audio","dur":8}},"comps":{},"layers":[{"id":"audio","name":"Music bed","type":"audio","from":0,"dur":8,"on":true,"d":{"asset":"music","gain":{"v":0.5,"kf":[{"i":"gain-0","t":0,"v":0.5},{"i":"gain-4","t":4,"v":0.8},{"i":"gain-8","t":8,"v":0.5}],"expr":null},"fadeIn":1,"fadeOut":1.5},"p":{},"fx":[]}]}"##;
-        let review = std::env::var_os("PM_AUDIO_REST_REVIEW").is_some();
+        let review = std::env::var_os("GS_AUDIO_REST_REVIEW").is_some();
         let mut review_project: serde_json::Value = serde_json::from_str(project).unwrap();
         review_project["layers"][0]["d"] = serde_json::json!({
             "asset":"music", "gain":10f64.powf(-6. / 20.), "fadeIn":0, "fadeOut":0
@@ -1096,8 +1096,8 @@ mod captures {
             project
         };
         for (name, scheme) in [
-            ("light", pm_design::Scheme::Light),
-            ("dark", pm_design::Scheme::Dark),
+            ("light", gs_design::Scheme::Light),
+            ("dark", gs_design::Scheme::Dark),
         ] {
             objc2::rc::autoreleasepool(|_| {
                 let rig = rig_project("timeline", project);
@@ -1105,17 +1105,17 @@ mod captures {
                 let natives = Natives::default();
                 let recorder = Rc::new(crate::timeline_tests::Recorder::default());
                 let delegate = Rc::new(crate::timeline_tests::Recording(recorder.clone()));
-                let cache = pm_audio::SourceCache::new(8 << 20, 2);
-                let (playback, mut device) = pm_audio::playback::Playback::start_headless(
-                    pm_audio::MixFormat::stereo(48000),
+                let cache = gs_audio::SourceCache::new(8 << 20, 2);
+                let (playback, mut device) = gs_audio::playback::Playback::start_headless(
+                    gs_audio::MixFormat::stereo(48000),
                     cache.clone(),
-                    pm_audio::playback::PlaybackConfig::default(),
+                    gs_audio::playback::PlaybackConfig::default(),
                     48000,
                     2,
                     0,
                 )
                 .unwrap();
-                let doc = pm_model::Document::new(Some(pm_model::json::parse(project).unwrap()), 1);
+                let doc = gs_model::Document::new(Some(gs_model::json::parse(project).unwrap()), 1);
                 let resolver = |_: &str| Some(source.clone());
                 assert!(
                     playback
@@ -1123,7 +1123,7 @@ mod captures {
                         .unwrap()
                         .is_empty()
                 );
-                let tokens = Tokens::new(scheme, pm_design::Accessibility::default());
+                let tokens = Tokens::new(scheme, gs_design::Accessibility::default());
                 let mut cx = HeadlessAppContext::with_platform(
                     Arc::new(
                         gpui_parley::ParleyTextSystem::new(gpui_parley::SystemFonts::Load)
@@ -1186,18 +1186,18 @@ mod captures {
                     })
                     .unwrap();
                 playback
-                    .command(pm_protocol::clock::TransportCommand::Play {
-                        rate: pm_protocol::common::PlaybackRate::NORMAL,
+                    .command(gs_protocol::clock::TransportCommand::Play {
+                        rate: gs_protocol::common::PlaybackRate::NORMAL,
                     })
                     .unwrap();
                 let surface = captured_surface.unwrap();
                 let mut output = vec![0f32; 960 * 2];
                 for _ in 0..100 {
-                    device.callback(&mut output, 2, pm_audio::clock::host_now_us() + 20_000);
+                    device.callback(&mut output, 2, gs_audio::clock::host_now_us() + 20_000);
                     if let Some(tap) = playback.meters() {
                         let levels = tap.to_levels(48000);
                         *recorder.time.borrow_mut() = levels.media_time.get() as f64
-                            / pm_protocol::common::TICKS_PER_SECOND as f64;
+                            / gs_protocol::common::TICKS_PER_SECOND as f64;
                         *recorder.audio.borrow_mut() = Some((
                             std::array::from_fn(|i| {
                                 levels.master.peak.get(i).copied().unwrap_or(0.) as f64
@@ -1439,7 +1439,7 @@ mod gesture_tests {
                     GainPreview::Sample { commands, .. } => Some(commands.as_slice()),
                     _ => None,
                 }),
-                Some([pm_kernel::Command::Property(pm_kernel::PropertyCommand::Set(set))])
+                Some([gs_kernel::Command::Property(gs_kernel::PropertyCommand::Set(set))])
                     if set.layer_id == "audio"
                         && set.channel == "c.gain"
                         && (set.value.as_f64().unwrap() - 10f64.powf(-6. / 20.)).abs() < 1e-9
@@ -1633,7 +1633,7 @@ mod gesture_tests {
             let closed = measure(surface, cx).expect("meter visible with graph closed");
 
             let mut model = (*surface.model).clone();
-            model.graph_display = pm_panel_timeline::GraphDisplay::Graph;
+            model.graph_display = gs_panel_timeline::GraphDisplay::Graph;
             surface.model = Arc::new(model);
             let with_graph = measure(surface, cx).expect("meter visible with graph open");
             assert!(
@@ -1678,9 +1678,9 @@ mod gesture_tests {
             .published(crate::v4_view_tests::PROJECT)
             .unwrap();
         let node = p.snapshot.root().unwrap();
-        let at = pm_kernel::model::find_layer(node, "audio").unwrap();
-        let root: serde_json::Value = serde_json::from_str(&pm_model::json::to_canonical_string(
-            &pm_kernel::model::layer_at(node, &at).unwrap().to_value(),
+        let at = gs_kernel::model::find_layer(node, "audio").unwrap();
+        let root: serde_json::Value = serde_json::from_str(&gs_model::json::to_canonical_string(
+            &gs_kernel::model::layer_at(node, &at).unwrap().to_value(),
         ))
         .unwrap();
         root["d"]["gain"]["kf"].as_array().map_or(0, Vec::len)
@@ -1774,9 +1774,9 @@ mod mix_tap_tests {
     fn output_mix_tap_reads_full_scale_and_half_scale_test_tone() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("tone.wav");
-        let mut writer = pm_audio::offline::WavWriter::new(
+        let mut writer = gs_audio::offline::WavWriter::new(
             std::io::BufWriter::new(std::fs::File::create(&source).unwrap()),
-            pm_audio::offline::PcmFormat::F32,
+            gs_audio::offline::PcmFormat::F32,
             2,
             48000,
         )
@@ -1792,14 +1792,14 @@ mod mix_tap_tests {
             let text = format!(
                 r##"{{"id":"P","compId":"C","w":640,"h":360,"fps":30,"dur":1,"audioGain":{gain},"assets":{{}},"comps":{{}},"layers":[{{"id":"a","type":"audio","from":0,"dur":1,"on":true,"d":{{"asset":"tone","gain":1}},"p":{{}},"fx":[]}}]}}"##
             );
-            let doc = pm_model::Document::new(Some(pm_model::json::parse(&text).unwrap()), 1);
-            let cache = pm_audio::SourceCache::new(8 << 20, 0);
+            let doc = gs_model::Document::new(Some(gs_model::json::parse(&text).unwrap()), 1);
+            let cache = gs_audio::SourceCache::new(8 << 20, 0);
             let resolver = |_: &str| Some(source.clone());
-            let mut evaluator = pm_eval::Evaluator::new();
+            let mut evaluator = gs_eval::Evaluator::new();
             let graph =
-                pm_audio::MixGraph::build(&doc, "C", &mut evaluator, &cache, &resolver).unwrap();
-            let mut mixer = pm_audio::Mixer::new(
-                pm_audio::MixFormat::stereo(48000),
+                gs_audio::MixGraph::build(&doc, "C", &mut evaluator, &cache, &resolver).unwrap();
+            let mut mixer = gs_audio::Mixer::new(
+                gs_audio::MixFormat::stereo(48000),
                 Arc::new(doc),
                 Arc::new(graph),
                 evaluator,
@@ -1811,7 +1811,7 @@ mod mix_tap_tests {
                     4800,
                     4800,
                     &mut out,
-                    &pm_audio::RenderOptions {
+                    &gs_audio::RenderOptions {
                         wait: true,
                         meters: true,
                         ..Default::default()

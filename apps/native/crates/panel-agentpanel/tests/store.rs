@@ -1,6 +1,6 @@
-use pm_agents::{Access, Event, RunResult, history::Receipt, persistence::Store};
-use pm_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
-use pm_panel_agentpanel::{model::Panel, store::KernelStore};
+use gs_agents::{Access, Event, RunResult, history::Receipt, persistence::Store};
+use gs_kernel::{KernelActor, KernelConfig, persistence::DiskFormat, session::ShellCall};
+use gs_panel_agentpanel::{model::Panel, store::KernelStore};
 use serde_json::json;
 use std::{
     fs,
@@ -12,7 +12,7 @@ impl Temp {
     fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
-            "pm-agent-actor-{}-{}",
+            "gs-agent-actor-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -109,13 +109,13 @@ fn unattached_memory_actor_and_unobserved_or_nonagent_writes_are_refused() {
 
 #[test]
 fn migrated_profiles_append_messages_without_rewriting_settings_or_payloads() {
-    use pm_agents::{
+    use gs_agents::{
         ApprovalMode,
         approvals::Authority,
         claude,
         transport::{self, Machine, ProcessSpec},
     };
-    use pm_panel_agentpanel::{
+    use gs_panel_agentpanel::{
         model::{EffectKind, Update},
         runtime::ProviderRuns,
         v4::{Context, Window, dispatch_at},
@@ -153,12 +153,12 @@ fn migrated_profiles_append_messages_without_rewriting_settings_or_payloads() {
                     json!({"dataBase64":large});
             }
         }
-        let legacy = pm_model::json::parse(&legacy.to_string()).unwrap();
+        let legacy = gs_model::json::parse(&legacy.to_string()).unwrap();
         let record = temp.0.join("kernel-state.json");
         // Match the former persistence barrier: canonical serialization and a
         // durable atomic replacement, before the provider could be called.
         let baseline = Instant::now();
-        let bytes = pm_model::json::to_canonical_string(&legacy);
+        let bytes = gs_model::json::to_canonical_string(&legacy);
         let staged = temp.0.join("seed.tmp");
         let mut file = File::create(&staged).unwrap();
         file.write_all(bytes.as_bytes()).unwrap();
@@ -342,7 +342,7 @@ fn migrated_profiles_append_messages_without_rewriting_settings_or_payloads() {
                 .unwrap()["text"],
             last_message
         );
-        use pm_kernel::profile::{ProfileCall, ProfileReply};
+        use gs_kernel::profile::{ProfileCall, ProfileReply};
         let application = actor
             .handle()
             .profile(ProfileCall::AgentGet {
@@ -371,7 +371,7 @@ fn migrated_profiles_append_messages_without_rewriting_settings_or_payloads() {
 
 #[test]
 fn attachment_files_remain_while_any_archive_references_them() {
-    use pm_kernel::profile::{ProfileCall, ProfileReply};
+    use gs_kernel::profile::{ProfileCall, ProfileReply};
     let temp = Temp::new();
     let actor = temp.actor();
     let kernel = actor.handle();

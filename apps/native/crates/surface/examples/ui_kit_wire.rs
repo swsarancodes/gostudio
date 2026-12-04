@@ -1,6 +1,6 @@
 //! Synthetic headless UI kit validator, used by the JSX wire tests.
-use pm_design::{Accessibility, Scheme, Tokens};
-use pm_surface::{
+use gs_design::{Accessibility, Scheme, Tokens};
+use gs_surface::{
     Surface,
     kit::{Layout, Panel},
 };
@@ -28,7 +28,7 @@ fn main() {
                     "diagnostics": panel.diagnostics, "wireDiagnostics": wire_diagnostics,
                     "components": panel.components.keys().collect::<Vec<_>>(),
                     "accessibilityNodes": panel.accessibility.nodes.len(),
-                    "focusOrder": pm_surface::kit::focus_order(&surface), "nodes": surface.nodes()})
+                    "focusOrder": gs_surface::kit::focus_order(&surface), "nodes": surface.nodes()})
                 );
             }
             Err(error) => println!(

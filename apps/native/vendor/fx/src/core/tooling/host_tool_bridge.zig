@@ -1,4 +1,4 @@
-//! Powermove notice: new file, not in upstream fx (patch P-TOOLS). A host
+//! goStudio notice: new file, not in upstream fx (patch P-TOOLS). A host
 //! tool executor the embedder installs in `acp_runner.Config`, so a host tool
 //! call reaches the host directly, with the model's input as the core holds
 //! it, instead of as a JSON-RPC `libfx/tool_call` frame and back.

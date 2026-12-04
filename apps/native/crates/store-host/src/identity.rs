@@ -48,7 +48,7 @@ impl DataStoreIdentity {
             return Err(Error::Invalid("profile namespace"));
         }
         let mut h = Sha256::new();
-        h.update(b"powermove.store-data.v1\0");
+        h.update(b"gostudio.store-data.v1\0");
         for s in [profile_namespace, extension.as_str()] {
             h.update((s.len() as u64).to_be_bytes());
             h.update(s.as_bytes());
